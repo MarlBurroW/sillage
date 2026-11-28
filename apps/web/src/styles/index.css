@@ -507,6 +507,41 @@ input:-webkit-autofill {
 }
 
 /*
+ * Terminal palette for static output (`AnsiText`), built from theme tokens so program colors stay
+ * legible in every theme. Declared on the container rather than :root: tokens resolve where the
+ * theme applies. Bright variants lean toward the ink, as terminals brighten toward white.
+ */
+.sg-ansi {
+  --sg-ansi-0: var(--sg-ink-faint);
+  --sg-ansi-1: var(--sg-critical);
+  --sg-ansi-2: var(--sg-positive);
+  --sg-ansi-3: var(--sg-caution);
+  --sg-ansi-4: var(--sg-accent);
+  --sg-ansi-5: var(--sg-loop);
+  --sg-ansi-6: var(--sg-syn-type);
+  --sg-ansi-7: var(--sg-ink-soft);
+  --sg-ansi-8: var(--sg-ink-faint);
+  --sg-ansi-9: color-mix(in srgb, var(--sg-critical) 75%, var(--sg-ink));
+  --sg-ansi-10: color-mix(in srgb, var(--sg-positive) 75%, var(--sg-ink));
+  --sg-ansi-11: color-mix(in srgb, var(--sg-caution) 75%, var(--sg-ink));
+  --sg-ansi-12: color-mix(in srgb, var(--sg-accent) 75%, var(--sg-ink));
+  --sg-ansi-13: color-mix(in srgb, var(--sg-loop) 75%, var(--sg-ink));
+  --sg-ansi-14: color-mix(in srgb, var(--sg-syn-type) 75%, var(--sg-ink));
+  --sg-ansi-15: var(--sg-ink);
+}
+
+/* Block cursor of a live terminal: a hard blink, not the soft pulse used for activity. */
+@keyframes sg-cursor-blink {
+  50% { opacity: 0; }
+}
+.sg-terminal-cursor {
+  animation: sg-cursor-blink 1.1s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-terminal-cursor { animation: none; }
+}
+
+/*
  * Hue slider: the element carries its own inline gradient, so remove the native track. Browser
  * engines use separate pseudo-elements and cannot share one selector.
  */

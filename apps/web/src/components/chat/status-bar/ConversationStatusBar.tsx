@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { AgentConfig, ConversationDto } from '@sillage/protocol'
 import type { BackgroundWork } from '../../../lib/background'
-import { setPanelOpen, setPanelTab } from '../../../lib/panel'
+import { setPanelOpen, setPanelTab, showAgentList } from '../../../lib/panel'
 import type { StatusItem } from '../../../lib/status-bar'
 import { useStatusData } from '../../../lib/status-data'
 import type { SubAgent } from '../../../lib/subagents'
@@ -26,6 +26,8 @@ export function ConversationStatusBar({ conversation, stream, config, runningSub
   const open = (place: StatusPlace) => {
     if (place === 'usage') onOpenUsage()
     else if (place === 'details') onOpenDetails()
+    // The list, not a sub-agent thread left selected from an earlier visit.
+    else if (place === 'agents') showAgentList()
     else {
       setPanelTab(place)
       setPanelOpen(true)

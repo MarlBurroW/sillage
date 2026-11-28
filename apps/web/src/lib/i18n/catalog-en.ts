@@ -1201,7 +1201,7 @@ export const en = {
   'actions.form.descriptionPlaceholder': 'What this button does',
   'actions.form.save': 'Save',
   'actions.form.create': 'Create',
-  'panel.tab.agents': 'Sub-agents',
+  'panel.tab.agents': 'Agents and background work',
   'panel.tab.mcp': 'MCP',
   'panel.tree.hide': 'Hide the file tree',
   'panel.folder.attached': 'Project folders',
@@ -3891,9 +3891,9 @@ export const en = {
   'directoryPicker.confirm': 'Choose this folder',
 
   // Subagent panel
-  'subagent.pane.empty.title': 'No sub-agent',
-  'subagent.pane.empty.description': 'Agents launched by the conversation will appear here, with their full thread.',
-  'subagent.pane.back': 'Back to the sub-agent list',
+  'subagent.pane.empty.title': 'Nothing running',
+  'subagent.pane.empty.description': 'Sub-agents, workflows and background commands launched by the conversation will appear here.',
+  'subagent.pane.back': 'Back to the list',
   'subagent.pane.starting': 'The sub-agent is starting...',
   'subagent.pane.stop': 'Stop this sub-agent',
   'subagent.pane.silent': "This sub-agent hasn't sent anything.",

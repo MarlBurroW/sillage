@@ -114,7 +114,7 @@ try {
     for (const mode of modes) {
       if (mode === 'expanded') await panel.getByRole('button', { name: 'Afficher par-dessus la conversation', exact: true }).click()
       if (mode === 'fullscreen') await panel.getByRole('button', { name: 'Afficher l’IDE en plein écran', exact: true }).click()
-      for (const tab of ['Fichiers', 'Git', 'Historique', 'Terminaux', 'Actions', 'Sous-agents', 'MCP']) {
+      for (const tab of ['Fichiers', 'Git', 'Historique', 'Terminaux', 'Actions', 'Agents et tâches de fond', 'MCP']) {
         await rail.getByRole('button', { name: tab, exact: true }).click()
         const empty = panel.locator('[data-panel-empty]:visible')
         await empty.waitFor()

@@ -26,7 +26,7 @@ import { useConversationConfig } from '../lib/conversation-config'
 import { CardRefContext } from '../lib/card-refs'
 import { FileLinkContext } from '../lib/file-links'
 import { useTranslate } from '../lib/i18n'
-import { clearSubAgent, setPanelOpen, setPanelTab, usePanelLayout, usePanelPresence, usePanelTab } from '../lib/panel'
+import { clearSubAgent, setPanelOpen, setPanelTab, showAgentList, usePanelLayout, usePanelPresence, usePanelTab } from '../lib/panel'
 import { useProjects } from '../lib/projects'
 import { useTrackRead } from '../lib/reads'
 import { useCurrentUser } from '../lib/session'
@@ -435,7 +435,7 @@ export function ConversationPage() {
            */}
           <SignalRow
             signals={signals}
-            onSelect={() => setPanelOpen(true)}
+            onSelect={showAgentList}
             className="mx-auto sg-conversation-width px-1.5 pb-2"
           />
 
