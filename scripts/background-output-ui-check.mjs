@@ -43,11 +43,11 @@ async function mount(page) {
     const { AgentsPane } = await import('/src/components/panel/AgentsPane.tsx')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
 
-    const work = (id, kind, description) => ({
-      id, kind, description, activity: null, lastTool: null, toolUses: 0, totalTokens: 0, workflowName: null, workflow: null,
+    const work = (id, kind, description, command = null) => ({
+      id, kind, description, activity: null, lastTool: null, toolUses: 0, totalTokens: 0, workflowName: null, workflow: null, command,
     })
     const background = [
-      work('shell', 'local_bash', 'pnpm test --watch'),
+      work('shell', 'local_bash', 'pnpm test --watch', 'pnpm test --watch --reporter=spec'),
       work('long', 'local_bash', 'docker compose logs -f'),
       work('gone', 'local_bash', 'sleep 600'),
       { ...work('wf', 'local_workflow', 'Revue en parallèle'), workflowName: 'review' },
@@ -104,21 +104,26 @@ try {
     await row('pnpm test').click()
     assert.equal(await row('pnpm test').getAttribute('aria-expanded'), 'true')
     const shellOutput = pane.locator('pre').first()
-    await shellOutput.waitFor()
+    // The terminal shows its loading line first: wait for the output itself.
+    await shellOutput.getByText('test 1').first().waitFor()
     const first = await shellOutput.innerText()
     assert.doesNotMatch(first, /\u001b|\[32m/)
     assert.match(first, /✓ test 1/)
     assert.match(first, /\[####\] 100%/)
     assert.doesNotMatch(first, /20%/)
+    // Drawn as a terminal: the command as the prompt line, the program's colors kept.
+    await pane.getByText('pnpm test --watch --reporter=spec', { exact: true }).waitFor()
+    assert.equal(await shellOutput.locator('span[style*="--sg-ansi-2"]').first().innerText(), '✓')
     // Polling brings new lines while the row stays open.
     await pane.getByText('✓ test 3').waitFor({ timeout: 6000 })
 
     await row('docker compose').click()
     const longOutput = pane.locator('pre').nth(1)
-    await longOutput.waitFor()
+    await longOutput.getByText('GET /api/item/').first().waitFor()
     assert.match(await pane.innerText(), /Fin de la sortie : \d+([,.]\d+)? ko sur \d+([,.]\d+)? ko/)
     // Follows the end, like a terminal.
-    const atEnd = () => longOutput.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight < 8)
+    const longScroller = longOutput.locator('xpath=..')
+    const atEnd = () => longScroller.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight < 8)
     assert.ok(await atEnd())
 
     await row('sleep 600').click()
@@ -126,15 +131,16 @@ try {
     await page.screenshot({ path: `${output}/${name}.png`, fullPage: true })
 
     // Scrolled up, the reader keeps their place when new lines arrive.
-    await longOutput.evaluate((node) => { node.scrollTop = 0; node.dispatchEvent(new Event('scroll')) })
+    await longScroller.evaluate((node) => { node.scrollTop = 0; node.dispatchEvent(new Event('scroll')) })
     const before = reads.get('long')
     for (let i = 0; i < 60 && reads.get('long') === before; i++) await delay(100)
     await delay(200)
-    assert.equal(await longOutput.evaluate((node) => node.scrollTop), 0)
+    assert.equal(await longScroller.evaluate((node) => node.scrollTop), 0)
 
     // Closing stops the reads.
     await row('pnpm test').click()
-    assert.equal(await pane.locator('pre').count(), 1)
+    // The other two stay open: the long log and the unavailable one.
+    assert.equal(await pane.locator('pre').count(), 2)
     const stopped = reads.get('shell')
     await delay(2000)
     assert.equal(reads.get('shell'), stopped)

@@ -34,10 +34,15 @@ export interface BackgroundWork {
   subagentType: string | null
   /** Stoppable although the CLI cannot stop background work in general (a Codex goal, which pauses). */
   stoppable: boolean
+  /** Shell line that started it (Bash, Monitor), shown as the terminal prompt; null for other work. */
+  command: string | null
 }
 
 export function buildBackground(state: ChatState): BackgroundWork[] {
   const works: BackgroundWork[] = []
+  const tools = new Map(
+    state.items.flatMap((item) => (item.kind === 'tool' ? [[item.id, item] as const] : [])),
+  )
   const spawned = new Set(
     state.items
       .filter((item) => item.kind === 'tool' && isSpawnTool(item.name))
@@ -65,6 +70,7 @@ export function buildBackground(state: ChatState): BackgroundWork[] {
       parentTaskId: live.parentTaskId ?? task?.parentTaskId ?? null,
       subagentType: live.subagentType ?? task?.subagentType ?? null,
       stoppable: live.stoppable === true,
+      command: commandOf(task?.toolCallId ? tools.get(task.toolCallId)?.input : undefined),
     })
   }
 
@@ -96,23 +102,9 @@ export function useBackgroundTaskOutput(conversationId: string, taskId: string, 
   })
 }
 
-/**
- * Output as text: the CLI hands back raw terminal bytes. Drops CSI/OSC sequences and other escapes,
- * and resolves carriage-return redraws (progress bars) to the last state of each line.
- */
-export function plainTerminalText(raw: string): string {
-  const stripped = raw
-    .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, '')
-    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
-    .replace(/\u001b[@-Z\\-_]/g, '')
-  return stripped
-    .split('\n')
-    .map((line) => {
-      // CRLF endings first, so only redraws remain; with none, lastIndexOf's -1 keeps the whole line.
-      const trimmed = line.replace(/\r+$/, '')
-      return trimmed.slice(trimmed.lastIndexOf('\r') + 1)
-    })
-    .join('\n')
+function commandOf(input: unknown): string | null {
+  const command = input && typeof input === 'object' ? (input as { command?: unknown }).command : null
+  return typeof command === 'string' && command.trim() ? command : null
 }
 
 /**

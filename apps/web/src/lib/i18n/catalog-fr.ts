@@ -1191,7 +1191,7 @@ export const fr: Catalog = {
   'actions.form.descriptionPlaceholder': 'Ce que fait ce bouton',
   'actions.form.save': 'Enregistrer',
   'actions.form.create': 'Créer',
-  'panel.tab.agents': 'Sous-agents',
+  'panel.tab.agents': 'Agents et tâches de fond',
   'panel.tab.mcp': 'MCP',
   'panel.tree.hide': "Masquer l'arborescence",
   'panel.folder.attached': 'Dossiers du projet',
@@ -3883,10 +3883,10 @@ export const fr: Catalog = {
   'directoryPicker.confirm': 'Choisir ce dossier',
 
   // Subagent panel
-  'subagent.pane.empty.title': 'Aucun sous-agent',
+  'subagent.pane.empty.title': 'Rien en cours',
   'subagent.pane.empty.description':
-    'Les agents lancés par la conversation apparaîtront ici, avec leur fil complet.',
-  'subagent.pane.back': 'Revenir à la liste des sous-agents',
+    'Les sous-agents, workflows et commandes de fond lancés par la conversation apparaîtront ici.',
+  'subagent.pane.back': 'Revenir à la liste',
   'subagent.pane.starting': 'Le sous-agent démarre...',
   'subagent.pane.stop': 'Arrêter ce sous-agent',
   'subagent.pane.silent': "Ce sous-agent n'a rien transmis.",

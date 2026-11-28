@@ -5,9 +5,10 @@ import { AGENT_CAPABILITIES, type AgentKind } from '@sillage/protocol'
 import { ArrowLeft, Bot, ChevronRight, Radio, Square, SquareTerminal, Target, Waves } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from 'react'
 import { formatBytes } from '../../lib/attachments'
+import { parseAnsi } from '../../lib/ansi'
+import { AnsiText } from '../AnsiText'
 import {
   hasReadableOutput,
-  plainTerminalText,
   useBackgroundTaskOutput,
   useStopBackgroundTask,
   type BackgroundWork,
@@ -277,60 +278,91 @@ function BackgroundRow({ task, rows }: { task: BackgroundWork; rows: BackgroundR
           <WorkflowPhases progress={task.workflow} onOpenAgent={showWorkflowAgent} />
         </div>
       ) : null}
-      {expanded ? <BackgroundOutput conversationId={rows.conversationId} taskId={task.id} /> : null}
+      {expanded ? <BackgroundOutput conversationId={rows.conversationId} taskId={task.id} command={task.command} /> : null}
     </div>
   )
 }
 
 /**
- * Tail of a background shell, refreshed while open. Follows the end like a terminal unless the
- * reader scrolled up, so new lines never yank them away from what they are reading.
+ * Tail of a background shell, refreshed while open, drawn as the terminal it runs in: the command
+ * as the prompt line, the program's colors, a blinking cursor while it runs (a listed task is a
+ * running one). Follows the end like a terminal unless the reader scrolled up, so new lines never
+ * yank them away from what they are reading.
  */
-function BackgroundOutput({ conversationId, taskId }: { conversationId: string; taskId: string }) {
+function BackgroundOutput({
+  conversationId,
+  taskId,
+  command,
+}: {
+  conversationId: string
+  taskId: string
+  command: string | null
+}) {
   const t = useTranslate()
   const { data, isError, isPending } = useBackgroundTaskOutput(conversationId, taskId, true)
-  const scroller = useRef<HTMLPreElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
   const following = useRef(true)
-  const text = useMemo(() => (data ? plainTerminalText(data.output).replace(/\n+$/, '') : ''), [data])
+  const lines = useMemo(() => {
+    if (!data) return []
+    const parsed = parseAnsi(data.output)
+    // Trailing newlines would push the cursor onto empty lines below the last output.
+    while (parsed.length > 0 && parsed[parsed.length - 1]!.length === 0) parsed.pop()
+    return parsed
+  }, [data])
 
   useLayoutEffect(() => {
     const node = scroller.current
     if (node && following.current) node.scrollTop = node.scrollHeight
-  }, [text])
+  }, [lines])
   // A fresh row starts at the end, whatever the previous one left behind.
   useEffect(() => {
     following.current = true
   }, [taskId])
 
-  let body: ReactNode
-  if (isError) body = <p className="text-[0.6875rem] text-ink-faint">{t('panel.background.output.unavailable')}</p>
-  else if (isPending) body = <p className="text-[0.6875rem] text-ink-faint">{t('panel.background.output.loading')}</p>
-  else if (!text) body = <p className="text-[0.6875rem] text-ink-faint">{t('panel.background.output.empty')}</p>
-  else
-    body = (
-      <pre
+  let status: string | null = null
+  if (isError) status = t('panel.background.output.unavailable')
+  else if (isPending) status = t('panel.background.output.loading')
+  else if (lines.length === 0) status = t('panel.background.output.empty')
+
+  return (
+    <div className="sg-ansi overflow-hidden rounded-md border border-line bg-sunken font-mono text-[0.6875rem] leading-relaxed">
+      {command ? (
+        <div className="flex gap-1.5 border-b border-line px-2 py-1 text-ink-soft" title={command}>
+          <span aria-hidden className="shrink-0 select-none text-accent">$</span>
+          <span className="truncate">{command}</span>
+        </div>
+      ) : null}
+      <div
         ref={scroller}
         onScroll={(event) => {
           const node = event.currentTarget
           following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8
         }}
-        className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[0.6875rem] leading-relaxed text-ink-muted"
+        className="max-h-80 overflow-auto px-2 py-1.5"
       >
-        {text}
-      </pre>
-    )
-
-  return (
-    <div className="flex flex-col gap-1 border-t border-line pt-1.5">
-      {body}
-      {data?.truncated ? (
-        <p className="text-[0.625rem] text-ink-faint">
-          {t('panel.background.output.truncated', {
-            shown: formatBytes(new TextEncoder().encode(data.output).length),
-            total: formatBytes(data.totalBytes),
-          })}
-        </p>
-      ) : null}
+        {data?.truncated ? (
+          // The tail is what the CLI keeps: the cut is above, so say so where it happens.
+          <p className="mb-1 select-none text-ink-faint">
+            {'… '}
+            {t('panel.background.output.truncated', {
+              shown: formatBytes(new TextEncoder().encode(data.output).length),
+              total: formatBytes(data.totalBytes),
+            })}
+          </p>
+        ) : null}
+        <pre className="whitespace-pre-wrap break-words font-[inherit] text-ink">
+          {status ? <span className="text-ink-faint">{status}</span> : <AnsiText lines={lines} />}
+          {isError ? null : (
+            <span
+              aria-hidden
+              className={cx(
+                'sg-terminal-cursor inline-block h-[1.15em] w-[0.6em] translate-y-[0.2em] bg-ink-soft',
+                status ? 'ml-1.5' : 'ml-px',
+              )}
+            />
+          )}
+        </pre>
+      </div>
     </div>
   )
 }
