@@ -9,6 +9,7 @@ import { translate, translateError } from '../../lib/i18n'
 import { Banner, cx } from '../ui'
 import { ElicitationPrompt } from './ElicitationPrompt'
 import { McpInstallPrompt } from './McpInstallPrompt'
+import { SkillInstallPrompt } from './SkillInstallPrompt'
 import { MessageBubble } from './MessageBubble'
 import { PermissionPrompt } from './PermissionPrompt'
 import { PlanReview } from './PlanReview'
@@ -175,6 +176,15 @@ export function ChatThread({
           case 'mcp_install':
             return (
               <McpInstallPrompt
+                key={item.id}
+                conversationId={conversationId}
+                item={item}
+                canDecide={canDecide}
+              />
+            )
+          case 'skill_install':
+            return (
+              <SkillInstallPrompt
                 key={item.id}
                 conversationId={conversationId}
                 item={item}

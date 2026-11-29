@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -8,9 +8,13 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { conversations, mcpServers, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users } from '@sillage/db'
 import { DEFAULT_CLAUDE_CONFIG, type McpServer, type McpServerListDto } from '@sillage/protocol'
 import { proposeMcpInstall } from '../src/agents/mcp-install.js'
+import { proposeSkillInstall } from '../src/skill-library/agent-install.js'
+import { SkillSources } from '../src/skill-library/sources.js'
+import { SkillLibrary } from '../src/skill-library/store.js'
+import { registerSkillInstallRoutes } from '../src/http/routes/skill-installs.js'
 import { liveSessionContext } from '../src/agents/overview.js'
 import { transferTarget } from '../src/conversations/project-transfer.js'
 import type { Config } from '../src/config.js'
@@ -66,7 +70,9 @@ async function harness(t: TestContext) {
   const log = new EventLog(db)
   const secrets = new SecretStore(db, randomBytes(32))
   const sessions = { async sendMessage() {}, async reloadConfig() {} } as unknown as SessionManager
-  const ctx = { db, config: { paths: { data: dir, memory: join(dir, 'memory') }, mcp: { sillageServer: true } } as unknown as Config } as AppContext
+  const ctx = { db, config: { paths: { data: dir, memory: join(dir, 'memory'), database: dbPath }, mcp: { sillageServer: true }, skills: { library: true } } as unknown as Config } as AppContext
+  const skillSourceCache = new SkillSources(db, join(dir, 'skill-sources'))
+  const library = new SkillLibrary(db, join(dir, 'skill-library'), () => {}, skillSourceCache)
 
   const app = Fastify()
   // The account comes from a header: each call says who is asking.
@@ -75,6 +81,7 @@ async function harness(t: TestContext) {
   })
   registerErrorHandler(app)
   registerMcpRoutes(app, ctx, () => {}, { log, secrets, sessions })
+  registerSkillInstallRoutes(app, ctx, { log, library, sources: skillSourceCache, sessions })
   registerInstructionRoutes(app, ctx)
   registerMemoryRoutes(app, ctx)
   registerFileRoutes(app, ctx)
@@ -104,7 +111,8 @@ async function harness(t: TestContext) {
     assert.equal(run.status, 0, run.stderr)
     return JSON.parse(run.stdout).result as { content: { text: string }[]; isError?: boolean }
   }
-  return { db, dir, log, secrets, call, tool }
+  const skills = { log, library, sources: skillSourceCache, paths: ctx.config.paths, enabled: true }
+  return { db, dir, log, secrets, call, tool, skills }
 }
 
 const stdio = { type: 'stdio', command: 'true', args: [], env: {} }
@@ -223,6 +231,45 @@ test('an agent proposal is installed by whoever may write the chosen scope, and 
   assert.equal(installed.status, 200)
   assert.equal(secrets.resolve('TOKEN'), 'stored')
   assert.equal(db.select().from(mcpServers).where(eq(mcpServers.name, 'svc')).get()?.projectId, 'shared')
+})
+
+test('an agent skill proposal is installed by whoever may write the scope; a new repository takes an administrator', async (t) => {
+  const { db, dir, call, skills } = await harness(t)
+  db.delete(skillSources).run()
+  const upstream = join(dir, 'upstream')
+  await mkdir(join(upstream, 'notes'), { recursive: true })
+  await writeFile(join(upstream, 'notes', 'SKILL.md'), '---\nname: notes\ndescription: Take notes.\n---\n\nBody.\n')
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd: upstream, stdio: 'pipe' })
+  git('init', '-q', '-b', 'main')
+  git('add', '-A')
+  git('commit', '-q', '-m', 'init')
+  db.insert(skillSources).values({ id: 'team', name: 'team', url: upstream, ref: null, subpath: null, builtin: false, enabled: true, createdAt: 1, updatedAt: 1 }).run()
+
+  const propose = async (conversationId: string, userId: string) =>
+    (await proposeSkillInstall(skills, { id: conversationId, projectId: 'shared', userId }, { repository: 'team' })).event
+  const answer = (user: string, conversationId: string, requestId: string, body: object) =>
+    call(user, 'POST', `/api/conversations/${conversationId}/skill-installs/${requestId}`, body)
+  const install = (scope: 'project' | 'global') => ({ decision: 'installed', name: 'notes', scope })
+
+  // A member's session: theirs to decline, in neither scope to install; nobody answers for them.
+  const theirs = await propose('c-member', 'member')
+  assert.equal((await answer('member', 'c-member', theirs.requestId, install('project'))).code, 'project_edit_forbidden')
+  assert.equal((await answer('member', 'c-member', theirs.requestId, install('global'))).code, 'admin_only')
+  assert.equal((await answer('owner', 'c-member', theirs.requestId, install('project'))).code, 'conversation_not_found')
+  assert.equal((await answer('member', 'c-member', theirs.requestId, { decision: 'declined' })).status, 200)
+
+  // The owner installs in the project, not globally.
+  const mine = await propose('c-owner', 'owner')
+  assert.equal((await answer('owner', 'c-owner', mine.requestId, install('global'))).code, 'admin_only')
+  assert.equal((await answer('owner', 'c-owner', mine.requestId, install('project'))).status, 200)
+  assert.equal(db.select().from(librarySkills).where(eq(librarySkills.name, 'notes')).get()?.projectId, 'shared')
+
+  // A repository that is not a source: adding it is instance configuration, even for a project skill.
+  db.delete(librarySkills).run()
+  const unknown = await propose('c-owner', 'owner')
+  skills.log.append('c-owner', { ...unknown, requestId: 'fresh', sourceId: null, url: 'https://github.com/acme/notes.git', repository: 'acme/notes' })
+  skills.log.append('c-owner', { type: 'skill_install.resolved', requestId: unknown.requestId, decision: 'expired', skillId: null, name: null, scope: null, decidedBy: null })
+  assert.equal((await answer('owner', 'c-owner', 'fresh', install('project'))).code, 'skill_install_source_admin')
 })
 
 test('instructions and memory follow the same rule through the interface', async (t) => {

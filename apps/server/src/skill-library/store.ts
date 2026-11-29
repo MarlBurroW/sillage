@@ -395,13 +395,13 @@ export class SkillLibrary {
       : this.layout.disabledDir(row.id)
   }
 
-  /** Names must be unique across what a conversation sees: global plus project. Global skills collide with every project; project skills with global and their own project only. Disabled skills also count so reenabling cannot create duplicates. Claude would expose duplicates under different prefixes but make `/nom` ambiguous; Codex would list both. */
-  private assertFreeName(
+  /** Names must be unique across what a conversation sees: global plus project. Global skills collide with every project; project skills with global and their own project only. Disabled skills also count so reenabling cannot create duplicates. Claude would expose duplicates under different prefixes but make `/nom` ambiguous; Codex would list both. Returns the skill already holding the name, if any. */
+  nameClash(
     name: string,
     scope: LibrarySkillScope,
     projectId: string | null,
     exceptId?: string,
-  ): void {
+  ): LibrarySkillRow | null {
     const visible =
       scope === 'global'
         ? eq(librarySkills.name, name)
@@ -409,13 +409,21 @@ export class SkillLibrary {
             eq(librarySkills.name, name),
             or(eq(librarySkills.scope, 'global'), eq(librarySkills.projectId, projectId ?? '')),
           )
-    const clash = this.db
-      .select({ id: librarySkills.id })
+    return this.db
+      .select()
       .from(librarySkills)
       .where(visible)
       .all()
-      .find((row) => row.id !== exceptId)
-    if (clash) {
+      .find((row) => row.id !== exceptId) ?? null
+  }
+
+  private assertFreeName(
+    name: string,
+    scope: LibrarySkillScope,
+    projectId: string | null,
+    exceptId?: string,
+  ): void {
+    if (this.nameClash(name, scope, projectId, exceptId)) {
       throw conflict('skill_name_taken', 'A skill named {name} already exists where it would be visible.', {
         name,
       })
