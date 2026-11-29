@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type {
   AgentConfig,
   ElicitationAction,
@@ -66,6 +66,25 @@ export function useReorderConversations(projectId: string | null) {
 
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['conversations'] }),
   })
+}
+
+/**
+ * Mirror of the server rule that moves a conversation to the top of its project when its user
+ * writes in it. Applied locally right away so the sender's sidebar does not wait for the list
+ * refetch; the server's order replaces it on the next read. Pinned rows keep their own block.
+ */
+export function bumpConversationLocally(queryClient: QueryClient, conversationId: string) {
+  const previous = queryClient.getQueryData<ConversationDto[]>(ALL_CONVERSATIONS_KEY)
+  const index = previous?.findIndex((entry) => entry.id === conversationId) ?? -1
+  if (!previous || index < 0) return
+  const moved = previous[index]!
+  const first = previous.findIndex(
+    (entry) => entry.projectId === moved.projectId && entry.pinned === moved.pinned,
+  )
+  if (first === index) return
+  const next = previous.filter((entry) => entry.id !== conversationId)
+  next.splice(first, 0, moved)
+  queryClient.setQueryData(ALL_CONVERSATIONS_KEY, next)
 }
 
 export function useRenameConversation() {
