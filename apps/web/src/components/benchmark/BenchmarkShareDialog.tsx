@@ -241,9 +241,9 @@ export default function BenchmarkShareDialog({ benchmark, onClose }: { benchmark
                   href={ready ? benchmarkArchiveUrl(benchmark.id, cleaned) : undefined}
                   aria-disabled={!ready}
                   className={cx(
-                    'surface inline-flex h-11 items-center justify-center gap-1.5 rounded-md border border-line px-3 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:border-line-strong md:h-9 pointer-coarse:h-11',
+                    'inline-flex h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap md:h-9 pointer-coarse:h-11',
                     !ready && 'pointer-events-none opacity-45',
-                    !canPublish && 'gradient-accent border-transparent text-accent-ink shadow-card hover:brightness-110',
+                    canPublish ? 'surface border border-line text-ink transition-colors hover:border-line-strong' : 'sg-primary',
                   )}
                   data-share-archive
                 >
