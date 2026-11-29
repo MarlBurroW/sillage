@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query'
 import { useMemo, useSyncExternalStore } from 'react'
-import type { ConversationDto, ConversationStatus, ProjectDto, SessionFacts, SessionState, WorktreeStatusDto, WorktreeStatusListDto } from '@sillage/protocol'
+import { worktreeDisplayState, type ConversationDto, type ConversationStatus, type ProjectDto, type SessionFacts, type SessionState, type WorktreeStatusDto, type WorktreeStatusListDto } from '@sillage/protocol'
 import { useAllConversations } from './conversations'
 import { liveActivityAt, liveBackground, liveSeq, liveStatus, subscribeStatus } from './conversation-status'
 import { useProjects } from './projects'
@@ -88,7 +88,7 @@ export function useWallSources(now: number): WallSources {
         state,
         unread: unread === '1',
         favorite: conversation.favorite,
-        worktree: data === undefined ? undefined : tree?.state ?? null,
+        worktree: data === undefined ? undefined : tree ? worktreeDisplayState(tree) : null,
         // A session working right now is active now, even inside a long silent tool call.
         activityAt: stopped ? Math.max(conversation.updatedAt, Number(pushedAt) || 0) : now,
         createdAt: conversation.createdAt,

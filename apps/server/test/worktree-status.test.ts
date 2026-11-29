@@ -723,6 +723,79 @@ test('fusionné avec des restes : distinct du non commité, gardé tant que les 
   assert.equal(clean.kept, 0)
 })
 
+test('fusionné sans travail : un arbre neuf ou resté vierge ne passe pas pour livré', async (t) => {
+  const { repo, trees } = repository(t)
+  const dir = mkdtempSync(join(tmpdir(), 'sillage-worktree-db-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  t.after(() => sqlite.close())
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'project', name: 'project', workspacePath: repo, ownerId: 'owner', visibility: 'private', createdAt: 1 }).run()
+  const project = db.select().from(projects).where(sqlEq(projects.id, 'project')).get()!
+  const service = new WorktreeStatusService(db, new EventLog(db))
+  const find = async (path: string) => {
+    service.forget('project')
+    return (await service.current(project)).worktrees.find((tree) => tree.path === path)!
+  }
+  const register = (id: string, path: string, createdAt: number) =>
+    db.insert(worktrees).values({ id, projectId: 'project', name: id, path, baseRef: 'main', createdBy: 'owner', createdAt }).run()
+
+  // Just created: its tip is main's, exactly like a delivered fast-forward.
+  const fresh = addTree(repo, trees, 'feat/fresh')
+  register('wt-fresh', fresh, Date.now())
+  const created = await find(fresh)
+  assert.deepEqual([created.state, created.untouched], ['merged', true])
+
+  // Delivered by fast-forward: commits of its own, now in main.
+  const done = addTree(repo, trees, 'feat/done')
+  register('wt-done', done, 1)
+  write(done, 'src/feature.ts', 'export const feature = 1\n')
+  commitAll(done, 'feature')
+  git(repo, 'merge', '--ff-only', 'feat/done')
+  const delivered = await find(done)
+  assert.deepEqual([delivered.state, delivered.untouched], ['merged', false])
+
+  // Brought up to date with main afterwards: newer commits, none of them its own.
+  git(fresh, 'merge', '--ff-only', 'main')
+  assert.equal((await find(fresh)).untouched, true, 'a fast-forward to main is not work')
+
+  // Edited, then put back: nothing left, still nothing of its own.
+  write(fresh, 'src/app.ts', 'export const app = 9\n')
+  assert.deepEqual([(await find(fresh)).state, (await find(fresh)).untouched], ['dirty', false])
+  git(fresh, 'checkout', '--', '.')
+  assert.equal((await find(fresh)).untouched, true)
+
+  // Work delivered from a tree Sillage learned about afterwards: the branch history still shows it.
+  git(repo, 'worktree', 'remove', done)
+  db.update(worktrees).set({ removedAt: Date.now() }).where(sqlEq(worktrees.id, 'wt-done')).run()
+  const reused = join(trees, 'feat__done-again')
+  git(repo, 'worktree', 'add', reused, 'feat/done')
+  register('wt-again', reused, Date.now() + 60_000)
+  assert.equal((await find(reused)).untouched, false)
+
+  // Started from a teammate's branch, merged since without a commit from here: nothing of its own.
+  const shared = addTree(repo, trees, 'feat/shared')
+  register('wt-shared', shared, 1)
+  write(shared, 'src/shared.ts', 'export const shared = 1\n')
+  commitAll(shared, 'shared')
+  const review = join(trees, 'review')
+  git(repo, 'worktree', 'add', '-b', 'review/shared', review, 'feat/shared')
+  register('wt-review', review, 1)
+  git(repo, 'merge', '--no-ff', 'feat/shared', '-m', 'Merge feat/shared')
+  assert.deepEqual([(await find(review)).state, (await find(review)).untouched], ['merged', true])
+
+  // Squashed into main: commits ahead, content delivered.
+  const squashed = addTree(repo, trees, 'feat/squash')
+  register('wt-squash', squashed, 1)
+  write(squashed, 'src/squash.ts', 'export const squash = 1\n')
+  commitAll(squashed, 'squash')
+  git(repo, 'merge', '--squash', 'feat/squash')
+  git(repo, 'commit', '-m', 'squash feat/squash')
+  const merged = await find(squashed)
+  assert.deepEqual([merged.state, merged.ahead, merged.untouched], ['merged', 1, false])
+})
+
 test('nettoyage groupé : fusionnés et introuvables partent, le reste est laissé avec sa raison', async (t) => {
   const { repo, trees } = repository(t)
   const dir = mkdtempSync(join(tmpdir(), 'sillage-worktree-bulk-'))

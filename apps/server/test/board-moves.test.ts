@@ -100,7 +100,7 @@ function list(tree: Partial<WorktreeStatusDto>): WorktreeStatusListDto {
     fresh: true,
     worktrees: [{
       id: 'tree', name: 'feat/x', path: '/tmp/feat-x', branch: 'feat/x', external: false, state: 'merged',
-      ahead: 0, behind: 0, modified: 0, untracked: 0, conflicts: false, lastCommitAt: 9000, lastEditAt: null,
+      ahead: 0, behind: 0, modified: 0, untracked: 0, conflicts: false, lastCommitAt: 9000, lastEditAt: null, untouched: false,
       conversations: [{ id: 'worker', link: 'worktree', lastActiveAt: 9000 }],
       ...tree,
     } as WorktreeStatusDto],
@@ -115,7 +115,7 @@ test('la fusion du worktree passe sa carte en Terminé, une seule fois', (t) => 
   session('worker', id)
 
   // Fresh trees without independent commits already look merged but are not completed work.
-  assert.equal(closeMergedCards(db, project, list({ lastCommitAt: 4000 })), 0)
+  assert.equal(closeMergedCards(db, project, list({ untouched: true })), 0)
   assert.equal(row(id).column, 'review')
 
   // Sessions still working in trees prevent card completion.

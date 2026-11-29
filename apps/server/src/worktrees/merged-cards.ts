@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, inArray, max, or, isNull, ne } from 'drizzle-orm'
 import { cardNotes, cards, conversations, type Db, type ProjectRow } from '@sillage/db'
 import type { WorktreeStatusListDto } from '@sillage/protocol'
-import { hasOwnWork } from './own-work.js'
 import type { WorktreeStatusService } from './status-service.js'
 
 /** Columns from which merges move cards to 'Done'. */
@@ -26,13 +25,14 @@ export function closeMergedCards(db: Db, project: ProjectRow, list: WorktreeStat
     if (ids.length === 0) continue
 
     const linked = db
-      .select({ status: conversations.status, cardId: conversations.cardId, createdAt: conversations.createdAt })
+      .select({ status: conversations.status, cardId: conversations.cardId })
       .from(conversations)
       .where(inArray(conversations.id, ids))
       .all()
     // Sessions still working in the tree may not be finished.
     if (linked.some((row) => row.status === 'running' || row.status === 'awaiting_input')) continue
-    if (!hasOwnWork(db, tree, linked)) continue
+    // A tree created a minute ago also reads as merged; it holds no finished work.
+    if (tree.untouched) continue
 
     const cardIds = [...new Set(linked.map((row) => row.cardId).filter((id): id is string => id !== null))]
     if (cardIds.length === 0) continue

@@ -10,9 +10,11 @@ import { useCurrentUser } from '../../lib/session'
 import { translate, useTranslate } from '../../lib/i18n'
 import { resizeHandle } from '../../lib/resize-handle'
 import { useMediaQuery } from '../../lib/viewport'
+import { conversationWorktree, useWorktreeStatuses } from '../../lib/worktrees'
 import { PanelFocus } from '../PanelFocus'
 import { Markdown } from '../chat/Markdown'
 import { AgentIcon } from '../AgentIcon'
+import { WorktreeStateLine } from '../WorktreeTag'
 import { Badge, Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, cx } from '../ui'
 import { CardAttachments } from './CardAttachments'
 import { CardEditor } from './CardEditor'
@@ -119,6 +121,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
   const t = useTranslate()
   const navigate = useNavigate()
   const updateCard = useUpdateCard(projectId)
+  const { data: trees } = useWorktreeStatuses(projectId)
   const deleteCard = useDeleteCard(projectId)
   const publish = usePublishCard(projectId)
   const detach = useDetachCard(projectId)
@@ -287,30 +290,37 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
             <p className="text-sm text-ink-faint">{t('board.card.sessions.none')}</p>
           ) : (
             <ul className="flex flex-col gap-0.5">
-              {card.conversations.map((session) => (
-                <li key={session.id}>
-                  <Link
-                    to={`/p/${projectId}/c/${session.id}`}
-                    className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-surface-high"
-                  >
-                    <AgentIcon agent={session.agent} size={13} />
-                    <span
-                      className={cx(
-                        'min-w-0 flex-1 truncate text-sm',
-                        session.archivedAt ? 'text-ink-faint' : 'text-ink-soft',
-                      )}
+              {card.conversations.map((session) => {
+                // The tree this session shows in the session list, as its preview reads (readable
+                // on touch, unlike the tile's tooltip); just the branch once the tree is gone.
+                const tree = trees ? conversationWorktree(trees, session.id) : null
+                return (
+                  <li key={session.id}>
+                    <Link
+                      to={`/p/${projectId}/c/${session.id}`}
+                      className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-surface-high"
                     >
-                      {session.title}
-                    </span>
-                    {session.worktreeName ? (
-                      <span className="flex shrink-0 items-center gap-1 font-mono text-[0.6875rem] text-ink-faint">
-                        <GitBranch size={11} />
-                        {session.worktreeName}
+                      <AgentIcon agent={session.agent} size={13} />
+                      <span
+                        className={cx(
+                          'min-w-0 flex-1 truncate text-sm',
+                          session.archivedAt ? 'text-ink-faint' : 'text-ink-soft',
+                        )}
+                      >
+                        {session.title}
                       </span>
-                    ) : null}
-                  </Link>
-                </li>
-              ))}
+                      {tree ? (
+                        <WorktreeStateLine tree={tree} className="max-w-[55%] shrink-0 text-[0.6875rem]" />
+                      ) : session.worktreeName ? (
+                        <span className="flex shrink-0 items-center gap-1 font-mono text-[0.6875rem] text-ink-faint">
+                          <GitBranch size={11} />
+                          {session.worktreeName}
+                        </span>
+                      ) : null}
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>
