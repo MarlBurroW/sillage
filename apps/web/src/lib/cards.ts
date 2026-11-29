@@ -1,4 +1,5 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousSuggestions } from './suggestions'
 import type { CardColumn, CardDto, CardLinkDto, CardNoteDto, CardRelationDto, CardRelationKind } from '@sillage/protocol'
 import { api } from './api'
 
@@ -148,6 +149,7 @@ export function useCardSuggestions(projectId: string | undefined, query: string 
     },
     enabled: Boolean(projectId) && query !== null,
     staleTime: 15_000,
+    placeholderData: keepPreviousSuggestions<CardLinkDto[]>(['card-mentions', projectId]),
   })
 }
 

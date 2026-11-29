@@ -904,20 +904,11 @@ export function Composer({
         {configFeedback}
 
         {/* One frame surrounds field and toolbar as a single object illuminated by input focus. */}
-        <div className="sg-composer-frame surface flex flex-col gap-1 rounded-xl border border-line p-1.5 shadow-float">
-          <AttachmentTray
-            attachments={attachments}
-            uploading={uploading}
-            onRemove={removeAttachment}
-            inlineable={pasted}
-            onInline={(id) => void inlineAttachment(id)}
-          />
-
+        <div className="sg-composer-frame surface relative flex flex-col gap-1 rounded-xl border border-line p-1.5 shadow-float">
+          {/* Suggestions float above the frame rather than in its flow: a list that grows, shrinks or
+              closes as the user types would otherwise move the field and everything after it. */}
+          <div className="absolute inset-x-0 bottom-full z-30">
           {sessionToken && <SessionPicker sessions={sessionSuggestions} projectId={projectId} anyProject={referencesAnyProject} active={active} loading={searchingSessions} onPick={pickSession} onHover={setActive} />}
-
-          {referencedIds.length > 0 && <div className="flex flex-wrap gap-1 px-2 py-1" aria-label={t('sessionRef.attached')}>
-            {referencedIds.map(id => <SessionReference key={id} id={id} conversation={referenceSessions.get(id)} loading={searchingSessions} />)}
-          </div>}
 
           {sigil ? (
             <TokenPicker
@@ -956,6 +947,19 @@ export function Composer({
               onHover={setActive}
             />
           ) : null}
+          </div>
+
+          <AttachmentTray
+            attachments={attachments}
+            uploading={uploading}
+            onRemove={removeAttachment}
+            inlineable={pasted}
+            onInline={(id) => void inlineAttachment(id)}
+          />
+
+          {referencedIds.length > 0 && <div className="flex flex-wrap gap-1 px-2 py-1" aria-label={t('sessionRef.attached')}>
+            {referencedIds.map(id => <SessionReference key={id} id={id} conversation={referenceSessions.get(id)} loading={searchingSessions} />)}
+          </div>}
 
           {dictation.state === 'recording' && dictation.analyser ? (
             <DictationStrip analyser={dictation.analyser} onStop={() => void dictation.toggle()} />
