@@ -92,7 +92,7 @@ Every other value is commented in `values.yaml`.
 ## Upgrade
 
 ```bash
-helm upgrade sillage ./deploy/helm/sillage --reuse-values --set image.tag=0.14.0
+helm upgrade sillage ./deploy/helm/sillage --reuse-values --set image.tag=<version>
 ```
 
 Schema migrations run at server startup, before the port opens, so no init Job is

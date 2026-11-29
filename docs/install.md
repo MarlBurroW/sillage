@@ -149,7 +149,7 @@ Node.
    browser.
 
 3. Install and sign in to the agents inside Ubuntu: Sillage drives the Linux
-   `claude`, `codex`, `opencode` and `grok`, not the Windows ones.
+   `claude`, `codex`, `opencode` and `grok` (and the Antigravity and Copilot CLIs), not the Windows ones.
 
    ```bash
    curl -fsSL https://claude.ai/install.sh | bash && claude
@@ -184,11 +184,11 @@ its own, listed in the [desktop guide](desktop.md). Back these up together:
 
 | Path | What it holds |
 |---|---|
-| `sillage.db` | conversations, journals, projects, cards, settings |
+| `sillage.db` | conversations, journals, projects, cards, settings, and the encrypted Claude account sign-ins |
 | `secret.key` | the key encrypting stored secrets and git credentials: without it they are unreadable, even with the database |
 | `vapid.json` | the push notification keys: losing it unsubscribes every device |
 | `attachments/`, `conversation-media/`, `memory/`, `skill-library/`, `worktrees/` | files the database refers to |
-| `*-accounts/` | sign-ins of additional Claude, Codex, Grok and Antigravity accounts |
+| `codex-accounts/`, `grok-accounts/`, `antigravity-accounts/`, `copilot-accounts/` | sign-ins of additional Codex, Grok, Antigravity and Copilot accounts |
 
 Do not copy `sillage.db` while the server writes to it: the copy can be torn.
 Either stop the server first, or take an online copy with SQLite, which is
