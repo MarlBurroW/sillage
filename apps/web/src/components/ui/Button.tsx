@@ -7,10 +7,18 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md'
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'gradient-accent text-accent-ink shadow-card hover:brightness-110',
+  primary: 'sg-primary',
   secondary: 'surface border border-line text-ink hover:border-line-strong',
   ghost: 'text-ink-soft hover:bg-surface-high hover:text-ink',
   danger: 'text-critical hover:bg-critical/12',
+}
+
+// The primary rim repaints its background every frame; a background transition would chase it.
+const TRANSITIONS: Record<ButtonVariant, string> = {
+  primary: 'transition-[color,opacity] duration-150',
+  secondary: 'transition-[background,border-color,color] duration-150',
+  ghost: 'transition-[background,color] duration-150',
+  danger: 'transition-[background,color] duration-150',
 }
 
 const SIZES: Record<ButtonSize, string> = {
@@ -41,7 +49,7 @@ export function Button({
       aria-busy={busy || props['aria-busy']}
       className={cx(
         'inline-flex items-center justify-center rounded-md font-medium whitespace-nowrap',
-        'transition-[background,border-color,filter,color] duration-150',
+        TRANSITIONS[variant],
         'disabled:pointer-events-none',
         busy ? 'cursor-wait' : 'disabled:opacity-45',
         VARIANTS[variant],
@@ -49,7 +57,8 @@ export function Button({
         className,
       )}
     >
-      {busy ? <LoaderCircle size={16} aria-hidden="true" className="shrink-0 motion-safe:animate-spin" /> : icon}
+      {/* A busy primary keeps its icon: its rim turns into the progress comet. */}
+      {busy && variant !== 'primary' ? <LoaderCircle size={16} aria-hidden="true" className="shrink-0 motion-safe:animate-spin" /> : icon}
       {children}
     </button>
   )
