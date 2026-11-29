@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { conversationPath } from '@sillage/protocol'
 import type { MessageItem } from '../../lib/chat-fold'
 import {
+  bumpConversationLocally,
   compactConversation,
   conversationsKey,
   forkConversation,
@@ -107,6 +108,7 @@ export function useConversationActions({
     await flushConfig()
     const configMs = performance.now() - started
     await sendMessage(conversationId, text, attachmentIds, mentions, skills)
+    bumpConversationLocally(queryClient, conversationId)
     recordPerformance('send', { configMs, postMs: performance.now() - started - configMs })
     void queryClient.invalidateQueries({ queryKey: conversationsKey(projectId) })
   }
@@ -115,6 +117,7 @@ export function useConversationActions({
     if (!conversationId) return
     await flushConfig()
     await steerConversation(conversationId, text, attachmentIds, mentions, skills)
+    bumpConversationLocally(queryClient, conversationId)
   }
 
   return {

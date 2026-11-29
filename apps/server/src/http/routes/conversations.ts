@@ -1,4 +1,5 @@
 import { continueInProject } from '../../conversations/continue-in-project.js'
+import { bumpConversation } from '../../conversations/bump.js'
 import { join } from 'node:path'
 import { readableConversation, readableConversationFilter } from '../../conversations/access.js'
 import { randomUUID } from 'node:crypto'
@@ -821,6 +822,7 @@ export function registerConversationRoutes(
     const files = resolveAttachments(user.id, body.attachmentIds)
     await sessions.sendMessage(id, body.clientMessageId, body.text, files, body.mentions, body.skills)
     attachments.claim(body.attachmentIds, id)
+    if (bumpConversation(ctx.db, conversation)) sessions.statusBus.emit('lists')
 
     return reply.status(202).send({ accepted: true })
   })
@@ -830,7 +832,7 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     const body = steerBodySchema.parse(request.body)
-    await loadWritable(id, user.id)
+    const conversation = await loadWritable(id, user.id)
 
     const files = resolveAttachments(user.id, body.attachmentIds)
     const steered = await sessions.steer(
@@ -848,6 +850,7 @@ export function registerConversationRoutes(
       )
     }
     attachments.claim(body.attachmentIds, id)
+    if (bumpConversation(ctx.db, conversation)) sessions.statusBus.emit('lists')
 
     return reply.status(202).send({ accepted: true })
   })
