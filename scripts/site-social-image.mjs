@@ -129,6 +129,53 @@ export async function renderFilmPosters(browser) {
   }
 }
 
+/**
+ * Render the narrated tour's still for the home page, one per theme: the brand on its water,
+ * the developer who narrates it (his portrait, his name and a voice meter), and the wall of
+ * sessions, the tour's own subject. No words that would need a translation: both languages
+ * share it.
+ */
+export async function renderTourStills(browser) {
+  const [symbol, font, portrait] = await Promise.all([
+    readFile(new URL('docs/brand/symbol.svg', root), 'utf8'),
+    readFile(new URL('site/fonts/archivo-latin.woff2', root)),
+    // The portrait and the spelling of the film's own opening card.
+    readFile(new URL('docs/brand/narrator.jpg', root)),
+  ])
+  // A voice meter at rest: bars of uneven height, mirrored around the middle one.
+  const bars = [14, 26, 40, 22, 48, 30, 18, 30, 48, 22, 40, 26, 14]
+  for (const [name, theme] of Object.entries(posterThemes)) {
+    const wall = await readFile(new URL(`site/screenshots/wall-2x-${name}.webp`, root))
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+    try {
+      await page.setContent(`<!doctype html><html lang="en"><head><style>
+        @font-face { font-family: Archivo; src: url(data:font/woff2;base64,${font.toString('base64')}); font-weight: 100 900; font-stretch: 62% 125%; }
+        body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: radial-gradient(60% 80% at 80% 30%, ${theme.foam}, ${theme.paper} 75%); color: ${theme.ink}; font-family: Archivo, sans-serif; }
+        .water { position: absolute; inset: 0; }
+        .brand { position: absolute; left: 120px; top: 118px; display: flex; align-items: center; gap: 26px; font-size: 124px; font-weight: 640; font-stretch: 114%; letter-spacing: -4px; }
+        .brand svg { width: 124px; height: 124px; color: ${theme.wake}; }
+        .voice { position: absolute; left: 120px; top: 318px; display: flex; align-items: center; gap: 26px; padding: 16px 40px 16px 16px; border: 1px solid ${theme.line}; border-radius: 99px; background: ${theme.paper}; box-shadow: 0 30px 70px -30px ${theme.shadow}; }
+        .voice img { width: 112px; height: 112px; border-radius: 50%; box-shadow: 0 0 0 4px ${theme.wake}; }
+        .voice strong { font-size: 46px; font-weight: 640; font-stretch: 110%; letter-spacing: -1px; }
+        .meter { display: flex; align-items: center; gap: 7px; margin-left: 10px; }
+        .meter i { width: 8px; border-radius: 8px; background: ${theme.wake}; }
+        .shot { position: absolute; left: 120px; top: 540px; width: 1680px; border: 1px solid ${theme.line}; border-radius: 14px; overflow: hidden; box-shadow: 0 40px 90px -30px ${theme.shadow}; }
+        .shot img { display: block; width: 100%; }
+      </style></head><body>
+        <svg class="water" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">${posterWater(theme)}</svg>
+        <div class="brand">${symbol}<span>Sillage</span></div>
+        <div class="voice"><img src="data:image/jpeg;base64,${portrait.toString('base64')}" alt=""><strong>MarlburroW</strong><span class="meter">${bars.map((h) => `<i style="height:${h}px"></i>`).join('')}</span></div>
+        <div class="shot"><img src="data:image/webp;base64,${wall.toString('base64')}" alt=""></div>
+      </body></html>`)
+      await page.evaluate(() => document.fonts.ready)
+      await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode())))
+      await page.screenshot({ path: fileURLToPath(new URL(`site/film/tour-${name}.jpg`, root)), type: 'jpeg', quality: 86 })
+    } finally {
+      await page.close()
+    }
+  }
+}
+
 /** Pages whose links deserve their own card rather than the product one. Static text only: no count that would go stale. */
 const pageCards = {
   en: [
@@ -197,6 +244,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       await renderPageCards(browser, language)
     }
     await renderFilmPosters(browser)
+    await renderTourStills(browser)
   } finally {
     await browser.close()
   }

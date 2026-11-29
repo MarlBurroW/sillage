@@ -518,26 +518,55 @@ try {
   }
   console.log('PASS one-row top bar in both languages from 360 to 960px')
 
+  // Two films share one dialog: the narrated tour and the two-minute film. A link plays its own
+  // film and shows only that one; a direct address opens it without playing.
   for (const width of [1440, 390]) {
     const page = await openPage('index.html', { viewport: { width, height: 1000 } })
     const dialog = page.locator('[data-film-dialog]')
-    await page.locator('a[data-film-open]').first().click()
-    await dialog.waitFor({ state: 'visible' })
-    await page.waitForFunction(() => !document.querySelector('[data-film]').paused)
-    await page.keyboard.press('Escape')
-    await dialog.waitFor({ state: 'hidden' })
-    await page.waitForFunction(() => document.querySelector('[data-film]').paused)
-    await page.goto(`${base}index.html#film`)
-    await dialog.waitFor({ state: 'visible' })
-    assert.ok(await page.locator('[data-film]').evaluate((video) => video.paused), 'Film deep links do not autoplay')
-    await dialog.locator('[data-dialog-close]').click()
-    await page.evaluate(() => { location.hash = '#top' })
-    await page.evaluate(() => { location.hash = '#film' })
-    await dialog.waitFor({ state: 'visible' })
-    assert.ok(await page.locator('[data-film]').evaluate((video) => video.paused))
+    const paused = (name) => page.evaluate((film) => document.querySelector(`video[data-film="${film}"]`).paused, name)
+    for (const [name, other] of [['tour', 'film'], ['film', 'tour']]) {
+      await page.locator(`a[data-film-open="${name}"]`).first().click()
+      await dialog.waitFor({ state: 'visible' })
+      await page.waitForFunction((film) => !document.querySelector(`video[data-film="${film}"]`).paused, name)
+      assert.ok(await dialog.locator(`video[data-film="${name}"]`).isVisible(), `The ${name} link shows its film at ${width}px`)
+      assert.ok(await dialog.locator(`video[data-film="${other}"]`).isHidden(), `The ${name} link hides the other film at ${width}px`)
+      assert.ok(await dialog.locator(`[data-film-title="${name}"]`).isVisible(), `The dialog names the ${name}`)
+      assert.ok(await dialog.locator(`[data-film-title="${other}"]`).isHidden())
+      assert.ok(await paused(other), `Only the ${name} plays`)
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      await page.waitForFunction((film) => document.querySelector(`video[data-film="${film}"]`).paused, name)
+    }
+    for (const name of ['film', 'tour']) {
+      await page.goto(`${base}index.html#${name}`)
+      await dialog.waitFor({ state: 'visible' })
+      assert.ok(await dialog.locator(`video[data-film="${name}"]`).isVisible())
+      assert.ok(await paused(name), `The #${name} address does not autoplay`)
+      await dialog.locator('[data-dialog-close]').click()
+      await page.evaluate(() => { location.hash = '#top' })
+      await page.evaluate((hash) => { location.hash = hash }, `#${name}`)
+      await dialog.waitFor({ state: 'visible' })
+      assert.ok(await paused(name))
+      await dialog.locator('[data-dialog-close]').click()
+      await dialog.waitFor({ state: 'hidden' })
+    }
     await page.context().close()
   }
-  console.log('PASS film playback, close pauses, and direct links without autoplay')
+  // The French page plays the French narration, with French captions and its own still.
+  {
+    const french = await openPage('fr/index.html')
+    const tour = french.locator('video[data-film="tour"]')
+    assert.match(await tour.locator('source').getAttribute('src'), /film\/fr\/tour\.mp4$/)
+    assert.equal(await tour.locator('track').getAttribute('srclang'), 'fr')
+    assert.match(await tour.locator('track').getAttribute('src'), /film\/fr\/tour\.vtt$/)
+    assert.match(await tour.getAttribute('data-poster'), /film\/fr\/tour-poster\.jpg$/)
+    const english = await openPage('index.html')
+    assert.match(await english.locator('video[data-film="tour"] source').getAttribute('src'), /^film\/tour\.mp4$/)
+    assert.equal(await english.locator('video[data-film="tour"] track').getAttribute('srclang'), 'en')
+    await french.context().close()
+    await english.context().close()
+  }
+  console.log('PASS tour and film playback, close pauses, direct links without autoplay, French narration on the French page')
 
   const animated = await openPage('index.html', { reducedMotion: 'no-preference' })
   // Time-based animations only: scroll-driven ones follow the reader and never finish on their own.
@@ -580,8 +609,11 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${file}: no-JavaScript layout fits the viewport`)
     for (const panel of await page.getByRole('tabpanel').all()) assert.ok(await panel.isVisible(), `${file}: all panels remain readable without JavaScript`)
     if (file === 'index.html') {
-      assert.ok(await page.locator('#film [data-film]').isVisible())
-      assert.equal(await page.locator('[data-film]').getAttribute('controls'), '')
+      // Without the dialog the tour plays in the page; the short film stays one link away.
+      assert.ok(await page.locator('#film video[data-film="tour"]').isVisible())
+      assert.equal(await page.locator('video[data-film="tour"]').getAttribute('controls'), '')
+      assert.ok(await page.locator('#film video[data-film="film"]').isHidden())
+      assert.ok(await page.locator('.film-also a[href$="sillage-film.mp4"]').isVisible())
       assert.equal(await page.locator('canvas[data-wake]').getAttribute('data-wake-ready'), null)
     }
     if (file === 'download.html') {

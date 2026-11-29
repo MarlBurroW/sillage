@@ -790,6 +790,8 @@ main:not(:has(.hero)) { --section: clamp(4rem, 7.5vw, 6.5rem); }
 .film { display: grid; grid-template-columns: var(--cols); gap: 2rem 4rem; align-items: center; }
 .film-text { display: grid; gap: 1rem; }
 .film-text p { color: var(--muted); }
+.film-also .film-link { font-size: 0.9375rem; color: var(--ink); }
+.film-link small { color: var(--muted); font-weight: 400; }
 .film video { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--sunken); box-shadow: var(--shadow); }
 
 /*
@@ -798,8 +800,10 @@ main:not(:has(.hero)) { --section: clamp(4rem, 7.5vw, 6.5rem); }
  */
 .film-poster { position: relative; display: none; }
 .js #film .film-poster { display: block; }
-/* The player moves to its dialog when the script runs; until then the still stands in for it. */
+/* The players move to their dialog when the script runs; until then the still stands in for them. */
 .js #film video { display: none; }
+/* Without the script only the tour plays in the page; the short film is a link to its file. */
+.film video[hidden], .film-modal-content video[hidden] { display: none; }
 .film-poster img { width: 100%; transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .film-poster:hover img { transform: scale(1.015); }
 
