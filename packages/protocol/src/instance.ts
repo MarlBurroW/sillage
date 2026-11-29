@@ -58,6 +58,9 @@ export interface InstanceInfo {
   needsSetup: boolean
   /** Machine name, telling the user where Sillage just started. */
   hostname: string
-  /** Home directory of the system account running Sillage, where projects can be stored. */
-  homeDir: string
+  /**
+   * Home directory of the system account running Sillage, where projects can be stored. Signed-in
+   * requests only: it would tell visitors of the login page the account's name.
+   */
+  homeDir?: string
 }
