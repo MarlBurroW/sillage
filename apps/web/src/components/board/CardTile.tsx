@@ -33,16 +33,20 @@ interface CardTileProps {
 }
 
 /**
- * Whether one of the card's sessions is working or waiting for an answer. Live statuses have the
- * final say over the load-time ones, as in the session list; a boolean snapshot keeps the tile
- * from rerendering on every other conversation's update.
+ * A running session takes precedence when another session on the card is waiting for input.
+ * The primitive snapshot only changes when the tile's visible state changes.
  */
-function useCardWorking(card: CardDto): boolean {
-  return useSyncExternalStore(subscribeStatus, () => card.conversations.some((session) => {
-    if (session.archivedAt !== null) return false
-    const status = liveStatus(session.id) ?? session.status
-    return status === 'running' || status === 'awaiting_input'
-  }))
+function useCardActivity(card: CardDto) {
+  return useSyncExternalStore(subscribeStatus, () => {
+    let waiting = false
+    for (const session of card.conversations) {
+      if (session.archivedAt !== null) continue
+      const status = liveStatus(session.id) ?? session.status
+      if (status === 'running') return 'running'
+      if (status === 'awaiting_input') waiting = true
+    }
+    return waiting ? 'waiting' : 'idle'
+  })
 }
 
 /**
@@ -80,7 +84,8 @@ function CardTree({ tree, others }: { tree: WorktreeStatusDto; others: WorktreeS
  */
 export function CardTile({ card, selected = false, overlay = false, disabled = false, showArrival = false, picked = false, actions, onOpen }: CardTileProps) {
   const t = useTranslate()
-  const working = useCardWorking(card)
+  const activity = useCardActivity(card)
+  const working = activity !== 'idle'
   const [tree, ...otherTrees] = useCardWorktrees(card)
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
     useSortable({ id: card.id, disabled: overlay || disabled })
@@ -180,6 +185,7 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
     'surface relative rounded-xl border shadow-sm',
     selected || picked ? 'border-accent' : 'border-line',
     picked && 'bg-accent-wash/40',
+    activity === 'running' && 'sg-card-comet',
   )
 
   if (overlay) {
