@@ -736,6 +736,7 @@ export const en = {
   'board.card.notes.saveError': 'The note was not saved. Your draft has been kept.',
   'board.card.notes.removeError': 'The note could not be deleted.',
   'board.card.notes.draft': 'Note kept in this tab, not published yet.',
+  'board.card.notes.moved': 'Moved from “{from}” to “{to}”.',
   'board.card.notes.older': 'Previous notes ({count})',
   'appearance.presets.title': 'Background style',
   'appearance.presets.sillage': 'Sillage',

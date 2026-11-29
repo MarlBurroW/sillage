@@ -2285,14 +2285,21 @@ function cardNotes(cardId) {
     .all(cardId)
 }
 
-/** `publish` queues notes: only the daemon decrypts GitHub credentials and posts comments on the next pass. */
-function addCardNote(cardId, body, publish) {
+/**
+ * `publish` queues notes: only the daemon decrypts GitHub credentials and posts comments on the next pass.
+ * `move` ({ from, to, reason }, matching `CardNoteMove` in `packages/protocol`) lets the interface word
+ * a column change in the reader's language; the English body stays for agents and other readers.
+ */
+function addCardNote(cardId, body, publish, move = null) {
   writeDb()
     .prepare(
-      `INSERT INTO card_notes (id, card_id, conversation_id, user_id, body, created_at, publication)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO card_notes (id, card_id, conversation_id, user_id, body, created_at, publication, move)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(randomUUID(), cardId, CURRENT_CONVERSATION || null, USER?.id ?? null, body, Date.now(), publish ? 'pending' : null)
+    .run(
+      randomUUID(), cardId, CURRENT_CONVERSATION || null, USER?.id ?? null, body, Date.now(),
+      publish ? 'pending' : null, move ? JSON.stringify(move) : null,
+    )
 }
 
 /** Moves cards to the end of a column, matching card details. For tracked cards, the daemon detects issue differences and applies them to GitHub. */
@@ -3160,6 +3167,7 @@ async function callTool(name, args) {
       card.id,
       `Moved from “${COLUMN_LABELS[card.column]}” to “${COLUMN_LABELS[column]}”.${reason ? ` ${reason}` : ''}`,
       false,
+      { from: card.column, to: column, reason },
     )
     const issue = cardIssue(card.id)
     const tracked = issue && !issue.detached && boardLink()

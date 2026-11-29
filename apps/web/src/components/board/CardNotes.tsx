@@ -9,6 +9,7 @@ import { locale, translate, translateError, useTranslate } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'
 import { Button, IconButton } from '../ui'
 import { GitHubMark } from './GitHubMark'
+import { columnLabel } from './columns'
 
 /**
  * Card thread holds session notes and human additions. Visible, attributed, dated,
@@ -168,7 +169,12 @@ function Note({
           <Trash2 size={13} />
         </IconButton>}
       </div>
-      <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink-soft">{note.body}</p>
+      <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink-soft">
+        {/* Move notes are worded here so they follow the reader's language; older ones only have their English body. */}
+        {note.move
+          ? [t('board.card.notes.moved', { from: columnLabel(note.move.from), to: columnLabel(note.move.to) }), note.move.reason].filter(Boolean).join(' ')
+          : note.body}
+      </p>
       {remove.isError ? <p role="alert" className="mt-1 text-sm text-critical">{t('board.card.notes.removeError')}</p> : null}
     </li>
   )
