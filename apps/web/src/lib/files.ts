@@ -1,5 +1,6 @@
 import type { TreeSearchDto } from '@sillage/protocol'
 import { useQuery } from '@tanstack/react-query'
+import { keepPreviousSuggestions } from './suggestions'
 import { api } from './api'
 
 export interface FileMatchDto {
@@ -41,5 +42,6 @@ export function useFileSuggestions(
     enabled: Boolean(projectId || conversationId) && query !== null,
     // File lists do not change every second: avoid rereading on every keystroke for a previously queried prefix.
     staleTime: 15_000,
+    placeholderData: keepPreviousSuggestions<FileMatchDto[]>(['files', projectId, conversationId, worktreeId]),
   })
 }
