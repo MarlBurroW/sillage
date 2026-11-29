@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { promisify } from 'node:util'
@@ -63,6 +63,7 @@ test('premier compte : créé une seule fois, administrateur, visite armée, ses
   const before = await app.inject({ url: '/api/system/instance' })
   assert.equal(before.json<InstanceInfo>().needsSetup, true)
   assert.ok(before.json<InstanceInfo>().hostname.length > 0)
+  assert.equal(before.json<InstanceInfo>().homeDir, undefined, 'the home directory stays private before login')
 
   const created = await app.inject({
     method: 'POST',
@@ -82,6 +83,9 @@ test('premier compte : créé une seule fois, administrateur, visite armée, ses
 
   const after = await app.inject({ url: '/api/system/instance' })
   assert.equal(after.json<InstanceInfo>().needsSetup, false)
+  assert.equal(after.json<InstanceInfo>().homeDir, undefined)
+  const signedIn = await app.inject({ url: '/api/system/instance', headers: { 'x-user': row.id } })
+  assert.equal(signedIn.json<InstanceInfo>().homeDir, homedir())
 
   // Second calls no longer apply because an account exists.
   const again = await app.inject({

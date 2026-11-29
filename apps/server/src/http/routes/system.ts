@@ -17,15 +17,16 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
   // Public like health checks: the interface needs this before login, and the profile
   // reveals nothing visitors cannot infer from the screen. The absence of accounts
-  // is equally visible: the login page would reveal it by rejecting everyone.
-  app.get('/api/system/instance', async (): Promise<InstanceInfo> => {
+  // is equally visible: the login page would reveal it by rejecting everyone. The home
+  // directory names the system account, so only signed-in users receive it.
+  app.get('/api/system/instance', async (request): Promise<InstanceInfo> => {
     const info = instanceInfo()
     const [tally] = ctx.db.select({ total: count() }).from(users).all()
     return {
       ...info,
       needsSetup: info.profile === 'server' && (tally?.total ?? 0) === 0,
       hostname: hostname(),
-      homeDir: homedir(),
+      ...(request.user ? { homeDir: homedir() } : {}),
     }
   })
 

@@ -27,7 +27,11 @@ export function useLogin() {
   return useMutation({
     mutationFn: (credentials: { username: string; password: string }) =>
       api.post<CurrentUser>('/api/auth/login', credentials),
-    onSuccess: (user) => queryClient.setQueryData(ME_KEY, user),
+    onSuccess: (user) => {
+      queryClient.setQueryData(ME_KEY, user)
+      // Loaded anonymously for the login page, the instance lacks fields reserved for signed-in users.
+      void queryClient.invalidateQueries({ queryKey: ['system', 'instance'] })
+    },
   })
 }
 
