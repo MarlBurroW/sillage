@@ -183,7 +183,7 @@ export default function ExportDialog({ source, onClose }: { source: Conversation
               {stage === 1 && <Button icon={<Eye size={16} />} disabled={!review || draft.status === 'failed' || remainingImages > 0} onClick={() => void preview()}>{t('export.preview.create')}</Button>}
               {stage === 2 && <a href={draft.status === 'complete' && previewLoaded ? artifact + '&download=1' : undefined} download
                 aria-disabled={draft.status !== 'complete' || !previewLoaded}
-                className={cx('inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium gradient-accent text-accent-ink',
+                className={cx('inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium sg-primary',
                   (draft.status !== 'complete' || !previewLoaded) && 'pointer-events-none opacity-40')}><Download size={16} />{t('export.download')}</a>}
             </div>
           </div>}
