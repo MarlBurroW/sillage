@@ -20,8 +20,8 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { ArrowDownUp, Check, ChevronDown, ChevronRight, Plus, Search, Settings2, Tag, X } from 'lucide-react'
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { ArrowDownUp, Check, ChevronDown, ChevronRight, ListChecks, Play, Plus, Search, Settings2, Tag, X } from 'lucide-react'
+import { Suspense, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CARD_CLOSED_COLUMNS, CARD_COLUMNS, type BoardLinkDto, type BoardOrder, type CardColumn, type CardDto } from '@sillage/protocol'
@@ -33,6 +33,8 @@ import { NewCardDialog } from '../components/board/NewCardDialog'
 import { CardPanel } from '../components/board/CardPanel'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { CardTile } from '../components/board/CardTile'
+import { CardLaunch } from '../components/board/CardLaunch'
+import { TooltipButton } from '../components/ui/Tooltip'
 import { COLUMN_DOTS, columnLabel } from '../components/board/columns'
 import { Button, EmptyState, IconButton, Menu, MenuCheckboxItem, MenuItem, MenuSeparator, cx } from '../components/ui'
 import { CardRefContext } from '../lib/card-refs'
@@ -170,6 +172,16 @@ export function BoardPage() {
    * target column until dropped, making the gesture blind.
    */
   const [dragging, setDragging] = useState<{ id: string; layout: Layout } | null>(null)
+  /**
+   * Cards picked for a grouped launch. Modifier clicks pick on desktop; the selection mode lets
+   * touch screens, which have no modifiers, pick with plain taps.
+   */
+  const [picked, setPicked] = useState<Set<string>>(() => new Set())
+  const [selecting, setSelecting] = useState(false)
+  useEffect(() => {
+    setPicked(new Set())
+    setSelecting(false)
+  }, [projectId])
   const sensors = useSensors(
     // Movement threshold keeps a card click a click.
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -187,6 +199,28 @@ export function BoardPage() {
 
   const project = projects?.find((entry) => entry.id === projectId)
   const held = dragging ? (byId.get(dragging.id) ?? null) : null
+  // A card deleted meanwhile drops out of the selection rather than failing its launch.
+  const pickedCards = [...picked].flatMap((id) => byId.get(id) ?? [])
+  const picking = selecting || pickedCards.length > 0
+  const stopPicking = () => {
+    setPicked(new Set())
+    setSelecting(false)
+  }
+  const togglePick = (card: CardDto) => setPicked((current) => {
+    const next = new Set(current)
+    if (next.has(card.id)) next.delete(card.id)
+    else next.add(card.id)
+    return next
+  })
+  useEffect(() => {
+    if (!picking) return
+    const onKey = (event: KeyboardEvent) => {
+      // Escape inside a dialog or popover closes that first.
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) stopPicking()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [picking])
 
   const openNumber = Number(params.get('carte'))
   const openCard = (cards ?? []).find((card) => card.number === openNumber) ?? null
@@ -434,6 +468,17 @@ export function BoardPage() {
               </MenuItem>
             ))}
           </Menu>
+          <Button
+            variant={selecting ? 'secondary' : 'ghost'}
+            size="sm"
+            icon={<ListChecks size={14} />}
+            aria-pressed={selecting}
+            aria-label={t('board.select.toggle')}
+            title={t('board.select.hint')}
+            onClick={() => (selecting ? stopPicking() : setSelecting(true))}
+          >
+            <span className="hidden sm:inline">{t('board.select.toggle')}</span>
+          </Button>
           <p className="hidden text-xs text-ink-faint lg:block">{t(search ? 'board.searchHint' : order === 'manual' ? 'board.hint' : 'board.hint.arrival')}</p>
           {reorder.isError ? <p role="alert" className="text-sm text-critical">{t('board.moveError')}</p> : null}
         </div>
@@ -497,7 +542,12 @@ export function BoardPage() {
                 link={link}
                 openNumber={openCard?.number ?? null}
                 showArrival={order !== 'manual'}
-                onOpenCard={(card) => showCard(card.number)}
+                picked={picked}
+                picking={picking}
+                onOpenCard={(card, event) => {
+                  if (picking || (event && (event.shiftKey || event.metaKey || event.ctrlKey))) togglePick(card)
+                  else showCard(card.number)
+                }}
               />
             ))}
           </div>
@@ -510,6 +560,26 @@ export function BoardPage() {
             {held ? <CardTile card={held} overlay /> : null}
           </DragOverlay>
         </DndContext>
+
+        {picking ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-[max(1rem,var(--sg-safe-bottom))] z-20 flex justify-center px-3">
+            <div role="toolbar" aria-label={t('board.select.bar')} className="surface pointer-events-auto flex items-center gap-2 rounded-xl border border-line py-1.5 pr-1.5 pl-4 shadow-pop">
+              <span className="text-sm text-ink-soft">
+                {pickedCards.length > 0 ? t('board.select.count', { count: pickedCards.length }) : t('board.select.empty')}
+              </span>
+              <CardLaunch
+                projectId={projectId}
+                cards={pickedCards}
+                side="top"
+                onLaunched={stopPicking}
+                trigger={<Button size="sm" icon={<Play size={14} />} disabled={pickedCards.length === 0}>{t('board.select.launch')}</Button>}
+              />
+              <IconButton label={t('board.select.clear')} size="sm" onClick={stopPicking}>
+                <X size={14} />
+              </IconButton>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <CardTagsDialog projectId={projectId} canConfigure={project.isOwner} open={managingTags} onClose={() => setManagingTags(false)} />
@@ -551,6 +621,8 @@ function BoardColumn({
   filtered,
   link,
   showArrival,
+  picked,
+  picking,
 }: {
   column: CardColumn
   filtered: boolean
@@ -559,7 +631,10 @@ function BoardColumn({
   cards: CardDto[]
   projectId: string
   openNumber: number | null
-  onOpenCard: (card: CardDto) => void
+  picked: Set<string>
+  picking: boolean
+  /** The click event, absent for cards just created, tells a modifier click (pick) from an open. */
+  onOpenCard: (card: CardDto, event?: MouseEvent) => void
 }) {
   const t = useTranslate()
   const createCard = useCreateCard(projectId)
@@ -660,7 +735,24 @@ function BoardColumn({
               disabled={filtered}
               selected={card.number === openNumber}
               showArrival={showArrival}
-              onOpen={() => onOpenCard(card)}
+              picked={picked.has(card.id)}
+              // Closed work is rarely restarted from the board; the card's drawer still offers it.
+              actions={picking || CARD_CLOSED_COLUMNS.includes(column) ? undefined : (
+                <CardLaunch
+                  projectId={projectId}
+                  cards={[card]}
+                  trigger={
+                    <TooltipButton
+                      type="button"
+                      aria-label={t('board.launch.title', { number: card.number })}
+                      className="flex size-11 items-center justify-center rounded text-ink-faint hover:bg-surface-high hover:text-accent focus-visible:outline-2 focus-visible:outline-accent data-[state=open]:text-accent md:size-6"
+                    >
+                      <Play size={14} />
+                    </TooltipButton>
+                  }
+                />
+              )}
+              onOpen={(event) => onOpenCard(card, event)}
             />
           ))}
         </SortableContext>

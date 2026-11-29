@@ -157,7 +157,9 @@ try {
   await page.getByRole('button', { name: 'Reprendre la session', exact: true }).click()
   await page.waitForURL(`**/c/${latestSession.id}`)
   await openCard(2)
+  // A new session opens the quick-launch panel; its full draft stays one click further.
   await page.getByRole('button', { name: 'Nouvelle session', exact: true }).click()
+  await page.getByRole('button', { name: 'Plus d’options', exact: true }).or(page.getByRole('button', { name: "Plus d'options", exact: true })).click()
   await page.waitForURL(`**/c/new?card=${card.id}`)
   console.log('OK : brouillons par carte, échec et sauvegarde concurrente, reprise et nouvelle session.')
 
