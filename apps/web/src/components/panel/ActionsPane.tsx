@@ -12,7 +12,7 @@ import { Banner, Button, EmptyState } from '../ui'
 export function ActionsPane({ projectId, conversationId }: { projectId: string; conversationId?: string }) {
   const t = useTranslate()
   const { data, error, isPending } = useActions()
-  const { handlers, create, dialogs, failure } = useActionDialogs(projectId, conversationId)
+  const { handlers, create, dialogs, failure } = useActionDialogs(projectId)
   const actions = (data ?? []).filter((action) => action.projectId === projectId)
 
   return (

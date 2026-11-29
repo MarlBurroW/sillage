@@ -20,7 +20,7 @@ export function ActionsLauncher({ projectId, conversationId, size = 'md' }: {
   const t = useTranslate()
   const { data } = useActions()
   const [open, setOpen] = useState(false)
-  const { handlers, create, dialogs, failure } = useActionDialogs(projectId, conversationId)
+  const { handlers, create, dialogs, failure } = useActionDialogs(projectId)
   // Dialogs opened from popovers close them, so own dialogs outside.
   const closing: ActionHandlers = {
     onReview: (action) => { setOpen(false); handlers.onReview(action) },

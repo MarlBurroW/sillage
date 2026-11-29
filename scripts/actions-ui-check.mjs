@@ -188,12 +188,18 @@ try {
   assert.equal(await failure.count(), 1)
   await failure.getByRole('button', { name: 'Fermer' }).click()
 
-  // Proposed service: reviewed (plain command), approved, launched in one action.
+  // Proposed service: reviewed (plain command), approved, then launched by a separate click.
   await page.getByRole('button', { name: 'Relire : Serveur statique' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByText(`python3 -m http.server --bind 127.0.0.1 ${httpPort}`).waitFor()
   await page.screenshot({ path: join(shots, 'actions-review.png') })
-  await dialog.getByRole('button', { name: 'Valider et lancer' }).click()
+  await dialog.getByRole('button', { name: 'Valider', exact: true }).click()
+  // Approving does not launch: the row now offers Launch.
+  const launch = panel.getByRole('button', { name: 'Lancer : Serveur statique' }).first()
+  await launch.waitFor()
+  await delay(1000)
+  assert.equal((await api('/api/actions')).find((action) => action.id === service.id)?.service?.state ?? 'inactive', 'inactive', 'approving does not start the service')
+  await launch.click()
 
   if (linuxServices) {
     await panel.getByText(`Écoute sur :${httpPort}`).waitFor({ timeout: 20000 })
@@ -259,7 +265,7 @@ try {
     assert.equal(await page.getByRole('status').filter({ hasText: 'Serveur statique' }).count(), 0, 'a requested stop is not reported')
   }
 
-  // An agent's proposal shows beneath its call in the thread, reviewed and launched there.
+  // An agent's proposal shows beneath its call in the thread, reviewed there, then launched from its strip.
   const lint = await mcp(env, conversation.id, project.id, 'register_action', { label: 'Lint', kind: 'task', command: 'echo lint-ok' })
   assert.ok(!lint.isError, lint.content[0].text)
   const { default: Database } = await import(join(serverDir, 'node_modules/better-sqlite3/lib/index.js'))
@@ -283,9 +289,10 @@ try {
   await proposal.getByText('Action « Lint » proposée').waitFor()
   await page.screenshot({ path: join(shots, 'actions-proposal-inline.png') })
   await proposal.getByRole('button', { name: 'Relire', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Valider et lancer' }).click()
-  await page.getByRole('status').filter({ hasText: 'Lint' }).getByText('Réussie').waitFor({ timeout: 15000 })
+  await page.getByRole('dialog').getByRole('button', { name: 'Valider', exact: true }).click()
   await proposal.getByText('Action « Lint » dans le menu Actions').waitFor()
+  await proposal.getByRole('button', { name: 'Lancer' }).click()
+  await page.getByRole('status').filter({ hasText: 'Lint' }).getByText('Réussie').waitFor({ timeout: 15000 })
   await page.screenshot({ path: join(shots, 'actions-proposal-approved.png') })
 
   // On a phone.

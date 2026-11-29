@@ -91,15 +91,14 @@ export function ActionList({
  * Review/edit/delete dialogs belong to list hosts. Launcher lists live in popovers closed by dialog
  * clicks; dialogs owned by the list would disappear too.
  */
-export function useActionDialogs(projectId: string, conversationId?: string) {
+export function useActionDialogs(projectId: string) {
   const t = useTranslate()
-  const run = useRunAction()
   const approve = useApproveAction()
   const remove = useDeleteAction()
   const [reviewing, setReviewing] = useState<ProjectActionDto | null>(null)
   const [deleting, setDeleting] = useState<ProjectActionDto | null>(null)
   const [editing, setEditing] = useState<ProjectActionDto | 'new' | null>(null)
-  const failure = approve.error ?? remove.error ?? run.error
+  const failure = approve.error ?? remove.error
 
   const handlers: ActionHandlers = {
     onReview: setReviewing,
@@ -127,9 +126,9 @@ export function useActionDialogs(projectId: string, conversationId?: string) {
           const action = reviewing
           setReviewing(null)
           if (!action) return
-          approve.mutate(action.id, {
-            onSuccess: (approved) => run.mutate({ action: approved, conversationId }),
-          })
+          // Approving only clears the action for one-click runs: launching stays a separate,
+          // deliberate click, so approving several proposals does not start them all at once.
+          approve.mutate(action.id)
         }}
       >
         <p>

@@ -21,7 +21,7 @@ export function ActionProposalStrip({ tool, conversationId }: { tool: ToolItem; 
   const action = id ? actions?.find((candidate) => candidate.id === id) : undefined
   // Runs in this conversation's worktree, unless the action belongs to another project.
   const here = action && conversation?.projectId === action.projectId ? conversationId : undefined
-  const { handlers, dialogs } = useActionDialogs(action?.projectId ?? '', here)
+  const { handlers, dialogs } = useActionDialogs(action?.projectId ?? '')
   const run = useRunAction()
   // Deleted since: nothing left to review or run.
   if (!action) return null
