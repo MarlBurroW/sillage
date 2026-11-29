@@ -69,7 +69,7 @@ linux:
   # The .deb requires a maintainer; otherwise electron-builder asks for an author
   # email, which would be published in every package.
   maintainer: MarlBurroW (https://github.com/MarlBurroW/sillage)
-  synopsis: Agentic development platform for Claude Code, Codex, OpenCode and Grok
+  synopsis: Agentic development platform for Claude Code, Codex, OpenCode, Grok, Antigravity and Copilot
 
 deb:
   # electron-builder dependencies (getDefaultDepends, FpmTarget.js), plus git,
