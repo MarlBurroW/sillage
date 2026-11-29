@@ -164,6 +164,9 @@ try {
   const now = Date.now()
   const threadEvents = [
     { type: 'message.completed', messageId: 'u1', role: 'user', blocks: [{ type: 'text', text: 'Vérifie chaque jour la version de Codex.' }], parentToolCallId: null },
+    // A call just before, with no text between, puts schedule_task in a sequence that folds.
+    { type: 'tool.started', toolCallId: 'call-0', name: 'Bash', input: { command: 'codex --version', description: 'Read the Codex version' }, parentToolCallId: null },
+    { type: 'tool.completed', toolCallId: 'call-0', output: [{ type: 'text', text: 'codex-cli 0.172.0' }], isError: false, durationMs: 300 },
     { type: 'tool.started', toolCallId: 'call-1', name: 'mcp__sillage__schedule_task', input: { name: task.name, prompt: 'Analyse', cron: '0 9 * * *', check_script: script }, parentToolCallId: null },
     { type: 'tool.completed', toolCallId: 'call-1', output: [{ type: 'text', text: `Scheduled task “${task.name}” created, id ${task.id}.` }], isError: false, durationMs: 800 },
     { type: 'message.completed', messageId: 'a1', role: 'assistant', blocks: [{ type: 'text', text: 'C’est planifié. Le script attend ta validation.' }], parentToolCallId: null },
@@ -188,6 +191,9 @@ try {
   await page.goto(`${base}/p/${project.id}/c/agent-thread`)
   const strip = page.locator('[data-check-approval]')
   await strip.waitFor()
+  // schedule_task keeps its own row (buildRows): folding the Bash call before it hides nothing.
+  assert.equal(await page.locator('[data-tool-sequence]').filter({ has: strip }).count(), 0)
+  assert.equal(await page.locator('[data-tool-sequence]').filter({ has: page.locator('[data-tool-id="call-0"]') }).count(), 1)
   await page.screenshot({ animations: 'disabled', path: join(shots, 'check-inline-mobile.png') })
   await strip.getByRole('button', { name: 'Relire et valider', exact: true }).click()
   const review = page.getByRole('dialog')
