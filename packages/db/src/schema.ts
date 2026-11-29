@@ -643,6 +643,9 @@ export const agentRequests = sqliteTable(
         'withdraw_decision',
         // Proposes a registry entry; the user confirms it in the conversation.
         'install_mcp_server',
+        // Skill library: search reaches skills.sh, a proposal clones the repository; the user confirms.
+        'search_skills',
+        'install_skill',
         'create_automation',
         // Operations on an existing session, on behalf of an account: used by a sessionless MCP
         // client (`docs/mcp.md`), which has no runner to perform them itself.

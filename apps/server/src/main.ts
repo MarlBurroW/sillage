@@ -16,7 +16,7 @@ import { AutomationReceiver } from './automations/receiver.js'
 import { BoardSync } from './board/board-sync.js'
 import { BoardResponder } from './board/responder.js'
 import { EventLog } from './events/event-log.js'
-import { buildApp } from './http/app.js'
+import { buildApp, createSkillLibrary } from './http/app.js'
 import { announceToLauncher, openDesktopSession, scrubLauncherEnv } from './instance/desktop.js'
 import { INSTANCE_PROFILE } from './instance/profile.js'
 import { acquireInstanceLock } from './instance/lock.js'
@@ -149,7 +149,9 @@ async function main(): Promise<void> {
   // and opens maintenance sessions triggered by issues or comments.
   const board = new BoardSync({ db, config }, gitCredentials, fetch, new BoardResponder({ db, config }, sessions, registry))
   // Session launches and cards requested by agents through MCP.
-  const agentRequests = new AgentRequests({ db, config }, sessions, registry, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals, worktreeCleanup)
+  // Shared by the skills page and agents' skill proposals.
+  const skills = createSkillLibrary({ db, config }, sessions)
+  const agentRequests = new AgentRequests({ db, config }, sessions, registry, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals, worktreeCleanup, skills)
   // User- or agent-scheduled tasks executed in fresh sessions.
   const tasks = new TaskScheduler({ db, config }, sessions, registry, log, notifications)
   // Model benchmarks: fresh personal sessions measured from their journals.
@@ -200,6 +202,7 @@ async function main(): Promise<void> {
     turnUsage,
     browsers,
     previews,
+    skills,
   )
   push.setLogger(app.log)
   automations.setLogger(app.log)

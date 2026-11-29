@@ -53,6 +53,7 @@ import { registerInstructionRoutes } from './routes/instructions.js'
 import { registerMemoryRoutes } from './routes/memory.js'
 import { registerSkillLibraryRoutes } from './routes/skill-library.js'
 import { registerSkillSourceRoutes } from './routes/skill-sources.js'
+import { registerSkillInstallRoutes } from './routes/skill-installs.js'
 import { SkillSources } from '../skill-library/sources.js'
 import { SkillLibrary } from '../skill-library/store.js'
 import { registerSecretRoutes } from './routes/secrets.js'
@@ -179,6 +180,8 @@ export async function buildApp(
   /** Absent in tests that do not exercise agent browsers. */
   browsers: BrowserManager | null = null,
   previews: PreviewService | null = null,
+  /** Shared with `AgentRequests` for agents' skill proposals; built here when absent (tests). */
+  skills: { library: SkillLibrary; sources: SkillSources } | null = null,
 ): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
@@ -299,18 +302,13 @@ export async function buildApp(
   registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions })
   // Sources read the library to install skills; the library reads source catalogs
   // to detect updates, so initialize sources first.
-  const skillSources = new SkillSources(ctx.db, ctx.config.paths.skillSourcesCache)
-  const skillLibrary = new SkillLibrary(
-    ctx.db,
-    ctx.config.paths.skillLibrary,
-    (projectId) => sessions.reloadSkillLibrary(projectId),
-    skillSources,
-  )
+  const { library: skillLibrary, sources: skillSources } = skills ?? createSkillLibrary(ctx, sessions)
   registerSkillLibraryRoutes(app, ctx, skillLibrary)
   registerInstructionRoutes(app, ctx)
   registerMemoryRoutes(app, ctx)
   registerDiscussionRoutes(app, ctx)
   registerSkillSourceRoutes(app, ctx, skillLibrary, skillSources)
+  registerSkillInstallRoutes(app, ctx, { log, library: skillLibrary, sources: skillSources, sessions })
   registerSecretRoutes(app, ctx, secrets)
   registerGitCredentialRoutes(app, gitCredentials, new GitHubRepoCatalog())
   const claudeHostStatus = new ClaudeHostStatus(ctx.db, () => registry.adapter('claude').cli.executable(), notifications, undefined, ctx.config.agents.claude.enabled)
@@ -410,4 +408,14 @@ async function registerWebClient(app: FastifyInstance, ctx: AppContext): Promise
     // SPA fallback: react-router handles client-side routes.
     return reply.sendFile('index.html')
   })
+}
+
+/**
+ * Sources read the library to install skills; the library reads source catalogs to detect
+ * updates, so sources come first. Writes reload the skills of open sessions.
+ */
+export function createSkillLibrary(ctx: AppContext, sessions: Pick<SessionManager, 'reloadSkillLibrary'>): { library: SkillLibrary; sources: SkillSources } {
+  const sources = new SkillSources(ctx.db, ctx.config.paths.skillSourcesCache)
+  const library = new SkillLibrary(ctx.db, ctx.config.paths.skillLibrary, (projectId) => sessions.reloadSkillLibrary(projectId), sources)
+  return { library, sources }
 }

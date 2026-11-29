@@ -46,6 +46,14 @@ interface Catalog {
 
 class GitFailure extends Error {}
 
+/** A repository read once for an agent's proposal; see `SkillSources.peek`. */
+export interface RepositoryPeek {
+  commit: string
+  entries: CatalogEntry[]
+  preview(path: string): SourceSkillPreviewDto
+  dispose(): void
+}
+
 export class SkillSources implements SourceCatalogReader {
   /** Loaded catalogs per source; null means never fetched. */
   private readonly catalogs = new Map<string, Catalog | null>()
@@ -139,6 +147,42 @@ export class SkillSources implements SourceCatalogReader {
     const task = this.fetch(row, env).finally(() => this.refreshing.delete(row.id))
     this.refreshing.set(row.id, task)
     return task
+  }
+
+  /** The registered source cloning this repository, if any. */
+  findByUrl(url: string): SkillSourceRow | null {
+    const key = comparableUrl(url)
+    return this.list().find((source) => comparableUrl(source.url) === key) ?? null
+  }
+
+  /** Whether the catalog of a source was ever built; agents' proposals fetch it once when not. */
+  hasCatalog(id: string): boolean {
+    return this.catalog(id) !== null
+  }
+
+  /**
+   * Shallow-clones a repository that is not a source, so an agent's proposal can show the skill
+   * before anyone decides to register the repository. Nothing is recorded: the caller must call
+   * `dispose`, and installing later goes through a real source, cloned again.
+   */
+  async peek(url: string, env: NodeJS.ProcessEnv): Promise<RepositoryPeek> {
+    const dir = join(this.root, '.peek', randomUUID())
+    mkdirSync(join(this.root, '.peek'), { recursive: true })
+    const dispose = () => rmSync(dir, { recursive: true, force: true })
+    try {
+      await git(['clone', '--depth', '1', '--single-branch', '--', url, dir], { env })
+      const commit = await git(['rev-parse', 'HEAD'], { cwd: dir })
+      const entries = scanCatalog(dir, null)
+      return {
+        commit,
+        entries,
+        preview: (path) => ({ path, commit, main: readFileSync(join(dir, path, SKILL_MAIN_FILE), 'utf8'), files: listFiles(join(dir, path)) }),
+        dispose,
+      }
+    } catch (err) {
+      dispose()
+      throw badRequest('skill_source_fetch_failed', 'Fetching {name} failed: {message}', { name: url, message: err instanceof Error ? err.message : String(err) })
+    }
   }
 
   /** See `SourceCatalogReader`. Disabled sources do not report updates. */
