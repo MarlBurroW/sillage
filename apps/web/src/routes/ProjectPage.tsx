@@ -1,3 +1,4 @@
+import { PageLoading, PageLoadError } from '../components/PageLoading'
 import {
   BookOpen,
   Brain,
@@ -92,11 +93,12 @@ function visibilityOptions(): SelectOption<ProjectVisibility>[] {
 
 export function ProjectPage() {
   const { projectId } = useParams()
-  const { data: projects, isPending } = useProjects()
+  const { data: projects, isPending, refetch } = useProjects()
   const { data: conversations } = useAllConversations()
   const t = useTranslate()
   const project = projects?.find((p) => p.id === projectId)
-  if (isPending) return null
+  if (isPending) return <PageLoading />
+  if (!projects) return <PageLoadError retry={() => void refetch()} />
   if (!project) return <EmptyState title={t('project.notFound')} />
 
   return <ProjectWorkspace key={project.id} project={project} hasConversations={Boolean(conversations?.some((c) => c.projectId === project.id))} />

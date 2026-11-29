@@ -17,7 +17,8 @@ import { useProjectVisits } from '../../lib/project-visits'
 import { useProjects, useReorderProjects } from '../../lib/projects'
 import { useLegacyPinMigration, useRailProjects } from '../../lib/rail-projects'
 import { resizeHandle } from '../../lib/resize-handle'
-import { useSchedules } from '../../lib/schedules'
+import { LoadError } from '../ui/Loading'
+import { ProjectColumnLoading } from './ProjectLoading'
 import { useCurrentUser, useLogout } from '../../lib/session'
 import { setNavColumnFolded, setSidebarWidth, useNavColumnFolded } from '../../lib/sidebar'
 import { useUpdateNotice } from '../../lib/system'
@@ -52,9 +53,8 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { data: user } = useCurrentUser()
-  const { data: projects } = useProjects()
+  const { data: projects, isPending: projectsPending, refetch: reloadProjects } = useProjects()
   const { data: conversations } = useAllConversations()
-  const { data: schedules } = useSchedules()
   const { data: hostLogin } = useClaudeHostLogin()
   const hostExpiry = hostLogin && claudeLoginExpiry(hostLogin.loginExpiresAt) ? hostLogin : null
   const toggleFavorite = useToggleFavorite()
@@ -206,9 +206,11 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
               <BenchmarksColumn />
             ) : project ? (
               // Keyed: the filter and open archives belong to one project.
-              <ProjectColumn key={project.id} project={project} rail={rail} toggleFavorite={toggleFavorite}
-                conversations={(conversations ?? []).filter((entry) => entry.projectId === project.id)}
-                schedules={(schedules ?? []).filter((task) => task.projectId === project.id)} />
+              <ProjectColumn key={project.id} project={project} rail={rail} toggleFavorite={toggleFavorite} />
+            ) : projectsPending ? (
+              <ProjectColumnLoading />
+            ) : !projects ? (
+              <LoadError retry={() => void reloadProjects()} />
             ) : (
               <p className="px-4 py-4 text-sm text-ink-faint">{t('shell.projects.empty')}</p>
             )}

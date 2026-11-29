@@ -9,6 +9,8 @@
 import { exportEn } from './export-en'
 
 export const en = {
+  'project.loading': 'Loading project…',
+  'common.loadError': 'Could not load the data.',
   'projectSelector.count': '{count} projects selected',
   'wall.title': 'Session wall',
   'wall.palette.view': 'Wall: {name}',
