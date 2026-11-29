@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { mcpInstallScopeSchema, mcpTransportSchema } from './mcp.js'
+import { librarySkillScopeSchema } from './skill-library.js'
 import { elicitationContentSchema, elicitationFieldSchema } from './elicitation.js'
 import { mcpServerStatusSchema } from './mcp.js'
 import { slashCommandSchema } from './commands.js'
@@ -577,6 +578,48 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     /** Final name and scope, which the user may have edited before confirming. */
     name: z.string().nullable().default(null),
     scope: mcpInstallScopeSchema.nullable().default(null),
+    decidedBy: z.string().nullable(),
+  }),
+
+  /**
+   * An agent proposes a skill from a git repository through the Sillage tool `install_skill`.
+   * The daemon has already read the skill at `commit`: the user reviews exactly what would be
+   * installed, and the answer refuses to install anything whose fingerprint differs.
+   */
+  z.object({
+    type: z.literal('skill_install.requested'),
+    requestId: z.string(),
+    /** Library name to install under, editable by the user. */
+    name: z.string(),
+    /** Name in the repository's `SKILL.md`, which `name` may rename. */
+    skill: z.string(),
+    description: z.string().default(''),
+    /** Readable repository (`owner/repo`) and the URL cloned. */
+    repository: z.string(),
+    url: z.string(),
+    /** Library source already pointing at the repository, null when installing would add one. */
+    sourceId: z.string().nullable().default(null),
+    /** Skill directory in the repository; empty when the repository is the skill. */
+    path: z.string(),
+    commit: z.string(),
+    /** Source fingerprint read at proposal time (`CatalogEntry.hash`). */
+    hash: z.string(),
+    files: z.array(z.string()).default([]),
+    /** `SKILL.md` as read, possibly cut at `SKILL_INSTALL_PREVIEW_CHARS`. */
+    main: z.string(),
+    mainTruncated: z.boolean().default(false),
+    /** The skill tells the agent to run scripts it ships. */
+    scripts: z.boolean().default(false),
+    purpose: z.string().nullable().default(null),
+    scope: librarySkillScopeSchema,
+  }),
+  z.object({
+    type: z.literal('skill_install.resolved'),
+    requestId: z.string(),
+    decision: z.enum(['installed', 'declined', 'expired']),
+    skillId: z.string().nullable().default(null),
+    name: z.string().nullable().default(null),
+    scope: librarySkillScopeSchema.nullable().default(null),
     decidedBy: z.string().nullable(),
   }),
 

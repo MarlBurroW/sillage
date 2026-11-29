@@ -295,6 +295,34 @@ GET    /api/skill-sources/search?q=            skills.sh
   `{source: "owner/repo", skillId, installs}`. Installing a result adds the
   corresponding GitHub source. If the API fails, search is hidden and the rest works.
 
+## Skills proposed by agents
+
+A session can look for a skill and propose one instead of describing the steps to the
+user (`apps/server/src/skill-library/agent-install.ts`, on the model of
+`install_mcp_server`). Both tools belong to the **project** tool family.
+
+- `search_skills({query})` searches the library this session already receives, the
+  catalogs of enabled sources already fetched, and skills.sh, and prints for each result
+  the `repository` and `skill` or `path` to pass on. A skills.sh result already listed
+  from a source is not repeated.
+- `install_skill({repository, skill | path, name?, scope?, purpose?})` resolves the
+  repository to a registered source (by URL or name as stored) or, failing that, to a
+  repository URL, never a server path. A source never fetched is refreshed once; an
+  unknown repository is shallow-cloned into `<cache>/.peek/<uuid>` with the conversation
+  owner's git credentials, read, and deleted (`SkillSources.peek`). The skill, its
+  `SKILL.md` (cut at 40,000 characters), its file list and its fingerprint go into a
+  `skill_install.requested` event. Name clashes are refused up front, with `name` to
+  rename. One pending proposal per conversation.
+- The user answers on the card in the thread (`POST
+  /api/conversations/:id/skill-installs/:requestId`): scope, name, install or decline.
+  Installing takes the right to write the scope, as on the skills page, and an
+  administrator when the repository is not a source yet: the answer registers it, so the
+  skill keeps its provenance and receives updates. The skill is installed from the
+  source only if its fingerprint still matches what the user read
+  (`skill_install_changed` otherwise). A source added for a failed installation is
+  removed again. The agent gets the outcome as a message; the library write reloads
+  open sessions as usual.
+
 ## Interface
 
 **Settings > Skills** (`/settings/skills`):

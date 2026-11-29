@@ -20,6 +20,7 @@
     "test:dev-previews": "node scripts/dev-previews-check.mjs",
     "test:mcp-auth-ui": "node scripts/mcp-auth-ui-check.mjs",
     "test:mcp-install-ui": "node scripts/mcp-install-ui-check.mjs",
+    "test:skill-install-ui": "node scripts/skill-install-ui-check.mjs",
     "test:codex-ui": "node scripts/codex-ui-check.mjs",
     "test:subagent-pane-ui": "node scripts/subagent-pane-ui-check.mjs",
     "test:subagent-tree-ui": "node scripts/subagent-tree-ui-check.mjs",
