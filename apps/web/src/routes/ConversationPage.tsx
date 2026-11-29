@@ -1,3 +1,4 @@
+import { PageLoading, PageLoadError } from '../components/PageLoading'
 import { conversationPath } from '@sillage/protocol'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
@@ -64,7 +65,7 @@ export function ConversationPage() {
   const draft = (useLocation().state as { draft?: string } | null)?.draft ?? ''
   const queryClient = useQueryClient()
   const { data: user } = useCurrentUser()
-  const { data: conversation } = useConversation(conversationId)
+  const { data: conversation, isPending: conversationPending, refetch: reloadConversation } = useConversation(conversationId)
   useEffect(() => {
     if (!conversation || location.pathname === conversationPath(conversation)) return
     // Old project URLs and agent-triggered moves follow the same stable conversation ID.
@@ -132,7 +133,7 @@ export function ConversationPage() {
   const panel = usePanelPresence()
   const panelLayout = usePanelLayout()
   const panelTab = usePanelTab()
-  const { data: projects } = useProjects()
+  const { data: projects, isPending: projectsPending } = useProjects()
   // The entire thread accepts files, not just the composer: users drop screenshots
   // onto the conversation, and aiming for a 40-pixel-high field is difficult
   // with either touch or a mouse.
@@ -211,7 +212,10 @@ export function ConversationPage() {
 
   // `config` is null exactly when the conversation is, but the type system does not
   // know it: include it in the guard instead of forcing it later.
-  if (!conversationId || !conversation || !config) return null
+  if (!conversationId) return null
+  if (conversationPending) return <PageLoading label={t('conversation.loading')} />
+  if (!conversation) return <PageLoadError retry={() => void reloadConversation()} />
+  if (!config) return null
 
   const isOwner = conversation.userId === user?.id
   const cardShown = panel.open && panelTab === 'card' && Boolean(conversation.card)
@@ -294,6 +298,7 @@ export function ConversationPage() {
           conversationId={conversationId}
           conversation={conversation}
           project={project}
+          projectPending={projectsPending}
           worktree={worktree}
           worktreesLoaded={worktrees !== undefined}
           signals={signals}

@@ -1,3 +1,4 @@
+import { PageLoading, PageLoadError } from '../components/PageLoading'
 import { configAccount, conversationPath } from '@sillage/protocol'
 import { EyeOff, History, SquareKanban, X } from 'lucide-react'
 import { Suspense, useMemo, useState } from 'react'
@@ -210,7 +211,7 @@ export function DraftConversationPage() {
   useRememberProjectView(projectId, fromBoard ? null : 'draft')
 
   const [config, setConfig] = useState<AgentConfig | null>(null)
-  const { data: projects } = useProjects()
+  const { data: projects, isPending: projectPending, refetch: reloadProject } = useProjects()
   const project = projects?.find((p) => p.id === projectId)
 
   // The board opens this draft with its card. Nothing is associated until sending:
@@ -310,6 +311,9 @@ export function DraftConversationPage() {
     navigate(conversationPath(created), { replace: true })
   }
 
+  if (projectId && projectPending) return <PageLoading />
+  if (projectId && !projects) return <PageLoadError retry={() => void reloadProject()} />
+
   return (
     // `relative`: this container anchors the absolutely positioned side panel.
     <div className={cx("relative flex h-full flex-col overflow-clip pb-safe", concentration && "sg-concentration")} {...drop.handlers}>
@@ -341,7 +345,7 @@ export function DraftConversationPage() {
           <p className="truncate text-sm font-medium">{t(projectId ? 'draft.title' : 'discussions.new')}</p>
           <div className="flex items-center gap-1.5 text-[0.6875rem] text-ink-faint">
             <AgentIcon agent={agent} size={11} />
-            <span>{project?.name ?? t('discussions.personal')}</span>
+            <span>{projectId ? project?.name ?? t('project.notFound') : t('discussions.personal')}</span>
           </div>
         </div>
         {/*

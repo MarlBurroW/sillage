@@ -3,6 +3,8 @@ import { exportFr } from './export-fr'
 
 /** French catalog. Typed from English so missing keys fail the build. */
 export const fr: Catalog = {
+  'project.loading': 'Chargement du projet…',
+  'common.loadError': 'Impossible de charger les données.',
   'projectSelector.count': '{count} projets sélectionnés',
   'wall.title': 'Mur des sessions',
   'wall.palette.view': 'Mur : {name}',

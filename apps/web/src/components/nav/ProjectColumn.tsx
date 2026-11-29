@@ -1,16 +1,19 @@
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import type { ConversationDto, ProjectDto, ScheduledTaskDto } from '@sillage/protocol'
+import type { ProjectDto } from '@sillage/protocol'
 import { Archive, CalendarClock, ChevronRight, FolderGit2, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useReorderConversations } from '../../lib/conversations'
+import { useAllConversations, useReorderConversations } from '../../lib/conversations'
 import { useRefreshLists } from '../../lib/conversation-status'
 import { useTranslate } from '../../lib/i18n'
 import { useUpdateProject } from '../../lib/projects'
 import type { RailProjects } from '../../lib/rail-projects'
 import { useWorktreeStatuses, worktreeCounts } from '../../lib/worktrees'
+import { useSchedules } from '../../lib/schedules'
+import { LoadError, Skeleton } from '../ui/Loading'
+import { SessionListLoading } from './ProjectLoading'
 import { ProjectAvatar } from '../ProjectAvatar'
 import { Tooltip } from '../ui/Tooltip'
 import { IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
@@ -23,16 +26,16 @@ import { RenameInput, swallowNextClick, useDragSensors } from './shared'
  * A project's column: its views, then its sessions over all the height left. Nothing global sits
  * above them any more, so the list needs no "show more" step.
  */
-export function ProjectColumn({ project, rail, conversations, schedules, toggleFavorite }: {
+export function ProjectColumn({ project, rail, toggleFavorite }: {
   project: ProjectDto
   /** Whether the rail keeps this project, and what changes that. */
   rail: RailProjects
-  /** Active and archived together: the column separates them itself. */
-  conversations: ConversationDto[]
-  schedules: ScheduledTaskDto[]
   toggleFavorite: FavoriteMutation
 }) {
   const t = useTranslate()
+  const sessions = useAllConversations()
+  const { data: schedules, isPending: schedulesPending } = useSchedules()
+  const conversations = useMemo(() => (sessions.data ?? []).filter((entry) => entry.projectId === project.id), [sessions.data, project.id])
   const navigate = useNavigate()
   const { pathname, search, hash } = useLocation()
   const { onNavigate } = useNavChrome()
@@ -109,25 +112,25 @@ export function ProjectColumn({ project, rail, conversations, schedules, toggleF
       <ul className="sidebar-project-links">
         <li><NavLink to={`/p/${project.id}/board`} onClick={onNavigate} className={link}><SquareKanban size={14} /><span className="flex-1">{t('shell.project.board')}</span><BoardCounts counts={project.cardCounts} /></NavLink></li>
         <WorktreesLine projectId={project.id} current={onWorktrees} />
-        <li><NavLink to={`/p/${project.id}/schedules`} onClick={onNavigate} className={link}><CalendarClock size={14} /><span className="flex-1">{t('schedule.sidebar.heading')}</span><span className="text-[0.625rem] text-ink-faint">{schedules.length}</span></NavLink></li>
+        <li><NavLink to={`/p/${project.id}/schedules`} onClick={onNavigate} className={link}><CalendarClock size={14} /><span className="flex-1">{t('schedule.sidebar.heading')}</span><span className="text-[0.625rem] text-ink-faint">{schedules ? schedules.filter((task) => task.projectId === project.id).length : schedulesPending ? <Skeleton className="h-3 w-4" /> : null}</span></NavLink></li>
         {/* Members open it too: the page shows them the configuration they work under, read-only. */}
         {/* The empty span keeps the label from taking the summary style of a last child. */}
         <li><Link to={`/p/${project.id}`} onClick={onNavigate} aria-current={onProjectPage && !onWorktrees ? 'page' : undefined} className={cx('sidebar-project-link', onProjectPage && !onWorktrees && 'sidebar-current')}><SlidersHorizontal size={14} /><span className="flex-1">{t('shell.project.settingsLine')}</span><span /></Link></li>
       </ul>
-      <ColumnHeading label={t('shell.project.sessions')} count={active.length}>
+      <ColumnHeading label={t('shell.project.sessions')} count={sessions.data ? active.length : undefined}>
         <IconButton label={t('shell.sessions.filter')} size="sm" aria-expanded={filterOpen} onClick={() => { setFilterOpen((value) => !value); setFilter(''); if (!filterOpen) requestAnimationFrame(() => filterInput.current?.focus()) }}><Search size={14} /></IconButton>
         <Tooltip label={t('shell.project.newSession')}><NavLink to={`/p/${project.id}/c/new`} onClick={onNavigate} aria-label={t('shell.project.newSession')} className="sidebar-add-session"><Plus size={16} /></NavLink></Tooltip>
       </ColumnHeading>
       {filterOpen && <div className="sidebar-session-filter"><Search size={14} /><input ref={filterInput} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setFilterOpen(false); setFilter('') } }} aria-label={t('shell.sessions.search')} placeholder={t('shell.sessions.search')} /><IconButton label={t('shell.sessions.clear')} size="sm" onClick={() => { setFilter(''); filterInput.current?.focus() }}><X size={13} /></IconButton></div>}
       <div className="nav-column-scroll" data-sidebar-session-scroll={project.id}>
-        <ul className="flex flex-col gap-px">
+        {sessions.isPending ? <SessionListLoading /> : !sessions.data ? <LoadError retry={() => void sessions.refetch()} /> : <ul className="flex flex-col gap-px">
           {active.length > 0 ? <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd} onDragCancel={swallowNextClick}>
             <SortableContext items={matching.map((entry) => entry.id)} strategy={verticalListSortingStrategy}>
               {matching.map((conversation) => <SessionRow key={conversation.id} conversation={conversation} toggleFavorite={toggleFavorite} draggable={!query} onNavigate={onNavigate} />)}
             </SortableContext>
           </DndContext> : <li className="px-3 py-3 text-xs text-ink-faint">{t('shell.conversations.empty')}</li>}
           {query && active.length > 0 && !matching.length && <li role="status" className="px-3 py-3 text-xs text-ink-faint">{t('shell.sessions.noResults')}</li>}
-        </ul>
+        </ul>}
       </div>
       {archived.length > 0 && <div className="sidebar-archives">
         <button type="button" onClick={() => setArchiveOpen((value) => !value)} aria-expanded={archiveOpen} aria-controls={`sidebar-archives-${project.id}`}><Archive size={14} /><span>{t('shell.conversations.archived', { count: String(archived.length) })}</span><ChevronRight size={12} className={cx('ml-auto', archiveOpen && 'rotate-90')} /></button>

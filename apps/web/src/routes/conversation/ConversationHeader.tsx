@@ -1,3 +1,4 @@
+import { Skeleton } from '../../components/ui/Loading'
 import { Link } from 'react-router-dom'
 import {
   ArrowRightLeft,
@@ -39,6 +40,7 @@ export function ConversationHeader({
   project,
   worktree,
   worktreesLoaded,
+  projectPending,
   signals,
   concentration,
   isOwner,
@@ -57,6 +59,7 @@ export function ConversationHeader({
   project: ProjectDto | undefined
   worktree: WorktreeDto | undefined
   worktreesLoaded: boolean
+  projectPending: boolean
   signals: Signal[]
   concentration: boolean
   isOwner: boolean
@@ -104,7 +107,7 @@ export function ConversationHeader({
             to={`/p/${conversation.projectId}`}
             className="max-w-[60%] shrink-0 truncate rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
           >
-            {project?.name}
+            {projectPending ? <span role="status" aria-label={t('project.loading')}><Skeleton className="h-3 w-24" /></span> : project?.name ?? t('shell.project.settings')}
           </Link>
           {!conversation.worktreeId ? <WorkspaceLabel
             worktreeId={conversation.worktreeId}

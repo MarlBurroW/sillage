@@ -1,3 +1,4 @@
+import { PageLoading, PageLoadError } from '../components/PageLoading'
 import {
   DndContext,
   DragOverlay,
@@ -130,7 +131,7 @@ export function BoardPage() {
   const wide = useMediaQuery(WIDE)
   const panel = usePanelPresence()
 
-  const { data: projects } = useProjects()
+  const { data: projects, isPending: projectsPending, refetch: reloadProjects } = useProjects()
   const { data: linkState } = useBoardLink(projectId)
   const link = linkState?.link ?? null
   const { data: cards, isPending, isError, refetch } = useCards(projectId, link !== null)
@@ -310,8 +311,9 @@ export function BoardPage() {
   }
 
   if (!projectId) return null
-  if (isPending) return <p className="p-6 text-sm text-ink-faint">{t('board.loading')}</p>
-  if (isError) return <div role="alert" className="p-6"><p>{t('board.loadError')}</p><Button onClick={() => void refetch()}>{t('agent.install.retry')}</Button></div>
+  if (projectsPending || isPending) return <PageLoading label={t('board.loading')} />
+  if (!projects) return <PageLoadError retry={() => void reloadProjects()} />
+  if (isError && !cards) return <div role="alert" className="p-6"><p>{t('board.loadError')}</p><Button onClick={() => void refetch()}>{t('agent.install.retry')}</Button></div>
   if (!project) return <EmptyState title={t('project.notFound')} />
 
   const open = CARD_COLUMNS.filter((column) => !CARD_CLOSED_COLUMNS.includes(column))
