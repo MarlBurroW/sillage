@@ -2,6 +2,7 @@ import { Copy, Crosshair, ExternalLink, MonitorPlay, RotateCw, Share2 } from 'lu
 import { prefillComposer } from '../../lib/composer-ref'
 import { copyText } from '../../lib/clipboard'
 import { PreviewShareDialog } from './PreviewShareDialog'
+import { StopPreviewButton } from './StopPreviewButton'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { PreviewTargetDto } from '@sillage/protocol'
@@ -38,10 +39,13 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
   const [reloads, setReloads] = useState(0)
   const [copied, setCopied] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [stopError, setStopError] = useState<string | null>(null)
 
   const chosen = port ?? targets[0]?.port ?? null
+  const chosenTarget = targets.find((target) => target.port === chosen)
   // The page the agent points at, kept on reload; the root for servers it did not describe.
-  const chosenPath = targets.find((target) => target.port === chosen)?.path ?? null
+  const chosenPath = chosenTarget?.path ?? null
+  useEffect(() => { setStopError(null) }, [chosen])
 
   // Sign in to the chosen port; reloading afterwards reuses the preview's own cookie. The frame
   // reads the mutation's state rather than a per-call callback, which a remount would drop.
@@ -141,14 +145,18 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
           {data?.mode === 'proxy' ? (
             <IconButton label={t('preview.share')} size="sm" onClick={() => setSharing(true)}><Share2 size={14} /></IconButton>
           ) : null}
+          {/* Back to the list's first server once stopped: the button stays under the pointer to
+              clear forgotten demos one after another. */}
+          {chosenTarget ? <StopPreviewButton target={chosenTarget} onStopped={() => setPort(null)} onError={setStopError} /> : null}
         </div>
         {frame ? <p className="truncate px-1 font-mono text-[11px] text-ink-faint" title={frame.address}>{frame.address}</p> : null}
       </div>
       {picking ? <Banner tone="info">{t('preview.pick.banner')}</Banner> : null}
+      {stopError ? <div className="p-3"><Banner tone="critical">{stopError}</Banner></div> : null}
       {open.error ? (
         <div className="p-3"><Banner tone="critical">{open.error.message}</Banner><Button variant="ghost" onClick={reopen}>{t('preview.retry')}</Button></div>
       ) : null}
-      {sharing ? <PreviewShareDialog port={chosen} label={(() => { const target = targets.find((entry) => entry.port === chosen); return target?.title ?? target?.label ?? `:${chosen}` })()} onClose={() => setSharing(false)} /> : null}
+      {sharing ? <PreviewShareDialog port={chosen} label={chosenTarget?.title ?? chosenTarget?.label ?? `:${chosen}`} onClose={() => setSharing(false)} /> : null}
       <div className="relative flex min-h-0 flex-1 bg-sunken">
         {frame ? (
           <iframe

@@ -346,8 +346,10 @@ export async function buildApp(
   registerRadioRoutes(app, ctx)
   registerSystemRoutes(app, ctx)
   if (remoteAccess) registerRemoteAccessRoutes(app, remoteAccess)
-  registerServiceRoutes(app, ctx)
-  registerPreviewRoutes(app, ctx, previews)
+  // Agents' background shells stop through their CLI, which then does not wake the agent.
+  const stopCliTask = (conversationId: string, taskId: string) => sessions.stopBackgroundTask(conversationId, taskId)
+  registerServiceRoutes(app, ctx, stopCliTask)
+  registerPreviewRoutes(app, ctx, previews, stopCliTask)
   registerTreeRoutes(app, ctx)
   registerFileRoutes(app, ctx)
   registerGitViewRoutes(app, ctx)

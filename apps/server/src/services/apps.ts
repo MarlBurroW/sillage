@@ -159,6 +159,15 @@ export async function controlServiceApp(unit: string, action: ServiceAppAction):
   await systemctl(action === 'reset' ? ['reset-failed', unit] : ['--no-block', action, unit])
 }
 
+/** Whether an app unit still runs, for whoever waits for a stop to finish. */
+export async function serviceAppRunning(unit: string): Promise<boolean> {
+  if (!APP_UNIT.test(unit)) return false
+  try {
+    const { stdout } = await systemctl(['show', unit, '--property=ActiveState', '--value'])
+    return ['active', 'activating', 'deactivating', 'reloading'].includes(stdout.trim())
+  } catch { return false }
+}
+
 /** Last journal lines of an app unit, message text only. Earlier runs of the unit are included, separated by systemd's own start and stop lines. */
 export async function serviceAppJournal(unit: string, lines: number): Promise<string> {
   if (!APP_UNIT.test(unit)) throw new Error(`Not a Sillage app unit: ${unit}`)

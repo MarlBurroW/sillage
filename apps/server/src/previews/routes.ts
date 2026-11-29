@@ -1,19 +1,24 @@
 import type { FastifyInstance } from 'fastify'
-import { PREVIEW_HOST_PREFIX, createPreviewShareBodySchema, openPreviewBodySchema, type PreviewCheckDto, type PreviewListDto, type PreviewOpenDto, type PreviewShareDto, type PreviewShareListDto, type StoppedPreviewListDto } from '@sillage/protocol'
+import { PREVIEW_HOST_PREFIX, createPreviewShareBodySchema, openPreviewBodySchema, stopPreviewBodySchema, type PreviewCheckDto, type PreviewListDto, type PreviewOpenDto, type PreviewShareDto, type PreviewShareListDto, type PreviewStopDto, type StoppedPreviewListDto } from '@sillage/protocol'
 import { previewLabels, previewShares } from '@sillage/db'
 import { and, desc, eq } from 'drizzle-orm'
 import type { AppContext } from '../http/context.js'
 import { HttpError } from '../http/errors.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { INSTANCE_PROFILE } from '../instance/profile.js'
-import { previewTargets, recordSeen, seenPreviews } from './targets.js'
+import { parseStopId, previewTargets, recordSeen, seenPreviews } from './targets.js'
 import { canReadConversation } from '../http/routes/conversations.js'
+import { serviceView, type CliTaskStopper } from '../services/visible.js'
 import { HEALTH_PATH, type PreviewService, type PreviewShareRow } from './service.js'
 
-export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, previews: PreviewService | null): void {
+/** How long stopping waits for the server to be gone, so the thread and the list update at once. */
+const STOP_WAIT_MS = 5000
+
+/** `stopTask` stops servers that are an agent's background tasks through their CLI, as Services does. */
+export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, previews: PreviewService | null, stopTask?: CliTaskStopper): void {
   const desktop = INSTANCE_PROFILE === 'desktop'
 
-  const targets = (userId: string, isAdmin: boolean) => previewTargets(ctx, [ctx.config.server.port, ...(previews ? [previews.listenerPort] : [])], userId, isAdmin)
+  const targets = (userId: string, isAdmin: boolean, fresh = false) => previewTargets(ctx, [ctx.config.server.port, ...(previews ? [previews.listenerPort] : [])], userId, isAdmin, fresh)
 
   app.get('/api/previews', async (request): Promise<PreviewListDto> => {
     const user = requireUser(request)
@@ -45,6 +50,28 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
     ctx.db.update(previewLabels).set({ seenAt: null })
       .where(and(eq(previewLabels.conversationId, request.params.conversationId), eq(previewLabels.port, Number(request.params.port)))).run()
     return reply.status(204).send()
+  })
+
+  /**
+   * Stops a dev server from the thread card or the Preview tab, with the rights Services gives.
+   * Waits for it to be gone, then drops the conversation's "stopped" line: the person stopped it,
+   * the thread need not tell them.
+   */
+  app.post('/api/previews/stop', async (request): Promise<PreviewStopDto> => {
+    const user = requireUser(request)
+    const { port, stopId } = stopPreviewBodySchema.parse(request.body)
+    const target = (await targets(user.id, user.isAdmin, true)).find((entry) => entry.port === port)
+    const owner = target?.stopId === stopId ? parseStopId(stopId) : null
+    if (!target || !owner) throw new HttpError(404, 'preview_target_gone', 'This server is no longer running.')
+    const view = serviceView(ctx)
+    const stopped = owner.kind === 'app'
+      ? await view.controlApp(owner.id, 'stop', user.id, user.isAdmin, { waitMs: STOP_WAIT_MS })
+      : await view.stopProcess(owner.id, user.id, user.isAdmin, { stopTask, waitMs: STOP_WAIT_MS })
+    if (target.conversationId) {
+      ctx.db.update(previewLabels).set({ seenAt: null })
+        .where(and(eq(previewLabels.conversationId, target.conversationId), eq(previewLabels.port, port))).run()
+    }
+    return { stopped }
   })
 
   app.post('/api/previews', async (request): Promise<PreviewOpenDto> => {

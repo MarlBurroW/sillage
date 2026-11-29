@@ -3,6 +3,7 @@ import { Check, Copy, ExternalLink, MonitorOff, MonitorPlay, Share2, X } from 'l
 import type { PreviewTargetDto } from '@sillage/protocol'
 import { copyText } from '../../lib/clipboard'
 import { useConversationPreviews, useDismissStoppedPreview, useOpenPreviewInTab, usePreviews } from '../../lib/previews'
+import { StopPreviewButton } from './StopPreviewButton'
 import { useTranslate } from '../../lib/i18n'
 import { showPreview } from '../../lib/panel'
 import { Button, IconButton } from '../ui'
@@ -14,7 +15,8 @@ import { PreviewShareDialog } from './PreviewShareDialog'
  * and opens it. The agent titles its servers, points at a page and leaves out those nobody opens
  * (APIs, workers) with `describe_preview`, so the card that matters is not lost among others. A
  * titled server that stops leaves a line saying so, until dismissed or started again; untitled ones
- * (often throwaway helpers) just disappear.
+ * (often throwaway helpers) just disappear. The card also stops its server, so demos are not left
+ * running once looked at.
  */
 export function PreviewActivity({ conversationId }: { conversationId: string }) {
   const { data } = usePreviews()
@@ -38,6 +40,7 @@ function RunningCard({ target, proxy }: { target: PreviewTargetDto; proxy: boole
   const openTab = useOpenPreviewInTab()
   const [copied, setCopied] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [stopError, setStopError] = useState<string | null>(null)
   const address = target.address
   return (
     // The actions go under the text when the card is narrow, so the address keeps its width.
@@ -61,6 +64,8 @@ function RunningCard({ target, proxy }: { target: PreviewTargetDto; proxy: boole
         <p className="truncate text-xs text-ink-faint">:{target.port} · {target.label}</p>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1">
+        {/* First, away from the main button, so opening never stops it by mistake. */}
+        <StopPreviewButton target={target} onError={setStopError} />
         {address ? (
           <IconButton label={copied ? t('preview.copied') : t('preview.copy')} size="sm"
             onClick={() => void copyText(address).then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1500) } })}>
@@ -71,6 +76,7 @@ function RunningCard({ target, proxy }: { target: PreviewTargetDto; proxy: boole
         {proxy ? <IconButton label={t('preview.share')} size="sm" onClick={() => setSharing(true)}><Share2 size={14} /></IconButton> : null}
         <Button onClick={() => showPreview(target.port)}>{t('preview.activity.open')}</Button>
       </div>
+      {stopError ? <p role="alert" className="basis-full text-xs text-critical">{stopError}</p> : null}
       {sharing ? <PreviewShareDialog port={target.port} label={target.title ?? target.label} onClose={() => setSharing(false)} /> : null}
     </div>
   )
