@@ -2903,6 +2903,7 @@ export const en = {
   // Common
   'common.close': 'Close',
   'common.cancel': 'Cancel',
+  'pathField.browse': 'Browse',
 
   // Worktree
   'worktree.root.label': 'Project folder',

@@ -2895,6 +2895,7 @@ export const fr: Catalog = {
   // Common
   'common.close': 'Fermer',
   'common.cancel': 'Annuler',
+  'pathField.browse': 'Parcourir',
 
   // Worktree
   'worktree.root.label': 'Dossier du projet',

@@ -1,5 +1,6 @@
 import { FolderSearch } from 'lucide-react'
 import { useId, useState } from 'react'
+import { useTranslate } from '../lib/i18n'
 import { DirectoryPicker } from './DirectoryPicker'
 import { cx } from './ui'
 
@@ -24,6 +25,7 @@ export function PathField({
   placeholder,
   required,
 }: PathFieldProps) {
+  const t = useTranslate()
   const id = useId()
   const [pickerOpen, setPickerOpen] = useState(false)
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
@@ -60,14 +62,15 @@ export function PathField({
         <button
           type="button"
           onClick={() => setPickerOpen(true)}
+          aria-label={t('pathField.browse')}
           className={cx(
             'tap-target flex shrink-0 items-center gap-2 rounded-md border border-line px-3',
             'surface text-sm text-ink-soft transition-colors',
             'hover:border-line-strong hover:text-ink',
           )}
         >
-          <FolderSearch size={16} />
-          <span className="hidden sm:inline">Parcourir</span>
+          <FolderSearch size={16} aria-hidden />
+          <span className="hidden sm:inline">{t('pathField.browse')}</span>
         </button>
       </div>
 
