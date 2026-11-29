@@ -85,7 +85,7 @@ async function harness(t: TestContext) {
       return JSON.parse(output).result as { isError?: boolean; content: { text: string }[]; tools?: { name: string }[] }
     } finally { child.kill() }
   }
-  return { app, ctx, db, sqlite, dir, log, create, mcp, sent, deliveries, interrupted, steered }
+  return { app, ctx, db, sqlite, dir, log, create, mcp, sent, deliveries, interrupted, steered, sessions }
 }
 
 test('personal discussions isolate lists, transcripts, search, folders and memory, including from other admins', async t => {
@@ -185,6 +185,23 @@ test('project continuation copies large media without moving it and starts the s
   assert.equal((await mcp(source.id, 'message_session', { project: target.projectId, session: target.id, body: 'Continue with the windows.' })).isError, undefined)
   assert.deepEqual(sent, [target.id, target.id])
   assert.equal(db.select().from(conversations).all().length, 2)
+})
+
+test('an agent continuation without a first turn refreshes open lists so its session shows up without a reload', async t => {
+  const { create, db, dir, mcp, sent, sessions } = await harness(t)
+  const source = await create()
+  let refreshes = 0
+  sessions.statusBus.on('lists', () => { refreshes++ })
+  const result = await mcp(source.id, 'continue_in_project', {
+    project: { name: 'Nimbus', parentDir: dir, directory: 'nimbus' },
+    brief: 'Mobile app for the weather service.',
+  })
+  assert.equal(result.isError, undefined, JSON.stringify(result))
+  const target = db.select().from(conversations).where(eq(conversations.handoffFromId, source.id)).get()!
+  assert.equal(target.lastSeq, 0)
+  assert.deepEqual(sent, [])
+  // No status will ever reveal an idle session: only the list signal tells open sidebars it exists.
+  assert.ok(refreshes >= 1)
 })
 
 test('personal assistants discover models without a project and control only their own project sessions', async t => {
