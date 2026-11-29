@@ -88,6 +88,46 @@ try {
   const shots = process.env.BOARD_SHOTS ?? await mkdtemp(join(tmpdir(), 'sillage-board-shots-'))
   await mkdir(shots, { recursive: true })
   await page.goto(board)
+  const newTicket = page.getByRole('button', { name: 'Nouveau ticket', exact: true })
+  await newTicket.waitFor()
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const offsets = await newTicket.evaluate((button) => {
+      const header = button.closest('header')
+      const panel = header.querySelector('[data-tour="panel"]').getBoundingClientRect()
+      const ticket = button.getBoundingClientRect()
+      return {
+        gap: panel.left - ticket.right,
+        vertical: (panel.top + panel.bottom - ticket.top - ticket.bottom) / 2,
+        right: header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight) - panel.right,
+      }
+    })
+    assert.ok(offsets.gap >= 0 && Math.abs(offsets.vertical) < 1 && Math.abs(offsets.right) < 2,
+      `Board header alignment at ${width}px: ${JSON.stringify(offsets)}`)
+  }
+  const activityPage = await context.newPage()
+  let statusSocket
+  await activityPage.routeWebSocket('**/api/ws', (socket) => {
+    socket.connectToServer()
+    statusSocket = socket
+  })
+  await activityPage.goto(board)
+  const linked = cards.find((entry) => entry.conversations.some((session) => session.archivedAt === null))
+  const session = linked.conversations.find((item) => item.archivedAt === null)
+  const tile = activityPage.locator(`[data-card-tile="${linked.number}"]`)
+  await tile.waitFor()
+  const pushStatus = (status) => statusSocket.send(JSON.stringify({
+    t: 'status', conversationId: session.id, status, warm: true,
+    loops: 0, background: 0, lastNotableSeq: 5, metrics: hero.metrics,
+  }))
+  pushStatus('running')
+  await activityPage.waitForFunction((node) => getComputedStyle(node, '::after').animationName === 'sg-aurora-turn', await tile.elementHandle())
+  await tile.screenshot({ path: join(shots, 'board-card-comet.png') })
+  for (const status of ['awaiting_input', 'idle']) {
+    pushStatus(status)
+    await activityPage.waitForFunction((node) => !node.classList.contains('sg-card-comet'), await tile.elementHandle())
+  }
+  await activityPage.close()
   await page.getByRole('button', { name: 'Nouveau ticket', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Nouveau ticket', exact: true })
   await dialog.getByRole('textbox', { name: 'Titre', exact: true }).fill('Améliorer l’accueil du projet')

@@ -324,12 +324,7 @@ export function BoardPage() {
     // the bottom. `relative` anchors the absolutely positioned drawer.
     <div className="relative flex h-full min-h-0 flex-col overflow-clip">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header
-          className={cx(
-            // `pr-14` keeps every row clear of the pinned panel toggle.
-            'relative flex shrink-0 flex-wrap items-center gap-3 border-b border-line py-4 pr-14 pl-5',
-          )}
-        >
+        <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line py-4 pr-1 pl-5">
           <MobileNavigationButton />
           <div className="min-w-0"><p className="truncate text-xs text-ink-faint">{project.name}</p><h1 className="text-xl font-semibold tracking-tight">{t('project.board.title')}</h1></div>
           <span className="rounded-full bg-surface-high px-1.5 py-0.5 text-[0.6875rem] text-ink-faint">
@@ -353,14 +348,6 @@ export function BoardPage() {
               <span className="hidden lg:inline">{t('board.github.connect')}</span>
             </Button>
           ) : null}
-          {/*
-           * Short label on phones keeps the header to two lines instead of leaving the panel
-           * button alone on a third.
-           */}
-          <Button icon={<Plus size={16} />} aria-label={t('board.create.title')} onClick={() => setCreating(true)}>
-            <span className="sm:hidden">{t('board.create.short')}</span>
-            <span className="hidden sm:inline">{t('board.create.title')}</span>
-          </Button>
           {wide && hasClosed ? (
             <Button
               variant="ghost"
@@ -386,11 +373,13 @@ export function BoardPage() {
            * entering a session.
            */}
           <ActionsLauncher projectId={projectId} size="sm" />
-          {/*
-           * Pinned to the corner instead of following the buttons: this header wraps on narrow
-           * screens, and the toggle must stay where the open panel puts its own.
-           */}
-          <PanelToggle page className="absolute top-1 right-1" />
+          <div className="ml-auto flex items-center gap-2">
+            <Button icon={<Plus size={16} />} aria-label={t('board.create.title')} onClick={() => setCreating(true)}>
+              <span className="sm:hidden">{t('board.create.short')}</span>
+              <span className="hidden sm:inline">{t('board.create.title')}</span>
+            </Button>
+            <PanelToggle page />
+          </div>
         </header>
 
         <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-3">
