@@ -54,7 +54,7 @@ The installer:
    **Sillage** Start menu entry, and opens Sillage in your browser, where the
    first-run tour creates the first account (it gets admin rights).
 
-**3. The agents.** Sillage drives the `claude`, `codex` and `opencode` CLIs of the Linux
+**3. The agents.** Sillage drives the `claude`, `codex`, `opencode` and `grok` CLIs (plus Antigravity and Copilot) of the Linux
 distribution, not the Windows ones. Install and sign in to at least one, in the
 Ubuntu terminal or in a Sillage terminal.
 
