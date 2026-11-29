@@ -142,5 +142,9 @@ export async function createConversation(
     }
   }
 
+  // Sessions created outside a list route (start_session, continue_in_project, schedules,
+  // automations) would otherwise stay missing from open sidebars until a reload, as a session
+  // without a first turn never emits a status that could reveal it.
+  sessions.statusBus.emit('lists')
   return row
 }

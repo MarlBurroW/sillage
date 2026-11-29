@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -462,6 +463,7 @@ test('maintenance sessions: one per issue, comments follow it, archive restarts,
 
   const sent: Array<{ to: string; text: string; steer?: boolean }> = []
   const sessions = {
+    statusBus: new EventEmitter(),
     sendMessage: async (to: string, _id: string, text: string) => { sent.push({ to, text }) },
     steer: async (to: string, _id: string, text: string) => { sent.push({ to, text, steer: true }); return true },
   } as unknown as SessionManager

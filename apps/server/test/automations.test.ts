@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -138,6 +139,7 @@ async function harness(t: TestContext) {
 
   const sent: { to: string; text: string }[] = []
   const sessions = {
+    statusBus: new EventEmitter(),
     async sendMessage(to: string, _id: string, text: string) {
       sent.push({ to, text })
       db.update(conversations).set({ status: 'running' }).where(eq(conversations.id, to)).run()

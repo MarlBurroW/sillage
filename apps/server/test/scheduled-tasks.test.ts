@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
@@ -50,6 +51,7 @@ async function harness(t: TestContext) {
   const terminated: string[] = []
   let failSend = false
   const sessions = {
+    statusBus: new EventEmitter(),
     async sendMessage(to: string, _id: string, text: string) {
       if (failSend) throw new Error('CLI introuvable')
       sent.push({ to, text })
