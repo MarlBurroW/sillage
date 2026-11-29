@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { zipSync, type Zippable } from 'fflate'
 import type {
   AdoptLibrarySkillBody,
+  AnswerSkillInstallBody,
   ApiError,
   CreateLibrarySkillBody,
   DuplicateLibrarySkillBody,
@@ -176,4 +177,20 @@ async function postFile<T>(endpoint: string, file: Blob, filename: string): Prom
     )
   }
   return parsed as T
+}
+
+/**
+ * Answers an agent's skill proposal shown in a conversation. Installing may add a source, so the
+ * source lists are refreshed along with the library.
+ */
+export function useAnswerSkillInstall(conversationId: string, requestId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AnswerSkillInstallBody) =>
+      api.post<{ skill: LibrarySkillDto | null }>(`/api/conversations/${conversationId}/skill-installs/${requestId}`, body),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ROOT }),
+      queryClient.invalidateQueries({ queryKey: ['skill-sources'] }),
+    ]),
+  })
 }

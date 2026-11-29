@@ -136,3 +136,23 @@ export interface SkillSearchDto {
   available: boolean
   results: SkillSearchResultDto[]
 }
+
+/**
+ * `SKILL.md` shown in an agent's proposal (`skill_install.requested`). Most fit; a longer one is
+ * cut in the thread, and the installed copy stays complete.
+ */
+export const SKILL_INSTALL_PREVIEW_CHARS = 40_000
+
+/**
+ * Answer to an agent's `skill_install.requested`. The scope is the conversation's project or the
+ * instance, so it needs no project id; `name` renames the skill when its own name is taken.
+ */
+export const answerSkillInstallBodySchema = z.discriminatedUnion('decision', [
+  z.object({
+    decision: z.literal('installed'),
+    name: skillNameSchema,
+    scope: librarySkillScopeSchema,
+  }),
+  z.object({ decision: z.literal('declined') }),
+])
+export type AnswerSkillInstallBody = z.infer<typeof answerSkillInstallBodySchema>

@@ -152,6 +152,10 @@ const REQUEST_WAIT_MS = {
   request_decision: 15000,
   withdraw_decision: 15000,
   install_mcp_server: 15000,
+  // skills.sh answers within its own 8 s timeout.
+  search_skills: 20000,
+  // A proposal shallow-clones the repository; Codex gives up on a tool call after 60 s by default.
+  install_skill: 60000,
   message_session: 20000,
   steer_session: 20000,
   interrupt_session: 20000,
@@ -1111,6 +1115,34 @@ const TOOLS = [
     },
   },
   {
+    name: 'search_skills',
+    description:
+      "Search for a skill (packaged instructions, sometimes with scripts, that a CLI loads when a task calls for it): in the Sillage skill library this session already receives, in the library's registered git sources, and on skills.sh, the public directory. Use when the user asks for a skill or a task would clearly benefit from one. Returns what each result needs for install_skill.",
+    annotations: { readOnlyHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: { query: { type: 'string', description: 'A few words on what the skill should do, e.g. "pdf forms" or "react testing".' } },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'install_skill',
+    description:
+      "Propose a skill from a git repository for the user to install into the Sillage skill library. Nothing is installed by this call: Sillage reads the skill at the repository's current commit and shows the user its SKILL.md and files in this conversation; they choose the scope and confirm or decline. Returns immediately: end your turn or continue independent work, the outcome arrives as a message and an installed skill reaches this session without a restart. One pending proposal at a time.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        repository: { type: 'string', description: 'GitHub `owner/repo` (as search_skills and skills.sh show it) or a git URL.' },
+        skill: { type: 'string', description: 'Skill name or skills.sh identifier in that repository. Needed when it holds several skills.' },
+        path: { type: 'string', description: 'Skill folder in the repository, instead of `skill`, as search_skills shows it for library sources.' },
+        name: { type: 'string', description: 'Library name to install under, only when the skill\'s own name is already taken: lowercase letters, digits and hyphens.' },
+        purpose: { type: 'string', description: 'One sentence for the user on what the skill brings to the current task (at most 300 characters).' },
+        scope: { type: 'string', enum: ['project', 'global'], description: 'Suggested scope, which the user can change: "project" (default in a project) for this project\'s conversations only; "global" for every conversation of the instance.' },
+      },
+      required: ['repository'],
+    },
+  },
+  {
     name: 'count_active_sessions',
     description:
       "Count working conversations across the entire instance, not just this project. Use to assess whether restarting Sillage is safe: restarting kills all running CLI processes, including this conversation's. Returns counts only, without titles, projects or content.",
@@ -1247,6 +1279,8 @@ const SESSION_ONLY_TOOLS = new Set([
   'withdraw_decision',
   'install_mcp_server',
   'list_mcp_servers',
+  'search_skills',
+  'install_skill',
 ])
 
 /** Tools permitting some calls without projects. */
@@ -3372,6 +3406,8 @@ async function callTool(name, args) {
     name === 'request_decision' ||
     name === 'withdraw_decision' ||
     name === 'install_mcp_server' ||
+    name === 'search_skills' ||
+    name === 'install_skill' ||
     name === 'message_session' ||
     name === 'steer_session' ||
     name === 'interrupt_session' ||
@@ -3411,6 +3447,12 @@ async function callTool(name, args) {
     if (name === 'install_mcp_server') {
       if (!(typeof args?.name === 'string' && args.name.trim())) return { ...text('The `name` parameter is required.'), isError: true }
       if (!args?.transport || typeof args.transport !== 'object') return { ...text('The `transport` parameter is required.'), isError: true }
+    }
+    if (name === 'search_skills' && !(typeof args?.query === 'string' && args.query.trim())) {
+      return { ...text('The `query` parameter is required.'), isError: true }
+    }
+    if (name === 'install_skill' && !(typeof args?.repository === 'string' && args.repository.trim())) {
+      return { ...text('The `repository` parameter is required: `owner/repo` or a git URL.'), isError: true }
     }
     if (name === 'attach_card' && !Number.isInteger(args?.number)) {
       return { ...text('The `number` parameter is required and must be an integer.'), isError: true }

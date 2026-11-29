@@ -35,6 +35,7 @@ import { HttpError } from '../http/errors.js'
 import type { BoardSync } from '../board/board-sync.js'
 import { DecisionRefusal, type DecisionService } from '../decisions/service.js'
 import { McpInstallRefusal, proposeMcpInstall } from '../agents/mcp-install.js'
+import { proposeSkillInstall, searchSkills, SkillInstallRefusal, type AgentSkillDeps } from '../skill-library/agent-install.js'
 import type { WorktreeCleanup } from '../worktrees/cleanup.js'
 import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import type { SessionManager } from './session-manager.js'
@@ -95,6 +96,8 @@ export class AgentRequests {
     private readonly terminals?: TerminalManager,
     /** Worktree cleanup; absent means `remove_worktree` is rejected. */
     worktreeCleanup?: WorktreeCleanup,
+    /** Skill library and sources; absent means `search_skills` and `install_skill` are rejected. */
+    private readonly skills?: Omit<AgentSkillDeps, 'log' | 'paths' | 'enabled'>,
   ) {
     this.configs = new LaunchConfigs(ctx, registry, sessions)
     this.launches = new SessionLaunches(ctx, sessions, this.configs, worktreeStatus)
@@ -319,6 +322,26 @@ export class AgentRequests {
           this.sessions.notifyRequest(conversation.id, proposal.event)
         } catch (err) {
           if (err instanceof McpInstallRefusal) throw new Refusal(err.message)
+          throw err
+        }
+      } else if (request.kind === 'search_skills' || request.kind === 'install_skill') {
+        if (!conversation || !this.log || !this.skills) throw new Refusal('This tool is only available from a Sillage session.')
+        const deps: AgentSkillDeps = {
+          log: this.log,
+          ...this.skills,
+          paths: this.ctx.config.paths,
+          enabled: this.ctx.config.skills.library,
+        }
+        try {
+          if (request.kind === 'search_skills') {
+            this.settle(request.id, await searchSkills(deps, conversation.projectId, typeof payload.query === 'string' ? payload.query : ''), false)
+          } else {
+            const proposal = await proposeSkillInstall(deps, conversation, payload)
+            this.settle(request.id, proposal.text, false)
+            this.sessions.notifyRequest(conversation.id, proposal.event)
+          }
+        } catch (err) {
+          if (err instanceof SkillInstallRefusal) throw new Refusal(err.message)
           throw err
         }
       } else if (request.kind === 'link_cards' || request.kind === 'unlink_cards') {

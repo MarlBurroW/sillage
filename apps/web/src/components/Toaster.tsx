@@ -21,6 +21,7 @@ const REQUEST_TITLES: Record<CliRequestKind, MessageKey> = {
   elicitation: 'toast.cli.elicitation',
   plan: 'toast.cli.plan',
   mcpInstall: 'toast.cli.mcpInstall',
+  skillInstall: 'toast.cli.skillInstall',
 }
 
 /**

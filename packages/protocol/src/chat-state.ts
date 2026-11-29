@@ -10,6 +10,7 @@ import type {
   ElicitationValue,
   EventBodyRef,
   Loop,
+  LibrarySkillScope,
   McpInstallScope,
   McpServerStatus,
   McpTransport,
@@ -116,6 +117,30 @@ export interface McpInstallItem {
   installedScope: McpInstallScope | null
 }
 
+/** A library skill proposed by the agent from a repository, read at a fixed commit. */
+export interface SkillInstallItem {
+  kind: 'skill_install'
+  id: string
+  name: string
+  skill: string
+  description: string
+  repository: string
+  /** Existing library source, null when installing adds the repository as one. */
+  sourceId: string | null
+  path: string
+  commit: string
+  files: string[]
+  main: string
+  mainTruncated: boolean
+  scripts: boolean
+  purpose: string | null
+  scope: LibrarySkillScope
+  status: 'pending' | 'installed' | 'declined' | 'expired'
+  skillId: string | null
+  installedName: string | null
+  installedScope: LibrarySkillScope | null
+}
+
 /** A plan submitted for approval before execution. */
 export interface PlanItem {
   kind: 'plan'
@@ -194,6 +219,7 @@ export type ChatItem = (
   | QuestionItem
   | ElicitationItem
   | McpInstallItem
+  | SkillInstallItem
   | PlanItem
   | ErrorItem
   | NoticeItem
@@ -1197,6 +1223,48 @@ export function applyEvent(
         replaceItem(state, index, {
           ...(state.items[index] as McpInstallItem),
           status: event.decision,
+          installedName: event.name ?? null,
+          installedScope: event.scope ?? null,
+        })
+      }
+      break
+    }
+
+    case 'skill_install.requested': {
+      appendItem(state, {
+        kind: 'skill_install',
+        id: event.requestId,
+        name: event.name,
+        skill: event.skill,
+        description: event.description ?? '',
+        repository: event.repository,
+        sourceId: event.sourceId ?? null,
+        path: event.path,
+        commit: event.commit,
+        files: event.files ?? [],
+        main: event.main,
+        mainTruncated: event.mainTruncated ?? false,
+        scripts: event.scripts ?? false,
+        purpose: event.purpose ?? null,
+        scope: event.scope,
+        status: 'pending',
+        skillId: null,
+        installedName: null,
+        installedScope: null,
+      })
+      break
+    }
+
+    case 'skill_install.resolved': {
+      const index = findLastIndex(
+        state.items,
+        (item) => item.kind === 'skill_install' && item.id === event.requestId,
+      )
+      if (index !== -1) {
+        replaceItem(state, index, {
+          ...(state.items[index] as SkillInstallItem),
+          status: event.decision,
+          skillId: event.skillId ?? null,
           installedName: event.name ?? null,
           installedScope: event.scope ?? null,
         })
