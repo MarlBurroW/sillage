@@ -58,6 +58,10 @@ stacked on still water, the wake on the right, and no figure that could go stale
 The same script renders the film stills (`site/film/poster-{light,dark}.jpg`) and
 `docs/images/film-poster.jpg`, the dark still with a play pill that the README links
 to the film on the site.
+It also renders the narrated tour's still, `site/film/tour-{light,dark}.jpg`: the brand,
+the developer who narrates it (`docs/brand/narrator.jpg`, the portrait and the spelling of
+the film's own opening card) with a voice meter, and the Activity capture. It carries no
+translatable words, so both languages share it.
 
 The README reuses the site's 2x captures through `<picture>`. Keep a themed
 `<picture>` out of links there: GitHub wraps its image in a link of its own, which
@@ -192,7 +196,22 @@ The changelog has a search (`changelog.js`): it keeps the releases whose notes m
 every word typed, opens their folded notes, marks the words with the CSS Custom
 Highlight API where available, and keeps the query in `?q=`. "/" focuses it, as on the
 catalog. The film's poster loads only when the film opens (`data-poster`), so the home
-page does not fetch it on every visit. `favicon-32.png` is the fallback for browsers that
+page does not fetch it on every visit.
+
+The home page has two films, played in one dialog (`main.js`, `data-film`): the narrated
+tour, which the hero and the band lead with (`#tour`), and the two-minute film, a quieter
+link beside it (`#film`, the address the README uses). The tour exists in each language of
+the site: `site/film/tour.mp4`, its captions `tour.vtt` and its player poster
+`tour-poster.jpg` in English, the same names under `site/film/fr/` in French. The English
+page names the English files; `site-i18n.mjs` swaps in the file of the same name from the
+language's folder when there is one, and gives the captions track that language. Videos
+are encoded in limited range, BT.709 (`yuv420p`): a full-range file, which Remotion writes
+by default, has its blacks crushed by Chromium. The tour is made in
+`~/projects/sillage-demo-video` (its README says how); the durations written on the page
+and in its French catalog are the films' own, to update with them. Each language's copy
+weighs just under 50 MB, the size above which GitHub warns about a file: that project's
+`video/web-encode.sh` encodes it from the full-quality film in two passes at a set
+bitrate, and writes the captions and the poster beside it. `favicon-32.png` is the fallback for browsers that
 ignore SVG favicons: render it again from `favicon.svg` when the mark changes.
 
 `security.html` says which version its claims were checked against. Its table of the
