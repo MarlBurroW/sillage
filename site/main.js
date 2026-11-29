@@ -287,14 +287,22 @@ if (zoomImage && enhanceDialog(zoomDialog, () => {
   })
 }
 
+// The films (the narrated tour, the two-minute film) play in one dialog. Each <video data-film>
+// moves there; a link with data-film-open="<name>" opens its film, and so does its hash.
 const filmSection = document.getElementById('film')
-const film = filmSection?.querySelector('video[data-film]')
+const films = new Map([...(filmSection?.querySelectorAll('video[data-film]') ?? [])].map((video) => [video.dataset.film, video]))
 const filmDialog = document.querySelector('[data-film-dialog]')
 const filmContent = filmDialog?.querySelector('.film-modal-content')
-if (film && filmContent && enhanceDialog(filmDialog, () => film.pause())) {
-  filmContent.append(film)
+const pauseFilms = () => films.forEach((video) => video.pause())
+if (films.size && filmContent && enhanceDialog(filmDialog, pauseFilms)) {
+  films.forEach((video) => filmContent.append(video))
   filmSection.setAttribute('data-film-enhanced', '')
-  const openFilm = (autoplay = false) => {
+  const openFilm = (name, autoplay = false) => {
+    const film = films.get(name)
+    if (!film) return
+    pauseFilms()
+    films.forEach((video) => { video.hidden = video !== film })
+    filmDialog.querySelectorAll('[data-film-title]').forEach((title) => { title.hidden = title.dataset.filmTitle !== name })
     // The still is fetched when the film opens, not on every visit to the page.
     if (!film.poster && film.dataset.poster) film.poster = film.dataset.poster
     if (!filmDialog.open) filmDialog.showModal()
@@ -304,11 +312,12 @@ if (film && filmContent && enhanceDialog(filmDialog, () => film.pause())) {
     trigger.addEventListener('click', (event) => {
       if (!isPlainClick(event)) return
       event.preventDefault()
-      openFilm(true)
+      openFilm(trigger.dataset.filmOpen || 'film', true)
     })
   })
   const revealFilmHash = () => {
-    if (location.hash === '#film') openFilm()
+    const name = location.hash.slice(1)
+    if (films.has(name)) openFilm(name)
   }
   addEventListener('hashchange', revealFilmHash)
   revealFilmHash()

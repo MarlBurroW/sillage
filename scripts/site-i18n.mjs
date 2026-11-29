@@ -16,6 +16,7 @@
  * Generated regions (<!-- name --> … <!-- /name -->) are copied as they are: the changelog script
  * fills them in every language afterwards. No dependencies: the Pages workflow runs it as is.
  */
+import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { fillCurrents } from './site-currents.mjs'
 
@@ -235,6 +236,20 @@ function rewriteUrl(value) {
   return PAGES.includes(path) ? value : `../${value}`
 }
 
+/**
+ * A media file with a version per language sits in a folder named after the language, next to
+ * the English one (film/tour.mp4 and film/fr/tour.mp4, with their captions and poster): the
+ * translated page plays its own. Everything else is shared.
+ */
+function localizedMedia(value, language) {
+  if (!value || /^(?:[a-z][a-z0-9+.-]*:|#|\/)/i.test(value)) return value
+  const [path, suffix = ''] = value.split(/(?=[?#])/)
+  const slash = path.lastIndexOf('/')
+  if (slash < 0) return value
+  const own = `${path.slice(0, slash)}/${language}/${path.slice(slash + 1)}`
+  return existsSync(new URL(own, site)) ? own + suffix : value
+}
+
 /** Social cards have a version per language: og/<lang>/home.png for the home page's og.png. */
 function localizedImage(value, language) {
   if (value.endsWith('/sillage/og.png')) return value.replace(/og\.png$/, `og/${language}/home.png`)
@@ -266,7 +281,10 @@ function rewriteTag(tag, html, context) {
     else if (name === 'href' && rel === 'canonical') next = pageUrl(page, language)
     else if (name === 'href' && parsed.name === 'base') next = `/sillage/${language}/`
     else if (name === 'lang' && parsed.name === 'html') next = language
-    else if (URL_ATTRIBUTES.has(name) && rel !== 'alternate') next = rewriteUrl(value)
+    // A captions track follows its film: the language's own file, named in that language.
+    else if (parsed.name === 'track' && name === 'srclang') next = language
+    else if (parsed.name === 'track' && name === 'label') next = LANGUAGES[language].name
+    else if (URL_ATTRIBUTES.has(name) && rel !== 'alternate') next = rewriteUrl(localizedMedia(value, language))
     else if (name === 'srcset') next = value.split(',').map((candidate) => candidate.trim().replace(/^\S+/, (url) => rewriteUrl(url))).join(', ')
     if (next !== value) edits.push({ start: valueStart, end: valueEnd, text: next.replace(/"/g, '&quot;') })
   }
