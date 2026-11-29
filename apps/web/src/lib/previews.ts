@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { PREVIEW_SHARE_HOURS, PreviewCheckDto, PreviewListDto, PreviewOpenDto, PreviewShareDto, PreviewShareListDto, StoppedPreviewListDto } from '@sillage/protocol'
+import type { PREVIEW_SHARE_HOURS, PreviewCheckDto, PreviewListDto, PreviewOpenDto, PreviewShareDto, PreviewShareListDto, PreviewStopDto, PreviewTargetDto, StoppedPreviewListDto } from '@sillage/protocol'
 import { api } from './api'
 
 /**
@@ -57,6 +57,28 @@ export function useDismissStoppedPreview(conversationId: string) {
   return useMutation({
     mutationFn: (port: number) => api.delete<void>(`/api/previews/conversations/${conversationId}/${port}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['previews', 'conversation', conversationId] }),
+  })
+}
+
+/**
+ * Stops a dev server (`stopId` set: the account may). The server waits for it to be gone, so it
+ * leaves the lists at once, without the "stopped" line the thread keeps for servers that stop on
+ * their own.
+ */
+export function useStopPreview() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (target: Pick<PreviewTargetDto, 'port' | 'stopId' | 'conversationId'>) => api.post<PreviewStopDto>('/api/previews/stop', { port: target.port, stopId: target.stopId }),
+    onSuccess: (_result, target) => {
+      queryClient.setQueryData<PreviewListDto>(['previews'], (data) => data && { ...data, targets: data.targets.filter((entry) => entry.port !== target.port) })
+      if (target.conversationId) {
+        queryClient.setQueryData<StoppedPreviewListDto>(['previews', 'conversation', target.conversationId], (data) => data && { previews: data.previews.filter((entry) => entry.port !== target.port) })
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['previews'] })
+      void queryClient.invalidateQueries({ queryKey: ['services'] })
+    },
   })
 }
 

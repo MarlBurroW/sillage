@@ -18,8 +18,8 @@ import { fileURLToPath } from 'node:url'
 // agent's sillage-app unit, opened through the preview listener (sign-in link, cookie, proxied
 // pages, hot reload over WebSocket), then the panel's Preview tab, the Services shortcut and the
 // thread card as the agent titles it (`describe_preview`: title, page, beside a second server it
-// hides), the line a stopped server leaves, and the
-// settings page at 1440 and 390 px. Needs Vite in /var/tmp/preview-probe/app (any vanilla
+// hides), the line a stopped server leaves, stopping servers from the card and the Preview tab,
+// and the settings page at 1440 and 390 px. Needs Vite in /var/tmp/preview-probe/app (any vanilla
 // template; only its node_modules are used).
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
@@ -387,6 +387,74 @@ try {
     }
   } finally {
     await after.close()
+  }
+  assert.deepEqual(errors, [])
+
+  // Stopping from Sillage: the card and the Preview tab stop a server and leave no "stopped" line,
+  // the person knows. The Preview tab moves on to the next server, so the button stays in place.
+  const demos = []
+  for (const index of [1, 2, 3]) {
+    const port = await freePort()
+    const demoUnit = `sillage-app-pvdemo${index}-${token.slice(0, 8)}`
+    units.push(`${demoUnit}.service`)
+    await promisify(execFile)('systemd-run', ['--user', '--collect', `--unit=${demoUnit}`, `--setenv=SILLAGE_PROCESS_ORIGIN=${token}`, `--working-directory=${app}`,
+      process.execPath, '-e', `require('node:http').createServer((_, res) => { res.setHeader('content-type', 'text/html; charset=utf-8'); res.end('<h1>Démo ${index}</h1>') }).listen(${port}, '127.0.0.1')`])
+    demos.push({ port, unit: `${demoUnit}.service`, title: `Démo ${index}` })
+  }
+  for (let i = 0; i < 50 && !demos.every((demo) => list.targets.some((entry) => entry.port === demo.port)); i++) {
+    await delay(300)
+    list = (await call('GET', '/api/previews')).body
+  }
+  for (const demo of demos) await describe({ port: demo.port, title: demo.title })
+  const unitState = async (name) => (await promisify(execFile)('systemctl', ['--user', 'show', name, '--property=ActiveState', '--value'])).stdout.trim()
+  const stopper = await chromium.launch({ args: [`--host-resolver-rules=MAP app.preview.test 127.0.0.1:${webPort}, MAP *.preview.test 127.0.0.1:${previewPort}`] })
+  try {
+    for (const [name, viewport, mobile] of [['desktop', { width: 1440, height: 1000 }, false], ['phone', { width: 390, height: 844 }, true]]) {
+      const context = await stopper.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale: 'fr-FR', colorScheme: 'dark', serviceWorkers: 'block' })
+      const page = await context.newPage()
+      page.on('pageerror', (error) => errors.push(`stop/${name}: ${error.message}`))
+      await page.goto(`${base}/api/health`)
+      await page.evaluate(async () => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'alex', password: 'sillage-demo' }) }))
+      await page.goto(`${base}/p/${project.id}/c/${conversation.id}`)
+      const card = (title) => page.locator('[data-preview-card]', { hasText: title })
+      await card('Démo 3').waitFor({ timeout: 30000 })
+      // The demo account's saved theme wins over the color scheme: force the one being captured.
+      await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+      if (name === 'desktop') {
+        for (const demo of demos) await card(demo.title).waitFor({ timeout: 30000 })
+        await card('Démo 1').getByRole('button', { name: 'Arrêter le serveur' }).hover()
+        await page.waitForTimeout(500)
+        await page.screenshot({ path: join(shots, `stop-cards-${name}-dark.png`) })
+        await card('Démo 1').getByRole('button', { name: 'Arrêter le serveur' }).click()
+        await card('Démo 1').waitFor({ state: 'detached', timeout: 10000 })
+        assert.equal(await unitState(demos[0].unit), 'inactive')
+        // From the Preview tab: it moves on to another server once this one is gone.
+        await card('Démo 2').getByRole('button', { name: "Ouvrir l'aperçu" }).click()
+        await page.frameLocator('[data-preview-frame]').getByText('Démo 2').waitFor({ timeout: 20000 })
+        const paneStop = page.locator('[data-preview-frame]').locator('xpath=ancestor::*[.//button[@aria-label="Arrêter le serveur"]][1]').getByRole('button', { name: 'Arrêter le serveur' })
+        await page.screenshot({ path: join(shots, `stop-pane-${name}-dark.png`) })
+        await paneStop.click()
+        await card('Démo 2').waitFor({ state: 'detached', timeout: 10000 })
+        await page.waitForFunction((port) => !document.querySelector('[data-preview-frame]')?.getAttribute('title')?.includes(String(port)), demos[1].port, { timeout: 10000 })
+        assert.equal(await unitState(demos[1].unit), 'inactive')
+        await page.waitForTimeout(500)
+        await page.screenshot({ path: join(shots, `stop-pane-after-${name}-dark.png`) })
+      } else {
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: join(shots, `stop-cards-${name}-dark.png`) })
+        await card('Démo 3').getByRole('button', { name: 'Arrêter le serveur' }).tap()
+        await card('Démo 3').waitFor({ state: 'detached', timeout: 10000 })
+        assert.equal(await unitState(demos[2].unit), 'inactive')
+      }
+      // Stopped by the person: no line for them in the thread, even after a reload.
+      await page.reload()
+      await page.locator('textarea').first().waitFor()
+      await page.waitForTimeout(1500)
+      assert.equal(await page.locator('[data-preview-stopped]', { hasText: 'Démo' }).count(), 0, 'no stopped line for servers stopped from Sillage')
+      await context.close()
+    }
+  } finally {
+    await stopper.close()
   }
   assert.deepEqual(errors, [])
   console.log(`ok — captures in ${shots}`)

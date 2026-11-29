@@ -37,6 +37,21 @@ few seconds) or when the agent describes it while it listens; it never sends the
 own to find out. An untitled server simply disappears when it stops: agents start many throwaway
 servers, and a line for each would bury the ones that matter.
 
+## Stopping a server
+
+The card's stop button, and the same button in the Preview tab, stop a dev server once you are done
+with it, with the rights **Services** gives you. The Preview tab then moves on to the next server,
+so forgotten demos can be cleared one after another. A server you stop leaves no line in the thread.
+
+What stopping does depends on how the agent started the server:
+
+- an app unit (`sillage-app-*`) is stopped through systemd. A unit enabled to start with your session
+  comes back at the next restart; `systemctl --user disable` it to remove it for good;
+- a Claude Code background command is stopped through Claude Code itself, which reports it as
+  stopped and does not wake the agent. Killed from outside, the CLI would report a failure and the
+  agent would start investigating, or restart the server;
+- any other command gets `SIGTERM`, as in Services.
+
 ## Why previews need a domain of their own
 
 A preview runs the app's own code in your browser. If it were served under Sillage's address

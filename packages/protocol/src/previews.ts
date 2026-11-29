@@ -35,6 +35,11 @@ export interface PreviewTargetDto {
   path: string | null
   /** Where it opens outside Sillage, page included, to show and copy; opening it goes through a signed link. */
   address: string | null
+  /**
+   * What stopping it stops (its app unit or command), or null when this account may not stop it.
+   * Opaque: the stop route checks the port still belongs to it.
+   */
+  stopId: string | null
 }
 
 /** A titled dev server the conversation ran and that stopped: the thread keeps a line until it is dismissed. */
@@ -69,6 +74,17 @@ export const openPreviewBodySchema = z.object({
   /** Page to land on after signing in. */
   path: previewPathSchema.optional(),
 })
+
+export const stopPreviewBodySchema = z.object({
+  port: z.number().int().min(1).max(65535),
+  /** `stopId` of the server the person saw, so a server that took the port since is left alone. */
+  stopId: z.string().min(1).max(300),
+})
+
+export interface PreviewStopDto {
+  /** Gone within the wait; false when it is still shutting down. */
+  stopped: boolean
+}
 
 /** Thread card titles stay short, like session titles. */
 export const MAX_PREVIEW_TITLE_CHARS = 60

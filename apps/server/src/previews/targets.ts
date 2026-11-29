@@ -4,25 +4,36 @@ import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type { AppContext } from '../http/context.js'
 import { serviceView } from '../services/visible.js'
 
+/** `stopId` of a target, naming which Services list holds its owner. */
+const APP_STOP = 'app:'
+const PROCESS_STOP = 'process:'
+
+/** What a target's `stopId` names: an app unit or a command, by its Services id. */
+export function parseStopId(stopId: string): { kind: 'app' | 'process'; id: string } | null {
+  if (stopId.startsWith(APP_STOP)) return { kind: 'app', id: stopId.slice(APP_STOP.length) }
+  if (stopId.startsWith(PROCESS_STOP)) return { kind: 'process', id: stopId.slice(PROCESS_STOP.length) }
+  return null
+}
+
 /**
  * Ports an account may preview: those Services shows it, from commands and apps (not the CLIs
  * themselves nor their tools), minus Sillage's own listeners. Shared by the routes, which check a
- * port before opening or sharing it, and by the listener, which re-checks public links.
+ * port before opening, sharing or stopping it, and by the listener, which re-checks public links.
  */
-export async function previewTargets(ctx: Pick<AppContext, 'db' | 'config'>, ownPorts: number[], userId: string, isAdmin: boolean): Promise<PreviewTargetDto[]> {
+export async function previewTargets(ctx: Pick<AppContext, 'db' | 'config'>, ownPorts: number[], userId: string, isAdmin: boolean, fresh = false): Promise<PreviewTargetDto[]> {
   if (process.platform !== 'linux') return []
   const own = new Set(ownPorts)
-  const { services, apps } = await serviceView(ctx).read(userId, isAdmin)
+  const { services, apps } = await serviceView(ctx).read(userId, isAdmin, fresh)
   const found = new Map<number, PreviewTargetDto>()
   for (const entry of apps) {
     for (const port of entry.ports) {
-      if (!own.has(port)) found.set(port, { port, label: entry.description || entry.executable || entry.unit, command: entry.command, projectId: entry.projectId, conversationId: entry.conversationId, conversationTitle: entry.conversationTitle, title: null, path: null, hidden: false, address: null })
+      if (!own.has(port)) found.set(port, { port, label: entry.description || entry.executable || entry.unit, command: entry.command, projectId: entry.projectId, conversationId: entry.conversationId, conversationTitle: entry.conversationTitle, title: null, path: null, hidden: false, address: null, stopId: entry.canStop ? `${APP_STOP}${entry.id}` : null })
     }
   }
   for (const entry of services) {
     if (entry.kind !== 'command' && entry.kind !== 'detached') continue
     for (const port of entry.ports) {
-      if (!own.has(port) && !found.has(port)) found.set(port, { port, label: entry.name, command: entry.command, projectId: entry.projectId, conversationId: entry.conversationId, conversationTitle: entry.conversationTitle, title: null, path: null, hidden: false, address: null })
+      if (!own.has(port) && !found.has(port)) found.set(port, { port, label: entry.name, command: entry.command, projectId: entry.projectId, conversationId: entry.conversationId, conversationTitle: entry.conversationTitle, title: null, path: null, hidden: false, address: null, stopId: entry.canStop ? `${PROCESS_STOP}${entry.id}` : null })
     }
   }
   // What each conversation's agent said about its own servers (`describe_preview`). A label only
