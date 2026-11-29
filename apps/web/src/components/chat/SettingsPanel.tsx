@@ -88,7 +88,7 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
       {feedback ? <div className="shrink-0 border-t border-line px-3 pt-2">{feedback}</div> : null}
       <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-4 pt-3 pb-[max(0.75rem,var(--sg-safe-bottom))]">
         <p className="text-xs text-ink-faint">{t('composer.settings.immediate')}</p>
-        <button type="button" onClick={onDone} className="min-h-11 shrink-0 rounded-md bg-accent px-4 text-sm font-medium text-accent-ink hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+        <button type="button" onClick={onDone} className="min-h-11 shrink-0 rounded-md px-4 text-sm font-medium sg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           {t('composer.settings.done')}
         </button>
       </footer>

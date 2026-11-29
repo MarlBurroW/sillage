@@ -244,6 +244,84 @@ input:-webkit-autofill {
 
 /* Markdown injects raw HTML, so Tailwind utility classes cannot style its tags; handle them here once. */
 @layer components {
+  /*
+   * Primary action ("Aurora"): an accent-tinted core inside a 2px conic rim that turns slowly,
+   * faster on hover. While busy the rim collapses into a single comet arc circling the button, so
+   * the control itself is the progress indicator. The rim must be declared here, not as a root
+   * token: `--sg-aurora-angle` is not inherited, and a root-level var() would freeze at 0deg.
+   * Round buttons (composer send, icon tiles) keep `.gradient-accent`.
+   */
+  .sg-primary {
+    --sg-primary-core: color-mix(in oklch, var(--sg-surface), var(--sg-accent) 12%);
+    --sg-primary-rim: conic-gradient(
+      from var(--sg-aurora-angle),
+      var(--sg-accent),
+      oklch(0.72 0.15 calc(var(--sg-hue) + 60)),
+      oklch(0.7 0.14 calc(var(--sg-hue) - 40)),
+      var(--sg-accent)
+    );
+    position: relative;
+    isolation: isolate;
+    border: 1.5px solid transparent;
+    color: var(--sg-ink);
+    background:
+      linear-gradient(var(--sg-primary-core), var(--sg-primary-core)) padding-box,
+      var(--sg-primary-rim) border-box;
+    animation: sg-aurora-turn 14s linear infinite;
+  }
+  .sg-primary:hover {
+    --sg-primary-core: color-mix(in oklch, var(--sg-surface), var(--sg-accent) 20%);
+    animation-duration: 3s;
+  }
+  .sg-primary:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
+    animation: none;
+  }
+  .sg-primary[aria-busy='true'] {
+    --sg-primary-rim: conic-gradient(
+      from var(--sg-aurora-angle),
+      transparent 0 35%,
+      color-mix(in oklch, var(--sg-accent), transparent 50%) 65%,
+      var(--sg-accent) 95%,
+      oklch(0.85 0.12 calc(var(--sg-hue) + 60)) 100%
+    );
+    background:
+      linear-gradient(var(--sg-primary-core), var(--sg-primary-core)) padding-box,
+      linear-gradient(var(--sg-line), var(--sg-line)) border-box;
+    animation-duration: 1s;
+  }
+  /* The comet is a masked ring over the border so it can run over the neutral track. */
+  .sg-primary[aria-busy='true']::after {
+    content: '';
+    position: absolute;
+    inset: -1.5px;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: var(--sg-primary-rim);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  /* High contrast forbids gradients: a flat accent ring, no rotation. */
+  :root[data-theme='dark-contrast'] .sg-primary:not([aria-busy='true']) {
+    --sg-primary-rim: linear-gradient(var(--sg-accent), var(--sg-accent));
+    animation: none;
+  }
+}
+
+@property --sg-aurora-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes sg-aurora-turn {
+  to { --sg-aurora-angle: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The idle rim stands still; the busy comet keeps turning, slower, as the only progress cue. */
+  .sg-primary { animation: none; }
+  .sg-primary[aria-busy='true'] { animation: sg-aurora-turn 2.4s linear infinite; }
+}
+
+@layer components {
   .sg-markdown > * + * {
     margin-top: 0.75em;
   }
