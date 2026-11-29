@@ -568,6 +568,13 @@
       "when": 1795790960435,
       "tag": "0080_orange_steel_serpent",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "6",
+      "when": 1795914380628,
+      "tag": "0081_round_clint_barton",
+      "breakpoints": true
     }
   ]
 }

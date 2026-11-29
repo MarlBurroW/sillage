@@ -637,6 +637,7 @@ export function readNotes(ctx: AppContext, cardId: string): CardNoteDto[] {
       externalUrl: cardNotes.externalUrl,
       publication: cardNotes.publication,
       publicationError: cardNotes.publicationError,
+      move: cardNotes.move,
     })
     .from(cardNotes)
     .leftJoin(conversations, eq(conversations.id, cardNotes.conversationId))
@@ -652,6 +653,7 @@ export function readNotes(ctx: AppContext, cardId: string): CardNoteDto[] {
     externalUrl: row.externalUrl,
     publication: row.publication,
     publicationError: row.publicationError,
+    move: row.move ?? null,
     author:
       row.externalAuthor !== null
         ? { kind: 'github' as const, login: row.externalAuthor }
