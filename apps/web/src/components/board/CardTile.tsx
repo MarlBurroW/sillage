@@ -2,12 +2,15 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Check, Clock, GitBranch, GripVertical, Link2, MessageSquare, Paperclip } from 'lucide-react'
 import { useSyncExternalStore, type KeyboardEventHandler, type MouseEvent, type MouseEventHandler, type ReactNode, type TouchEventHandler } from 'react'
-import type { CardDto } from '@sillage/protocol'
+import { worktreeDisplayState, type CardDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { liveStatus, subscribeStatus } from '../../lib/conversation-status'
 import { relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
+import { useCardWorktrees } from '../../lib/worktrees'
 import { AgentIcon } from '../AgentIcon'
+import { WorktreeStateIcon, WorktreeStateLine } from '../WorktreeTag'
 import { cx } from '../ui'
+import { Tooltip } from '../ui/Tooltip'
 import { GitHubMark } from './GitHubMark'
 import { TagChip } from './CardTags'
 
@@ -43,6 +46,34 @@ function useCardWorking(card: CardDto): boolean {
 }
 
 /**
+ * The card's tree as the session list shows it: the same icon in the same color, in place of the
+ * branch icon. Hovering gives what the session preview says: label, branch and explanation, then
+ * the card's other trees. Touch users read the same lines in the card panel.
+ */
+function CardTree({ tree, others }: { tree: WorktreeStatusDto; others: WorktreeStatusDto[] }) {
+  const t = useTranslate()
+  const shown = worktreeDisplayState(tree)
+  const details = (
+    <span className="flex flex-col gap-1.5">
+      <WorktreeStateLine tree={tree} />
+      <span className="text-ink-soft">{t(`shell.preview.git.${shown}`)}</span>
+      {others.map((other) => <WorktreeStateLine key={other.path} tree={other} />)}
+    </span>
+  )
+  return (
+    <Tooltip label={details}>
+      <span data-card-worktree={shown} className="inline-flex min-w-0 items-center gap-1">
+        <span role="img" aria-label={t(`worktrees.state.${shown}`)} className="inline-flex shrink-0">
+          <WorktreeStateIcon state={shown} size={13} />
+        </span>
+        <span className="max-w-28 truncate font-mono">{tree.name}</span>
+        {others.length > 0 ? <span className="shrink-0">+{others.length}</span> : null}
+      </span>
+    </Tooltip>
+  )
+}
+
+/**
  * Board card. Pointer users grab the whole body: small handles were awkward, and sensor thresholds
  * (6px mouse, touch long-press) distinguish clicks. Keyboard uses Space for both actions, so the
  * body remains an open button and only the handle starts dragging, preserving mouse-free access.
@@ -50,6 +81,7 @@ function useCardWorking(card: CardDto): boolean {
 export function CardTile({ card, selected = false, overlay = false, disabled = false, showArrival = false, picked = false, actions, onOpen }: CardTileProps) {
   const t = useTranslate()
   const working = useCardWorking(card)
+  const [tree, ...otherTrees] = useCardWorktrees(card)
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
     useSortable({ id: card.id, disabled: overlay || disabled })
   // dnd-kit types listeners as Function; these come from its three sensors.
@@ -60,7 +92,8 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
   const excerpt = card.description.trim().replace(/\s+/g, ' ')
   const sessions = card.conversations.length
   const links = card.references.length + card.referencedBy.length
-  // Latest-session worktree identifies the working branch before starting another session.
+  // Without Git state (tree removed, statuses still loading), the latest session's worktree still
+  // names the branch the next session would reuse.
   const branch = card.conversations.findLast((session) => session.worktreeName)?.worktreeName
   const agents = [...new Set(card.conversations.map((session) => session.agent))]
   // Detached cards are local again and lose the linked mark.
@@ -95,7 +128,7 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
         </p>
       ) : null}
 
-      {sessions > 0 || links > 0 || branch || card.attachmentCount > 0 || showArrival || working ? (
+      {sessions > 0 || links > 0 || tree || branch || card.attachmentCount > 0 || showArrival || working ? (
         <div className="mt-3 flex flex-wrap border-t border-line/60 pt-2.5 items-center gap-x-2.5 gap-y-1 text-[0.6875rem] text-ink-faint">
           {showArrival ? (
             <span className="inline-flex items-center gap-1" title={t('board.card.arrived', { when: relativeDate(card.columnEnteredAt) })}>
@@ -130,7 +163,9 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
               {links}
             </span>
           ) : null}
-          {branch ? (
+          {tree ? (
+            <CardTree tree={tree} others={otherTrees} />
+          ) : branch ? (
             <span className="inline-flex min-w-0 items-center gap-1" title={branch}>
               <GitBranch size={11} className="shrink-0" />
               <span className="max-w-28 truncate font-mono">{branch}</span>

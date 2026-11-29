@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { WorktreeState } from './api.js'
+import type { WorktreeDisplayState } from './api.js'
 import { slugifyProjectName } from './api.js'
 import type { AgentKind } from './events.js'
 import { agentKindSchema } from './events.js'
@@ -20,7 +20,7 @@ export type SessionState = (typeof SESSION_STATES)[number]
 
 export const SESSION_QUERY_VALUES = {
   is: [...SESSION_STATES, 'unread', 'favorite'],
-  worktree: ['dirty', 'unmerged', 'leftovers', 'merged', 'missing', 'any', 'none'],
+  worktree: ['dirty', 'unmerged', 'leftovers', 'merged', 'untouched', 'missing', 'any', 'none'],
   active: ['15m', '30m', '1h', '2h', '1d'],
   sort: ['activity', 'created', 'title'],
   limit: ['4', '6', '8', '12'],
@@ -47,7 +47,7 @@ export interface SessionFacts {
   unread: boolean
   favorite: boolean
   /** Null for a main-tree session, undefined while the project's trees are unknown. */
-  worktree: WorktreeState | null | undefined
+  worktree: WorktreeDisplayState | null | undefined
   /** Last journaled event or observed activity, in milliseconds. */
   activityAt: number
   createdAt: number

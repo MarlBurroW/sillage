@@ -169,7 +169,10 @@ export interface WorktreeAssessment {
   fingerprint: string | null
   /** Every commit of the branch is already in the base, whatever remains uncommitted. */
   commitsInBase: boolean
-  /** Read only for `leftovers` candidates (see `ownCommits`); null otherwise or when unknown. */
+  /**
+   * Read for `merged` trees and `leftovers` candidates, the states where delivered work and an
+   * untouched tree look alike (see `ownCommits`); null otherwise or when unknown.
+   */
   ownCommits: boolean | null
 }
 
@@ -380,7 +383,7 @@ export async function assessWorktree(
     files: entries.slice(0, MAX_FILES_LISTED).map((e) => ({ path: e.path, kind: fileKind(e) })),
     fingerprint: candidate ? await residueFingerprint(entry.path, entries) : null,
     commitsInBase,
-    ownCommits: candidate ? await ownCommits(repo, entry.branch) : null,
+    ownCommits: candidate || state === 'merged' ? await ownCommits(repo, entry.branch) : null,
     state,
     ahead,
     behind,

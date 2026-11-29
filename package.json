@@ -40,6 +40,7 @@
     "test:card-tags-ui": "node scripts/card-tags-ui-check.mjs",
     "test:board-ui": "node scripts/board-ui-check.mjs",
     "test:board-launch-ui": "node scripts/board-launch-ui-check.mjs",
+    "test:board-worktrees-ui": "node scripts/board-worktrees-ui-check.mjs",
     "test:cli-updates-ui": "node scripts/cli-updates-ui-check.mjs",
     "test:concentration-ui": "node scripts/concentration-ui-check.mjs",
     "test:composer-ui": "node scripts/composer-ui-check.mjs",
