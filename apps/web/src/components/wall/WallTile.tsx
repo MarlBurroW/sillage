@@ -1,4 +1,4 @@
-import { conversationPath, type ConversationDto, type DecisionDto, type SessionFacts, type WorktreeStatusDto } from '@sillage/protocol'
+import { conversationPath, worktreeDisplayState, type ConversationDto, type DecisionDto, type SessionFacts, type WorktreeStatusDto } from '@sillage/protocol'
 import { ArrowUp, EyeOff, MessageCircleQuestion, Pin, PinOff, Square, SquareArrowOutUpRight, X } from 'lucide-react'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -89,7 +89,8 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
   }
 
   const state = facts.state
-  const worktreeLabel = tree ? t(`worktrees.state.${tree.state}`) : null
+  const shown = tree ? worktreeDisplayState(tree) : null
+  const worktreeLabel = shown ? t(`worktrees.state.${shown}`) : null
   const failed = state === 'error'
   return (
     <article
@@ -119,9 +120,9 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
       </header>
       <div className="wall-tile-meta">
         <span className="truncate">{projectName ?? t('discussions.title')}</span>
-        {tree && worktreeLabel ? (
+        {tree && shown && worktreeLabel ? (
           <Tooltip label={`${tree.name} · ${worktreeLabel}`}>
-            <span className={cx('wall-tile-tree', WORKTREE_STATE_TEXT[tree.state])}><WorktreeStateIcon state={tree.state} /><span className="truncate">{worktreeLabel}</span></span>
+            <span className={cx('wall-tile-tree', WORKTREE_STATE_TEXT[shown])}><WorktreeStateIcon state={shown} /><span className="truncate">{worktreeLabel}</span></span>
           </Tooltip>
         ) : null}
         {away ? (

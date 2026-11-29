@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import { MAX_BULK_CLEANUP_PATHS } from '@sillage/protocol'
 import type {
+  CardDto,
   ConversationDto,
   WorktreeBulkCleanupItemDto,
   WorktreeBulkCleanupResultDto,
@@ -64,13 +65,32 @@ export function conversationWorktree(list: WorktreeStatusListDto, conversationId
   return edited
 }
 
-/** Remaining work, merged trees with files to sort, and cleanup for the project counter. */
+/**
+ * Trees a card's sessions show in the session list, deduplicated: sessions relaunched from the board
+ * reuse the card's tree. In the server's order, most urgent first, so the first one says what is
+ * left to do on the Git side. It describes the trees, not the card: sessions in the main tree have
+ * none, and a merged tree does not mean the card is finished.
+ */
+export function useCardWorktrees(card: Pick<CardDto, 'projectId' | 'conversations'>): WorktreeStatusDto[] {
+  const { data } = useWorktreeStatuses(card.projectId)
+  return useMemo(() => {
+    if (!data) return []
+    const paths = new Set(card.conversations.map((session) => conversationWorktree(data, session.id)?.path))
+    return data.worktrees.filter((tree) => paths.has(tree.path))
+  }, [data, card.conversations])
+}
+
+/**
+ * Remaining work, merged trees with files to sort, and cleanup for the project counter. Untouched
+ * trees count nowhere: usually launched a minute ago, they hold nothing to merge and are not yet
+ * something to clean. Bulk cleanup still offers them, since removing one loses nothing.
+ */
 export function worktreeCounts(list: WorktreeStatusListDto | undefined): { pending: number; leftovers: number; cleanable: number } {
   let pending = 0
   let leftovers = 0
   let cleanable = 0
   for (const tree of list?.worktrees ?? []) {
-    if (tree.state === 'merged') cleanable += 1
+    if (tree.state === 'merged') cleanable += tree.untouched ? 0 : 1
     else if (tree.state === 'leftovers') leftovers += 1
     else pending += 1
   }

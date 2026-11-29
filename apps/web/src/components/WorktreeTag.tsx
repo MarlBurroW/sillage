@@ -1,32 +1,36 @@
-import type { ConversationDto, WorktreeState } from '@sillage/protocol'
-import { Check, CircleHelp, FileCheck, GitPullRequestArrow, Pencil, TriangleAlert } from 'lucide-react'
+import { worktreeDisplayState, type WorktreeDisplayState, type WorktreeStatusDto } from '@sillage/protocol'
+import { Check, CircleHelp, FileCheck, GitPullRequestArrow, Pencil, SquareDashed, TriangleAlert } from 'lucide-react'
 import { useTranslate } from '../lib/i18n'
-import { useConversationWorktree } from '../lib/worktrees'
 import { cx } from './ui'
 
-/** Worktree-state colors shared by sidebar and worktree overview so identical states have identical hues. */
-export const WORKTREE_STATE_COLOR: Record<WorktreeState, string> = {
+/**
+ * Worktree-state colors shared by sidebar and worktree overview so identical states have identical
+ * hues. Callers pass `worktreeDisplayState`, never the raw `state`: an untouched tree is not merged work.
+ */
+export const WORKTREE_STATE_COLOR: Record<WorktreeDisplayState, string> = {
   missing: 'bg-critical',
   dirty: 'bg-caution',
   unmerged: 'bg-accent',
   leftovers: 'bg-positive',
   merged: 'bg-positive',
+  untouched: 'bg-ink-faint',
 }
 
-export const WORKTREE_STATE_TONE: Record<WorktreeState, 'critical' | 'caution' | 'accent' | 'positive'> = {
+export const WORKTREE_STATE_TONE: Record<WorktreeDisplayState, 'critical' | 'caution' | 'accent' | 'positive' | 'neutral'> = {
   missing: 'critical',
   dirty: 'caution',
   unmerged: 'accent',
   leftovers: 'positive',
   merged: 'positive',
+  untouched: 'neutral',
 }
 
-export type WorktreePreviewState = WorktreeState | 'unknown'
+export type WorktreePreviewState = WorktreeDisplayState | 'unknown'
 export const WORKTREE_STATE_TEXT: Record<WorktreePreviewState, string> = {
   missing: 'text-critical', dirty: 'text-caution', unmerged: 'text-accent',
-  leftovers: 'text-positive', merged: 'text-positive', unknown: 'text-ink-faint',
+  leftovers: 'text-positive', merged: 'text-positive', untouched: 'text-ink-faint', unknown: 'text-ink-faint',
 }
-const STATE_ICONS = { missing: TriangleAlert, dirty: Pencil, unmerged: GitPullRequestArrow, leftovers: FileCheck, merged: Check, unknown: CircleHelp }
+const STATE_ICONS = { missing: TriangleAlert, dirty: Pencil, unmerged: GitPullRequestArrow, leftovers: FileCheck, merged: Check, untouched: SquareDashed, unknown: CircleHelp }
 
 /** The row and its explanation share the same glyph, including unavailable Git state. */
 export function WorktreeStateIcon({ state, size = 15 }: { state: WorktreePreviewState; size?: number }) {
@@ -36,37 +40,28 @@ export function WorktreeStateIcon({ state, size = 15 }: { state: WorktreePreview
 
 /**
  * Solid square with sharp corners distinguishes tree state from circular current-activity signals.
- * Leftovers keep the merged hue but only its outline: delivered, yet not empty.
+ * Outlines mark trees that are not plain results: leftovers keep the merged hue (delivered, yet not
+ * empty), untouched trees stay grey (nothing done there yet).
  */
-export function WorktreeStateMark({ state, className }: { state: WorktreeState; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cx('size-1.5 shrink-0', state === 'leftovers' ? 'border border-positive' : WORKTREE_STATE_COLOR[state], className)}
-    />
-  )
+export function WorktreeStateMark({ state, className }: { state: WorktreeDisplayState; className?: string }) {
+  const outline = state === 'leftovers' ? 'border border-positive' : state === 'untouched' ? 'border border-ink-faint' : null
+  return <span aria-hidden className={cx('size-1.5 shrink-0', outline ?? WORKTREE_STATE_COLOR[state], className)} />
 }
 
 /**
- * Session branch and tree state beneath sidebar titles, omitted for main-tree sessions so others
- * stand out. The enclosing session link owns navigation; this label must not also open the panel.
+ * A tree as the session preview shows it: the session list's icon and label in the state color,
+ * then the branch. For places that list several trees or must stay readable without hover.
  */
-export function WorktreeTag({ conversation }: { conversation: Pick<ConversationDto, 'id' | 'projectId'> }) {
+export function WorktreeStateLine({ tree, className }: { tree: WorktreeStatusDto; className?: string }) {
   const t = useTranslate()
-  const tree = useConversationWorktree(conversation)
-  if (!tree) return null
-
-  const state = t(`worktrees.state.${tree.state}`)
+  const shown = worktreeDisplayState(tree)
   return (
-    <span
-      role="note"
-      aria-label={t('shell.conversation.worktree', { name: tree.name, state })}
-      title={`${tree.name} · ${state}\n${tree.path}`}
-      className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.6875rem] leading-4 text-ink-faint"
-    >
-      <WorktreeStateMark state={tree.state} />
-      <span className="min-w-0 truncate font-mono">{tree.name}</span>
-      <span className="shrink-0">· {state}</span>
+    <span className={cx('flex min-w-0 items-center gap-2', className)}>
+      <span className={cx('flex shrink-0 items-center gap-1.5 font-medium', WORKTREE_STATE_TEXT[shown])}>
+        <WorktreeStateIcon state={shown} size={13} />
+        {t(`worktrees.state.${shown}`)}
+      </span>
+      <code className="min-w-0 truncate font-mono text-ink-faint" title={tree.path}>{tree.branch || tree.name}</code>
     </span>
   )
 }

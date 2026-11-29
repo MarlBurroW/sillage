@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { conversationPaths, conversations, worktrees, type ProjectRow } from '@sillage/db'
+import { worktreeDisplayState } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
 import { createWorktree } from '../http/routes/worktrees.js'
 import { defaultBase } from '../worktrees/assess.js'
@@ -23,6 +24,8 @@ const WORKTREE_STATE_WORDS = {
   unmerged: 'committed, awaiting merge',
   leftovers: 'merged, but files remain in the tree (commit, delete or ask the user whether to keep them)',
   merged: 'merged, nothing to retain (ready for cleanup)',
+  // Often a tree a session just created: removing it loses nothing, but someone may be about to use it.
+  untouched: 'no work yet (nothing committed or changed since it was created)',
 } as const
 
 export class WorktreeRequests {
@@ -128,7 +131,7 @@ export class WorktreeRequests {
         return `${who} ${entry.link === 'worktree' ? 'working here' : 'worked here'}`
       })
       return [
-        `- \`${tree.name}\` : ${WORKTREE_STATE_WORDS[tree.state]}${facts.length ? ` (${facts.join(', ')})` : ''}`,
+        `- \`${tree.name}\` : ${WORKTREE_STATE_WORDS[worktreeDisplayState(tree)]}${facts.length ? ` (${facts.join(', ')})` : ''}`,
         `  ${tree.path}${tree.external ? ' · created outside Sillage' : ''}`,
         // Agents that merged and moved on need the names to sort what they left behind.
         ...(tree.state === 'leftovers'

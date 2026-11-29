@@ -1,4 +1,4 @@
-import { conversationPath } from '@sillage/protocol'
+import { conversationPath, worktreeDisplayState } from '@sillage/protocol'
 import { BrushCleaning, FileCheck, FolderGit2, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -86,7 +86,8 @@ function WorktreeRow({
     .filter((entry): entry is typeof entry & { conversation: ConversationDto } => entry.conversation !== undefined)
     // Most recently active first because they best indicate work progress.
     .sort((a, b) => b.conversation.updatedAt - a.conversation.updatedAt)
-  const state = t(`worktrees.state.${tree.state}`)
+  const shown = worktreeDisplayState(tree)
+  const state = t(`worktrees.state.${shown}`)
 
   // Metrics ordered by significance: remaining work, divergence, then age. Omit meaningless zeros.
   const facts: string[] = []
@@ -102,11 +103,11 @@ function WorktreeRow({
     <li className="flex flex-col gap-2 py-3 first:pt-1 last:pb-1 sm:flex-row sm:items-start sm:gap-4">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <WorktreeStateMark state={tree.state} className="size-2" />
+          <WorktreeStateMark state={shown} className="size-2" />
           <span className="min-w-0 truncate font-mono text-sm text-ink" title={tree.path}>
             {tree.name}
           </span>
-          <Badge tone={WORKTREE_STATE_TONE[tree.state]}>{state}</Badge>
+          <Badge tone={WORKTREE_STATE_TONE[shown]}>{state}</Badge>
           {tree.external ? <Badge>{t('worktrees.external')}</Badge> : null}
           {tree.conflicts && base ? (
             <Badge tone="critical" icon={<TriangleAlert size={11} />}>

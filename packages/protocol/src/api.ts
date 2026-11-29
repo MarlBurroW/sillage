@@ -601,6 +601,17 @@ export interface WorktreeDto {
  */
 export type WorktreeState = 'missing' | 'dirty' | 'unmerged' | 'leftovers' | 'merged'
 
+/**
+ * State as shown to people: `merged` splits into delivered work and `untouched` trees, whose tip
+ * is in the base only because nothing was ever done there. Cleanup still reads `state`: removing
+ * either loses nothing.
+ */
+export type WorktreeDisplayState = WorktreeState | 'untouched'
+
+export function worktreeDisplayState(tree: { state: WorktreeState; untouched?: boolean }): WorktreeDisplayState {
+  return tree.state === 'merged' && tree.untouched === true ? 'untouched' : tree.state
+}
+
 /** File the tree holds beyond its last commit, as `git status` reports it. */
 export interface WorktreeFileDto {
   path: string
@@ -650,6 +661,12 @@ export interface WorktreeStatusDto {
   fingerprint: string | null
   /** Files the user chose to keep after merging: the tree counts as merged while they stay unchanged. */
   kept: number
+  /**
+   * `merged` only because the tree never held work of its own: its branch only ever followed the
+   * base, and nothing is modified. A tree created a minute ago looks exactly like a delivered one
+   * otherwise. Always false in other states.
+   */
+  untouched: boolean
   /**
    * Sessions attached through their cwd (`worktree`) or files they wrote there (`edited`), with
    * their latest activity in the tree: clients showing one tree per session pick the most recent.
