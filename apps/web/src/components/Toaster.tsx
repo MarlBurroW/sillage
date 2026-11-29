@@ -10,6 +10,7 @@ import { describeUsageLimitStop } from '../lib/usage-limit'
 import { wsClient } from '../lib/ws-client'
 import { Button, IconButton } from './ui'
 import { ActionRunToast } from './actions/ActionRunNotices'
+import { CardLaunchToast } from './board/CardLaunchToast'
 import { toastQuestion } from './decisions/decision-text'
 
 /** Summarize beyond this count: screen-covering stacks are unreadable. */
@@ -52,6 +53,8 @@ export function Toaster() {
       {shown.map((toast) =>
         toast.notification.kind === 'actionRun' ? (
           <ActionRunToast key={toast.id} id={toast.id} notice={toast.notification} />
+        ) : toast.notification.kind === 'cardLaunch' ? (
+          <CardLaunchToast key={toast.id} id={toast.id} notice={toast.notification} />
         ) : (
           <ToastCard key={toast.id} id={toast.id} notification={toast.notification} />
         ),

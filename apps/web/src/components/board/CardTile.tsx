@@ -1,8 +1,9 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Clock, GitBranch, GripVertical, Link2, MessageSquare, Paperclip } from 'lucide-react'
-import type { KeyboardEventHandler, MouseEventHandler, TouchEventHandler } from 'react'
+import { Check, Clock, GitBranch, GripVertical, Link2, MessageSquare, Paperclip } from 'lucide-react'
+import { useSyncExternalStore, type KeyboardEventHandler, type MouseEvent, type MouseEventHandler, type ReactNode, type TouchEventHandler } from 'react'
 import type { CardDto } from '@sillage/protocol'
+import { liveStatus, subscribeStatus } from '../../lib/conversation-status'
 import { relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'
@@ -21,7 +22,24 @@ interface CardTileProps {
   overlay?: boolean
   /** Arrival-sorted boards show how long cards have occupied their column. */
   showArrival?: boolean
-  onOpen?: () => void
+  /** Picked for a grouped launch: the tile shows a check where its launch button sits. */
+  picked?: boolean
+  /** Controls beside the drag handle, such as the launch button. Hidden while picking. */
+  actions?: ReactNode
+  onOpen?: (event: MouseEvent) => void
+}
+
+/**
+ * Whether one of the card's sessions is working or waiting for an answer. Live statuses have the
+ * final say over the load-time ones, as in the session list; a boolean snapshot keeps the tile
+ * from rerendering on every other conversation's update.
+ */
+function useCardWorking(card: CardDto): boolean {
+  return useSyncExternalStore(subscribeStatus, () => card.conversations.some((session) => {
+    if (session.archivedAt !== null) return false
+    const status = liveStatus(session.id) ?? session.status
+    return status === 'running' || status === 'awaiting_input'
+  }))
 }
 
 /**
@@ -29,8 +47,9 @@ interface CardTileProps {
  * (6px mouse, touch long-press) distinguish clicks. Keyboard uses Space for both actions, so the
  * body remains an open button and only the handle starts dragging, preserving mouse-free access.
  */
-export function CardTile({ card, selected = false, overlay = false, disabled = false, showArrival = false, onOpen }: CardTileProps) {
+export function CardTile({ card, selected = false, overlay = false, disabled = false, showArrival = false, picked = false, actions, onOpen }: CardTileProps) {
   const t = useTranslate()
+  const working = useCardWorking(card)
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
     useSortable({ id: card.id, disabled: overlay || disabled })
   // dnd-kit types listeners as Function; these come from its three sensors.
@@ -49,7 +68,7 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
 
   const body = (
     <>
-      <div className="flex items-baseline gap-1.5 pr-9 md:pr-5">
+      <div className={cx('flex items-baseline gap-1.5', actions || picked ? 'pr-[5.5rem] md:pr-14' : 'pr-9 md:pr-5')}>
         <span className="shrink-0 text-[0.6875rem] font-medium text-ink-faint">#{card.number}</span>
         <p className="min-w-0 flex-1 text-sm font-semibold leading-relaxed text-ink">{card.title}</p>
       </div>
@@ -76,12 +95,17 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
         </p>
       ) : null}
 
-      {sessions > 0 || links > 0 || branch || card.attachmentCount > 0 || showArrival ? (
+      {sessions > 0 || links > 0 || branch || card.attachmentCount > 0 || showArrival || working ? (
         <div className="mt-3 flex flex-wrap border-t border-line/60 pt-2.5 items-center gap-x-2.5 gap-y-1 text-[0.6875rem] text-ink-faint">
           {showArrival ? (
             <span className="inline-flex items-center gap-1" title={t('board.card.arrived', { when: relativeDate(card.columnEnteredAt) })}>
               <Clock size={11} />
               {relativeDate(card.columnEnteredAt)}
+            </span>
+          ) : null}
+          {working ? (
+            <span className="inline-flex items-center" title={t('board.card.working')} role="img" aria-label={t('board.card.working')}>
+              <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-accent" />
             </span>
           ) : null}
           {agents.map((agent) => (
@@ -119,7 +143,8 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
 
   const skin = cx(
     'surface relative rounded-xl border shadow-sm',
-    selected ? 'border-accent' : 'border-line',
+    selected || picked ? 'border-accent' : 'border-line',
+    picked && 'bg-accent-wash/40',
   )
 
   if (overlay) {
@@ -141,10 +166,24 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
         isDragging ? 'opacity-40' : 'hover:border-line-strong',
       )}
     >
-      <button data-card-open={card.id} type="button" onClick={onOpen} className="w-full p-3.5 text-left">
+      <button data-card-open={card.id} type="button" onClick={onOpen} aria-pressed={picked || undefined} className="w-full p-3.5 text-left">
         {body}
       </button>
 
+      {/*
+       * Touch has no hover: controls stay visible there. On desktop they appear with the pointer or
+       * keyboard focus, so a resting board keeps its titles uncluttered.
+       */}
+      <div className="absolute top-0 right-0 flex items-center md:top-1.5 md:right-1">
+      {picked ? (
+        <span aria-hidden className="flex size-11 items-center justify-center text-accent md:size-6">
+          <Check size={14} />
+        </span>
+      ) : actions ? (
+        <div className="opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100">
+          {actions}
+        </div>
+      ) : null}
       {!disabled ? <button
         type="button"
         ref={setActivatorNodeRef}
@@ -152,7 +191,7 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
         onKeyDown={gesture?.onKeyDown}
         aria-label={t('board.card.drag', { number: card.number })}
         className={cx(
-          'absolute top-0 right-0 flex size-11 items-center justify-center cursor-grab touch-none rounded text-ink-faint md:top-1.5 md:right-1 md:size-6',
+          'flex size-11 items-center justify-center cursor-grab touch-none rounded text-ink-faint md:size-6',
           'opacity-0 transition-opacity group-hover/card:opacity-100 focus-visible:opacity-100',
           // Touch has no hover, so keep the handle visible.
           '[@media(hover:none)]:opacity-60',
@@ -160,6 +199,7 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
       >
         <GripVertical size={14} />
       </button> : null}
+      </div>
     </div>
   )
 }
