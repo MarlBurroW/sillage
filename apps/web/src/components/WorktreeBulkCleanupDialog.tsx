@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ConversationDto, WorktreeBulkCleanupItemDto, WorktreeStatusDto } from '@sillage/protocol'
+import { worktreeDisplayState, type ConversationDto, type WorktreeBulkCleanupItemDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { translate, useTranslate } from '../lib/i18n'
 import { isBulkCleanable, useBulkCleanWorktrees } from '../lib/worktrees'
 import { Badge, Banner, ConfirmDialog, Switch, cx } from './ui'
@@ -119,11 +119,11 @@ export function WorktreeBulkCleanupDialog({
                     disabled={running}
                     onChange={(event) => toggle(tree.path, event.target.checked)}
                   />
-                  <WorktreeStateMark state={tree.state} />
+                  <WorktreeStateMark state={worktreeDisplayState(tree)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-xs text-ink" title={tree.path}>{tree.name}</span>
                     <span className="block truncate text-[0.6875rem] text-ink-faint">
-                      {[t(`worktrees.state.${tree.state}`), living.length ? plural('worktrees.bulk.sessions', living.length) : null]
+                      {[t(`worktrees.state.${worktreeDisplayState(tree)}`), living.length ? plural('worktrees.bulk.sessions', living.length) : null]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>

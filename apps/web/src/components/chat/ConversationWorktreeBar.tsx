@@ -1,7 +1,7 @@
 import { BrushCleaning, FileCheck, FolderGit2, GitBranch } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { ConversationDto } from '@sillage/protocol'
+import { worktreeDisplayState, type ConversationDto } from '@sillage/protocol'
 import { translate, useTranslate } from '../../lib/i18n'
 import { setPanelOpen, setPanelTab } from '../../lib/panel'
 import { useConversationWorktree, useWorktreeStatuses } from '../../lib/worktrees'
@@ -24,9 +24,10 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
   if (!conversation.projectId) return null
   if (!tree && (!conversation.worktreeId || !data)) return null
 
-  const state = tree
+  const shown = tree ? worktreeDisplayState(tree) : null
+  const state = tree && shown
     ? [
-        tree.state === 'merged' && base ? t('worktrees.conversation.merged', { base }) : t(`worktrees.state.${tree.state}`),
+        shown === 'merged' && base ? t('worktrees.conversation.merged', { base }) : t(`worktrees.state.${shown}`),
         tree.kept > 0 ? translate(tree.kept > 1 ? 'worktrees.kept.many' : 'worktrees.kept.one', { count: tree.kept }) : null,
       ].filter(Boolean).join(' · ')
     : t('worktrees.conversation.missing')
@@ -36,7 +37,7 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
       aria-label={t('worktrees.conversation.label')}
       className="flex min-h-9 shrink-0 items-center gap-2 border-b border-line bg-sunken/40 px-3 text-xs @min-[44rem]/thread:px-4"
     >
-      {tree ? <WorktreeStateMark state={tree.state} /> : <FolderGit2 size={12} className="shrink-0 text-critical" />}
+      {shown ? <WorktreeStateMark state={shown} /> : <FolderGit2 size={12} className="shrink-0 text-critical" />}
       <Link
         to={`/p/${conversation.projectId}#worktrees`}
         title={tree ? `${workingHere ? tree.name : t('worktrees.conversation.edited', { name: tree.name })}\n${tree.path}` : t('worktrees.conversation.overview')}

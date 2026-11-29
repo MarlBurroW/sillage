@@ -246,6 +246,8 @@ export class WorktreeStatusService {
     const result: WorktreeStatusDto[] = list.map((tree, index) => {
       const linked = this.linkedConversations(project.id, tree.id, tree.path)
       const { commitsInBase, ownCommits, ...assessment } = assessed[index]!
+      // Asked only where delivered work and an untouched tree look alike; it may read the database.
+      const delivered = () => this.delivered(tree.id, assessment, ownCommits, linked)
       return {
         id: tree.id,
         name: tree.name,
@@ -255,7 +257,10 @@ export class WorktreeStatusService {
         conversations: linked,
         pullRequest: tree.branch ? pulls?.get(tree.branch) ?? null : null,
         ...assessment,
-        ...this.settleLeftovers(tree.id, assessment, commitsInBase, ownCommits, linked, kept.get(tree.path)),
+        ...this.settleLeftovers(assessment, commitsInBase, delivered, kept.get(tree.path)),
+        // Its tip is in the base only because nothing was done there: often created a minute ago.
+        // Cards closed on merge (`merged-cards.ts`) skip these.
+        untouched: assessment.state === 'merged' && !delivered(),
       }
     })
 
@@ -272,30 +277,40 @@ export class WorktreeStatusService {
 
   /**
    * Tells a merged branch with files left behind from work in progress: a tree created a minute ago
-   * with uncommitted edits also has every commit in the base. The branch reflog says whether it
-   * delivered commits of its own; without one, fall back on the card heuristic (a last commit after
-   * the tree was born), which a session committing on main just before branching can fool. Kept
-   * leftovers count as merged only while their fingerprint still matches.
+   * with uncommitted edits also has every commit in the base. Kept leftovers count as merged only
+   * while their fingerprint still matches.
    */
   private settleLeftovers(
-    id: string | null,
     assessment: Omit<WorktreeAssessment, 'commitsInBase' | 'ownCommits'>,
     commitsInBase: boolean,
-    ownCommits: boolean | null,
-    linked: { id: string }[],
+    delivered: () => boolean,
     kept: { fingerprint: string; files: number } | undefined,
   ): Pick<WorktreeStatusDto, 'state' | 'fingerprint' | 'kept'> {
     const plain = { state: assessment.state, fingerprint: null, kept: 0 }
     if (assessment.state !== 'dirty' || !commitsInBase) return plain
-    const delivered =
-      ownCommits ??
-      (assessment.ahead > 0 ||
-        hasOwnWork(this.db, { id, lastCommitAt: assessment.lastCommitAt }, this.creationDates(linked)))
-    if (!delivered) return plain
+    if (!delivered()) return plain
     if (kept && assessment.fingerprint && kept.fingerprint === assessment.fingerprint) {
       return { state: 'merged', fingerprint: null, kept: kept.files }
     }
     return { state: 'leftovers', fingerprint: assessment.fingerprint, kept: 0 }
+  }
+
+  /**
+   * Whether a branch whose commits are all in the base got there with commits of its own, or only
+   * by following the base (just created, pulled, fast-forwarded to main). The reflog says so; once
+   * it cannot (detached HEAD, expired entries), fall back on the card heuristic: commits ahead, or
+   * a last commit after the tree was born, which a session committing on main just before
+   * branching can fool.
+   */
+  private delivered(
+    id: string | null,
+    assessment: Omit<WorktreeAssessment, 'commitsInBase' | 'ownCommits'>,
+    ownCommits: boolean | null,
+    linked: { id: string }[],
+  ): boolean {
+    return ownCommits ??
+      (assessment.ahead > 0 ||
+        hasOwnWork(this.db, { id, lastCommitAt: assessment.lastCommitAt }, this.creationDates(linked)))
   }
 
   private recordRemoval(projectId: string, row: WorktreeRow): void {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Bot, FilePen, Flame, Globe, Snowflake, Timer, TriangleAlert, Wrench } from 'lucide-react'
-import type { StatusBarFormat, UsageWindow } from '@sillage/protocol'
+import { worktreeDisplayState, type StatusBarFormat, type UsageWindow } from '@sillage/protocol'
 import { AGENT_LABELS, AgentIcon } from '../../AgentIcon'
 import { WORKTREE_STATE_TEXT, WorktreeStateIcon } from '../../WorktreeTag'
 import { cx } from '../../ui'
@@ -263,20 +263,21 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
     case 'worktree': {
       const tree = data.worktree
       if (!tree) return []
-      const state = t(`worktrees.state.${tree.state}`)
+      const shown = worktreeDisplayState(tree)
+      const state = t(`worktrees.state.${shown}`)
       const ahead = tree.state === 'unmerged' && tree.ahead > 0 ? t('statusBar.worktree.ahead', { count: tree.ahead }) : null
       const pull = tree.pullRequest ? t('statusBar.worktree.pullRequest', { number: tree.pullRequest.number }) : null
       const summary = [state, ahead, pull].filter(Boolean).join(' · ')
       return [{
         id: 'worktree',
         node: (
-          <span className={cx('flex items-center gap-1', WORKTREE_STATE_TEXT[tree.state])}>
-            <WorktreeStateIcon state={tree.state} size={11} />
+          <span className={cx('flex items-center gap-1', WORKTREE_STATE_TEXT[shown])}>
+            <WorktreeStateIcon state={shown} size={11} />
             {compact ? (tree.state === 'unmerged' && tree.ahead > 0 ? tree.ahead : null) : summary}
           </span>
         ),
         name: t('statusBar.item.worktree.name'),
-        value: <span className={WORKTREE_STATE_TEXT[tree.state]}>{summary}</span>,
+        value: <span className={WORKTREE_STATE_TEXT[shown]}>{summary}</span>,
         detail: [tree.branch ?? tree.name, summary].join(' · '),
         opens: 'git',
       }]

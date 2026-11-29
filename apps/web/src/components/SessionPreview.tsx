@@ -1,7 +1,7 @@
 import { Info, Star, X } from 'lucide-react'
 import { useRef, useState, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import type { CardLinkDto, ConversationDto, ConversationMetrics, ConversationStatsDto, WorktreeStatusDto } from '@sillage/protocol'
+import { worktreeDisplayState, type CardLinkDto, type ConversationDto, type ConversationMetrics, type ConversationStatsDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { formatBytes } from '../lib/attachments'
 import { cardHref } from '../lib/card-refs'
 import { formatCount, formatUsd } from '../lib/consumption'
@@ -35,7 +35,7 @@ export function SessionPreview({ conversation, metrics, signals, trigger, childr
   const t = useTranslate()
   const narrow = useMediaQuery('(max-width: 767px)')
   const tree = useConversationWorktree(conversation)
-  const git: WorktreePreviewState | null = tree?.state ?? (conversation.worktreeId ? 'unknown' : null)
+  const git: WorktreePreviewState | null = tree ? worktreeDisplayState(tree) : conversation.worktreeId ? 'unknown' : null
   const [pinned, setPinned] = useState(false)
   const detailsButton = useRef<HTMLButtonElement>(null)
   const returningFocus = useRef(false)
@@ -81,7 +81,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
   const t = useTranslate()
   const lang = useLocale()
   const tree = useConversationWorktree(conversation)
-  const git: WorktreePreviewState | null = tree?.state ?? (conversation.worktreeId ? 'unknown' : null)
+  const git: WorktreePreviewState | null = tree ? worktreeDisplayState(tree) : conversation.worktreeId ? 'unknown' : null
   const { data: projects } = useProjects()
   const { data: stats } = useConversationStats(conversation.id)
   const project = projects?.find(item => item.id === conversation.projectId)

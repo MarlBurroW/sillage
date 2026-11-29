@@ -129,7 +129,8 @@ test('create_worktree : depuis la branche par défaut, rattaché sans toucher au
 
   const listed = (await call('list_worktrees', {})).content[0]!.text
   assert.match(listed, /compared with main/)
-  assert.match(listed, /`feat\/mcp` : merged/)
+  // Just created, nothing done yet: not reported as merged work ready for cleanup.
+  assert.match(listed, /`feat\/mcp` : no work yet/)
   assert.match(listed, /you worked here/)
 })
 
