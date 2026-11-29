@@ -728,6 +728,7 @@ export const fr: Catalog = {
   'board.card.notes.saveError': 'La note n’a pas été enregistrée. Ton brouillon est conservé.',
   'board.card.notes.removeError': 'La note n’a pas pu être supprimée.',
   'board.card.notes.draft': 'Note conservée dans cet onglet, pas encore publiée.',
+  'board.card.notes.moved': 'Déplacé de « {from} » vers « {to} ».',
   'board.card.notes.older': 'Notes précédentes ({count})',
   'appearance.presets.title': 'Ambiance des fonds',
   'appearance.presets.sillage': 'Sillage',

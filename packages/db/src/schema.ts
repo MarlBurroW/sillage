@@ -7,6 +7,7 @@ import type {
   CardColumn,
   StoredCardRelationKind,
   CardNotePublication,
+  CardNoteMove,
   DecisionSourceKind,
   DecisionStatus,
   InstructionsMode, MemoryMode,
@@ -404,6 +405,12 @@ export const cardNotes = sqliteTable(
     /** Publication as a comment on the card's issue; null for a local note. */
     publication: text('publication').$type<CardNotePublication>(),
     publicationError: text('publication_error'),
+    /**
+     * Structured column change written by `move_card` next to its English body, so the
+     * interface can word it in the reader's language. Null for ordinary notes and for move
+     * notes written before this column existed.
+     */
+    move: text('move', { mode: 'json' }).$type<CardNoteMove>(),
   },
   (t) => [
     index('idx_card_notes_card').on(t.cardId, t.createdAt),

@@ -207,6 +207,18 @@ export const createCardNoteBodySchema = z.object({
 export type CardNotePublication = 'pending' | 'published' | 'failed'
 
 /**
+ * Column change recorded by an agent's `move_card`. The note's body keeps an English sentence
+ * for agents and other readers; the interface words the move in the reader's language from
+ * these fields instead.
+ */
+export interface CardNoteMove {
+  from: CardColumn
+  to: CardColumn
+  /** The agent's reason, empty when none was given. */
+  reason: string
+}
+
+/**
  * A note in a card's thread: what a session did, found or decided.
  *
  * Appended, never rewritten, and separate from the description: the description states the work
@@ -230,6 +242,8 @@ export interface CardNoteDto {
   publication: CardNotePublication | null
   /** GitHub rejection code for a failed publication. */
   publicationError: string | null
+  /** Set when the note records a column change rather than free text. */
+  move: CardNoteMove | null
 }
 
 /** Issue mirrored by a card, or from which it was detached. */
