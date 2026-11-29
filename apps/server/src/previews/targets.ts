@@ -27,13 +27,13 @@ export async function previewTargets(ctx: Pick<AppContext, 'db' | 'config'>, own
   const found = new Map<number, PreviewTargetDto>()
   for (const entry of apps) {
     for (const port of entry.ports) {
-      if (!own.has(port)) found.set(port, { port, label: entry.description || entry.executable || entry.unit, command: entry.command, projectId: entry.projectId, conversationId: entry.conversationId, conversationTitle: entry.conversationTitle, title: null, path: null, hidden: false, address: null, stopId: entry.canStop ? `${APP_STOP}${entry.id}` : null })
+      if (!own.has(port)) found.set(port, { port, label: entry.description || entry.executable || entry.unit, command: entry.command, projectId: entry.projectId, conversationId: entry.conversationId, conversationTitle: entry.conversationTitle, title: null, path: null, hidden: true, address: null, stopId: entry.canStop ? `${APP_STOP}${entry.id}` : null })
     }
   }
   for (const entry of services) {
     if (entry.kind !== 'command' && entry.kind !== 'detached') continue
     for (const port of entry.ports) {
-      if (!own.has(port) && !found.has(port)) found.set(port, { port, label: entry.name, command: entry.command, projectId: entry.projectId, conversationId: entry.conversationId, conversationTitle: entry.conversationTitle, title: null, path: null, hidden: false, address: null, stopId: entry.canStop ? `${PROCESS_STOP}${entry.id}` : null })
+      if (!own.has(port) && !found.has(port)) found.set(port, { port, label: entry.name, command: entry.command, projectId: entry.projectId, conversationId: entry.conversationId, conversationTitle: entry.conversationTitle, title: null, path: null, hidden: true, address: null, stopId: entry.canStop ? `${PROCESS_STOP}${entry.id}` : null })
     }
   }
   // What each conversation's agent said about its own servers (`describe_preview`). A label only
@@ -43,7 +43,7 @@ export async function previewTargets(ctx: Pick<AppContext, 'db' | 'config'>, own
     const labels = ctx.db.select().from(previewLabels).where(inArray(previewLabels.conversationId, conversationIds)).all()
     for (const label of labels) {
       const target = found.get(label.port)
-      if (target?.conversationId === label.conversationId) Object.assign(target, { title: label.title, path: label.path, hidden: label.hidden })
+      if (target?.conversationId === label.conversationId) Object.assign(target, { title: label.title, path: label.path, hidden: label.hidden || !label.title })
     }
   }
   return [...found.values()].sort((a, b) => a.port - b.port)

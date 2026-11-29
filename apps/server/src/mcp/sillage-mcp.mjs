@@ -305,14 +305,14 @@ const TOOLS = [
     name: 'describe_preview',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description:
-      "Say how a dev server you started appears in this conversation. Call it every time you start one. Sillage shows each server your commands start in the thread, with a button to open its preview, under a generic “Your dev server is running” until you describe it. For a server meant for the user (a web app, a page, a demo), give a title saying what it is and, when you want them to look at a given page, its `path`. For servers no human opens (an API, a worker, a database, a mock), pass `show: false` so the user is not left picking among buttons; they stay available in the Preview tab. Call it again with a new `path` when the page to look at changes. You may call it right after starting the server, before it listens. Omitted fields keep their previous value.",
+      "Show the user a dev server you started: the thread gets a card with your title, the address and a button to open the preview. Call it when you have something for the user to look at or try (a web app, a page, a mockup, a demo), with a title saying what it is and, when one page matters, its `path`. Servers you do not present get no card; they stay in the Preview tab. So do not call it for test instances, fixtures, APIs or workers. Call it again with a new `path` when the page to look at changes, or with `show: false` to take the card away. You may call it right after starting the server, before it listens. Omitted fields keep their previous value.",
     inputSchema: {
       type: 'object',
       properties: {
         port: { type: 'integer', minimum: 1, maximum: 65535, description: 'Port the server listens on.' },
         title: { type: 'string', minLength: 1, maxLength: MAX_PREVIEW_TITLE_CHARS, description: `What the user will see, in their language, at most ${MAX_PREVIEW_TITLE_CHARS} characters, e.g. “Mockup of the new sidebar”.` },
         path: { type: 'string', maxLength: 500, description: 'Page to open, from the root of the app, e.g. `/settings/profile` or `/demo?theme=dark`. `/` goes back to the root.' },
-        show: { type: 'boolean', description: 'Whether the thread shows it. false for servers that are not for the user to open.' },
+        show: { type: 'boolean', description: 'false takes the card away from the thread.' },
       },
       required: ['port'],
       additionalProperties: false,

@@ -6,9 +6,9 @@ import { previewTargets } from '../previews/targets.js'
 import { Refusal } from './agent-requests-shared.js'
 
 /**
- * `describe_preview`: how the session presents one of its dev servers in its thread. Allowed
- * before the server listens, so an agent can describe it right after starting it; refused when
- * another session's server holds the port.
+ * `describe_preview`: presents one of the session's dev servers in its thread, which shows none
+ * until the agent titles it. Allowed before the server listens, so an agent can describe it right
+ * after starting it; refused when another session's server holds the port.
  */
 export async function describePreview(ctx: AppContext, conversation: ConversationRow, user: UserRow, payload: Record<string, unknown>): Promise<string> {
   const { port, title, path, show } = describePreviewBodySchema.parse(payload)
@@ -29,6 +29,7 @@ export async function describePreview(ctx: AppContext, conversation: Conversatio
     seenAt: previous?.seenAt ?? (listening ? Date.now() : null),
     updatedAt: Date.now(),
   }
+  if (!row.title && !row.hidden) throw new Refusal('Give the server a `title`: the thread shows a server once you name it for the user.')
   ctx.db.insert(previewLabels).values(row).onConflictDoUpdate({ target: [previewLabels.conversationId, previewLabels.port], set: row }).run()
   const shown = row.hidden
     ? `Port ${port} is left out of the conversation thread; the user can still open it from the Preview tab.`

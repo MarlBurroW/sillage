@@ -287,6 +287,14 @@ test('an agent titles or hides its own dev servers, keeping what it does not res
   // A sessionless client has no thread to present a server in.
   assert.equal((await mcp('', 'describe_preview', { project: 'project', port: 5173 })).isError, true)
   assert.equal(label().length, 1)
+
+  // The thread shows a server once the agent names it: presenting one without a title is refused,
+  // while taking an untitled one away is fine.
+  const untitled = await mcp('self', 'describe_preview', { port: 6000, path: '/demo' })
+  assert.equal(untitled.isError, true)
+  assert.match(untitled.content[0]!.text, /title/)
+  assert.equal(label().length, 1)
+  assert.equal((await mcp('self', 'describe_preview', { port: 6001, show: false })).isError, undefined)
 })
 
 test('only titled servers leave a "stopped" line once seen', async (t) => {
