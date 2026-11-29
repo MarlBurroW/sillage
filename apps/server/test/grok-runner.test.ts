@@ -580,7 +580,11 @@ test('sub-agents: a background sub-agent’s thread goes under its spawning call
   assert.deepEqual(completed.map((event) => event.type === 'tool.completed' && [event.output, event.isError]), [['a', false]], 'not aborted when the turn ended')
   const messages = f.events.filter((event) => event.type === 'message.completed' && event.role === 'assistant')
     .map((event) => event.type === 'message.completed' && [event.parentToolCallId, event.blocks])
-  assert.deepEqual(messages, [[null, [{ type: 'text', text: 'launched' }]], ['spawn', [{ type: 'text', text: 'pong' }]]])
+  // Per thread: the turn's text closes once `_x.ai/session/usage` answers, and under load the
+  // sub-agent can finish during that round trip. The two threads are not ordered between them.
+  assert.deepEqual(messages.filter((message) => message && message[0] === null), [[null, [{ type: 'text', text: 'launched' }]]])
+  assert.deepEqual(messages.filter((message) => message && message[0] === 'spawn'), [['spawn', [{ type: 'text', text: 'pong' }]]])
+  assert.equal(messages.length, 2)
   assert.deepEqual(f.events.find((event) => event.type === 'task.started'),
     { type: 'task.started', taskId: 'child-1', toolCallId: 'spawn', kind: 'agent', description: 'Reply pong only', workflowName: null, subagentType: 'general-purpose' })
   const input = f.events.filter((event) => event.type === 'tool.input_updated' && event.toolCallId === 'spawn').at(-1)
