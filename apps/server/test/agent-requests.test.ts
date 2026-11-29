@@ -292,7 +292,7 @@ test('an agent titles or hides its own dev servers, keeping what it does not res
 test('only titled servers leave a "stopped" line once seen', async (t) => {
   const { db, conversation, mcp } = await harness(t)
   conversation('self')
-  const target = (port: number) => ({ port, label: 'node', command: null, projectId: 'project', conversationId: 'self', conversationTitle: null, title: null, path: null, hidden: false, address: null })
+  const target = (port: number) => ({ port, label: 'node', command: null, projectId: 'project', conversationId: 'self', conversationTitle: null, title: null, path: null, hidden: false, address: null, stopId: null })
   await mcp('self', 'describe_preview', { port: 5173, title: 'Maquette' })
   await mcp('self', 'describe_preview', { port: 8080, title: 'API', show: false })
   // Seen listening: the titled app, a hidden API, and throwaway helpers the agent never described.

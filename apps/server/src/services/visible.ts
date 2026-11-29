@@ -1,9 +1,21 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import { conversations, projects } from '@sillage/db'
-import type { ServiceAppDto, ServiceDto } from '@sillage/protocol'
+import type { ServiceAppAction, ServiceAppDto, ServiceDto } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
-import { scanServiceApps, type ServiceApp } from './apps.js'
+import { HttpError } from '../http/errors.js'
+import { controlServiceApp, scanServiceApps, serviceAppRunning, type ServiceApp } from './apps.js'
 import { processOrigins, type ProcessOrigins } from './origins.js'
-import { scanServiceProcesses, type ServiceProcess } from './processes.js'
+import { readProcessHost } from './ownership.js'
+import { anyProcessAlive, scanServiceProcesses, stopServiceProcess, terminateMembers, type ServiceProcess } from './processes.js'
+
+/** Stops a background task through the conversation's CLI; false when no live CLI knows it. */
+export type CliTaskStopper = (conversationId: string, taskId: string) => Promise<boolean>
+
+export interface StopOptions {
+  stopTask?: CliTaskStopper
+  /** How long to wait for the processes to be gone; 0 returns once the stop is under way. */
+  waitMs?: number
+}
 
 export interface ServiceView {
   origins: ProcessOrigins
@@ -14,7 +26,23 @@ export interface ServiceView {
   visible: (processes: ServiceProcess[], userId: string, isAdmin: boolean) => ServiceDto[]
   visibleApps: (apps: ServiceApp[], userId: string, isAdmin: boolean) => ServiceAppDto[]
   /** Both lists for one account, as the Services page and previews see them. */
-  read: (userId: string, isAdmin: boolean) => Promise<{ services: ServiceDto[]; apps: ServiceAppDto[] }>
+  read: (userId: string, isAdmin: boolean, fresh?: boolean) => Promise<{ services: ServiceDto[]; apps: ServiceAppDto[] }>
+  /** Stops a command the account may stop. Resolves to whether it is gone within `waitMs`. */
+  stopProcess: (id: string, userId: string, isAdmin: boolean, options?: StopOptions) => Promise<boolean>
+  /** Stops, restarts or resets an app the account may control. A stop waits like `stopProcess`. */
+  controlApp: (id: string, action: ServiceAppAction, userId: string, isAdmin: boolean, options?: Pick<StopOptions, 'waitMs'>) => Promise<boolean>
+}
+
+/** How long a CLI gets to end a background task's processes before Sillage signals the rest. */
+const CLI_STOP_GRACE_MS = 2000
+
+async function settled(running: () => boolean | Promise<boolean>, waitMs: number): Promise<boolean> {
+  const deadline = Date.now() + waitMs
+  while (await running()) {
+    if (Date.now() >= deadline) return false
+    await delay(150)
+  }
+  return true
 }
 
 const views = new Map<string, ServiceView>()
@@ -109,16 +137,48 @@ export function serviceView(ctx: Pick<AppContext, 'db' | 'config'>): ServiceView
   }
 
 
+  const invalidate = () => { cached = undefined }
   const view: ServiceView = {
     origins,
     scan,
     scannedAt: () => cached?.at ?? Date.now(),
-    invalidate: () => { cached = undefined },
+    invalidate,
     visible,
     visibleApps,
-    read: async (userId, isAdmin) => {
-      const [processes, apps] = await Promise.all([scan(), scanServiceApps(origins)])
+    read: async (userId, isAdmin, fresh) => {
+      const [processes, apps] = await Promise.all([scan(fresh), scanServiceApps(origins)])
       return { services: visible(processes, userId, isAdmin), apps: visibleApps(apps, userId, isAdmin) }
+    },
+    stopProcess: async (id, userId, isAdmin, { stopTask, waitMs = 0 } = {}) => {
+      const processes = await scan(true)
+      const service = visible(processes, userId, isAdmin).find((entry) => entry.id === id)
+      if (!service) throw new HttpError(404, 'service_gone', 'This service is no longer available.')
+      if (!service.canStop) throw new HttpError(409, 'service_untracked', 'The origin of this service is unknown.')
+      const entry = processes.find((candidate) => candidate.id === id)!
+      // A Claude background shell stops through its CLI, which reports it as stopped. Killed from
+      // outside, the CLI sees a failure and wakes the agent, which then investigates and offers to
+      // restart the server (probed on Claude Code 2.1.332).
+      const viaCli = !!(stopTask && entry.cliTaskId && entry.origin?.conversationId &&
+        await stopTask(entry.origin.conversationId, entry.cliTaskId))
+      if (!viaCli && !stopServiceProcess(entry, origins, await readProcessHost())) {
+        throw new HttpError(409, 'service_changed', 'The service has changed or could not be stopped. Refresh the list.')
+      }
+      // The CLI ends the whole tree within milliseconds; whatever escaped it still gets a signal.
+      if (viaCli && !await settled(() => anyProcessAlive(entry.members), CLI_STOP_GRACE_MS)) terminateMembers(entry.members)
+      invalidate()
+      return settled(() => anyProcessAlive(entry.members), waitMs)
+    },
+    controlApp: async (id, action, userId, isAdmin, { waitMs = 0 } = {}) => {
+      const app = visibleApps(await scanServiceApps(origins), userId, isAdmin).find((entry) => entry.id === id)
+      if (!app) throw new HttpError(404, 'service_gone', 'This app is no longer available. Refresh the list.')
+      const allowed = action === 'stop' ? app.canStop : action === 'restart' ? app.canRestart : app.canReset
+      if (!allowed) throw new HttpError(409, 'service_app_refused', 'This action is not available for this app.')
+      try {
+        await controlServiceApp(app.unit, action)
+      } catch (err) {
+        throw new HttpError(409, 'service_app_failed', `systemd refused: ${err instanceof Error ? err.message : String(err)}`)
+      }
+      return action === 'stop' ? settled(() => serviceAppRunning(app.unit), waitMs) : true
     },
   }
   views.set(ctx.config.paths.data, view)

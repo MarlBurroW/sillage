@@ -30,6 +30,8 @@ export interface ServiceProcess {
   /** Identity of every tree process, ensuring only these processes are stopped. */
   members: { pid: number; start: string }[]
   origin: ReturnType<ProcessOrigins['resolve']>
+  /** Background task id when the command is a Claude Code shell, so it can be stopped through its CLI. */
+  cliTaskId: string | null
 }
 
 export interface FoldableProcess extends ProcessNode {
@@ -46,6 +48,22 @@ export function processIdentity(line: string): { parent: number; start: string }
   const fields = line.slice(line.lastIndexOf(')') + 2).trim().split(/\s+/)
   if (!/^\d+$/.test(fields[19] ?? '')) throw new Error('Invalid process stat')
   return { parent: Number(fields[1]), start: fields[19]! }
+}
+
+/**
+ * Claude Code background task behind a shell, from where the shell writes: the CLI sends each
+ * Bash call's output to `<temp>/claude-<uid>/<project>/<session>/tasks/<task id>.output`, and that
+ * id is what its `stopTask` takes. Probed on Claude Code 2.1.332.
+ */
+export function claudeTaskId(stdoutTarget: string): string | null {
+  return /\/claude-[^/]+\/(?:[^/]+\/)+tasks\/([A-Za-z0-9_-]+)\.output$/.exec(stdoutTarget)?.[1] ?? null
+}
+
+/** Whether any of these processes still runs: a reused PID with another start time does not count. */
+export function anyProcessAlive(members: { pid: number; start: string }[]): boolean {
+  return members.some((member) => {
+    try { return processIdentity(readFileSync(`/proc/${member.pid}/stat`, 'utf8')).start === member.start } catch { return false }
+  })
 }
 
 export function listeningSockets(table: string): Map<string, number> {
@@ -180,6 +198,8 @@ export async function scanServiceProcesses(origins: ProcessOrigins): Promise<Ser
           }
         }
         const cwd = await readlink(`${root}/cwd`).catch(() => null)
+        // Only an agent's own commands can be its CLI's background tasks.
+        const cliTaskId = entry.kind === 'command' ? claudeTaskId(await readlink(`${root}/fd/1`).catch(() => '')) : null
         const after = processIdentity(await readFile(`${root}/stat`, 'utf8'))
         if (after.start !== node.start || after.parent !== node.parent) continue
         results.push({
@@ -197,6 +217,7 @@ export async function scanServiceProcesses(origins: ProcessOrigins): Promise<Ser
           processes: summarize(entry.members.slice(1).map((member) => basename(nodes.get(member)!.argv[0] ?? '') || nodes.get(member)!.name)),
           members,
           origin: inheritedOrigin(pid, nodes, origins, host.pid),
+          cliTaskId,
         })
       } catch { /* Missing or inaccessible: check again next scan. */ }
     }
@@ -232,11 +253,16 @@ export function stopServiceProcess(service: ServiceProcess, origins: ProcessOrig
     if (`${bootId}:${service.pid}:${identity.start}` !== service.id ||
       identity.parent === host.pid || !executionLink(service.pid, nodes, host) ||
       origin?.projectId !== service.origin.projectId || origin?.conversationId !== service.origin.conversationId) return false
-    for (const member of service.members.length ? service.members : [{ pid: service.pid, start: identity.start }]) {
-      try {
-        if (processIdentity(readFileSync(`/proc/${member.pid}/stat`, 'utf8')).start === member.start) process.kill(member.pid, 'SIGTERM')
-      } catch { /* Already gone or PID reused: do not target it. */ }
-    }
+    terminateMembers(service.members.length ? service.members : [{ pid: service.pid, start: identity.start }])
     return true
   } catch { return false }
+}
+
+/** SIGTERM to each process still matching its start time: a PID reused since the scan is left alone. */
+export function terminateMembers(members: { pid: number; start: string }[]): void {
+  for (const member of members) {
+    try {
+      if (processIdentity(readFileSync(`/proc/${member.pid}/stat`, 'utf8')).start === member.start) process.kill(member.pid, 'SIGTERM')
+    } catch { /* Already gone or PID reused: do not target it. */ }
+  }
 }

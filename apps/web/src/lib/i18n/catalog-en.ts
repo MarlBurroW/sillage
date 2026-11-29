@@ -603,6 +603,7 @@ export const en = {
   'error.service_gone': 'This service is no longer available.',
   'error.service_untracked': 'The origin of this service is unknown.',
   'error.service_changed': 'The service has changed or could not be stopped. Refresh the list.',
+  'error.preview_target_gone': 'This server is no longer running.',
   'error.services_unsupported': 'Service discovery requires Linux.',
   // New conversation
   'shell.activity.awaiting': 'Needs input',
@@ -1559,6 +1560,8 @@ export const en = {
   'preview.openTab': 'Open in a new tab',
   'preview.copy': 'Copy the address',
   'preview.copied': 'Copied',
+  'preview.stop': 'Stop the server',
+  'preview.stopping': 'Stopping…',
   'preview.retry': 'Try again',
   'preview.frame': 'Preview of port {port}',
   'preview.loading': 'Opening the preview…',

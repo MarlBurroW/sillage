@@ -11,13 +11,14 @@ import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { openDatabase, runMigrations, users, projects, conversations, worktrees } from '@sillage/db'
-import type { ServiceDto, ServicesDto } from '@sillage/protocol'
+import { openDatabase, runMigrations, users, projects, conversations, worktrees, previewLabels } from '@sillage/db'
+import type { PreviewListDto, ServiceDto, ServicesDto, StoppedPreviewListDto } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerServiceRoutes } from '../src/http/routes/services.js'
+import { registerPreviewRoutes } from '../src/previews/routes.js'
 import { ProcessOrigins, processOrigins } from '../src/services/origins.js'
-import { foldProcesses, processIdentity, scanServiceProcesses, stopServiceProcess, type FoldableProcess } from '../src/services/processes.js'
+import { claudeTaskId, foldProcesses, processIdentity, scanServiceProcesses, stopServiceProcess, type FoldableProcess } from '../src/services/processes.js'
 import { isShellCommand, redactSecrets, summarizeCommand } from '../src/services/command-line.js'
 import { executionLink, readProcessHost, type ProcessNode, type ProcessHost } from '../src/services/ownership.js'
 import { authoredDescription, execStartArgv, executableName, originToken, parseShow, scanServiceApps } from '../src/services/apps.js'
@@ -28,14 +29,14 @@ async function directory(t: TestContext) {
   return dir
 }
 
-async function server(t: TestContext, cwd: string, environment: Record<string, string> = {}, options: { orphan?: boolean; noPort?: boolean; clearEnv?: boolean } = {}) {
+async function server(t: TestContext, cwd: string, environment: Record<string, string> = {}, options: { orphan?: boolean; noPort?: boolean; clearEnv?: boolean; stdout?: string } = {}) {
   const program = options.noPort
     ? "setInterval(() => {}, 1000); process.send({ port: null })"
     : "const net = require('node:net'); const server = net.createServer(); server.listen(0, '127.0.0.1', () => process.send({ port: server.address().port }))"
   // CLI-like carrier followed by its command: distinct roles.
   const child = spawn(process.execPath, ['-e', `
     const { spawn } = require('node:child_process');
-    const worker = spawn(process.execPath, ['-e', ${JSON.stringify(program)}], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], env: ${options.clearEnv ? '{}' : 'process.env'} });
+    const worker = spawn(process.execPath, ['-e', ${JSON.stringify(program)}], { stdio: ['ignore', ${options.stdout ? `require('node:fs').openSync(${JSON.stringify(options.stdout)}, 'a')` : "'ignore'"}, 'ignore', 'ipc'], env: ${options.clearEnv ? '{}' : 'process.env'} });
     worker.on('message', (message) => {
       process.send({ ...message, pid: worker.pid }, () => {
         if (${!!options.orphan}) { worker.disconnect(); worker.unref(); process.exit(0); }
@@ -410,4 +411,131 @@ test('personal service ownership survives discussion deletion without exposing i
   assert.equal(retained.conversationId, null)
   assert.equal(retained.canStop, true)
   assert.equal(await visible('admin'), undefined)
+})
+
+test('Claude task id comes from where the shell writes, nothing for anything else', () => {
+  assert.equal(claudeTaskId('/tmp/claude-1001/-home-me-projects-app/b3e1918b-ad46-4ba9-903b-91a51e9aa995/tasks/bfq13qzpn.output'), 'bfq13qzpn')
+  assert.equal(claudeTaskId('/var/folders/x/T/claude-501/-Users-me-app/session/tasks/b1_x-2.output'), 'b1_x-2')
+  assert.equal(claudeTaskId('/dev/null'), null)
+  assert.equal(claudeTaskId('/home/me/app/tasks/build.output'), null)
+  assert.equal(claudeTaskId('/tmp/claude-1001/project/session/tasks/b1.output (deleted)'), null)
+  assert.equal(claudeTaskId('socket:[87629934]'), null)
+})
+
+test('previews stop from the thread: through the CLI for a Claude background task, by signal otherwise', { skip: process.platform !== 'linux' }, async (t) => {
+  const dir = await directory(t)
+  const workspace = join(dir, 'workspace')
+  const tasks = join(dir, 'claude-1001', '-workspace', 'session', 'tasks')
+  await mkdir(workspace)
+  await mkdir(tasks, { recursive: true })
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  t.after(() => sqlite.close())
+  for (const id of ['owner', 'other']) db.insert(users).values({ id, username: id, displayName: id, passwordHash: '', isAdmin: false, createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'project', name: 'Private', workspacePath: workspace, ownerId: 'owner', visibility: 'private', createdAt: 1 }).run()
+  db.insert(conversations).values({ id: 'conversation', projectId: 'project', userId: 'owner', title: 'Demo source', agent: 'claude', config: '{}', status: 'idle', createdAt: 1, updatedAt: 1 }).run()
+  const origins = processOrigins(dir)
+  const environment = origins.environment('project', 'conversation')
+  const background = await server(t, workspace, environment, { stdout: join(tasks, 'bgdemo1.output') })
+  const forgotten = await server(t, workspace, environment, { stdout: join(tasks, 'bgstale.output') })
+  const escaped = await server(t, workspace, environment, { stdout: join(tasks, 'bgescape.output') })
+  const plain = await server(t, workspace, environment)
+  // The CLI stops the tasks it still knows, with another signal than Sillage's, to tell them apart;
+  // `bgescape` it accepts but leaves running, as a process escaping its kill would.
+  const calls: string[][] = []
+  const stopTask = async (conversationId: string, taskId: string) => {
+    calls.push([conversationId, taskId])
+    if (taskId === 'bgescape') return true
+    if (taskId !== 'bgdemo1') return false
+    process.kill(background.pid, 'SIGINT')
+    return true
+  }
+  const app = Fastify()
+  app.addHook('preHandler', async (request) => {
+    request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-test-user']))).get()
+  })
+  registerErrorHandler(app)
+  registerPreviewRoutes(app, { db, config: { paths: { data: dir }, server: { port: 1 } } as Config }, null, stopTask)
+  t.after(() => app.close())
+  const targets = async (user: string) => {
+    const response = await app.inject({ url: '/api/previews', headers: { 'x-test-user': user } })
+    assert.equal(response.statusCode, 200)
+    return response.json<PreviewListDto>().targets
+  }
+  const stop = (user: string, port: number, stopId: string) =>
+    app.inject({ method: 'POST', url: '/api/previews/stop', headers: { 'x-test-user': user }, payload: { port, stopId } })
+  const signalOf = (child: typeof background.child) => new Promise<string>((resolve) => {
+    child.on('message', (message: { signal?: string }) => { if (message.signal) resolve(message.signal) })
+  })
+
+  // A titled server leaves a "stopped" line when it stops on its own, not when the person stops it.
+  db.insert(previewLabels).values({ conversationId: 'conversation', port: background.port!, title: 'Demo', updatedAt: 1 }).run()
+  const listed = await targets('owner')
+  const target = (port: number | null) => listed.find((entry) => entry.port === port)!
+  for (const entry of [background, forgotten, escaped, plain]) assert.match(target(entry.port).stopId ?? '', /^process:/)
+  assert.equal((await targets('other')).length, 0)
+  assert.equal((await stop('other', background.port!, target(background.port).stopId!)).statusCode, 404)
+  assert.equal((await stop('owner', background.port!, target(plain.port).stopId!)).json().error.code, 'preview_target_gone')
+  assert.equal(calls.length, 0)
+
+  const viaCli = signalOf(background.child)
+  const stopped = await stop('owner', background.port!, target(background.port).stopId!)
+  assert.equal(stopped.statusCode, 200)
+  assert.deepEqual(stopped.json(), { stopped: true })
+  assert.equal(await viaCli, 'SIGINT')
+  assert.deepEqual(calls, [['conversation', 'bgdemo1']])
+  const seen = await app.inject({ url: '/api/previews/conversations/conversation', headers: { 'x-test-user': 'owner' } })
+  assert.deepEqual(seen.json<StoppedPreviewListDto>().previews, [])
+
+  // A task its CLI no longer knows, one that outlives its CLI's stop, and a command that is none,
+  // stop by signal.
+  for (const entry of [forgotten, escaped, plain]) {
+    const signal = signalOf(entry.child)
+    assert.deepEqual((await stop('owner', entry.port!, target(entry.port).stopId!)).json(), { stopped: true })
+    assert.equal(await signal, 'SIGTERM')
+  }
+  assert.deepEqual(calls, [['conversation', 'bgdemo1'], ['conversation', 'bgstale'], ['conversation', 'bgescape']])
+  assert.equal((await targets('owner')).length, 0)
+})
+
+test('previews stop an app unit through systemd and wait for it to be gone', { skip: process.platform !== 'linux' }, async (t) => {
+  const exec = promisify(execFile)
+  try { await exec('systemctl', ['--user', 'show', '--property=Version']) }
+  catch { t.skip('no user systemd manager'); return }
+  const dir = await directory(t)
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  t.after(() => sqlite.close())
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', isAdmin: false, createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'project', name: 'Private', workspacePath: dir, ownerId: 'owner', visibility: 'private', createdAt: 1 }).run()
+  db.insert(conversations).values({ id: 'conversation', projectId: 'project', userId: 'owner', title: 'App source', agent: 'codex', config: '{}', status: 'idle', createdAt: 1, updatedAt: 1 }).run()
+  const token = processOrigins(dir).environment('project', 'conversation').SILLAGE_PROCESS_ORIGIN!
+  const unit = `sillage-app-test-preview-${randomUUID().slice(0, 8)}.service`
+  t.after(async () => {
+    await exec('systemctl', ['--user', 'stop', unit]).catch(() => {})
+    await exec('systemctl', ['--user', 'reset-failed', unit]).catch(() => {})
+  })
+  await exec('systemd-run', ['--user', '--collect', `--unit=${unit}`, `--setenv=SILLAGE_PROCESS_ORIGIN=${token}`, process.execPath, '-e', "require('node:net').createServer().listen(0, '127.0.0.1')"])
+  const app = Fastify()
+  app.addHook('preHandler', async (request) => {
+    request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-test-user']))).get()
+  })
+  registerErrorHandler(app)
+  registerPreviewRoutes(app, { db, config: { paths: { data: dir }, server: { port: 1 } } as Config }, null)
+  t.after(() => app.close())
+  const targets = async () => (await app.inject({ url: '/api/previews', headers: { 'x-test-user': 'owner' } })).json<PreviewListDto>().targets
+    .filter((entry) => entry.conversationId === 'conversation')
+  // Ports open only after the process starts.
+  let listed = await targets()
+  for (let attempt = 0; attempt < 30 && listed.length === 0; attempt++) {
+    await delay(100)
+    listed = await targets()
+  }
+  assert.equal(listed.length, 1)
+  assert.match(listed[0]!.stopId ?? '', new RegExp(`^app:${unit.replaceAll('.', '\\.')}#`))
+  const response = await app.inject({ method: 'POST', url: '/api/previews/stop', headers: { 'x-test-user': 'owner' }, payload: { port: listed[0]!.port, stopId: listed[0]!.stopId } })
+  assert.deepEqual(response.json(), { stopped: true })
+  assert.deepEqual(await targets(), [])
+  const { stdout } = await exec('systemctl', ['--user', 'show', unit, '--property=ActiveState', '--value'])
+  assert.equal(stdout.trim(), 'inactive')
 })
