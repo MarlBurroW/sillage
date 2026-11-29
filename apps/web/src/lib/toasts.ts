@@ -21,7 +21,15 @@ export interface ActionRunNotice {
   durationMs: number
 }
 
-export type ToastNotice = InAppNotification | ActionRunNotice
+/** Sessions this tab just started from the board, which stays on screen: one link per card. */
+export interface CardLaunchNotice {
+  kind: 'cardLaunch'
+  id: string
+  projectId: string
+  sessions: { conversationId: string; number: number; title: string }[]
+}
+
+export type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice
 
 export interface Toast {
   id: string
@@ -39,6 +47,7 @@ function emit(): void {
 /** Key identifying the announced item: keep only one toast per decision or conversation. */
 function keyOf(notification: ToastNotice): string {
   if (notification.kind === 'actionRun') return `action:${notification.actionId}`
+  if (notification.kind === 'cardLaunch') return `launch:${notification.id}`
   if (notification.kind === 'decision') return `decision:${notification.decisionId}`
   if (notification.kind === 'usageLimit') return `limit:${notification.conversationId}`
   if (notification.kind === 'credentialExpiry') return `expiry:${notification.agent}`

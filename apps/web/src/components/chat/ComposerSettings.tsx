@@ -307,7 +307,7 @@ function ToggleIcon({ group, disabled }: { group: SettingGroup; disabled: boolea
 }
 
 /** Same contents anchored on desktop or shown in a touch sheet. */
-export function SettingsSurface({ label, trigger, children, inputRef, disabled, quick = false, spacious = false, side = 'top', onCloseAutoFocus: restoreFocus }: {
+export function SettingsSurface({ label, trigger, children, inputRef, disabled, quick = false, spacious = false, side = 'top', initialFocus, onCloseAutoFocus: restoreFocus }: {
   label: string
   trigger: ReactNode
   children: (close: (resumeTyping?: boolean) => void) => ReactNode
@@ -317,6 +317,11 @@ export function SettingsSurface({ label, trigger, children, inputRef, disabled, 
   spacious?: boolean
   /** Desktop popover side: above the composer by default, below a field higher up a page. */
   side?: 'top' | 'bottom'
+  /**
+   * Element to focus on opening instead of the heading. Called with whether the surface is a touch
+   * sheet, where focusing a field would raise the keyboard unasked.
+   */
+  initialFocus?: (content: HTMLElement, sheet: boolean) => HTMLElement | null
   onCloseAutoFocus?: (event: Event) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -345,7 +350,8 @@ export function SettingsSurface({ label, trigger, children, inputRef, disabled, 
     const target = quick
       ? content.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]:not(:disabled), [role="radio"][tabindex="0"]')
       : null
-    const focus = target ?? content.current?.querySelector<HTMLElement>('[data-settings-heading]')
+    const chosen = content.current && initialFocus ? initialFocus(content.current, sheet) : null
+    const focus = chosen ?? target ?? content.current?.querySelector<HTMLElement>('[data-settings-heading]')
     focus?.focus({ preventScroll: true })
     // Reveal the current choice in long lists, scrolling only that list rather than the page.
     if (target) target.scrollIntoView({ block: 'nearest' })

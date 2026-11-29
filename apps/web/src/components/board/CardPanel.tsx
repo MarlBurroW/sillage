@@ -16,6 +16,7 @@ import { AgentIcon } from '../AgentIcon'
 import { Badge, Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, cx } from '../ui'
 import { CardAttachments } from './CardAttachments'
 import { CardEditor } from './CardEditor'
+import { CardLaunch } from './CardLaunch'
 import { CardNotes } from './CardNotes'
 import { CardRelations } from './CardRelations'
 import { CardTagsField } from './CardTags'
@@ -220,9 +221,16 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/50 px-5 py-3">
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{card.title}</span>
         {latestSession ? <Button size="sm" variant="secondary" icon={<Play size={14} />} onClick={() => navigate(`/p/${projectId}/c/${latestSession.id}`)}>{t('board.card.resume')}</Button> : null}
-        <Button size="sm" disabled={dirty || saving} title={dirty ? t('board.editor.saveBeforeLaunch') : undefined} icon={<Plus size={14} />} onClick={() => navigate(`/p/${projectId}/c/new?card=${card.id}`)}>
-          {t(latestSession ? 'board.card.newSession' : 'board.card.launch')}
-        </Button>
+        {/* Same quick launch as the tiles: the session starts while the drawer stays open. */}
+        <CardLaunch
+          projectId={projectId}
+          cards={[card]}
+          trigger={
+            <Button size="sm" disabled={dirty || saving} title={dirty ? t('board.editor.saveBeforeLaunch') : undefined} icon={<Plus size={14} />}>
+              {t(latestSession ? 'board.card.newSession' : 'board.card.launch')}
+            </Button>
+          }
+        />
         {dirty ? <p className="w-full text-xs text-ink-faint">{t('board.editor.saveBeforeLaunch')}</p> : null}
       </div>
       <nav aria-label={t('board.card.sections')} className="flex shrink-0 gap-5 border-b border-line px-5">

@@ -7,7 +7,6 @@ import {
   AGENT_CAPABILITIES,
   agentKindSchema,
   cardBranchName,
-  defaultConfigFor,
   type AgentConfig,
   type AgentKind,
   type AgentAvailabilityDto,
@@ -24,6 +23,7 @@ import { UsageBar, readAge } from '../components/chat/UsageBar'
 import { Banner, Button, IconButton, cx } from '../components/ui'
 import { WorktreeSelect } from '../components/WorktreeSelect'
 import { useCards } from '../lib/cards'
+import { startingConfig } from '../lib/card-launch'
 import {
   hiddenAgent,
   useAgentAvailability,
@@ -234,14 +234,10 @@ export function DraftConversationPage() {
   const [worktreeTouched, setWorktreeTouched] = useState(false)
   const effectiveWorktreeId = projectId ? worktreeTouched ? worktreeId : (cardWorktree ?? worktreeId) : null
 
-  // Project preset first, then account defaults: project-specific MCP servers and
-  // extra directories describe that project more precisely than universal account
-  // defaults. Use protocol defaults until loading completes: they are only a
-  // temporary starting point during the round trip, and nothing is sent before
-  // the first message.
+  // Nothing is sent before the first message, so the protocol defaults `startingConfig` falls
+  // back on during loading are only a temporary starting point.
   const { data: userSettings } = useUserSettings()
-  const defaults =
-    project?.defaultConfig[agent] ?? userSettings?.agentDefaults[agent] ?? defaultConfigFor(agent)
+  const defaults = startingConfig(project, userSettings, agent)
   // Claude configuration is meaningless for Codex: discard it when the CLI changes
   // rather than retaining it for server rejection.
   const effective = useMemo(
