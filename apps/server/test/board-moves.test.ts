@@ -76,10 +76,12 @@ test('move_card déplace la carte de la conversation ou une autre, et le note', 
   assert.ok(!done.isError, done.content[0]?.text)
   assert.equal(row(own).column, 'review')
   assert.match(notes(own)[0]!.body, /“in progress” to “awaiting review”\. Prête à relire\./)
+  assert.deepEqual(notes(own)[0]!.move, { from: 'in_progress', to: 'review', reason: 'Prête à relire.' }, 'l’interface formule le déplacement dans sa langue')
 
   const moved = await call(dbPath, 'move_card', { number: 2, column: 'abandoned' })
   assert.ok(!moved.isError, moved.content[0]?.text)
   assert.equal(row(other).column, 'abandoned')
+  assert.deepEqual(notes(other)[0]!.move, { from: 'todo', to: 'abandoned', reason: '' })
 
   const same = await call(dbPath, 'move_card', { number: 2, column: 'abandoned' })
   assert.match(same.content[0]!.text, /already/)

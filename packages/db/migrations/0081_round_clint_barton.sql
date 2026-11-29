@@ -1,0 +1,1 @@
+ALTER TABLE `card_notes` ADD `move` text;
