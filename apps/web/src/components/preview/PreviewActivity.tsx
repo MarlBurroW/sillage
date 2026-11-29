@@ -10,12 +10,11 @@ import { Button, IconButton } from '../ui'
 import { PreviewShareDialog } from './PreviewShareDialog'
 
 /**
- * Thread-bottom shortcut to the dev servers this conversation started. Nobody discovers the
- * Preview tab on their own: as soon as one of the conversation's servers listens, this line says so
- * and opens it. The agent titles its servers, points at a page and leaves out those nobody opens
- * (APIs, workers) with `describe_preview`, so the card that matters is not lost among others. A
- * titled server that stops leaves a line saying so, until dismissed or started again; untitled ones
- * (often throwaway helpers) just disappear. The card also stops its server, so demos are not left
+ * Thread-bottom shortcut to the dev servers this conversation's agent presented for the user to
+ * look at, with `describe_preview`: a title, the page to open. Servers it did not present (test
+ * instances, fixtures, APIs) get no card, so the one that matters is not lost among others; they
+ * stay in the Preview tab. A presented server that stops leaves a line saying so, until dismissed
+ * or started again. The card also stops its server, so demos are not left
  * running once looked at.
  */
 export function PreviewActivity({ conversationId }: { conversationId: string }) {

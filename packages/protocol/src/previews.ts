@@ -29,7 +29,11 @@ export interface PreviewTargetDto {
   conversationTitle: string | null
   /** What the agent that started it calls it (`describe_preview`), for the thread card. */
   title: string | null
-  /** The agent left it out of the thread card (an API, a worker); the Preview tab still offers it. */
+  /**
+   * Not in the thread: the thread shows only servers the agent presented with a title through
+   * `describe_preview`, since agents start many it never means for the user (test instances,
+   * fixtures, APIs). The Preview tab still offers every one.
+   */
   hidden: boolean
   /** Page the agent points at (`/settings`), or null for the root. */
   path: string | null

@@ -17,8 +17,8 @@ import { fileURLToPath } from 'node:url'
 // Dev-server previews end to end on a temporary demo instance: a real Vite dev server run as an
 // agent's sillage-app unit, opened through the preview listener (sign-in link, cookie, proxied
 // pages, hot reload over WebSocket), then the panel's Preview tab, the Services shortcut and the
-// thread card as the agent titles it (`describe_preview`: title, page, beside a second server it
-// hides), the line a stopped server leaves, stopping servers from the card and the Preview tab,
+// thread card as the agent presents it (`describe_preview`: title, page, beside a second server it
+// never presents), the line a stopped server leaves, stopping servers from the card and the Preview tab,
 // and the settings page at 1440 and 390 px. Needs Vite in /var/tmp/preview-probe/app (any vanilla
 // template; only its node_modules are used).
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -106,7 +106,7 @@ try {
     process.execPath, join(app, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(vitePort), '--strictPort'])
   for (let i = 0; i < 100 && !(await fetch(`http://127.0.0.1:${vitePort}/`).then((r) => r.ok, () => false)); i++) await delay(200)
 
-  // A second server of the same session, an API nobody opens: the agent keeps it out of the thread.
+  // A second server of the same session, an API nobody opens, that the agent never presents.
   const apiServerPort = await freePort()
   const apiUnit = `sillage-app-pvapi-${token.slice(0, 8)}`
   units.push(`${apiUnit}.service`)
@@ -147,14 +147,15 @@ try {
   assert.ok(!list.targets.some((entry) => entry.port === apiPort), 'Sillage itself is never a target')
   assert.equal((await call('POST', '/api/previews', { port: apiPort })).status, 404)
   assert.equal(target.title, null)
-  assert.equal(target.hidden, false)
+  // Not in the thread until the agent presents it.
+  assert.equal(target.hidden, true)
   assert.match(target.address, /^http:\/\/pv-[0-9a-f]{12}\.preview\.test\/$/)
   assert.match(await describe({ port: vitePort, title: 'Maquette du tableau de bord', path: '/?view=board' }), /shown in the conversation thread as “Maquette du tableau de bord”.* on \/\?view=board/)
   for (let i = 0; i < 50 && !(await call('GET', '/api/previews')).body.targets.some((entry) => entry.port === apiServerPort); i++) await delay(300)
-  assert.match(await describe({ port: apiServerPort, title: 'API des prévisions', show: false }), /left out of the conversation thread/)
+  // The API is never presented: it stays out of the thread without the agent doing anything.
   const described = (await call('GET', '/api/previews')).body.targets
   assert.deepEqual(described.filter((entry) => entry.conversationId === conversation.id).map(({ port, title, hidden }) => ({ port, title, hidden })).sort((a, b) => a.port - b.port),
-    [{ port: vitePort, title: 'Maquette du tableau de bord', hidden: false }, { port: apiServerPort, title: 'API des prévisions', hidden: true }].sort((a, b) => a.port - b.port))
+    [{ port: vitePort, title: 'Maquette du tableau de bord', hidden: false }, { port: apiServerPort, title: null, hidden: true }].sort((a, b) => a.port - b.port))
   const opened = (await call('POST', '/api/previews', { port: vitePort })).body
   assert.match(opened.url, /^http:\/\/pv-[0-9a-f]{12}\.preview\.test\/__sillage\/preview-sign-in\?t=/)
   const host = new URL(opened.address).host

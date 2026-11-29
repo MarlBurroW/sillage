@@ -19,24 +19,23 @@ On Desktop off Linux, Sillage cannot list listening ports: type the port in the 
 
 ## In the conversation thread
 
-Each dev server a conversation starts also gets a card at the bottom of its thread, with a button
-that opens the Preview tab, the preview's address, which opens the app in a browser tab (signed in
-on the way), and buttons to copy that address or make a demo link. Without more, the card says
-“Your dev server is running”.
+When the agent has something for you to look at, it presents the server with the `describe_preview`
+tool, and the thread gets a card at its bottom: the agent's title (“Mockup of the new sidebar”), the
+preview's address, which opens the app in a browser tab (signed in on the way), a button that opens
+the Preview tab, and buttons to stop the server, copy the address or make a demo link. The agent can
+point at a page (`/settings/profile`), which the card, the Preview tab and the address all land on.
 
-The agent tells Sillage what each server is with the `describe_preview` tool: a title for the card
-(“Mockup of the new sidebar”), the page to open (`/settings/profile`), which the card, the Preview
-tab and the address all land on, or `show: false` for servers nobody opens, such as an API, a worker
-or a mock, so the user does not have to find the right button among several. Hidden servers stay in
-the Preview tab's list. The choice belongs to the conversation and the port, so it survives the
-agent restarting its server; it is deleted with the conversation.
+Servers the agent does not present get no card: agents start many that are not for you (test
+instances, fixtures, APIs, workers), and a card for each buried the one that mattered. They stay in
+the Preview tab's list. Whether the agent presents a server is up to the model, which the tool's
+description and Sillage's instructions ask to do; one that forgets leaves you the Preview tab. The
+choice belongs to the conversation and the port, so it survives the agent restarting its server; it
+is deleted with the conversation.
 
-When a server the agent titled stops, its card becomes a line saying so, which stays until it is dismissed or the
+When a server the agent presented stops, its card becomes a line saying so, which stays until it is dismissed or the
 server listens again. Sillage learns a server ran when someone lists previews (the thread does every
 few seconds) or when the agent describes it while it listens; it never sends the app requests of its
-own to find out. An untitled server simply disappears when it stops: agents start many throwaway
-servers, and a line for each would bury the ones that matter.
-
+own to find out. 
 ## Stopping a server
 
 The card's stop button, and the same button in the Preview tab, stop a dev server once you are done
