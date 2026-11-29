@@ -1,0 +1,487 @@
+WEBVTT
+
+00:00.600 --> 00:01.240
+Hi!
+
+00:01.280 --> 00:05.400
+I'm the developer of Sillage,
+and I'm going to show you why I built it.
+
+00:05.440 --> 00:09.800
+I use several coding agents:
+Claude Code, Codex, and others.
+
+00:09.840 --> 00:13.240
+Each one has its strengths,
+but each lives in its own terminal,
+
+00:13.280 --> 00:15.840
+with its own settings and its own limits.
+
+00:15.880 --> 00:20.240
+I wanted a workflow of my own,
+one that depends on no single CLI:
+
+00:20.280 --> 00:23.810
+one interface, and the same
+features, whatever the agent.
+
+00:24.360 --> 00:28.720
+Sillage doesn't replace those agents:
+it runs their official CLIs,
+
+00:28.760 --> 00:31.227
+with your accounts and your subscriptions.
+
+00:31.267 --> 00:34.610
+It's free, open source, and self-hosted.
+
+00:35.310 --> 00:37.230
+Right, let's get practical.
+
+00:37.270 --> 00:39.350
+Nimbus is a small weather app.
+
+00:39.390 --> 00:43.910
+I pick Claude Code, and in the composer,
+I point to the board ticket with a hash,
+
+00:43.950 --> 00:46.710
+and to the file it
+concerns with an at sign.
+
+00:46.750 --> 00:49.750
+It will work in "Allow
+everything": it writes,
+
+00:49.790 --> 00:53.240
+runs its commands and its
+tests without interrupting me.
+
+00:53.607 --> 00:57.487
+The agent reads the ticket and
+the code, then gets to work.
+
+00:57.527 --> 01:01.060
+I stay in control: I can
+stop it, or undo its turn,
+
+01:01.100 --> 01:03.460
+and even slip it an
+instruction along the way,
+
+01:03.500 --> 01:06.817
+without interrupting it:
+that's what's called steering.
+
+01:07.567 --> 01:10.327
+It writes the component, runs the tests,
+
+01:10.367 --> 01:12.727
+moves the ticket forward
+on the board with a note,
+
+01:12.767 --> 01:17.047
+then starts the dev server and checks
+the result itself in a browser.
+
+01:17.087 --> 01:21.017
+I watch it work live, and I
+can take over whenever I want.
+
+01:22.364 --> 01:25.817
+One button opens the demo,
+right next to the conversation.
+
+01:25.857 --> 01:29.524
+And if a detail bothers me,
+I point at the element in the preview:
+
+01:29.564 --> 01:34.241
+it goes into my message, I ask
+for the fix, and it shows up live.
+
+01:36.536 --> 01:38.043
+To show the result to someone,
+
+01:38.083 --> 01:41.773
+I create a public demo link,
+which expires on its own.
+
+01:42.123 --> 01:46.643
+The panel also holds the files,
+the diff, Git and a terminal:
+
+01:46.683 --> 01:50.723
+I review, commit and push
+without leaving the conversation.
+
+01:50.763 --> 01:56.293
+And every turn is a checkpoint: if I don't
+like the result, I go back in one click.
+
+02:01.754 --> 02:05.554
+And when one task isn't enough,
+I launch a whole swarm.
+
+02:05.594 --> 02:09.874
+Here, nine agents work at the
+same time, Claude and Codex mixed,
+
+02:09.914 --> 02:12.967
+each in its own worktree so
+they don't step on each other.
+
+02:13.007 --> 02:15.287
+The Activity view shows them all live,
+
+02:15.327 --> 02:18.167
+and the ones waiting for
+an answer come first.
+
+02:18.207 --> 02:23.394
+The Worktrees page sums up every branch:
+what's moving, and what's left to merge.
+
+02:23.434 --> 02:27.927
+In the session list, a small icon also
+gives the state of each one's worktree:
+
+02:27.967 --> 02:32.564
+at a glance, I follow the progress of
+every branch, without forgetting one.
+
+02:33.114 --> 02:35.274
+These agents don't work blind.
+
+02:35.314 --> 02:38.194
+Each one sees what's happening
+in the project's other sessions,
+
+02:38.234 --> 02:39.901
+and can read their work.
+
+02:39.941 --> 02:41.954
+They send each other
+messages to coordinate,
+
+02:41.994 --> 02:44.434
+and an agent can even start a new session,
+
+02:44.474 --> 02:47.474
+on another CLI, to hand
+it part of the work.
+
+02:47.514 --> 02:51.874
+Here, Claude warns the neighbouring session
+that it's about to touch the same file,
+
+02:51.914 --> 02:54.804
+then hands the writing
+of the tests to Codex.
+
+02:56.454 --> 03:01.744
+And I can follow all of this from my
+phone, and restart an agent wherever I am.
+
+03:02.444 --> 03:06.404
+Agents don't just write code:
+they also set up your workspace.
+
+03:06.444 --> 03:09.071
+Here, I ask for actions for my project:
+
+03:09.111 --> 03:12.671
+it creates them, I review the
+command, and I approve it.
+
+03:12.711 --> 03:16.324
+They join the lightning menu,
+in the header of every conversation:
+
+03:16.364 --> 03:19.124
+my frequent commands, one click away.
+
+03:19.164 --> 03:24.404
+It can also propose installing an MCP
+server: I check the form, and I confirm.
+
+03:24.444 --> 03:29.574
+If the server needs a key, I'm the one
+who types it: the agent never sees it.
+
+03:30.024 --> 03:33.264
+Sillage keeps these MCP
+servers, the skills,
+
+03:33.304 --> 03:36.677
+the instructions and the
+project's memory in one place,
+
+03:36.717 --> 03:39.744
+and makes them available to all six CLIs.
+
+03:39.784 --> 03:43.344
+Instructions are general,
+or specific to a project.
+
+03:43.384 --> 03:48.064
+A project's instructions live where
+you want: in Sillage, for every CLI,
+
+03:48.104 --> 03:50.784
+or in the repository,
+with their native conventions,
+
+03:50.824 --> 03:54.064
+like CLAUDE.md, or AGENTS.md.
+
+03:54.104 --> 03:58.064
+For skills, I pick from the
+public directory skills.sh,
+
+03:58.104 --> 04:02.384
+or I let the agent look for one:
+it proposes it, and I approve.
+
+04:02.424 --> 04:06.037
+I can even start a task with Claude
+and hand it to Codex along the way,
+
+04:06.077 --> 04:08.834
+with the context of the conversation.
+
+04:09.384 --> 04:11.624
+Every project has its board.
+
+04:11.664 --> 04:13.184
+Agents create tickets there,
+
+04:13.224 --> 04:16.704
+move them forward and leave notes,
+like the one from earlier.
+
+04:16.744 --> 04:18.891
+You can link it to a GitHub repository,
+
+04:18.931 --> 04:22.594
+and start a session automatically
+when an issue comes in.
+
+04:23.044 --> 04:26.684
+For everything that comes back
+regularly, there are automations:
+
+04:26.724 --> 04:29.164
+a draft of the release notes every Friday,
+
+04:29.204 --> 04:32.604
+or the triage of an issue as
+soon as it gets the bug label.
+
+04:32.644 --> 04:36.204
+No need to write them yourself:
+I ask an agent to set one up.
+
+04:36.244 --> 04:39.511
+Each one can, if you want,
+depend on a check script,
+
+04:39.551 --> 04:41.511
+which I review before turning it on:
+
+04:41.551 --> 04:43.324
+it runs before every trigger,
+
+04:43.364 --> 04:46.364
+and only wakes the agent if
+there's really something new.
+
+04:46.404 --> 04:49.934
+No turn started for nothing,
+no tokens wasted.
+
+04:50.634 --> 04:54.434
+There are also global conversations,
+outside any project.
+
+04:54.474 --> 04:56.354
+I start there with a simple idea,
+
+04:56.394 --> 05:00.487
+and talk it over with the agent:
+we weigh the options, we decide.
+
+05:00.527 --> 05:04.324
+When the idea is ripe, I ask
+it to turn it into a project.
+
+05:05.174 --> 05:08.547
+It takes care of everything:
+the folder, the project,
+
+05:08.587 --> 05:10.494
+and a first session ready to start,
+
+05:10.534 --> 05:14.064
+with a brief that sums up
+what we decided together.
+
+05:15.264 --> 05:19.864
+The composer adapts to the way you
+work: I pin the settings I use most,
+
+05:19.904 --> 05:23.677
+like Claude's Advisor, which
+lets it consult another model.
+
+05:23.717 --> 05:27.944
+When a CLI adds a feature like
+that one, I integrate it quickly.
+
+05:27.984 --> 05:31.731
+Under the composer, the status line
+shows what I want to keep an eye on:
+
+05:31.771 --> 05:35.224
+my quota, the context,
+the cost of the session.
+
+05:35.264 --> 05:38.371
+For the big picture,
+the Consumption page adds it all up,
+
+05:38.411 --> 05:41.304
+by agent, by model or by project.
+
+05:41.344 --> 05:42.904
+And if I hit a usage limit,
+
+05:42.944 --> 05:46.954
+the session resumes on its own
+as soon as the quota is back.
+
+05:47.404 --> 05:50.444
+Since we're talking about
+tokens, let's be honest.
+
+05:50.484 --> 05:54.351
+Sillage adds a few instructions
+to the context, and its tools.
+
+05:54.391 --> 05:59.124
+Claude Code loads tools on demand:
+in total, it's around two thousand tokens,
+
+05:59.164 --> 06:03.364
+about one percent of the context window,
+cached from the first exchange.
+
+06:03.404 --> 06:06.164
+The other CLIs load every tool up front:
+
+06:06.204 --> 06:09.471
+about fifteen thousand
+tokens if everything is on.
+
+06:09.511 --> 06:12.294
+Here, you turn off the
+families you don't need.
+
+06:12.644 --> 06:15.751
+Benchmarks compare models
+on the same prompt.
+
+06:15.791 --> 06:18.791
+They help me test the new ones
+against those I already know:
+
+06:18.831 --> 06:22.894
+to see where they're better,
+and how to fit them into the way I work.
+
+06:23.444 --> 06:28.284
+The command palette finds everything from
+the keyboard: a file from any project,
+
+06:28.324 --> 06:33.364
+a passage from an old conversation,
+a ticket, a setting or a command.
+
+06:33.404 --> 06:38.814
+Focus mode keeps only the conversation,
+and a radio keeps you company with music.
+
+06:39.514 --> 06:41.901
+Sillage comes in two editions.
+
+06:41.941 --> 06:45.154
+The desktop app,
+for Windows, macOS and Linux,
+
+06:45.194 --> 06:48.194
+installs in two clicks: nothing to host,
+
+06:48.234 --> 06:52.727
+everything stays on your machine, and
+agents work as long as the app is open.
+
+06:52.767 --> 06:56.034
+You can even reach it from your
+phone, thanks to Tailscale.
+
+06:56.074 --> 07:00.514
+The server edition, for its part,
+installs on a machine that is always on:
+
+07:00.554 --> 07:03.634
+usually a VPS, or a dedicated server.
+
+07:03.674 --> 07:06.114
+Sessions keep running when
+you close your browser,
+
+07:06.154 --> 07:08.034
+you get notifications on your phone,
+
+07:08.074 --> 07:12.194
+you can create accounts for your
+team, and plug in GitHub webhooks.
+
+07:12.234 --> 07:16.914
+In return, you have to rent or run
+that server, and secure its access.
+
+07:16.954 --> 07:19.844
+Either way, the interface is the same.
+
+07:20.544 --> 07:24.744
+On first launch, a guided visit
+walks you through it: your theme,
+
+07:24.784 --> 07:26.957
+the agents installed and their accounts,
+
+07:26.997 --> 07:30.557
+what they can do without asking
+you, and their instructions.
+
+07:30.597 --> 07:33.514
+Then a few bubbles
+introduce the interface.
+
+07:34.014 --> 07:35.534
+That's it for the tour!
+
+07:35.574 --> 07:38.054
+Sillage is free and open source.
+
+07:38.094 --> 07:39.814
+Choose your edition on the website,
+
+07:39.854 --> 07:43.014
+plug in your agents, and take
+your workflow everywhere.
+
+07:43.054 --> 07:44.264
+Over to you!
