@@ -1,5 +1,5 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip'
-import { createContext, useContext, useState, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ComponentPropsWithRef, type FocusEvent, type ReactElement, type ReactNode } from 'react'
 import { useMediaQuery } from '../../lib/viewport'
 import { cx } from './cx'
 
@@ -11,6 +11,12 @@ export function TooltipProvider({ children, delayDuration = 400 }: { children: R
   return <TooltipEnabled.Provider value={enabled}>
     <RadixTooltip.Provider delayDuration={delayDuration} skipDelayDuration={150}>{children}</RadixTooltip.Provider>
   </TooltipEnabled.Provider>
+}
+
+/** Dialogs move focus to their Close button after a click; only keyboard-visible focus should open a tooltip.
+ *  Radix skips its own focus handler when ours prevents default. */
+function skipUnlessFocusVisible(event: FocusEvent<HTMLElement>) {
+  if (!event.currentTarget.matches(':focus-visible')) event.preventDefault()
 }
 
 /** Portals prevent clipping within panels and scrolling lists. */
@@ -27,7 +33,7 @@ export function Tooltip({ label, children, side = 'top', sideOffset = 6, classNa
   if (!enabled) return children
   return (
     <RadixTooltip.Root {...(disabled === undefined ? {} : { open: !disabled && open, onOpenChange: (value: boolean) => setOpen(!disabled && value) })}>
-      <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
+      <RadixTooltip.Trigger asChild onFocus={skipUnlessFocusVisible}>{children}</RadixTooltip.Trigger>
       <RadixTooltip.Portal>
         <RadixTooltip.Content side={side} sideOffset={sideOffset} collisionPadding={8}
           className={cx('surface z-[100] max-w-[min(22rem,calc(100vw-1rem))] rounded-md border border-line px-2.5 py-1.5 text-xs leading-relaxed text-ink shadow-pop', className)}>

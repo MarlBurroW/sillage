@@ -105,6 +105,21 @@ try {
   await page.getByRole('menu').waitFor({ state: 'hidden' })
   assert.equal(await menu.evaluate((element) => element === document.activeElement), true)
 
+  // A dialog opened by a click focuses its Close button: no tooltip until the keyboard moves focus.
+  await page.getByRole('button', { name: 'Personnaliser la barre d’état', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.waitFor()
+  const close = dialog.getByRole('button', { name: 'Fermer', exact: true }).first()
+  assert.equal(await close.evaluate((element) => element === document.activeElement), true)
+  await delay(700)
+  assert.equal(await tooltip.count(), 0)
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  await tooltip.filter({ hasText: 'Fermer' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+
   // Rail entries are icons: the tooltip names them and says what they lead to.
   await page.mouse.move(700, 450)
   await page.locator('[data-nav-rail] [data-nav-space="discussions"]').hover()
