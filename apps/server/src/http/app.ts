@@ -115,6 +115,8 @@ import { registerSttRoutes } from './routes/stt.js'
 import { registerSystemRoutes } from './routes/system.js'
 import { registerServiceRoutes } from './routes/services.js'
 import { registerResourceRoutes } from './routes/resources.js'
+import { registerStorageRoutes } from './routes/storage.js'
+import type { StorageService } from '../storage/service.js'
 import { registerTerminalRoutes } from './routes/terminals.js'
 import { registerTreeRoutes } from './routes/tree.js'
 import { registerUserSettingsRoutes } from './routes/user-settings.js'
@@ -183,6 +185,8 @@ export async function buildApp(
   previews: PreviewService | null = null,
   /** Shared with `AgentRequests` for agents' skill proposals; built here when absent (tests). */
   skills: { library: SkillLibrary; sources: SkillSources } | null = null,
+  /** Settings › Storage; absent in tests that do not exercise it. */
+  storage: StorageService | null = null,
 ): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
@@ -351,6 +355,7 @@ export async function buildApp(
   const stopCliTask = (conversationId: string, taskId: string) => sessions.stopBackgroundTask(conversationId, taskId)
   registerServiceRoutes(app, ctx, stopCliTask)
   registerResourceRoutes(app, ctx)
+  if (storage) registerStorageRoutes(app, storage)
   registerPreviewRoutes(app, ctx, previews, stopCliTask)
   registerTreeRoutes(app, ctx)
   registerFileRoutes(app, ctx)

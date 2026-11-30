@@ -108,6 +108,9 @@ export async function createConversation(
     outputTokens: 0,
     turnCount: 0,
     journalBytes: 0,
+    // Written by this version: images go to the media store from the first event.
+    journalMediaMoved: true,
+    journalLightenedAt: null,
     contextUsedTokens: null,
     contextMaxTokens: null,
     model: null,

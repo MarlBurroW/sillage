@@ -235,6 +235,7 @@ const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey
   { kind: 'usageLimit', label: 'push.prefs.usageLimit', hint: 'push.prefs.usageLimit.hint' },
   { kind: 'credentialExpiry', label: 'push.prefs.credentialExpiry', hint: 'push.prefs.credentialExpiry.hint' },
   { kind: 'scheduleFailed', label: 'push.prefs.scheduleFailed', hint: 'push.prefs.scheduleFailed.hint' },
+  { kind: 'storage', label: 'push.prefs.storage', hint: 'push.prefs.storage.hint' },
 ]
 
 function Preferences() {
@@ -253,7 +254,7 @@ function Preferences() {
             <p className="text-xs text-ink-faint">{t('push.prefs.hint')}</p>
           </div>
           <ul className="flex flex-col divide-y divide-line">
-            {KINDS.filter((entry) => entry.kind !== 'credentialExpiry' || user?.isAdmin).map((entry) => (
+            {KINDS.filter((entry) => (entry.kind !== 'credentialExpiry' && entry.kind !== 'storage') || user?.isAdmin).map((entry) => (
               <li key={entry.kind} className="flex items-center gap-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-ink">{t(entry.label)}</p>

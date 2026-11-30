@@ -165,6 +165,8 @@ export function registerClaudeSessionRoutes(
       // Handled by `appendBatch` with the adopted session's events.
       turnCount: 0,
       journalBytes: 0,
+      journalMediaMoved: true,
+      journalLightenedAt: null,
       contextUsedTokens: null,
       contextMaxTokens: null,
       model: null,

@@ -44,6 +44,7 @@ const DecisionsPage = lazyWithReload(() => import('./routes/DecisionsPage').then
 // tools section stays eager because ProjectPage shows the same component.
 const AboutSection = lazyWithReload(() => import('./routes/AboutSection').then((module) => ({ default: module.AboutSection })))
 const AccountSection = lazyWithReload(() => import('./routes/AccountSection').then((module) => ({ default: module.AccountSection })))
+const StorageSettingsPage = lazyWithReload(() => import('./routes/StorageSettingsPage').then((module) => ({ default: module.StorageSettingsPage })))
 const ArchivingSettingsPage = lazyWithReload(() => import('./routes/ArchivingSettingsPage').then((module) => ({ default: module.ArchivingSettingsPage })))
 const RemoteAccessSettingsPage = lazyWithReload(() => import('./routes/RemoteAccessSettingsPage').then((module) => ({ default: module.RemoteAccessSettingsPage })))
 const AppearanceSection = lazyWithReload(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })))
@@ -206,6 +207,7 @@ export function App() {
             <Route path="secrets" element={<Suspense fallback={null}><SecretsSettingsPage /></Suspense>} />
             <Route path="dictee" element={<Suspense fallback={null}><DictationSettingsPage /></Suspense>} />
             <Route path="archivage" element={<Suspense fallback={null}><ArchivingSettingsPage /></Suspense>} />
+            <Route path="stockage" element={<Suspense fallback={null}><StorageSettingsPage /></Suspense>} />
             <Route path="acces-distant" element={<Suspense fallback={null}><RemoteAccessSettingsPage /></Suspense>} />
             <Route path="sessions" element={<Suspense fallback={null}><SessionsSettingsPage /></Suspense>} />
             <Route path="apercus" element={<Suspense fallback={null}><PreviewSettingsPage /></Suspense>} />
