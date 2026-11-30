@@ -3,7 +3,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { ProjectDto } from '@sillage/protocol'
-import { Activity, ChartColumn, FlaskConical, LogOut, MessageSquare, Minus, Plus, Radio, Search, Server, Settings, SlidersHorizontal } from 'lucide-react'
+import { Activity, ChartColumn, FlaskConical, Gauge, LogOut, MessageSquare, Minus, Plus, Radio, Search, Server, Settings, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { useTranslate } from '../../lib/i18n'
@@ -124,6 +124,7 @@ export function NavRail({ space, total, benchmarks, personal, rail, countsOf, hi
             {radio === 'playing' ? <span className="nav-rail-dot nav-tone-running" /> : radio === 'blocked' ? <span className="nav-rail-dot nav-tone-awaiting" /> : null}
           </RailEntry>
           <RailEntry label={t('services.title')} current={space === 'services'} onClick={() => onSpace('services')} data-nav-space="services"><Server size={18} /></RailEntry>
+          <RailEntry label={t('resources.title')} detail={t('resources.rail.hint')} current={space === 'resources'} onClick={() => onSpace('resources')} data-nav-space="resources"><Gauge size={18} /></RailEntry>
           <RailEntry label={t('consumption.title')} detail={t('consumption.rail.hint')} current={space === 'consumption'} onClick={() => onSpace('consumption')} data-nav-space="consumption"><ChartColumn size={18} /></RailEntry>
           <RailEntry label={t('shell.settings.label')} detail={updateNotice} current={space === 'settings'} onClick={() => onSpace('settings')} data-nav-space="settings">
             <span className="relative"><Settings size={18} />{updateNotice ? <UpdateDot /> : null}</span>
