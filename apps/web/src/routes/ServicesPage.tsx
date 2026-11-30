@@ -1,15 +1,16 @@
 import { ProjectSelector } from '../components/ProjectSelector'
 import { conversationPath } from '@sillage/protocol'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpRight, Bot, MonitorPlay, Play, RefreshCw, RotateCw, Server, Square, SquareTerminal, Unplug, X } from 'lucide-react'
+import { ArrowUpRight, Bot, Play, RefreshCw, RotateCw, Server, Square, SquareTerminal, Unplug, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { ServiceAppAction, ServiceAppDto, ServiceDto, ServicesDto } from '@sillage/protocol'
 import { MobileNavigationButton } from '../components/MobileNavigation'
+import { PortBadge } from '../components/PortBadge'
 import { Badge, Banner, Button, EmptyState, IconButton, Tabs } from '../components/ui'
 import { BrowsersList } from '../components/browser/BrowsersList'
+import { ResourcesPanel } from '../components/resources/ResourcesPanel'
 import { useBrowsers } from '../lib/browsers'
-import { useOpenPreviewInTab, usePreviews } from '../lib/previews'
 import { api } from '../lib/api'
 import { useProjects } from '../lib/projects'
 import { formatBytes } from '../lib/attachments'
@@ -22,7 +23,7 @@ export function ServicesPage() {
   const client = useQueryClient()
   const { data: visibleProjects = [] } = useProjects()
   const [project, setProject] = useState('all')
-  const [view, setView] = useState<'processes' | 'browsers'>('processes')
+  const [view, setView] = useState<'processes' | 'browsers' | 'resources'>('processes')
   const { data: browsers = [] } = useBrowsers()
   const query = useQuery({
     queryKey: ['services'],
@@ -97,8 +98,9 @@ export function ServicesPage() {
           {control.error ? <Banner>{control.error.message}</Banner> : null}
           {control.isSuccess ? <Banner tone="info">{t('services.app.actionRequested')}</Banner> : null}
           <Tabs label={t('services.tabs')} value={view} onChange={setView} pinned={false}
-            tabs={[{ value: 'processes', label: t('services.tab.processes') }, { value: 'browsers', label: browsers.length ? `${t('services.tab.browsers')} · ${browsers.length}` : t('services.tab.browsers') }]}>
-            {view === 'browsers' ? <BrowsersList browsers={browsers.filter(inProject)} /> : <div className="flex flex-col gap-6">
+            tabs={[{ value: 'processes', label: t('services.tab.processes') }, { value: 'browsers', label: browsers.length ? `${t('services.tab.browsers')} · ${browsers.length}` : t('services.tab.browsers') }, { value: 'resources', label: t('services.tab.resources') }]}>
+            {view === 'resources' ? <ResourcesPanel projectFilter={(projectId) => inProject({ projectId })} />
+              : view === 'browsers' ? <BrowsersList browsers={browsers.filter(inProject)} /> : <div className="flex flex-col gap-6">
             {query.isPending ? <p role="status" className="text-sm text-ink-faint">{t('services.loading')}</p>
               : query.data && !query.data.supported ? <EmptyState icon={<Server size={22} />} title={t('services.unsupported')} />
                 : query.data && nothing ? <EmptyState icon={<Server size={22} />} title={t('services.empty')} description={t('services.emptyHint')} />
@@ -147,30 +149,6 @@ export function ServicesPage() {
         </div>
       </div>
     </div>
-  )
-}
-
-/**
- * A port, with a preview link when this account may preview it. The link signs in afresh at each
- * click, so it is opened from the click rather than written in an href.
- */
-function PortBadge({ port }: { port: number }) {
-  const t = useTranslate()
-  const { data } = usePreviews()
-  const open = useOpenPreviewInTab()
-  const previewable = data && data.mode !== 'unconfigured' && (data.mode === 'direct' || data.targets.some((target) => target.port === port))
-  if (!previewable) return <Badge tone="accent">:{port}</Badge>
-  return (
-    <button
-      type="button"
-      title={t('services.preview', { port })}
-      aria-label={t('services.preview', { port })}
-      disabled={open.pending}
-      onClick={() => open.open(port)}
-      className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent hover:bg-accent/25"
-    >
-      :{port}<MonitorPlay size={11} />
-    </button>
   )
 }
 

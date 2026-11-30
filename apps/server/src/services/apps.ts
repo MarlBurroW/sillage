@@ -33,6 +33,8 @@ export interface ServiceApp {
   cwd: string | null
   startedAt: number | null
   memoryBytes: number | null
+  /** cgroup path under /sys/fs/cgroup, for resource readings; empty when stopped. */
+  controlGroup: string
   /** Enabled at user-session startup, so it returns after stopping and restarting. */
   enabled: boolean
   transient: boolean
@@ -143,6 +145,7 @@ export async function scanServiceApps(origins: ProcessOrigins): Promise<ServiceA
       cwd: unit.WorkingDirectory?.replace(/^[!-]+/, '') || null,
       startedAt: running && monotonic ? Math.round(bootTime + monotonic / 1000) : null,
       memoryBytes: running ? counter(unit.MemoryCurrent) : null,
+      controlGroup: running ? unit.ControlGroup ?? '' : '',
       enabled: (unit.UnitFileState ?? '').startsWith('enabled'),
       transient: unit.Transient === 'yes',
       origin: token ? origins.byToken(token) : origins.resolve(environ),
