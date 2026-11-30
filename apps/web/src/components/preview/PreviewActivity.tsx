@@ -75,7 +75,7 @@ function RunningCard({ target, proxy }: { target: PreviewTargetDto; proxy: boole
         {proxy ? <IconButton label={t('preview.share')} size="sm" onClick={() => setSharing(true)}><Share2 size={14} /></IconButton> : null}
         <Button onClick={() => showPreview(target.port)}>{t('preview.activity.open')}</Button>
       </div>
-      {stopError ? <p role="alert" className="basis-full text-xs text-critical">{stopError}</p> : null}
+      {stopError ? <p role="alert" className="basis-full text-xs sg-notice sg-notice-critical sg-notice-message">{stopError}</p> : null}
       {sharing ? <PreviewShareDialog port={target.port} label={target.title ?? target.label} onClose={() => setSharing(false)} /> : null}
     </div>
   )

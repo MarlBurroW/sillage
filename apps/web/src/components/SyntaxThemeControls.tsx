@@ -79,7 +79,7 @@ export function SyntaxThemeControls() {
       </div>
 
       {applies ? null : (
-        <p className="text-xs text-caution">{t('theme.syntax.contrastNotice')}</p>
+        <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{t('theme.syntax.contrastNotice')}</p>
       )}
 
       <HighlightedCode

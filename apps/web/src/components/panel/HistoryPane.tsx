@@ -211,7 +211,7 @@ function EditDiff({
 
   if (error || !data) {
     return (
-      <p className="px-2.5 py-1.5 text-[0.6875rem] text-critical">
+      <p className="px-2.5 py-1.5 text-[0.6875rem] sg-notice sg-notice-critical sg-notice-message">
         {error instanceof Error ? error.message : t('changes.edit.error')}
       </p>
     )

@@ -82,7 +82,7 @@ export function SavePresetDialog({ open, onOpenChange, presets, defaultName, pro
             {checkScript !== null ? <Option label={t('benchmark.preset.save.check')} checked={includeCheck} onChange={setIncludeCheck} /> : null}
           </div>
         ) : null}
-        {existing ? <p className="text-xs text-caution">{t('benchmark.preset.save.exists')}</p> : null}
+        {existing ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{t('benchmark.preset.save.exists')}</p> : null}
         {reason ? <Banner tone="caution">{reason}</Banner> : null}
         {error ? <Banner>{error.message}</Banner> : null}
       </div>

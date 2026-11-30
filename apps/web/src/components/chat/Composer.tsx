@@ -836,7 +836,7 @@ export function Composer({
   }
 
   const configFeedback = configError ? (
-    <div role="alert" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-critical">
+    <div role="alert" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs sg-notice sg-notice-critical">
       <span>{t('composer.settings.saveError')} {configError}</span>
       <button type="button" onClick={onConfigRetry} className="min-h-11 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent">{t('composer.settings.retry')}</button>
     </div>
@@ -889,13 +889,13 @@ export function Composer({
         {...tourAnchor('composer')}
       >
         {error ? (
-          <p role="alert" className="mb-1.5 px-1 text-xs text-critical">
+          <p role="alert" className="mb-1.5 px-1 text-xs sg-notice sg-notice-critical sg-notice-message">
             {error}
           </p>
         ) : null}
 
         {catalogError ? (
-          <p className="mb-1.5 flex flex-wrap items-center gap-x-3 px-1 text-xs text-caution">
+          <p className="mb-1.5 flex flex-wrap items-center gap-x-3 px-1 text-xs sg-notice sg-notice-caution sg-notice-message">
             <span>{t('composer.catalog.unavailable')}</span>
             <button type="button" onClick={refreshCatalog} className="min-h-11 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent">{t('composer.settings.retry')}</button>
           </p>

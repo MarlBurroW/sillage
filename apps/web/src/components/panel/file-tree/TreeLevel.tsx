@@ -50,7 +50,7 @@ export const Level = memo(function Level({
 
   if (error) {
     return (
-      <p className="px-2 py-1 text-xs text-critical" style={{ paddingLeft: depth * INDENT_PX + 8 }}>
+      <p className="px-2 py-1 text-xs sg-notice sg-notice-critical sg-notice-message" style={{ paddingLeft: depth * INDENT_PX + 8 }}>
         {error instanceof Error ? error.message : t('filetree.error.unreadable')}
       </p>
     )

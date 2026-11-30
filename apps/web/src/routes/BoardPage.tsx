@@ -471,7 +471,7 @@ export function BoardPage() {
             <span className="hidden sm:inline">{t('board.select.toggle')}</span>
           </Button>
           <p className="hidden text-xs text-ink-faint lg:block">{t(search ? 'board.searchHint' : order === 'manual' ? 'board.hint' : 'board.hint.arrival')}</p>
-          {reorder.isError ? <p role="alert" className="text-sm text-critical">{t('board.moveError')}</p> : null}
+          {reorder.isError ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.moveError')}</p> : null}
         </div>
         {filtering && !(cards ?? []).some(matches) ? <p role="status" className="px-5 pt-4 text-sm text-ink-faint">{t('board.noResults')}</p> : null}
         {!wide ? (
@@ -714,7 +714,7 @@ function BoardColumn({
           </div>
         ) : null}
 
-        {createCard.isError ? <p role="alert" className="px-2 text-xs text-critical">{createCard.error.message}</p> : null}
+        {createCard.isError ? <p role="alert" className="px-2 text-xs sg-notice sg-notice-critical sg-notice-message">{createCard.error.message}</p> : null}
         <SortableContext
           items={cards.map((card) => card.id)}
           strategy={verticalListSortingStrategy}

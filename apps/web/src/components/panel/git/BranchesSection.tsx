@@ -430,7 +430,7 @@ function CreateBranchForm({
         />
         {t('git.branches.create.checkout')}
       </label>
-      {error ? <p className="text-xs text-critical">{error}</p> : null}
+      {error ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message">{error}</p> : null}
       <div className="flex justify-end gap-1">
         <Button type="button" size="sm" variant="ghost" onClick={onClose}>
           {t('dialog.cancel')}

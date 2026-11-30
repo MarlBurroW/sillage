@@ -45,7 +45,7 @@ export function UploadQueue({ scope }: { scope: string }) {
           </div>
 
           {upload.status === 'error' ? (
-            <p className="flex items-start gap-1 text-[0.6875rem] text-critical">
+            <p className="flex items-start gap-1 text-[0.6875rem] sg-notice sg-notice-critical sg-notice-message">
               <CircleAlert size={11} className="mt-0.5 shrink-0" />
               <span className="min-w-0">{upload.error}</span>
             </p>

@@ -243,7 +243,7 @@ export function DirectoryPicker({
                 </Badge>
               ) : null}
             </div>
-            {checkPath.error ? <p role="alert" className="text-xs text-critical">{checkPath.error.message}</p> : null}
+            {checkPath.error ? <p role="alert" className="text-xs sg-notice sg-notice-critical sg-notice-message">{checkPath.error.message}</p> : null}
             <Button disabled={!canChoose} onClick={choose}>
               {t('directoryPicker.confirm')}
             </Button>

@@ -70,9 +70,9 @@ export function CardAttachments({ cardId, projectId }: { cardId: string; project
           <Upload size={16} />{t(upload.isPending ? 'board.files.uploading' : 'board.files.drop')}
         </button>
       </div>
-      {files.isError ? <div role="alert" className="text-sm text-critical">{t('board.files.loadError')} <button onClick={() => void files.refetch()} className="underline">{t('agent.install.retry')}</button></div> : null}
-      {errors.map((error) => <p key={error} role="alert" className="text-sm text-critical">{error}</p>)}
-      {remove.isError ? <p role="alert" className="text-sm text-critical">{t('board.files.error')}</p> : null}
+      {files.isError ? <div role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.files.loadError')} <button onClick={() => void files.refetch()} className="underline">{t('agent.install.retry')}</button></div> : null}
+      {errors.map((error) => <p key={error} role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{error}</p>)}
+      {remove.isError ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.files.error')}</p> : null}
     </section>
   )
 }

@@ -1,0 +1,14 @@
+/* Shared by banners and compact strips so attention has one visual language. */
+.sg-notice {
+  border: 0;
+  border-left: 2px solid var(--sg-notice-tone);
+  border-radius: 0;
+  background: var(--sg-surface-high);
+  color: var(--sg-ink);
+  overflow-wrap: anywhere;
+}
+.sg-notice-caution { --sg-notice-tone: var(--sg-caution); }
+.sg-notice-critical { --sg-notice-tone: var(--sg-critical); }
+.sg-notice > svg, .sg-notice > .sg-notice-icon { color: var(--sg-notice-tone); }
+/* Standalone messages keep their local spacing while sharing a minimum inset. */
+.sg-notice-message { padding: 8px 12px; }

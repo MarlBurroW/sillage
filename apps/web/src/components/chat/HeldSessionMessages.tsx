@@ -116,7 +116,7 @@ export function HeldSessionMessages({
       })}
 
       {error ? (
-        <p role="alert" className="max-w-[85%] text-[0.6875rem] text-critical">
+        <p role="alert" className="max-w-[85%] text-[0.6875rem] sg-notice sg-notice-critical sg-notice-message">
           {error}
         </p>
       ) : null}

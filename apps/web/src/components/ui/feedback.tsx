@@ -6,11 +6,11 @@ type BannerTone = 'critical' | 'caution' | 'info' | 'positive'
 
 const TONES: Record<BannerTone, { className: string; icon: ReactNode }> = {
   critical: {
-    className: 'border-critical/35 bg-critical/10 text-critical',
+    className: 'sg-notice sg-notice-critical',
     icon: <CircleAlert size={16} />,
   },
   caution: {
-    className: 'border-caution/35 bg-caution/10 text-caution',
+    className: 'sg-notice sg-notice-caution',
     icon: <AlertTriangle size={16} />,
   },
   info: {
@@ -28,9 +28,9 @@ export function Banner({ tone = 'critical', children }: { tone?: BannerTone; chi
   return (
     <div
       role={tone === 'critical' ? 'alert' : 'status'}
-      className={cx('flex items-start gap-2 rounded-md border px-3 py-2 text-sm', className)}
+      className={cx('flex items-start gap-2 px-3 py-2 text-sm', (tone === 'info' || tone === 'positive') && 'rounded-md border', className)}
     >
-      <span className="mt-0.5 shrink-0">{icon}</span>
+      <span className="sg-notice-icon mt-0.5 shrink-0">{icon}</span>
       <span className="min-w-0">{children}</span>
     </div>
   )
