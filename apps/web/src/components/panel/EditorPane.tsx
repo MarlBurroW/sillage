@@ -371,7 +371,7 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
         <Button variant="ghost" size="sm" disabled={loading || saving} onClick={() => void (error.kind === 'read' ? load() : save())}>{t('editor.retry')}</Button>
       </div> : null}
       {file.lossy ? <div role="note" className="shrink-0 border-b border-line bg-sunken px-3 py-2 text-xs text-ink-soft">{t('editor.lossy')}</div> : null}
-      {conflict ? <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-caution/40 bg-caution/12 px-3 py-2 text-xs text-ink-soft">
+      {conflict ? <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 sg-notice sg-notice-caution px-3 py-2 text-xs text-ink-soft">
         <p className="w-full">{t('editor.conflict.message')}</p>
         {disk ? <Button variant="primary" size="sm" icon={<FileDiff size={13} />} disabled={loading || saving} onClick={() => {
           rebase()
@@ -415,7 +415,7 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
       )}
 
       {/* Only drafts at risk get a visible line; a draft kept on the device is the expected case. */}
-      {dirty && persisted !== 'device' ? <p role="note" className="shrink-0 border-t border-caution/40 bg-caution/12 px-2.5 py-1 text-xs text-ink-soft">
+      {dirty && persisted !== 'device' ? <p role="note" className="shrink-0 sg-notice sg-notice-caution px-2.5 py-1 text-xs text-ink-soft">
         {t(persisted === 'tab' ? 'editor.drafts.tab' : 'editor.drafts.memory')}
       </p> : null}
 

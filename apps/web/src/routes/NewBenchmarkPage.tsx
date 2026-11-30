@@ -521,13 +521,13 @@ export function NewBenchmarkPage() {
                   sessions: t(sessions === 1 ? 'benchmark.form.sessionsCount.one' : 'benchmark.form.sessionsCount', { count: sessions }),
                 })}
               </p>
-              {create.isError ? <p className="text-xs text-critical">{create.error.message}</p>
-                : blocking ? <p className="text-xs text-caution" data-benchmark-blocking>{blocking}</p>
+              {create.isError ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message">{create.error.message}</p>
+                : blocking ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message" data-benchmark-blocking>{blocking}</p>
                   : <p className="flex items-center gap-1 text-xs text-ink-faint">
                     <span className="truncate">{t('benchmark.form.isolationShort')}</span>
                     <InfoHint label={t('benchmark.form.isolationTitle')} size={13}>{t('benchmark.form.isolation')}</InfoHint>
                   </p>}
-              {updatePreset.isError ? <p className="text-xs text-critical" data-preset-update-error>{t('benchmark.preset.updateFailed', { message: updatePreset.error.message })}</p> : null}
+              {updatePreset.isError ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message" data-preset-update-error>{t('benchmark.preset.updateFailed', { message: updatePreset.error.message })}</p> : null}
             </div>
             <Button type="submit" disabled={!valid} busy={create.isPending} icon={<FlaskConical size={15} />} data-benchmark-launch>
               {t('benchmark.form.launch')}

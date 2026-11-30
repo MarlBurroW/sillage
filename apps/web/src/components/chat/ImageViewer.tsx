@@ -19,7 +19,7 @@ export function ImageGallery({ images, maxHeight = 320, className = 'max-h-80 ro
 function ImagePreview({ image, className, maxHeight }: { image: ViewerImage; className: string; maxHeight: number }) {
   const t = useTranslate()
   const [failed, setFailed] = useState(false)
-  if (failed) return <span role="alert" className="block p-3 text-xs text-critical">{t('image.loadError')}</span>
+  if (failed) return <span role="alert" className="block p-3 text-xs sg-notice sg-notice-critical">{t('image.loadError')}</span>
   return <img src={image.src} alt={image.alt} loading="lazy" width={image.width} height={image.height}
     style={image.width && image.height ? { width: Math.min(image.width, maxHeight * image.width / image.height), height: 'auto', aspectRatio: `${image.width} / ${image.height}` } : image.src.includes('/events/') ? { width: 224, height: 168 } : undefined}
     className={className} onError={() => setFailed(true)} />

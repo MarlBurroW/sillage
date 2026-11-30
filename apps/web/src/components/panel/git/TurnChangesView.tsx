@@ -168,7 +168,7 @@ function FileDiffBody({
         </p>
       ) : null}
       {error ? (
-        <p className="px-2.5 py-1.5 text-[0.6875rem] text-critical">
+        <p className="px-2.5 py-1.5 text-[0.6875rem] sg-notice sg-notice-critical sg-notice-message">
           {error instanceof Error ? error.message : t('changes.diff.error')}
         </p>
       ) : null}
@@ -179,7 +179,7 @@ function FileDiffBody({
       ) : null}
       {parsed && parsed.hunks.length > 0 ? <DiffHunks hunks={parsed.hunks} path={file.path} /> : null}
       {data?.truncated ? (
-        <p className="px-2.5 py-1.5 text-[0.6875rem] text-caution">{t('changes.diff.truncated')}</p>
+        <p className="px-2.5 py-1.5 text-[0.6875rem] sg-notice sg-notice-caution sg-notice-message">{t('changes.diff.truncated')}</p>
       ) : null}
     </div>
   )

@@ -97,7 +97,7 @@ export function PageCrash({ error, reset }: { error: Error; reset: () => void })
 export function ItemCrash({ error }: { error: Error }) {
   const t = useTranslate()
   return (
-    <div role="alert" className="my-1 border-l-2 border-critical/60 py-1 pl-3 text-[0.75rem] text-ink-faint">
+    <div role="alert" className="my-1 sg-notice sg-notice-critical px-3 py-2 text-[0.75rem]">
       <span className="font-medium text-ink-soft">{t('crash.item')}</span>
       <span className="ml-2 font-mono text-[0.6875rem]">{error.message}</span>
     </div>

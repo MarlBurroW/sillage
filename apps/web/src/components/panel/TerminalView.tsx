@@ -249,10 +249,10 @@ export function TerminalView({
       {message ? (
         <p
           className={cx(
-            'shrink-0 border-b px-2.5 py-1.5 text-[0.6875rem]',
+            'shrink-0 px-2.5 py-1.5 text-[0.6875rem]',
             status === 'error'
-              ? 'border-critical/40 bg-critical/12 text-critical'
-              : 'border-line bg-surface-high text-ink-faint',
+              ? 'sg-notice sg-notice-critical'
+              : 'border-b border-line bg-surface-high text-ink-faint',
           )}
         >
           {message}

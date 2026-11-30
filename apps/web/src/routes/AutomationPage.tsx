@@ -440,7 +440,7 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
 
       {dirty ? (
         <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-4 py-2.5 pb-safe md:px-6">
-          {saveError ? <span className="mr-auto text-sm text-critical">{saveError.message}</span> : <span className="mr-auto text-sm text-ink-faint">{t('automation.unsaved')}</span>}
+          {saveError ? <span className="mr-auto text-sm sg-notice sg-notice-critical sg-notice-message">{saveError.message}</span> : <span className="mr-auto text-sm text-ink-faint">{t('automation.unsaved')}</span>}
           <Button variant="ghost" size="sm" disabled={saving} onClick={() => { setSettings(baseline.settings); setSession(baseline.session) }}>
             {t('common.cancel')}
           </Button>

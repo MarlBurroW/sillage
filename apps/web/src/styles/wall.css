@@ -103,7 +103,7 @@
 .wall-tile-thread .sg-message-footer { display: none; }
 .wall-tile-thread .sg-user-bubble { box-shadow: none; }
 
-.wall-tile-decision { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 7px 10px; border-left: 2px solid var(--sg-caution); background: color-mix(in oklch, var(--sg-caution) 9%, var(--sg-surface)); font-size: 0.75rem; color: var(--sg-ink); text-align: left; }
+.wall-tile-decision { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 7px 10px; border-left: 2px solid var(--sg-caution); background: var(--sg-surface-high); font-size: 0.75rem; color: var(--sg-ink); text-align: left; }
 .wall-tile-decision > svg { flex-shrink: 0; color: var(--sg-caution); }
 .wall-tile-decision-cta { flex-shrink: 0; margin-left: auto; font-weight: 600; color: var(--sg-caution); }
 
@@ -114,7 +114,7 @@
 .wall-tile-composer input::placeholder { color: var(--sg-ink-faint); }
 .wall-tile-send { background: var(--sg-accent); color: var(--sg-accent-ink); }
 .wall-tile-send:disabled { opacity: 0.4; }
-.wall-tile-composer-error { position: absolute; bottom: 100%; left: 12px; right: 12px; margin: 0 0 4px; font-size: 0.6875rem; color: var(--sg-critical); }
+.wall-tile-composer-error { position: absolute; bottom: 100%; left: 12px; right: 12px; margin: 0 0 4px; padding: 6px 10px; border-left: 2px solid var(--sg-critical); background: var(--sg-surface-high); font-size: 0.6875rem; color: var(--sg-ink); }
 
 .wall-help { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
 .wall-help td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--sg-line); vertical-align: top; }

@@ -64,9 +64,9 @@ export function FolderSwitcher({ scope, projectId, selected, rootPath: fallbackP
           <FolderLabel name={folderName(folder.path)} path={folder.path} />
         </MenuItem>)}
       </Fragment>)}
-      {folders.error ? <p role="alert" className="px-2 text-xs text-critical">{folders.error.message}</p> : null}
+      {folders.error ? <p role="alert" className="px-2 text-xs sg-notice sg-notice-critical sg-notice-message">{folders.error.message}</p> : null}
     </Menu>
-    {openFolder.error ? <p role="alert" className="text-xs text-critical">{openFolder.error.message}</p> : null}
+    {openFolder.error ? <p role="alert" className="text-xs sg-notice sg-notice-critical sg-notice-message">{openFolder.error.message}</p> : null}
     {picking ? <DirectoryPicker open initialPath={currentPath} onOpenChange={setPicking} onConfirm={path => {
       const linked = attached.find(folder => folder.path === path)
       if (path === rootPath) showFolder(null)

@@ -149,7 +149,7 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
       }}>
         <div ref={body} className="wall-tile-thread-body">
           {stream.loading && rows.length === 0 ? <p className="wall-tile-note">{t('wall.tile.loading')}</p> : null}
-          {stream.error ? <p className="wall-tile-note text-critical">{stream.error}</p> : null}
+          {stream.error ? <p className="wall-tile-note sg-notice sg-notice-critical sg-notice-message">{stream.error}</p> : null}
           <ChatThread rows={rows} conversationId={conversation.id} canDecide={conversation.isOwner} mayCollapseTools />
         </div>
       </div>

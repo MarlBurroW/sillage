@@ -632,7 +632,7 @@ function CreateTokenCard({
             {projectMode === 'selected' ? <>
             <ProjectSelector multiple label={t('apiTokens.projects.label')} value={projectIds} onChange={setProjectIds}
               options={(projects ?? []).map(project => ({ value: project.id, label: project.name, project }))} />
-            {projectIds.length === 0 ? <p role="alert" className="text-xs text-critical">{t('apiTokens.projects.required')}</p> : null}
+            {projectIds.length === 0 ? <p role="alert" className="text-xs sg-notice sg-notice-critical sg-notice-message">{t('apiTokens.projects.required')}</p> : null}
             </> : null}
           </fieldset>
 
