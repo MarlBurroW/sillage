@@ -21,7 +21,6 @@ import { ConcentrationButton } from '../components/chat/ConcentrationButton'
 import { Composer } from '../components/chat/Composer'
 import { AccountChoice } from '../components/chat/AccountChoice'
 import { MobileNavigationButton } from '../components/MobileNavigation'
-import { UsageBar, readAge } from '../components/chat/UsageBar'
 import { Banner, Button, IconButton, cx } from '../components/ui'
 import { WorktreeSelect } from '../components/WorktreeSelect'
 import { useCards } from '../lib/cards'
@@ -43,7 +42,6 @@ import { useProjects } from '../lib/projects'
 import { useRememberProjectView } from '../lib/project-view'
 import { locale, useTranslate } from '../lib/i18n'
 import { usePanelPresence } from '../lib/panel'
-import { useAgentUsage, usageAccountOf } from '../lib/usage'
 import { useUserSettings } from '../lib/user-settings'
 import { uuidv4 } from '../lib/uuid'
 import { ActionsLauncher } from '../components/actions/ActionsLauncher'
@@ -65,54 +63,6 @@ function formatDay(ts: number): string {
     hour: '2-digit',
     minute: '2-digit',
   })
-}
-
-/**
- * Selected CLI usage before writing anything.
- *
- * The choice is still open here: seeing a window at 95% avoids discovering it mid-turn. Uses
- * the detailed panel's query; the five-minute server cache prevents every draft opening from
- * starting a CLI.
- *
- * Display nothing until there is something to show: no skeleton or empty frame. Cold probes
- * take several seconds, and the draft primarily exists for typing, not watching gauges appear.
- */
-function DraftUsage({
-  agent,
-  account,
-  enabled,
-}: {
-  agent: AgentKind
-  account: string | null
-  enabled: boolean
-}) {
-  const t = useTranslate()
-  const { data: usage, error } = useAgentUsage(agent, enabled, account)
-
-  // Usage is secondary here: one line suffices when probing fails, whereas an error
-  // banner would overshadow the form.
-  if (error) return <p className="text-xs text-ink-faint">{t('draft.usage.unavailable')}</p>
-  // Additional account without a gauge: the user just chose based on usage, so silent
-  // absence would look broken. Explain the reason below its option.
-  if (!usage || !usage.limitsAvailable || usage.windows.length === 0) return null
-
-  return (
-    <section className="flex flex-col gap-2.5 rounded-lg border border-line px-3 py-3 text-xs text-ink-soft">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="font-medium">
-          {usage.plan
-            ? t('draft.usage.titleWithPlan', { plan: usage.plan })
-            : t('draft.usage.title')}
-        </span>
-        <span className="text-[0.6875rem] text-ink-faint">
-          {t('usage.readAt', { age: readAge(usage.fetchedAt) })}
-        </span>
-      </div>
-      {usage.windows.map((window) => (
-        <UsageBar key={window.id} window={window} />
-      ))}
-    </section>
-  )
 }
 
 /**
@@ -501,8 +451,6 @@ export function DraftConversationPage() {
               worktreeId={effectiveWorktreeId}
             />
           )}
-
-          <DraftUsage agent={agent} account={usageAccountOf(effective)} enabled={usable} />
 
           {/*
            * CLI-started sessions in this directory can be adopted instead of creating a
