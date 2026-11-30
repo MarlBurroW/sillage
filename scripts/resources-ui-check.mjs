@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// The Resources tab of Services on a disposable demo instance, read from the real machine. The
+// The Resources space on a disposable demo instance, read from the real machine. The
 // server's HOME is a small folder of the run, so measuring the disk walks it and not the account.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
@@ -81,7 +81,17 @@ try {
     const page = await context.newPage()
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto(`${base}/services`)
-    await page.getByRole('tab', { name: 'Ressources' }).click()
+    // A rail space of its own, opened full width: no column names another space beside it.
+    // On a phone the rail sits in the drawer.
+    if (viewport.width < 640) await page.locator('[data-navigation-trigger]').first().click()
+    await page.locator('[data-nav-space="resources"]').click()
+    await page.waitForURL(/\/resources$/)
+    await page.getByRole('heading', { level: 1, name: 'Ressources' }).waitFor()
+    // Beside the page the rail marks it; a phone drawer keeps the last space that has a list.
+    if (viewport.width >= 640) {
+      assert.equal(await page.locator('[data-nav-space="resources"]').getAttribute('aria-current'), 'page')
+      assert.equal(await page.locator('[data-nav-column]').count(), 0)
+    }
     await page.getByRole('heading', { name: 'Qui consomme quoi' }).waitFor()
     return { context, page }
   }
@@ -130,7 +140,6 @@ try {
 
   // Phone: tiles stack, the list keeps its two figure columns, nothing overflows the width.
   const phone = await open('alex', { width: 390, height: 844 })
-  assert.equal(await phone.page.getByRole('tab', { name: 'Ressources' }).getAttribute('aria-selected'), 'true')
   const overflow = await phone.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   assert.ok(overflow <= 0, `page wider than the phone by ${overflow}px`)
   await phone.page.getByRole('region', { name: 'Qui consomme quoi' }).getByRole('button', { name: 'CPU' }).waitFor()
