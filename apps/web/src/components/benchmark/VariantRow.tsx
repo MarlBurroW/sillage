@@ -1,15 +1,14 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, ChevronDown, Copy, CopyPlus, Equal, GripVertical, Hourglass, Info, OctagonAlert, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, ChevronDown, Copy, CopyPlus, Equal, GripVertical, Hourglass, OctagonAlert, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { AgentConfig, AgentKind, BenchmarkRunDto, ModelListPrice } from '@sillage/protocol'
 import { type LineupFacts, formatListPrice } from '../../lib/benchmark-lineup'
 import { RUN_STATUS_LABELS, RUN_TONES } from '../../lib/benchmarks'
 import { locale, useTranslate } from '../../lib/i18n'
-import { useMediaQuery } from '../../lib/viewport'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'
-import { Button, Field, IconButton, Popover, cx } from '../ui'
+import { Button, Field, IconButton, cx, useFinePointer } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
 import { VariantFields } from './VariantEditor'
 
@@ -99,9 +98,6 @@ function Marker({ tone, label, children }: { tone: 'critical' | 'caution'; label
 }
 
 /** Pointers that hover get tooltips; touch screens never show them, so they get the same text another way. */
-function useFinePointer(): boolean {
-  return useMediaQuery('(hover: hover) and (pointer: fine)')
-}
 
 /**
  * The reason a control is disabled, for a mouse: a disabled button takes no pointer events, so its
@@ -113,26 +109,6 @@ export function Reason({ reason, children }: { reason: string | null; children: 
     <Tooltip label={reason ?? ''} disabled={!reason}>
       <span className="inline-flex">{children}</span>
     </Tooltip>
-  )
-}
-
-/**
- * An explanation behind an info icon: a tooltip where pointers hover, a panel opened by a tap on
- * touch screens, where tooltips never show.
- */
-export function InfoHint({ label, children, size = 14 }: { label: string; children: ReactNode; size?: number }) {
-  const fine = useFinePointer()
-  const [open, setOpen] = useState(false)
-  const trigger = (
-    <button type="button" aria-label={label} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-ink-faint hover:text-ink focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-9">
-      <Info size={size} />
-    </button>
-  )
-  if (fine) return <Tooltip label={children}>{trigger}</Tooltip>
-  return (
-    <Popover open={open} onOpenChange={setOpen} label={label} trigger={trigger} side="bottom">
-      <div className="max-w-[min(22rem,calc(100vw-2rem))] px-3 py-2 text-xs leading-relaxed text-ink">{children}</div>
-    </Popover>
   )
 }
 
