@@ -11,11 +11,19 @@ import { cx } from '../ui'
 const CAUTION_AT = 0.75
 const CRITICAL_AT = 0.9
 
-function toneFor(utilization: number | null): string {
+export function toneFor(utilization: number | null): string {
   if (utilization === null) return 'bg-line-strong'
   if (utilization >= CRITICAL_AT) return 'bg-critical'
   if (utilization >= CAUTION_AT) return 'bg-caution'
   return 'bg-accent'
+}
+
+/** Text colour for the same thresholds: `calm` below caution (the accent for a ring, nothing for prose). */
+export function toneText(utilization: number | null, calm = 'text-accent'): string {
+  if (utilization === null) return 'text-line-strong'
+  if (utilization >= CRITICAL_AT) return 'text-critical'
+  if (utilization >= CAUTION_AT) return 'text-caution'
+  return calm
 }
 
 /** Readable remaining duration in days, hours, then minutes. */

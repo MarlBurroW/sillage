@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// New-session account choice, with usage below each account name. Real components/API,
+// New-session account choice, with usage gauges on each account row. Real components/API,
 // temporary database; real CLIs are probed for usage.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
@@ -97,7 +97,7 @@ try {
   await page.getByRole('radio', { name: /Boulot/ }).getByText(/pas pu être lu/).waitFor({ timeout: 60000 })
   assert.equal(await page.getByRole('radio', { name: /Connexion du CLI/ }).getAttribute('aria-checked'), 'true')
   // Usage for the CLI's sign-in appears below its option, read from the real CLI.
-  await page.getByRole('radio', { name: /Connexion du CLI/ }).getByText(/%|Pas de limite|pas pu être lu/).waitFor({ timeout: 40000 })
+  await page.getByRole('radio', { name: /Connexion du CLI/ }).getByText(/%|Pas de limite|pas pu être lu/).first().waitFor({ timeout: 40000 })
   console.log('claude CLI hint:', await page.getByRole('radio', { name: /Connexion du CLI/ }).textContent())
   await page.getByRole('radio', { name: /Boulot/ }).click()
   assert.equal(await page.getByRole('radio', { name: /Boulot/ }).getAttribute('aria-checked'), 'true')
@@ -110,7 +110,7 @@ try {
   await page.locator('input[name="draft-agent"][value="codex"]').check()
   await page.getByRole('radio', { name: /Codex Boîte/ }).waitFor()
   await page.getByRole('radio', { name: /Codex Boîte/ }).getByText(/Clé API · facturée/).waitFor()
-  await page.getByRole('radio', { name: /Connexion du CLI/ }).getByText(/%|Pas de limite|pas pu être lu/).waitFor({ timeout: 40000 })
+  await page.getByRole('radio', { name: /Connexion du CLI/ }).getByText(/%|Pas de limite|pas pu être lu/).first().waitFor({ timeout: 40000 })
   console.log('codex account hint:', await page.getByRole('radio', { name: /Codex Boîte/ }).textContent())
   console.log('codex CLI hint:', await page.getByRole('radio', { name: /Connexion du CLI/ }).textContent())
   await page.getByRole('radio', { name: /Codex Boîte/ }).click()

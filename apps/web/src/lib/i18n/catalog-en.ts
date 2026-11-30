@@ -757,9 +757,6 @@ export const en = {
   'draft.agent.version': 'Version {version}',
   'draft.agent.lastUsed': 'Last used here {age}',
   'draft.agent.neverUsed': 'Not used here yet',
-  'draft.usage.title': 'Account usage',
-  'draft.usage.titleWithPlan': 'Account usage · {plan}',
-  'draft.usage.unavailable': 'Usage could not be read for this CLI.',
   'draft.account.legend': 'Account',
   'draft.account.reading': 'Reading usage...',
   'draft.account.unreadable': 'Usage could not be read',
@@ -767,6 +764,8 @@ export const en = {
   'draft.account.copilotUnread': 'Budget shown after its first turn',
   'draft.account.apiKey': 'API key · billed per use',
   'draft.account.missing': 'Deleted since: the session would start on the CLI sign-in',
+  'draft.account.moreRoom': 'More room',
+  'draft.account.moreRoomHint': 'Clearly less used than the selected account.',
   'draft.commands.unavailable': 'Slash commands could not be read for this CLI.',
 
   // Agent CLI availability

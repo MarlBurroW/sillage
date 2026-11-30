@@ -749,9 +749,6 @@ export const fr: Catalog = {
   'draft.agent.version': 'Version {version}',
   'draft.agent.lastUsed': 'Utilisé ici {age}',
   'draft.agent.neverUsed': 'Jamais utilisé ici',
-  'draft.usage.title': 'Consommation du compte',
-  'draft.usage.titleWithPlan': 'Consommation du compte · {plan}',
-  'draft.usage.unavailable': "La consommation de ce CLI n'a pas pu être lue.",
   'draft.account.legend': 'Compte',
   'draft.account.reading': "Lecture de l'usage…",
   'draft.account.unreadable': "L'usage n'a pas pu être lu",
@@ -759,6 +756,8 @@ export const fr: Catalog = {
   'draft.account.copilotUnread': 'Budget affiché après son premier tour',
   'draft.account.apiKey': "Clé API · facturée à l'usage",
   'draft.account.missing': 'Supprimé depuis : la session partirait sur la connexion du CLI',
+  'draft.account.moreRoom': 'Plus de marge',
+  'draft.account.moreRoomHint': 'Nettement moins utilisé que le compte choisi.',
   'draft.commands.unavailable': "Les commandes en / de ce CLI n'ont pas pu être lues.",
 
   'agent.unavailable.disabled': 'Désactivé dans la configuration du serveur.',
