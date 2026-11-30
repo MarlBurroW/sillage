@@ -13,7 +13,8 @@ import {
   type AgentAvailabilityDto,
 } from '@sillage/protocol'
 import type { AgentSkillDto, McpServerStatus, SlashCommandDto } from '@sillage/protocol'
-import { AGENT_LABELS, AGENT_META, AgentIcon } from '../components/AgentIcon'
+import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentTiles } from '../components/AgentTiles'
 import { AgentInstallProgress } from '../components/AgentInstallProgress'
 import { useConcentration } from '../lib/concentration'
 import { ConcentrationButton } from '../components/chat/ConcentrationButton'
@@ -53,8 +54,8 @@ const SidePanel = lazyWithReload(() =>
   import('../components/panel/SidePanel').then((m) => ({ default: m.SidePanel })),
 )
 
-/** Choice cards follow the protocol enum: newly added CLIs appear automatically. */
-const AGENTS = agentKindSchema.options.map((value) => ({ value, ...AGENT_META[value] }))
+/** Choice tiles follow the protocol enum: newly added CLIs appear automatically. */
+const AGENTS = agentKindSchema.options
 
 /** Short date and time: enough to locate a session without consuming the row. */
 function formatDay(ts: number): string {
@@ -195,6 +196,17 @@ export function DraftConversationPage() {
   const fallback = availability?.agents.find((a) => a.installed)?.agent
   const agent =
     chosenAgent ?? (requested.success || installed(suggested) ? suggested : (fallback ?? suggested))
+
+  // Last activity per CLI where this draft starts (the project, or project-less discussions):
+  // tells which agent this work usually goes to, from the list already loaded.
+  const lastUsed = useMemo(() => {
+    const result: Partial<Record<AgentKind, number>> = {}
+    for (const c of conversations ?? []) {
+      if (c.projectId !== (projectId ?? null)) continue
+      if ((result[c.agent] ?? 0) < c.updatedAt) result[c.agent] = c.updatedAt
+    }
+    return result
+  }, [conversations, projectId])
 
   const selectedAvailability = availability?.agents.find((a) => a.agent === agent)
   const blocked = unavailableReason(selectedAvailability)
@@ -380,45 +392,17 @@ export function DraftConversationPage() {
             <p className="text-sm text-ink-faint">{t(projectId ? 'draft.subtitle' : 'discussions.description')}</p>
           </div>
 
-          {/* Native radio buttons: compact selection with arrow-key navigation. */}
+          {/* Native radio buttons inside the tiles: arrow keys move between agents. */}
           <fieldset className="flex flex-col gap-1.5" {...tourAnchor('agent')}>
             <legend className="mb-1.5 text-xs font-medium text-ink-soft">{t('draft.cli.legend')}</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {AGENTS.filter((option) => !hiddenRows.some((entry) => entry.agent === option.value)).map((option) => {
-                const selected = option.value === agent
-                const entry = availability?.agents.find((a) => a.agent === option.value)
-                // Unavailable only after server confirmation. While probing, the card remains
-                // active: disabling by default would flash on every opening and block valid
-                // choices if the route
-                // failed.
-                const unavailable = unavailableReason(entry)
-                return (
-                  <label
-                    key={option.value}
-                    title={unavailable ?? option.blurb}
-                    className={cx(
-                      'flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors has-focus-visible:ring-2 has-focus-visible:ring-accent',
-                      unavailable
-                        ? 'cursor-not-allowed border-line bg-surface-high opacity-60'
-                        : selected
-                          ? 'border-accent bg-accent-wash'
-                          : 'border-line hover:border-line-strong hover:bg-surface-high',
-                    )}
-                  >
-                    <input type="radio" name="draft-agent" value={option.value}
-                      aria-label={AGENT_LABELS[option.value]}
-                      checked={selected} disabled={unavailable !== null}
-                      onChange={() => setChosenAgent(option.value)}
-                      className="size-3.5 shrink-0 accent-[var(--sg-accent)]" />
-                    <AgentIcon agent={option.value} size={16} />
-                    <span className="min-w-0 text-sm font-medium text-ink">
-                      {AGENT_LABELS[option.value]}
-                      {unavailable ? <span className="mt-0.5 block text-xs font-normal text-ink-faint">{unavailable}</span> : null}
-                    </span>
-                  </label>
-                )
-              })}
-            </div>
+            <AgentTiles
+              name="draft-agent"
+              agents={AGENTS.filter((option) => !hiddenRows.some((entry) => entry.agent === option))}
+              value={agent}
+              onChange={setChosenAgent}
+              availability={availability?.agents}
+              lastUsed={lastUsed}
+            />
             {selectedVersionNotice ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{selectedVersionNotice}{' '}
               <Link className="underline hover:text-ink" to="/settings/cli-versions">{t('cliUpdates.manage')}</Link>
             </p> : null}

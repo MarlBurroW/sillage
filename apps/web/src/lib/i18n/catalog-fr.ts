@@ -746,6 +746,9 @@ export const fr: Catalog = {
   'draft.subtitle':
     "Décris ce que tu veux faire. Ton agent travaillera dans le répertoire choisi.",
   'draft.cli.legend': 'Agent',
+  'draft.agent.version': 'Version {version}',
+  'draft.agent.lastUsed': 'Utilisé ici {age}',
+  'draft.agent.neverUsed': 'Jamais utilisé ici',
   'draft.usage.title': 'Consommation du compte',
   'draft.usage.titleWithPlan': 'Consommation du compte · {plan}',
   'draft.usage.unavailable': "La consommation de ce CLI n'a pas pu être lue.",

@@ -754,6 +754,9 @@ export const en = {
   'draft.subtitle':
     'Describe what you want to do. Your agent will work in the selected directory.',
   'draft.cli.legend': 'Agent',
+  'draft.agent.version': 'Version {version}',
+  'draft.agent.lastUsed': 'Last used here {age}',
+  'draft.agent.neverUsed': 'Not used here yet',
   'draft.usage.title': 'Account usage',
   'draft.usage.titleWithPlan': 'Account usage · {plan}',
   'draft.usage.unavailable': 'Usage could not be read for this CLI.',
