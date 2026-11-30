@@ -60,6 +60,8 @@ export interface ToolItem {
    * outputs; the card requests the full body when opened.
    */
   outputBytes: number | null
+  /** Original size when storage retention kept only the output's beginning; absent otherwise. */
+  outputLightened?: number
   status: 'running' | 'done' | 'failed' | 'interrupted'
   durationMs: number | null
   parentToolCallId: string | null
@@ -988,6 +990,7 @@ export function applyEvent(
           output: event.output,
           outputBytes: event.outputBytes ?? null,
           outputRef: event.outputRef,
+          outputLightened: event.outputLightened,
           status: event.isError ? 'failed' : 'done',
           durationMs: event.durationMs,
         })

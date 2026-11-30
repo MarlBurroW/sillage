@@ -458,6 +458,7 @@ function DiskDialog({ open, onOpenChange, mount }: { open: boolean; onOpenChange
             {measuring && !data?.home.length ? <p role="status" className="py-6 text-center text-sm text-ink-faint">{t('resources.diskDialog.measuring')}</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
+            <Link to="/settings/stockage" onClick={() => onOpenChange(false)} className="text-xs text-accent hover:underline">{t('resources.diskDialog.storage')}</Link>
             <span className="text-xs text-ink-faint">
               {measuring ? t('resources.diskDialog.measuringShort')
                 : data?.measuredAt ? t('resources.diskDialog.measuredAt', { time: new Date(data.measuredAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }) : null}

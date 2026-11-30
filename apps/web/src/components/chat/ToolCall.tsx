@@ -1,3 +1,4 @@
+import { formatBytes } from '../../lib/attachments'
 import { Logo } from '../Logo'
 import { toolEdits } from '../../lib/tool-edits'
 import { toolWebInput } from '../../lib/tool-web-input'
@@ -294,6 +295,8 @@ function ToolDetail({ tool, conversationId, raw, setRaw }: {
       {inputReady ? <Payload label={t('toolcall.payload.input')} {...asPayload(input)} /> : null}
       {tool.status !== 'running' ? <OutputSlot ready={outputReady} error={outputBody.error ?? legacy.error} output={output} language={languageOfInput(input)} /> : null}
     </>}
+    {/* Storage retention kept only the beginning: say so, or the cut reads as the tool's own output. */}
+    {tool.outputLightened ? <p className="text-xs text-ink-faint">{t('toolcall.lightened', { size: formatBytes(tool.outputLightened) })}</p> : null}
   </div>
 }
 

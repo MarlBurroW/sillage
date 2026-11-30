@@ -1,7 +1,7 @@
 import { ThreadProjection } from './thread-projection.js'
 import { EventEmitter } from 'node:events'
 import { and, asc, desc, eq, gt, inArray, lte, notInArray, sql } from 'drizzle-orm'
-import { LIFECYCLE_EVENT_TYPES, conversationPaths, conversations, events, lifecycleEvents, writeTransaction, type Db, type Tx } from '@sillage/db'
+import { LIFECYCLE_EVENT_TYPES, conversationPaths, conversations, events, journalMedia, lifecycleEvents, writeTransaction, type Db, type Tx } from '@sillage/db'
 import {
   sillageEventSchema,
   type BackgroundTask,
@@ -19,6 +19,7 @@ import {
 import { bodyPayload, bodyWeight, prepareBodyPayload } from './event-bodies.js'
 import { replayPayload, replayWeight } from './tool-output.js'
 import { touchedPaths } from './touched-paths.js'
+import { restoreMedia, type JournalMedia } from './journal-media.js'
 
 /** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. `seq` strictly increases per conversation but may have gaps after delta compaction: always read `seq > cursor`, never assume increments. */
 function isLifecycle(type: string): boolean {
@@ -93,11 +94,25 @@ export class EventLog {
   private readonly indexWeights = new WeakMap<SupersessionIndex, { seq: number; bytes: number }>()
   private readonly supersession = new Map<string, SupersessionIndex>()
 
-  constructor(private readonly db: Db) {
+  /** Without `media`, images stay inline: tests and one-off tools read and write journals as stored. */
+  constructor(private readonly db: Db, readonly media?: JournalMedia) {
     // Popular conversations with several mobile/desktop tabs quickly exceed
     // the default ten-listener limit.
     this.bus.setMaxListeners(200)
     this.thread = new ThreadProjection(db, this)
+  }
+
+  /** Stored forms of an event and its native line, images moved to the media store and referenced for this conversation. */
+  private serialize(tx: Tx, conversationId: string, event: SillageEvent, raw: unknown): { payload: string; storedRaw: string | null } {
+    if (!this.media) return { payload: JSON.stringify(event), storedRaw: raw === undefined ? null : JSON.stringify(raw) }
+    const stored = this.media.externalize({ event, raw })
+    for (const hash of stored.hashes) tx.insert(journalMedia).values({ conversationId, hash }).onConflictDoNothing().run()
+    return { payload: JSON.stringify(stored.value.event), storedRaw: raw === undefined ? null : JSON.stringify(stored.value.raw) }
+  }
+
+  /** Stored JSON as written by the CLI, base64 images back in place. */
+  private restore(json: string): string {
+    return restoreMedia(this.media, json)
   }
 
   /** Increment `seq` and insert events in one transaction so concurrent writes cannot receive identical numbers. */
@@ -119,8 +134,7 @@ export class EventLog {
       if (!row) throw new Error(`Conversation inconnue : ${conversationId}`)
       const seq = row.lastSeq + 1
 
-      const payload = JSON.stringify(event)
-      const storedRaw = raw === undefined ? null : JSON.stringify(raw)
+      const { payload, storedRaw } = this.serialize(tx, conversationId, event, raw)
 
       tx.insert(events)
         .values({
@@ -184,8 +198,7 @@ export class EventLog {
       const appended = batch.map((item, index): JournalEntry => {
         const seq = row.lastSeq + index + 1
         if (NOTABLE.has(item.event.type)) notableSeq = seq
-        const payload = JSON.stringify(item.event)
-        const storedRaw = item.raw === undefined ? null : JSON.stringify(item.raw)
+        const { payload, storedRaw } = this.serialize(tx, conversationId, item.event, item.raw)
         bytes += byteSize(payload, storedRaw)
 
         tx.insert(events)
@@ -386,14 +399,14 @@ export class EventLog {
     const allowed = block === undefined
       ? (field === 'input' && ['tool.started', 'tool.input_updated'].includes(row.type)) || (field === 'output' && row.type === 'tool.completed') || (field === 'patch' && row.type === 'diff.updated')
       : row.type === 'message.completed' && ((field === 'input' && row.blockType === 'tool_use') || (field === 'output' && row.blockType === 'tool_result'))
-    return allowed ? { value: JSON.parse(row.value) } : null
+    return allowed ? { value: JSON.parse(this.restore(row.value)) } : null
   }
 
   eventImage(conversationId: string, seq: number, block: number): string | null {
     const row = this.db.select({ url: sql<string | null>`${events.payload} ->> ${`$.blocks[${block}].url`}` })
       .from(events).where(and(eq(events.conversationId, conversationId), eq(events.seq, seq),
         eq(events.type, 'message.completed'), sql`${events.payload} ->> ${`$.blocks[${block}].type`} = 'image'`)).get()
-    return row?.url ?? null
+    return row?.url ? this.restore(row.url) : null
   }
 
   /** Conversation supersession index current through its latest `seq`. Build once (44 ms on the largest conversation), then advance each page using only new events; rescanning later history per page would erase savings. */
@@ -587,8 +600,15 @@ export class EventLog {
         FROM ${events} WHERE conversation_id = ${toConversationId}`)
       const count = copied?.count ?? 0
 
+      // The copy shares the source's image files: it references them too, so deleting the source
+      // keeps them, and it inherits whether inline images remain for the background migration.
+      run.run(sql`INSERT OR IGNORE INTO ${journalMedia} (conversation_id, hash)
+        SELECT ${toConversationId}, hash FROM ${journalMedia} WHERE conversation_id = ${fromConversationId}`)
+      const moved = run.select({ moved: conversations.journalMediaMoved }).from(conversations)
+        .where(eq(conversations.id, fromConversationId)).get()?.moved ?? true
+
       run.update(conversations)
-        .set({ lastSeq: count, journalBytes: copied?.bytes ?? 0, turnCount: TURN_COUNT })
+        .set({ lastSeq: count, journalBytes: copied?.bytes ?? 0, turnCount: TURN_COUNT, journalMediaMoved: moved })
         .where(eq(conversations.id, toConversationId))
         .run()
 
@@ -624,7 +644,7 @@ export class EventLog {
       .limit(1)
       .get()
 
-    return row?.raw ? JSON.parse(row.raw) : null
+    return row?.raw ? JSON.parse(this.restore(row.raw)) : null
   }
 
   /** Full tool output, reduced to previews beyond replay size thresholds. Filter `toolCallId` in SQLite: `rawOfTool` below loads and parses every conversation call to select one, costly for thousands of calls. */
@@ -644,7 +664,7 @@ export class EventLog {
       .get()
 
     if (!row) return null
-    return { output: (JSON.parse(row.payload) as { output?: unknown }).output ?? null }
+    return { output: (JSON.parse(this.restore(row.payload)) as { output?: unknown }).output ?? null }
   }
 
   /** Native payloads from tool start and completion. Hold file-edit details absent from normalized schemas: written/replaced content for Claude and unified patches for Codex. Still respects invariant I3: relevant CLI adapters interpret these, never frontends. */
@@ -665,7 +685,7 @@ export class EventLog {
         .limit(1)
         .get()
 
-      return row?.raw ? JSON.parse(row.raw) : null
+      return row?.raw ? JSON.parse(this.restore(row.raw)) : null
     }
     return { started: latest('tool.started'), completed: latest('tool.completed') }
   }
@@ -722,7 +742,7 @@ export class EventLog {
 
   /** Validate events during replay rather than merely cast them. Applies schema defaults to entries predating fields: indefinitely replayable journals (invariant I2) must render old forms correctly instead of producing `NaN`. */
   private parseStored(seq: number, payload: string, bodies = false): SillageEvent {
-    const raw: unknown = bodies ? prepareBodyPayload(payload) : JSON.parse(payload)
+    const raw: unknown = bodies ? prepareBodyPayload(this.restore(payload)) : JSON.parse(this.restore(payload))
     const parsed = sillageEventSchema.safeParse(raw)
     if (parsed.success) return parsed.data
 
