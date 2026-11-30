@@ -23,6 +23,8 @@ export interface ServiceProcess {
   ports: number[]
   startedAt: number
   memoryBytes: number
+  /** Processor time used by the tree since each process started, in seconds; rates come from two scans. */
+  cpuSeconds: number
   /** Entry and all its descendants. */
   processCount: number
   /** Descendant names ordered by descending frequency. */
@@ -41,6 +43,7 @@ export interface FoldableProcess extends ProcessNode {
 
 interface ObservedProcess extends FoldableProcess {
   status: string
+  cpuTicks: number
 }
 
 /** Names may contain spaces and parentheses. */
@@ -57,6 +60,12 @@ export function processIdentity(line: string): { parent: number; start: string }
  */
 export function claudeTaskId(stdoutTarget: string): string | null {
   return /\/claude-[^/]+\/(?:[^/]+\/)+tasks\/([A-Za-z0-9_-]+)\.output$/.exec(stdoutTarget)?.[1] ?? null
+}
+
+/** User plus system time of a process from its `stat` line, in clock ticks. */
+export function processCpuTicks(line: string): number {
+  const fields = line.slice(line.lastIndexOf(')') + 2).trim().split(/\s+/)
+  return (Number(fields[11]) || 0) + (Number(fields[12]) || 0)
 }
 
 /** Whether any of these processes still runs: a reused PID with another start time does not count. */
@@ -165,7 +174,7 @@ export async function scanServiceProcesses(origins: ProcessOrigins): Promise<Ser
           readFile(`${root}/cmdline`, 'utf8').catch(() => ''),
         ])
         if (/^State:\s+Z/m.test(status)) continue
-        nodes.set(pid, { pid, ...processIdentity(identity),
+        nodes.set(pid, { pid, ...processIdentity(identity), cpuTicks: processCpuTicks(identity),
           name: basename(exe) || /^Name:\s+(.+)$/m.exec(status)?.[1] || String(pid),
           status, environment, argv: cmdline.split('\0').filter(Boolean), cgroup: unifiedCgroup(cgroup) })
       } catch { /* The process may disappear during scanning. */ }
@@ -186,10 +195,12 @@ export async function scanServiceProcesses(origins: ProcessOrigins): Promise<Ser
         const ports = new Set<number>()
         const members: ServiceProcess['members'] = []
         let memoryBytes = 0
+        let cpuTicks = 0
         for (const member of entry.members) {
           const current = nodes.get(member)!
           members.push({ pid: member, start: current.start })
           memoryBytes += Number(/^VmRSS:\s+(\d+)/m.exec(current.status)?.[1] ?? 0) * 1024
+          cpuTicks += current.cpuTicks
           for (const fd of await readdir(`/proc/${member}/fd`).catch(() => [] as string[])) {
             const target = await readlink(`/proc/${member}/fd/${fd}`).catch(() => '')
             const inode = /^socket:\[(\d+)\]$/.exec(target)?.[1]
@@ -213,6 +224,7 @@ export async function scanServiceProcesses(origins: ProcessOrigins): Promise<Ser
           cwd, ports: [...ports].sort((a, b) => a - b),
           startedAt: Math.round(bootTime + Number(node.start) / hz * 1000),
           memoryBytes,
+          cpuSeconds: cpuTicks / hz,
           processCount: entry.members.length,
           processes: summarize(entry.members.slice(1).map((member) => basename(nodes.get(member)!.argv[0] ?? '') || nodes.get(member)!.name)),
           members,

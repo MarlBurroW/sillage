@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+
+// The Resources tab of Services on a disposable demo instance, read from the real machine. The
+// server's HOME is a small folder of the run, so measuring the disk walks it and not the account.
+const root = fileURLToPath(new URL('../', import.meta.url))
+const serverDir = join(root, 'apps/server')
+const webDir = join(root, 'apps/web')
+const data = await mkdtemp(join(tmpdir(), 'sillage-resources-ui-'))
+// Set to keep the screenshots somewhere they can be looked at.
+const shots = process.env.SILLAGE_UI_SHOTS
+const children = []
+let browser
+
+async function port() {
+  const socket = createServer().listen(0, '127.0.0.1')
+  await once(socket, 'listening')
+  const number = socket.address().port
+  await new Promise((resolve) => socket.close(resolve))
+  return number
+}
+
+function run(args, cwd, env) {
+  const child = spawn(process.execPath, args, { cwd, env, stdio: 'pipe' })
+  children.push(child)
+  child.diagnostics = ''
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on('data', (chunk) => { child.diagnostics = (child.diagnostics + chunk).slice(-6000) })
+  }
+  return child
+}
+
+async function ready(url, child) {
+  for (let i = 0; i < 150; i++) {
+    if (child.exitCode !== null) throw new Error(child.diagnostics)
+    if (await fetch(url).then((response) => response.ok).catch(() => false)) return
+    await delay(100)
+  }
+  throw new Error(`Service did not start: ${child.diagnostics}`)
+}
+
+try {
+  const [apiPort, webPort] = await Promise.all([port(), port()])
+  const config = join(data, 'config.toml')
+  const home = join(data, 'home')
+  await mkdir(join(home, 'projects', 'big'), { recursive: true })
+  await writeFile(join(home, 'projects', 'big', 'blob'), Buffer.alloc(2 * 1024 * 1024))
+  await writeFile(config, '[agents.claude]\nenabled = false\n[agents.codex]\nenabled = false\n')
+  const env = { ...process.env, HOME: home, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1', SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, 'data') }
+  const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
+  assert.equal((await once(seed, 'exit'))[0], 0, seed.diagnostics)
+  const Sqlite = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
+  const db = new Sqlite(join(env.SILLAGE_DATA_DIR, 'sillage.db'))
+  // A member with the demo password, for the account-scoped view.
+  const alex = db.prepare('SELECT * FROM users WHERE username = ?').get('alex')
+  db.prepare('INSERT INTO users (id, username, display_name, password_hash, is_admin, created_at) VALUES (?, ?, ?, ?, 0, ?)')
+    .run('resources-member', 'sam', 'Sam', alex.password_hash, Date.now())
+  db.close()
+  const member = { username: 'sam' }
+
+  const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
+  const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
+  const base = `http://127.0.0.1:${webPort}`
+  await Promise.all([ready(`${base}/api/health`, server), ready(base, vite)])
+
+  browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
+  const errors = []
+  const open = async (username, viewport) => {
+    const context = await browser.newContext({ viewport, locale: 'fr-FR', serviceWorkers: 'block', hasTouch: viewport.width < 640, isMobile: viewport.width < 640 })
+    await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
+    assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username, password: 'sillage-demo' } })).ok())
+    const page = await context.newPage()
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto(`${base}/services`)
+    await page.getByRole('tab', { name: 'Ressources' }).click()
+    await page.getByRole('heading', { name: 'Qui consomme quoi' }).waitFor()
+    return { context, page }
+  }
+
+  // Administrator: machine tiles, the daemon's own row, live samples.
+  const { context, page } = await open('alex', { width: 1440, height: 900 })
+  for (const title of ['Processeur', 'Mémoire']) await page.getByRole('heading', { name: title, exact: true }).waitFor()
+  await page.getByRole('heading', { name: /^Disque / }).waitFor()
+  const list = page.getByRole('region', { name: 'Qui consomme quoi' })
+  await list.getByText('serveur, base, aperçus').waitFor()
+  const first = await (await page.request.get(`${base}/api/resources`)).json()
+  await delay(first.intervalMs + 500)
+  const second = await (await page.request.get(`${base}/api/resources`)).json()
+  assert.ok(second.sampledAt > first.sampledAt, 'samples keep coming while the tab is read')
+  assert.ok(second.cpu.history.length >= 2 && second.cpu.cores.length > 0)
+  assert.ok(second.memory.total > 0 && second.disk.total > 0)
+  assert.equal(second.canInspectDisk, process.platform === 'linux')
+
+  // Column headers sort; the active one carries the arrow.
+  const memoryHeader = list.getByRole('button', { name: 'Mémoire' })
+  const cpuHeader = list.getByRole('button', { name: 'Processeur' })
+  assert.equal(await memoryHeader.getAttribute('aria-pressed'), 'true')
+  await cpuHeader.click()
+  assert.equal(await cpuHeader.getAttribute('aria-pressed'), 'true')
+  if (shots) await page.screenshot({ path: join(shots, 'resources-admin.png'), fullPage: true })
+
+  // The disk window measures the (small) home of the run and names Sillage's own places.
+  if (process.platform === 'linux') {
+    await page.getByRole('button', { name: 'Détail' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByText('~/projects').waitFor({ timeout: 30_000 })
+    await dialog.getByText('Base (conversations)').waitFor()
+    if (shots) await page.screenshot({ path: join(shots, 'resources-disk.png') })
+    await dialog.getByRole('button', { name: 'Fermer' }).first().click()
+  }
+  await context.close()
+
+  // A member: no disk detail, no services outside Sillage, the rest folded into one line.
+  const memberView = await open(member.username, { width: 1440, height: 900 })
+  const memberData = await (await memberView.page.request.get(`${base}/api/resources`)).json()
+  assert.equal(memberData.canInspectDisk, false)
+  assert.ok(memberData.consumers.every((entry) => entry.kind !== 'other' || entry.id.startsWith('process:')))
+  assert.equal(await memberView.page.getByRole('button', { name: 'Détail' }).count(), 0)
+  assert.equal((await memberView.page.request.post(`${base}/api/resources/disk/measure`, { data: {} })).status(), 403)
+  await memberView.context.close()
+
+  // Phone: tiles stack, the list keeps its two figure columns, nothing overflows the width.
+  const phone = await open('alex', { width: 390, height: 844 })
+  assert.equal(await phone.page.getByRole('tab', { name: 'Ressources' }).getAttribute('aria-selected'), 'true')
+  const overflow = await phone.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  assert.ok(overflow <= 0, `page wider than the phone by ${overflow}px`)
+  await phone.page.getByRole('region', { name: 'Qui consomme quoi' }).getByRole('button', { name: 'CPU' }).waitFor()
+  if (shots) await phone.page.screenshot({ path: join(shots, 'resources-phone.png'), fullPage: true })
+  await phone.context.close()
+
+  assert.deepEqual(errors, [])
+  console.log('resources UI check: ok')
+} finally {
+  await browser?.close()
+  for (const child of children) child.kill('SIGTERM')
+  await rm(data, { recursive: true, force: true })
+}
