@@ -24,8 +24,10 @@ const percent = (value: number) => `${new Intl.NumberFormat(locale(), { maximumF
 const decimal = (value: number) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(value)
 const rate = (bytes: number) => `${formatBytes(Math.round(bytes))}/s`
 
-/** The Resources tab of Services: machine tiles, Sillage's memory envelope, then who uses what. */
-export function ResourcesPanel({ projectFilter }: { projectFilter: (projectId: string | null) => boolean }) {
+const everyProject = () => true
+
+/** Machine tiles, Sillage's memory envelope, then who uses what. A screen may narrow the list to some projects. */
+export function ResourcesPanel({ projectFilter = everyProject }: { projectFilter?: (projectId: string | null) => boolean }) {
   const t = useTranslate()
   const query = useResources()
   const [diskOpen, setDiskOpen] = useState(false)
