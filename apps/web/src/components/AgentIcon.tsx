@@ -30,6 +30,13 @@ export interface AgentMeta {
   label: string
   vendor: string
   blurb: string
+  /**
+   * Vendor colour lighting the selected agent tile. Omitted for black or white marks (OpenAI,
+   * xAI, OpenCode): they would vanish in one theme, so the tile falls back to the accent.
+   */
+  brand?: string
+  /** Name on narrow tiles, where the vendor prefix would wrap. */
+  short?: string
   Mark: ComponentType<{ size: number }>
 }
 
@@ -37,6 +44,7 @@ export const AGENT_META: Record<AgentKind, AgentMeta> = {
   claude: {
     label: 'Claude Code',
     vendor: 'Anthropic',
+    brand: '#D97757',
     blurb: translate('agent.blurb.claude'),
     Mark: markOf('claude'),
   },
@@ -52,8 +60,8 @@ export const AGENT_META: Record<AgentKind, AgentMeta> = {
     blurb: translate('agent.blurb.opencode'),
     Mark: markOf('opencode'),
   },
-  antigravity: { label: 'Google Antigravity', vendor: 'Google', blurb: translate('agent.blurb.antigravity'), Mark: markOf('antigravity') },
-  copilot: { label: 'GitHub Copilot', vendor: 'GitHub', blurb: translate('agent.blurb.copilot'), Mark: markOf('copilot') },
+  antigravity: { label: 'Google Antigravity', short: 'Antigravity', vendor: 'Google', brand: '#4285F4', blurb: translate('agent.blurb.antigravity'), Mark: markOf('antigravity') },
+  copilot: { label: 'GitHub Copilot', short: 'Copilot', vendor: 'GitHub', brand: '#A371F7', blurb: translate('agent.blurb.copilot'), Mark: markOf('copilot') },
   grok: {
     label: 'Grok Build',
     vendor: 'xAI',

@@ -897,3 +897,13 @@ input:-webkit-autofill {
   .sg-update-prompt,
   .sg-update-dot { animation: none; }
 }
+
+/*
+ * Selected agent tile: lit in the vendor's colour (`--tile-brand`, the accent for black or white
+ * marks) so the choice reads from the logo row alone.
+ */
+.sg-agent-tile-selected {
+  border-color: var(--tile-brand);
+  box-shadow: inset 0 0 0 1px var(--tile-brand);
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--tile-brand) 22%, transparent), transparent 70%);
+}

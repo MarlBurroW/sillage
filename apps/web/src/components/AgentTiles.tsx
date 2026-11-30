@@ -1,0 +1,120 @@
+import type { CSSProperties } from 'react'
+import type { AgentAvailabilityDto, AgentKind } from '@sillage/protocol'
+import { AGENT_META, AgentIcon } from './AgentIcon'
+import { cx } from './ui'
+import { Tooltip } from './ui/Tooltip'
+import { unavailableReason, versionMismatch } from '../lib/agents'
+import { relativeDate } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
+
+/**
+ * Agent choice as logo tiles, the selected one lit in its vendor colour.
+ *
+ * Tiles carry only the mark and the name so six fit on one row; the selected agent's facts go on a
+ * single line underneath, which also serves touch screens where the tooltip never opens. Nothing
+ * here probes a CLI: version and update state come from availability, the last use from the
+ * conversations already loaded. Models and usage stay with the composer and the usage panel.
+ */
+export function AgentTiles({
+  name,
+  agents,
+  value,
+  onChange,
+  availability,
+  lastUsed,
+}: {
+  name: string
+  agents: AgentKind[]
+  value: AgentKind
+  onChange: (agent: AgentKind) => void
+  availability: AgentAvailabilityDto[] | undefined
+  /** Most recent activity per agent in this place; absent when never used. */
+  lastUsed: Partial<Record<AgentKind, number>>
+}) {
+  const t = useTranslate()
+  const entryOf = (agent: AgentKind) => availability?.find((entry) => entry.agent === agent)
+  const selected = entryOf(value)
+  const selectedLast = lastUsed[value]
+
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {agents.map((agent) => {
+          const meta = AGENT_META[agent]
+          const entry = entryOf(agent)
+          // Unavailable only once the server says so: disabling while probing would flash on
+          // every opening and block valid choices if the route failed.
+          const unavailable = unavailableReason(entry)
+          const outdated = versionMismatch(entry)
+          const checked = agent === value
+          const last = lastUsed[agent]
+          const tile = (
+            <label
+              style={{ '--tile-brand': meta.brand ?? 'var(--sg-accent)' } as CSSProperties}
+              className={cx(
+                'relative flex min-h-[5.5rem] flex-col items-center justify-center gap-2 rounded-xl border px-1.5 py-3 text-center transition-[border-color,background-color,transform] has-focus-visible:ring-2 has-focus-visible:ring-accent',
+                unavailable
+                  ? 'cursor-not-allowed border-line opacity-55'
+                  : checked
+                    ? 'sg-agent-tile-selected cursor-pointer'
+                    : 'cursor-pointer border-line hover:-translate-y-px hover:border-line-strong motion-reduce:hover:translate-y-0',
+              )}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={agent}
+                aria-label={meta.label}
+                checked={checked}
+                disabled={unavailable !== null}
+                onChange={() => onChange(agent)}
+                // Covers the whole tile, invisible: a click anywhere lands on the radio itself.
+                className="absolute inset-0 z-10 m-0 size-full cursor-[inherit] appearance-none rounded-xl opacity-0"
+              />
+              {outdated && !unavailable ? (
+                <span aria-hidden className="absolute top-2 right-2 size-1.5 rounded-full bg-caution" />
+              ) : null}
+              <AgentIcon agent={agent} size={28} />
+              <span className="max-w-full truncate text-[0.8125rem] font-semibold leading-tight text-ink">
+                {meta.short ?? meta.label}
+              </span>
+            </label>
+          )
+          return (
+            <Tooltip
+              key={agent}
+              label={
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-medium">{meta.label} <span className="font-normal text-ink-faint">· {meta.vendor}</span></span>
+                  {unavailable ? <span>{unavailable}</span> : <span className="text-ink-soft">{meta.blurb}</span>}
+                  {entry?.version ? <span className="text-ink-faint">{t('draft.agent.version', { version: entry.version })}</span> : null}
+                  {outdated ? <span className="text-ink-faint">{outdated}</span> : null}
+                  {!unavailable ? (
+                    <span className="text-ink-faint">
+                      {last ? t('draft.agent.lastUsed', { age: relativeDate(last) }) : t('draft.agent.neverUsed')}
+                    </span>
+                  ) : null}
+                </span>
+              }
+            >
+              {tile}
+            </Tooltip>
+          )
+        })}
+      </div>
+      <p className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-faint">
+        <span className="flex items-center gap-1.5">
+          <AgentIcon agent={value} size={13} />
+          <span className="font-medium text-ink">{AGENT_META[value].label}</span>
+          <span>{AGENT_META[value].vendor}</span>
+        </span>
+        {selected?.version ? <span className="font-mono text-[0.6875rem]">v{selected.version}</span> : null}
+        {selected?.installed !== false ? (
+          <span>
+            {selectedLast ? t('draft.agent.lastUsed', { age: relativeDate(selectedLast) }) : t('draft.agent.neverUsed')}
+          </span>
+        ) : null}
+      </p>
+    </>
+  )
+}
