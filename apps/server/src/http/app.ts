@@ -114,6 +114,7 @@ import { registerSettingsRoutes } from './routes/settings.js'
 import { registerSttRoutes } from './routes/stt.js'
 import { registerSystemRoutes } from './routes/system.js'
 import { registerServiceRoutes } from './routes/services.js'
+import { registerResourceRoutes } from './routes/resources.js'
 import { registerTerminalRoutes } from './routes/terminals.js'
 import { registerTreeRoutes } from './routes/tree.js'
 import { registerUserSettingsRoutes } from './routes/user-settings.js'
@@ -349,6 +350,7 @@ export async function buildApp(
   // Agents' background shells stop through their CLI, which then does not wake the agent.
   const stopCliTask = (conversationId: string, taskId: string) => sessions.stopBackgroundTask(conversationId, taskId)
   registerServiceRoutes(app, ctx, stopCliTask)
+  registerResourceRoutes(app, ctx)
   registerPreviewRoutes(app, ctx, previews, stopCliTask)
   registerTreeRoutes(app, ctx)
   registerFileRoutes(app, ctx)
