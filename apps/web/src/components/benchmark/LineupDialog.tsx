@@ -259,7 +259,7 @@ export default function LineupDialog({ benchmark, intent, onClose }: {
             <div className="flex flex-col gap-3">
               {blind ? <Banner tone="caution">{t('benchmark.lineup.dialog.blind')}</Banner> : null}
               {stale ? (
-                <div className="flex flex-wrap items-center gap-2 rounded-md border border-caution/40 bg-caution/10 px-3 py-2 text-sm" role="alert" data-lineup-stale>
+                <div className="flex flex-wrap items-center gap-2 sg-notice sg-notice-caution px-3 py-2 text-sm" role="alert" data-lineup-stale>
                   <p className="min-w-0 flex-1 text-ink">{t('benchmark.lineup.dialog.changed')}</p>
                   <Button type="button" size="sm" variant="secondary" icon={<RotateCcw size={14} />} busy={fresh === null} onClick={reload} data-lineup-reload>{t('benchmark.lineup.dialog.reload')}</Button>
                 </div>
@@ -299,8 +299,8 @@ export default function LineupDialog({ benchmark, intent, onClose }: {
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-line px-4 py-3 sm:px-6">
             <div className="mr-auto min-w-0 flex-1 basis-56">
               <p className="text-sm text-ink" data-lineup-summary>{summary}</p>
-              {problem ? <p className="text-xs text-caution">{problem}</p> : null}
-              {save.error && !stale ? <p className="text-xs text-critical" role="alert" data-lineup-error>{save.error.message}</p> : null}
+              {problem ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{problem}</p> : null}
+              {save.error && !stale ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message" role="alert" data-lineup-error>{save.error.message}</p> : null}
             </div>
             <Button type="button" variant="ghost" disabled={save.isPending} onClick={requestClose}>{t('dialog.cancel')}</Button>
             <Button

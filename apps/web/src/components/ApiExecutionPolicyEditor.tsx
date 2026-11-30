@@ -25,7 +25,7 @@ export function ApiExecutionPolicyEditor({ value, onChange }: { value: ApiExecut
         </div>
       })}
     </div>
-    {value.agents.length === 0 ? <p role="alert" className="text-sm text-critical">{t('apiTokens.policy.selectCli')}</p> : null}
+    {value.agents.length === 0 ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('apiTokens.policy.selectCli')}</p> : null}
   </fieldset>
 }
 
@@ -69,7 +69,7 @@ function AllowedValues({ label, allLabel, value, options, onChange }: {
             setCustom('')
           }} />
       </details>
-      {value.length === 0 ? <p role="alert" className="text-xs text-critical">{t('apiTokens.policy.selectValue')}</p> : null}
+      {value.length === 0 ? <p role="alert" className="text-xs sg-notice sg-notice-critical sg-notice-message">{t('apiTokens.policy.selectValue')}</p> : null}
     </> : null}
   </div>
 }

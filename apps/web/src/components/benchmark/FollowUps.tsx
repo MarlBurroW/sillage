@@ -146,7 +146,7 @@ export function FollowUpDialog({ benchmark, initial, nameOf, onClose }: {
           </ul>
         </fieldset>
         <p className="text-xs text-ink-faint">{t('benchmark.followUp.measures')}</p>
-        {rated ? <p className="text-xs text-caution">{t('benchmark.followUp.rating')}</p> : null}
+        {rated ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{t('benchmark.followUp.rating')}</p> : null}
         {followUp.error ? <Banner>{followUp.error.message}</Banner> : null}
       </div>
     </ConfirmDialog>

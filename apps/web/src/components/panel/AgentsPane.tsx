@@ -526,7 +526,7 @@ function WorkflowAgentThread({
               </button>
             ) : null}
             {body ?? <ChatThread rows={rows} conversationId={conversationId} mayCollapseTools={following} />}
-            {agent?.state === 'error' && agent.error ? <p className="text-xs text-critical">{agent.error}</p> : null}
+            {agent?.state === 'error' && agent.error ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message">{agent.error}</p> : null}
             {running && rows.length > 0 ? (
               <TurnActivity label={agent?.lastTool ? t('activity.toolRunning', { name: agent.lastTool }) : t('message.thinking.label')} />
             ) : null}

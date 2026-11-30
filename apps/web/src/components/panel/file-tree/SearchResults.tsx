@@ -18,7 +18,7 @@ export function ContentResults({ scope, query, actions }: { scope: string; query
   const { data, isPending, error } = useContentSearch(scope, settled)
 
   if (error) {
-    return <p className="px-2 py-1.5 text-xs text-critical">{error instanceof Error ? error.message : t('filetree.search.error')}</p>
+    return <p className="px-2 py-1.5 text-xs sg-notice sg-notice-critical sg-notice-message">{error instanceof Error ? error.message : t('filetree.search.error')}</p>
   }
   if (isPending) {
     return (
@@ -88,7 +88,7 @@ export function SearchResults({
 
   if (error) {
     return (
-      <p className="px-2 py-1.5 text-xs text-critical">
+      <p className="px-2 py-1.5 text-xs sg-notice sg-notice-critical sg-notice-message">
         {error instanceof Error ? error.message : t('filetree.search.error')}
       </p>
     )

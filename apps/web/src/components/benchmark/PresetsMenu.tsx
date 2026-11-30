@@ -72,7 +72,7 @@ export function PresetsMenu({ presets, benchmarks, loaded, updateBlocked, onLoad
       <MenuItem icon={<BookmarkPlus size={14} />} onSelect={onSaveAs}>{t('benchmark.preset.saveAs')}</MenuItem>
       {loaded?.modified ? <>
         <MenuItem icon={<BookmarkCheck size={14} />} disabled={updateBlocked !== null} onSelect={onUpdate}>{t('benchmark.preset.update', { name: loaded.name })}</MenuItem>
-        {updateBlocked ? <p className="max-w-64 px-2.5 pb-1.5 text-xs text-caution">{updateBlocked}</p> : null}
+        {updateBlocked ? <p className="max-w-64 px-2.5 pb-1.5 text-xs sg-notice sg-notice-caution sg-notice-message">{updateBlocked}</p> : null}
       </> : null}
       <MenuItem icon={<Settings2 size={14} />} disabled={!presets?.length} onSelect={onManage}>{t('benchmark.preset.manage')}</MenuItem>
     </Menu>

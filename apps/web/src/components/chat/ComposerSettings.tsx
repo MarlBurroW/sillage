@@ -191,7 +191,7 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
                 action={model.refresh ? <RefreshButton group={model} refresh={model.refresh} /> : null} />
               {/* Scroll models alone with effort fixed below; long catalogs otherwise push effort out of view. */}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-                {model.notice ? <p className="mb-2 text-xs text-caution">{model.notice}</p> : null}
+                {model.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{model.notice}</p> : null}
                 {/* Model selection keeps menus open because effort levels just changed and are usually next. */}
                 <SettingOptions group={model} disabled={disabled} dense onPick={model.onChange} />
               </div>
@@ -275,7 +275,7 @@ function ExtraChip({ group, disabled, inputRef }: { group: SettingGroup; disable
         <>
           <SettingsHeading title={group.label} onClose={() => close()} />
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,var(--sg-safe-bottom))]">
-            {group.notice ? <p className="mb-2 text-xs text-caution">{group.notice}</p> : null}
+            {group.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{group.notice}</p> : null}
             <SettingOptions group={group} disabled={disabled} onPick={(value) => { group.onChange(value); close(true) }} />
           </div>
         </>

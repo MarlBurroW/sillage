@@ -13,12 +13,12 @@ export function NoticeGroup({ row }: { row: NoticeRow }) {
     ? count === 1 ? t('notice.warning') : t('notice.warnings', { count })
     : count === 1 ? t('notice.info') : t('notice.infos', { count })
   return (
-    <details className="min-w-0 text-sm" data-agent-notices={row.level}>
+    <details className={cx('min-w-0 text-sm', warning && 'sg-notice sg-notice-caution px-3 py-1')} data-agent-notices={row.level}>
       <summary className={cx(
         'flex min-h-9 cursor-pointer list-none items-center gap-2 py-1 outline-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-accent',
-        warning ? 'text-caution' : 'text-ink-soft',
+        warning ? 'text-ink' : 'text-ink-soft',
       )}>
-        <Icon size={15} className="shrink-0" aria-hidden="true" />
+        <Icon size={15} className={cx('shrink-0', warning && 'text-caution')} aria-hidden="true" />
         <span>{label}</span>
         <span className="text-xs text-ink-faint">· {t('notice.details')}</span>
       </summary>

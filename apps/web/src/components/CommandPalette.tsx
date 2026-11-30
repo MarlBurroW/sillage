@@ -854,7 +854,7 @@ export function CommandPalette({
               </p>
             ) : null}
             {files.isError && searching && live.text.length >= PALETTE_FILES_MIN_QUERY ? (
-              <p role="alert" className="px-2.5 py-2 text-xs text-critical">{t('search.files.error')}</p>
+              <p role="alert" className="px-2.5 py-2 text-xs sg-notice sg-notice-critical sg-notice-message">{t('search.files.error')}</p>
             ) : null}
             {/* The prefixes are invisible until taught; the quiet moment before typing is where to say them. */}
             {!typed && !step && rows.length > 0 ? (
