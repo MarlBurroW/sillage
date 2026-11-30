@@ -9,7 +9,6 @@ import { MobileNavigationButton } from '../components/MobileNavigation'
 import { PortBadge } from '../components/PortBadge'
 import { Badge, Banner, Button, EmptyState, IconButton, Tabs } from '../components/ui'
 import { BrowsersList } from '../components/browser/BrowsersList'
-import { ResourcesPanel } from '../components/resources/ResourcesPanel'
 import { useBrowsers } from '../lib/browsers'
 import { api } from '../lib/api'
 import { useProjects } from '../lib/projects'
@@ -23,7 +22,7 @@ export function ServicesPage() {
   const client = useQueryClient()
   const { data: visibleProjects = [] } = useProjects()
   const [project, setProject] = useState('all')
-  const [view, setView] = useState<'processes' | 'browsers' | 'resources'>('processes')
+  const [view, setView] = useState<'processes' | 'browsers'>('processes')
   const { data: browsers = [] } = useBrowsers()
   const query = useQuery({
     queryKey: ['services'],
@@ -98,9 +97,8 @@ export function ServicesPage() {
           {control.error ? <Banner>{control.error.message}</Banner> : null}
           {control.isSuccess ? <Banner tone="info">{t('services.app.actionRequested')}</Banner> : null}
           <Tabs label={t('services.tabs')} value={view} onChange={setView} pinned={false}
-            tabs={[{ value: 'processes', label: t('services.tab.processes') }, { value: 'browsers', label: browsers.length ? `${t('services.tab.browsers')} · ${browsers.length}` : t('services.tab.browsers') }, { value: 'resources', label: t('services.tab.resources') }]}>
-            {view === 'resources' ? <ResourcesPanel projectFilter={(projectId) => inProject({ projectId })} />
-              : view === 'browsers' ? <BrowsersList browsers={browsers.filter(inProject)} /> : <div className="flex flex-col gap-6">
+            tabs={[{ value: 'processes', label: t('services.tab.processes') }, { value: 'browsers', label: browsers.length ? `${t('services.tab.browsers')} · ${browsers.length}` : t('services.tab.browsers') }]}>
+            {view === 'browsers' ? <BrowsersList browsers={browsers.filter(inProject)} /> : <div className="flex flex-col gap-6">
             {query.isPending ? <p role="status" className="text-sm text-ink-faint">{t('services.loading')}</p>
               : query.data && !query.data.supported ? <EmptyState icon={<Server size={22} />} title={t('services.unsupported')} />
                 : query.data && nothing ? <EmptyState icon={<Server size={22} />} title={t('services.empty')} description={t('services.emptyHint')} />
