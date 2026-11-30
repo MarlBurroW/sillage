@@ -122,6 +122,15 @@ try {
       await page.waitForTimeout(400)
       const fieldset = page.locator('fieldset').first()
       await fieldset.screenshot({ path: join(shots, `agent-tiles-${viewport.name}-${theme}.png`) })
+      // Every vendor lit in turn, for review: black-and-white brands glow in ink.
+      if (viewport.name === 'desktop') {
+        for (const other of ['codex', 'grok', 'copilot']) {
+          await page.locator(`input[value="${other}"]`).check()
+          await page.waitForTimeout(300)
+          await page.locator('fieldset').first().screenshot({ path: join(shots, `agent-tiles-${other}-${theme}.png`) })
+        }
+        await page.locator('input[value="claude"]').check()
+      }
       if (theme === 'dark') await page.screenshot({ path: join(shots, `agent-tiles-${viewport.name}-page.png`) })
       assert.deepEqual(errors, [])
       await context.close()

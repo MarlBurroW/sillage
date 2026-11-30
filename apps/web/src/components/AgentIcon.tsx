@@ -9,11 +9,11 @@ import { translate } from '../lib/i18n'
  * Antigravity from its official ACP registry icon. Nominative use identifies the responding CLI;
  * Sillage is not affiliated with these vendors and never presents itself as such.
  */
-function markOf(agent: AgentKind): ComponentType<{ size: number }> {
+function markOf(agent: AgentKind): ComponentType<{ size: number; color?: string }> {
   const mark = AGENT_MARKS[agent]
-  return function Mark({ size }: { size: number }) {
+  return function Mark({ size, color }: { size: number; color?: string }) {
     return (
-      <svg role="img" viewBox={mark.viewBox} width={size} height={size} fill={mark.color ?? 'currentColor'} fillRule={mark.fillRule} aria-hidden>
+      <svg role="img" viewBox={mark.viewBox} width={size} height={size} fill={color ?? mark.color ?? 'currentColor'} fillRule={mark.fillRule} aria-hidden>
         {mark.paths.map((path, index) => <path key={index} d={path.d} opacity={path.opacity} />)}
       </svg>
     )
@@ -31,13 +31,13 @@ export interface AgentMeta {
   vendor: string
   blurb: string
   /**
-   * Vendor colour lighting the selected agent tile. Omitted for black or white marks (OpenAI,
-   * xAI, OpenCode): they would vanish in one theme, so the tile falls back to the accent.
+   * Vendor colour lighting the selected agent tile. Omitted for black or white brands (xAI,
+   * OpenCode): any fixed colour would vanish in one theme, so the tile lights in ink instead.
    */
   brand?: string
   /** Name on narrow tiles, where the vendor prefix would wrap. */
   short?: string
-  Mark: ComponentType<{ size: number }>
+  Mark: ComponentType<{ size: number; color?: string }>
 }
 
 export const AGENT_META: Record<AgentKind, AgentMeta> = {
@@ -51,6 +51,7 @@ export const AGENT_META: Record<AgentKind, AgentMeta> = {
   codex: {
     label: 'Codex',
     vendor: 'OpenAI',
+    brand: '#10A37F',
     blurb: translate('agent.blurb.codex'),
     Mark: markOf('codex'),
   },
@@ -74,8 +75,11 @@ export const AGENT_LABELS: Record<AgentKind, string> = Object.fromEntries(
   Object.entries(AGENT_META).map(([kind, meta]) => [kind, meta.label]),
 ) as Record<AgentKind, string>
 
-/** Visual marker for a conversation's CLI. */
-export function AgentIcon({ agent, size = 14 }: { agent: AgentKind; size?: number }) {
+/**
+ * Visual marker for a conversation's CLI. `color` overrides the mark's own colour (Claude's
+ * orange), for places that tint every mark alike.
+ */
+export function AgentIcon({ agent, size = 14, color }: { agent: AgentKind; size?: number; color?: string }) {
   // A build older than the server can receive a CLI it does not know (session lists show every
   // CLI): draw a neutral dot rather than take the whole list down.
   const meta = AGENT_META[agent] as AgentMeta | undefined
@@ -83,7 +87,7 @@ export function AgentIcon({ agent, size = 14 }: { agent: AgentKind; size?: numbe
   const { label, Mark } = meta
   return (
     <span aria-label={label} className="inline-flex">
-      <Mark size={size} />
+      <Mark size={size} color={color} />
     </span>
   )
 }

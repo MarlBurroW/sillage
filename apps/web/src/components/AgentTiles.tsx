@@ -10,6 +10,10 @@ import { useTranslate } from '../lib/i18n'
 /**
  * Agent choice as logo tiles, the selected one lit in its vendor colour.
  *
+ * At rest every mark is drawn in the same neutral ink, Claude's orange included: one coloured logo
+ * among white ones read as a preference. Selection gives the mark and the tile its vendor colour, or
+ * plain ink for black-and-white brands.
+ *
  * Tiles carry only the mark and the name so six fit on one row; the selected agent's facts go on a
  * single line underneath, which also serves touch screens where the tooltip never opens. Nothing
  * here probes a CLI: version and update state come from availability, the last use from the
@@ -50,7 +54,7 @@ export function AgentTiles({
           const last = lastUsed[agent]
           const tile = (
             <label
-              style={{ '--tile-brand': meta.brand ?? 'var(--sg-accent)' } as CSSProperties}
+              style={{ '--tile-brand': meta.brand ?? 'var(--sg-ink)' } as CSSProperties}
               className={cx(
                 'relative flex min-h-[5.5rem] flex-col items-center justify-center gap-2 rounded-xl border px-1.5 py-3 text-center transition-[border-color,background-color,transform] has-focus-visible:ring-2 has-focus-visible:ring-accent',
                 unavailable
@@ -74,7 +78,9 @@ export function AgentTiles({
               {outdated && !unavailable ? (
                 <span aria-hidden className="absolute top-2 right-2 size-1.5 rounded-full bg-caution" />
               ) : null}
-              <AgentIcon agent={agent} size={28} />
+              <span className={checked ? 'text-[var(--tile-brand)]' : 'text-ink-soft'}>
+                <AgentIcon agent={agent} size={28} color="currentColor" />
+              </span>
               <span className="max-w-full truncate text-[0.8125rem] font-semibold leading-tight text-ink">
                 {meta.short ?? meta.label}
               </span>
@@ -104,7 +110,9 @@ export function AgentTiles({
       </div>
       <p className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-faint">
         <span className="flex items-center gap-1.5">
-          <AgentIcon agent={value} size={13} />
+          <span style={{ color: AGENT_META[value].brand ?? 'var(--sg-ink)' }}>
+            <AgentIcon agent={value} size={13} color="currentColor" />
+          </span>
           <span className="font-medium text-ink">{AGENT_META[value].label}</span>
           <span>{AGENT_META[value].vendor}</span>
         </span>

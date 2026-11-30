@@ -899,7 +899,7 @@ input:-webkit-autofill {
 }
 
 /*
- * Selected agent tile: lit in the vendor's colour (`--tile-brand`, the accent for black or white
+ * Selected agent tile: lit in the vendor's colour (`--tile-brand`, ink for black or white
  * marks) so the choice reads from the logo row alone.
  */
 .sg-agent-tile-selected {
