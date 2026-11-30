@@ -2,6 +2,7 @@ import { PreviewService } from './previews/service.js'
 import { BrowserManager } from './browser/manager.js'
 import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { removeMaterializedSystemSkills } from './agents/antigravity/system-skills.js'
 import { openDatabase, projects } from '@sillage/db'
 import { createAgentRegistry } from './agents/registry.js'
@@ -16,6 +17,11 @@ import { AutomationReceiver } from './automations/receiver.js'
 import { BoardSync } from './board/board-sync.js'
 import { BoardResponder } from './board/responder.js'
 import { EventLog } from './events/event-log.js'
+import { JournalMedia } from './events/journal-media.js'
+import { JournalMediaMaintenance } from './events/journal-media-maintenance.js'
+import { runPendingCompaction } from './storage/compaction.js'
+import { StorageService } from './storage/service.js'
+import { deleteConversation } from './conversations/delete.js'
 import { buildApp, createSkillLibrary } from './http/app.js'
 import { announceToLauncher, openDesktopSession, scrubLauncherEnv } from './instance/desktop.js'
 import { INSTANCE_PROFILE } from './instance/profile.js'
@@ -81,13 +87,20 @@ async function main(): Promise<void> {
   // Before anything touches the database: migrations, purges and restart recovery all rewrite
   // state a running daemon owns. Held for the life of the process.
   const lock = await acquireInstanceLock(config.paths.database, { role: 'daemon', version: CURRENT_VERSION })
+  // A conversion to incremental vacuum planned in Settings › Storage copies the database now,
+  // while nothing has it open.
+  runPendingCompaction(config.paths.database, config.paths.data, (message, details) =>
+    process.stderr.write(`${JSON.stringify({ level: 30, time: Date.now(), msg: message, ...details })}\n`))
   const { db, sqlite } = openDatabase(config.paths.database)
   runPendingMigrations(db, migrationsFolder())
   backfillCommandPaths(db)
   await purgeExpiredSessions(db)
   purgeIdempotencyKeys(db)
 
-  const log = new EventLog(db)
+  // Journal images live as files beside the database, referenced by content hash.
+  const journalMediaStore = new JournalMedia(join(config.paths.data, 'journal-media'))
+  const log = new EventLog(db, journalMediaStore)
+  const journalMedia = new JournalMediaMaintenance(db, journalMediaStore)
   // Shared by session managers and routes: adapters own catalog and quota caches,
   // which must exist only once.
   const registry = createAgentRegistry(config)
@@ -157,6 +170,14 @@ async function main(): Promise<void> {
   // Model benchmarks: fresh personal sessions measured from their journals.
   const benchmarkRunner = new BenchmarkRunner({ db, config }, sessions, registry, log, attachments, prices)
 
+  // Settings › Storage: measurements, rules on archived sessions, giving space back.
+  const storage = new StorageService({
+    db, sqlite, databasePath: config.paths.database, dataDir: config.paths.data, mediaDir: journalMediaStore.dir,
+    media: journalMedia, notifications, deleteConversation: (id) => deleteConversation(db, sessions, attachments, id),
+    // Desktop's server is started by the app: a conversion waits for its next launch.
+    canRestart: INSTANCE_PROFILE !== 'desktop',
+  })
+
   // Otherwise uploads never sent would accumulate indefinitely.
   const orphans = await attachments.purgeOrphans()
   const orphanMedia = await attachments.purgeOrphanMedia()
@@ -203,6 +224,7 @@ async function main(): Promise<void> {
     browsers,
     previews,
     skills,
+    storage,
   )
   push.setLogger(app.log)
   automations.setLogger(app.log)
@@ -216,7 +238,7 @@ async function main(): Promise<void> {
   webhooks.start()
   webhooks.sessionEnded(recovered)
 
-  registerMaintenanceJobs(scheduler, { db, attachments, log: app.log, config })
+  registerMaintenanceJobs(scheduler, { db, attachments, log: app.log, config, storage })
   scheduler.start(app.log)
   // After `recoverInterrupted`: statuses choosing steering versus restart
   // must describe this process's runners rather than the previous process's.
@@ -230,6 +252,10 @@ async function main(): Promise<void> {
   decisions.start(app.log)
   usageLimits.start(app.log)
   prices.start()
+  // Journals written before images moved out still carry them: move them in the background, a
+  // minute after startup so the move never competes with reconnecting tabs.
+  storage.start(app.log)
+  setTimeout(() => { void storage.moveImages().catch((err: unknown) => app.log.warn({ err }, 'journal image move failed')) }, 60_000).unref()
 
   // Before card #127, catalog probes opened their sessions in the home folder, where Antigravity
   // left its system skills. Before listening: no Antigravity session can be running there yet.

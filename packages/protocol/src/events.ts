@@ -410,6 +410,11 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
      * when opened. Also used by live connections that opt into body references.
      */
     outputBytes: z.number().optional(),
+    /**
+     * Original output size when the storage retention replaced the output with its beginning
+     * (`storage/retention.ts`): the full body is gone, the card says so instead of fetching it.
+     */
+    outputLightened: z.number().optional(),
   }),
 
   // Interaction required

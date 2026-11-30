@@ -45,6 +45,7 @@ const EVENT_OF: Record<NotificationKind, SoundEvent> = {
   usageLimit: 'problem',
   scheduleFailed: 'problem',
   credentialExpiry: 'problem',
+  storage: 'problem',
 }
 
 function readJson<T>(key: string): T | null {

@@ -9,7 +9,7 @@ import type { UsageLimitResumeReason } from './usage-limit-resume.js'
  */
 
 /** Notification kinds, individually disableable by each account. */
-export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed'])
+export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage'])
 export type NotificationKind = z.infer<typeof notificationKindSchema>
 
 export const notificationPrefsSchema = z.object({
@@ -20,10 +20,11 @@ export const notificationPrefsSchema = z.object({
   usageLimit: z.boolean().default(true),
   credentialExpiry: z.boolean().default(true),
   scheduleFailed: z.boolean().default(true),
+  storage: z.boolean().default(true),
 })
 export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>
 
-export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true }
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true }
 
 /** What a CLI is waiting for, used in toast labels. */
 export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall'
@@ -32,6 +33,12 @@ export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' 
  * A toast. Text is composed client-side in the user's language: the server sends only facts.
  */
 export type InAppNotification =
+  | {
+      /** Administrators: the database outgrew its alert size, or the data disk its margin. */
+      kind: 'storage'
+      reason: 'database' | 'disk'
+      bytes: number
+    }
   | {
       kind: 'credentialExpiry'
       agent: 'claude'

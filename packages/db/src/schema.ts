@@ -231,6 +231,24 @@ export const conversationPaths = sqliteTable(
 )
 
 /**
+ * Images a journal references by content hash instead of carrying them as base64 (see
+ * `events/journal-media.ts`). One file serves every event and conversation showing the same
+ * bytes; this table says which conversations still need it, so deleting a conversation lets the
+ * collector remove files nobody references any more.
+ */
+export const journalMedia = sqliteTable(
+  'journal_media',
+  {
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    /** SHA-256 of the decoded bytes, hex. */
+    hash: text('hash').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.conversationId, t.hash] }), index('idx_journal_media_hash').on(t.hash)],
+)
+
+/**
  * Board cards: work to do, distinct from the conversation carrying it out.
  *
  * A card outlives its sessions and can have several; a conversation is one execution attempt
@@ -1006,6 +1024,16 @@ export const conversations = sqliteTable(
     turnCount: integer('turn_count').notNull().default(0),
     /** Journal size on disk, including payloads and `raw`. */
     journalBytes: integer('journal_bytes').notNull().default(0),
+    /**
+     * Whether journal images predating `journal_media` were moved out of this journal. Read by the
+     * background migration only; new events are written without base64 images anyway.
+     */
+    journalMediaMoved: integer('journal_media_moved', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * When the storage retention removed this journal's full tool outputs and native lines
+     * (`storage/retention.ts`); null while the journal is complete.
+     */
+    journalLightenedAt: timestamp('journal_lightened_at'),
     /**
      * Latest context-window usage reported by the CLI, and model of the latest opened session.
      * NULL until the CLI reports it.
