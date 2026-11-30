@@ -426,7 +426,7 @@ function CommitDiff({ scope, hash }: { scope: string; hash: string }) {
 
   if (error) {
     return (
-      <p className="px-2.5 py-1.5 text-[0.6875rem] text-critical">
+      <p className="px-2.5 py-1.5 text-[0.6875rem] sg-notice sg-notice-critical sg-notice-message">
         {error instanceof Error ? error.message : t('changes.commits.error')}
       </p>
     )
@@ -455,7 +455,7 @@ function CommitDiff({ scope, hash }: { scope: string; hash: string }) {
       ))}
 
       {data?.truncated ? (
-        <p className="px-2.5 py-1.5 text-[0.6875rem] text-caution">{t('changes.diff.truncated')}</p>
+        <p className="px-2.5 py-1.5 text-[0.6875rem] sg-notice sg-notice-caution sg-notice-message">{t('changes.diff.truncated')}</p>
       ) : null}
     </div>
   )

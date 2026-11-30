@@ -19,7 +19,7 @@ function Patch({ item, conversationId }: { item: DiffItem; conversationId: strin
   const t = useTranslate()
   const body = useEventBody(conversationId, item.patchRef)
   const patch = item.patchRef ? body.data?.value : item.patch
-  if (body.error) return <p role="alert" className="mt-2 text-critical">{body.error.message || t('journal.content.error')}</p>
+  if (body.error) return <p role="alert" className="mt-2 sg-notice sg-notice-critical sg-notice-message">{body.error.message || t('journal.content.error')}</p>
   if (item.patchRef && !body.data) return <p className="mt-2 text-ink-faint">{t('journal.content.loading')}</p>
   return <PatchText patch={patch} />
 }

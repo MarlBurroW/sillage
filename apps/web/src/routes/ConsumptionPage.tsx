@@ -107,8 +107,8 @@ export function ConsumptionPage() {
                   <Button variant="ghost" size="sm" icon={<RefreshCw size={14} />} busy={refresh.isPending} onClick={() => refresh.mutate()}>{t('consumption.prices.refresh')}</Button>
                 ) : null}
               </div>
-              {refresh.error ? <p className="text-critical">{refresh.error.message}</p> : null}
-              {prices.error ? <p className="text-caution">{t(prices.error === 'invalid' ? 'consumption.prices.error.invalid' : 'consumption.prices.error.network')}</p> : null}
+              {refresh.error ? <p className="sg-notice sg-notice-critical sg-notice-message">{refresh.error.message}</p> : null}
+              {prices.error ? <p className="sg-notice sg-notice-caution sg-notice-message">{t(prices.error === 'invalid' ? 'consumption.prices.error.invalid' : 'consumption.prices.error.network')}</p> : null}
               <details>
                 <summary className="w-fit cursor-pointer hover:text-ink">{t('consumption.method.title')}</summary>
                 <p className="mt-2 max-w-2xl">{t('consumption.method')}</p>

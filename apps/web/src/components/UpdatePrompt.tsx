@@ -164,7 +164,7 @@ export function UpdatePrompt() {
               <p className="mt-1.5 text-sm text-ink-soft">{t('update.description')}</p>
 
               {unsent ? (
-                <p className="mt-2 flex items-start gap-1.5 text-sm text-caution">
+                <p className="mt-2 flex items-start gap-1.5 text-sm sg-notice sg-notice-caution sg-notice-message">
                   <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                   {t('update.unsentDrafts')}
                 </p>

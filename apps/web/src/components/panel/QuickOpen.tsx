@@ -99,7 +99,7 @@ export function QuickOpen({ scope, workspaceLabel, open, onOpenChange, onSelect 
           </div>)}
         </div>
         {pending ? <p role="status" className="flex items-center gap-2 px-4 pb-3 text-sm text-ink-faint"><Loader size={14} className="animate-spin" />{t('editor.quickOpen.loading')}</p>
-          : searching && result.isError ? <div role="alert" className="px-4 pb-3 text-sm text-critical">{t('editor.quickOpen.error')} <Button size="sm" variant="ghost" onClick={() => void result.refetch()}>{t('editor.retry')}</Button></div>
+          : searching && result.isError ? <div role="alert" className="px-4 pb-3 text-sm sg-notice sg-notice-critical sg-notice-message">{t('editor.quickOpen.error')} <Button size="sm" variant="ghost" onClick={() => void result.refetch()}>{t('editor.retry')}</Button></div>
           : entries.length === 0 ? <p role="status" className="px-4 pb-3 text-sm text-ink-faint">{t(searching ? 'editor.quickOpen.empty' : 'editor.quickOpen.start')}</p> : null}
         <p className="border-t border-line px-4 py-2 text-xs text-ink-faint">{t(searching && result.data?.truncated ? 'editor.quickOpen.truncated' : 'editor.quickOpen.keys')}</p>
       </Dialog.Content>

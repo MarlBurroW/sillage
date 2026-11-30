@@ -75,7 +75,7 @@ export function PathField({
       </div>
 
       {error ? (
-        <p id={`${id}-error`} className="text-xs text-critical">
+        <p id={`${id}-error`} className="text-xs sg-notice sg-notice-critical sg-notice-message">
           {error}
         </p>
       ) : hint ? (

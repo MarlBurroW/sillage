@@ -247,7 +247,7 @@ export function FileTree({
       <SelectionBar actions={actions} />
 
       {error ? (
-        <p className="mx-2 mb-1 rounded border border-critical/40 bg-critical/12 px-2 py-1 text-xs text-critical">
+        <p className="mx-2 mb-1 sg-notice sg-notice-critical px-2 py-1 text-xs">
           {error instanceof Error ? error.message : t('filetree.error.generic')}
         </p>
       ) : null}
@@ -256,10 +256,10 @@ export function FileTree({
         <p
           role={notice.tone === 'critical' ? 'alert' : 'status'}
           className={cx(
-            'mx-2 mb-1 flex items-start gap-1.5 rounded border px-2 py-1 text-xs',
+            'mx-2 mb-1 flex items-start gap-1.5 px-2 py-1 text-xs',
             notice.tone === 'critical'
-              ? 'border-critical/40 bg-critical/12 text-critical'
-              : 'border-line bg-sunken text-ink-soft',
+              ? 'sg-notice sg-notice-critical'
+              : 'rounded border border-line bg-sunken text-ink-soft',
           )}
         >
           <span className="min-w-0 flex-1">{notice.text}</span>

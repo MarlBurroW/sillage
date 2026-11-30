@@ -355,7 +355,7 @@ function RunRow({ run, projectId }: { run: ScheduledRunDto; projectId: string })
       {/* Written out rather than behind a tooltip: it happens once per alias and generation, and
           touch screens have no hover to reveal it. */}
       {moved ? (
-        <p className="flex items-start gap-2 px-1 pt-1.5 text-xs text-caution" data-model-alias-moved={moved.alias}>
+        <p className="flex items-start gap-2 px-1 pt-1.5 text-xs sg-notice sg-notice-caution sg-notice-message" data-model-alias-moved={moved.alias}>
           <TriangleAlert size={13} aria-hidden className="mt-px shrink-0" />
           <span className="min-w-0 break-words">{t('activity.modelAliasMoved', { alias: moved.alias, model: moved.model, previous: moved.previous })}</span>
         </p>

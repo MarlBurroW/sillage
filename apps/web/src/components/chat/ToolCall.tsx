@@ -131,7 +131,7 @@ function OutputSlot({
 
   if (error) {
     return (
-      <p className="text-[0.6875rem] text-critical">{error.message || t('toolcall.output.error')}</p>
+      <p className="text-[0.6875rem] sg-notice sg-notice-critical sg-notice-message">{error.message || t('toolcall.output.error')}</p>
     )
   }
 
@@ -287,7 +287,7 @@ function ToolDetail({ tool, conversationId, raw, setRaw }: {
   const readable = ready ? readableView({ ...tool, input, output }) : null
   return <div className="sg-tool-detail flex flex-col gap-2 border-t border-line px-2.5 py-2">
     <span className="break-all text-xs text-ink-faint">{t('toolStyle.rawName', { name: tool.name })}</span>
-    {inputBody.error ? <p className="text-xs text-critical" role="alert">{inputBody.error.message || t('journal.content.error')}</p> : null}
+    {inputBody.error ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message" role="alert">{inputBody.error.message || t('journal.content.error')}</p> : null}
     {!inputReady && !inputBody.error ? <p className="text-xs text-ink-faint">{t('journal.content.loading')}</p> : null}
     {readable ? <ViewSwitch raw={raw} onChange={setRaw} /> : null}
     {readable && !raw ? readable : <>

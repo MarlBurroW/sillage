@@ -102,7 +102,7 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
           action={detail.refresh ? <RefreshButton group={detail} refresh={detail.refresh} />
             : togglePin && !MODEL_EFFORT_KEYS.includes(detail.key) ? <PinButton group={detail} pinned={pinnedKeys.has(detail.key)} onToggle={togglePin} /> : null} />
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-          {detail.notice ? <p className="mb-2 text-xs text-caution">{detail.notice}</p> : null}
+          {detail.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{detail.notice}</p> : null}
           {/* Selection returns to the overview, confirming the applied value and allowing the next setting. */}
           {detail.key === 'effort'
             ? <EffortSlider group={detail} model={groups.find((group) => group.key === 'model')} disabled={disabled} />
@@ -195,7 +195,7 @@ function InlineModelEffort({ groups, disabled, onOpen }: { groups: SettingGroup[
             <h3 className="flex-1 pt-1 pb-1.5 text-xs font-medium text-ink-faint">{group.label}</h3>
             {group.refresh ? <RefreshButton group={group} refresh={group.refresh} /> : null}
           </div>
-          {group.notice ? <p className="mb-2 text-xs text-caution">{group.notice}</p> : null}
+          {group.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{group.notice}</p> : null}
           {group.key === 'effort'
             ? <EffortSlider group={group} model={groups.find((item) => item.key === 'model')} disabled={disabled} />
             : <SettingOptions group={group} disabled={disabled} onPick={group.onChange} />}
