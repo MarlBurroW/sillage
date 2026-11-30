@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AgentIcon } from '../AgentIcon'
 import { PortBadge } from '../PortBadge'
-import { Badge, Banner, Button, EmptyState, IconButton, Segmented, cx } from '../ui'
+import { Banner, Button, EmptyState, IconButton, InfoHint, Segmented, cx } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
 import { formatBytes } from '../../lib/attachments'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
@@ -45,26 +45,22 @@ export function ResourcesPanel({ projectFilter = everyProject }: { projectFilter
       <HostLine data={data} stale={query.isError} />
       {diskLow && data.disk ? (
         <Banner tone="critical">
-          <span className="font-medium">{t('resources.disk.lowTitle', { free: formatBytes(data.disk.free), mount: data.disk.mount })}</span>{' '}
-          {t('resources.disk.lowBody', { margin: formatBytes(data.disk.margin) })}{' '}
-          {data.canInspectDisk ? <button type="button" onClick={() => setDiskOpen(true)} className="font-medium underline underline-offset-2">{t('resources.disk.inspect')}</button> : null}
+          {t('resources.disk.lowShort', { free: formatBytes(data.disk.free) })}{' '}
+          {data.canInspectDisk ? <button type="button" onClick={() => setDiskOpen(true)} className="font-medium underline underline-offset-2">{t('resources.disk.see')}</button> : null}
         </Banner>
       ) : null}
       {ceilingTone !== 'normal' ? (
-        <Banner tone={ceilingTone === 'critical' ? 'critical' : 'caution'}>
-          <span className="font-medium">{t('resources.envelope.nearTitle', { percent: percent(ceilingShare * 100) })}</span>{' '}
-          {t('resources.envelope.nearBody')}
-        </Banner>
+        <Banner tone={ceilingTone === 'critical' ? 'critical' : 'caution'}>{t('resources.envelope.nearShort', { percent: percent(ceilingShare * 100) })}</Banner>
       ) : null}
 
-      <section aria-label={t('resources.machine')} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label={t('resources.machine')} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <CpuTile data={data} />
         <MemoryTile data={data} />
         {data.disk ? <DiskTile disk={data.disk} low={diskLow} onDetails={data.canInspectDisk ? () => setDiskOpen(true) : undefined} /> : null}
         {data.network ? <NetworkTile network={data.network} intervalMs={data.intervalMs} /> : null}
       </section>
 
-      {envelope ? <Envelope envelope={envelope} threads={data.host.threads} tone={ceilingTone} /> : null}
+      {envelope ? <Envelope envelope={envelope} tone={ceilingTone} /> : null}
 
       {data.consumers ? <Consumers data={data} consumers={data.consumers} projectFilter={projectFilter} />
         : <EmptyState icon={<Server size={22} />} title={t('resources.consumers.unsupported')} />}
@@ -80,49 +76,48 @@ function uptime(t: Translate, seconds: number) {
   return days ? t('resources.host.days', { days, hours }) : t('resources.host.hours', { hours, minutes: Math.floor((seconds % 3600) / 60) })
 }
 
-/** What "this machine" is: on a shared server it is worth saying. */
+/** The machine's name; its make and load sit behind the info icon. */
 function HostLine({ data, stale }: { data: ResourcesDto; stale: boolean }) {
   const t = useTranslate()
   const { host } = data
+  const details = [
+    host.cpuModel ? `${host.cpuModel} · ${t('resources.host.threads', { count: host.threads })}` : t('resources.host.threads', { count: host.threads }),
+    host.load ? t('resources.host.load', { values: host.load.map(decimal).join(' · ') }) : null,
+    t('resources.host.uptime', { duration: uptime(t, host.uptimeSeconds) }),
+  ].filter(Boolean)
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-faint">
-      <span className="flex items-center gap-1.5 text-sm font-medium text-ink"><Server size={15} className="text-ink-faint" />{host.name}</span>
-      <span>{host.cpuModel ? `${host.cpuModel} · ` : ''}{t('resources.host.threads', { count: host.threads })}</span>
-      {host.load ? (
-        <Tooltip label={t('resources.host.loadHint', { threads: host.threads })}>
-          <span tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-2">{t('resources.host.load', { values: host.load.map(decimal).join(' · ') })}</span>
-        </Tooltip>
-      ) : null}
-      <span>{t('resources.host.uptime', { duration: uptime(t, host.uptimeSeconds) })}</span>
-      <span className="ml-auto flex items-center gap-1.5">
-        <span aria-hidden className={cx('size-1.5 rounded-full', stale ? 'bg-caution' : 'bg-positive motion-safe:animate-pulse')} />
-        {stale ? t('resources.stale') : t('resources.live', { seconds: data.intervalMs / 1000 })}
-      </span>
+    <div className="flex items-center gap-1.5 text-sm">
+      <Server size={15} className="text-ink-faint" />
+      <span className="font-medium">{host.name}</span>
+      <InfoHint label={host.name} size={13}>{details.map((line) => <span key={line} className="block">{line}</span>)}</InfoHint>
+      <Tooltip label={stale ? t('resources.stale') : t('resources.live', { seconds: data.intervalMs / 1000 })}>
+        <span tabIndex={0} aria-label={stale ? t('resources.stale') : t('resources.live', { seconds: data.intervalMs / 1000 })}
+          className={cx('ml-auto size-2 rounded-full', stale ? 'bg-caution' : 'bg-positive motion-safe:animate-pulse')} />
+      </Tooltip>
     </div>
   )
 }
 
 // ── Tiles ─────────────────────────────────────────────────────────────────────────────────────
 
-function Tile({ icon, title, value, sub, children, critical, action }: {
+function Tile({ icon, title, value, hint, children, critical, action }: {
   icon: ReactNode
   title: string
   value: ReactNode
-  sub: ReactNode
+  /** Details behind the value: shown on hover, read by screen readers. */
+  hint?: ReactNode
   children: ReactNode
   critical?: boolean
   action?: ReactNode
 }) {
+  const figure = <div className={cx('text-xl font-semibold tabular-nums sm:text-2xl', critical ? 'text-critical' : 'text-ink', hint ? 'cursor-help' : null)} tabIndex={hint ? 0 : undefined}>{value}</div>
   return (
     <div className={cx('surface flex min-w-0 flex-col gap-3 rounded-lg border p-4', critical ? 'border-critical/45' : 'border-line')}>
-      <div className="flex min-h-5 items-center gap-1.5 text-xs font-medium text-ink-faint">
-        {icon}<h3 className="truncate uppercase tracking-wide">{title}</h3>
+      <div className="flex min-h-5 items-center gap-1.5 text-xs text-ink-faint">
+        {icon}<h3 className="truncate">{title}</h3>
         {action ? <span className="ml-auto">{action}</span> : null}
       </div>
-      <div>
-        <div className={cx('text-2xl font-semibold tabular-nums', critical ? 'text-critical' : 'text-ink')}>{value}</div>
-        <div className="mt-0.5 text-xs text-ink-faint tabular-nums">{sub}</div>
-      </div>
+      {hint ? <Tooltip label={hint}>{figure}</Tooltip> : figure}
       {children}
     </div>
   )
@@ -131,21 +126,10 @@ function Tile({ icon, title, value, sub, children, critical, action }: {
 function CpuTile({ data }: { data: ResourcesDto }) {
   const t = useTranslate()
   const { cpu } = data
-  const busiest = Math.max(0, ...cpu.cores)
   return (
     <Tile icon={<Cpu size={14} />} title={t('resources.cpu.title')} value={percent(cpu.percent)}
-      sub={t('resources.cpu.sub', { count: cpu.cores.length, percent: percent(busiest) })}>
+      hint={t('resources.cpu.sub', { count: cpu.cores.length, percent: percent(Math.max(0, ...cpu.cores)) })}>
       <Sparkline series={[{ values: cpu.history, label: t('resources.cpu.title'), format: percent }]} max={100} intervalMs={data.intervalMs} />
-      {/* One bar per thread: a single busy thread (a stuck build) shows here while the total stays low. */}
-      <div className="flex h-6 items-end gap-[2px]" role="img" aria-label={t('resources.cpu.perThread')}>
-        {cpu.cores.map((core, index) => (
-          <Tooltip key={index} label={t('resources.cpu.thread', { index, percent: percent(core) })}>
-            <span className="flex h-full flex-1 items-end rounded-[1px] bg-sunken">
-              <span className="w-full rounded-t-[1px] bg-accent transition-[height] duration-500" style={{ height: `${Math.max(4, core)}%` }} />
-            </span>
-          </Tooltip>
-        ))}
-      </div>
     </Tile>
   )
 }
@@ -155,21 +139,13 @@ function MemoryTile({ data }: { data: ResourcesDto }) {
   const { total, used, cache, swapTotal, swapUsed } = data.memory
   return (
     <Tile icon={<MemoryStick size={14} />} title={t('resources.memory.title')} value={formatBytes(used)}
-      sub={t('resources.memory.sub', { total: formatBytes(total), available: formatBytes(total - used) })}>
+      hint={[t('resources.memory.sub', { total: formatBytes(total), available: formatBytes(total - used) }),
+        swapTotal ? t('resources.memory.swap', { used: formatBytes(swapUsed), total: formatBytes(swapTotal) }) : null].filter(Boolean).join(' · ')}>
       <Stacked label={t('resources.memory.title')} total={total} segments={[
-        { value: used, className: 'bg-accent', label: t('resources.memory.used'), detail: t('resources.memory.usedDetail') },
+        { value: used, className: 'bg-accent', label: t('resources.memory.used'), detail: '' },
         { value: cache, className: 'bg-accent/35', label: t('resources.memory.cache'), detail: t('resources.memory.cacheDetail') },
         { value: Math.max(0, total - used - cache), className: 'bg-sunken', label: t('resources.memory.free'), detail: '' },
       ]} />
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-faint">
-        <Legend className="bg-accent" label={t('resources.memory.used')} />
-        {cache ? <Legend className="bg-accent/35" label={t('resources.memory.cache')} /> : null}
-        {swapTotal ? (
-          <Tooltip label={t('resources.memory.swapHint')}>
-            <span tabIndex={0} className="ml-auto cursor-help tabular-nums">{t('resources.memory.swap', { used: formatBytes(swapUsed), total: formatBytes(swapTotal) })}</span>
-          </Tooltip>
-        ) : null}
-      </div>
     </Tile>
   )
 }
@@ -180,23 +156,16 @@ function DiskTile({ disk, low, onDetails }: { disk: NonNullable<ResourcesDto['di
   return (
     <Tile icon={<HardDrive size={14} />} title={t('resources.disk.title', { mount: disk.mount })} critical={low}
       value={t('resources.disk.free', { free: formatBytes(disk.free) })}
-      sub={t('resources.disk.sub', { percent: percent((used / disk.total) * 100), total: formatBytes(disk.total) })}
-      action={onDetails ? <button type="button" onClick={onDetails} className="rounded px-1 text-xs normal-case tracking-normal text-accent hover:underline">{t('resources.disk.details')}</button> : null}>
+      hint={`${t('resources.disk.sub', { percent: percent((used / disk.total) * 100), total: formatBytes(disk.total) })} · ${t('resources.disk.marginHint', { margin: formatBytes(disk.margin) })}`}
+      action={onDetails ? <button type="button" onClick={onDetails} className="rounded px-1 text-xs text-accent hover:underline">{t('resources.disk.details')}</button> : null}>
       <div className="relative">
         <Stacked label={t('resources.disk.title', { mount: disk.mount })} total={disk.total} segments={[
           { value: used, className: low ? 'bg-critical' : 'bg-accent', label: t('resources.disk.used'), detail: '' },
           { value: disk.free, className: 'bg-sunken', label: t('resources.disk.freeLabel'), detail: '' },
         ]} />
         {/* Drawn where free space must not fall below. */}
-        <Tooltip label={t('resources.disk.marginHint', { margin: formatBytes(disk.margin) })}>
-          <span tabIndex={0} aria-label={t('resources.disk.marginLabel')} className="absolute -top-1 bottom-[-4px] w-0.5 cursor-help bg-ink"
-            style={{ left: `${((disk.total - disk.margin) / disk.total) * 100}%` }} />
-        </Tooltip>
+        <span aria-hidden className="pointer-events-none absolute -top-1 bottom-[-4px] w-0.5 bg-ink" style={{ left: `${((disk.total - disk.margin) / disk.total) * 100}%` }} />
       </div>
-      <p className="text-xs text-ink-faint">
-        {low ? <span className="font-medium text-critical">{t('resources.disk.below', { margin: formatBytes(disk.margin) })}</span>
-          : t('resources.disk.kept', { margin: formatBytes(disk.margin) })}
-      </p>
     </Tile>
   )
 }
@@ -204,59 +173,42 @@ function DiskTile({ disk, low, onDetails }: { disk: NonNullable<ResourcesDto['di
 function NetworkTile({ network, intervalMs }: { network: NonNullable<ResourcesDto['network']>; intervalMs: number }) {
   const t = useTranslate()
   return (
-    <Tile icon={<Network size={14} />} title={t('resources.network.title')} value={`↓ ${rate(network.rx)}`}
-      sub={t('resources.network.sub', { tx: rate(network.tx) })}>
+    <Tile icon={<Network size={14} />} title={t('resources.network.title')}
+      value={<span className="flex flex-wrap items-baseline gap-x-3"><span>↓ {rate(network.rx)}</span><span className="text-base text-ink-faint">↑ {rate(network.tx)}</span></span>}>
       <Sparkline intervalMs={intervalMs} series={[
         { values: network.rxHistory, label: t('resources.network.received'), format: rate },
         { values: network.txHistory, label: t('resources.network.sent'), format: rate, muted: true },
       ]} />
-      <div className="flex gap-3 text-xs text-ink-faint">
-        <Legend className="bg-accent" label={t('resources.network.received')} />
-        <Legend className="bg-ink-faint" label={t('resources.network.sent')} />
-      </div>
     </Tile>
   )
 }
 
 // ── Sillage's cgroup ──────────────────────────────────────────────────────────────────────────
 
-function Envelope({ envelope, threads, tone }: { envelope: NonNullable<ResourcesDto['envelope']>; threads: number; tone: 'normal' | 'caution' | 'critical' }) {
+/** Sillage's own memory against its ceiling, on one line: the limit agent shells hit. */
+function Envelope({ envelope, tone }: { envelope: NonNullable<ResourcesDto['envelope']>; tone: 'normal' | 'caution' | 'critical' }) {
   const t = useTranslate()
   const { held, cache, ceiling, cpuPercent, processes, pressure } = envelope
   const color = tone === 'critical' ? 'bg-critical' : tone === 'caution' ? 'bg-caution' : 'bg-accent'
   // Without a ceiling the bar has no end: scale it on what the group holds.
   const scale = ceiling ?? held + cache
   return (
-    <section aria-labelledby="resources-envelope" className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 id="resources-envelope" className="text-sm font-semibold">{t('resources.envelope.title')}</h2>
-        <p className="max-w-2xl text-xs text-ink-faint">{t(ceiling ? 'resources.envelope.description' : 'resources.envelope.descriptionNoCeiling')}</p>
-      </div>
-      <div className="surface flex flex-col gap-3 rounded-lg border border-line p-4">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="text-lg font-semibold tabular-nums">{formatBytes(held)}</span>
-          <span className="text-xs text-ink-faint tabular-nums">
-            {ceiling ? t('resources.envelope.ofCeiling', { ceiling: formatBytes(ceiling), percent: percent((held / ceiling) * 100) }) : t('resources.envelope.noCeiling')}
+    <section aria-labelledby="resources-envelope" className="surface flex flex-col gap-2.5 rounded-lg border border-line p-4">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+        <h2 id="resources-envelope" className="text-sm font-medium">{t('resources.envelope.title')}</h2>
+        <InfoHint label={t('resources.envelope.title')} size={13}>{t(ceiling ? 'resources.envelope.description' : 'resources.envelope.descriptionNoCeiling')}</InfoHint>
+        {pressure !== null && pressure > 5 ? <span className="ml-2 text-xs text-caution">{t('resources.envelope.pressure', { percent: percent(pressure) })}</span> : null}
+        <Tooltip label={`${t('resources.envelope.cpu', { percent: percent(cpuPercent) })} · ${t('resources.envelope.processes', { count: processes })}`}>
+          <span tabIndex={0} className="ml-auto cursor-help text-sm tabular-nums">
+            {ceiling ? `${formatBytes(held)} / ${formatBytes(ceiling)}` : formatBytes(held)}
           </span>
-          <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-faint tabular-nums sm:ml-auto">
-            <span>{t('resources.envelope.cpu', { percent: percent(cpuPercent) })}</span>
-            <span>{t('resources.envelope.processes', { count: processes })}</span>
-            {pressure !== null ? (
-              <Tooltip label={t('resources.envelope.pressureHint')}>
-                <span tabIndex={0} className={cx('cursor-help underline decoration-dotted underline-offset-2', pressure > 5 && 'font-medium text-caution')}>
-                  {t('resources.envelope.pressure', { percent: percent(pressure) })}
-                </span>
-              </Tooltip>
-            ) : null}
-          </span>
-        </div>
-        <Stacked label={t('resources.envelope.title')} total={scale} segments={[
-          { value: held, className: color, label: t('resources.envelope.held'), detail: '' },
-          { value: Math.min(cache, Math.max(0, scale - held)), className: 'bg-accent/30', label: t('resources.memory.cache'), detail: t('resources.memory.cacheDetail') },
-          { value: Math.max(0, scale - held - cache), className: 'bg-sunken', label: t('resources.envelope.room'), detail: '' },
-        ]} />
-        {ceiling ? <p className="text-xs text-ink-faint">{t('resources.envelope.footnote', { threads })}</p> : null}
+        </Tooltip>
       </div>
+      <Stacked label={t('resources.envelope.title')} total={scale} segments={[
+        { value: held, className: color, label: t('resources.envelope.held'), detail: '' },
+        { value: Math.min(cache, Math.max(0, scale - held)), className: 'bg-accent/30', label: t('resources.memory.cache'), detail: t('resources.memory.cacheDetail') },
+        { value: Math.max(0, scale - held - cache), className: 'bg-sunken', label: t('resources.envelope.room'), detail: '' },
+      ]} />
     </section>
   )
 }
@@ -302,11 +254,11 @@ function Consumers({ data, consumers, projectFilter }: { data: ResourcesDto; con
 
   return (
     <section aria-labelledby="resources-consumers" className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 id="resources-consumers" className="text-sm font-semibold">{t('resources.consumers.title')}</h2>
-        <p className="max-w-2xl text-xs text-ink-faint">{t('resources.consumers.description')}</p>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+        <h2 id="resources-consumers" className="text-sm font-medium">{t('resources.consumers.title')}</h2>
+        <InfoHint label={t('resources.consumers.title')} size={13}>{t('resources.consumers.description')}</InfoHint>
+        <Segmented label={t('resources.consumers.filter')} value={filter} onChange={setFilter} options={filters} className="ml-auto" />
       </div>
-      <Segmented label={t('resources.consumers.filter')} value={filter} onChange={setFilter} options={filters} className="self-start" />
       <div className="surface rounded-lg border border-line">
         <div className={cx(ROW_GRID, 'border-b border-line px-3 py-2 md:px-4')}>
           <span className="col-span-2 text-xs text-ink-faint">{t('resources.consumers.count', { count: rows.length })}</span>
@@ -369,16 +321,17 @@ function ConsumerRow({ entry, memoryShare, narrow, threads }: { entry: ResourceC
             <Link to={conversationPath({ projectId: entry.projectId, id: entry.conversationId })} className="flex min-w-0 items-center gap-1 font-medium text-ink hover:text-accent">
               <span className="truncate">{name || t('resources.consumers.untitled')}</span><ArrowUpRight size={12} className="shrink-0 text-ink-faint" />
             </Link>
-          ) : <span className={cx('truncate', entry.kind === 'app' ? 'font-mono text-[0.8125rem]' : 'font-medium')}>{name}</span>}
+          ) : <span className={cx('truncate', entry.kind === 'app' ? 'font-mono text-[0.8125rem]' : 'font-medium')} title={detail || undefined}>{name}</span>}
           {/* On a phone the name needs the room: ports wait for the Processes tab, the warning shrinks to its icon. */}
           {!narrow ? entry.ports.map((port) => <PortBadge key={port} port={port} />) : null}
-          {heavy ? (narrow
-            ? <AlertTriangle size={13} className="shrink-0 text-caution" aria-label={t('resources.consumers.heavy')} />
-            : <Badge tone="caution">{t('resources.consumers.heavy')}</Badge>) : null}
+          {heavy ? (
+            <Tooltip label={t('resources.consumers.heavy')}>
+              <span tabIndex={0} className="shrink-0"><AlertTriangle size={13} className="text-caution" aria-label={t('resources.consumers.heavy')} /></span>
+            </Tooltip>
+          ) : null}
         </div>
-        <div className="mt-0.5 flex min-w-0 gap-1.5 text-xs text-ink-faint">
-          <span className="shrink-0 text-ink-soft">{entry.projectName ?? t(KIND_LABELS[entry.kind])}</span>
-          {detail ? <><span aria-hidden>·</span><span className="truncate">{detail}</span></> : null}
+        <div className="mt-0.5 truncate text-xs text-ink-faint" title={detail || undefined}>
+          {entry.projectName ?? (entry.kind === 'sillage' ? t('resources.consumers.daemon') : t(KIND_LABELS[entry.kind]))}
         </div>
       </div>
       {/* Memory: the value and, under it, its size against the largest row, so outliers stand out. */}
@@ -481,7 +434,6 @@ function DiskLists({ usage }: { usage: DiskUsageDto }) {
   )
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-xs text-ink-faint">{t('resources.diskDialog.intro')}</p>
       {usage.sillage.length ? (
         <section className="flex flex-col gap-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">{t('resources.diskDialog.sillage')}</h3>
@@ -519,10 +471,6 @@ function DiskLists({ usage }: { usage: DiskUsageDto }) {
 }
 
 // ── Marks ─────────────────────────────────────────────────────────────────────────────────────
-
-function Legend({ className, label }: { className: string; label: string }) {
-  return <span className="flex items-center gap-1.5"><span aria-hidden className={cx('size-2 rounded-[2px]', className)} />{label}</span>
-}
 
 /** A horizontal bar of parts; 2 px gaps keep adjacent fills apart, each part says what it is on hover. */
 function Stacked({ segments, total, label }: { segments: { value: number; className: string; label: string; detail: string }[]; total: number; label: string }) {
