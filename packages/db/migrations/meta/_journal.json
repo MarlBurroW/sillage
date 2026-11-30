@@ -575,6 +575,13 @@
       "when": 1795914380628,
       "tag": "0081_round_clint_barton",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "6",
+      "when": 1796036855606,
+      "tag": "0082_square_toro",
+      "breakpoints": true
     }
   ]
 }

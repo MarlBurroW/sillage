@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import Database from 'better-sqlite3'
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
@@ -59,7 +59,11 @@ export function tryExclusiveLock(file: string): { close(): void } | null {
 export function openDatabase(file: string): { db: Db; sqlite: SqliteHandle } {
   mkdirSync(dirname(file), { recursive: true })
 
+  const fresh = file === ':memory:' || !existsSync(file) || statSync(file).size === 0
   const sqlite = new Database(file)
+  // A new database gives freed pages back to the disk on request (`PRAGMA incremental_vacuum`).
+  // Only settable before the first table: older databases switch through Settings › Storage.
+  if (fresh) sqlite.pragma('auto_vacuum = INCREMENTAL')
   // WAL keeps journal reads from blocking daemon writes.
   sqlite.pragma('journal_mode = WAL')
   sqlite.pragma('synchronous = NORMAL')

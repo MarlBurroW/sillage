@@ -52,6 +52,7 @@ function keyOf(notification: ToastNotice): string {
   if (notification.kind === 'usageLimit') return `limit:${notification.conversationId}`
   if (notification.kind === 'credentialExpiry') return `expiry:${notification.agent}`
   if (notification.kind === 'scheduleFailed') return `schedule:${notification.taskId}`
+  if (notification.kind === 'storage') return `storage:${notification.reason}`
   return `cli:${notification.conversationId}`
 }
 
