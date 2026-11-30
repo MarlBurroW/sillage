@@ -1,10 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { STORAGE_DELETE_DAYS, STORAGE_RETENTION_DAYS, conversationPath, type StorageDto, type StoragePlaceDto } from '@sillage/protocol'
-import { Activity, ArrowUpRight, Bell, Check, Database, Feather, HardDrive, Image as ImageIcon, RefreshCw, ShieldCheck, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowUpRight, Bell, Check, HardDrive, Image as ImageIcon, Play, RefreshCw, Scissors, ShieldCheck, Trash2, X } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AgentIcon } from '../components/AgentIcon'
-import { Badge, Banner, Button, Card, CardBody, CardHeader, EmptyState, IconButton, Segmented, Switch, cx } from '../components/ui'
+import { Banner, Button, Card, EmptyState, IconButton, InfoHint, Segmented, Select, Switch, cx } from '../components/ui'
 import { Tooltip } from '../components/ui/Tooltip'
 import { formatBytes } from '../lib/attachments'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
@@ -15,24 +15,26 @@ import { SectionHeader } from './SettingsPage'
 type Translate = ReturnType<typeof useTranslate>
 type Parts = NonNullable<StorageDto['measure']['parts']>
 
-const PARTS: { key: keyof Parts; label: MessageKey; detail: MessageKey; className: string }[] = [
-  { key: 'images', label: 'storage.part.images', detail: 'storage.part.images.detail', className: 'bg-accent' },
-  { key: 'raw', label: 'storage.part.raw', detail: 'storage.part.raw.detail', className: 'bg-accent/60' },
-  { key: 'tools', label: 'storage.part.tools', detail: 'storage.part.tools.detail', className: 'bg-accent/35' },
-  { key: 'events', label: 'storage.part.events', detail: 'storage.part.events.detail', className: 'bg-ink-faint/50' },
+const PARTS: { key: keyof Parts; label: MessageKey; hint: MessageKey; className: string }[] = [
+  { key: 'images', label: 'storage.part.images', hint: 'storage.part.images.hint', className: 'bg-accent' },
+  { key: 'raw', label: 'storage.part.raw', hint: 'storage.part.raw.hint', className: 'bg-accent/60' },
+  { key: 'tools', label: 'storage.part.tools', hint: 'storage.part.tools.hint', className: 'bg-accent/35' },
+  { key: 'events', label: 'storage.part.events', hint: 'storage.part.events.hint', className: 'bg-ink-faint/50' },
 ]
 
-const GB = 1e9
+/** Alert sizes offered, in the binary gigabytes formatBytes prints. */
+const ALERT_SIZES = [20, 50, 100, 200].map((size) => size * 1024 ** 3)
 
 /**
- * Settings › Storage: what the database holds, rules that lighten it, giving the space back to
- * the disk, and alerts. Instance-wide, so administrators only.
+ * Settings › Storage. Read at a glance: the database's size and what fills it, one line per
+ * action with its effect and a single control, alerts. Explanations sit behind info icons: the
+ * page shows, it does not lecture.
  */
 export function StorageSettingsPage() {
   const t = useTranslate()
   const { data: me } = useCurrentUser()
   const query = useStorage(me?.isAdmin === true)
-  const [convertOpen, setConvertOpen] = useState(false)
+  const [compactOpen, setCompactOpen] = useState(false)
   if (me && !me.isAdmin) return <EmptyState icon={<ShieldCheck size={22} />} title={t('storage.adminOnly.title')} description={t('storage.adminOnly.description')} />
   const data = query.data
   return (
@@ -42,104 +44,188 @@ export function StorageSettingsPage() {
       {!data ? <p role="status" className="text-sm text-ink-faint">{t('storage.loading')}</p> : (
         <>
           <Overview data={data} />
+          <Actions data={data} onCompact={() => setCompactOpen(true)} />
+          <Alerts data={data} />
           <Heaviest data={data} />
-          <Lighten data={data} />
-          <Reclaim data={data} onConvert={() => setConvertOpen(true)} />
-          <Watch data={data} />
-          <ConvertDialog open={convertOpen} onOpenChange={setConvertOpen} data={data} />
+          <CompactDialog open={compactOpen} onOpenChange={setCompactOpen} data={data} />
         </>
       )}
     </div>
   )
 }
 
-const ago = (t: Translate, at: number) => {
-  const minutes = Math.max(0, Math.round((Date.now() - at) / 60000))
-  return minutes < 60 ? t('storage.ago.minutes', { count: minutes }) : minutes < 48 * 60 ? t('storage.ago.hours', { count: Math.round(minutes / 60) }) : new Date(at).toLocaleDateString(locale())
-}
-
-// ── Overview ──────────────────────────────────────────────────────────────────────────────────
+// ── The database ──────────────────────────────────────────────────────────────────────────────
 
 function Overview({ data }: { data: StorageDto }) {
   const t = useTranslate()
   const measure = useStorageTask('measure')
-  const { parts } = data.measure
   const measuring = data.measure.state === 'measuring' || measure.isPending
+  const parts = data.measure.parts
   const content = parts ? Object.values(parts).reduce((sum, value) => sum + value, 0) : 0
   const diskLow = !!data.disk && data.disk.free < data.disk.margin
   return (
-    <Card>
-      <CardHeader title={t('storage.overview.title')} icon={<Database size={16} />}
-        description={measuring ? t('storage.overview.measuring') : data.measure.measuredAt ? t('storage.overview.measured', { when: ago(t, data.measure.measuredAt) }) : t('storage.overview.unmeasured')}
-        actions={<Button size="sm" variant="ghost" icon={<RefreshCw size={14} className={cx(measuring && 'motion-safe:animate-spin')} />} disabled={measuring} onClick={() => measure.mutate()}>{t('storage.overview.measure')}</Button>} />
-      <CardBody className="flex flex-col gap-5">
-        {data.measure.state === 'failed' ? <Banner>{t('storage.overview.failed')} {data.measure.error}</Banner> : null}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-          <Figure label={t('storage.figure.file')} value={formatBytes(data.database.fileBytes)} />
-          <Figure label={t('storage.figure.freeInside')} value={formatBytes(data.database.freeBytes)} hint={t('storage.figure.freeInside.hint')} />
-          <Figure label={t('storage.figure.media')} value={data.measure.mediaBytes === null ? '—' : formatBytes(data.measure.mediaBytes)} hint={t('storage.figure.media.hint')} />
-          {data.disk ? <Figure label={t('storage.figure.disk', { mount: data.disk.mount })} value={t('storage.figure.diskFree', { free: formatBytes(data.disk.free) })} critical={diskLow} /> : null}
-        </dl>
-        {parts ? (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-xs text-ink-faint">
-              <span>{t('storage.content', { size: formatBytes(content) })}</span>
-              <span>{t('storage.archived', { size: formatBytes(data.archivedBytes) })}</span>
-            </div>
-            <div role="img" aria-label={PARTS.map((part) => `${t(part.label)} ${formatBytes(parts[part.key])}`).join(', ')} className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full">
-              {PARTS.filter((part) => parts[part.key] > content / 500).map((part) => (
-                <Tooltip key={part.key} label={`${t(part.label)} · ${formatBytes(parts[part.key])} · ${t(part.detail)}`}>
-                  <span className={cx('h-full', part.className)} style={{ width: `${(parts[part.key] / content) * 100}%` }} />
-                </Tooltip>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-faint">
-              {PARTS.map((part) => (
-                <span key={part.key} className="flex items-center gap-1.5">
+    <Card className="flex flex-col gap-4 p-5">
+      <div className="flex items-start gap-6">
+        <Figure label={t('storage.database')} value={formatBytes(data.database.fileBytes)} />
+        {data.disk ? (
+          <Figure label={t('storage.disk', { mount: data.disk.mount })} value={t('storage.free', { size: formatBytes(data.disk.free) })}
+            critical={diskLow} hint={diskLow ? t('storage.disk.low', { margin: formatBytes(data.disk.margin) }) : undefined} />
+        ) : null}
+        <div className="ml-auto">
+          <Tooltip label={measuring ? t('storage.measuring') : t('storage.measure')}>
+            <IconButton label={t('storage.measure')} disabled={measuring} onClick={() => measure.mutate()}>
+              <RefreshCw size={16} className={cx(measuring && 'motion-safe:animate-spin')} />
+            </IconButton>
+          </Tooltip>
+        </div>
+      </div>
+      {parts && content > 0 ? (
+        <div className="flex flex-col gap-2">
+          <div role="img" aria-label={PARTS.map((part) => `${t(part.label)} ${formatBytes(parts[part.key])}`).join(', ')} className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full">
+            {PARTS.filter((part) => parts[part.key] > content / 300).map((part) => (
+              <span key={part.key} className={cx('h-full', part.className)} style={{ width: `${(parts[part.key] / content) * 100}%` }} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-faint">
+            {PARTS.map((part) => (
+              <Tooltip key={part.key} label={t(part.hint)}>
+                <span tabIndex={0} className="flex cursor-help items-center gap-1.5">
                   <span aria-hidden className={cx('size-2 rounded-[2px]', part.className)} />
                   {t(part.label)} <span className="tabular-nums text-ink-soft">{formatBytes(parts[part.key])}</span>
                 </span>
-              ))}
-            </div>
+              </Tooltip>
+            ))}
           </div>
-        ) : null}
-        <Growth growth={data.growth} />
-      </CardBody>
+        </div>
+      ) : (
+        <button type="button" disabled={measuring} onClick={() => measure.mutate()} className="self-start text-xs text-accent hover:underline disabled:text-ink-faint">
+          {measuring ? t('storage.measuring') : t('storage.measureToSee')}
+        </button>
+      )}
     </Card>
   )
 }
 
-function Figure({ label, value, hint, critical }: { label: string; value: string; hint?: string; critical?: boolean }) {
+function Figure({ label, value, critical, hint }: { label: string; value: string; critical?: boolean; hint?: string }) {
   const body = (
-    <div className="flex flex-col gap-0.5">
-      <dt className={cx('text-xs text-ink-faint', hint && 'underline decoration-dotted underline-offset-2')}>{label}</dt>
-      <dd className={cx('text-lg font-semibold tabular-nums', critical ? 'text-critical' : 'text-ink')}>{value}</dd>
+    <div className="flex flex-col">
+      <span className="text-xs text-ink-faint">{label}</span>
+      <span className={cx('text-xl font-semibold tabular-nums', critical ? 'text-critical' : 'text-ink')}>{value}</span>
     </div>
   )
   return hint ? <Tooltip label={hint}><div tabIndex={0} className="cursor-help">{body}</div></Tooltip> : body
 }
 
-/** Journal bytes by month of conversation creation: the trend to expect. */
-function Growth({ growth }: { growth: StorageDto['growth'] }) {
-  const t = useTranslate()
-  if (growth.length < 2) return null
-  const max = Math.max(1, ...growth.map((entry) => entry.bytes))
-  const month = (value: string) => new Date(`${value}-15`).toLocaleDateString(locale(), { month: 'short' })
+// ── Actions ───────────────────────────────────────────────────────────────────────────────────
+
+/** One action: what it is, its effect today, one control. The why lives behind the info icon. */
+function Row({ icon, title, hint, status, children }: { icon: ReactNode; title: string; hint: string; status?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2">
-      <span className="text-xs text-ink-faint">{t('storage.growth')}</span>
-      <div className="flex h-20 items-end gap-2">
-        {growth.map((entry) => (
-          <Tooltip key={entry.month} label={t('storage.growth.month', { month: month(entry.month), size: formatBytes(entry.bytes) })}>
-            <div className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-              <span className="truncate text-[0.6875rem] tabular-nums text-ink-faint">{formatBytes(entry.bytes)}</span>
-              <span className="w-full max-w-12 rounded-t-[4px] bg-accent/70" style={{ height: `${Math.max(2, (entry.bytes / max) * 70)}%` }} />
-            </div>
-          </Tooltip>
-        ))}
-      </div>
-      <div className="flex gap-2">{growth.map((entry) => <span key={entry.month} className="min-w-0 flex-1 truncate text-center text-[0.6875rem] text-ink-faint">{month(entry.month)}</span>)}</div>
-    </div>
+    <li className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2.5">
+      <span className="flex size-5 shrink-0 items-center justify-center text-ink-faint">{icon}</span>
+      <span className="flex min-w-[11rem] flex-1 items-center gap-0.5 text-sm font-medium">
+        <span className="truncate">{title}</span>
+        <InfoHint label={title} size={13}>{hint}</InfoHint>
+      </span>
+      {/* One group pushed right: on a phone it wraps under the title and stays on the right edge. */}
+      {status || children ? (
+        <span className="ml-auto flex shrink-0 items-center gap-3">
+          {status ? <span className="text-xs tabular-nums text-ink-faint">{status}</span> : null}
+          {children ? <span className="flex items-center gap-1">{children}</span> : null}
+        </span>
+      ) : null}
+    </li>
+  )
+}
+
+const delayOption = (t: Translate, days: number | null): string =>
+  days === null ? t('storage.never') : days === 0 ? t('storage.atArchive') : days >= 365 ? t('storage.afterYear') : t('storage.afterDays', { count: days })
+
+function Actions({ data, onCompact }: { data: StorageDto; onCompact: () => void }) {
+  const t = useTranslate()
+  const update = useUpdateStorageSettings()
+  const lighten = useStorageTask('lighten')
+  const reclaim = useStorageTask('reclaim')
+  const cancel = useCancelCompaction()
+  const { settings, move, database, compaction } = data
+  const gain = (list: StorageDto['retention'], days: number | null) => {
+    const entry = days === null ? undefined : list.find((item) => item.days === days)
+    if (!entry || !entry.sessions) return null
+    return entry.bytes === null ? t('storage.sessions', { count: entry.sessions }) : `≈ ${formatBytes(entry.bytes)}`
+  }
+  const retention = settings.retentionDays
+  const retentionGain = gain(data.retention, retention)
+  const lightenable = retention !== null && data.retention.find((entry) => entry.days === retention)?.sessions
+  const incremental = database.mode === 'incremental'
+  return (
+    <Card>
+      <ul className="divide-y divide-line">
+        <Row icon={<ImageIcon size={16} />} title={t('storage.images')} hint={t('storage.images.hint')}
+          status={move.pendingConversations === 0 ? <span className="flex items-center gap-1 text-positive"><Check size={13} />{t('storage.done')}</span>
+            : move.paused ? (
+              <Tooltip label={t('storage.images.waitingHint', { free: formatBytes(data.disk?.free ?? 0), floor: formatBytes(move.floor) })}>
+                <span tabIndex={0} className="cursor-help text-caution">{t('storage.images.waiting')}</span>
+              </Tooltip>
+            ) : t('storage.images.running')} />
+
+        <Row icon={<Scissors size={16} />} title={t('storage.lighten')} hint={t('storage.lighten.hint')} status={retentionGain}>
+          {lightenable ? (
+            <Tooltip label={t('storage.applyNow')}>
+              <IconButton size="sm" label={t('storage.applyNow')} disabled={lighten.isPending} onClick={() => lighten.mutate()}><Play size={14} /></IconButton>
+            </Tooltip>
+          ) : null}
+          <Select className="w-44" placeholder={t('storage.lighten')} value={String(retention ?? 'never')}
+            onChange={(value) => update.mutate({ retentionDays: value === 'never' ? null : Number(value) })}
+            options={[{ value: 'never', label: delayOption(t, null) }, ...STORAGE_RETENTION_DAYS.map((days) => ({ value: String(days), label: delayOption(t, days), hint: gain(data.retention, days) ?? undefined }))]} />
+        </Row>
+
+        <Row icon={<Trash2 size={16} />} title={t('storage.delete')} hint={t('storage.delete.hint')} status={gain(data.deletion, settings.deleteArchivedDays)}>
+          <Select className="w-44" placeholder={t('storage.delete')} value={String(settings.deleteArchivedDays ?? 'never')}
+            onChange={(value) => update.mutate({ deleteArchivedDays: value === 'never' ? null : Number(value) })}
+            options={[{ value: 'never', label: delayOption(t, null) }, ...STORAGE_DELETE_DAYS.map((days) => ({ value: String(days), label: delayOption(t, days), hint: gain(data.deletion, days) ?? undefined }))]} />
+        </Row>
+
+        <Row icon={<HardDrive size={16} />} title={t('storage.compact')} hint={t('storage.compact.hint')}
+          status={incremental
+            ? (database.freeBytes > 0 ? t('storage.compact.pending', { size: formatBytes(database.freeBytes) }) : <span className="flex items-center gap-1 text-positive"><Check size={13} />{t('storage.compact.automatic')}</span>)
+            : compaction.state === 'scheduled' ? t(data.canRestart ? (compaction.when === 'now' ? 'storage.compact.now' : 'storage.compact.idle') : 'storage.compact.launch')
+            : compaction.state === 'failed' ? (
+              <Tooltip label={compaction.error ?? ''}><span tabIndex={0} className="cursor-help text-critical">{t('storage.compact.failed')}</span></Tooltip>
+            ) : database.fileBytes - database.compactedBytes > 1024 ** 3 ? `≈ ${formatBytes(database.fileBytes - database.compactedBytes)}` : null}>
+          {incremental ? (database.freeBytes > 0 ? (
+            <Button size="sm" variant="secondary" disabled={data.reclaiming || reclaim.isPending} onClick={() => reclaim.mutate()}>{t('storage.compact.reclaim')}</Button>
+          ) : null) : compaction.state === 'scheduled' ? (
+            <Tooltip label={t('storage.compact.cancel')}>
+              <IconButton size="sm" label={t('storage.compact.cancel')} disabled={cancel.isPending} onClick={() => cancel.mutate()}><X size={14} /></IconButton>
+            </Tooltip>
+          ) : <Button size="sm" variant="secondary" onClick={onCompact}>{t('storage.compact.open')}</Button>}
+        </Row>
+      </ul>
+    </Card>
+  )
+}
+
+// ── Alerts ────────────────────────────────────────────────────────────────────────────────────
+
+function Alerts({ data }: { data: StorageDto }) {
+  const t = useTranslate()
+  const update = useUpdateStorageSettings()
+  const { settings } = data
+  const sizes = [...new Set([...ALERT_SIZES, ...(settings.alertDatabaseBytes ? [settings.alertDatabaseBytes] : [])])].sort((a, b) => a - b)
+  return (
+    <Card>
+      <ul className="divide-y divide-line">
+        <Row icon={<Bell size={16} />} title={t('storage.alert.database')} hint={t('storage.alert.hint')}>
+          <Select className="w-44" placeholder={t('storage.alert.database')} value={String(settings.alertDatabaseBytes ?? 'off')}
+            onChange={(value) => update.mutate({ alertDatabaseBytes: value === 'off' ? null : Number(value) })}
+            options={[{ value: 'off', label: t('storage.never') }, ...sizes.map((size) => ({ value: String(size), label: t('storage.alert.above', { size: formatBytes(size) }) }))]} />
+        </Row>
+        <Row icon={<Bell size={16} />} title={t('storage.alert.disk')} hint={t('storage.alert.hint')}
+          status={data.disk ? t('storage.alert.diskMargin', { size: formatBytes(data.disk.margin) }) : null}>
+          <Switch checked={settings.alertDisk} label={t('storage.alert.disk')} onCheckedChange={(on) => update.mutate({ alertDisk: on })} />
+        </Row>
+      </ul>
+    </Card>
   )
 }
 
@@ -147,187 +233,40 @@ function Growth({ growth }: { growth: StorageDto['growth'] }) {
 
 function Heaviest({ data }: { data: StorageDto }) {
   const t = useTranslate()
-  const rows = data.heaviest.filter((entry) => entry.bytes > 0).slice(0, 8)
+  const rows = data.heaviest.filter((entry) => entry.bytes > 0).slice(0, 5)
   if (!rows.length) return null
   const max = Math.max(...rows.map((entry) => entry.bytes))
   return (
-    <Card>
-      <CardHeader title={t('storage.heaviest.title')} icon={<Activity size={16} />} description={t('storage.heaviest.description')} />
-      <ul className="divide-y divide-line">
-        {rows.map((entry) => (
-          <li key={entry.id} className="grid grid-cols-[1.25rem_minmax(0,1fr)_5rem] items-center gap-x-3 px-5 py-2.5 sm:grid-cols-[1.25rem_minmax(0,1fr)_9rem]">
-            <AgentIcon agent={entry.agent} size={15} />
-            <div className="min-w-0">
-              <Link to={conversationPath({ projectId: entry.projectId, id: entry.id })} className="flex min-w-0 items-center gap-1 text-sm font-medium hover:text-accent">
-                <span className="truncate">{entry.title || t('storage.untitled')}</span><ArrowUpRight size={12} className="shrink-0 text-ink-faint" />
-              </Link>
-              <div className="mt-0.5 flex min-w-0 flex-wrap gap-x-1.5 text-xs text-ink-faint">
-                {entry.projectName ? <><span className="text-ink-soft">{entry.projectName}</span><span aria-hidden>·</span></> : null}
-                <span>{new Date(entry.updatedAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</span>
-                {entry.archived ? <><span aria-hidden>·</span><span>{t('storage.heaviest.archived')}</span></> : null}
-                {entry.imageShare !== null && entry.imageShare > 0.3 ? <><span aria-hidden>·</span><span className="flex items-center gap-1"><ImageIcon size={11} />{t('storage.heaviest.images', { percent: Math.round(entry.imageShare * 100) })}</span></> : null}
+    <section aria-labelledby="storage-heaviest" className="flex flex-col gap-2">
+      <h3 id="storage-heaviest" className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-faint">{t('storage.heaviest')}</h3>
+      <Card>
+        <ul className="divide-y divide-line">
+          {rows.map((entry) => (
+            <li key={entry.id} className="grid grid-cols-[1.25rem_minmax(0,1fr)_5rem] items-center gap-x-3 px-5 py-2.5 sm:grid-cols-[1.25rem_minmax(0,1fr)_8rem]">
+              <AgentIcon agent={entry.agent} size={15} />
+              <div className="min-w-0">
+                <Link to={conversationPath({ projectId: entry.projectId, id: entry.id })} className="flex min-w-0 items-center gap-1 text-sm hover:text-accent">
+                  <span className="truncate">{entry.title || t('storage.untitled')}</span><ArrowUpRight size={12} className="shrink-0 text-ink-faint" />
+                </Link>
+                <span className="block truncate text-xs text-ink-faint">
+                  {[entry.projectName, new Date(entry.updatedAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }), entry.archived ? t('storage.archived') : null].filter(Boolean).join(' · ')}
+                </span>
               </div>
-            </div>
-            <div className="flex flex-col items-end gap-1.5">
-              <span className="text-sm tabular-nums">{formatBytes(entry.bytes)}</span>
-              <span className="h-1 w-full rounded-full bg-sunken"><span className="block h-full rounded-full bg-accent/70" style={{ width: `${(entry.bytes / max) * 100}%` }} /></span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
-// ── Lighten ───────────────────────────────────────────────────────────────────────────────────
-
-const delayLabel = (t: Translate, days: number) => days === 0 ? t('storage.delay.archive') : t('storage.delay.days', { count: days })
-
-function Lighten({ data }: { data: StorageDto }) {
-  const t = useTranslate()
-  const update = useUpdateStorageSettings()
-  const lighten = useStorageTask('lighten')
-  const { settings, move } = data
-  const [retention, setRetention] = useState(String(settings.retentionDays ?? 30))
-  useEffect(() => { if (settings.retentionDays !== null) setRetention(String(settings.retentionDays)) }, [settings.retentionDays])
-  const estimate = (list: StorageDto['retention'], days: number | null) => list.find((entry) => entry.days === days)
-  const kept = estimate(data.retention, Number(retention))
-  const deletion = estimate(data.deletion, settings.deleteArchivedDays)
-  const needed = move.pendingBytes + move.floor
-  return (
-    <Card>
-      <CardHeader title={t('storage.lighten.title')} icon={<Feather size={16} />} description={t('storage.lighten.description')} />
-      <div className="divide-y divide-line">
-        <Rule title={t('storage.images.title')} badge={<Badge tone="accent">{t('storage.automatic')}</Badge>} description={t('storage.images.description')}>
-          {move.pendingConversations === 0 ? (
-            <p className="flex items-center gap-1.5 text-xs text-positive"><Check size={13} />{t('storage.images.done')}</p>
-          ) : (
-            <p className={cx('text-xs', move.paused ? 'text-caution' : 'text-ink-faint')}>
-              {move.paused
-                ? t('storage.images.paused', { count: move.pendingConversations, needed: formatBytes(needed), free: formatBytes(data.disk?.free ?? 0) })
-                : move.running ? t('storage.images.running', { count: move.pendingConversations }) : t('storage.images.pending', { count: move.pendingConversations })}
-            </p>
-          )}
-        </Rule>
-
-        <Rule title={t('storage.retention.title')} description={t('storage.retention.description')}
-          control={<Switch checked={settings.retentionDays !== null} label={t('storage.retention.title')}
-            onCheckedChange={(on) => update.mutate({ retentionDays: on ? Number(retention) : null })} />}>
-          <div className={cx('flex flex-col gap-2', settings.retentionDays === null && 'opacity-70')}>
-            <Segmented label={t('storage.retention.when')} value={retention} className="self-start"
-              onChange={(value) => { setRetention(value); if (settings.retentionDays !== null) update.mutate({ retentionDays: Number(value) }) }}
-              options={STORAGE_RETENTION_DAYS.map((days) => ({ value: String(days), label: delayLabel(t, days), text: delayLabel(t, days) }))} />
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="text-xs tabular-nums text-ink-faint">
-                {kept && kept.sessions
-                  ? kept.bytes === null ? t('storage.estimate.sessionsOnly', { count: kept.sessions }) : t('storage.estimate', { count: kept.sessions, size: formatBytes(kept.bytes) })
-                  : t('storage.estimate.none')}
-              </p>
-              {settings.retentionDays !== null && kept?.sessions ? (
-                <Button size="sm" variant="secondary" disabled={lighten.isPending} onClick={() => lighten.mutate()}>{t('storage.retention.now')}</Button>
-              ) : null}
-            </div>
-          </div>
-        </Rule>
-
-        <Rule title={t('storage.delete.title')} badge={<Badge tone="caution">{t('storage.delete.badge')}</Badge>} description={t('storage.delete.description')}>
-          <div className="flex flex-col gap-2">
-            <Segmented label={t('storage.delete.title')} value={String(settings.deleteArchivedDays ?? 'never')} className="self-start"
-              onChange={(value) => update.mutate({ deleteArchivedDays: value === 'never' ? null : Number(value) })}
-              options={[{ value: 'never', label: t('storage.delete.never'), text: t('storage.delete.never') },
-                ...STORAGE_DELETE_DAYS.map((days) => ({ value: String(days), label: delayLabel(t, days), text: delayLabel(t, days) }))]} />
-            <p className="text-xs tabular-nums text-ink-faint">
-              {settings.deleteArchivedDays === null ? t('storage.delete.off')
-                : deletion?.sessions ? t('storage.delete.estimate', { count: deletion.sessions, size: formatBytes(deletion.bytes ?? 0) }) : t('storage.estimate.none')}
-            </p>
-          </div>
-        </Rule>
-      </div>
-    </Card>
-  )
-}
-
-function Rule({ title, description, badge, control, children }: { title: string; description: string; badge?: ReactNode; control?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3 px-5 py-4">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">{title}{badge}</h3>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-faint">{description}</p>
-        </div>
-        {control}
-      </div>
-      {children}
+              <div className="flex flex-col items-end gap-1.5">
+                <span className="text-sm tabular-nums">{formatBytes(entry.bytes)}</span>
+                <span className="h-1 w-full rounded-full bg-sunken"><span className="block h-full rounded-full bg-accent/70" style={{ width: `${(entry.bytes / max) * 100}%` }} /></span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
     </section>
   )
 }
 
-// ── Reclaim ───────────────────────────────────────────────────────────────────────────────────
+// ── Compaction ────────────────────────────────────────────────────────────────────────────────
 
-function Reclaim({ data, onConvert }: { data: StorageDto; onConvert: () => void }) {
-  const t = useTranslate()
-  const reclaim = useStorageTask('reclaim')
-  const cancel = useCancelCompaction()
-  const { database, compaction } = data
-  const incremental = database.mode === 'incremental'
-  return (
-    <Card>
-      <CardHeader title={t('storage.reclaim.title')} icon={<HardDrive size={16} />} description={t('storage.reclaim.description')}
-        actions={incremental ? <Badge tone="positive">{t('storage.mode.incremental')}</Badge> : <Badge>{t('storage.mode.classic')}</Badge>} />
-      <CardBody className="flex flex-col gap-4">
-        {compaction.state === 'done' && compaction.result ? (
-          <Banner tone="positive">{t('storage.convert.done', { before: formatBytes(compaction.result.before), after: formatBytes(compaction.result.after) })}</Banner>
-        ) : null}
-        {compaction.state === 'failed' ? <Banner>{t('storage.convert.failed')} {compaction.error}</Banner> : null}
-        {incremental ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-ink-soft">{t('storage.reclaim.incremental')}</p>
-            <span className="text-xs tabular-nums text-ink-faint">{t('storage.reclaim.pending', { size: formatBytes(database.freeBytes) })}</span>
-            {database.freeBytes > 0 ? (
-              <Button size="sm" variant="secondary" disabled={data.reclaiming || reclaim.isPending} onClick={() => reclaim.mutate()}>
-                {data.reclaiming ? t('storage.reclaim.running') : t('storage.reclaim.now')}
-              </Button>
-            ) : null}
-          </div>
-        ) : compaction.state === 'scheduled' ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-ink-soft">
-              {!data.canRestart ? t('storage.convert.scheduledLaunch') : compaction.when === 'idle' ? t('storage.convert.scheduledIdle') : t('storage.convert.scheduledNow')}
-            </p>
-            <Button size="sm" variant="ghost" disabled={cancel.isPending} onClick={() => cancel.mutate()}>{t('storage.convert.cancel')}</Button>
-          </div>
-        ) : (
-          <>
-            <p className="text-sm text-ink-soft">
-              {database.freeBytes > GB ? t('storage.reclaim.classicFree', { size: formatBytes(database.freeBytes) }) : t('storage.reclaim.classic')}
-            </p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Need label={t('storage.need.compacted')} value={formatBytes(database.compactedBytes)} />
-              <Need label={t('storage.need.space')} value={formatBytes(database.compactedBytes)} hint={t('storage.need.space.hint')} />
-              <Need label={t('storage.need.stop')} value={data.canRestart ? t('storage.need.stop.server') : t('storage.need.stop.desktop')} hint={data.canRestart ? t('storage.need.stop.server.hint') : t('storage.need.stop.desktop.hint')} />
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button size="sm" onClick={onConvert}>{t('storage.convert.open')}</Button>
-              {data.move.pendingConversations > 0 ? <span className="text-xs text-ink-faint">{t('storage.convert.afterImages')}</span> : null}
-            </div>
-          </>
-        )}
-      </CardBody>
-    </Card>
-  )
-}
-
-function Need({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  const body = (
-    <div className="rounded-md border border-line bg-sunken/50 px-3 py-2">
-      <div className={cx('text-xs text-ink-faint', hint && 'underline decoration-dotted underline-offset-2')}>{label}</div>
-      <div className="text-sm font-medium tabular-nums">{value}</div>
-    </div>
-  )
-  return hint ? <Tooltip label={hint}><div tabIndex={0} className="cursor-help">{body}</div></Tooltip> : body
-}
-
-function ConvertDialog({ open, onOpenChange, data }: { open: boolean; onOpenChange: (open: boolean) => void; data: StorageDto }) {
+function CompactDialog({ open, onOpenChange, data }: { open: boolean; onOpenChange: (open: boolean) => void; data: StorageDto }) {
   const t = useTranslate()
   const schedule = useScheduleCompaction()
   const needed = data.database.compactedBytes * 1.02
@@ -335,95 +274,56 @@ function ConvertDialog({ open, onOpenChange, data }: { open: boolean; onOpenChan
   const [path, setPath] = useState<string | null>(null)
   const [when, setWhen] = useState<'idle' | 'now'>('idle')
   const [accepted, setAccepted] = useState(false)
-  const chosen = data.places.find((place) => place.path === path) ?? data.places.find((place) => fits(place) && !place.volatile) ?? null
+  const chosen = data.places.find((place) => place.path === path) ?? data.places.find((place) => fits(place) && !place.volatile) ?? data.places.find(fits) ?? null
   const ready = !!chosen && fits(chosen) && (!chosen.volatile || accepted)
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) schedule.reset() }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
         <Dialog.Content aria-describedby={undefined}
-          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl border border-line shadow-pop sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[min(34rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
-          <div className="flex items-center gap-2 border-b border-line px-5 py-3">
-            <Dialog.Title className="text-sm font-semibold">{t('storage.convert.title')}</Dialog.Title>
+          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl border border-line shadow-pop sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[min(30rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
+          <div className="flex items-center gap-1 border-b border-line px-5 py-3">
+            <Dialog.Title className="text-sm font-semibold">{t('storage.compact')}</Dialog.Title>
+            <InfoHint label={t('storage.compact')} size={13}>{t('storage.compact.safety')}</InfoHint>
             <Dialog.Close asChild><IconButton label={t('common.close')} className="ml-auto"><X size={18} /></IconButton></Dialog.Close>
           </div>
-          <div className="flex flex-col gap-5 overflow-y-auto px-5 py-4">
-            <section className="flex flex-col gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">{t('storage.convert.where', { size: formatBytes(data.database.compactedBytes) })}</h3>
+          <div className="flex flex-col gap-4 overflow-y-auto px-5 py-4">
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1 text-xs text-ink-faint">{t('storage.compact.where', { size: formatBytes(data.database.compactedBytes) })}</legend>
               {data.places.map((place) => {
                 const enough = fits(place)
                 return (
-                  <label key={place.path} className={cx('flex items-center gap-3 rounded-md border px-3 py-2', chosen?.path === place.path ? 'border-accent bg-accent-wash' : 'border-line', enough ? 'cursor-pointer' : 'opacity-60')}>
+                  <label key={place.path} className={cx('flex items-center gap-3 rounded-md border px-3 py-2', chosen?.path === place.path ? 'border-accent bg-accent-wash' : 'border-line', enough ? 'cursor-pointer' : 'opacity-50')}>
                     <input type="radio" name="storage-place" checked={chosen?.path === place.path} disabled={!enough} onChange={() => { setPath(place.path); setAccepted(false) }} className="accent-[var(--color-accent)]" />
-                    <span className="min-w-0 flex-1">
-                      <code className="block truncate font-mono text-[0.8125rem]">{place.path}</code>
-                      <span className="block text-xs text-ink-faint">{place.volatile ? t('storage.place.volatile') : place.sameDisk ? t('storage.place.same') : t('storage.place.other')}</span>
-                    </span>
-                    <span className={cx('shrink-0 text-xs tabular-nums', enough ? 'text-ink-soft' : 'text-critical')}>{t('storage.figure.diskFree', { free: formatBytes(place.free) })}</span>
+                    <code className="min-w-0 flex-1 truncate font-mono text-[0.8125rem]">{place.path}</code>
+                    {place.volatile ? <span className="text-xs text-caution">{t('storage.compact.memory')}</span> : null}
+                    <span className={cx('shrink-0 text-xs tabular-nums', enough ? 'text-ink-faint' : 'text-critical')}>{t('storage.free', { size: formatBytes(place.free) })}</span>
                   </label>
                 )
               })}
-              {!data.places.some(fits) ? <p className="text-xs text-critical">{t('storage.convert.noRoom', { size: formatBytes(needed) })}</p> : null}
+              {!data.places.some(fits) ? <p className="text-xs text-critical">{t('storage.compact.noRoom')}</p> : null}
               {chosen?.volatile ? (
-                <label className="flex items-start gap-2 text-xs text-caution">
+                <label className="mt-1 flex items-start gap-2 text-xs text-ink-soft">
                   <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
-                  {t('storage.place.volatile.accept')}
+                  {t('storage.compact.memoryRisk')}
                 </label>
               ) : null}
-            </section>
+            </fieldset>
             {data.canRestart ? (
-              <section className="flex flex-col gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">{t('storage.convert.when')}</h3>
-                <Segmented label={t('storage.convert.when')} value={when} onChange={setWhen} className="self-start"
-                  options={[{ value: 'idle', label: t('storage.convert.idle'), text: t('storage.convert.idle') }, { value: 'now', label: t('storage.convert.now'), text: t('storage.convert.now') }]} />
-                <p className="text-xs text-ink-faint">{when === 'idle' ? t('storage.convert.idle.hint') : t('storage.convert.now.hint')}</p>
-              </section>
-            ) : <p className="text-xs text-ink-faint">{t('storage.convert.desktop')}</p>}
-            <Banner tone="info">{t('storage.convert.safety')}</Banner>
+              <Segmented label={t('storage.compact.when')} value={when} onChange={setWhen} className="self-start"
+                options={[{ value: 'idle', label: t('storage.compact.whenIdle'), text: t('storage.compact.whenIdle') }, { value: 'now', label: t('storage.compact.whenNow'), text: t('storage.compact.whenNow') }]} />
+            ) : <p className="text-xs text-ink-faint">{t('storage.compact.launch')}</p>}
             {schedule.error ? <Banner>{schedule.error.message}</Banner> : null}
           </div>
           <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
             <Dialog.Close asChild><Button size="sm" variant="ghost">{t('common.cancel')}</Button></Dialog.Close>
             <Button size="sm" disabled={!ready || schedule.isPending}
               onClick={() => chosen && schedule.mutate({ workDir: chosen.path, when: data.canRestart ? when : 'idle' }, { onSuccess: () => onOpenChange(false) })}>
-              {data.canRestart && when === 'now' ? t('storage.convert.confirmNow') : t('storage.convert.confirm')}
+              {t('storage.compact.confirm')}
             </Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
-  )
-}
-
-// ── Watch ─────────────────────────────────────────────────────────────────────────────────────
-
-const ALERT_SIZES = [20, 50, 100, 200].map((size) => size * 1024 ** 3)
-
-function Watch({ data }: { data: StorageDto }) {
-  const t = useTranslate()
-  const update = useUpdateStorageSettings()
-  const { settings } = data
-  const suggested = ALERT_SIZES.find((size) => size > data.database.fileBytes * 1.2) ?? ALERT_SIZES.at(-1)!
-  return (
-    <Card>
-      <CardHeader title={t('storage.watch.title')} icon={<Bell size={16} />} description={t('storage.watch.description')} />
-      <CardBody className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <Switch checked={settings.alertDatabaseBytes !== null} label={t('storage.watch.database')}
-            onCheckedChange={(on) => update.mutate({ alertDatabaseBytes: on ? suggested : null })} />
-          <span className="flex-1">{t('storage.watch.database')}</span>
-          {settings.alertDatabaseBytes !== null ? (
-            <Segmented label={t('storage.watch.database')} value={String(settings.alertDatabaseBytes)} onChange={(value) => update.mutate({ alertDatabaseBytes: Number(value) })}
-              options={[...new Set([...ALERT_SIZES, settings.alertDatabaseBytes])].sort((a, b) => a - b).map((size) => ({ value: String(size), label: formatBytes(size), text: formatBytes(size) }))} />
-          ) : null}
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          <Switch checked={settings.alertDisk} label={t('storage.watch.disk')} onCheckedChange={(on) => update.mutate({ alertDisk: on })} />
-          <span className="flex-1">{t('storage.watch.disk')}</span>
-          {data.disk ? <span className="text-xs tabular-nums text-ink-faint">{t('storage.watch.diskMargin', { size: formatBytes(data.disk.margin) })}</span> : null}
-        </div>
-        <p className="text-xs text-ink-faint">{t('storage.watch.where')}</p>
-      </CardBody>
-    </Card>
   )
 }

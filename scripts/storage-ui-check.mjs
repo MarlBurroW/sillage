@@ -80,25 +80,29 @@ try {
   }
 
   const { context, page } = await open('alex', { width: 1440, height: 900 })
-  await page.getByRole('heading', { name: "La base aujourd'hui" }).waitFor()
-  // A demo database is new, so it was created in incremental mode.
-  await page.getByText('Mode incrémental').waitFor()
-  await page.getByRole('button', { name: 'Mesurer' }).click()
-  await page.getByText(/Mesurée il y a/).waitFor({ timeout: 60_000 })
-  await page.getByText('Lignes brutes des CLI').first().waitFor()
+  await page.getByText('Compacter la base').waitFor({ timeout: 60_000 })
+  // A demo database is new, so it was created in incremental mode: nothing to compact.
+  await page.getByText('Automatique').first().waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Compacter…' }).count(), 0)
+  await page.getByRole('button', { name: 'Mesurer le contenu' }).click()
+  await page.getByText('Données brutes des CLI').first().waitFor({ timeout: 60_000 })
 
   // A rule is saved and read back by the server.
-  await page.getByRole('switch', { name: 'Alléger les anciennes sessions' }).click()
-  await page.waitForResponse((response) => response.url().endsWith('/api/storage/settings') && response.ok())
-  const saved = await (await page.request.get(`${base}/api/storage`)).json()
-  assert.equal(saved.settings.retentionDays, 30)
-  await page.getByRole('radio', { name: "90 jours après l'archivage" }).first().click()
-  await page.waitForResponse((response) => response.url().endsWith('/api/storage/settings') && response.ok())
+  const choose = async (select, option) => {
+    await page.getByRole('combobox', { name: select }).click()
+    const saved = page.waitForResponse((response) => response.url().endsWith('/api/storage/settings') && response.ok())
+    await page.getByRole('option', { name: option }).click()
+    await saved
+  }
+  await choose('Alléger les archives', /Après 30 jours/)
+  assert.equal((await (await page.request.get(`${base}/api/storage`)).json()).settings.retentionDays, 30)
+  await choose('Alléger les archives', /Après 90 jours/)
   assert.equal((await (await page.request.get(`${base}/api/storage`)).json()).settings.retentionDays, 90)
+  await choose('Alerte : taille de la base', /Au-delà de 50/)
+  assert.ok((await (await page.request.get(`${base}/api/storage`)).json()).settings.alertDatabaseBytes > 0)
   if (shots) await page.screenshot({ path: join(shots, 'storage-admin.png'), fullPage: true })
 
-  // Incremental already: the conversion is not offered; plan it through the API on a classic copy instead.
-  assert.equal(await page.getByRole('button', { name: 'Planifier la conversion…' }).count(), 0)
+  // Incremental already, so the dialog is not offered: plan and cancel through the API.
   const plan = await page.request.post(`${base}/api/storage/compaction`, { data: { workDir: join(data, 'data'), when: 'idle' } })
   assert.equal(plan.status(), 202)
   assert.equal((await (await page.request.get(`${base}/api/storage`)).json()).compaction.state, 'scheduled')
@@ -112,7 +116,7 @@ try {
   await member.context.close()
 
   const phone = await open('alex', { width: 390, height: 844 })
-  await phone.page.getByRole('heading', { name: "La base aujourd'hui" }).waitFor()
+  await phone.page.getByText('Compacter la base').waitFor({ timeout: 60_000 })
   const overflow = await phone.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   assert.ok(overflow <= 0, `page wider than the phone by ${overflow}px`)
   if (shots) await phone.page.screenshot({ path: join(shots, 'storage-phone.png'), fullPage: true })
