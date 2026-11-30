@@ -101,7 +101,7 @@ try {
   for (const title of ['Processeur', 'Mémoire']) await page.getByRole('heading', { name: title, exact: true }).waitFor()
   await page.getByRole('heading', { name: /^Disque / }).waitFor()
   const list = page.getByRole('region', { name: 'Qui consomme quoi' })
-  await list.getByText('serveur, base, aperçus').waitFor()
+  await list.getByText('serveur, base, aperçus').first().waitFor()
   const first = await (await page.request.get(`${base}/api/resources`)).json()
   await delay(first.intervalMs + 500)
   const second = await (await page.request.get(`${base}/api/resources`)).json()
@@ -143,6 +143,8 @@ try {
   const overflow = await phone.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   assert.ok(overflow <= 0, `page wider than the phone by ${overflow}px`)
   await phone.page.getByRole('region', { name: 'Qui consomme quoi' }).getByRole('button', { name: 'CPU' }).waitFor()
+  // Let the drawer finish sliding away before the capture.
+  await phone.page.waitForTimeout(600)
   if (shots) await phone.page.screenshot({ path: join(shots, 'resources-phone.png'), fullPage: true })
   await phone.context.close()
 
