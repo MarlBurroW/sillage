@@ -28,7 +28,7 @@ export function ActionProposalStrip({ tool, conversationId }: { tool: ToolItem; 
 
   if (action.status === 'proposed') {
     return (
-      <div className="flex flex-wrap items-center gap-2 border-t border-caution/35 bg-caution/10 px-2.5 py-2 text-xs text-caution" data-action-proposal>
+      <div className="flex flex-wrap items-center gap-2 sg-notice sg-notice-caution px-2.5 py-2 text-xs" data-action-proposal>
         <ShieldQuestion size={14} className="shrink-0" />
         <span className="min-w-0 flex-1">{t('actions.inline.pending', { label: action.label })}</span>
         <Button size="sm" variant="secondary" onClick={() => handlers.onReview(action)}>

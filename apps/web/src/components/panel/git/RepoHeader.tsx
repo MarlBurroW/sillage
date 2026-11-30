@@ -262,7 +262,7 @@ export function OperationBanner({ repo }: { repo: GitRepoStatusDto }) {
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-caution/35 bg-caution/10 px-2.5 py-2 text-xs text-caution"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sg-notice sg-notice-caution px-2.5 py-2 text-xs"
     >
       <AlertTriangle size={14} className="shrink-0" />
       <span className="min-w-0 flex-1">

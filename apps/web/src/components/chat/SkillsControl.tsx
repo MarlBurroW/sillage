@@ -68,7 +68,7 @@ function SkillsInventory({ projectId, config, skills, commands, onClose }: Omit<
       {view === 'library' ? <section>
         <p className="py-3 text-xs text-ink-faint">{t('composer.skills.configuredHint')}</p>
         {library.isPending ? <SkillLoading compact label={t('composer.skills.loading')} /> : null}
-        {library.isError ? <p role="alert" className="py-3 text-sm text-critical">{t('composer.skills.error')}</p> : null}
+        {library.isError ? <p role="alert" className="py-3 text-sm sg-notice sg-notice-critical sg-notice-message">{t('composer.skills.error')}</p> : null}
         {!library.isPending && !library.isError && !libraryEnabled ? <p className="py-3 text-sm text-ink-faint">{t('composer.skills.disabled')}</p> : null}
         {libraryEnabled && visibleLibrary.map((skill) => <InventoryRow key={skill.id} name={skill.name} description={skill.description}
           scope={t(skill.scope === 'project' ? 'composer.skills.project' : 'composer.skills.global')} />)}

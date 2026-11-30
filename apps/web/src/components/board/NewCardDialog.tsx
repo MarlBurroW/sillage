@@ -54,7 +54,7 @@ export function NewCardDialog({ projectId, link, open, onClose, onCreated }: {
               />
             ) : null}
             <p className="text-xs text-ink-faint">{t('board.create.filesHint')}</p>
-            {create.isError ? <p role="alert" className="text-sm text-critical">{create.error.message}</p> : null}
+            {create.isError ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{create.error.message}</p> : null}
           </div>
           <footer className="flex justify-end gap-2 border-t border-line px-5 py-4">
             <Button type="button" variant="ghost" disabled={create.isPending} onClick={onClose}>{t('board.card.cancel')}</Button>

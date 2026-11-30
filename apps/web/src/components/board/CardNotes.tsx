@@ -52,7 +52,7 @@ export function CardNotes({
 
       {isPending ? <p className="text-sm text-ink-faint">{t('board.card.notes.loading')}</p> : isError ? (
         <div role="alert">
-          <p className="text-sm text-critical">{t('board.card.notes.loadError')}</p>
+          <p className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.card.notes.loadError')}</p>
           <Button variant="ghost" size="sm" onClick={() => void refetch()}>{t('agent.install.retry')}</Button>
         </div>
       ) : ordered[0] ? (
@@ -97,7 +97,7 @@ export function CardNotes({
           <p className="text-xs text-ink-faint">{t('board.card.notes.draft')}</p>
         </>
       ) : null}
-      {addNote.isError ? <p role="alert" className="text-sm text-critical">{t('board.card.notes.saveError')}</p> : null}
+      {addNote.isError ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.card.notes.saveError')}</p> : null}
     </div>
   )
 }
@@ -175,7 +175,7 @@ function Note({
           ? [t('board.card.notes.moved', { from: columnLabel(note.move.from), to: columnLabel(note.move.to) }), note.move.reason].filter(Boolean).join(' ')
           : note.body}
       </p>
-      {remove.isError ? <p role="alert" className="mt-1 text-sm text-critical">{t('board.card.notes.removeError')}</p> : null}
+      {remove.isError ? <p role="alert" className="mt-1 text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.card.notes.removeError')}</p> : null}
     </li>
   )
 }

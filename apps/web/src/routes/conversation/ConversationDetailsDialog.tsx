@@ -184,7 +184,7 @@ export function ConversationDetailsDialog({
           </div>
           {/* Spelled out, not only in the tooltip: phones have no hover. */}
           {versionGap ? (
-            <p className="mt-3 flex items-start gap-1.5 text-xs text-caution">
+            <p className="mt-3 flex items-start gap-1.5 text-xs sg-notice sg-notice-caution sg-notice-message">
               <TriangleAlert size={12} className="mt-0.5 shrink-0" />
               <span>{state.cliVersion} · {versionGap}</span>
             </p>

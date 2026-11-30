@@ -110,15 +110,15 @@ export function ActionRunToast({ id, notice }: { id: string; notice: ActionRunNo
     <div
       role="status"
       className={cx(
-        'surface pointer-events-auto flex gap-3 rounded-xl border p-3.5 shadow-pop',
-        ok ? 'border-positive/40' : stopped ? 'border-line' : 'border-critical/40',
+        'pointer-events-auto flex gap-3 p-3.5 shadow-pop',
+        ok ? 'surface rounded-xl border border-positive/40' : stopped ? 'surface rounded-xl border border-line' : 'sg-notice sg-notice-critical',
       )}
     >
       <span className={cx('mt-0.5 shrink-0', tone)}>
         {ok ? <CircleCheck size={18} /> : stopped ? <CircleSlash size={18} /> : <CircleX size={18} />}
       </span>
       <div className="min-w-0 flex-1">
-        <p className={cx('text-xs font-medium', tone)}>
+        <p className={cx('text-xs font-medium', ok || stopped ? tone : 'text-ink')}>
           {t(TITLES[notice.outcome], { code: notice.exitCode ?? '' })}
         </p>
         <p className="mt-0.5 truncate text-sm font-medium text-ink">{notice.label}</p>

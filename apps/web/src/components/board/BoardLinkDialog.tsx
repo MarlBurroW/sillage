@@ -284,7 +284,7 @@ export function BoardLinkDialog({
               <input type="checkbox" className="mt-1" checked={keepCards} onChange={(event) => setKeepCards(event.target.checked)} />
               <span>{t('board.github.unlink.keep')}</span>
             </label>
-            {unlink.isError ? <p role="alert" className="text-critical">{unlink.error.message}</p> : null}
+            {unlink.isError ? <p role="alert" className="sg-notice sg-notice-critical sg-notice-message">{unlink.error.message}</p> : null}
           </ConfirmDialog>
         </Dialog.Content>
       </Dialog.Portal>

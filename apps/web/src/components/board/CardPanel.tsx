@@ -273,7 +273,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
                 <button type="button" onClick={() => setEditing(true)} className="w-full py-6 text-left text-sm text-ink-faint hover:text-accent">{t('board.editor.addDescription')}</button>}
             </div>
           </>}
-          {updateCard.isError ? <p role="alert" className="text-sm text-critical">{t('board.card.saveError')}</p> : null}
+          {updateCard.isError ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.card.saveError')}</p> : null}
         </div>
         <CardRelations key={`relations-${card.id}`} card={card} projectId={projectId} onSelect={onSelectCard} />
         <CardAttachments key={card.id} cardId={card.id} projectId={projectId} />
@@ -344,7 +344,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
             deleteCard.mutate(card.id, { onSuccess: () => onClose?.() })
           }}><Trash2 size={15} /></IconButton>
         </>}
-        {deleteCard.isError ? <p role="alert" className="w-full text-sm text-critical">{t('board.files.error')}</p> : null}
+        {deleteCard.isError ? <p role="alert" className="w-full text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.files.error')}</p> : null}
       </footer>
 
       <ConfirmDialog

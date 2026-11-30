@@ -316,7 +316,7 @@ function CallView({
           />
           <div className="max-h-[28rem] overflow-auto rounded-md border border-line px-1 py-1">
             {part === 'payload' ? (
-              json ? <PayloadTree value={event.payload} root="payload" onFilter={onFilter} onInsert={onInsert} /> : <p className="px-2 py-2 text-xs text-caution">{t('automation.bench.notJson')}</p>
+              json ? <PayloadTree value={event.payload} root="payload" onFilter={onFilter} onInsert={onInsert} /> : <p className="px-2 py-2 text-xs sg-notice sg-notice-caution sg-notice-message">{t('automation.bench.notJson')}</p>
             ) : (
               <PayloadTree value={event.headers} root="headers" onFilter={onFilter} onInsert={onInsert} />
             )}
@@ -335,7 +335,7 @@ function CallView({
               className="rounded-md border border-line bg-sunken px-3 py-2 font-mono text-xs text-ink outline-none transition-colors hover:border-line-strong focus:border-accent"
             />
             <p className="text-xs text-ink-faint">{t('automation.bench.headersHint')}</p>
-            {invalid > 0 ? <p className="text-xs text-caution">{t('automation.bench.headersInvalid', { count: invalid })}</p> : null}
+            {invalid > 0 ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{t('automation.bench.headersInvalid', { count: invalid })}</p> : null}
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-ink-soft">{t('automation.bench.body')}</span>
@@ -348,7 +348,7 @@ function CallView({
               language="payload.json"
               maxHeight="22rem"
             />
-            {!json ? <p className="text-xs text-caution">{t('automation.bench.notJson')}</p> : null}
+            {!json ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{t('automation.bench.notJson')}</p> : null}
           </div>
         </>
       )}
