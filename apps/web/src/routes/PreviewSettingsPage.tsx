@@ -71,7 +71,7 @@ export function PreviewSettingsPage() {
           <CardHeader title={t('previewSettings.check.title')} icon={<RefreshCw size={16} />} />
           <CardBody className="flex flex-col gap-3 text-sm">
             {check.data ? (
-              <div data-preview-check={check.data.status} className={`flex items-start gap-2 ${check.data.status === 'ok' ? 'text-positive' : 'text-caution'}`}>
+              <div data-preview-check={check.data.status} className={`flex items-start gap-2 ${check.data.status === 'ok' ? 'text-positive' : 'sg-notice sg-notice-caution px-3 py-2'}`}>
                 {check.data.status === 'ok' ? <CircleCheck size={16} className="mt-0.5 shrink-0" /> : <TriangleAlert size={16} className="mt-0.5 shrink-0" />}
                 <div className="min-w-0">
                   <p className="font-medium">{t(`previewSettings.check.${check.data.status}`)}</p>

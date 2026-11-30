@@ -4,6 +4,7 @@
 @import './thread-loading.css';
 @import './tools.css';
 @import './thinking.css';
+@import './notices.css';
 
 /*
  * Map tokens into Tailwind's namespace. Tailwind keys and source tokens must never share names or

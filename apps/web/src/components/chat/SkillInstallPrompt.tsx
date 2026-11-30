@@ -147,7 +147,7 @@ export function SkillInstallPrompt({
       ) : null}
 
       {pending && !canDecide ? <p className="mt-2 text-xs text-ink-faint">{t('skillInstall.ownerOnly')}</p> : null}
-      {answer.error ? <p className="mt-2 text-xs text-critical">{answer.error.message}</p> : null}
+      {answer.error ? <p className="mt-2 text-xs sg-notice sg-notice-critical sg-notice-message">{answer.error.message}</p> : null}
     </div>
   )
 }

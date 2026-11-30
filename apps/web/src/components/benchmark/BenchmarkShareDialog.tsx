@@ -387,7 +387,7 @@ function LinkRow({ link, stale, refreshing, onRefresh, onRevoke }: {
           {' · '}{t('export.expiry')}: {link.expiresAt ? new Date(link.expiresAt).toLocaleDateString(lang) : t('export.expiry.never')}
         </p>
         {link.refreshable
-          ? (stale ? <p className="mt-0.5 text-xs text-caution" data-share-link-stale>{t('benchmark.share.links.stale')}</p> : null)
+          ? (stale ? <p className="mt-0.5 text-xs sg-notice sg-notice-caution sg-notice-message" data-share-link-stale>{t('benchmark.share.links.stale')}</p> : null)
           : <p className="mt-0.5 text-xs text-ink-faint">{t('benchmark.share.links.notRefreshable')}</p>}
       </div>
       {link.url ? (

@@ -32,7 +32,7 @@ export function ScheduleApprovalStrip({ tool }: { tool: ToolItem }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-caution/35 bg-caution/10 px-2.5 py-2 text-xs text-caution" data-check-approval>
+    <div className="flex flex-wrap items-center gap-2 sg-notice sg-notice-caution px-2.5 py-2 text-xs" data-check-approval>
       <ShieldAlert size={14} className="shrink-0" />
       <span className="min-w-0 flex-1">{t('schedule.check.inlinePending', { name: task.name })}</span>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>

@@ -419,7 +419,7 @@ export function DraftConversationPage() {
                 )
               })}
             </div>
-            {selectedVersionNotice ? <p className="text-xs text-caution">{selectedVersionNotice}{' '}
+            {selectedVersionNotice ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{selectedVersionNotice}{' '}
               <Link className="underline hover:text-ink" to="/settings/cli-versions">{t('cliUpdates.manage')}</Link>
             </p> : null}
             {/*

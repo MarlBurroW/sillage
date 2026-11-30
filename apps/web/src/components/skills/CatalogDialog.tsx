@@ -181,7 +181,7 @@ export function CatalogDialog({
                         <span className="line-clamp-2 text-xs text-ink-faint">{skill.description}</span>
                       </button>
                       </div>
-                      {errors[skill.path] ? <p role="alert" className="px-2 pb-2 text-xs text-critical">{errors[skill.path]}</p> : null}
+                      {errors[skill.path] ? <p role="alert" className="px-2 pb-2 text-xs sg-notice sg-notice-critical sg-notice-message">{errors[skill.path]}</p> : null}
                     </li>
                   ))}
                   {skills.length === 0 ? <li className="px-2.5 py-2 text-sm text-ink-faint">{t('skills.catalog.empty')}</li> : null}

@@ -191,7 +191,7 @@ export function QuestionPrompt({
         <p className="mt-2 text-xs text-ink-faint">{t('question.ownerOnly')}</p>
       ) : null}
 
-      {error ? <p className="mt-2 text-xs text-critical">{error}</p> : null}
+      {error ? <p className="mt-2 text-xs sg-notice sg-notice-critical sg-notice-message">{error}</p> : null}
     </div>
   )
 }
