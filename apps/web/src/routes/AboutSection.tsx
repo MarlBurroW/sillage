@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Compass, ExternalLink, MousePointerClick, RefreshCw, ScrollText } from 'lucide-react'
+import { Compass, ExternalLink, Code2, Globe, MousePointerClick, RefreshCw, ScrollText } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { DEFAULT_ONBOARDING, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
@@ -12,6 +12,7 @@ import { RELEASE_NOTES_PATH } from '../lib/release-notes'
 import { useCurrentUser } from '../lib/session'
 import { useUpdateOnboarding, useUserSettings } from '../lib/user-settings'
 import {
+  useProjectContributors,
   useRefreshVersionInfo,
   useStartUpdate,
   useUpdateStatus,
@@ -42,6 +43,7 @@ const WINDOWS_APP = window.sillageDesktop?.window?.platform === 'win32'
 
 export function AboutSection() {
   const t = useTranslate()
+  const contributors = useProjectContributors()
   const { data: user } = useCurrentUser()
   const { data: info } = useVersionInfo()
   const refresh = useRefreshVersionInfo()
@@ -92,6 +94,42 @@ export function AboutSection() {
   return (
     <div className="flex flex-col gap-4">
       <SectionHeader title={t('about.title')} description={t('about.description')} />
+
+      <Card>
+        <CardHeader title={t('about.project.title')} />
+        <CardBody className="flex flex-col gap-4 text-sm">
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <a href="https://marlburrow.github.io/sillage/" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-accent hover:underline">
+              <Globe size={16} aria-hidden="true" />
+              {t('about.website')}
+              <ExternalLink size={13} aria-hidden="true" />
+            </a>
+            <a href="https://github.com/MarlBurroW/sillage" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-accent hover:underline">
+              <Code2 size={16} aria-hidden="true" />
+              {t('about.github')}
+              <ExternalLink size={13} aria-hidden="true" />
+            </a>
+          </div>
+          <div className="border-t border-line pt-4">
+            <h3 className="font-medium">{t('about.contributors.title')}</h3>
+            <p className="mt-1 text-ink-soft">{t('about.contributors.description')}</p>
+            {contributors.isPending ? <p className="mt-2 text-ink-faint" role="status">{t('about.contributors.loading')}</p> : null}
+            {contributors.isError || contributors.data?.unavailable ? <p className="mt-2 text-ink-faint" role="status">{t('about.contributors.unavailable')}</p> : null}
+            <ul className="mt-2 flex flex-wrap gap-x-6">
+              {(contributors.data?.logins ?? []).map((login) => (
+                <li key={login}>
+                  <a href={`https://github.com/${login}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-accent hover:underline">
+                    {login}<ExternalLink size={13} aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <a href="https://github.com/MarlBurroW/sillage/graphs/contributors" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-accent hover:underline">
+              {t('about.contributors.all')}<ExternalLink size={13} aria-hidden="true" />
+            </a>
+          </div>
+        </CardBody>
+      </Card>
 
       {window.sillageDesktop?.diagnostics ? (
         <Card>

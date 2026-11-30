@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ReleaseHistory, UpdateStatus, VersionInfo } from '@sillage/protocol'
+import type { ProjectContributors, ReleaseHistory, UpdateStatus, VersionInfo } from '@sillage/protocol'
 import { api } from './api'
 import { useDesktopUpdate } from './desktop-updates'
 import { useCurrentUser } from './session'
@@ -73,5 +73,13 @@ export function useUpdateStatus(enabled: boolean) {
     // Requests fail during restart: keep the latest known state visible instead of showing an error.
     retry: false,
     placeholderData: (previous) => previous,
+  })
+}
+
+export function useProjectContributors() {
+  return useQuery({
+    queryKey: ['system', 'contributors'],
+    queryFn: () => api.get<ProjectContributors>('/api/system/contributors'),
+    staleTime: versionQuery.staleTime,
   })
 }

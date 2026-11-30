@@ -6,12 +6,14 @@ import type { InstanceInfo, ReleaseHistory, UpdateStatus, VersionInfo } from '@s
 import { instanceInfo } from '../../instance/profile.js'
 import type { AppContext } from '../context.js'
 import { UpdateError, UpdateExecutor } from '../../update/executor.js'
+import { ContributorsChecker } from '../../update/contributors.js'
 import { ReleaseChecker } from '../../update/release-checker.js'
 import { HttpError } from '../errors.js'
 import { requireAdmin, requireUser } from '../require-user.js'
 
 /** Installed version, update availability and update controls. Any signed-in user can check; only administrators can force a refresh or start an update. */
 export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): void {
+  const contributors = new ContributorsChecker()
   const checker = new ReleaseChecker()
   const executor = new UpdateExecutor(checker, app.log)
 
@@ -44,6 +46,11 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
   app.get('/api/system/releases', async (request): Promise<ReleaseHistory> => {
     requireUser(request)
     return checker.getReleaseHistory()
+  })
+
+  app.get('/api/system/contributors', async (request) => {
+    requireUser(request)
+    return contributors.get()
   })
 
   app.post('/api/system/update', async (request, reply): Promise<UpdateStatus> => {

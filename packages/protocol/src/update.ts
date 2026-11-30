@@ -129,3 +129,8 @@ export interface DesktopBridge {
     install(): Promise<void>
   }
 }
+
+export interface ProjectContributors {
+  logins: string[]
+  unavailable: boolean
+}
