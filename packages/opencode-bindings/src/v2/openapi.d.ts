@@ -2308,6 +2308,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experimental/browser/tunnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a browser attachment binary stream tunnel
+         * @description Upgrade to a binary WebSocket carrying multiplexed TCP streams for one live desktop browser attachment. Requires a short-lived, single-use attachment-bound ticket in the x-opencode-browser-ticket header minted through authenticated browser RPC. Never accepts a session ID or browser cookie alone. Experimental: may change without compatibility guarantees.
+         */
+        get: operations["experimental.browser.tunnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experimental/automation": {
         parameters: {
             query?: never;
@@ -2557,7 +2577,7 @@ export interface paths {
         };
         /**
          * List machines
-         * @description List known machines and whether each is paired and online. Behind the machines flag. Experimental: may change without compatibility guarantees.
+         * @description List known machines and the status of each. Behind the machines flag. Experimental: may change without compatibility guarantees.
          */
         get: operations["experimental.machine.list"];
         put?: never;
@@ -2702,6 +2722,106 @@ export interface paths {
          */
         put: operations["experimental.push.settings.set"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/space/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write values
+         * @description Commit 1 to 1024 changes, across any spaces, in one transaction, their values at most 1 MiB of UTF-8 in total. A string value sets the space's key, replacing any previous value; null deletes it, and deleting an unset key changes nothing. In request order, each change that changes a key takes its space's next revision and goes to that space's subscribers as its own experimental.space.updated or experimental.space.deleted event, so a key that appears twice keeps its last value. Values are client-defined, such as JSON text, and sent back unchanged. Returns each space's revision after the write, in the order the spaces first appear. To follow a space, a client opens /api/event and reads its stream ID from server.connected, syncs with experimental.space.sync until no space has a `next` or is left without a page, then subscribes the stream with the saved cursor through experimental.space.subscribe and applies the stream's events in order. On experimental.space.resync it syncs and subscribes that space again; after a reconnect it subscribes again with its latest cursor. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.space.write"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/space/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync spaces
+         * @description Read one page for each of 1 to 100 distinct spaces, in request order, with at most 500 keys across all pages: a snapshot page, or a delta of the keys changed and deleted since the cursor. A delta whose deletions were purged comes back as a snapshot. Apply a delta page at once; apply a snapshot page's entries at once, and remove the keys none of the snapshot's pages held after its last one, the page without `next` or the one before a delta. Once the 500 keys are used up, the remaining spaces get no page: sync them again with the same cursor, together with the `next` of the pages that have one. To follow a space, a client opens /api/event and reads its stream ID from server.connected, syncs with experimental.space.sync until no space has a `next` or is left without a page, then subscribes the stream with the saved cursor through experimental.space.subscribe and applies the stream's events in order. On experimental.space.resync it syncs and subscribes that space again; after a reconnect it subscribes again with its latest cursor. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.space.sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/space/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscribe stream
+         * @description Send 1 to 100 distinct spaces' changes to an open event stream, replacing any earlier subscription of those spaces on it: first the changes since each cursor as experimental.space.updated and experimental.space.deleted events in revision order, then every later change the same way, none missed or repeated. The catch-ups read at most 500 changes together, in request order: a space whose changes do not fit what is left, every space after they are used up, and one whose cursor is unusable get experimental.space.resync instead. To follow a space, a client opens /api/event and reads its stream ID from server.connected, syncs with experimental.space.sync until no space has a `next` or is left without a page, then subscribes the stream with the saved cursor through experimental.space.subscribe and applies the stream's events in order. On experimental.space.resync it syncs and subscribes that space again; after a reconnect it subscribes again with its latest cursor. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.space.subscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/space/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsubscribe stream
+         * @description Stop sending these 1 to 100 distinct spaces' changes to an open event stream, including a catch-up still going out. Spaces it does not follow are ignored. To follow a space, a client opens /api/event and reads its stream ID from server.connected, syncs with experimental.space.sync until no space has a `next` or is left without a page, then subscribes the stream with the saved cursor through experimental.space.subscribe and applies the stream's events in order. On experimental.space.resync it syncs and subscribes that space again; after a reconnect it subscribes again with its latest cursor. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.space.unsubscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/space/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset revisions
+         * @description Replace the epoch, so every client's saved cursor becomes unusable and its next sync starts from a snapshot. A restored backup brings back its old epoch, and cursors issued after the backup would then get wrong deltas: after restoring one, call this before clients reconnect, and do not serve writes or subscribers until it has run. To follow a space, a client opens /api/event and reads its stream ID from server.connected, syncs with experimental.space.sync until no space has a `next` or is left without a page, then subscribes the stream with the saved cursor through experimental.space.subscribe and applies the stream's events in order. On experimental.space.resync it syncs and subscribes that space again; after a reconnect it subscribes again with its latest cursor. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.space.reset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3088,6 +3208,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experimental/flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get feature flags
+         * @description Experimental. Return the resolved feature flags the location's clients may act on, keyed by flag name. Flags not listed are off.
+         */
+        get: operations["experimental.flag.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config": {
         parameters: {
             query?: never;
@@ -3293,6 +3433,7 @@ export interface components {
                 recommended_api?: boolean;
                 model_speeds?: boolean;
                 full_codemode?: boolean;
+                codemode_agents?: boolean;
                 machines?: boolean;
                 home_memory?: boolean;
                 project_overlay?: boolean;
@@ -3300,6 +3441,7 @@ export interface components {
                 mcp_skills?: boolean;
                 compaction_jobs?: boolean;
                 sqlite_fts?: boolean;
+                browser_stream_tunnel?: boolean;
                 video_generate?: boolean | {
                     model?: string | {
                         providerID: string;
@@ -3451,6 +3593,7 @@ export interface components {
             cacheFormat?: components["schemas"]["Model.CacheFormat"];
             supportsThinkingBlockBinding?: boolean;
             supportsEffortUpdates?: boolean;
+            supportsSystemUpdates?: boolean;
             mediaInput?: components["schemas"]["Model.MediaInput"];
         };
         /** @enum {string} */
@@ -3460,7 +3603,7 @@ export interface components {
         /** @enum {string} */
         "Model.MaxTokensField": "max_completion_tokens" | "max_tokens";
         "Model.ReasoningField": ("reasoning" | "reasoning_content" | "reasoning_text") | string;
-        "Model.Type": ("chat" | "decision" | "image" | "video") | string;
+        "Model.Type": ("chat" | "decision" | "image" | "video" | "realtime" | "embedding" | "transcription") | string;
         "Config.Provider.Settings": {
             timeout?: number | false;
             headerTimeout?: number | false;
@@ -3833,6 +3976,48 @@ export interface components {
                 completed?: number;
             };
         };
+        /** @description Client-chosen namespace: 1-128 letters, digits, '.', '_' or '-'. */
+        "Space.Name": string;
+        "Space.Cursor_1": string;
+        "Space.Page": components["schemas"]["Space.Snapshot"] | components["schemas"]["Space.Delta"];
+        "Space.Delta": {
+            /** @enum {string} */
+            type: "delta";
+            space: components["schemas"]["Space.Name"];
+            epoch: components["schemas"]["Space.Epoch"];
+            revision: components["schemas"]["Space.Revision"];
+            entries: components["schemas"]["Space.Entry"][];
+            cursor: components["schemas"]["Space.Cursor_2"];
+            next?: components["schemas"]["Space.Cursor_1"];
+            deleted: components["schemas"]["Space.Key"][];
+        };
+        "Space.Key": string;
+        /** @description Covers every change up to this page; save it to subscribe or sync from. */
+        "Space.Cursor_2": string;
+        "Space.Entry": {
+            key: components["schemas"]["Space.Key"];
+            value: components["schemas"]["Space.Value"];
+        };
+        "Space.Value": string;
+        "Space.Revision": number;
+        "Space.Epoch": string;
+        "Space.Snapshot": {
+            /** @enum {string} */
+            type: "snapshot";
+            space: components["schemas"]["Space.Name"];
+            epoch: components["schemas"]["Space.Epoch"];
+            revision: components["schemas"]["Space.Revision"];
+            entries: components["schemas"]["Space.Entry"][];
+            cursor: components["schemas"]["Space.Cursor_2"];
+            next?: components["schemas"]["Space.Cursor_1"];
+        };
+        /** @description Covers this write and every change of the space before it. */
+        "Space.Cursor": string;
+        "Space.Change": {
+            space: components["schemas"]["Space.Name"];
+            key: components["schemas"]["Space.Key"];
+            value: components["schemas"]["Space.Value"] | null;
+        };
         "Push.Settings": {
             paused: boolean;
             /** @description Milliseconds since the Unix epoch */
@@ -3932,16 +4117,44 @@ export interface components {
         };
         "Machine.Info": {
             id: string;
-            online: boolean;
-            paired: boolean;
-            os?: string;
-            arch?: string;
-            connection?: {
+            status: components["schemas"]["Machine.Status"];
+        };
+        "Machine.Status": {
+            /** @enum {string} */
+            type: "unpaired";
+        } | {
+            /** @enum {string} */
+            type: "offline";
+        } | {
+            /** @enum {string} */
+            type: "online";
+            os: string;
+            arch: string;
+            connection?: components["schemas"]["Machine.Transport"];
+        } | {
+            /** @enum {string} */
+            type: "incompatible";
+            reason: components["schemas"]["Machine.Refusal"];
+        };
+        "Machine.Refusal": {
+            /** @enum {string} */
+            type: "protocol-mismatch";
+            worker: number;
+            server: number;
+        } | {
+            /** @enum {string} */
+            type: "protocol-error";
+        };
+        "Machine.Transport": {
+            /** @enum {string} */
+            type: "websocket";
+        } | {
+            /** @enum {string} */
+            type: "iroh";
+            route?: {
                 /** @enum {string} */
-                kind: "websocket" | "iroh";
-                /** @enum {string} */
-                path?: "direct" | "relayed";
-                rtt?: number | ("Infinity" | "-Infinity" | "NaN");
+                path: "direct" | "relayed";
+                rtt: number | ("Infinity" | "-Infinity" | "NaN");
             };
         };
         SessionNotFoundErrorEncoded: {
@@ -4311,14 +4524,17 @@ export interface components {
             exitCode?: number;
         };
         V2EventEncoded: string;
-        V2Event: components["schemas"]["location.shutdown"] | components["schemas"]["models-dev.refreshed"] | components["schemas"]["credential.updated"] | components["schemas"]["credential.switched"] | components["schemas"]["integration.updated"] | components["schemas"]["provider.updated"] | components["schemas"]["model.updated"] | components["schemas"]["agent.updated"] | components["schemas"]["session.created"] | components["schemas"]["session.agent.selected"] | components["schemas"]["session.model.selected"] | components["schemas"]["session.moved"] | components["schemas"]["session.renamed"] | components["schemas"]["session.metadata.updated"] | components["schemas"]["session.permissions"] | components["schemas"]["session.viewed"] | components["schemas"]["session.archived"] | components["schemas"]["session.unarchived"] | components["schemas"]["session.usage.updated"] | components["schemas"]["session.deleted"] | components["schemas"]["session.forked"] | components["schemas"]["session.inbox.delivered"] | components["schemas"]["session.inbox.enqueued"] | components["schemas"]["session.inbox.cancelled"] | components["schemas"]["session.inbox.delivery.changed"] | components["schemas"]["session.execution.started"] | components["schemas"]["session.execution.succeeded"] | components["schemas"]["session.execution.failed"] | components["schemas"]["session.execution.interrupted"] | components["schemas"]["session.instructions.updated"] | components["schemas"]["session.synthetic"] | components["schemas"]["session.skill.activated"] | components["schemas"]["session.shell.started"] | components["schemas"]["session.shell.ended"] | components["schemas"]["session.step.started"] | components["schemas"]["session.step.first-token"] | components["schemas"]["session.step.streamed"] | components["schemas"]["session.step.ended"] | components["schemas"]["session.step.failed"] | components["schemas"]["session.text.started"] | components["schemas"]["session.text.delta"] | components["schemas"]["session.text.ended"] | components["schemas"]["session.reasoning.started"] | components["schemas"]["session.reasoning.delta"] | components["schemas"]["session.reasoning.ended"] | components["schemas"]["session.tool.input.started"] | components["schemas"]["session.tool.input.delta"] | components["schemas"]["session.tool.input.ended"] | components["schemas"]["session.tool.called"] | components["schemas"]["session.tool.progress"] | components["schemas"]["session.tool.success"] | components["schemas"]["session.tool.failed"] | components["schemas"]["session.retry.scheduled"] | components["schemas"]["session.compaction.started"] | components["schemas"]["session.compaction.delta"] | components["schemas"]["session.compaction.ended"] | components["schemas"]["session.compaction.failed"] | components["schemas"]["session.revert.staged"] | components["schemas"]["session.revert.cleared"] | components["schemas"]["session.revert.committed"] | components["schemas"]["filesystem.changed"] | components["schemas"]["reference.updated"] | components["schemas"]["permission.asked"] | components["schemas"]["permission.replied"] | components["schemas"]["plugin.updated"] | components["schemas"]["project.updated"] | components["schemas"]["worktree.updated"] | components["schemas"]["worktree.resolved"] | components["schemas"]["command.updated"] | components["schemas"]["config.updated"] | components["schemas"]["skill.updated"] | components["schemas"]["pty.created"] | components["schemas"]["pty.updated"] | components["schemas"]["pty.exited"] | components["schemas"]["pty.deleted"] | components["schemas"]["persistent-pty.added"] | components["schemas"]["persistent-pty.removed"] | components["schemas"]["persistent-pty.updated"] | components["schemas"]["shell.created"] | components["schemas"]["shell.exited"] | components["schemas"]["shell.deleted"] | components["schemas"]["experimental.job.updated"] | components["schemas"]["form.created"] | components["schemas"]["form.replied"] | components["schemas"]["form.cancelled"] | components["schemas"]["websearch.updated"] | components["schemas"]["experimental.push.updated"] | components["schemas"]["artifact.updated"] | components["schemas"]["SessionStatusUpdated"] | components["schemas"]["session.idle"] | components["schemas"]["tui.prompt.append"] | components["schemas"]["tui.command.execute"] | components["schemas"]["tui.toast.show"] | components["schemas"]["tui.session.select"] | components["schemas"]["installation.updated"] | components["schemas"]["installation.update-available"] | components["schemas"]["vcs.branch.updated"] | components["schemas"]["mcp.status.changed"] | components["schemas"]["mcp.resources.changed"] | components["schemas"]["experimental.mcp.event"] | components["schemas"]["V2Event.rpc"] | components["schemas"]["V2Event.server.connected"];
+        V2Event: components["schemas"]["location.shutdown"] | components["schemas"]["models-dev.refreshed"] | components["schemas"]["credential.updated"] | components["schemas"]["credential.switched"] | components["schemas"]["integration.updated"] | components["schemas"]["provider.updated"] | components["schemas"]["model.updated"] | components["schemas"]["agent.updated"] | components["schemas"]["session.created"] | components["schemas"]["session.agent.selected"] | components["schemas"]["session.model.selected"] | components["schemas"]["session.moved"] | components["schemas"]["session.renamed"] | components["schemas"]["session.metadata.updated"] | components["schemas"]["session.permissions"] | components["schemas"]["session.viewed"] | components["schemas"]["session.archived"] | components["schemas"]["session.unarchived"] | components["schemas"]["session.usage.updated"] | components["schemas"]["session.deleted"] | components["schemas"]["session.forked"] | components["schemas"]["session.inbox.delivered"] | components["schemas"]["session.inbox.enqueued"] | components["schemas"]["session.inbox.cancelled"] | components["schemas"]["session.inbox.delivery.changed"] | components["schemas"]["session.execution.started"] | components["schemas"]["session.execution.succeeded"] | components["schemas"]["session.execution.failed"] | components["schemas"]["session.execution.interrupted"] | components["schemas"]["session.instructions.updated"] | components["schemas"]["session.synthetic"] | components["schemas"]["session.skill.activated"] | components["schemas"]["session.shell.started"] | components["schemas"]["session.shell.ended"] | components["schemas"]["session.step.started"] | components["schemas"]["session.step.first-token"] | components["schemas"]["session.step.streamed"] | components["schemas"]["session.step.ended"] | components["schemas"]["session.step.failed"] | components["schemas"]["session.text.started"] | components["schemas"]["session.text.delta"] | components["schemas"]["session.text.ended"] | components["schemas"]["session.reasoning.started"] | components["schemas"]["session.reasoning.delta"] | components["schemas"]["session.reasoning.ended"] | components["schemas"]["session.tool.input.started"] | components["schemas"]["session.tool.input.delta"] | components["schemas"]["session.tool.input.ended"] | components["schemas"]["session.tool.called"] | components["schemas"]["session.tool.progress"] | components["schemas"]["session.tool.success"] | components["schemas"]["session.tool.failed"] | components["schemas"]["session.retry.scheduled"] | components["schemas"]["session.compaction.started"] | components["schemas"]["session.compaction.delta"] | components["schemas"]["session.compaction.ended"] | components["schemas"]["session.compaction.failed"] | components["schemas"]["session.revert.staged"] | components["schemas"]["session.revert.cleared"] | components["schemas"]["session.revert.committed"] | components["schemas"]["filesystem.changed"] | components["schemas"]["reference.updated"] | components["schemas"]["permission.asked"] | components["schemas"]["permission.replied"] | components["schemas"]["plugin.updated"] | components["schemas"]["project.updated"] | components["schemas"]["worktree.updated"] | components["schemas"]["worktree.resolved"] | components["schemas"]["command.updated"] | components["schemas"]["config.updated"] | components["schemas"]["skill.updated"] | components["schemas"]["pty.created"] | components["schemas"]["pty.updated"] | components["schemas"]["pty.exited"] | components["schemas"]["pty.deleted"] | components["schemas"]["persistent-pty.added"] | components["schemas"]["persistent-pty.removed"] | components["schemas"]["persistent-pty.updated"] | components["schemas"]["shell.created"] | components["schemas"]["shell.exited"] | components["schemas"]["shell.deleted"] | components["schemas"]["experimental.job.updated"] | components["schemas"]["form.created"] | components["schemas"]["form.replied"] | components["schemas"]["form.cancelled"] | components["schemas"]["websearch.updated"] | components["schemas"]["experimental.push.updated"] | components["schemas"]["artifact.updated"] | components["schemas"]["SessionStatusUpdated"] | components["schemas"]["session.idle"] | components["schemas"]["tui.prompt.append"] | components["schemas"]["tui.command.execute"] | components["schemas"]["tui.toast.show"] | components["schemas"]["tui.session.select"] | components["schemas"]["installation.updated"] | components["schemas"]["installation.update-available"] | components["schemas"]["vcs.branch.updated"] | components["schemas"]["mcp.status.changed"] | components["schemas"]["mcp.resources.changed"] | components["schemas"]["experimental.mcp.event"] | components["schemas"]["experimental.space.resync"] | components["schemas"]["experimental.space.updated"] | components["schemas"]["experimental.space.deleted"] | components["schemas"]["V2Event.rpc"] | components["schemas"]["V2Event.server.connected"];
         "V2Event.server.connected": {
             id: components["schemas"]["Event.ID"];
             metadata?: Record<string, unknown> | null;
             location?: components["schemas"]["Location.PublicRef"] | null;
             /** @enum {string} */
             type: "server.connected";
-            data: unknown;
+            data: {
+                /** @description This stream's random ID, which addresses it, e.g. in experimental.space.subscribe. */
+                stream?: string | null;
+            };
         };
         "Event.ID": string;
         "V2Event.rpc": {
@@ -4328,6 +4544,49 @@ export interface components {
             type: string;
             location: components["schemas"]["Location.PublicRef"];
             data: Record<string, unknown>;
+        };
+        "experimental.space.deleted": {
+            id: components["schemas"]["Event.ID"];
+            created: number;
+            metadata?: Record<string, unknown>;
+            /** @enum {string} */
+            type: "experimental.space.deleted";
+            location?: components["schemas"]["Location.Ref"];
+            data: {
+                space: components["schemas"]["Space.Name"];
+                key: components["schemas"]["Space.Key"];
+                revision: components["schemas"]["Space.Revision"];
+            };
+        };
+        "Location.Ref": {
+            directory: components["schemas"]["AbsolutePath"];
+            workspaceID?: components["schemas"]["Workspace.ID"];
+        };
+        "Workspace.ID": string;
+        "experimental.space.updated": {
+            id: components["schemas"]["Event.ID"];
+            created: number;
+            metadata?: Record<string, unknown>;
+            /** @enum {string} */
+            type: "experimental.space.updated";
+            location?: components["schemas"]["Location.Ref"];
+            data: {
+                space: components["schemas"]["Space.Name"];
+                key: components["schemas"]["Space.Key"];
+                value: components["schemas"]["Space.Value"];
+                revision: components["schemas"]["Space.Revision"];
+            };
+        };
+        "experimental.space.resync": {
+            id: components["schemas"]["Event.ID"];
+            created: number;
+            metadata?: Record<string, unknown>;
+            /** @enum {string} */
+            type: "experimental.space.resync";
+            location?: components["schemas"]["Location.Ref"];
+            data: {
+                space: components["schemas"]["Space.Name"];
+            };
         };
         "experimental.mcp.event": {
             id: components["schemas"]["Event.ID"];
@@ -4347,11 +4606,6 @@ export interface components {
                 truncated?: boolean | null;
             };
         };
-        "Location.Ref": {
-            directory: components["schemas"]["AbsolutePath"];
-            workspaceID?: components["schemas"]["Workspace.ID"];
-        };
-        "Workspace.ID": string;
         "mcp.resources.changed": {
             id: components["schemas"]["Event.ID"];
             created: number;
@@ -9404,6 +9658,15 @@ export interface operations {
                     "application/json": components["schemas"]["SessionNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
                 };
             };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
         };
     };
     "session.compact": {
@@ -13729,6 +13992,15 @@ export interface operations {
                     "application/json": components["schemas"]["FileNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
                 };
             };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
         };
     };
     "fs.list": {
@@ -13783,6 +14055,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
                 };
             };
         };
@@ -13843,6 +14124,15 @@ export interface operations {
                     "application/json": components["schemas"]["LocationNotFoundErrorEncoded"];
                 };
             };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
         };
     };
     "experimental.fs.write": {
@@ -13901,6 +14191,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
                 };
             };
         };
@@ -14431,6 +14730,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
                 };
             };
         };
@@ -15490,6 +15798,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlobNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.browser.tunnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
                 };
             };
         };
@@ -17091,6 +17446,232 @@ export interface operations {
             };
         };
     };
+    "experimental.space.write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    changes: components["schemas"]["Space.Change"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        spaces: {
+                            space: components["schemas"]["Space.Name"];
+                            revision: components["schemas"]["Space.Revision"];
+                            cursor: components["schemas"]["Space.Cursor"];
+                        }[];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.space.sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    spaces: {
+                        space: components["schemas"]["Space.Name"];
+                        cursor?: components["schemas"]["Space.Cursor_1"];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pages: components["schemas"]["Space.Page"][];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.space.subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The stream ID from the stream's server.connected event. */
+                    stream: string;
+                    spaces: {
+                        space: components["schemas"]["Space.Name"];
+                        cursor: components["schemas"]["Space.Cursor_1"];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description <No Content> */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.space.unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The stream ID from the stream's server.connected event. */
+                    stream: string;
+                    spaces: components["schemas"]["Space.Name"][];
+                };
+            };
+        };
+        responses: {
+            /** @description <No Content> */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.space.reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description <No Content> */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+        };
+    };
     "shell.list": {
         parameters: {
             query?: {
@@ -18402,6 +18983,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.flag.get": {
+        parameters: {
+            query?: {
+                location?: {
+                    /** @description Absolute path of the directory. */
+                    directory?: string | null;
+                } & unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        location: components["schemas"]["Location.PublicRef"];
+                        data: {
+                            [key: string]: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description LocationNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationNotFoundErrorEncoded"];
                 };
             };
         };

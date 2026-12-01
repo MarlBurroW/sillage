@@ -107,6 +107,8 @@ const NOISE = [
   'session.step.streamed', 'session.tool.input.delta', 'session.compaction.delta', 'session.revert.',
   // Phone pairing for push notifications (2.4.2): nothing for Sillage to show.
   'experimental.push.',
+  // Client key-value spaces (2.4.3): only streams that subscribe get them, Sillage never does.
+  'experimental.space.',
   'session.status', 'session.idle', 'V2Event.',
 ]
 
