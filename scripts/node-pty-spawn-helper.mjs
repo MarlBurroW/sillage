@@ -1,7 +1,7 @@
-// node-pty publie le spawn-helper de ses prebuilds macOS sans bit d'exécution :
-// en dev, chaque terminal (et `claude setup-token`) échouerait sur
-// « posix_spawnp failed ». La release le corrige dans .github/actions/runtime-archive ;
-// ce postinstall fait de même après chaque `pnpm install`.
+// node-pty publishes the spawn-helper of its macOS prebuilds without the execute bit:
+// in development every terminal (and `claude setup-token`) would fail with
+// "posix_spawnp failed". Releases fix it in .github/actions/runtime-archive;
+// this postinstall does the same after every `pnpm install`.
 import { chmodSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
