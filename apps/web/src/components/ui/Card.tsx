@@ -19,9 +19,11 @@ interface CardHeaderProps {
   description?: string
   icon?: ReactNode
   actions?: ReactNode
+  /** Shown beside the title, typically an `InfoHint` standing in for a description. */
+  hint?: ReactNode
 }
 
-export function CardHeader({ title, description, icon, actions }: CardHeaderProps) {
+export function CardHeader({ title, description, icon, actions, hint }: CardHeaderProps) {
   return (
     <div className="flex items-start gap-3 border-b border-line px-5 py-4">
       {icon ? (
@@ -30,7 +32,10 @@ export function CardHeader({ title, description, icon, actions }: CardHeaderProp
         </span>
       ) : null}
       <div className="min-w-0 flex-1">
-        <h2 className="text-[0.9375rem] leading-tight font-semibold text-ink">{title}</h2>
+        <div className="flex items-center gap-1">
+          <h2 className="text-[0.9375rem] leading-tight font-semibold text-ink">{title}</h2>
+          {hint}
+        </div>
         {description ? <p className="mt-1 text-sm text-ink-faint">{description}</p> : null}
       </div>
       {actions ? <div className="shrink-0">{actions}</div> : null}

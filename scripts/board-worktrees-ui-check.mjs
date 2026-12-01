@@ -207,7 +207,7 @@ try {
   assert.equal(await row('Severe weather alerts').getAttribute('data-worktree-state'), 'untouched')
   assert.equal(await row('Build the onboarding flow').getAttribute('data-worktree-state'), 'merged')
   assert.match(await row('Severe weather alerts').getAttribute('aria-label'), /Vierge$/)
-  assert.match(await page.getByRole('link', { name: /^Chantiers/ }).innerText(), /1 à nettoyer/)
+  assert.match(await page.getByRole('link', { name: /^Worktrees/ }).innerText(), /1 terminé/)
   assert.deepEqual(desk.errors, [])
 
   // Phone: the in-progress tab with its uncommitted tree, then the panel.
