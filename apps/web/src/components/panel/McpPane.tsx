@@ -2,7 +2,8 @@ import { PanelEmptyState } from './PanelEmptyState'
 import { CircleAlert, CircleCheck, KeyRound, Loader, Plug, PlugZap, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AgentKind, McpServerState, McpServerStatus } from '@sillage/protocol'
-import { reconnectMcpServer } from '../../lib/conversations'
+import { reconnectMcpServer, useConversation } from '../../lib/conversations'
+import { serversForProject, useMcpOAuth, useMcpServers, usesOAuth } from '../../lib/mcp'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { Badge, EmptyState, IconButton } from '../ui'
 
@@ -57,6 +58,13 @@ export function McpPane({
   // row, so only the pending attempt and a rejected request need local memory.
   const [attempts, setAttempts] = useState<Record<string, 'pending' | string>>({})
   const canReconnect = conversationId !== undefined && agent !== undefined && RECONNECTABLE.has(agent)
+  const oauth = useMcpOAuth()
+  const { data: conversation } = useConversation(conversationId)
+  const registry = serversForProject(useMcpServers().data?.servers ?? [], conversation?.projectId ?? null)
+  /** The registry entry behind a row the account can fix by signing in. */
+  const signInTarget = (status: McpServerStatus) => status.state === 'needs-auth' && !status.external
+    ? registry.find((server) => server.name === status.name && usesOAuth(server)) ?? null
+    : null
 
   const reconnect = (name: string) => {
     if (!conversationId) return
@@ -122,6 +130,21 @@ export function McpPane({
                 })}
               </span>
             ) : null}
+
+            {(() => {
+              const target = signInTarget(server)
+              return target ? (
+                <IconButton
+                  label={t('composer.mcp.signIn', { name: target.name })}
+                  size="sm"
+                  className="-my-1 -mr-1"
+                  disabled={oauth.waitingFor === target.id}
+                  onClick={() => oauth.signIn(target.id)}
+                >
+                  <KeyRound size={13} />
+                </IconButton>
+              ) : null
+            })()}
 
             {canReconnect && server.state === 'failed' ? (
               <IconButton

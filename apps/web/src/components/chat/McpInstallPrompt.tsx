@@ -4,7 +4,7 @@ import { referencedSecrets, type McpInstallScope } from '@sillage/protocol'
 import type { McpInstallItem } from '../../lib/chat-fold'
 import { useConversation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
-import { answerMcpInstall, useInvalidateMcpServers } from '../../lib/mcp'
+import { answerMcpInstall, serversForProject, useInvalidateMcpServers, useMcpOAuth, useMcpServers, usesOAuth } from '../../lib/mcp'
 import { useProjects } from '../../lib/projects'
 import { useStoredSecrets } from '../../lib/secrets'
 import { useCurrentUser } from '../../lib/session'
@@ -37,6 +37,13 @@ export function McpInstallPrompt({
   const projectId = conversation?.projectId ?? null
   const project = useProjects().data?.find((candidate) => candidate.id === projectId)
   const invalidateRegistry = useInvalidateMcpServers()
+  const oauth = useMcpOAuth()
+  // The installed entry, when it asks this account to sign in: the next step, offered in place.
+  const registry = useMcpServers().data?.servers ?? []
+  const installedServer = item.status === 'installed'
+    ? serversForProject(registry, projectId).find((server) => server.name === (item.installedName ?? item.name))
+    : undefined
+  const signIn = installedServer && usesOAuth(installedServer) && !oauth.connected(installedServer.id) ? installedServer : null
   const pending = item.status === 'pending'
 
   // Scopes this account may write. Derived on each render: the project arrives after the first one.
@@ -145,10 +152,16 @@ export function McpInstallPrompt({
             </p>
           ) : null}
         </div>
-        {item.status !== 'pending' ? (
+        {signIn ? (
+          <Button size="sm" variant="secondary" disabled={oauth.waitingFor === signIn.id} onClick={() => oauth.signIn(signIn.id)}>
+            {oauth.waitingFor === signIn.id ? t('mcp.oauth.waiting') : t('mcp.oauth.signIn')}
+          </Button>
+        ) : item.status !== 'pending' ? (
           <Badge tone={item.status === 'installed' ? 'positive' : 'neutral'}>{STATUS_LABEL[item.status]}</Badge>
         ) : null}
       </div>
+
+      {signIn && oauth.errorFor(signIn.id) ? <p className="mt-2 text-xs text-critical">{oauth.errorFor(signIn.id)}</p> : null}
 
       {pending && canDecide ? (
         <form onSubmit={(event) => void submit(event)} className="mt-3 flex flex-col gap-4">

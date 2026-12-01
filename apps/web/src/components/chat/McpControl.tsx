@@ -1,9 +1,10 @@
 import { TooltipButton } from '../ui/Tooltip'
-import { PlugZap } from 'lucide-react'
+import { KeyRound, PlugZap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { McpServer, McpServerStatus } from '@sillage/protocol'
 import { translate, useTranslate } from '../../lib/i18n'
+import { useMcpOAuth, usesOAuth } from '../../lib/mcp'
 import { Menu, MenuCheckboxItem, MenuLabel, MenuSeparator, cx } from '../ui'
 import { toolButtonClass } from './composer-buttons'
 
@@ -65,6 +66,10 @@ export function McpControl({
   const global = servers.filter((server) => server.projectId === null)
   const ofProject = servers.filter((server) => server.projectId !== null)
   const toolsByName = new Map(inventory.map((server) => [server.name, server.tools.length]))
+  const oauth = useMcpOAuth()
+  // Servers this conversation would receive but cannot until the account signs in.
+  const signInNeeded = servers.filter((server) => server.enabled && usesOAuth(server) && !oauth.connected(server.id)
+    && (server.projectId !== null || active.has(server.id)))
 
   const toggle = (id: string, checked: boolean) => {
     // Rebuild in registry order rather than appending: order resolves tool-name collisions and must
@@ -137,6 +142,31 @@ export function McpControl({
             </div>
           ))}
           <p className="px-2.5 pb-1 text-[0.6875rem] text-ink-faint">{t('composer.mcp.project.hint')}</p>
+        </>
+      ) : null}
+
+      {signInNeeded.length > 0 ? (
+        <>
+          <Separator />
+          {signInNeeded.map((server) => (
+            // A plain button rather than a menu item: the panel presentation has no menu around it,
+            // and the menu may stay open while the provider page loads in another tab.
+            <button
+              key={server.id}
+              type="button"
+              disabled={oauth.waitingFor === server.id}
+              onClick={() => oauth.signIn(server.id)}
+              className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-caution hover:bg-accent-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+            >
+              <KeyRound size={14} className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate">
+                {oauth.waitingFor === server.id ? t('mcp.oauth.waiting') : t('composer.mcp.signIn', { name: server.name })}
+              </span>
+            </button>
+          ))}
+          {signInNeeded.map((server) => oauth.errorFor(server.id)
+            ? <p key={`${server.id}-error`} className="px-2.5 pb-1 text-[0.6875rem] text-critical">{oauth.errorFor(server.id)}</p>
+            : null)}
         </>
       ) : null}
 

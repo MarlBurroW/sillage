@@ -1092,7 +1092,7 @@ const TOOLS = [
         name: { type: 'string', description: 'Server name, 1 to 64 letters, digits, hyphens or underscores; the CLI prefixes its tools with it (mcp__<name>__<tool>).' },
         transport: {
           type: 'object',
-          description: 'Either {type:"stdio", command, args?, env?} for a local process, or {type:"http"|"sse", url, headers?} for a remote server. Use {{secret.NAME}} for every credential in env or headers (for example Authorization: "Bearer {{secret.GITHUB_TOKEN}}").',
+          description: 'Either {type:"stdio", command, args?, env?} for a local process, or {type:"http"|"sse", url, headers?, oauth?} for a remote server. Use {{secret.NAME}} for every credential in env or headers (for example Authorization: "Bearer {{secret.GITHUB_TOKEN}}"). For a hosted server that signs users in with OAuth (its documentation mentions OAuth or a browser sign-in, as Atlassian, Linear or Notion do), use {type:"http", url, oauth:{}} and no Authorization header: each user then signs in from Sillage. oauth.clientId and oauth.clientSecret (a {{secret.NAME}}) only for providers that refuse dynamic client registration; oauth.scope only when the documentation requires one.',
           properties: {
             type: { type: 'string', enum: ['stdio', 'http', 'sse'] },
             command: { type: 'string' },
@@ -1100,6 +1100,10 @@ const TOOLS = [
             env: { type: 'object', additionalProperties: { type: 'string' } },
             url: { type: 'string' },
             headers: { type: 'object', additionalProperties: { type: 'string' } },
+            oauth: {
+              type: 'object',
+              properties: { clientId: { type: 'string' }, clientSecret: { type: 'string' }, scope: { type: 'string' } },
+            },
           },
           required: ['type'],
         },
@@ -2841,7 +2845,9 @@ function renderMcpServers(servers) {
     const pairs = Object.entries((t.type === 'stdio' ? t.env : t.headers) ?? {})
     const scope = server.projectId ? 'this project' : 'global'
     const state = !server.enabled ? 'disabled' : server.active ? 'active in this session' : 'not enabled in this session'
-    return `- ${server.name} (${scope}, ${t.type}, ${state}): ${target}${pairs.length ? `\n  ${pairs.map(([key, value]) => `${key}=${value}`).join(', ')}` : ''}`
+    // Whether this account signed in is the daemon's to know: the inventory reports it per session.
+    const auth = t.type !== 'stdio' && t.oauth ? ', OAuth sign-in per user' : ''
+    return `- ${server.name} (${scope}, ${t.type}${auth}, ${state}): ${target}${pairs.length ? `\n  ${pairs.map(([key, value]) => `${key}=${value}`).join(', ')}` : ''}`
   })
   return `${servers.length} MCP server(s) declared in Sillage:\n${lines.join('\n')}\nProject servers reach every conversation of the project; global ones are enabled per conversation in the composer.`
 }

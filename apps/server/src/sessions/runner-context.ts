@@ -23,6 +23,8 @@ import { liveSessionContext, projectOverview } from '../agents/overview.js'
 import { instructionsAppendix, resolveInstructionsMode } from '../instructions/store.js'
 import { ensureProjectMemory, memoryAppendixForCodex } from '../memory/store.js'
 import { resolveMcpServers } from '../agents/mcp-registry.js'
+import { relayedServer } from '../mcp-oauth/routes.js'
+import type { McpOAuthService } from '../mcp-oauth/service.js'
 import type { SecretStore } from '../secrets/store.js'
 import { userAntigravityHome } from '../antigravity-accounts/homes.js'
 import { logoutAntigravity } from '../antigravity-accounts/login.js'
@@ -65,6 +67,8 @@ export interface RunnerContextHooks {
 export class RunnerContextFactory {
   /** Agent browsers, wired after construction like other optional services; absent in tests. */
   browsers: BrowserManager | null = null
+  /** OAuth sign-ins to MCP servers, wired the same way; without it such servers are excluded. */
+  mcpOAuth: McpOAuthService | null = null
 
   constructor(
     private readonly db: Db,
@@ -174,7 +178,12 @@ export class RunnerContextFactory {
       // and user-declared servers must win
       // over platform-added servers.
       resolveMcpServers: (current) => {
-        const resolved = resolveMcpServers(this.db, this.secrets, current.mcpServers, conversation.projectId)
+        const oauth = this.mcpOAuth
+        const resolved = resolveMcpServers(this.db, this.secrets, current.mcpServers, conversation.projectId, oauth ? {
+          userId: conversation.userId,
+          connected: (serverId, userId) => oauth.connected(serverId, userId),
+          relay: (server) => relayedServer(this.config, oauth, server, conversationId),
+        } : undefined)
         const builtin = builtinMcpServer({
           enabled: this.config.mcp.sillageServer,
           config: current,

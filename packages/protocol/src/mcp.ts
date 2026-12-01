@@ -53,11 +53,31 @@ const stdioTransportSchema = z.object({
   env: z.record(z.string()).default({}),
 })
 
+/**
+ * OAuth sign-in for a remote server (MCP authorization spec). Present means each account signs
+ * in from Sillage, which keeps the tokens and relays the CLI's requests with a fresh one: no CLI
+ * can run the browser flow from a remote host, and a token pinned in a header at launch would
+ * expire under a long session.
+ *
+ * Empty object for the common case: discovery and dynamic client registration need nothing
+ * more. `clientId` (and `clientSecret`, a `{{secret.NOM}}` reference) serve providers that only
+ * accept pre-registered applications.
+ */
+export const mcpOAuthSchema = z.object({
+  clientId: z.string().min(1).optional(),
+  clientSecret: z.string().min(1).optional(),
+  /** Space-separated, as OAuth writes them; omitted lets the server's metadata decide. */
+  scope: z.string().min(1).optional(),
+})
+export type McpOAuth = z.infer<typeof mcpOAuthSchema>
+
 const httpTransportSchema = z.object({
   /** `sse` is the legacy transport, still used by existing servers. */
   type: z.enum(['http', 'sse']),
   url: z.string().url(),
   headers: z.record(z.string()).default({}),
+  /** Streamable HTTP only: the relay cannot rewrite the endpoint an SSE server announces. */
+  oauth: mcpOAuthSchema.optional(),
 })
 
 export const mcpTransportSchema = z.discriminatedUnion('type', [
@@ -98,7 +118,9 @@ const SENSITIVE_KEY = /(token|secret|password|passwd|api[_-]?key|apikey|authoriz
 
 /** Transport entries that look like credentials written in clear. */
 export function clearTextSecrets(transport: McpTransport): string[] {
-  const pairs = transport.type === 'stdio' ? transport.env : transport.headers
+  const pairs = transport.type === 'stdio'
+    ? transport.env
+    : { ...transport.headers, ...(transport.oauth?.clientSecret ? { clientSecret: transport.oauth.clientSecret } : {}) }
   return Object.entries(pairs)
     .filter(([key, value]) => SENSITIVE_KEY.test(key) && value.trim().length > 0 && !/\{\{\s*secret\./.test(value))
     .map(([key]) => key)
@@ -117,7 +139,10 @@ export const mcpServerStateSchema = z.enum([
   'configured',
   'connected',
   'failed',
-  /** Server responds but requires authentication Sillage cannot perform. */
+  /**
+   * Server responds but requires authentication: an OAuth server the account has not signed in
+   * to, or one whose authentication only the CLI could perform.
+   */
   'needs-auth',
   'disabled',
 ])

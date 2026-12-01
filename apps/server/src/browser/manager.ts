@@ -14,6 +14,7 @@ import {
   type BrowserTabDto,
   type McpServer,
 } from '@sillage/protocol'
+import { loopbackAuthority } from '../http/loopback.js'
 import { resolveBinary } from '../agents/cli-binary.js'
 import type { Config } from '../config.js'
 import { processOrigins } from '../services/origins.js'
@@ -101,9 +102,7 @@ export class BrowserManager {
   mcpServerFor(conversationId: string): McpServer | null {
     const entry = this.install.mcpEntry()
     if (!entry || !this.install.engine()) return null
-    const host = ['0.0.0.0', '::', ''].includes(this.config.server.host) ? '127.0.0.1' : this.config.server.host
-    const authority = host.includes(':') ? `[${host}]` : host
-    const endpoint = `ws://${authority}:${this.config.server.port}${BROWSER_CDP_PREFIX}${conversationId}?token=${this.tokenFor(conversationId)}`
+    const endpoint = `ws://${loopbackAuthority(this.config)}${BROWSER_CDP_PREFIX}${conversationId}?token=${this.tokenFor(conversationId)}`
     return {
       id: 'builtin:browser',
       name: BROWSER_MCP_SERVER_NAME,

@@ -1522,6 +1522,24 @@ export interface McpServerListDto {
    * When false, the entry disappears rather than remaining disabled.
    */
   sillageServer: boolean
+  /**
+   * The calling account's OAuth sign-ins, by server ID. Absent: not signed in. Personal even on
+   * a global or project server: one person's token never serves another's sessions.
+   */
+  connections: Record<string, McpOAuthConnection>
+}
+
+export interface McpOAuthConnection {
+  connectedAt: number
+  /** Access token expiry; null when the server does not say. Refreshed on use when possible. */
+  expiresAt: number | null
+  /** Last refresh failure: the account must sign in again. */
+  error: string | null
+}
+
+/** Starts an OAuth sign-in; the browser opens the returned page. */
+export interface McpOAuthStartDto {
+  authorizationUrl: string
 }
 
 // Errors
