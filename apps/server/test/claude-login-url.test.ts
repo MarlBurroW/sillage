@@ -19,6 +19,16 @@ test("l'URL d'autorisation vient de la cible du lien OSC 8, pas du texte coupé 
   assert.equal(authUrlFrom('rien'), null)
 })
 
+test("l'URL courte des CLI 2.1.330 et suivants est reconnue", () => {
+  // claude setup-token output from 2.1.333 (probed 2026-12-01): claude.ai host, one opaque id, no state.
+  const short = 'https://claude.ai/oauth/authorize?ItSQmVFI087smW3sl6sxdiCMFpHerNfDDCTgl2G_slv8'
+  const raw = `\x1b[2GBrowser\x1b[10Gdidn't\x1b[17Gopen?\r\r\n\r\r\n\x1b]8;id=ur66p3;${short}\x07\x1b[38;5;246m${short}\x1b[39m\x1b]8;;\x07\r\r\n\r\r\n\x1b[2GPaste\x1b[8Gcode`
+  assert.equal(authUrlFrom(raw), short)
+  // A reopened flow gets a new id, and the latest wins.
+  const reopened = 'https://claude.ai/oauth/authorize?IU9mYVDipgQTyfVxWiFhZq-SfAQAelyx15mskZkavtZQ'
+  assert.equal(authUrlFrom(`${raw}\r\n\x1b]8;id=y;${reopened}\x07${reopened}\x1b]8;;\x07`), reopened)
+})
+
 test('le jeton se reconstitue par-dessus les sauts de ligne, et s’arrête à la couleur qui suit', async () => {
   const { plain, tokenFrom } = await import('../src/claude-accounts/login.js')
   const token = 'sk-ant-oat01-' + 'A'.repeat(50) + 'b'.repeat(45)

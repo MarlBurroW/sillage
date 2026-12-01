@@ -117,10 +117,16 @@ export function TerminalView({
       send({ t: 'resize', cols: terminal.cols, rows: terminal.rows })
     }
 
+    /** The replay holds the queries of programs that ran before (Claude Code asks for the background colour and the device attributes). xterm answers them again while parsing it, and those answers would reach the shell as typed text: `^[]11;rgb:…^[[?1;2c` at the prompt. Whoever asked is gone, so they are dropped. */
+    let replaying = false
+
     socket.onmessage = (event) => {
       const payload = JSON.parse(String(event.data)) as TerminalServerMessage
       if (payload.t === 'ready') {
-        terminal.write(payload.replay)
+        replaying = true
+        terminal.write(payload.replay, () => {
+          replaying = false
+        })
         setStatus(payload.exited ? 'exited' : 'ready')
         pushSize()
       } else if (payload.t === 'output') {
@@ -139,7 +145,9 @@ export function TerminalView({
       setMessage('Connexion au terminal impossible.')
     }
 
-    const typed = terminal.onData((data) => send({ t: 'input', data }))
+    const typed = terminal.onData((data) => {
+      if (!replaying) send({ t: 'input', data })
+    })
 
     /** Return false to prevent xterm sending the key to the PTY. */
     terminal.attachCustomKeyEventHandler((event) => {

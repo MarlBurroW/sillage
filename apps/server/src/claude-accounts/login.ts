@@ -19,7 +19,10 @@ const CODE_TIMEOUT_MS = 3 * 60 * 1000
 const ENTER_DELAY_MS = 300
 /** CLI output retained for explaining failures, with tokens redacted. */
 const DIAGNOSTIC_TAIL = 400
-const URL_PATTERN = /https:\/\/[a-z.]*claude\.com\/[^\s\x07\x1b"']*oauth\/authorize\?[^\s\x07\x1b"']+/g
+/** Two URL shapes. Up to 2.1.329: `https://claude.com/cai/oauth/authorize?…&state=…`, every parameter spelled out. From 2.1.330 (probed on 2.1.330–2.1.333): `https://claude.ai/oauth/authorize?<opaque id>`, with no `state`. Matching only the first left the login waiting for a URL that never came. */
+const URL_PATTERN = /https:\/\/(?:[a-z0-9-]+\.)*claude\.(?:ai|com)\/[^\s\x07\x1b"']*oauth\/authorize\?[^\s\x07\x1b"']+/g
+/** A long URL is complete once it reaches its final `state`; a short one is a single opaque id. */
+const COMPLETE_URL = /[?&]state=[A-Za-z0-9_-]+$|\?[A-Za-z0-9_-]+$/
 const TOKEN_PREFIX = 'sk-ant-oat01-'
 const TOKEN_CHARS = /[A-Za-z0-9_-]/
 /** Setup tokens are roughly a hundred characters; shorter values are truncated. */
@@ -47,17 +50,17 @@ interface Login {
   closing: boolean
 }
 
-/** Authorization URLs read from raw output rather than cleaned text. OSC 8 targets hold complete URLs while visible text wraps at terminal width. Cleaning first discarded targets and left incomplete `%3`, reencoded as `%253`, producing invalid OAuth requests (observed 2026-10-13). Keep longest occurrences only when reaching final `state` parameters. */
+/** Authorization URLs read from raw output rather than cleaned text. OSC 8 targets hold complete URLs while visible text wraps at terminal width. Cleaning first discarded targets and left incomplete `%3`, reencoded as `%253`, producing invalid OAuth requests (observed 2026-10-13). Keep only complete occurrences (see `COMPLETE_URL`). */
 export function authUrlFrom(raw: string): string | null {
-  const complete = [...raw.matchAll(URL_PATTERN)].map((match) => match[0]).filter((url) => /[?&]state=[A-Za-z0-9_-]+$/.test(url))
+  const complete = [...raw.matchAll(URL_PATTERN)].map((match) => match[0]).filter((url) => COMPLETE_URL.test(url))
   // Keep the latest: codes from other flows cause CLIs to reopen authorization
   // with new URLs that must be displayed.
   return complete[complete.length - 1] ?? null
 }
 
-/** Authorization URL `state` distinguishing flows. */
-function stateOf(url: string | null): string | null {
-  return url ? (/[?&]state=([A-Za-z0-9_-]+)/.exec(url)?.[1] ?? null) : null
+/** What distinguishes flows: the `state` of long URLs, the whole URL for short ones, whose opaque id changes with each flow. */
+function flowOf(url: string | null): string | null {
+  return url ? (/[?&]state=([A-Za-z0-9_-]+)/.exec(url)?.[1] ?? url) : null
 }
 
 /** Replaces terminal control (colors, cursor movements, OSC 8 links) with markers and removes carriage returns. Markers rather than deletion preserve boundaries between colored tokens and subsequent text when colors reset. */
@@ -261,7 +264,7 @@ export class ClaudeLoginService {
     // with codes from previous attempts). Explain and display the new URL:
     // users only need reopen it.
     const reopened = authUrlFrom(login.raw)
-    const restarted = reopened !== null && stateOf(reopened) !== stateOf(login.status.authUrl)
+    const restarted = reopened !== null && flowOf(reopened) !== flowOf(login.status.authUrl)
     if (!refused && !restarted) return
 
     clearTimeout(login.checking.timer)
