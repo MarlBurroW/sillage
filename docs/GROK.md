@@ -3,9 +3,11 @@
 Sillage starts one `grok agent --no-leader stdio` per conversation and speaks **ACP**
 (Agent Client Protocol): JSON-RPC over stdio, one line per message, like the Zed
 editor. Grok Build adds `_x.ai/…` extensions to standard ACP in both directions.
-Sillage installs **Grok Build 1.0.94**. Everything below was probed on 1.0.62, checked
+Sillage installs **Grok Build 1.0.97**. Everything below was probed on 1.0.62, checked
 again on 1.0.94 (same ACP methods, variants and errors; `image: true` is the only
-difference in `initialize`), and read in its public source (`xai-org/grok-build`,
+difference in `initialize`) and on 1.0.97 (identical to 1.0.94: `initialize`, `session/new`,
+background sub-agent and shell, wake-ups, `_x.ai/session/usage`, unknown model error;
+same SQLite schemas under `~/.grok`), and read in its public source (`xai-org/grok-build`,
 Apache-2.0, whose public repository contained 1.0.45 at integration time).
 
 The ACP client (`apps/server/src/agents/acp/client.ts`) is handwritten; only the
