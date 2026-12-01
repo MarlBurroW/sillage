@@ -925,8 +925,8 @@ Where a feature goes follows from what it is, and `components/nav/Navigation.tsx
 repeats the rule for whoever adds one:
 
 - a place with its own list is a rail entry, and its column belongs to it;
-- a view of a project is a row in the project column's first block (five at most;
-  beyond that it goes on the project page);
+- a view of a project is an entry in the project column's view bar, an icon with the one
+  figure worth a glance (five at most; beyond that it goes on the project page);
 - something that needs the user's attention is a kind of row in Activity, never
   a new counter elsewhere;
 - anything else lives in settings or on the project page, reachable from the palette.

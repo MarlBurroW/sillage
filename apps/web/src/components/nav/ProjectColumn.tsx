@@ -3,10 +3,11 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { ProjectDto } from '@sillage/protocol'
 import { Archive, CalendarClock, ChevronRight, FolderGit2, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAllConversations, useReorderConversations } from '../../lib/conversations'
 import { useRefreshLists } from '../../lib/conversation-status'
+import { relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { useUpdateProject } from '../../lib/projects'
 import type { RailProjects } from '../../lib/rail-projects'
@@ -14,7 +15,7 @@ import { useWorktreeStatuses, worktreeCounts } from '../../lib/worktrees'
 import { useSchedules } from '../../lib/schedules'
 import { LoadError, Skeleton } from '../ui/Loading'
 import { SessionListLoading } from './ProjectLoading'
-import { ProjectAvatar } from '../ProjectAvatar'
+import { ProjectMark } from '../ProjectMark'
 import { Tooltip } from '../ui/Tooltip'
 import { IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
 import { ColumnHead, ColumnHeading, useNavChrome } from './chrome'
@@ -34,7 +35,6 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
 }) {
   const t = useTranslate()
   const sessions = useAllConversations()
-  const { data: schedules, isPending: schedulesPending } = useSchedules()
   const conversations = useMemo(() => (sessions.data ?? []).filter((entry) => entry.projectId === project.id), [sessions.data, project.id])
   const navigate = useNavigate()
   const { pathname, search, hash } = useLocation()
@@ -69,8 +69,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
   }
 
   const go = (path: string) => { navigate(path); onNavigate() }
-  const link = ({ isActive }: { isActive: boolean }) => cx('sidebar-project-link', isActive && 'sidebar-current')
-  // The project page holds both lines' targets: its worktrees tab marks Worktrees, any other tab Settings.
+  // The project page holds two views: its worktrees tab marks Worktrees, any other tab Settings.
   const onProjectPage = pathname === `/p/${project.id}`
   const onWorktrees = onProjectPage && (new URLSearchParams(search).get('section') === 'worktrees' || (!search.includes('section=') && hash === '#worktrees'))
 
@@ -78,9 +77,10 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
     <>
       <ColumnHead
         // The mark opens the settings, the shortest way there; the name keeps double-click renaming.
+        // It is the rail's mark, so a project without an image keeps the same face in both places.
         lead={<Tooltip label={t('shell.project.settings')}>
           <Link to={`/p/${project.id}`} onClick={onNavigate} aria-label={t('shell.project.settings')} className="nav-column-mark">
-            <ProjectAvatar project={project} className="size-5" />
+            <ProjectMark project={project} size={22} />
           </Link>
         </Tooltip>}
         title={editing ? (
@@ -109,14 +109,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
           <MenuItem icon={<RefreshCw size={14} />} disabled={refreshing} onSelect={refresh}>{t('shell.refresh')}</MenuItem>
         </Menu>}
       />
-      <ul className="sidebar-project-links">
-        <li><NavLink to={`/p/${project.id}/board`} onClick={onNavigate} className={link}><SquareKanban size={14} /><span className="flex-1">{t('shell.project.board')}</span><BoardCounts counts={project.cardCounts} /></NavLink></li>
-        <WorktreesLine projectId={project.id} current={onWorktrees} />
-        <li><NavLink to={`/p/${project.id}/schedules`} onClick={onNavigate} className={link}><CalendarClock size={14} /><span className="flex-1">{t('schedule.sidebar.heading')}</span><span className="text-[0.625rem] text-ink-faint">{schedules ? schedules.filter((task) => task.projectId === project.id).length : schedulesPending ? <Skeleton className="h-3 w-4" /> : null}</span></NavLink></li>
-        {/* Members open it too: the page shows them the configuration they work under, read-only. */}
-        {/* The empty span keeps the label from taking the summary style of a last child. */}
-        <li><Link to={`/p/${project.id}`} onClick={onNavigate} aria-current={onProjectPage && !onWorktrees ? 'page' : undefined} className={cx('sidebar-project-link', onProjectPage && !onWorktrees && 'sidebar-current')}><SlidersHorizontal size={14} /><span className="flex-1">{t('shell.project.settingsLine')}</span><span /></Link></li>
-      </ul>
+      <ViewBar project={project} onSettings={onProjectPage && !onWorktrees} onWorktrees={onWorktrees} />
       <ColumnHeading label={t('shell.project.sessions')} count={sessions.data ? active.length : undefined}>
         <IconButton label={t('shell.sessions.filter')} size="sm" aria-expanded={filterOpen} onClick={() => { setFilterOpen((value) => !value); setFilter(''); if (!filterOpen) requestAnimationFrame(() => filterInput.current?.focus()) }}><Search size={14} /></IconButton>
         <Tooltip label={t('shell.project.newSession')}><NavLink to={`/p/${project.id}/c/new`} onClick={onNavigate} aria-label={t('shell.project.newSession')} className="sidebar-add-session"><Plus size={16} /></NavLink></Tooltip>
@@ -141,45 +134,68 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
 }
 
 /**
- * Board summary uses words rather than color dots requiring a legend. Keep two counts: open work
- * (excluding terminal columns also collapsed on boards), and amber review-needed work, the only
- * queue requiring attention.
+ * The project's views on one row of icons, each with the one figure worth a glance: cards awaiting
+ * review (amber, the only queue asking for attention) or else open cards, finished worktrees (the
+ * session list's merged green) or else trees in progress, and automations. Names and full counts
+ * sit in the tooltip and the accessible description, so the sessions keep the height.
  */
-function BoardCounts({ counts }: { counts: ProjectDto['cardCounts'] }) {
+function ViewBar({ project, onWorktrees, onSettings }: { project: ProjectDto; onWorktrees: boolean; onSettings: boolean }) {
   const t = useTranslate()
-  const review = counts.review ?? 0
-  const open = (counts.todo ?? 0) + (counts.in_progress ?? 0) + review
-  // An empty span keeps the label from becoming the link's last child, which the summary style targets.
-  if (open === 0) return <span />
+  const { data: trees } = useWorktreeStatuses(project.id)
+  const { data: schedules, isPending: schedulesPending } = useSchedules()
+  const review = project.cardCounts.review ?? 0
+  const open = (project.cardCounts.todo ?? 0) + (project.cardCounts.in_progress ?? 0) + review
+  const boardDetail = open > 0
+    ? [t(open > 1 ? 'shell.project.boardOpen.many' : 'shell.project.boardOpen.one', { count: String(open) }),
+      review > 0 ? t('shell.project.boardReview', { count: String(review) }) : null].filter(Boolean).join(' · ')
+    : undefined
+  // Trees appear only once the project has extra ones: the view matters through its counts.
+  const { active, done } = worktreeCounts(trees)
+  const treesDetail = [active > 0 ? t(active > 1 ? 'shell.project.worktreesActive.many' : 'shell.project.worktreesActive.one', { count: String(active) }) : null,
+    done > 0 ? t(done > 1 ? 'shell.project.worktreesDone.many' : 'shell.project.worktreesDone.one', { count: String(done) }) : null].filter(Boolean).join(' · ')
+  const tasks = schedules?.filter((task) => task.projectId === project.id)
+  const next = tasks?.reduce<number | null>((soonest, task) => task.nextRunAt !== null && (soonest === null || task.nextRunAt < soonest) ? task.nextRunAt : soonest, null) ?? null
+  const tasksDetail = tasks?.length
+    ? [t(tasks.length > 1 ? 'shell.project.automationsCount.many' : 'shell.project.automationsCount.one', { count: String(tasks.length) }),
+      next === null ? null : t('shell.project.automationsNext', { when: relativeDate(next) })].filter(Boolean).join(' · ')
+    : undefined
   return (
-    <span className="shrink-0 font-medium tracking-normal normal-case tabular-nums">
-      {t(open > 1 ? 'shell.project.boardOpen.many' : 'shell.project.boardOpen.one', { count: String(open) })}
-      {review > 0 ? <>{' · '}<span className="text-caution">{t('shell.project.boardReview', { count: String(review) })}</span></> : null}
-    </span>
+    <ul className="nav-view-bar" aria-label={t('shell.project.views')}>
+      <ViewCell to={`/p/${project.id}/board`} icon={<SquareKanban size={15} />} label={t('shell.project.board')} detail={boardDetail}
+        figure={review > 0 ? <span className="nav-view-figure" data-tone="caution">{review}</span> : open > 0 ? <span className="nav-view-figure">{open}</span> : null} />
+      {trees && trees.worktrees.length > 0 ? <ViewCell to={`/p/${project.id}#worktrees`} current={onWorktrees} icon={<FolderGit2 size={15} />} label={t('shell.project.worktrees')} detail={treesDetail}
+        figure={done > 0 ? <span className="nav-view-figure" data-tone="positive">{done}</span> : <span className="nav-view-figure">{active}</span>} /> : null}
+      <ViewCell to={`/p/${project.id}/schedules`} icon={<CalendarClock size={15} />} label={t('schedule.sidebar.heading')} detail={tasksDetail}
+        figure={tasks ? (tasks.length > 0 ? <span className="nav-view-figure">{tasks.length}</span> : null) : schedulesPending ? <Skeleton className="h-3 w-3" /> : null} />
+      {/* Members open it too: the page shows them the configuration they work under, read-only. */}
+      <ViewCell to={`/p/${project.id}`} current={onSettings} icon={<SlidersHorizontal size={15} />} label={t('shell.project.settingsLine')} />
+    </ul>
   )
 }
 
 /**
- * Worktree summary with the view's two tabs: trees still in progress, and done trees that can be
- * cleaned. Omitted when no extra trees exist because the row matters only through its counts.
+ * One view of the bar. Without `current`, the route decides (NavLink, sub-pages included); the
+ * project page passes it, since its tabs share one path.
  */
-function WorktreesLine({ projectId, current }: { projectId: string; current: boolean }) {
-  const t = useTranslate()
+function ViewCell({ to, current, icon, label, detail, figure }: {
+  to: string
+  current?: boolean
+  icon: ReactNode
+  label: string
+  detail?: string
+  figure?: ReactNode
+}) {
   const { onNavigate } = useNavChrome()
-  const { data } = useWorktreeStatuses(projectId)
-  if (!data || data.worktrees.length === 0) return null
-  const { active, done } = worktreeCounts(data)
+  const describedBy = useId()
+  const props = { to, onClick: onNavigate, 'aria-label': label, 'aria-describedby': detail ? describedBy : undefined, className: 'nav-view-cell' }
+  const content = <>{icon}{figure}{detail ? <span id={describedBy} hidden>{detail}</span> : null}</>
   return (
     <li>
-      <Link to={`/p/${projectId}#worktrees`} onClick={onNavigate} aria-current={current ? 'page' : undefined} className={cx('sidebar-project-link', current && 'sidebar-current')}>
-        <FolderGit2 size={14} className="shrink-0" />
-        <span className="flex-1">{t('shell.project.worktrees')}</span>
-        <span className="font-medium tracking-normal normal-case tabular-nums">
-          {active > 0 ? t(active > 1 ? 'shell.project.worktreesActive.many' : 'shell.project.worktreesActive.one', { count: String(active) }) : null}
-          {active > 0 && done > 0 ? ' · ' : null}
-          {done > 0 ? <span className="text-caution">{t(done > 1 ? 'shell.project.worktreesDone.many' : 'shell.project.worktreesDone.one', { count: String(done) })}</span> : null}
-        </span>
-      </Link>
+      <Tooltip side="bottom" label={<><span className="font-medium">{label}</span>{detail ? <span className="block text-ink-faint">{detail}</span> : null}</>}>
+        {current === undefined
+          ? <NavLink {...props}>{content}</NavLink>
+          : <Link {...props} aria-current={current ? 'page' : undefined}>{content}</Link>}
+      </Tooltip>
     </li>
   )
 }

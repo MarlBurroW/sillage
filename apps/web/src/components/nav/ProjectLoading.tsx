@@ -15,9 +15,10 @@ export function SessionListLoading() {
 export function ProjectColumnLoading() {
   const t = useTranslate()
   return <>
-    <ColumnHead lead={<Skeleton className="size-5" />} title={<Skeleton className="h-4 w-28" />} />
-    <LoadingStatus label={t('project.loading')} className="space-y-3 px-3 py-4">
-      {[1, 2, 3].map((row) => <Skeleton key={row} className="my-3 h-4 w-3/4" />)}
+    <ColumnHead lead={<Skeleton className="size-[22px]" />} title={<Skeleton className="h-4 w-28" />} />
+    {/* The view bar's shape, so nothing moves when the project arrives. */}
+    <LoadingStatus label={t('project.loading')} className="px-[10px] pb-[10px]">
+      <div className="grid grid-cols-4 gap-0.5">{[1, 2, 3, 4].map((cell) => <Skeleton key={cell} className="h-[34px]" />)}</div>
     </LoadingStatus>
     <ColumnHeading label={t('shell.project.sessions')} />
     <SessionListLoading />

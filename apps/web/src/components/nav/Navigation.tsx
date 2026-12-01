@@ -38,7 +38,7 @@ import { tourAnchor } from '../tour/steps'
  * Navigation in two levels. The rail selects a space; the column lists what that space holds and
  * nothing else. Where a new feature goes follows from what it is:
  * - a place with its own list becomes a rail entry, and its column is its own;
- * - a view of a project becomes a row in the project column's first block;
+ * - a view of a project becomes an entry in the project column's view bar (five at most);
  * - something that needs the user's attention becomes a kind of row in Activity;
  * - anything else belongs in settings or on the project page, reachable from the palette.
  */

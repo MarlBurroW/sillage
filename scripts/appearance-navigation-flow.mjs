@@ -22,7 +22,7 @@ export async function checkAppearance(context, origin, width, profile, shots) {
   assert.ok((await context.request.patch(`${origin}/api/me/settings`, { data: { appearance: { theme: 'light', syntax: 'sillage', typingIndicator: 'sillage', values: {} } } })).ok())
   await page.goto(url)
   await navigation.waitFor()
-  assert.equal(await navigation.getByRole('link').count(), 5)
+  assert.equal(await navigation.getByRole('link').count(), 6)
   assert.equal(await region('Lecture').count(), 0, 'Inactive categories are absent from the accessibility tree')
   await page.getByRole('button', { name: 'Sombre', exact: true }).click()
   await page.getByText('Réglages fins des couleurs', { exact: true }).click()

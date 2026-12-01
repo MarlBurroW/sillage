@@ -20,6 +20,9 @@ const webDir = join(root, 'apps/web')
 const data = await mkdtemp(join(tmpdir(), 'sillage-worktree-check-'))
 const shots = join(tmpdir(), 'sillage-contextual-worktrees-ui')
 const processes = []
+
+// The view bar shows one figure per view and keeps the full counts in the accessible description.
+const viewCounts = (link) => link.evaluate((element) => document.getElementById(element.getAttribute('aria-describedby') ?? '')?.textContent ?? '')
 let browser
 
 async function freePort() {
@@ -232,7 +235,8 @@ try {
   const leftNav = page.locator('[data-nav-column]')
   const bannerRow = leftNav.locator('[data-sidebar-session]').filter({ has: page.getByText('Ship the forecast banner', { exact: true }) })
   await bannerRow.getByRole('button', { name: /Détails de .*Fusionné, fichiers restants/ }).waitFor()
-  assert.match(await leftNav.getByRole('link', { name: /^Worktrees/ }).innerText(), /3 terminés/)
+  assert.match(await viewCounts(leftNav.getByRole('link', { name: /^Worktrees/ })), /3 terminés/)
+  assert.equal(await leftNav.getByRole('link', { name: /^Worktrees/ }).innerText(), '3', 'La barre montre les arbres terminés')
   await bannerRow.locator('[data-session-details]').click()
   const preview = page.locator('.session-preview-popover')
   await preview.getByText('demo/serve.sh', { exact: true }).waitFor()
@@ -279,7 +283,7 @@ try {
   assert.equal(await nav.locator('[data-worktree-state]').count(), 4)
   const chantiers = nav.getByRole('link', { name: /^Worktrees/ })
   await chantiers.waitFor()
-  assert.match(await chantiers.innerText(), /2 en cours · 3 terminés$/)
+  assert.match(await viewCounts(chantiers), /2 en cours · 3 terminés$/)
   await page.screenshot({ path: join(shots, 'sidebar-desktop.png') })
   console.log('OK : barre latérale sur grand écran.')
 
@@ -352,7 +356,7 @@ try {
   await page.locator('[data-worktree-name="fix/squashed-typo"]').waitFor({ state: 'detached' })
   assert.ok(!existsSync(squashed), 'Le dossier est retiré')
   assert.equal(git(repoRoot, 'branch', '--list', 'fix/squashed-typo'), '', 'La branche est supprimée')
-  assert.match(await chantiers.innerText(), /2 en cours · 2 terminés$/)
+  assert.match(await viewCounts(chantiers), /2 en cours · 2 terminés$/)
   console.log('OK : nettoyage en un geste.')
 
   // Kept files can be handed back: the tree is listed again with its files to sort.
@@ -360,7 +364,7 @@ try {
   await bannerBoardRow.getByRole('button', { name: 'Ne plus garder', exact: true }).click()
   await bannerBoardRow.getByText('Fusionné, fichiers restants', { exact: true }).waitFor()
   await bannerBoardRow.getByRole('button', { name: 'Revoir les fichiers', exact: true }).waitFor()
-  assert.match(await chantiers.innerText(), /2 en cours · 2 terminés$/)
+  assert.match(await viewCounts(chantiers), /2 en cours · 2 terminés$/)
   await page.screenshot({ path: join(shots, 'leftovers-board.png') })
   console.log('OK : ne plus garder les fichiers.')
 
