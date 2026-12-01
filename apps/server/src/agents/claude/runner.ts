@@ -1224,7 +1224,7 @@ export class ClaudeRunner implements AgentRunner {
   /**
    * Servers sent over the initialize request are only known to be read when the CLI says so. An
    * absent `mcp_servers_applied` (a CLI too old for this delivery) already ends the session in the
-   * SDK with an explicit error (0.3.332); an explicit `false` lets it run without the tools Sillage
+   * SDK with an explicit error (0.3.332+); an explicit `false` lets it run without the tools Sillage
    * shows, so say it in the conversation instead of failing quietly.
    */
   private async checkMcpDelivery(): Promise<void> {

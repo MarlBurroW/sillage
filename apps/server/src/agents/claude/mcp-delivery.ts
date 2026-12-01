@@ -1,37 +1,25 @@
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
 import { compareVersions } from '../../update/version.js'
 
 export type McpServersDelivery = 'argv' | 'initialize'
 
 /**
- * Claude Code version bundled with the SDK, read from its package rather than restated: the
- * 'initialize' delivery requires that version or newer (SDK 0.3.326 onwards), and the SDK is
- * bumped independently of the CLI users keep. Null when unreadable, which keeps the command line.
+ * Oldest Claude Code that reads MCP servers from the initialize request. SDK 0.3.333 documents
+ * it ("Requires Claude Code 2.1.326 or newer") and a probe confirmed it (1 Dec 2026: 2.1.326
+ * applied the servers, 2.1.325 had its session ended by the SDK). Earlier SDKs only promised the
+ * bundled CLI, so Sillage used to wait for `claude install` of every new target before keeping
+ * secrets off the command line.
  */
-function bundledClaudeCodeVersion(): string | null {
-  try {
-    const entry = createRequire(import.meta.url).resolve('@anthropic-ai/claude-agent-sdk')
-    const manifest = JSON.parse(readFileSync(join(dirname(entry), 'package.json'), 'utf8')) as { claudeCodeVersion?: unknown }
-    return typeof manifest.claudeCodeVersion === 'string' ? manifest.claudeCodeVersion : null
-  } catch {
-    return null
-  }
-}
-
-export const BUNDLED_CLAUDE_CODE_VERSION = bundledClaudeCodeVersion()
+export const INITIALIZE_DELIVERY_MIN_VERSION = '2.1.326'
 
 /**
  * How launch-time MCP servers reach the CLI. On the command line (`--mcp-config`), their `env`
  * and `headers` are readable by every user of the machine through `ps`; over the initialize
- * request they stay off it. That request needs a CLI at least as new as the SDK's own: an older
- * one exits at startup or has its session ended by the SDK. Sillage lets users keep their CLI,
- * so an older, unknown or unparseable version keeps the command line, explicitly: leaving the
- * option unset logs a deprecation warning, and its future default would break those CLIs.
+ * request they stay off it, but an older CLI has its session ended by the SDK. Sillage lets
+ * users keep their CLI, so an older, unknown or unparseable version keeps the command line,
+ * set explicitly since the SDK's default is now the initialize request.
  */
-export function mcpServersDelivery(cliVersion: string | null, bundled = BUNDLED_CLAUDE_CODE_VERSION): McpServersDelivery {
-  if (!cliVersion || !bundled) return 'argv'
+export function mcpServersDelivery(cliVersion: string | null, minVersion = INITIALIZE_DELIVERY_MIN_VERSION): McpServersDelivery {
+  if (!cliVersion) return 'argv'
   // compareVersions ranks unparseable versions lowest: a suffixed build string reads as older.
-  return compareVersions(cliVersion, bundled) >= 0 ? 'initialize' : 'argv'
+  return compareVersions(cliVersion, minVersion) >= 0 ? 'initialize' : 'argv'
 }

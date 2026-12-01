@@ -603,3 +603,23 @@ command-line length; the skill library passes few plugins).
 
 During an authorized deployment, run `claude install 2.1.332` through the
 supervised procedure.
+
+## December 1, 2026 addendum: target 2.1.333
+
+Card #178 bumps the target to 2.1.333 and the SDK to `^0.3.333`. The host binary is
+**2.1.332**; probes use separately downloaded 2.1.333, 2.1.326 and 2.1.325 binaries
+under `/var/tmp`, with an empty `CLAUDE_CONFIG_DIR` (no login needed to initialize).
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| `mcpServersDelivery` now defaults to `'initialize'`, documented as requiring "Claude Code 2.1.326 or newer" instead of the bundled version | Sillage still sets the option explicitly, and its floor is now the fixed 2.1.326 instead of the SDK's `claudeCodeVersion`: a target bump no longer sends MCP secrets back to the command line until `claude install` | SDK 0.3.333 probe: 2.1.333 and 2.1.326 report `mcp_servers_applied: true` with no `--mcp-config` on the CLI's argv; 2.1.325 has its session ended by the SDK with an explicit error |
+| SDK sessions end background commands, monitors and wakeups once the host is gone; stream-json adds `keep_alive` lines | Nothing to do: closing the query already stopped the CLI, and the SDK drops `keep_alive` (a `StdoutMessage`, not an `SDKMessage`) | Read |
+| `--allowedTools` / `--tools` refuse a list split over several values | Sillage only passes `allowedTools` through the SDK, which formats it | Read |
+| Compaction no longer re-attaches uploaded files and saved tool results | Attachments stay on disk under the attachments root; the model reads them again when needed | Read |
+| `tool_progress.description`, `gh` output `changed`, `ProjectsOutput.local_file` removed | Not read by Sillage | Type diff |
+
+Fixes that explain behaviour seen in Sillage: SDK model switches no longer fail on the
+first "overloaded" answer; `!` commands that read stdin no longer hang ten minutes in
+headless sessions; the first prompt and sub-agents no longer wait up to 10 minutes on a
+stalled `git status`; HTTP MCP calls no longer hang 5 minutes on a closed stream; a
+sub-agent's own MCP server no longer gets another server's tool descriptions.
