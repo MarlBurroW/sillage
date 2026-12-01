@@ -160,28 +160,24 @@ function BoardCounts({ counts }: { counts: ProjectDto['cardCounts'] }) {
 }
 
 /**
- * Worktree summary in the board's format: remaining work (uncommitted, unmerged, missing), merged
- * trees with files to sort, and amber cleanup-only trees. Omitted when no extra trees exist because
- * the row matters only through its count.
+ * Worktree summary with the view's two tabs: trees still in progress, and done trees that can be
+ * cleaned. Omitted when no extra trees exist because the row matters only through its counts.
  */
 function WorktreesLine({ projectId, current }: { projectId: string; current: boolean }) {
   const t = useTranslate()
   const { onNavigate } = useNavChrome()
   const { data } = useWorktreeStatuses(projectId)
   if (!data || data.worktrees.length === 0) return null
-  const { pending, leftovers, cleanable } = worktreeCounts(data)
+  const { active, done } = worktreeCounts(data)
   return (
     <li>
       <Link to={`/p/${projectId}#worktrees`} onClick={onNavigate} aria-current={current ? 'page' : undefined} className={cx('sidebar-project-link', current && 'sidebar-current')}>
         <FolderGit2 size={14} className="shrink-0" />
         <span className="flex-1">{t('shell.project.worktrees')}</span>
-        {/* Three counts outgrow the default width: wrap between them rather than overflow. */}
-        <span className="min-w-0 text-right font-medium tracking-normal normal-case tabular-nums !whitespace-normal">
-          {pending > 0 ? <span className="whitespace-nowrap">{t(pending > 1 ? 'shell.project.worktreesPending.many' : 'shell.project.worktreesPending.one', { count: String(pending) })}</span> : null}
-          {pending > 0 && leftovers > 0 ? ' · ' : null}
-          {leftovers > 0 ? <span className="whitespace-nowrap">{t('shell.project.worktreesLeftovers', { count: String(leftovers) })}</span> : null}
-          {(pending > 0 || leftovers > 0) && cleanable > 0 ? ' · ' : null}
-          {cleanable > 0 ? <span className="whitespace-nowrap text-caution">{t('shell.project.worktreesCleanable', { count: String(cleanable) })}</span> : null}
+        <span className="font-medium tracking-normal normal-case tabular-nums">
+          {active > 0 ? t(active > 1 ? 'shell.project.worktreesActive.many' : 'shell.project.worktreesActive.one', { count: String(active) }) : null}
+          {active > 0 && done > 0 ? ' · ' : null}
+          {done > 0 ? <span className="text-caution">{t(done > 1 ? 'shell.project.worktreesDone.many' : 'shell.project.worktreesDone.one', { count: String(done) })}</span> : null}
         </span>
       </Link>
     </li>

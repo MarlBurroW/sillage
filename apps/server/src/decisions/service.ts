@@ -278,7 +278,7 @@ export class DecisionService {
   private retireWorktreeProposal(row: DecisionRow): void {
     this.close(row, {
       status: 'withdrawn',
-      withdrawnReason: 'Le nettoyage se fait désormais depuis la conversation ou la vue Chantiers.',
+      withdrawnReason: 'Le nettoyage se fait désormais depuis la conversation ou la vue Worktrees.',
       deliveredAt: Date.now(),
     })
   }

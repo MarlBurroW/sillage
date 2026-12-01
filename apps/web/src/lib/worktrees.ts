@@ -81,20 +81,22 @@ export function useCardWorktrees(card: Pick<CardDto, 'projectId' | 'conversation
 }
 
 /**
- * Remaining work, merged trees with files to sort, and cleanup for the project counter. Untouched
- * trees count nowhere: usually launched a minute ago, they hold nothing to merge and are not yet
- * something to clean. Bulk cleanup still offers them, since removing one loses nothing.
+ * Which tab of the worktrees view a tree belongs to, and which count of the project line. Done:
+ * nothing the base lacks (merged), only untracked files left to sort (leftovers), or the folder gone
+ * (missing). Untouched trees stay in progress: usually launched a minute ago, a session is about to
+ * work there.
  */
-export function worktreeCounts(list: WorktreeStatusListDto | undefined): { pending: number; leftovers: number; cleanable: number } {
-  let pending = 0
-  let leftovers = 0
-  let cleanable = 0
-  for (const tree of list?.worktrees ?? []) {
-    if (tree.state === 'merged') cleanable += tree.untouched ? 0 : 1
-    else if (tree.state === 'leftovers') leftovers += 1
-    else pending += 1
-  }
-  return { pending, leftovers, cleanable }
+export type WorktreeGroup = 'active' | 'done'
+
+export function worktreeGroup(tree: WorktreeStatusDto): WorktreeGroup {
+  if (tree.state === 'merged') return tree.untouched ? 'active' : 'done'
+  return tree.state === 'leftovers' || tree.state === 'missing' ? 'done' : 'active'
+}
+
+export function worktreeCounts(list: WorktreeStatusListDto | undefined): Record<WorktreeGroup, number> {
+  const counts = { active: 0, done: 0 }
+  for (const tree of list?.worktrees ?? []) counts[worktreeGroup(tree)] += 1
+  return counts
 }
 
 export function useWorktrees(projectId: string | null | undefined) {
@@ -178,9 +180,9 @@ export function useCleanWorktree(projectId: string) {
   })
 }
 
-/** Trees a bulk cleanup may remove: nothing left that the base lacks, or the folder already gone. */
+/** Trees a bulk cleanup may remove: done, minus leftovers, whose files need a look first. */
 export function isBulkCleanable(tree: WorktreeStatusDto): boolean {
-  return tree.state === 'merged' || tree.state === 'missing'
+  return worktreeGroup(tree) === 'done' && tree.state !== 'leftovers'
 }
 
 /**
