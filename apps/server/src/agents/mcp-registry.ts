@@ -14,7 +14,17 @@ export interface ResolvedMcpServers {
   /** Ready for CLIs with secrets substituted. */
   servers: McpServer[]
   /** Servers excluded for missing secrets, displayed failed in inventory. Exclude rather than transmit empty headers, which would produce unexplained remote 401 errors and obscure diagnosis. */
-  failures: { name: string; error: string }[]
+  failures: { name: string; error: string; state?: 'failed' | 'needs-auth' }[]
+}
+
+/**
+ * How a conversation reaches OAuth servers: through the relay, on the conversation account's own
+ * sign-in. Without it (no conversation, checks) such servers are excluded.
+ */
+export interface McpOAuthResolution {
+  userId: string
+  connected(serverId: string, userId: string): boolean
+  relay(server: McpServer): McpServer
 }
 
 export function rowToMcpServer(row: McpServerRow): McpServer {
@@ -55,6 +65,10 @@ function withSecrets(
     transport.type === 'stdio'
       ? { ...transport, env: applyToValues(transport.env, resolve, missing) }
       : { ...transport, headers: applyToValues(transport.headers, resolve, missing) }
+  // Checked here so a missing client secret reads like any other; the relay resolves it itself.
+  if (transport.type !== 'stdio' && transport.oauth?.clientSecret) {
+    applyToValues({ clientSecret: transport.oauth.clientSecret }, resolve, missing)
+  }
 
   return { server: { ...server, transport: resolved }, missing: [...missing] }
 }
@@ -70,6 +84,7 @@ export function resolveMcpServers(
   store: SecretStore,
   ids: string[],
   projectId: string | null = null,
+  oauth?: McpOAuthResolution,
 ): ResolvedMcpServers {
   const selected = ids.length > 0
     ? db.select().from(mcpServers).where(inArray(mcpServers.id, ids)).all().filter((row) => row.projectId === null || row.projectId === projectId)
@@ -99,6 +114,18 @@ export function resolveMcpServers(
       })
       continue
     }
+    const { transport } = applied.server
+    if (transport.type !== 'stdio' && transport.oauth) {
+      if (transport.type !== 'http') {
+        failures.push({ name: row.name, error: 'OAuth requires the streamable HTTP transport.' })
+      } else if (!oauth || !oauth.connected(row.id, oauth.userId)) {
+        failures.push({ name: row.name, error: 'Not signed in: sign in from the MCP servers settings.', state: 'needs-auth' })
+      } else {
+        // The relay adds the account's token; the CLI never holds it.
+        servers.push(oauth.relay(rowToMcpServer(row)))
+      }
+      continue
+    }
     servers.push(applied.server)
   }
 
@@ -109,7 +136,7 @@ export function resolveMcpServers(
 export function failedStatuses(failures: ResolvedMcpServers['failures']): McpServerStatus[] {
   return failures.map((failure) => ({
     name: failure.name,
-    state: 'failed' as const,
+    state: failure.state ?? 'failed',
     tools: [],
     error: failure.error,
     external: false,
@@ -119,7 +146,9 @@ export function failedStatuses(failures: ResolvedMcpServers['failures']): McpSer
 /** Secrets referenced by registry entries for usage lookup. */
 export function secretsUsedBy(row: McpServerRow): string[] {
   const transport = mcpTransportSchema.parse(JSON.parse(row.transport))
-  const values = transport.type === 'stdio' ? transport.env : transport.headers
+  const values = transport.type === 'stdio'
+    ? transport.env
+    : { ...transport.headers, ...(transport.oauth?.clientSecret ? { clientSecret: transport.oauth.clientSecret } : {}) }
 
   const used = new Set<string>()
   for (const value of Object.values(values)) {

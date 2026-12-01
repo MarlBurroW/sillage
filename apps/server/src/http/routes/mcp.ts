@@ -7,6 +7,7 @@ import {
   createMcpServerBodySchema,
   updateMcpServerBodySchema,
   type McpServer,
+  type McpOAuthStartDto,
   type McpServerListDto,
 } from '@sillage/protocol'
 import {
@@ -16,8 +17,10 @@ import {
   type McpInstallDeps,
 } from '../../agents/mcp-install.js'
 import { rowToMcpServer } from '../../agents/mcp-registry.js'
+import { MCP_OAUTH_CALLBACK_PATH, oauthSettings, type McpOAuthService } from '../../mcp-oauth/service.js'
+import { publicUrlOf } from '../../settings/app-settings.js'
 import type { AppContext } from '../context.js'
-import { notFound } from '../errors.js'
+import { badRequest, HttpError, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { assertScopeWriter } from '../scope-access.js'
 import { visibilityFilter, visibleProject } from './projects.js'
@@ -39,6 +42,7 @@ export function registerMcpRoutes(
   /** `formerProjectId`: the scope before a deletion, which the row can no longer tell. */
   serverChanged: (serverId: string, formerProjectId?: string | null) => void = () => {},
   install?: Omit<McpInstallDeps, 'db'>,
+  oauth?: McpOAuthService,
 ): void {
   /** Global entries and those of projects the account can open; other projects' servers stay private to them. */
   const listVisible = (userId: string): McpServer[] =>
@@ -63,7 +67,36 @@ export function registerMcpRoutes(
 
   app.get('/api/mcp/servers', async (request): Promise<McpServerListDto> => {
     const user = requireUser(request)
-    return { servers: listVisible(user.id), sillageServer: ctx.config.mcp.sillageServer }
+    return { servers: listVisible(user.id), sillageServer: ctx.config.mcp.sillageServer, connections: oauth?.connections(user.id) ?? {} }
+  })
+
+  /**
+   * Starts the caller's own sign-in. Anyone who sees the server may sign in: the token is
+   * personal, so this writes nothing the scope rule protects.
+   */
+  app.post('/api/mcp/servers/:id/oauth', async (request): Promise<McpOAuthStartDto> => {
+    const user = requireUser(request)
+    const server = rowToMcpServer(requireServer(request.params, user))
+    if (!oauth || !oauthSettings(server)) throw badRequest('mcp_oauth_unsupported', 'This server does not use OAuth.')
+    if (server.transport.type !== 'http') throw badRequest('mcp_oauth_transport', 'OAuth requires the streamable HTTP transport.')
+    // The configured public address when set, else the one this browser reached: the provider
+    // must send the browser back somewhere it can open.
+    const base = (publicUrlOf(ctx.db, ctx.config) || `${request.protocol}://${request.headers.host}`).replace(/\/+$/, '')
+    try {
+      return { authorizationUrl: await oauth.start(server, user.id, `${base}${MCP_OAUTH_CALLBACK_PATH}`) }
+    } catch (err) {
+      request.log.warn({ err, server: server.name }, 'MCP OAuth start failed')
+      throw new HttpError(502, 'mcp_oauth_start_failed', 'Could not start the sign-in: {message}', {
+        message: err instanceof Error ? err.message : String(err),
+      })
+    }
+  })
+
+  app.delete('/api/mcp/servers/:id/oauth', async (request, reply) => {
+    const user = requireUser(request)
+    const current = requireServer(request.params, user)
+    if (oauth?.disconnect(current.id, user.id)) serverChanged(current.id)
+    reply.status(204)
   })
 
   app.post('/api/mcp/servers', async (request, reply): Promise<McpServer> => {

@@ -1699,6 +1699,30 @@ export const mcpServers = sqliteTable('mcp_servers', {
 })
 
 /**
+ * One account's OAuth sign-in to one MCP server, encrypted like secrets.
+ *
+ * Per account even for a global or project server: whoever declares a server does not sign in
+ * for everyone. The encrypted JSON holds the registered client, the tokens and the discovered
+ * authorization server, all needed to refresh unattended; `expiresAt` and `error` stay clear so
+ * lists show the state without decrypting.
+ */
+export const mcpOAuthConnections = sqliteTable(
+  'mcp_oauth_connections',
+  {
+    serverId: text('server_id').notNull().references(() => mcpServers.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    ciphertext: text('ciphertext').notNull(),
+    iv: text('iv').notNull(),
+    authTag: text('auth_tag').notNull(),
+    expiresAt: timestamp('expires_at'),
+    error: text('error'),
+    createdAt: timestamp('created_at').notNull(),
+    updatedAt: timestamp('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.serverId, t.userId] })],
+)
+
+/**
  * Git repositories from which the skill library installs skills.
  *
  * Installation copies a skill and records its commit: subsequent repository changes do not
@@ -2079,6 +2103,7 @@ export type AgentRequestRow = typeof agentRequests.$inferSelect
 export type SessionWatchRow = typeof sessionWatches.$inferSelect
 export type PermissionRequestRow = typeof permissionRequests.$inferSelect
 export type McpServerRow = typeof mcpServers.$inferSelect
+export type McpOAuthConnectionRow = typeof mcpOAuthConnections.$inferSelect
 export type SkillSourceRow = typeof skillSources.$inferSelect
 export type LibrarySkillRow = typeof librarySkills.$inferSelect
 export type SecretRow = typeof secrets.$inferSelect

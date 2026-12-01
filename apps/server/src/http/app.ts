@@ -2,6 +2,7 @@ import { compareCliVersions, PREFERRED_CLI_RELEASES } from '@sillage/protocol'
 import { registerDiscussionRoutes } from './routes/discussions.js'
 import { registerNewsRoutes } from './routes/news.js'
 import { registerRadioRoutes } from './routes/radio.js'
+import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import compress from '@fastify/compress'
@@ -49,6 +50,8 @@ import type { ActionRunner } from '../actions/actions.js'
 import type { WebhookService } from '../webhooks/service.js'
 import { registerAgentRoutes } from './routes/agents.js'
 import { registerMcpRoutes } from './routes/mcp.js'
+import { MCP_PROXY_PREFIX, registerMcpOAuthRoutes } from '../mcp-oauth/routes.js'
+import { MCP_OAUTH_CALLBACK_PATH, McpOAuthService } from '../mcp-oauth/service.js'
 import { registerInstructionRoutes } from './routes/instructions.js'
 import { registerMemoryRoutes } from './routes/memory.js'
 import { registerSkillLibraryRoutes } from './routes/skill-library.js'
@@ -187,7 +190,10 @@ export async function buildApp(
   skills: { library: SkillLibrary; sources: SkillSources } | null = null,
   /** Settings › Storage; absent in tests that do not exercise it. */
   storage: StorageService | null = null,
+  /** OAuth sign-ins to MCP servers; built here with a throwaway key when absent (tests). */
+  mcpOAuth: McpOAuthService | null = null,
 ): Promise<FastifyInstance> {
+  const oauth = mcpOAuth ?? new McpOAuthService(ctx.db, randomBytes(32), secrets)
   const app = Fastify({
     logger: {
       level: process.env.SILLAGE_LOG_LEVEL ?? 'info',
@@ -234,6 +240,10 @@ export async function buildApp(
     if (path.startsWith(BENCHMARK_PREVIEW_PREFIX) && request.method === 'GET') return
     // An agent's Playwright MCP has no session: the conversation's token in the URL authorizes it.
     if (path.startsWith(BROWSER_CDP_PREFIX) && request.method === 'GET') return
+    // A CLI reaching an OAuth MCP server: the conversation's relay token authorizes it.
+    if (path.startsWith(MCP_PROXY_PREFIX)) return
+    // The provider's redirect: its single-use state names who signed in (`mcp-oauth/routes.ts`).
+    if (path === MCP_OAUTH_CALLBACK_PATH && request.method === 'GET') return
 
     if (path.startsWith(API_V1_PREFIX)) {
       if (!request.apiToken) {
@@ -304,7 +314,8 @@ export async function buildApp(
     copilotAccounts,
     prices,
   )
-  registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions })
+  registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions }, oauth)
+  await registerMcpOAuthRoutes(app, ctx, oauth, secrets, (serverId) => sessions.reloadMcpServer(serverId))
   // Sources read the library to install skills; the library reads source catalogs
   // to detect updates, so initialize sources first.
   const { library: skillLibrary, sources: skillSources } = skills ?? createSkillLibrary(ctx, sessions)

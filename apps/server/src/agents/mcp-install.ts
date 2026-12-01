@@ -41,7 +41,9 @@ type RequestedEvent = Extract<SillageEvent, { type: 'mcp_install.requested' }>
 
 /** Secret names a transport references, in reading order. */
 export function transportSecrets(transport: McpTransport): string[] {
-  const values = Object.values(transport.type === 'stdio' ? transport.env : transport.headers)
+  const values = transport.type === 'stdio'
+    ? Object.values(transport.env)
+    : [...Object.values(transport.headers), ...(transport.oauth?.clientSecret ? [transport.oauth.clientSecret] : [])]
   return [...new Set(values.flatMap((value) => referencedSecrets(value)))]
 }
 
@@ -115,7 +117,7 @@ export function proposeMcpInstall(
 
   const parsedTransport = mcpTransportSchema.safeParse(payload.transport)
   if (!parsedTransport.success) {
-    throw new McpInstallRefusal('`transport` must be `{type:"stdio", command, args?, env?}` or `{type:"http"|"sse", url, headers?}`.')
+    throw new McpInstallRefusal('`transport` must be `{type:"stdio", command, args?, env?}` or `{type:"http"|"sse", url, headers?, oauth?}`.')
   }
   const transport = parsedTransport.data
   const clear = clearTextSecrets(transport)

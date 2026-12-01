@@ -57,6 +57,7 @@ import { AntigravityAccountStore } from './antigravity-accounts/store.js'
 import { CopilotAccountHomes } from './copilot-accounts/homes.js'
 import { CopilotLoginService } from './copilot-accounts/login.js'
 import { CopilotAccountStore } from './copilot-accounts/store.js'
+import { McpOAuthService } from './mcp-oauth/service.js'
 import { loadOrCreateKey } from './secrets/cipher.js'
 import { SecretStore } from './secrets/store.js'
 import { SessionManager } from './sessions/session-manager.js'
@@ -132,6 +133,9 @@ async function main(): Promise<void> {
   // Agent browsers (tool family `browser`): launched on the agent's first use, closed when idle.
   const browsers = new BrowserManager(db, config)
   sessions.setBrowsers(browsers)
+  // Sign-ins to OAuth MCP servers, encrypted with the secrets key; sessions reach them through its relay.
+  const mcpOAuth = new McpOAuthService(db, encryptionKey, secrets)
+  sessions.setMcpOAuth(mcpOAuth)
   // Dev-server previews on their own loopback listener (Server only; Desktop opens ports directly).
   const previews = INSTANCE_PROFILE === 'desktop' ? null : new PreviewService(db, config)
   const antigravityLogin = new AntigravityLoginService(antigravityAccounts.homes, antigravityAccounts.store, () => registry.adapter('antigravity').cli.executable(), (id) => sessions.stopAntigravityAccount(id))
@@ -225,6 +229,7 @@ async function main(): Promise<void> {
     previews,
     skills,
     storage,
+    mcpOAuth,
   )
   push.setLogger(app.log)
   automations.setLogger(app.log)

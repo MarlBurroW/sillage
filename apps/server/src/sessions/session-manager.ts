@@ -1,3 +1,4 @@
+import type { McpOAuthService } from '../mcp-oauth/service.js'
 import type { BrowserManager } from '../browser/manager.js'
 import { detach } from '../detach.js'
 import { EventEmitter } from 'node:events'
@@ -180,6 +181,10 @@ export class SessionManager {
   /** Agent browsers, wired after construction like other optional services; absent in tests. */
   setBrowsers(browsers: BrowserManager): void {
     this.contexts.browsers = browsers
+  }
+
+  setMcpOAuth(oauth: McpOAuthService): void {
+    this.contexts.mcpOAuth = oauth
   }
 
   /** At startup no conversations can legitimately run: runners died with the previous process. Leaving `running` would misrepresent state and block messages. */

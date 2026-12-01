@@ -6,7 +6,7 @@ import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { useSecrets } from '../../lib/secrets'
 import { useCurrentUser } from '../../lib/session'
-import { Banner, Button, Field, IconButton, Select, cx } from '../ui'
+import { Banner, Button, Field, IconButton, InfoHint, Select, cx } from '../ui'
 
 /**
  * MCP server form shared by the settings registry and the in-conversation installation prompt.
@@ -38,9 +38,13 @@ export interface McpFormState {
    * Bearer is the usual scheme for remote MCP servers: a dedicated field spares users from
    * remembering the header name and the `Bearer ` prefix, which were easy to get wrong.
    */
-  auth: 'none' | 'bearer'
+  auth: 'none' | 'bearer' | 'oauth'
   /** Raw token or a `{{secret.NAME}}` reference, without the `Bearer ` prefix. */
   token: string
+  /** Pre-registered client, for providers without dynamic registration; usually empty. */
+  oauthClientId: string
+  oauthClientSecret: string
+  oauthScope: string
   headers: Row[]
 }
 
@@ -53,6 +57,9 @@ export const EMPTY_MCP_FORM: McpFormState = {
   url: '',
   auth: 'none',
   token: '',
+  oauthClientId: '',
+  oauthClientSecret: '',
+  oauthScope: '',
   headers: [],
 }
 
@@ -93,8 +100,28 @@ const toValues = (rows: Row[]): string[] =>
 const fromValues = (values: string[]): Row[] =>
   values.map((value) => ({ ...emptyRow(), value }))
 
+/** OAuth signs in through the streamable HTTP relay only; see `mcpOAuthSchema`. */
+const oauthOf = (form: McpFormState) => {
+  const clientId = form.oauthClientId.trim()
+  const clientSecret = form.oauthClientSecret.trim()
+  const scope = form.oauthScope.trim()
+  return {
+    ...(clientId ? { clientId } : {}),
+    ...(clientId && clientSecret ? { clientSecret } : {}),
+    ...(scope ? { scope } : {}),
+  }
+}
+
 export const formToTransport = (form: McpFormState): McpTransport =>
-  form.type === 'stdio'
+  form.type === 'http' && form.auth === 'oauth'
+    ? {
+        type: 'http',
+        url: form.url.trim(),
+        // The relay sets Authorization from the sign-in; a manual one would be overwritten.
+        headers: toRecord(form.headers.filter((row) => !isAuthorization(row.key))),
+        oauth: oauthOf(form),
+      }
+    : form.type === 'stdio'
     ? {
         type: 'stdio',
         command: form.command.trim(),
@@ -132,10 +159,19 @@ export const transportToForm = (name: string, transport: McpTransport): McpFormS
         args: fromValues(transport.args),
         env: fromRecord(transport.env),
       }
-    : {
-        url: transport.url,
-        ...fromHeaders(transport.headers),
-      }),
+    : transport.oauth
+      ? {
+          url: transport.url,
+          auth: 'oauth' as const,
+          oauthClientId: transport.oauth.clientId ?? '',
+          oauthClientSecret: transport.oauth.clientSecret ?? '',
+          oauthScope: transport.oauth.scope ?? '',
+          headers: fromRecord(transport.headers),
+        }
+      : {
+          url: transport.url,
+          ...fromHeaders(transport.headers),
+        }),
 })
 
 export const serverToForm = (server: McpServer): McpFormState => transportToForm(server.name, server.transport)
@@ -173,7 +209,8 @@ export function TransportFields({
         <Select
           label={t('mcp.transport.label')}
           value={form.type}
-          onChange={(type) => onChange({ ...form, type })}
+          // OAuth exists over streamable HTTP only: leaving it falls back to no authentication.
+          onChange={(type) => onChange({ ...form, type, ...(type !== 'http' && form.auth === 'oauth' ? { auth: 'none' as const } : {}) })}
           options={[
             { value: 'stdio' as const, label: t('mcp.transport.stdio') },
             { value: 'http' as const, label: t('mcp.transport.http') },
@@ -268,8 +305,10 @@ function BearerFields({ form, onChange }: { form: McpFormState; onChange: (form:
         options={[
           { value: 'none' as const, label: t('mcp.auth.none') },
           { value: 'bearer' as const, label: t('mcp.auth.bearer') },
+          ...(form.type === 'http' ? [{ value: 'oauth' as const, label: t('mcp.auth.oauth') }] : []),
         ]}
       />
+      {form.auth === 'oauth' ? <OAuthFields form={form} onChange={onChange} /> : null}
       {form.auth === 'bearer' ? (
         <>
           {secrets.length > 0 ? (
@@ -314,6 +353,60 @@ function BearerFields({ form, onChange }: { form: McpFormState; onChange: (form:
           ) : null}
         </>
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * Pre-registered client and scope, folded away: discovery and dynamic registration need neither,
+ * and most providers support them.
+ */
+function OAuthFields({ form, onChange }: { form: McpFormState; onChange: (form: McpFormState) => void }) {
+  const t = useTranslate()
+  const filled = form.oauthClientId.trim() !== '' || form.oauthScope.trim() !== ''
+  const [open, setOpen] = useState(filled)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-1.5 text-xs text-ink-faint">
+        <span>{t('mcp.oauth.form.hint')}</span>
+        <InfoHint label={t('mcp.oauth.form.info.label')}>{t('mcp.oauth.form.info')}</InfoHint>
+      </div>
+      {open ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={t('mcp.oauth.clientId')}
+              value={form.oauthClientId}
+              onChange={(event) => onChange({ ...form, oauthClientId: event.target.value })}
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+            <Field
+              label={t('mcp.oauth.scope')}
+              value={form.oauthScope}
+              onChange={(event) => onChange({ ...form, oauthScope: event.target.value })}
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+          </div>
+          {form.oauthClientId.trim() ? (
+            <Field
+              label={t('mcp.oauth.clientSecret')}
+              hint={t('mcp.oauth.clientSecret.hint')}
+              value={form.oauthClientSecret}
+              onChange={(event) => onChange({ ...form, oauthClientSecret: event.target.value })}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+          ) : null}
+        </>
+      ) : (
+        <Button type="button" size="sm" variant="ghost" className="self-start" onClick={() => setOpen(true)}>
+          {t('mcp.oauth.advanced')}
+        </Button>
+      )}
     </div>
   )
 }
