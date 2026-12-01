@@ -86,6 +86,13 @@ The periodic cleanup removes expired, revoked and orphaned files.
   reverted: the files go back to their state before the turn, commits made during
   it stay as uncommitted changes, and you can fork the conversation from before
   that turn at the same time.
+- **Git and GitHub access for agents.** A GitHub token connected in Sillage reaches
+  the agent's own commands, whatever way the project was created. `git` asks Sillage's
+  credential helper after the repository's and the user's own helpers, and gets the
+  token at the time it asks, so a session opened before the connection pushes at
+  once. `gh` gets it as `GH_TOKEN` when its session starts, unless the server's
+  environment or a `gh auth login` on the machine already signs it in. GitHub Copilot
+  sessions never receive it, since Copilot would take it for its own sign-in.
 - **Project actions.** Save a test command, a dev server or a debug script as a
   button, available from the project header, the workspace panel and the command
   palette. Tasks keep their output and exit code; services run as persistent user
@@ -98,8 +105,9 @@ The periodic cleanup removes expired, revoked and orphaned files.
 - **Worktrees, followed to the end.** Start a conversation on the project root, on
   an existing worktree, or on a branch Sillage creates for it. The project page lists
   every tree git knows, including those created from a shell, compared with the
-  default branch: uncommitted work, commits to merge, merged, or folder missing, with
-  the sessions working there. The sidebar shows each conversation's branch and state.
+  default branch, in two tabs: *in progress* (uncommitted work, commits to merge, a
+  fresh tree) and *done* (merged, leftovers, or folder missing), with the sessions
+  working there. The sidebar shows each conversation's branch and state.
   Delivery is checked against both the local default branch and its fetched origin ref.
   Origin is refreshed in the background at most every two minutes while worktrees are
   consulted, without pulling or changing local branches. A GitHub-linked board also
@@ -108,7 +116,7 @@ The periodic cleanup removes expired, revoked and orphaned files.
   remain visible. This also recognizes squash merges after subsequent edits on main.
   Unavailable forge metadata falls back to Git. Server and Desktop share this behavior.
   Cleaning up a tree is one action that first says what would be lost.
-  **Clean up all** removes every merged or missing tree in one confirmation: untick
+  **Clean up all**, in the *done* tab, removes every merged or missing tree in one confirmation: untick
   the ones to keep; trees where a session is working are left out, and each is
   reassessed on the server before removal. A merged branch
   whose tree still holds files (a capture, a demo script) is shown as *leftovers*

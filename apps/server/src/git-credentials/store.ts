@@ -10,7 +10,7 @@ export interface GitCredential {
   updatedAt: number
 }
 
-/** Git forge access tokens, one per host and user. Sillage uses these when cloning. Agent/terminal fetches and pushes instead invoke `sillage-git-credential.mjs` from repository `.git/config`, reading the same rows on demand. */
+/** Git forge access tokens, one per host and user. Sillage uses these when cloning. Fetches and pushes instead invoke `sillage-git-credential.mjs`, reading the same rows on demand: from `.git/config` in Sillage's clones, and from the environment in agent sessions (`sessionGitEnv`). */
 export class GitCredentialStore {
   constructor(
     private readonly db: Db,
