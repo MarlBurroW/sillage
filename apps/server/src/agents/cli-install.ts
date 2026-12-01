@@ -122,7 +122,11 @@ export class CliInstaller {
     const release = PREFERRED_CLI_RELEASES[kind]
     // Removing a package that is not there succeeds (npm 10), so this needs no prior check.
     for (const previous of release.replaces ?? []) await this.npm(kind, ['uninstall', '-g', '--prefix', this.prefix, '--no-fund', '--no-audit', previous])
-    await this.npm(kind, ['install', '-g', '--prefix', this.prefix, '--no-fund', '--no-audit', '--no-progress', '--loglevel=http', `${release.package}@${version}`])
+    // npm 12 only runs install scripts for packages listed in allow-scripts (empty by
+    // default). Claude Code's postinstall copies its native binary over a stub
+    // bin/claude.exe; without it, every launch fails with
+    // "claude native binary not installed". npm 10 accepts the flag silently.
+    await this.npm(kind, ['install', '-g', '--prefix', this.prefix, '--no-fund', '--no-audit', '--no-progress', '--loglevel=http', `--allow-scripts=${release.package}`, `${release.package}@${version}`])
   }
 
   /** Record another registry request so interface shows progress. */
