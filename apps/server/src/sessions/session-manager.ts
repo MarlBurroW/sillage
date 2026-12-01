@@ -42,6 +42,7 @@ import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import { notifyIfAway, type ConversationNotifier } from './session-notifications.js'
 import { closeInterruptedTurn, closeOpenTurn, expireOpenPrompts, recoverInterrupted, statusSnapshot } from './session-journal.js'
 import { SessionAccounts } from './session-accounts.js'
+import type { GitCredentialStore } from '../git-credentials/store.js'
 import { RunnerContextFactory } from './runner-context.js'
 import { ClientMessageDedupe, MessageQueue } from './message-queue.js'
 import { TurnCheckpoints, type RestoreResult } from './turn-checkpoints.js'
@@ -185,6 +186,10 @@ export class SessionManager {
 
   setMcpOAuth(oauth: McpOAuthService): void {
     this.contexts.mcpOAuth = oauth
+  }
+
+  setGitCredentials(credentials: Pick<GitCredentialStore, 'resolve'>): void {
+    this.contexts.gitCredentials = credentials
   }
 
   /** At startup no conversations can legitimately run: runners died with the previous process. Leaving `running` would misrepresent state and block messages. */

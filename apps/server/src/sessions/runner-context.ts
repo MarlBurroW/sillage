@@ -26,6 +26,8 @@ import { resolveMcpServers } from '../agents/mcp-registry.js'
 import { relayedServer } from '../mcp-oauth/routes.js'
 import type { McpOAuthService } from '../mcp-oauth/service.js'
 import type { SecretStore } from '../secrets/store.js'
+import type { GitCredentialStore } from '../git-credentials/store.js'
+import { sessionGitEnv } from '../git-credential/session-env.js'
 import { userAntigravityHome } from '../antigravity-accounts/homes.js'
 import { logoutAntigravity } from '../antigravity-accounts/login.js'
 import type { RunnerContext } from '../agents/types.js'
@@ -69,6 +71,8 @@ export class RunnerContextFactory {
   browsers: BrowserManager | null = null
   /** OAuth sign-ins to MCP servers, wired the same way; without it such servers are excluded. */
   mcpOAuth: McpOAuthService | null = null
+  /** Forge tokens for the agent's git and gh commands, wired the same way; without it, only Sillage's clones reach them. */
+  gitCredentials: Pick<GitCredentialStore, 'resolve'> | null = null
 
   constructor(
     private readonly db: Db,
@@ -161,6 +165,7 @@ export class RunnerContextFactory {
       processEnv: {
         ...processOrigins(this.config.paths.data).environment(conversation.projectId, conversationId, conversation.projectId === null ? conversation.userId : undefined),
         [MEDIA_DIR_ENV]: mediaDir,
+        ...sessionGitEnv({ paths: this.config.paths, ownerId: conversation.userId, agent: conversation.agent, credentials: this.gitCredentials }),
         // Tells Claude Code a local host scheduled it rather than a person opening it
         // (probed 2.1.291). Other CLIs ignore this.
         ...(conversation.scheduleId && conversation.agent === 'claude'

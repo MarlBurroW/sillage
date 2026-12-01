@@ -136,6 +136,7 @@ async function main(): Promise<void> {
   // Sign-ins to OAuth MCP servers, encrypted with the secrets key; sessions reach them through its relay.
   const mcpOAuth = new McpOAuthService(db, encryptionKey, secrets)
   sessions.setMcpOAuth(mcpOAuth)
+  sessions.setGitCredentials(gitCredentials)
   // Dev-server previews on their own loopback listener (Server only; Desktop opens ports directly).
   const previews = INSTANCE_PROFILE === 'desktop' ? null : new PreviewService(db, config)
   const antigravityLogin = new AntigravityLoginService(antigravityAccounts.homes, antigravityAccounts.store, () => registry.adapter('antigravity').cli.executable(), (id) => sessions.stopAntigravityAccount(id))
