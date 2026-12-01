@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, type TestContext } from 'node:test'
 import { DEFAULT_CLAUDE_CONFIG, type ClaudeConfig, type McpServer, type SillageEvent } from '@sillage/protocol'
-import { BUNDLED_CLAUDE_CODE_VERSION, mcpServersDelivery } from '../src/agents/claude/mcp-delivery.js'
+import { INITIALIZE_DELIVERY_MIN_VERSION, mcpServersDelivery } from '../src/agents/claude/mcp-delivery.js'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
 import type { RunnerContext } from '../src/agents/types.js'
 
@@ -53,15 +53,16 @@ async function setup(t: TestContext, options: { cliVersion?: string | null; env?
   return { runner, config, events, trace }
 }
 
-test('the initialize delivery needs a CLI at least as new as the one the SDK bundles', () => {
-  assert.match(BUNDLED_CLAUDE_CODE_VERSION ?? '', /^\d+\.\d+\.\d+$/)
-  assert.equal(mcpServersDelivery('2.1.332', '2.1.332'), 'initialize')
-  assert.equal(mcpServersDelivery('2.2.0', '2.1.332'), 'initialize')
-  assert.equal(mcpServersDelivery('2.1.318', '2.1.332'), 'argv')
+test('the initialize delivery needs Claude Code 2.1.326 or newer', () => {
+  assert.equal(INITIALIZE_DELIVERY_MIN_VERSION, '2.1.326')
+  assert.equal(mcpServersDelivery('2.1.326'), 'initialize')
+  assert.equal(mcpServersDelivery('2.1.332'), 'initialize')
+  assert.equal(mcpServersDelivery('2.2.0'), 'initialize')
+  assert.equal(mcpServersDelivery('2.1.325'), 'argv')
+  assert.equal(mcpServersDelivery('2.1.318'), 'argv')
   // Unknown or unreadable versions keep the command line, which every CLI accepts.
-  assert.equal(mcpServersDelivery(null, '2.1.332'), 'argv')
-  assert.equal(mcpServersDelivery('2.1.400-beta', '2.1.332'), 'argv')
-  assert.equal(mcpServersDelivery('2.1.400', null), 'argv')
+  assert.equal(mcpServersDelivery(null), 'argv')
+  assert.equal(mcpServersDelivery('2.1.400-beta'), 'argv')
 })
 
 test('a recent CLI receives MCP servers over stdin, never on its command line', async (t) => {
