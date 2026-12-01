@@ -89,7 +89,7 @@ try {
       await column.waitFor()
     }
 
-    // The line: one click from the column, and marked while the page is shown.
+    // The view bar's entry: one click from the column, and marked while the page is shown.
     const line = column.getByRole('link', { name: 'Réglages', exact: true })
     await line.click()
     await page.waitForURL(new RegExp(`/p/${projectId}$`))
@@ -97,7 +97,7 @@ try {
       await page.getByRole('button', { name: /navigation|menu/i }).first().click()
       await column.waitFor()
     }
-    await column.locator('a[aria-current="page"]', { hasText: 'Réglages' }).waitFor({ timeout: 4000 })
+    await line.and(page.locator('[aria-current="page"]')).waitFor({ timeout: 4000 })
     await page.screenshot({ path: join(shots, `${viewport.name}-line.png`) })
 
     if (viewport.name === 'wide') {
