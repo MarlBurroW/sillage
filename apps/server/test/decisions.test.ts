@@ -272,7 +272,7 @@ test('les anciennes propositions de nettoyage se retirent sans action, les déci
   for (const id of ['old-cleanup', 'old-expired']) {
     const closed = service.get('owner', id)
     assert.equal(closed.status, 'withdrawn')
-    assert.match(closed.withdrawnReason ?? '', /conversation ou la vue Chantiers/)
+    assert.match(closed.withdrawnReason ?? '', /conversation ou la vue Worktrees/)
     await assert.rejects(service.answer('owner', id, { option: 'clean', text: '' }), /no longer pending/)
   }
   assert.equal(service.get('owner', 'old-kept').answer?.option, 'keep', 'Les réponses passées restent lisibles')

@@ -16,7 +16,7 @@ export {
   MenuSwatchRow,
 } from './Menu'
 export { Popover } from './Popover'
-export { InfoHint, useFinePointer } from './InfoHint'
+export { Hint, InfoHint, useFinePointer } from './InfoHint'
 export { Segmented, type Segment } from './Segmented'
 export { Select, type SelectOption } from './Select'
 export { Switch } from './Switch'

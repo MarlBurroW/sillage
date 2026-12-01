@@ -148,6 +148,13 @@ try {
     }
     await route.fulfill({ response, json })
   })
+  // The worktrees table shows the PR as a compact link named with its state and checks.
+  const checkBoardPullRequest = async (scope) => {
+    const link = scope.getByRole('link', { name: /^PR nº 62/ })
+    await link.waitFor()
+    assert.equal(await link.getAttribute('href'), pullUrl)
+    assert.match(await link.getAttribute('aria-label'), /Fusionnée.*Contrôles réussis/)
+  }
   const checkPullRequest = async (scope) => {
     const link = scope.getByRole('link', { name: 'PR nº 62', exact: true })
     await link.waitFor()
@@ -303,13 +310,18 @@ try {
   await page.waitForURL(/#worktrees$/)
   const board = page.locator('#worktrees').locator('..')
   await board.getByRole('heading', { name: 'Worktrees' }).waitFor()
-  const treeNames = () => board.locator('li > div > div > span.font-mono').allInnerTexts()
-  const showTab = (target, name) => target.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
+  const treeNames = () => board.locator('[data-worktree-name]').allInnerTexts()
+  const showTab = (target, name) => target.getByRole('radio', { name: new RegExp(`^${name}`) }).click()
   // Opens on the trees still at work; the others wait in the second tab.
-  await checkPullRequest(board)
+  await checkBoardPullRequest(board)
   assert.deepEqual(await treeNames(), ['feat/offline-cache', 'feat/radar-prefetch'])
   await board.getByRole('link', { name: 'Add offline caching for forecasts' }).waitFor()
-  await board.getByRole('link', { name: /^Carte #\d+$/ }).first().waitFor()
+  // The rest (full counts, card, folder) sits behind the branch name.
+  await board.locator('[data-worktree-name="feat/offline-cache"]').hover()
+  await page.getByText('2 fichiers modifiés · 1 commit en avance', { exact: false }).first().waitFor()
+  await page.getByRole('link', { name: /^Carte #\d+$/ }).first().waitFor()
+  await page.keyboard.press('Escape')
+  await page.mouse.move(0, 0, { steps: 5 })
   await board.getByRole('button', { name: 'Nettoyer feat/offline-cache', exact: true }).waitFor()
   assert.equal(await board.getByRole('button', { name: 'Nettoyer', exact: true }).count(), 0, 'Pas de Nettoyer en toutes lettres sur du travail en cours')
   await board.scrollIntoViewIfNeeded()
@@ -318,7 +330,10 @@ try {
   const done = await treeNames()
   assert.deepEqual(done.filter((name) => name !== 'feat/banner'), ['feat/gone', 'fix/squashed-typo'], `ordre : ${done}`)
   assert.ok(done.includes('feat/banner'))
-  await board.getByText('Créé hors de Sillage', { exact: true }).first().waitFor()
+  await board.locator('[data-worktree-name="fix/squashed-typo"]').hover()
+  await page.getByText('Créé hors de Sillage', { exact: true }).first().waitFor()
+  await page.keyboard.press('Escape')
+  await page.mouse.move(0, 0, { steps: 5 })
   await board.getByText('Introuvable', { exact: true }).first().waitFor()
   await page.screenshot({ path: join(shots, 'board-desktop-done.png') })
   assert.deepEqual(errors, [])
@@ -326,7 +341,7 @@ try {
 
   // Clean merged tree: confirmation says nothing will be lost, offers branch
   // removal, then tree and branch disappear.
-  const squashedRow = board.locator('li').filter({ has: page.locator('span.font-mono', { hasText: 'fix/squashed-typo' }) }).first()
+  const squashedRow = board.locator('[data-worktree-row="fix/squashed-typo"]')
   await squashedRow.getByRole('button', { name: 'Nettoyer', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Nettoyer fix/squashed-typo' })
   await dialog.getByText("Rien ici que la base n'ait déjà.", { exact: true }).waitFor()
@@ -334,15 +349,14 @@ try {
   await page.screenshot({ path: join(shots, 'cleanup-dialog.png') })
   await dialog.getByRole('button', { name: 'Nettoyer', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
-  await page.locator('span.font-mono', { hasText: 'fix/squashed-typo' }).waitFor({ state: 'detached' })
+  await page.locator('[data-worktree-name="fix/squashed-typo"]').waitFor({ state: 'detached' })
   assert.ok(!existsSync(squashed), 'Le dossier est retiré')
   assert.equal(git(repoRoot, 'branch', '--list', 'fix/squashed-typo'), '', 'La branche est supprimée')
   assert.match(await chantiers.innerText(), /2 en cours · 2 terminés$/)
   console.log('OK : nettoyage en un geste.')
 
   // Kept files can be handed back: the tree is listed again with its files to sort.
-  const bannerBoardRow = board.locator('li').filter({ has: page.locator('span.font-mono', { hasText: 'feat/banner' }) }).first()
-  await bannerBoardRow.getByText(/2 fichiers gardés/).waitFor()
+  const bannerBoardRow = board.locator('[data-worktree-row="feat/banner"]')
   await bannerBoardRow.getByRole('button', { name: 'Ne plus garder', exact: true }).click()
   await bannerBoardRow.getByText('Fusionné, fichiers restants', { exact: true }).waitFor()
   await bannerBoardRow.getByRole('button', { name: 'Revoir les fichiers', exact: true }).waitFor()
@@ -352,7 +366,7 @@ try {
 
   // Uncommitted tree: confirmation lists what would be lost and the session to archive.
   await showTab(board, 'En cours')
-  const offlineRow = board.locator('li').filter({ has: page.locator('span.font-mono', { hasText: 'feat/offline-cache' }) }).first()
+  const offlineRow = board.locator('[data-worktree-row="feat/offline-cache"]')
   await offlineRow.getByRole('button', { name: 'Nettoyer feat/offline-cache', exact: true }).click()
   const dirtyDialog = page.getByRole('dialog', { name: 'Nettoyer feat/offline-cache' })
   await dirtyDialog.getByRole('alert').filter({ hasText: /fichiers modifiés/ }).waitFor()
@@ -419,7 +433,7 @@ try {
   assert.ok(existsSync(fresh), 'Un arbre vierge reste hors du nettoyage groupé')
   assert.equal(git(repoRoot, 'branch', '--list', 'bulk/a'), '')
   assert.ok(!git(repoRoot, 'worktree', 'list').includes('nimbus-gone'), 'L’introuvable a quitté git')
-  await page.locator('span.font-mono', { hasText: 'feat/gone' }).waitFor({ state: 'detached' })
+  await page.locator('[data-worktree-name="feat/gone"]').waitFor({ state: 'detached' })
   assert.equal(await bulkButton(page).count(), 0)
   assert.deepEqual(errors, [])
   console.log('OK : nettoyage groupé, sélection respectée, plein écran au téléphone.')
@@ -443,7 +457,12 @@ try {
   await phoneNav.getByRole('link', { name: /^Worktrees/ }).click()
   await phone.page.waitForURL(/#worktrees$/)
   await phone.page.getByRole('heading', { name: 'Worktrees' }).waitFor()
-  await checkPullRequest(phone.page.locator('#worktrees').locator('..'))
+  await checkBoardPullRequest(phone.page.locator('#worktrees').locator('..'))
+  // Touch: the branch name opens its details in a panel, since tooltips never show there.
+  await phone.page.locator('[data-worktree-name="feat/offline-cache"]').tap()
+  await phone.page.getByRole('dialog', { name: 'Détails de feat/offline-cache' }).getByText(/2 fichiers modifiés/).waitFor()
+  await phone.page.screenshot({ path: join(shots, 'board-phone-details.png') })
+  await phone.page.keyboard.press('Escape')
   await phone.page.locator('#worktrees').scrollIntoViewIfNeeded()
   await delay(600)
   assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Pas de défilement horizontal au téléphone')
@@ -484,7 +503,7 @@ try {
   await deskPage.goto(`${deskBase}/p/${project.id}/c/${offlineConversation.id}`)
   await worktreeBar(deskPage).getByText('Non commité', { exact: true }).waitFor()
   await deskPage.locator('[data-nav-column]').getByRole('link', { name: /^Worktrees/ }).click()
-  await checkPullRequest(deskPage.locator('#worktrees').locator('..'))
+  await checkBoardPullRequest(deskPage.locator('#worktrees').locator('..'))
   await deskPage.locator('[data-sidebar-session]').filter({ has: deskPage.getByText('Add offline caching for forecasts', { exact: true }) }).locator('[data-session-details]').click()
   await checkPullRequest(deskPage.locator('.session-preview-popover'))
   await deskPage.keyboard.press('Escape')
