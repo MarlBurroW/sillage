@@ -68,11 +68,16 @@ export interface ClaudeAccountListDto {
   accounts: ClaudeAccount[]
 }
 
-/** Host CLI sign-in metadata only; no identity, access token or refresh token. */
+/** Host CLI sign-in metadata: state, expiry and the signed-in address; never a token. */
 export interface ClaudeHostLoginDto {
   state: 'connected' | 'disconnected' | 'unavailable'
   /** Null for older CLIs, API keys, environment tokens, or an unreadable status. */
   loginExpiresAt: string | null
+  /**
+   * Account the host CLI is signed into, so pickers can name it rather than say "CLI sign-in".
+   * The route answers administrators only, who run that sign-in. Null when signed out or unread.
+   */
+  email: string | null
   checkedAt: number
 }
 

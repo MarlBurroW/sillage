@@ -134,4 +134,7 @@ test('jauge d’un abonnement : fenêtres lues dans les événements de limite d
   const fallback = usageFromRateLimits([{ status: 'allowed', rateLimitType: 'seven_day', utilization: 0.5, resetsAt: 10 }])
   assert.deepEqual(fallback.windows, [{ id: 'seven_day', label: '7 jours', utilization: 0.5, resetsAt: 10_000 }])
   assert.equal(usageFromRateLimits([]).limitsAvailable, false)
+  // No headers is not usage billing: the interface must not claim it.
+  assert.equal(usageFromRateLimits([]).limitsUnread, true)
+  assert.equal(usage.limitsUnread, false)
 })

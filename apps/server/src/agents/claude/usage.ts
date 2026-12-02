@@ -219,8 +219,8 @@ export function usageFromRateLimits(events: SDKRateLimitInfo[]): Omit<AgentUsage
     }
   }
   const windows = [...byId.values()]
-  // Headers name neither the plan nor credits.
-  return { agent: 'claude', plan: null, limitsAvailable: windows.length > 0, windows, credits: null }
+  // Headers name neither the plan nor credits, and their absence does not mean usage billing.
+  return { agent: 'claude', plan: null, limitsAvailable: windows.length > 0, limitsUnread: windows.length === 0, windows, credits: null }
 }
 
 /** API keys have no subscription, hence no limits to read: answer without probing. */

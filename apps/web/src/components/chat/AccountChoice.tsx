@@ -1,4 +1,5 @@
 import { useAntigravityAccounts } from '../../lib/antigravity-accounts'
+import { useCliSignInLabel } from '../../lib/account-name'
 import type { CSSProperties } from 'react'
 import { configAccount, type AgentConfig, type AgentUsage, type UsageWindow } from '@sillage/protocol'
 import { useClaudeAccounts } from '../../lib/claude-accounts'
@@ -188,6 +189,7 @@ export function AccountChoice({
         : isAntigravity ? (antigravityList?.accounts ?? []).filter((account) => account.status === 'ready').map((account) => ({ id: account.id, label: account.label, kind: account.authMode?.startsWith('oauth-') ? ('gauged' as const) : ('apiKey' as const) })) : []
 
   const chosen = configAccount(config)
+  const cliSignIn = useCliSignInLabel(config.agent)
   // CLI login then accounts. API keys have no plan: probing returns nothing, so use prose previews.
   const probed: (string | null)[] = [
     null,
@@ -207,6 +209,7 @@ export function AccountChoice({
     if (!usage) return undefined
     // Copilot reports its budget only with a model call: no reading yet is not "no limits".
     if (usage.agent === 'copilot' && !usage.limitsAvailable) return t('draft.account.copilotUnread')
+    if (usage.limitsUnread) return t('draft.account.limitsUnread')
     if (!usage.limitsAvailable || peakOf(usage) === null) return t('draft.account.noGauge')
     return undefined
   }
@@ -217,7 +220,7 @@ export function AccountChoice({
 
   // Only the CLI sign-in: nothing to choose, so a plain card, shown once its quota is readable.
   if (accounts.length === 0) {
-    const row = rowFor(CLI_ACCOUNT, t('composer.account.cli'), null)
+    const row = rowFor(CLI_ACCOUNT, cliSignIn, null)
     if (row.peak === null || !row.usage) return null
     return (
       <div className="flex flex-col gap-1.5">
@@ -231,7 +234,7 @@ export function AccountChoice({
   }
 
   const value = chosen ?? CLI_ACCOUNT
-  const rows: Row[] = [rowFor(CLI_ACCOUNT, t('composer.account.cli'), null), ...accounts.map((account) => rowFor(account.id, account.label, account))]
+  const rows: Row[] = [rowFor(CLI_ACCOUNT, cliSignIn, null), ...accounts.map((account) => rowFor(account.id, account.label, account))]
   // Explain accounts deleted since being saved as defaults rather than losing them silently.
   if (chosen && !accounts.some((account) => account.id === chosen)) {
     rows.push({ value: chosen, label: t('composer.account.missing'), usage: undefined, note: t('draft.account.missing'), peak: null })

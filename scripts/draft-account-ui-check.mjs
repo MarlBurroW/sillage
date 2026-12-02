@@ -95,10 +95,12 @@ try {
   await group.waitFor()
   // Subscription tokens read their own usage; this fake one cannot, and says so.
   await page.getByRole('radio', { name: /Boulot/ }).getByText(/pas pu être lu/).waitFor({ timeout: 60000 })
-  assert.equal(await page.getByRole('radio', { name: /Connexion du CLI/ }).getAttribute('aria-checked'), 'true')
+  // Administrators see the CLI sign-in under the address it is signed into.
+  const hostEmail = (await (await context.request.get(`${base}/api/claude-accounts/host-login`)).json()).email
+  const cliOption = page.getByRole('radio', { name: hostEmail ?? /Connexion du CLI/ })
+  assert.equal(await cliOption.getAttribute('aria-checked'), 'true')
   // Usage for the CLI's sign-in appears below its option, read from the real CLI.
-  await page.getByRole('radio', { name: /Connexion du CLI/ }).getByText(/%|Pas de limite|pas pu être lu/).first().waitFor({ timeout: 40000 })
-  console.log('claude CLI hint:', await page.getByRole('radio', { name: /Connexion du CLI/ }).textContent())
+  await cliOption.getByText(/%|Pas de limite|pas pu être lu/).first().waitFor({ timeout: 40000 })
   await page.getByRole('radio', { name: /Boulot/ }).click()
   assert.equal(await page.getByRole('radio', { name: /Boulot/ }).getAttribute('aria-checked'), 'true')
   await page.mouse.move(10, 990)
