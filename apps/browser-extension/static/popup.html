@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img id="mark" src="icons/on-32.png" alt="" width="20" height="20">
+    <div class="who">
+      <strong data-i18n="extName"></strong>
+      <span id="instance"></span>
+    </div>
+    <span id="status" class="status"></span>
+  </header>
+  <section class="switch-row">
+    <div>
+      <label id="switch-label" for="switch" data-i18n="available"></label>
+      <p id="switch-hint" class="hint"></p>
+    </div>
+    <button id="switch" type="button" role="switch" aria-checked="false" aria-labelledby="switch-label"><span></span></button>
+  </section>
+  <section id="scripts" class="notice" hidden>
+    <p><strong data-i18n="userScriptsTitle"></strong><span class="hint" data-i18n="userScriptsHint"></span></p>
+    <button id="scripts-open" type="button" class="ghost" data-i18n="userScriptsOpen"></button>
+  </section>
+  <section id="rings" hidden></section>
+  <section class="tabs">
+    <h2 data-i18n="heldTabs"></h2>
+    <ul id="tab-list"></ul>
+    <p id="no-tabs" class="hint" data-i18n="noHeldTabs"></p>
+  </section>
+  <footer><button id="open" type="button" class="link" data-i18n="openSillage"></button></footer>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

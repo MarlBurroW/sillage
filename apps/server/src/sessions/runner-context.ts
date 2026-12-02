@@ -7,6 +7,8 @@ import {
   type ConversationStatus,
   type SillageEvent,
 } from '@sillage/protocol'
+import type { UserBrowserHub } from '../user-browser/hub.js'
+import { userBrowserMcpServer, userBrowserNote, type UserBrowserTier } from '../user-browser/service.js'
 import type { BrowserManager } from '../browser/manager.js'
 import { agentToolsFor, familyTableForMcp, sessionFamilies } from '../agents/agent-tools.js'
 import { detach } from '../detach.js'
@@ -69,6 +71,8 @@ export interface RunnerContextHooks {
 export class RunnerContextFactory {
   /** Agent browsers, wired after construction like other optional services; absent in tests. */
   browsers: BrowserManager | null = null
+  /** The user's own browsers through the Sillage extension, wired the same way. */
+  userBrowsers: UserBrowserHub | null = null
   /** OAuth sign-ins to MCP servers, wired the same way; without it such servers are excluded. */
   mcpOAuth: McpOAuthService | null = null
   /** Forge tokens for the agent's git and gh commands, wired the same way; without it, only Sillage's clones reach them. */
@@ -134,6 +138,12 @@ export class RunnerContextFactory {
     // it for the browser, which follows the instance default there.
     const toolFamilies = agentToolsFor(this.db, this.config, conversation.projectId)
     const families = sessionFamilies(this.db, conversation, toolFamilies)
+    // The user's browser (family `userBrowser`): the offer until the account links one, then the
+    // tools. Personal like the device itself: a session reaches its owner's browsers only.
+    // Benchmarks measure the same tools for every variant, so they never get it.
+    const userBrowserTier: UserBrowserTier = !this.userBrowsers || !toolFamilies.userBrowser || conversation.benchmarkId
+      ? 'off'
+      : this.userBrowsers.hasDevices(conversation.userId) ? 'tools' : 'offer'
     const memoryDir = () => {
       // Benchmark runs share nothing: a variant that read what the previous one wrote would
       // not be measured on the same prompt.
@@ -197,7 +207,7 @@ export class RunnerContextFactory {
           conversationId,
           memoryDir: memoryDir(),
           memoryRoot: this.config.paths.memory,
-          disabledTools: families ? disabledSillageTools(families) : [],
+          disabledTools: [...(families ? disabledSillageTools(families) : []), ...(userBrowserTier === 'offer' ? [] : ['offer_user_browser'])],
           familyTable: families ? familyTableForMcp() : undefined,
         })
         // Agent browser (tool family `browser`): only when the family is on for this project
@@ -208,7 +218,10 @@ export class RunnerContextFactory {
         const browser = this.browsers && !strict && toolFamilies.browser
           ? this.browsers.mcpServerFor(conversationId)
           : null
-        const servers = [...resolved.servers, ...(browser ? [browser] : []), ...(builtin ? [builtin] : [])]
+        const userBrowser = this.userBrowsers && !strict && userBrowserTier === 'tools'
+          ? userBrowserMcpServer(this.config, this.userBrowsers, conversationId)
+          : null
+        const servers = [...resolved.servers, ...(browser ? [browser] : []), ...(userBrowser ? [userBrowser] : []), ...(builtin ? [builtin] : [])]
         return { ...resolved, servers }
       },
 
@@ -225,11 +238,12 @@ export class RunnerContextFactory {
         })
         // Read before liveSent flips: once per launch, and an account change relaunches.
         const account = liveSent ? null : claudeAccountNote(this.accounts.claudeAccountLabel(conversation, config))
+        const browserNote = liveSent ? null : userBrowserNote(userBrowserTier)
         liveSent = true
         const references = sessionReferenceContext(
           this.db, conversation.projectId, text, publicUrlOf(this.db, this.config), sillageMcp && (families?.history !== false), conversation.userId,
         )
-        return [live, account, references].filter((part) => part !== null).join('\n\n') || null
+        return [live, account, browserNote, references].filter((part) => part !== null).join('\n\n') || null
       },
 
       // Follow MCP server switches except `strictMcp`, which excludes undeclared

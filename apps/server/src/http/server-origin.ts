@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { HttpError } from './errors.js'
+import { isExtensionHandshake } from './extension-origin.js'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -58,7 +59,7 @@ export function registerServerOriginGuard(app: FastifyInstance, publicUrl: () =>
       // absence into an escape hatch for a cross-site or sibling-site request.
       const site = request.headers['sec-fetch-site']
       if (site !== 'cross-site' && site !== 'same-site') return
-    } else if (origin === publicOrigin?.origin || origin === target.origin) {
+    } else if (origin === publicOrigin?.origin || origin === target.origin || isExtensionHandshake(request)) {
       return
     }
 

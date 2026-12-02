@@ -1,0 +1,190 @@
+import { z } from 'zod'
+
+/**
+ * The user's own browser, driven through the Sillage extension (`apps/browser-extension`).
+ *
+ * The extension stays a thin relay: it opens a WebSocket to the instance, attaches
+ * `chrome.debugger` to the tabs an agent holds, and forwards DevTools protocol (CDP) traffic.
+ * Everything else lives in the daemon, because an unpacked extension is updated by hand: the less
+ * it knows, the less often people have to reinstall it. Agents drive the tabs with the same
+ * Playwright MCP tools as the agent browser, connected to a daemon relay that shows each
+ * conversation only the tabs it holds.
+ *
+ * The extension enforces the user's switch itself: while it is off, it refuses every tab command
+ * whatever the daemon asks, so availability never depends on the server behaving.
+ */
+
+/** Bumped when either side needs something the other may lack; both refuse a different major. */
+export const USER_BROWSER_PROTOCOL_VERSION = 1
+
+/**
+ * Fixed by the public `key` in the extension manifest, so every instance and every Chromium
+ * browser (Chrome, Edge, Brave) sees the same ID. The daemon accepts WebSocket upgrades from this
+ * origin only. Must match `apps/browser-extension/static/manifest.json`.
+ */
+export const USER_BROWSER_EXTENSION_ID = 'ceikhhddhfbfekbdpckfjbckjmpennff'
+export const USER_BROWSER_EXTENSION_ORIGIN = `chrome-extension://${USER_BROWSER_EXTENSION_ID}`
+
+/** MCP server name of the tools that drive the user's browser (`mcp/user-browser-mcp.mjs`). */
+export const USER_BROWSER_MCP_SERVER_NAME = 'user-browser'
+
+/** WebSocket the extension connects to. */
+export const USER_BROWSER_EXTENSION_PATH = '/api/user-browser/extension'
+/** Path prefix of a conversation's CDP relay, followed by the conversation id. */
+export const USER_BROWSER_CDP_PREFIX = '/api/user-browser/cdp/'
+/** Path prefix the browser tools post their calls to, followed by the conversation id. */
+export const USER_BROWSER_AGENT_PREFIX = '/api/user-browser/agent/'
+
+/** Who holds a tab, shown on its tab group and in the popup. */
+export const userBrowserOwnerSchema = z.object({
+  conversationId: z.string().min(1).max(100),
+  /** Session title, cut to fit a tab group label. */
+  title: z.string().max(200),
+  /** Picks the group colour, so people recognise the CLI at a glance. */
+  agent: z.string().max(40).optional(),
+})
+export type UserBrowserOwner = z.infer<typeof userBrowserOwnerSchema>
+
+/** What the extension reports about a tab; held tabs carry their holder. */
+export const userBrowserTabSchema = z.object({
+  tabId: z.number().int(),
+  windowId: z.number().int(),
+  title: z.string(),
+  url: z.string(),
+  active: z.boolean(),
+  /** Conversation holding the tab, or null when it is the user's alone. */
+  heldBy: z.string().nullable(),
+  /** Opened by an agent: closing it is allowed, while a taken tab is only released. */
+  openedByAgent: z.boolean(),
+})
+export type UserBrowserTab = z.infer<typeof userBrowserTabSchema>
+
+/** CDP target description, as `Target.getTargetInfo` returns it. */
+export const cdpTargetInfoSchema = z.object({
+  targetId: z.string(),
+  type: z.string(),
+  title: z.string(),
+  url: z.string(),
+  attached: z.boolean().optional(),
+  browserContextId: z.string().optional(),
+}).passthrough()
+export type CdpTargetInfo = z.infer<typeof cdpTargetInfoSchema>
+
+/**
+ * Requests the daemon sends; the extension answers each with `{ id, result }` or `{ id, error }`.
+ * Every tab request is refused while the switch is off, and `cdp.send` only reaches held tabs.
+ */
+export interface UserBrowserRequests {
+  'tabs.list': { params: Record<string, never>; result: { tabs: UserBrowserTab[] } }
+  /**
+   * Opens a tab in the holder's own window (one per session, created unfocused) and attaches the
+   * debugger: Chrome only paints and delivers input to a tab that is the active one of a window.
+   */
+  'tabs.open': { params: { owner: UserBrowserOwner; url?: string; background?: boolean }; result: { tabId: number; targetInfo: CdpTargetInfo | null } }
+  /** Puts one of the user's tabs under the holder's control; `page` (default) needs no debugger. */
+  'tabs.take': { params: { owner: UserBrowserOwner; tabId: number; mode?: 'debugger' | 'page' }; result: { tabId: number; targetInfo: CdpTargetInfo | null } }
+  /** Loads a URL in a held tab and waits for it to finish loading. */
+  'tabs.navigate': { params: { tabId: number; url: string }; result: { url: string; title: string } }
+  'tabs.back': { params: { tabId: number }; result: { url: string; title: string } }
+  /** PNG of the tab, only while it is the visible tab of a window that is not minimized. */
+  'tabs.capture': { params: { tabId: number }; result: { data: string } }
+  /** The in-page engine (`user-browser/engine.ts`), sent once per connection and kept in memory. */
+  'engine.set': { params: { version: string; code: string }; result: Record<string, never> }
+  /** One engine action in a held tab, installing the engine in the document first if needed. */
+  'engine.call': { params: { tabId: number; version: string; name: string; args?: Record<string, unknown> }; result: { value?: unknown; error?: string } }
+  /** Detaches and leaves the tab to the user, still open. */
+  'tabs.release': { params: { tabId: number }; result: Record<string, never> }
+  /** Makes a tab an agent opened the active one of its window, without focusing the window. */
+  'tabs.show': { params: { tabId: number }; result: Record<string, never> }
+  /** Closes a tab an agent opened; refused for a taken tab. */
+  'tabs.close': { params: { tabId: number }; result: Record<string, never> }
+  'cdp.send': { params: { tabId: number; sessionId?: string; method: string; params?: Record<string, unknown> }; result: unknown }
+  /** Doorbell: an agent needs the browser while it is off. Allowed while off. */
+  ring: { params: { owner: UserBrowserOwner }; result: Record<string, never> }
+  /**
+   * An action run inside the page rather than through the debugger: no Chrome banner, and it
+   * works in a hidden tab, with untrusted events. Proof of concept, by CSS selector.
+   */
+  'page.run': {
+    params: { tabId: number; action: 'ready' | 'type' | 'click' | 'text'; selector?: string; text?: string }
+    result: { ok: boolean; value?: string; error?: string }
+  }
+}
+export type UserBrowserMethod = keyof UserBrowserRequests
+
+/** Why a held tab went back to the user. */
+export const userBrowserReleaseReasonSchema = z.enum([
+  /** “Take back” in the popup, or the tab left its group. */
+  'user',
+  /** The switch was turned off. */
+  'switch_off',
+  /** “Cancel” on Chrome's debugging banner, or DevTools took the tab. */
+  'debugger_detached',
+  'tab_closed',
+])
+export type UserBrowserReleaseReason = z.infer<typeof userBrowserReleaseReasonSchema>
+
+/**
+ * Handshake, so the device secret never crosses the wire: the daemon sends a challenge, the
+ * extension proves it knows the secret and sends its own challenge, the daemon proves it back.
+ * The second proof matters on localhost, where another program could take the port while Sillage
+ * is closed and would otherwise get to drive the browser.
+ */
+export const userBrowserHelloSchema = z.object({
+  event: z.literal('hello'),
+  params: z.object({
+    protocol: z.number().int(),
+    deviceId: z.string().min(1).max(100),
+    /** Extension's challenge for the daemon. */
+    nonce: z.string().min(16).max(200),
+    /** HMAC-SHA256(secret, 'extension:' + daemon nonce), hex. */
+    proof: z.string().min(16).max(200),
+    version: z.string().max(40),
+    enabled: z.boolean(),
+    /** Browser user agent, so Playwright sees a real headful Chrome version. */
+    userAgent: z.string().max(500),
+    /** Chrome's per-extension “Allow User Scripts” switch: the in-page engine needs it. */
+    userScripts: z.boolean().optional(),
+  }),
+})
+
+/** Events the extension sends after the handshake. */
+export const userBrowserEventSchema = z.discriminatedUnion('event', [
+  z.object({ event: z.literal('state'), params: z.object({ enabled: z.boolean(), userScripts: z.boolean().optional() }) }),
+  z.object({
+    event: z.literal('cdp.event'),
+    params: z.object({
+      tabId: z.number().int(),
+      sessionId: z.string().optional(),
+      method: z.string(),
+      params: z.record(z.string(), z.unknown()).optional(),
+    }),
+  }),
+  z.object({ event: z.literal('tab.released'), params: z.object({ tabId: z.number().int(), reason: userBrowserReleaseReasonSchema }) }),
+])
+export type UserBrowserEvent = z.infer<typeof userBrowserEventSchema>
+
+/** Labels the two HMAC proofs so one can never be replayed as the other. */
+export const USER_BROWSER_PROOF_LABELS = { extension: 'extension:', daemon: 'daemon:' } as const
+
+/** A linked browser as the account's settings page shows it. */
+export interface UserBrowserDeviceDto {
+  id: string
+  /** “Chrome · macOS”. */
+  label: string
+  createdAt: number
+  /** Now while connected, else when it last connected; null if it never did after linking. */
+  lastSeenAt: number | null
+  online: boolean
+  /** The user's switch in the extension popup; false while offline. */
+  enabled: boolean
+  /** Chrome's “Allow User Scripts” switch for the extension; false while offline. */
+  userScripts: boolean
+  /** Extension version while connected. */
+  version: string | null
+  heldTabs: number
+}
+
+export interface UserBrowserDevicesDto {
+  devices: UserBrowserDeviceDto[]
+}

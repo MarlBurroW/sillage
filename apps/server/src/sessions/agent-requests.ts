@@ -1,3 +1,4 @@
+import { UserBrowserOfferRefusal, type UserBrowserOffers } from '../user-browser/offers.js'
 import { continueInProject } from '../conversations/continue-in-project.js'
 import { personalMemoryDir, writePersonalMemory } from '../memory/personal.js'
 import { createProject } from '../projects/create.js'
@@ -66,6 +67,8 @@ const MAX_IN_FLIGHT = 8
 
 export class AgentRequests {
   private timer: NodeJS.Timeout | null = null
+  /** Offers to set up the user's browser; absent means `offer_user_browser` is rejected. */
+  private userBrowserOffers: UserBrowserOffers | null = null
   private readonly inFlight = new Set<string>()
   private logger: FastifyBaseLogger | null = null
   private readonly configs: LaunchConfigs
@@ -106,6 +109,10 @@ export class AgentRequests {
     this.cards = new CardRequests(ctx, sessions, board)
     this.actionRequests = new ActionRequests(ctx, actions)
     this.sessionOps = new SessionOperations(ctx, sessions, log)
+  }
+
+  setUserBrowserOffers(offers: UserBrowserOffers): void {
+    this.userBrowserOffers = offers
   }
 
   start(logger: FastifyBaseLogger): void {
@@ -322,6 +329,15 @@ export class AgentRequests {
           this.sessions.notifyRequest(conversation.id, proposal.event)
         } catch (err) {
           if (err instanceof McpInstallRefusal) throw new Refusal(err.message)
+          throw err
+        }
+      } else if (request.kind === 'offer_user_browser') {
+        // The card is posted in the requesting conversation and concerns its owner's browser.
+        if (!conversation || !this.userBrowserOffers) throw new Refusal('This tool is only available from a Sillage session.')
+        try {
+          this.settle(request.id, this.userBrowserOffers.offer(conversation, payload), false)
+        } catch (err) {
+          if (err instanceof UserBrowserOfferRefusal) throw new Refusal(err.message)
           throw err
         }
       } else if (request.kind === 'search_skills' || request.kind === 'install_skill') {

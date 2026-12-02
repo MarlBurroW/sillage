@@ -1,0 +1,442 @@
+import { actInPage, overlayInPage, type PageAction, type PageResult } from './page.js'
+import { RequestError, type Owner, type ReleaseReason, type TabInfo } from './protocol.js'
+import { readSession, writeSession, type HeldTab } from './storage.js'
+
+const DEBUGGER_VERSION = '1.3'
+
+/** Tab group colour per CLI, so people recognise who works in a tab. Unknown agents get blue. */
+const GROUP_COLORS: Record<string, `${chrome.tabGroups.Color}`> = {
+  claude: 'orange',
+  codex: 'grey',
+  opencode: 'cyan',
+  grok: 'purple',
+  antigravity: 'blue',
+  copilot: 'green',
+}
+
+/** Tab group labels stay short in the tab strip. */
+const GROUP_TITLE_MAX = 28
+
+/** Pages Chrome never lets an extension debug; refusing early gives a clearer reason. */
+const RESTRICTED = /^(chrome|chrome-extension|chrome-untrusted|devtools|edge|brave|view-source):|^https:\/\/(chrome\.google\.com\/webstore|chromewebstore\.google\.com)/
+
+interface Events {
+  /** A held tab went back to the user without the daemon asking. */
+  released: (tabId: number, reason: ReleaseReason) => void
+  cdpEvent: (tabId: number, sessionId: string | undefined, method: string, params: Record<string, unknown> | undefined) => void
+  changed: () => void
+}
+
+/**
+ * Tabs under agents' control. Only these ever get the debugger, and only while the switch is on:
+ * the checks live here rather than in the daemon so the user's switch holds whatever the server
+ * asks.
+ */
+export class TabController {
+  private readonly held = new Map<number, HeldTab>()
+  /** Group operations in flight: their own `groupId` change events are not the user's doing. */
+  private readonly grouping = new Set<number>()
+  private lastForward = 0
+  /** In-page engine sent by Sillage on connection; never stored, so it always matches the daemon. */
+  private engine: { version: string; code: string } | null = null
+  private worldReady = false
+
+  constructor(private readonly isEnabled: () => boolean, private readonly events: Events) {}
+
+  /** After a worker restart: keep page tabs still open and debugger tabs still attached. */
+  async restore(): Promise<void> {
+    const { held = [] } = await readSession()
+    const targets = await chrome.debugger.getTargets()
+    const attached = new Set(targets.filter((target) => target.attached && target.tabId !== undefined).map((target) => target.tabId))
+    const open = new Set((await chrome.tabs.query({})).map((tab) => tab.id))
+    this.held.clear()
+    for (const tab of held) {
+      const mode = tab.mode ?? 'debugger'
+      if (mode === 'page' ? open.has(tab.tabId) : attached.has(tab.tabId)) this.held.set(tab.tabId, { ...tab, mode })
+    }
+    if (this.held.size !== held.length) await this.persist()
+  }
+
+  list(): HeldTab[] {
+    return [...this.held.values()]
+  }
+
+  isHeld(tabId: number): boolean {
+    return this.held.has(tabId)
+  }
+
+  async allTabs(): Promise<TabInfo[]> {
+    this.assertEnabled()
+    const tabs = await chrome.tabs.query({})
+    return tabs
+      .filter((tab) => tab.id !== undefined && !(tab.url ?? '').startsWith(`chrome-extension://${chrome.runtime.id}/`))
+      .map((tab) => {
+        const held = this.held.get(tab.id!)
+        return {
+          tabId: tab.id!,
+          windowId: tab.windowId,
+          title: tab.title ?? '',
+          url: tab.url ?? tab.pendingUrl ?? '',
+          active: tab.active,
+          heldBy: held?.owner.conversationId ?? null,
+          openedByAgent: held?.openedByAgent ?? false,
+        }
+      })
+  }
+
+  async take(owner: Owner, tabId: number, mode: HeldTab['mode'] = 'page'): Promise<{ tabId: number; targetInfo: unknown }> {
+    this.assertEnabled()
+    const existing = this.held.get(tabId)
+    if (existing && existing.owner.conversationId !== owner.conversationId) {
+      throw new RequestError('held_by_other', `Tab ${tabId} is already held by another session (“${existing.owner.title}”).`)
+    }
+    if (existing) return { tabId, targetInfo: await this.targetInfo(tabId) }
+    const tab = await chrome.tabs.get(tabId).catch(() => null)
+    if (!tab) throw new RequestError('no_tab', `No tab ${tabId} in this browser.`)
+    if (RESTRICTED.test(tab.url ?? '')) throw new RequestError('restricted', 'Chrome does not let extensions control this page (browser settings, extensions, the Web Store).')
+    return this.adopt(owner, tab, false, mode)
+  }
+
+  /**
+   * In the session's own window, the agent's tab being the active one: Chrome only paints and
+   * feeds input to a tab that is on screen. A background tab of the user's window drops every
+   * click (measured on Chrome 159), and so does a window macOS opened unfocused, which it puts
+   * behind the active one (measured on the user's Mac). So the window opens in front, beside the
+   * user's own, and comes back in front while the agent acts (`send`).
+   */
+  async open(owner: Owner, url: string | undefined, background = false): Promise<{ tabId: number; targetInfo: unknown }> {
+    this.assertEnabled()
+    const target = url || 'about:blank'
+    if (background) {
+      // Driven from inside the page: a background tab of the user's window is enough, nothing
+      // pops up and nothing takes the focus.
+      const tab = await chrome.tabs.create({ url: target, active: false })
+      return this.adopt(owner, tab, true, 'page')
+    }
+    const windowId = this.list().find((held) => held.openedByAgent && held.owner.conversationId === owner.conversationId)?.windowId
+    const existing = windowId === undefined ? null : await chrome.windows.get(windowId).catch(() => null)
+    let tab: chrome.tabs.Tab | undefined
+    if (existing) tab = await chrome.tabs.create({ windowId: existing.id!, url: target, active: true })
+    else {
+      const bounds = await this.windowBounds()
+      const created = await chrome.windows.create({ url: target, focused: true, state: 'normal', ...bounds })
+      // Chrome on Linux ignores creation bounds (measured with Chrome 159); an update applies them.
+      if (created?.id !== undefined && bounds.width) await chrome.windows.update(created.id, bounds).catch(() => {})
+      tab = created?.tabs?.[0]
+    }
+    if (!tab?.id) throw new RequestError('open_failed', 'Chrome did not open the tab.')
+    return this.adopt(owner, tab, true)
+  }
+
+  /** Where the user last put a session window, else the right half of their current window. */
+  private async windowBounds(): Promise<chrome.windows.CreateData> {
+    const { agentWindow } = (await chrome.storage.local.get('agentWindow')) as { agentWindow?: chrome.windows.CreateData }
+    if (agentWindow) return agentWindow
+    const current = await chrome.windows.getLastFocused().catch(() => null)
+    if (!current || current.left === undefined || current.top === undefined || !current.width || !current.height) return {}
+    const width = Math.max(520, Math.round(current.width / 2))
+    return { left: current.left + current.width - width, top: current.top, width, height: current.height }
+  }
+
+  /** Remembers a session window the user moved or resized, for the next one. */
+  onWindowBounds(window: chrome.windows.Window): void {
+    if (!this.list().some((held) => held.openedByAgent && held.windowId === window.id)) return
+    const { left, top, width, height } = window
+    if (left === undefined || top === undefined || !width || !height || window.state !== 'normal') return
+    void chrome.storage.local.set({ agentWindow: { left, top, width, height } })
+  }
+
+  /** Brings an agent's tab forward: the active tab of its window, and that window in front. */
+  async show(tabId: number): Promise<void> {
+    this.assertEnabled()
+    const held = this.held.get(tabId)
+    if (!held?.openedByAgent) return
+    await chrome.tabs.update(tabId, { active: true })
+    await this.bringForward(held, true)
+  }
+
+  /**
+   * Puts the window of a tab the agent acts in back in front when the user covered it, at most
+   * once a second: a single tool call sends bursts of commands. A taken tab also becomes the
+   * active tab of the user's window, since the user pointed the agent at it.
+   */
+  private async bringForward(held: HeldTab, force = false): Promise<void> {
+    const now = Date.now()
+    if (!force && now - this.lastForward < 1000) return
+    this.lastForward = now
+    const window = await chrome.windows.get(held.windowId).catch(() => null)
+    if (!window) return
+    if (!held.openedByAgent) {
+      const tab = await chrome.tabs.get(held.tabId).catch(() => null)
+      if (tab && !tab.active) await chrome.tabs.update(held.tabId, { active: true }).catch(() => {})
+    }
+    if (!window.focused || window.state === 'minimized') {
+      await chrome.windows.update(held.windowId, window.state === 'minimized' ? { focused: true, state: 'normal' } : { focused: true }).catch(() => {})
+    }
+  }
+
+  /** Detaches and hands the tab back, still open, in the group it came from when that still exists. */
+  async release(tabId: number, reason: ReleaseReason | null): Promise<void> {
+    const held = this.held.get(tabId)
+    if (!held) return
+    this.held.delete(tabId)
+    if (held.mode === 'debugger') await chrome.debugger.detach({ tabId }).catch(() => {})
+    if (reason !== 'tab_closed') {
+      await this.overlay(held, false)
+      await this.ungroup(held)
+    }
+    await this.persist()
+    if (reason) this.events.released(tabId, reason)
+    this.events.changed()
+  }
+
+  async releaseAll(reason: ReleaseReason): Promise<void> {
+    for (const tabId of [...this.held.keys()]) await this.release(tabId, reason)
+  }
+
+  /** Only tabs an agent opened: a tab taken from the user stays theirs to close. */
+  async close(tabId: number): Promise<void> {
+    const held = this.held.get(tabId)
+    if (!held) throw new RequestError('not_held', `Tab ${tabId} is not held.`)
+    if (!held.openedByAgent) throw new RequestError('not_opened_by_agent', 'This tab belongs to the user: release it instead of closing it.')
+    this.held.delete(tabId)
+    await this.persist()
+    await chrome.tabs.remove(tabId).catch(() => {})
+    this.events.changed()
+  }
+
+  async send(tabId: number, sessionId: string | undefined, method: string, params: Record<string, unknown> | undefined): Promise<unknown> {
+    this.assertEnabled()
+    const held = this.held.get(tabId)
+    if (!held) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    if (held.mode !== 'debugger') throw new RequestError('page_mode', `Tab ${tabId} is driven from inside the page, not through the debugger.`)
+    await this.bringForward(held)
+    const target: chrome.debugger.DebuggerSession = sessionId ? { tabId, sessionId } : { tabId }
+    return chrome.debugger.sendCommand(target, method, params)
+  }
+
+  setEngine(engine: { version: string; code: string }): void {
+    this.engine = engine
+  }
+
+  /**
+   * One action of the in-page engine, in the extension's user-script world. A new document has no
+   * engine yet: it is installed from the copy Sillage sent, then the call is replayed.
+   */
+  async engineCall(tabId: number, version: string, name: string, args: Record<string, unknown> | undefined): Promise<unknown> {
+    this.assertEnabled()
+    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    const api = chrome.userScripts
+    if (!api) throw new RequestError('user_scripts_off', 'Chrome\'s “Allow User Scripts” switch is off for the Sillage extension, so it cannot act in pages. The extension popup shows the user where to turn it on.')
+    if (!this.worldReady) {
+      // `browser_evaluate` compiles the agent's function: allowed in this world only.
+      await api.configureWorld({ worldId: WORLD, csp: "script-src 'self' 'unsafe-eval'", messaging: false }).catch(() => {})
+      this.worldReady = true
+    }
+    const tag = JSON.stringify(version)
+    const call = `(globalThis.__sillageEngine && globalThis.__sillageEngine.version === ${tag}) ? globalThis.__sillageEngine.call(${JSON.stringify(name)}, ${JSON.stringify(args ?? {})}) : { needsEngine: true }`
+    const run = async (code: string): Promise<unknown> => (await api.execute({ target: { tabId }, js: [{ code }], worldId: WORLD, injectImmediately: true }))[0]?.result
+    let result = await run(call)
+    if (result && typeof result === 'object' && 'needsEngine' in result) {
+      if (!this.engine || this.engine.version !== version) throw new RequestError('no_engine', 'The page engine has not arrived from Sillage yet: try again in a moment.')
+      await run(this.engine.code)
+      result = await run(call)
+    }
+    return result ?? { error: 'The page did not answer: it may still be loading, or Chrome protects it.' }
+  }
+
+  /** Loads a URL in a held tab and returns once it finished loading (or after 30 s). */
+  async navigate(tabId: number, url: string): Promise<{ url: string; title: string }> {
+    this.assertEnabled()
+    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    const loaded = waitForLoad(tabId)
+    await chrome.tabs.update(tabId, { url })
+    await loaded
+    const tab = await chrome.tabs.get(tabId)
+    return { url: tab.url ?? url, title: tab.title ?? '' }
+  }
+
+  async back(tabId: number): Promise<{ url: string; title: string }> {
+    this.assertEnabled()
+    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    const loaded = waitForLoad(tabId)
+    await chrome.tabs.goBack(tabId)
+    await loaded
+    const tab = await chrome.tabs.get(tabId)
+    return { url: tab.url ?? '', title: tab.title ?? '' }
+  }
+
+  /** Chrome only captures what a window shows: a hidden tab gets a clear refusal instead. */
+  async capture(tabId: number): Promise<{ data: string }> {
+    this.assertEnabled()
+    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    const tab = await chrome.tabs.get(tabId)
+    const window = await chrome.windows.get(tab.windowId)
+    if (!tab.active || window.state === 'minimized') {
+      throw new RequestError('hidden', 'The tab is not on screen and Chrome only captures what it shows: read the page with browser_snapshot instead.')
+    }
+    const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' })
+    return { data: url.replace(/^data:image\/png;base64,/, '') }
+  }
+
+  /** One action inside a held tab, hidden or not. */
+  async run(tabId: number, action: PageAction, selector: string | null, text: string | null): Promise<PageResult> {
+    this.assertEnabled()
+    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: actInPage, args: [action, selector, text] })
+    return (frame?.result as PageResult | undefined) ?? { ok: false, error: 'The page did not answer.' }
+  }
+
+  /** A held tab finished loading a page: the new document needs its frame again. */
+  onTabComplete(tabId: number): void {
+    const held = this.held.get(tabId)
+    if (held) void this.overlay(held, true)
+  }
+
+  private async overlay(held: HeldTab, show: boolean): Promise<void> {
+    const label = `Sillage · ${held.owner.title || chrome.i18n.getMessage('untitledSession')}`
+    // Pages Chrome protects, or a tab still loading, refuse scripts: the frame comes on completion.
+    await chrome.scripting.executeScript({ target: { tabId: held.tabId }, func: overlayInPage, args: [show, label, chrome.i18n.getMessage('takeBack')] }).catch(() => {})
+  }
+
+  // Chrome events, wired by the worker at top level.
+
+  onDebuggerEvent(source: chrome.debugger.DebuggerSession, method: string, params: object | undefined): void {
+    if (source.tabId === undefined || !this.held.has(source.tabId)) return
+    this.events.cdpEvent(source.tabId, source.sessionId, method, params as Record<string, unknown> | undefined)
+  }
+
+  onDebuggerDetach(source: chrome.debugger.Debuggee): void {
+    if (source.tabId === undefined || !this.held.has(source.tabId)) return
+    void this.release(source.tabId, 'debugger_detached')
+  }
+
+  onTabRemoved(tabId: number): void {
+    if (!this.held.has(tabId)) return
+    void this.release(tabId, 'tab_closed')
+  }
+
+  /** Dragging a tab out of its agent group hands it back. */
+  onTabGroupChanged(tabId: number, groupId: number): void {
+    const held = this.held.get(tabId)
+    if (!held || this.grouping.has(tabId) || held.groupId === null || groupId === held.groupId) return
+    held.groupId = null
+    void this.release(tabId, 'user')
+  }
+
+  private async adopt(owner: Owner, tab: chrome.tabs.Tab, openedByAgent: boolean, mode: HeldTab['mode'] = 'debugger'): Promise<{ tabId: number; targetInfo: unknown }> {
+    const tabId = tab.id!
+    if (mode === 'debugger') {
+      try {
+        await chrome.debugger.attach({ tabId }, DEBUGGER_VERSION)
+      } catch (err) {
+        if (openedByAgent) await chrome.tabs.remove(tabId).catch(() => {})
+        const message = err instanceof Error ? err.message : String(err)
+        throw new RequestError('attach_failed', /already attached/i.test(message)
+          ? 'Another debugger (DevTools or another extension) already controls this tab.'
+          : message)
+      }
+    }
+    const held: HeldTab = {
+      tabId,
+      windowId: tab.windowId,
+      owner,
+      openedByAgent,
+      mode,
+      groupId: null,
+      previousGroupId: tab.groupId !== undefined && tab.groupId >= 0 ? tab.groupId : null,
+    }
+    this.held.set(tabId, held)
+    await this.group(held)
+    await this.overlay(held, true)
+    await this.persist()
+    this.events.changed()
+    return { tabId, targetInfo: mode === 'debugger' ? await this.targetInfo(tabId) : null }
+  }
+
+  private async targetInfo(tabId: number): Promise<unknown> {
+    const result = (await chrome.debugger.sendCommand({ tabId }, 'Target.getTargetInfo')) as { targetInfo?: unknown } | undefined
+    return result?.targetInfo
+  }
+
+  /** One group per session and window, titled after the session: the visible sign of control. */
+  private async group(held: HeldTab): Promise<void> {
+    const sibling = this.list().find((other) => other !== held && other.owner.conversationId === held.owner.conversationId
+      && other.windowId === held.windowId && other.groupId !== null)
+    this.grouping.add(held.tabId)
+    try {
+      const groupId = await chrome.tabs.group(sibling?.groupId != null
+        ? { tabIds: [held.tabId], groupId: sibling.groupId }
+        : { tabIds: [held.tabId], createProperties: { windowId: held.windowId } })
+      held.groupId = groupId
+      if (!sibling) {
+        await chrome.tabGroups.update(groupId, {
+          title: shorten(held.owner.title || chrome.i18n.getMessage('untitledSession')),
+          color: GROUP_COLORS[held.owner.agent ?? ''] ?? 'blue',
+          collapsed: false,
+        })
+      }
+    } catch {
+      // Groups are a courtesy: some Chromium browsers lack them, control works without.
+      held.groupId = null
+    } finally {
+      this.grouping.delete(held.tabId)
+    }
+  }
+
+  private async ungroup(held: HeldTab): Promise<void> {
+    const tab = await chrome.tabs.get(held.tabId).catch(() => null)
+    if (!tab || held.groupId === null || tab.groupId !== held.groupId) return
+    this.grouping.add(held.tabId)
+    try {
+      const previous = held.previousGroupId === null ? null : await chrome.tabGroups.get(held.previousGroupId).catch(() => null)
+      if (previous && previous.windowId === tab.windowId) await chrome.tabs.group({ tabIds: [held.tabId], groupId: previous.id })
+      else await chrome.tabs.ungroup(held.tabId)
+    } catch {
+      // The tab or its window may be closing.
+    } finally {
+      this.grouping.delete(held.tabId)
+    }
+  }
+
+  private assertEnabled(): void {
+    if (!this.isEnabled()) throw new RequestError('switched_off', 'The user has turned off Sillage access in this browser.')
+  }
+
+  private async persist(): Promise<void> {
+    await writeSession({ held: this.list() })
+  }
+}
+
+/** User-script world of the engine, apart from any other user script. */
+const WORLD = 'sillage'
+
+/**
+ * Resolves when the tab finished loading the navigation started after this call, after 30 s, or
+ * after 3 s without any loading (a same-document navigation never reports one).
+ */
+function waitForLoad(tabId: number, timeoutMs = 30_000): Promise<void> {
+  return new Promise((resolve) => {
+    let started = false
+    const finish = () => {
+      clearTimeout(timer)
+      clearTimeout(idle)
+      chrome.tabs.onUpdated.removeListener(listener)
+      resolve()
+    }
+    const listener = (id: number, change: { status?: string }) => {
+      if (id !== tabId) return
+      if (change.status === 'loading') started = true
+      if (change.status === 'complete' && started) finish()
+    }
+    const timer = setTimeout(finish, timeoutMs)
+    const idle = setTimeout(() => { if (!started) finish() }, 3000)
+    chrome.tabs.onUpdated.addListener(listener)
+  })
+}
+
+function shorten(title: string): string {
+  return title.length > GROUP_TITLE_MAX ? `${title.slice(0, GROUP_TITLE_MAX - 1)}…` : title
+}
+
+export type { HeldTab }

@@ -1,0 +1,70 @@
+{
+  "extName": {
+    "message": "Sillage"
+  },
+  "extDescription": {
+    "message": "Permet à tes agents Sillage d'utiliser les onglets de ce navigateur quand tu l'autorises."
+  },
+  "available": {
+    "message": "Disponible pour Sillage"
+  },
+  "availableOn": {
+    "message": "Les agents peuvent ouvrir des onglets et prendre ceux dont ils ont besoin."
+  },
+  "availableOff": {
+    "message": "Aucun agent ne peut toucher à ce navigateur."
+  },
+  "statusConnected": {
+    "message": "Connecté"
+  },
+  "statusConnecting": {
+    "message": "Connexion…"
+  },
+  "statusOffline": {
+    "message": "Sillage injoignable"
+  },
+  "statusUnlinked": {
+    "message": "Non lié"
+  },
+  "statusRefused": {
+    "message": "Liaison refusée"
+  },
+  "heldTabs": {
+    "message": "Onglets contrôlés"
+  },
+  "noHeldTabs": {
+    "message": "Aucun onglet n'est entre les mains d'un agent."
+  },
+  "takeBack": {
+    "message": "Reprendre"
+  },
+  "ringTitle": {
+    "message": "$SESSION$ demande ton navigateur",
+    "placeholders": {
+      "session": {
+        "content": "$1"
+      }
+    }
+  },
+  "ringHint": {
+    "message": "Active l'interrupteur pour la laisser continuer."
+  },
+  "openSillage": {
+    "message": "Ouvrir Sillage"
+  },
+  "badgeOff": {
+    "message": "OFF"
+  },
+  "untitledSession": {
+    "message": "Session Sillage"
+  },
+  "userScriptsTitle": {
+    "message": "Autoriser les scripts utilisateur"
+  },
+  "userScriptsHint": {
+    "message": "Les agents ont besoin de cette option de Chrome pour agir dans les pages, même cachées."
+  },
+  "userScriptsOpen": {
+    "message": "Ouvrir l'option"
+  }
+}

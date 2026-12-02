@@ -589,6 +589,25 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
   }),
 
   /**
+   * An agent offers to set up the user's own browser (`offer_user_browser`): a card walks the
+   * owner through the Sillage extension. Resolved when a browser gets linked to their account or
+   * when they dismiss it; the agent hears either way.
+   */
+  z.object({
+    type: z.literal('user_browser.offered'),
+    requestId: z.string(),
+    /** One sentence from the agent on what the browser is for, shown on the card. */
+    purpose: z.string().nullable().default(null),
+  }),
+  z.object({
+    type: z.literal('user_browser.resolved'),
+    requestId: z.string(),
+    outcome: z.enum(['linked', 'dismissed']),
+    /** The linked browser, “Chrome · macOS”; null when dismissed. */
+    label: z.string().nullable().default(null),
+  }),
+
+  /**
    * An agent proposes a skill from a git repository through the Sillage tool `install_skill`.
    * The daemon has already read the skill at `commit`: the user reviews exactly what would be
    * installed, and the answer refuses to install anything whose fingerprint differs.

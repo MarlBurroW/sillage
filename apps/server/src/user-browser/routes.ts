@@ -1,0 +1,104 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import type { FastifyInstance } from 'fastify'
+import type { WebSocket as ServerSocket } from 'ws'
+import {
+  USER_BROWSER_AGENT_PREFIX,
+  USER_BROWSER_CDP_PREFIX,
+  USER_BROWSER_EXTENSION_ORIGIN,
+  USER_BROWSER_EXTENSION_PATH,
+  type UserBrowserDevicesDto,
+} from '@sillage/protocol'
+import { eq } from 'drizzle-orm'
+import { conversations } from '@sillage/db'
+import type { AppContext } from '../http/context.js'
+import { HttpError, notFound } from '../http/errors.js'
+import { requireUser } from '../http/require-user.js'
+import { CLOSE, type UserBrowserHub } from './hub.js'
+import type { UserBrowserOffers } from './offers.js'
+import { extensionZip } from './package.js'
+import { callUserBrowserTool } from './tools.js'
+
+/**
+ * The two WebSockets of the user's browser. Neither carries a session cookie: the extension
+ * proves its device secret in the handshake, Playwright MCP presents its conversation's token.
+ * Both paths are exempt from the cookie check and the origin guard in `app.ts`, which would
+ * otherwise refuse the extension's `chrome-extension://` origin.
+ */
+export function registerUserBrowserRoutes(app: FastifyInstance, hub: UserBrowserHub): void {
+  app.get(USER_BROWSER_EXTENSION_PATH, { websocket: true }, (socket: ServerSocket, request) => {
+    // Only the Sillage extension: a web page cannot fake this origin, so a site the user visits
+    // cannot open this socket from their browser.
+    if (request.headers.origin !== USER_BROWSER_EXTENSION_ORIGIN) {
+      socket.close(CLOSE.forbidden, 'origin')
+      return
+    }
+    hub.acceptExtension(socket)
+  })
+
+  app.get<{ Params: { id: string }; Querystring: { token?: string } }>(`${USER_BROWSER_CDP_PREFIX}:id`, { websocket: true }, (socket: ServerSocket, request) => {
+    if (!hub.verify(request.params.id, request.query.token ?? '')) {
+      socket.close(CLOSE.unauthorized, 'unauthorized')
+      return
+    }
+    hub.attachRelay(request.params.id, socket)
+  })
+
+  /**
+   * The browser tools' calls (`mcp/user-browser-mcp.mjs`), one per tool use. The conversation's
+   * token authenticates them, like the CDP relay; file uploads arrive inline, hence the limit.
+   */
+  app.post<{ Params: { id: string }; Body: { tool?: string; args?: Record<string, unknown> } }>(`${USER_BROWSER_AGENT_PREFIX}:id`, { bodyLimit: 32 * 1024 * 1024 }, async (request, reply) => {
+    const token = (request.headers.authorization ?? '').replace(/^Bearer /, '')
+    if (!hub.verify(request.params.id, token)) return reply.status(401).send({ error: 'unauthorized' })
+    const tool = typeof request.body?.tool === 'string' ? request.body.tool : ''
+    return callUserBrowserTool(hub, request.params.id, tool, request.body?.args ?? {})
+  })
+}
+
+/** The built extension: `apps/browser-extension/dist` in development, `dist/browser-extension` in a release. */
+function extensionDist(): string | null {
+  const candidates = [join(import.meta.dirname, '../../../browser-extension/dist'), join(import.meta.dirname, 'browser-extension')]
+  return candidates.find((dir) => existsSync(join(dir, 'manifest.json'))) ?? null
+}
+
+/** Settings › Browser: an account's linked browsers, unlinking one, and the download that links a new one. */
+export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: AppContext, hub: UserBrowserHub, offers: UserBrowserOffers): void {
+  /** Only the owner answers an offer: it concerns their own browser, not a project member's. */
+  app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/user-browser-offers/:requestId/dismiss', async (request, reply) => {
+    const user = requireUser(request)
+    const owner = ctx.db.select({ userId: conversations.userId }).from(conversations).where(eq(conversations.id, request.params.id)).get()
+    if (!owner || owner.userId !== user.id) throw notFound('conversation_not_found', 'Conversation not found.')
+    if (!(await offers.dismiss(request.params.id, request.params.requestId))) throw notFound('user_browser_offer_not_found', 'This offer is no longer waiting for an answer.')
+    return reply.status(204).send()
+  })
+
+  app.get('/api/user-browser/devices', async (request): Promise<UserBrowserDevicesDto> => {
+    const user = requireUser(request)
+    return { devices: hub.devicesOf(user.id) }
+  })
+
+  app.delete<{ Params: { id: string } }>('/api/user-browser/devices/:id', async (request, reply) => {
+    const user = requireUser(request)
+    if (!hub.revoke(user.id, request.params.id)) throw notFound('device_not_found', 'Browser not found.')
+    return reply.status(204).send()
+  })
+
+  /**
+   * The extension stamped with the address the account reaches Sillage at and a single-use ticket:
+   * loaded within half an hour, it links itself with no typing. Never cached: each download holds
+   * its own ticket.
+   */
+  app.get('/api/user-browser/extension.zip', async (request, reply) => {
+    const user = requireUser(request)
+    const dist = extensionDist()
+    if (!dist) throw new HttpError(503, 'extension_not_built', 'The browser extension is not part of this installation.')
+    const instance = `${request.protocol}://${request.headers.host ?? ''}`
+    const zip = extensionZip(dist, { instance, ticket: hub.issueTicket(user.id) })
+    return reply
+      .type('application/zip')
+      .header('content-disposition', 'attachment; filename="sillage-extension.zip"')
+      .header('cache-control', 'no-store')
+      .send(Buffer.from(zip))
+  })
+}

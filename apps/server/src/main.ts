@@ -1,4 +1,6 @@
 import { PreviewService } from './previews/service.js'
+import { UserBrowserOffers } from './user-browser/offers.js'
+import { createUserBrowserHub } from './user-browser/service.js'
 import { BrowserManager } from './browser/manager.js'
 import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -133,6 +135,9 @@ async function main(): Promise<void> {
   // Agent browsers (tool family `browser`): launched on the agent's first use, closed when idle.
   const browsers = new BrowserManager(db, config)
   sessions.setBrowsers(browsers)
+  // The user's own browsers (tool family `userBrowser`), driven through the Sillage extension.
+  const userBrowsers = createUserBrowserHub(db, config)
+  sessions.setUserBrowsers(userBrowsers)
   // Sign-ins to OAuth MCP servers, encrypted with the secrets key; sessions reach them through its relay.
   const mcpOAuth = new McpOAuthService(db, encryptionKey, secrets)
   sessions.setMcpOAuth(mcpOAuth)
@@ -170,6 +175,12 @@ async function main(): Promise<void> {
   // Shared by the skills page and agents' skill proposals.
   const skills = createSkillLibrary({ db, config }, sessions)
   const agentRequests = new AgentRequests({ db, config }, sessions, registry, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals, worktreeCleanup, skills)
+  // Agents' offers to set up the user's browser; linking one lets the waiting conversations go on.
+  const userBrowserOffers = new UserBrowserOffers(log, sessions)
+  agentRequests.setUserBrowserOffers(userBrowserOffers)
+  userBrowsers.onLinked = (userId, label) => {
+    userBrowserOffers.linked(userId, label).catch((err: unknown) => process.stderr.write(`[user-browser] offers not resumed: ${String(err)}\n`))
+  }
   // User- or agent-scheduled tasks executed in fresh sessions.
   const tasks = new TaskScheduler({ db, config }, sessions, registry, log, notifications)
   // Model benchmarks: fresh personal sessions measured from their journals.
@@ -231,6 +242,7 @@ async function main(): Promise<void> {
     skills,
     storage,
     mcpOAuth,
+    { hub: userBrowsers, offers: userBrowserOffers },
   )
   push.setLogger(app.log)
   automations.setLogger(app.log)

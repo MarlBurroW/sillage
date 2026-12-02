@@ -671,6 +671,8 @@ export const agentRequests = sqliteTable(
         // Skill library: search reaches skills.sh, a proposal clones the repository; the user confirms.
         'search_skills',
         'install_skill',
+        // Posts a card that walks the owner through linking their own browser.
+        'offer_user_browser',
         'create_automation',
         // Operations on an existing session, on behalf of an account: used by a sessionless MCP
         // client (`docs/mcp.md`), which has no runner to perform them itself.
@@ -1066,31 +1068,42 @@ export const conversations = sqliteTable(
   ],
 )
 
-// The three browser tables below come from a first browser extension, since removed. Migrations
-// 0084-0085 that create them are published and already applied, so they stay declared, unused,
-// until the extension that replaces it reuses or drops them.
+// Two tables below come from a first browser extension, since removed. Migrations 0084-0085 that
+// create them are published and applied, and the release before 0087 still reads them, so they
+// stay declared, unused, until a later release drops them once rolling back past 0087 is moot.
 
-/** A revocable device grant; pairing secrets are short-lived and kept only in memory. */
+/** Unused: the first extension's per-conversation grants. */
 export const personalBrowsers = sqliteTable('personal_browsers', {
   conversationId: text('conversation_id').primaryKey().references(() => conversations.id, { onDelete: 'cascade' }),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
-  /** Only the digest is retained; the extension keeps the bearer secret on its own device. */
   tokenHash: text('token_hash').notNull().unique(),
   paused: integer('paused', { mode: 'boolean' }).notNull().default(true),
   createdAt: timestamp('created_at').notNull(),
 })
 
-/** A browser profile registered to a Sillage account; availability is live extension state. */
+/**
+ * A browser linked to an account through the Sillage extension (`apps/server/src/user-browser`).
+ * The table first served the removed extension; its rows have no secret and are deleted by the
+ * migration that added one.
+ */
 export const browserDevices = sqliteTable('browser_devices', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  /** “Chrome · macOS”, as the extension describes its browser. */
   name: text('name').notNull(),
+  /** Digest of the secret: keeps a device unique without being the key. */
   tokenHash: text('token_hash').notNull().unique(),
+  /**
+   * HMAC key of the handshake, in cleartext like webhook secrets: the daemon must sign with it as
+   * well as verify, so a digest would not do.
+   */
+  secret: text('secret'),
   createdAt: timestamp('created_at').notNull(),
+  lastSeenAt: timestamp('last_seen_at'),
 }, (t) => [index('idx_browser_devices_user').on(t.userId)])
 
-/** Keep the selected destination after disconnect/restart, without restoring control of a tab. */
+/** Unused: the first extension's remembered destination per conversation. */
 export const browserDeviceDestinations = sqliteTable('browser_device_destinations', {
   conversationId: text('conversation_id').primaryKey().references(() => conversations.id, { onDelete: 'cascade' }),
 })

@@ -610,6 +610,13 @@
       "when": 1796227724704,
       "tag": "0086_silent_stranger",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "6",
+      "when": 1796251755904,
+      "tag": "0087_outgoing_hawkeye",
+      "breakpoints": true
     }
   ]
 }

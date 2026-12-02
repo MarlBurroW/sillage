@@ -1,4 +1,4 @@
-import { Bot, CalendarClock, Download, FileText, FolderCog, GitBranch, Globe, History, ShieldCheck, SquareKanban, Wrench, Zap } from 'lucide-react'
+import { AppWindow, Bot, CalendarClock, Download, FileText, FolderCog, GitBranch, Globe, History, ShieldCheck, SquareKanban, Wrench, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AGENT_TOOL_DEFAULTS, AGENT_TOOL_FAMILIES, SILLAGE_TOOL_FAMILIES, resolveAgentTools, type AgentToolFamily, type AgentToolSettings } from '@sillage/protocol'
 import { Banner, Button, Card, CardBody, CardHeader, EmptyState, Select, Switch } from '../ui'
@@ -20,18 +20,22 @@ const FAMILY_ICONS: Record<AgentToolFamily, ReactNode> = {
   instructions: <FileText size={16} />,
   project: <FolderCog size={16} />,
   browser: <Globe size={16} />,
+  userBrowser: <AppWindow size={16} />,
 }
+
+/** Families whose tools Sillage adds as servers of their own, rather than in the `sillage` server. */
+const EXTRA_FAMILIES: AgentToolFamily[] = ['browser', 'userBrowser']
 
 /** Built into the `sillage` server, then extra tools Sillage adds as their own servers. */
 const GROUPS: { key: 'builtin' | 'extra'; families: AgentToolFamily[] }[] = [
-  { key: 'builtin', families: AGENT_TOOL_FAMILIES.filter((family) => family !== 'browser') },
-  { key: 'extra', families: ['browser'] },
+  { key: 'builtin', families: AGENT_TOOL_FAMILIES.filter((family) => !EXTRA_FAMILIES.includes(family)) },
+  { key: 'extra', families: EXTRA_FAMILIES },
 ]
 
 /** One row per family; each screen decides what the control does. A wide control (`stack`) goes under the text on phones. */
 function FamilyRow({ family, stack = false, children }: { family: AgentToolFamily; stack?: boolean; children: ReactNode }) {
   const t = useTranslate()
-  const count = family === 'browser' ? null : SILLAGE_TOOL_FAMILIES[family].length
+  const count = family === 'browser' || family === 'userBrowser' ? null : SILLAGE_TOOL_FAMILIES[family].length
   return (
     <div className={stack ? 'grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 sm:flex' : 'flex items-center gap-3'}>
       <span className="shrink-0 text-ink-faint">{FAMILY_ICONS[family]}</span>

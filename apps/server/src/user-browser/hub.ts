@@ -1,0 +1,399 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import type { WebSocket as ServerSocket } from 'ws'
+import { z } from 'zod'
+import {
+  USER_BROWSER_PROOF_LABELS,
+  USER_BROWSER_PROTOCOL_VERSION,
+  userBrowserHelloSchema,
+  type UserBrowserDeviceDto,
+  type UserBrowserEvent,
+  type UserBrowserOwner,
+  type UserBrowserTab,
+} from '@sillage/protocol'
+import type { DeviceStore, EnrollmentTickets } from './devices.js'
+import { pageEngine } from './engine.js'
+import { ExtensionLink, UserBrowserError } from './extension-link.js'
+import { CdpRelay, type Lease, type RelayHost } from './relay.js'
+
+/** A first message must arrive this fast after the challenge, or the socket is dropped. */
+const HANDSHAKE_TIMEOUT_MS = 10_000
+
+const enrollSchema = z.object({
+  event: z.literal('enroll'),
+  params: z.object({
+    protocol: z.number().int(),
+    ticket: z.string().min(16).max(200),
+    label: z.string().max(80),
+    userAgent: z.string().max(500),
+    version: z.string().max(40),
+    enabled: z.boolean(),
+  }),
+})
+
+/** Who a conversation belongs to, and what its tab group shows. */
+export interface ConversationInfo {
+  userId: string
+  title: string
+  agent: string
+}
+
+/**
+ * Close codes the extension acts on: 4401 and 4403 stop its retries until it is linked again,
+ * 4426 asks for a newer extension.
+ */
+export const CLOSE = { unauthorized: 4401, forbidden: 4403, outdated: 4426, replaced: 4409 } as const
+
+/**
+ * Linked browsers of every account, the tabs conversations hold in them, and the relays that let
+ * Playwright drive those tabs. A conversation reaches only its owner's browsers, like any personal
+ * setting: a member of a shared project never drives someone else's browser.
+ */
+export class UserBrowserHub implements RelayHost {
+  private readonly links = new Map<string, ExtensionLink>()
+  /** Keyed `${deviceId}:${tabId}`. */
+  private readonly leases = new Map<string, Lease>()
+  private readonly relays = new Map<string, Set<CdpRelay>>()
+  /** The tab each conversation's browser tools act on, among those it holds. */
+  private readonly current = new Map<string, number>()
+
+  constructor(
+    private readonly devices: DeviceStore,
+    private readonly tickets: EnrollmentTickets,
+    private readonly conversations: (conversationId: string) => ConversationInfo | null,
+    private readonly key: Buffer,
+  ) {}
+
+  // Extension side.
+
+  /** Runs the handshake on a fresh extension socket (enrollment or mutual proof), then registers it. */
+  acceptExtension(socket: ServerSocket): void {
+    const nonce = randomBytes(24).toString('hex')
+    const timer = setTimeout(() => socket.close(CLOSE.unauthorized, 'handshake_timeout'), HANDSHAKE_TIMEOUT_MS)
+    socket.once('message', (raw: Buffer) => {
+      clearTimeout(timer)
+      let message: unknown
+      try {
+        message = JSON.parse(raw.toString())
+      } catch {
+        socket.close(CLOSE.unauthorized, 'bad_message')
+        return
+      }
+      const enroll = enrollSchema.safeParse(message)
+      if (enroll.success) {
+        this.enroll(socket, enroll.data.params)
+        return
+      }
+      const hello = userBrowserHelloSchema.safeParse(message)
+      if (!hello.success) {
+        socket.close(CLOSE.unauthorized, 'bad_message')
+        return
+      }
+      const params = hello.data.params
+      if (params.protocol !== USER_BROWSER_PROTOCOL_VERSION) {
+        socket.close(CLOSE.outdated, 'protocol')
+        return
+      }
+      const device = this.devices.get(params.deviceId)
+      if (!device || !sameHex(sign(device.secret, USER_BROWSER_PROOF_LABELS.extension + nonce), params.proof)) {
+        socket.close(CLOSE.unauthorized, 'unknown_device')
+        return
+      }
+      socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce) } }))
+      this.devices.touch(device.id, Date.now())
+      this.register(new ExtensionLink(socket, device.id, device.userId, device.label, params.userAgent, params.version, params.enabled, params.userScripts ?? false))
+    })
+    socket.send(JSON.stringify({ event: 'challenge', params: { nonce } }))
+  }
+
+  /** Account that issued the ticket gets a new device; the extension reconnects with it. */
+  private enroll(socket: ServerSocket, params: z.infer<typeof enrollSchema>['params']): void {
+    if (params.protocol !== USER_BROWSER_PROTOCOL_VERSION) {
+      socket.close(CLOSE.outdated, 'protocol')
+      return
+    }
+    const userId = this.tickets.consume(params.ticket)
+    if (!userId) {
+      socket.close(CLOSE.unauthorized, 'ticket')
+      return
+    }
+    const device = this.devices.create(userId, params.label || 'Browser')
+    socket.send(JSON.stringify({ event: 'enrolled', params: { deviceId: device.id, secret: device.secret } }))
+    this.onLinked?.(userId, device.label)
+    // The extension reconnects with its new credentials and closes this socket; this is a backstop.
+    setTimeout(() => socket.close(1000, 'enrolled'), HANDSHAKE_TIMEOUT_MS).unref()
+  }
+
+  private register(link: ExtensionLink): void {
+    this.links.get(link.deviceId)?.close(CLOSE.replaced, 'replaced')
+    this.links.set(link.deviceId, link)
+    // The in-page engine travels with each connection, so it always matches this daemon.
+    link.send('engine.set', pageEngine()).catch(() => {})
+    link.onEvent((event) => this.onExtensionEvent(link, event))
+    link.onClose(() => {
+      if (this.links.get(link.deviceId) === link) this.links.delete(link.deviceId)
+      for (const lease of this.leasesOf(link.deviceId)) this.dropLease(lease)
+    })
+  }
+
+  private onExtensionEvent(link: ExtensionLink, event: UserBrowserEvent): void {
+    switch (event.event) {
+      case 'state':
+        if (!event.params.enabled) for (const lease of this.leasesOf(link.deviceId)) this.dropLease(lease)
+        return
+      case 'tab.released': {
+        const lease = this.leases.get(leaseKey(link.deviceId, event.params.tabId))
+        if (lease) this.dropLease(lease)
+        return
+      }
+      case 'cdp.event': {
+        const lease = this.leases.get(leaseKey(link.deviceId, event.params.tabId))
+        if (!lease) return
+        for (const relay of this.relays.get(lease.conversationId) ?? []) relay.cdpEvent(lease.tabId, event.params.sessionId, event.params.method, event.params.params)
+      }
+    }
+  }
+
+  /** Called when an account links a new browser: conversations waiting on an offer go on. */
+  onLinked: ((userId: string, label: string) => void) | null = null
+
+  /** An account's connected browsers. */
+  browsers(userId: string): { deviceId: string; label: string; version: string; enabled: boolean; held: number }[] {
+    return [...this.links.values()]
+      .filter((link) => link.userId === userId)
+      .map((link) => ({ deviceId: link.deviceId, label: link.label, version: link.version, enabled: link.enabled, held: this.leasesOf(link.deviceId).length }))
+  }
+
+  /** Every linked browser of an account with its live state, for the settings page. */
+  devicesOf(userId: string): UserBrowserDeviceDto[] {
+    return this.devices.list(userId).map((device) => {
+      const link = this.links.get(device.id)
+      return {
+        id: device.id,
+        label: device.label,
+        createdAt: device.createdAt,
+        lastSeenAt: link ? Date.now() : device.lastSeenAt,
+        online: Boolean(link),
+        enabled: link?.enabled ?? false,
+        userScripts: link?.userScripts ?? false,
+        version: link?.version ?? null,
+        heldTabs: this.leasesOf(device.id).length,
+      }
+    })
+  }
+
+  /** Whether an account has linked at least one browser: its sessions then get the browser tools. */
+  hasDevices(userId: string): boolean {
+    return this.devices.list(userId).length > 0
+  }
+
+  /** Unlinks a browser: its credentials stop working and its live connection is cut. */
+  revoke(userId: string, deviceId: string): boolean {
+    if (!this.devices.remove(deviceId, userId)) return false
+    this.links.get(deviceId)?.close(CLOSE.unauthorized, 'revoked')
+    return true
+  }
+
+  /** A ticket for the account's next download: loading that extension links it with no typing. */
+  issueTicket(userId: string): string {
+    return this.tickets.issue(userId)
+  }
+
+  // Agent side.
+
+  /**
+   * The browser new tabs open in: among the owner's linked browsers, the one whose switch was
+   * turned on last, since that is the one the user just made available (measured: with a Mac
+   * and a PC linked, taking the first connected one drove the Mac the user had left).
+   */
+  browserFor(conversationId: string): ExtensionLink {
+    const info = this.conversations(conversationId)
+    if (!info) throw new UserBrowserError('no_conversation', 'Unknown conversation.')
+    const mine = [...this.links.values()].filter((link) => link.userId === info.userId)
+    if (mine.length === 0) throw new UserBrowserError('offline', 'The user\'s browser is not connected to Sillage: the extension is missing, signed out or the browser is closed.')
+    const on = mine.filter((link) => link.enabled).sort((a, b) => b.enabledAt - a.enabledAt)
+    return on[0] ?? mine[0]!
+  }
+
+  async listTabs(conversationId: string): Promise<UserBrowserTab[]> {
+    const link = this.browserFor(conversationId)
+    return (await this.guard(conversationId, link, () => link.send('tabs.list', {}))).tabs
+  }
+
+  /** `page` (default) drives the tab from inside, like the browser tools; `debugger` serves Playwright. */
+  async take(conversationId: string, tabId: number, mode: 'debugger' | 'page' = 'page'): Promise<Lease> {
+    const link = this.browserFor(conversationId)
+    const result = await this.guard(conversationId, link, () => link.send('tabs.take', { owner: this.owner(conversationId), tabId, mode }))
+    return this.addLease({ deviceId: link.deviceId, tabId: result.tabId, conversationId, openedByAgent: false, mode, targetInfo: result.targetInfo })
+  }
+
+  currentTab(conversationId: string): number | null {
+    const tabId = this.current.get(conversationId)
+    return tabId !== undefined && this.held(conversationId).some((lease) => lease.tabId === tabId) ? tabId : null
+  }
+
+  selectTab(conversationId: string, tabId: number): void {
+    this.leaseOf(conversationId, tabId)
+    this.current.set(conversationId, tabId)
+  }
+
+  navigate(conversationId: string, tabId: number, url: string): Promise<{ url: string; title: string }> {
+    return this.onTab(conversationId, tabId, (link) => link.send('tabs.navigate', { tabId, url }))
+  }
+
+  back(conversationId: string, tabId: number): Promise<{ url: string; title: string }> {
+    return this.onTab(conversationId, tabId, (link) => link.send('tabs.back', { tabId }))
+  }
+
+  capture(conversationId: string, tabId: number): Promise<{ data: string }> {
+    return this.onTab(conversationId, tabId, (link) => link.send('tabs.capture', { tabId }))
+  }
+
+  /** One action of the in-page engine; `{ error }` is a page-level refusal the agent can act on. */
+  engineCall(conversationId: string, tabId: number, name: string, args: Record<string, unknown> = {}): Promise<{ value?: unknown; error?: string }> {
+    const { version } = pageEngine()
+    return this.onTab(conversationId, tabId, (link) => link.send('engine.call', { tabId, version, name, args }))
+  }
+
+  /** `background`: a hidden tab driven from inside the page (no banner, untrusted events). */
+  async open(conversationId: string, url: string | undefined, background = false): Promise<Lease> {
+    const link = this.browserFor(conversationId)
+    const result = await this.guard(conversationId, link, () => link.send('tabs.open', { owner: this.owner(conversationId), ...(url ? { url } : {}), ...(background ? { background } : {}) }))
+    return this.addLease({ deviceId: link.deviceId, tabId: result.tabId, conversationId, openedByAgent: true, mode: background ? 'page' : 'debugger', targetInfo: result.targetInfo })
+  }
+
+  private onTab<T>(conversationId: string, tabId: number, run: (link: ExtensionLink) => Promise<T>): Promise<T> {
+    const lease = this.leaseOf(conversationId, tabId)
+    const link = this.links.get(lease.deviceId)
+    if (!link) return Promise.reject(new UserBrowserError('offline', 'The user\'s browser disconnected from Sillage.'))
+    return this.guard(conversationId, link, () => run(link))
+  }
+
+  /** One action inside a held tab, from the page itself. */
+  pageRun(conversationId: string, tabId: number, action: 'ready' | 'type' | 'click' | 'text', selector?: string, text?: string): Promise<{ ok: boolean; value?: string; error?: string }> {
+    const lease = this.leaseOf(conversationId, tabId)
+    const link = this.links.get(lease.deviceId)
+    if (!link) return Promise.reject(new UserBrowserError('offline', 'The user\'s browser disconnected from Sillage.'))
+    return this.guard(conversationId, link, () => link.send('page.run', { tabId, action, ...(selector ? { selector } : {}), ...(text !== undefined ? { text } : {}) }))
+  }
+
+  async release(conversationId: string, tabId: number): Promise<void> {
+    const lease = this.leaseOf(conversationId, tabId)
+    await this.links.get(lease.deviceId)?.send('tabs.release', { tabId })
+    this.dropLease(lease)
+  }
+
+  async letGo(conversationId: string, tabId: number): Promise<void> {
+    const lease = this.leaseOf(conversationId, tabId)
+    const link = this.links.get(lease.deviceId)
+    if (lease.openedByAgent) await link?.send('tabs.close', { tabId })
+    else await link?.send('tabs.release', { tabId })
+    this.dropLease(lease)
+  }
+
+  async show(conversationId: string, tabId: number): Promise<void> {
+    const lease = this.leaseOf(conversationId, tabId)
+    if (lease.openedByAgent) await this.links.get(lease.deviceId)?.send('tabs.show', { tabId })
+  }
+
+  held(conversationId: string): Lease[] {
+    return [...this.leases.values()].filter((lease) => lease.conversationId === conversationId)
+  }
+
+  send(conversationId: string, tabId: number, sessionId: string | undefined, method: string, params: Record<string, unknown> | undefined): Promise<unknown> {
+    const lease = this.leaseOf(conversationId, tabId)
+    const link = this.links.get(lease.deviceId)
+    if (!link) return Promise.reject(new UserBrowserError('offline', 'The user\'s browser disconnected from Sillage.'))
+    return this.guard(conversationId, link, () => link.send('cdp.send', { tabId, ...(sessionId ? { sessionId } : {}), method, ...(params ? { params } : {}) }))
+  }
+
+  userAgent(conversationId: string): string | null {
+    try {
+      return this.browserFor(conversationId).userAgent
+    } catch {
+      return null
+    }
+  }
+
+  // Playwright side.
+
+  /** Per-conversation secret in the MCP server's endpoint, as for the agent browser. */
+  tokenFor(conversationId: string): string {
+    return createHmac('sha256', this.key).update(`user-browser:${conversationId}`).digest('hex')
+  }
+
+  verify(conversationId: string, token: string): boolean {
+    return sameHex(this.tokenFor(conversationId), token)
+  }
+
+  attachRelay(conversationId: string, socket: ServerSocket): void {
+    const relay = new CdpRelay(socket, conversationId, this)
+    const set = this.relays.get(conversationId) ?? new Set()
+    set.add(relay)
+    this.relays.set(conversationId, set)
+    socket.on('close', () => {
+      set.delete(relay)
+      if (set.size === 0) this.relays.delete(conversationId)
+    })
+  }
+
+  // Internals.
+
+  /** A refusal because the switch is off rings the doorbell, so the user sees who is waiting. */
+  private async guard<T>(conversationId: string, link: ExtensionLink, run: () => Promise<T>): Promise<T> {
+    try {
+      return await run()
+    } catch (err) {
+      if (err instanceof UserBrowserError && err.code === 'switched_off') {
+        await link.send('ring', { owner: this.owner(conversationId) }).catch(() => {})
+        throw new UserBrowserError('switched_off', 'The user\'s browser is switched off for Sillage. They now see your request on the extension icon; ask them to turn the switch on, then try again.')
+      }
+      throw err
+    }
+  }
+
+  private owner(conversationId: string): UserBrowserOwner {
+    const info = this.conversations(conversationId)
+    return { conversationId, title: info?.title ?? '', ...(info?.agent ? { agent: info.agent } : {}) }
+  }
+
+  private addLease(lease: Lease): Lease {
+    this.leases.set(leaseKey(lease.deviceId, lease.tabId), lease)
+    this.current.set(lease.conversationId, lease.tabId)
+    for (const relay of this.relays.get(lease.conversationId) ?? []) relay.tabHeld(lease)
+    return lease
+  }
+
+  private dropLease(lease: Lease): void {
+    if (!this.leases.delete(leaseKey(lease.deviceId, lease.tabId))) return
+    if (this.current.get(lease.conversationId) === lease.tabId) {
+      const next = this.held(lease.conversationId).at(-1)
+      if (next) this.current.set(lease.conversationId, next.tabId)
+      else this.current.delete(lease.conversationId)
+    }
+    for (const relay of this.relays.get(lease.conversationId) ?? []) relay.tabGone(lease.tabId)
+  }
+
+  private leaseOf(conversationId: string, tabId: number): Lease {
+    const lease = [...this.leases.values()].find((entry) => entry.conversationId === conversationId && entry.tabId === tabId)
+    if (!lease) throw new UserBrowserError('not_held', `This session does not hold tab ${tabId}.`)
+    return lease
+  }
+
+  private leasesOf(deviceId: string): Lease[] {
+    return [...this.leases.values()].filter((lease) => lease.deviceId === deviceId)
+  }
+}
+
+function leaseKey(deviceId: string, tabId: number): string {
+  return `${deviceId}:${tabId}`
+}
+
+function sign(secretHex: string, message: string): string {
+  return createHmac('sha256', Buffer.from(secretHex, 'hex')).update(message).digest('hex')
+}
+
+function sameHex(expected: string, given: string): boolean {
+  const a = Buffer.from(expected)
+  const b = Buffer.from(given)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
