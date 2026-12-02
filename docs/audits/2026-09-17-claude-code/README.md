@@ -623,3 +623,24 @@ first "overloaded" answer; `!` commands that read stdin no longer hang ten minut
 headless sessions; the first prompt and sub-agents no longer wait up to 10 minutes on a
 stalled `git status`; HTTP MCP calls no longer hang 5 minutes on a closed stream; a
 sub-agent's own MCP server no longer gets another server's tool descriptions.
+
+## December 2, 2026 addendum: target 2.1.334
+
+Card #183 bumps the target to 2.1.334 and the SDK to `^0.3.334`. The host's native binary
+is already **2.1.334**; Sillage's managed prefix is still 2.1.332. Probe: the downloaded
+2.1.334 binary under `/var/tmp`, SDK 0.3.334, empty `CLAUDE_CONFIG_DIR`. `mcpServersDelivery`
+still documents "Claude Code 2.1.326 or newer", so the MCP delivery floor is unchanged.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| `task_notification.duration_ms`: a background shell's run time (agent tasks keep `usage.duration_ms`) | Mapped to `task.completed.durationMs` when `usage` is absent, so a shell's card shows its duration | Unit test |
+| `startup_failure_reason` adds `resume_target_not_found`, `consumer_terms_review_in_terminal`, `consumer_terms_accept_on_web` | These three become the thread error's code, titled in English and French; the CLI's text (with the claude.ai URL) stays below. Other reasons keep the subtype | Unit test |
+| Auto-compact near 400K on most 1M models, SDK runs included (rolling out) | Card #184: show `autoCompactThreshold` from `getContextUsage` on the context gauge | Probe without login: Opus 5.5 still reports `autoCompactThreshold: 967000` (`model-default`), rollout not active there |
+| `commands` rows no longer share a name | Nothing to do: completion lists what the CLI sends | Probe: 48 commands, no duplicate name |
+| `modelPricing` gains `cacheWrite5m`, `cacheWrite1h`, `longPrompt` | Managed settings only; Sillage does not set pricing | Type diff |
+
+Fixes that explain behaviour seen in Sillage: a session no longer fails on every request
+after a tool call whose input is not an object; the SDK no longer blames the libc when
+`cwd` does not exist (Sillage already checks the directory first); a `PreCompact`
+callback that blocks keeps its reason; requests with thinking off are resent without that
+setting on models that refuse it.
