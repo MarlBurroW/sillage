@@ -5141,7 +5141,7 @@ export const fr: Catalog = {
   'error.delivery_not_found': "Cet appel n’est plus dans le journal.",
   'schedule.title': "Automatisations",
   'schedule.new': "Nouvelle automatisation",
-  'schedule.description': "Chaque automatisation ouvre une session neuve sans personne au clavier, à heure fixe ou à chaque appel de son webhook. Ses sessions restent hors de la liste des sessions : elles sont regroupées ici et sous « Automatisations » dans la barre latérale.",
+  'schedule.description': "Chaque automatisation ouvre une session neuve sans personne au clavier, à heure fixe ou à chaque appel de son webhook. Ses sessions restent hors de la liste des sessions : elles sont regroupées ici, dans l’historique de chaque automatisation.",
   'schedule.loadError': "Impossible de charger les automatisations.",
   "schedule.loading": "Chargement…",
   'schedule.empty': "Aucune automatisation dans ce projet",
