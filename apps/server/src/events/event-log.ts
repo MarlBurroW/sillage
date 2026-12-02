@@ -742,6 +742,14 @@ export class EventLog {
     return [...open]
   }
 
+  /** A legacy queue entry may have survived only in the journal. Keep its text in SQLite when checking a single cancellation. */
+  isQueuedMessageOpen(conversationId: string, queueId: string): boolean {
+    const lifecycle = lifecycleRows(conversationId, ['message.queued', 'message.dequeued'])
+    const last = this.db.get<{ type: string }>(sql`SELECT type FROM (${lifecycle})
+      WHERE payload ->> '$.queueId' = ${queueId} ORDER BY seq DESC LIMIT 1`)
+    return last?.type === 'message.queued'
+  }
+
   /** Validate events during replay rather than merely cast them. Applies schema defaults to entries predating fields: indefinitely replayable journals (invariant I2) must render old forms correctly instead of producing `NaN`. */
   private parseStored(seq: number, payload: string, bodies = false): SillageEvent {
     const raw: unknown = bodies ? prepareBodyPayload(this.restore(payload)) : JSON.parse(this.restore(payload))

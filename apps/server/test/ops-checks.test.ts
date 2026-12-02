@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -10,6 +10,7 @@ import Fastify from 'fastify'
 import { SchemaNewerError, checkMigrations, openDatabase, runMigrations } from '@sillage/db'
 import { loadConfig } from '../src/config.js'
 import { registerHealthRoutes } from '../src/http/routes/health.js'
+import { runPendingMigrations } from '../src/migrations.js'
 
 /** Operability guards: migration order, a schema newer than the release, config keys that do nothing, health evidence. */
 
@@ -29,6 +30,52 @@ test('migration journal dates strictly increase, or Drizzle skips the out-of-ord
     const [previous, current] = [journal.entries[i - 1]!, journal.entries[i]!]
     assert.ok(current.when > previous.when, `${current.tag} is dated before ${previous.tag}: regenerate it after rebasing`)
   }
+})
+
+test('upgrading a populated 0083 database preserves legacy messages and keeps new receipts on restart', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-delivery-upgrade-'))
+  const file = join(dir, 'test.db')
+  let connection = openDatabase(file)
+  t.after(async () => {
+    if (connection.sqlite.open) connection.sqlite.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  const folder = join(dir, 'migrations')
+  await cp(migrations, folder, { recursive: true, filter: path => !path.endsWith('_snapshot.json') })
+  const journalPath = join(folder, 'meta', '_journal.json')
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { idx: number }[] }
+  const through = (idx: number) => writeFile(journalPath, JSON.stringify({
+    ...journal, entries: journal.entries.filter(entry => entry.idx <= idx),
+  }))
+  const { db, sqlite } = connection
+  await through(83)
+  runPendingMigrations(db, folder)
+  sqlite.exec(`
+    INSERT INTO users (id, username, password_hash, display_name, created_at) VALUES ('u', 'alice', '', 'Alice', 1);
+    INSERT INTO conversations (id, user_id, title, agent, config, status, last_seq, created_at, updated_at)
+      VALUES ('c', 'u', 'Existing thread', 'codex', '{}', 'idle', 1, 1, 2);
+    INSERT INTO events (conversation_id, seq, ts, type, payload) VALUES
+      ('c', 1, 2, 'message.queued', '{"type":"message.queued","queueId":"old","text":"Follow up","attachmentCount":1}');
+  `)
+  const history = sqlite.prepare('SELECT * FROM events').all()
+  const conversation = sqlite.prepare('SELECT * FROM conversations').get()
+
+  // The delivery table arrives in 0086, after the browser device migrations 0084 and 0085.
+  await through(86)
+  runPendingMigrations(db, folder)
+  assert.equal(sqlite.prepare('SELECT count(*) FROM message_deliveries').pluck().get(), 0)
+  sqlite.exec(`INSERT INTO message_deliveries (conversation_id, client_message_id, queue_id, fingerprint, state, visible)
+    VALUES ('c', 'client', 'new', 'digest', 'done', 0)`)
+  sqlite.close()
+
+  connection = openDatabase(file)
+  runPendingMigrations(connection.db, folder)
+  const reopened = connection.sqlite
+  assert.deepEqual(reopened.prepare('SELECT queue_id FROM message_deliveries').pluck().all(), ['new'])
+  assert.deepEqual(reopened.prepare('SELECT * FROM conversations').get(), conversation)
+  assert.deepEqual(reopened.prepare('SELECT * FROM events').all(), history)
+  assert.deepEqual(reopened.pragma('foreign_key_check'), [])
+  assert.equal(reopened.pragma('integrity_check', { simple: true }), 'ok')
 })
 
 test('a database migrated by a newer release is reported, and refused in strict mode', async (t) => {
