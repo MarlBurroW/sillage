@@ -1,139 +1,199 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { attachments, messageDeliveries, writeTransaction, type Db, type Tx } from '@sillage/db'
+import type { SillageEvent } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import type { OutgoingAttachment } from '../agents/types.js'
+import { badRequest, conflict } from '../http/errors.js'
 
-/** Message written during a turn, waiting for its completion. */
-export interface QueuedMessage {
-  queueId: string
-  clientMessageId: string
+interface Payload {
   text: string
   attachments: OutgoingAttachment[]
   mentions: string[]
   skills: string[]
 }
 
-/** Send deduplication window (invariant I5). See sendMessage(). */
-const DEDUPE_TTL_MS = 5 * 60 * 1000
-
-/**
- * Pending messages per conversation and the journal events that mirror them. When a message leaves
- * (sent, steered, cancelled, expired) is the session manager's decision; this keeps the list and
- * the journal in step.
- */
-export class MessageQueue {
-  /** Pending messages per conversation, memory-only: messages never reaching CLIs need not survive restarts, and journals already allow clean closure on recovery (see `expireQueuedMessages`). */
-  private readonly queues = new Map<string, QueuedMessage[]>()
-
-  constructor(private readonly log: EventLog) {}
-
-  has(conversationId: string): boolean {
-    return this.queues.has(conversationId)
-  }
-
-  /** Queues a message behind the current turn and journals it. */
-  push(conversationId: string, message: Omit<QueuedMessage, 'queueId'>): void {
-    const queueId = randomUUID()
-    const queue = this.queues.get(conversationId) ?? []
-    queue.push({ queueId, ...message })
-    this.queues.set(conversationId, queue)
-
-    this.log.append(conversationId, {
-      type: 'message.queued',
-      queueId,
-      text: message.text,
-      attachmentCount: message.attachments.length,
-    })
-  }
-
-  /** Takes the first queued message, journaled as sent. */
-  shift(conversationId: string): QueuedMessage | undefined {
-    const queue = this.queues.get(conversationId)
-    const next = queue?.shift()
-    if (!queue || !next) return undefined
-    if (queue.length === 0) this.queues.delete(conversationId)
-
-    this.log.append(conversationId, {
-      type: 'message.dequeued',
-      queueId: next.queueId,
-      reason: 'sent',
-    })
-    return next
-  }
-
-  /** Removes a queued message without journaling it, and returns how to put it back at its position. */
-  take(conversationId: string, queueId: string): { entry: QueuedMessage; restore: () => void } | null {
-    const queue = this.queues.get(conversationId)
-    const entry = queue?.find((item) => item.queueId === queueId)
-    if (!queue || !entry) return null
-
-    const index = queue.indexOf(entry)
-    queue.splice(index, 1)
-    if (queue.length === 0) this.queues.delete(conversationId)
-
-    return {
-      entry,
-      restore: () => {
-        const restored = this.queues.get(conversationId) ?? []
-        restored.splice(index, 0, entry)
-        this.queues.set(conversationId, restored)
-      },
-    }
-  }
-
-  /** A queued message, without touching the queue. */
-  peek(conversationId: string, queueId: string): QueuedMessage | null {
-    return this.queues.get(conversationId)?.find((item) => item.queueId === queueId) ?? null
-  }
-
-  /** Removes queued messages before sending. */
-  cancel(conversationId: string, queueId: string): boolean {
-    const queue = this.queues.get(conversationId)
-    const index = queue?.findIndex((entry) => entry.queueId === queueId) ?? -1
-    if (!queue || index === -1) return false
-
-    queue.splice(index, 1)
-    if (queue.length === 0) this.queues.delete(conversationId)
-
-    this.log.append(conversationId, {
-      type: 'message.dequeued',
-      queueId,
-      reason: 'cancelled',
-    })
-    return true
-  }
-
-  /** Pending messages that can no longer depart: journaled as expired, rather than lost silently at the next message. */
-  expire(conversationId: string): void {
-    for (const entry of this.queues.get(conversationId) ?? []) {
-      this.log.append(conversationId, { type: 'message.dequeued', queueId: entry.queueId, reason: 'expired' })
-    }
-    this.queues.delete(conversationId)
-  }
-
-  /** Forgets the queue without journaling: for messages the journal already closed. */
-  discard(conversationId: string): void {
-    this.queues.delete(conversationId)
-  }
+type DeliveryRow = typeof messageDeliveries.$inferSelect
+export type DeliveryInput = Payload & { clientMessageId: string }
+interface RequestIdentity {
+  text: string
+  attachmentIds: string[]
+  mentions: string[]
+  skills: string[]
 }
 
-/** Client message IDs seen recently, so network retries do not send twice (invariant I5). */
-export class ClientMessageDedupe {
-  private readonly recent = new Map<string, number>()
+function fingerprint(input: RequestIdentity): string {
+  return createHash('sha256').update(JSON.stringify([input.text, input.attachmentIds, input.mentions, input.skills])).digest('hex')
+}
 
-  /** Records client message IDs and reports whether new (invariant I5). Memory windows suffice because duplicates are network retries seconds apart, never other processes. */
-  claim(conversationId: string, clientMessageId: string): boolean {
-    const key = `${conversationId}:${clientMessageId}`
-    const now = Date.now()
-    for (const [seen, ts] of this.recent) {
-      if (now - ts > DEDUPE_TTL_MS) this.recent.delete(seen)
+export function identity(input: Payload): RequestIdentity {
+  return { ...input, attachmentIds: input.attachments.map((file) => file.id) }
+}
+
+function readPayload(row: DeliveryRow): Payload & { recoveryToken?: string } {
+  if (row.payload === null) throw new Error('The delivery no longer has a pending payload.')
+  return JSON.parse(row.payload) as Payload & { recoveryToken?: string }
+}
+
+function queuedEvent(queueId: string, payload: Payload, hold?: { recovery: 'held' | 'uncertain'; recoveryToken: string }): SillageEvent {
+  return { type: 'message.queued', queueId, text: payload.text, attachmentCount: payload.attachments.length,
+    ...hold }
+}
+
+export function hasMessageReceipt(db: Db, conversationId: string, clientMessageId: string, input: RequestIdentity, operation?: 'send' | 'steer'): boolean {
+  const row = db.select({ fingerprint: messageDeliveries.fingerprint, state: messageDeliveries.state })
+    .from(messageDeliveries).where(and(eq(messageDeliveries.conversationId, conversationId),
+      eq(messageDeliveries.clientMessageId, clientMessageId))).get()
+  if (!row) return false
+  // Internal relays try steer first, then fall back to send for the very same envelope.
+  const [submittedAs, digest] = row.fingerprint.split(':')
+  if ((operation && operation !== submittedAs) || digest !== fingerprint(input)) {
+    throw conflict('message_id_conflict', 'This message ID already belongs to a different message.')
+  }
+  if (row.state === 'steering') throw conflict('message_delivery_pending', 'The CLI has not yet acknowledged the steering request.')
+  return true
+}
+
+/** Receipts outlive the daemon. Only messages still awaiting a decision keep a second copy of the input. */
+export class MessageQueue {
+  constructor(private readonly db: Db, private readonly log: EventLog) {}
+
+  accept(conversationId: string, input: DeliveryInput, state: 'queued' | 'preparing' | 'steering'): string {
+    const queueId = randomUUID()
+    const { clientMessageId, ...payload } = input
+    const request = identity(payload)
+    const reserve = (tx: Tx) => {
+      if (request.attachmentIds.length) {
+        const ids = [...new Set(request.attachmentIds)]
+        const claimed = tx.update(attachments).set({ conversationId }).where(and(
+          inArray(attachments.id, ids), isNull(attachments.conversationId), isNull(attachments.cardId),
+        )).run()
+        if (claimed.changes !== ids.length) {
+          throw badRequest('attachment_unavailable', 'An attachment is unavailable or has already been sent.', { id: ids.join(', ') })
+        }
+      }
+      tx.insert(messageDeliveries).values({ conversationId, clientMessageId, queueId, fingerprint: [state === 'steering' ? 'steer' : 'send', fingerprint(request)].join(':'),
+        state, visible: state === 'queued', payload: JSON.stringify(payload) }).run()
     }
-    if (this.recent.has(key)) return false
-    this.recent.set(key, now)
+    if (state === 'queued') this.log.append(conversationId, queuedEvent(queueId, payload), undefined, undefined, reserve)
+    else writeTransaction(this.db, reserve)
+    return queueId
+  }
+
+  has(conversationId: string): boolean {
+    return !!this.next(conversationId)
+  }
+
+  next(conversationId: string) {
+    return this.db.select().from(messageDeliveries).where(and(eq(messageDeliveries.conversationId, conversationId),
+      eq(messageDeliveries.state, 'queued'), isNotNull(messageDeliveries.payload))).orderBy(asc(messageDeliveries.position)).limit(1).get()
+  }
+
+  get(conversationId: string, queueId: string) {
+    return this.db.select().from(messageDeliveries).where(and(eq(messageDeliveries.conversationId, conversationId),
+      eq(messageDeliveries.queueId, queueId))).get()
+  }
+
+  take(row: DeliveryRow, state: 'preparing' | 'steering'): Payload {
+    this.db.update(messageDeliveries).set({ state }).where(eq(messageDeliveries.position, row.position)).run()
+    return readPayload(row)
+  }
+
+  /** Retrying this logical message opens another turn but must not duplicate its journal/search entry. */
+  announce(conversationId: string, event: Extract<SillageEvent, { type: 'message.completed' }>): void {
+    const target = and(eq(messageDeliveries.conversationId, conversationId), eq(messageDeliveries.queueId, event.messageId))
+    const row = this.db.select({ announced: sql<number | null>`json_extract(${messageDeliveries.payload}, '$.announced')` })
+      .from(messageDeliveries).where(target).get()
+    if (row?.announced) return
+    this.log.append(conversationId, event, undefined, undefined, (tx) => {
+      tx.update(messageDeliveries).set({ payload: sql`json_set(${messageDeliveries.payload}, '$.announced', 1)` }).where(target).run()
+    })
+  }
+
+  handing(conversationId: string, queueId: string): void {
+    const result = this.db.update(messageDeliveries).set({ state: 'handing' }).where(and(eq(messageDeliveries.conversationId, conversationId),
+      eq(messageDeliveries.queueId, queueId), eq(messageDeliveries.state, 'preparing'))).run()
+    if (!result.changes) throw new Error('The message is no longer waiting for the CLI.')
+  }
+
+  finish(conversationId: string, queueId: string, reason: 'sent' | 'steered' | 'cancelled' | 'expired'): void {
+    const row = this.get(conversationId, queueId)
+    if (!row?.payload) return
+    const complete = (tx: Tx) => tx.update(messageDeliveries).set({ state: reason === 'cancelled' || reason === 'expired' ? 'discarded' : 'done', payload: null, visible: false })
+      .where(eq(messageDeliveries.position, row.position)).run()
+    if (row.visible) this.log.append(conversationId, { type: 'message.dequeued', queueId, reason }, undefined, undefined, complete)
+    else writeTransaction(this.db, complete)
+  }
+
+  /** Once accepted, even a failed cold start leaves the user's complete input available for review. */
+  fail(conversationId: string, queueId: string): void {
+    const row = this.get(conversationId, queueId)
+    if (!row?.payload || row.state === 'held' || row.state === 'uncertain') return
+    this.hold(row, row.state === 'handing' || row.state === 'steering' ? 'uncertain' : 'held')
+  }
+
+  /** The synchronous send failed before acceptance, or the CLI explicitly declined the steer. */
+  reject(conversationId: string, queueId: string): void {
+    const row = this.get(conversationId, queueId)
+    if (!row?.payload) return
+    if (row.visible) {
+      this.db.update(messageDeliveries).set({ state: 'queued' }).where(eq(messageDeliveries.position, row.position)).run()
+      return
+    }
+    const ids = readPayload(row).attachments.map((file) => file.id)
+    writeTransaction(this.db, (tx) => {
+      tx.delete(messageDeliveries).where(eq(messageDeliveries.position, row.position)).run()
+      if (ids.length) tx.update(attachments).set({ conversationId: null })
+        .where(and(inArray(attachments.id, ids), eq(attachments.conversationId, conversationId))).run()
+    })
+  }
+
+  private hold(row: DeliveryRow, recovery: 'held' | 'uncertain'): void {
+    const recoveryToken = randomUUID()
+    this.log.append(row.conversationId, queuedEvent(row.queueId, readPayload(row), { recovery, recoveryToken }), undefined, undefined, (tx) => {
+      tx.update(messageDeliveries).set({
+        state: recovery, visible: true, payload: sql`json_set(${messageDeliveries.payload}, '$.recoveryToken', ${recoveryToken})`,
+      }).where(eq(messageDeliveries.position, row.position)).run()
+    })
+  }
+
+  /** A restart cannot prove what an external process did between our write and its acknowledgement. */
+  recover(): void {
+    let after = 0
+    for (;;) {
+      const ids = this.db.select({ position: messageDeliveries.position }).from(messageDeliveries).where(and(
+        gt(messageDeliveries.position, after), isNotNull(messageDeliveries.payload),
+        inArray(messageDeliveries.state, ['queued', 'preparing', 'handing', 'steering']),
+      )).orderBy(asc(messageDeliveries.position)).limit(128).all()
+      if (!ids.length) return
+      for (const { position } of ids) {
+        const row = this.db.select().from(messageDeliveries).where(eq(messageDeliveries.position, position)).get()!
+        this.hold(row, row.state === 'handing' || row.state === 'steering' ? 'uncertain' : 'held')
+        after = position
+      }
+    }
+  }
+
+  resume(conversationId: string, queueId: string, recoveryToken: string): 'released' | 'already-released' | 'gone' {
+    const row = this.get(conversationId, queueId)
+    if (!row || row.state === 'discarded') return 'gone'
+    if (row.state !== 'held' && row.state !== 'uncertain') return 'already-released'
+    const input = readPayload(row)
+    if (recoveryToken !== input.recoveryToken) throw conflict('queue_recovery_changed', 'This message needs a new delivery confirmation.')
+    this.log.append(conversationId, queuedEvent(queueId, input), undefined, undefined, (tx) => {
+      tx.update(messageDeliveries).set({ state: 'queued' }).where(eq(messageDeliveries.position, row.position)).run()
+    })
+    return 'released'
+  }
+
+  cancel(conversationId: string, queueId: string): boolean {
+    const row = this.get(conversationId, queueId)
+    if (!row || !['queued', 'held', 'uncertain'].includes(row.state)) return false
+    this.finish(conversationId, queueId, 'cancelled')
     return true
   }
 
-  /** Releases claimed but undelivered IDs when sends fail before reaching CLIs, so legitimate retries are not swallowed as duplicates. */
-  release(conversationId: string, clientMessageId: string): void {
-    this.recent.delete(`${conversationId}:${clientMessageId}`)
+  expire(conversationId: string): void {
+    for (let row = this.next(conversationId); row; row = this.next(conversationId)) this.finish(conversationId, row.queueId, 'expired')
   }
 }

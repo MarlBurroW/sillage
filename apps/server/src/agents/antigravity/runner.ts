@@ -111,6 +111,7 @@ function mirrorRead(raw: unknown): string | null {
 
 /** Standard ACP with Google's system-prompt and tool metadata extensions. */
 export class AntigravityRunner implements AgentRunner {
+  readonly requiresConfirmedExit = true
   readonly conversationId: string
   private config: AntigravityConfig
   private client: AcpClient | null = null
@@ -502,7 +503,7 @@ export class AntigravityRunner implements AgentRunner {
   async send(text: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[], skills: string[] = []): Promise<void> {
     if (this.turn.open) throw new Error('Antigravity already has an active turn.')
     if (this.refreshSkills || !this.client) {
-      const old = this.client; this.client = null; await old?.closeAndWait()
+      await this.closeClient()
       await this.start(); this.refreshSkills = false
     }
     // Native document fallback reads paths with file tools. Copy only this turn's
@@ -538,8 +539,7 @@ export class AntigravityRunner implements AgentRunner {
         if (command?.name === 'logout') {
           await this.ctx.accountSignedOut?.()
           this.notice('antigravity_account_signed_out', 'The Google account is signed out. Choose a connected account to continue.', null)
-          this.client = null
-          await client.closeAndWait()
+          await this.closeClient()
           await this.persistArtifacts()
         }
         this.endTurn(fields(result), result, token)
@@ -625,12 +625,21 @@ export class AntigravityRunner implements AgentRunner {
   async steer(): Promise<boolean> { return false }
   async compact(): Promise<boolean> { return false }
   async stopBackgroundTask(): Promise<boolean> { return false }
+  private async closeClient(): Promise<void> {
+    const client = this.client
+    this.client = null
+    try { await client?.closeAndWait() }
+    catch (error) {
+      this.client = client
+      throw error
+    }
+  }
+
   async stop(): Promise<void> {
     this.turn.dispose()
     for (const tool of this.tools.values()) if (tool.settle) { clearTimeout(tool.settle); tool.settle = null }
     this.interactions.expireAll()
-    const client = this.client; this.client = null
-    await client?.closeAndWait()
+    await this.closeClient()
     await this.persistArtifacts()
     if (this.claimedSkills) { this.claimedSkills = false; releaseSystemSkills(this.ctx.cwd) }
   }

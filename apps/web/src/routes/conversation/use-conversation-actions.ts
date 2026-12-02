@@ -14,7 +14,7 @@ import {
 import { useTranslate } from '../../lib/i18n'
 import { recordPerformance } from '../../lib/performance-diagnostics'
 
-type Submit = (text: string, attachmentIds: string[], mentions: string[], skills: string[]) => Promise<void>
+type Submit = (text: string, attachmentIds: string[], mentions: string[], skills: string[], clientMessageId: string) => Promise<void>
 
 /**
  * The conversation's one-off actions: fork, compaction, sending, steering and composer commands.
@@ -100,23 +100,23 @@ export function useConversationActions({
     if (name === 'compact') await compactConversation(conversationId)
   }
 
-  const send: Submit = async (text, attachmentIds, mentions, skills) => {
+  const send: Submit = async (text, attachmentIds, mentions, skills, clientMessageId) => {
     if (!conversationId || projectId === undefined) return
     // Desktop diagnostics split a slow send between settings and delivery: Windows reports of
     // seconds after Enter could not be located without it.
     const started = performance.now()
     await flushConfig()
     const configMs = performance.now() - started
-    await sendMessage(conversationId, text, attachmentIds, mentions, skills)
+    await sendMessage(conversationId, clientMessageId, text, attachmentIds, mentions, skills)
     bumpConversationLocally(queryClient, conversationId)
     recordPerformance('send', { configMs, postMs: performance.now() - started - configMs })
     void queryClient.invalidateQueries({ queryKey: conversationsKey(projectId) })
   }
 
-  const steer: Submit = async (text, attachmentIds, mentions, skills) => {
+  const steer: Submit = async (text, attachmentIds, mentions, skills, clientMessageId) => {
     if (!conversationId) return
     await flushConfig()
-    await steerConversation(conversationId, text, attachmentIds, mentions, skills)
+    await steerConversation(conversationId, clientMessageId, text, attachmentIds, mentions, skills)
     bumpConversationLocally(queryClient, conversationId)
   }
 

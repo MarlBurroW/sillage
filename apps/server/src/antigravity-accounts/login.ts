@@ -21,7 +21,7 @@ interface Login {
 export class AntigravityLoginService {
   private readonly pending = new Map<string, Login>()
   private readonly outcomes = new Map<string, AntigravityLoginStatusDto>()
-  private readonly closing = new Map<string, Promise<void>>()
+  private readonly closing = new Map<string, AcpClient>()
   constructor(private readonly homes: AntigravityAccountHomes, private readonly store: AntigravityAccountStore, private readonly binary: () => Promise<string>, private readonly beforeDisconnect: (id: string) => Promise<void> = async () => {}) {}
 
   status(id: string): AntigravityLoginStatusDto {
@@ -92,11 +92,13 @@ export class AntigravityLoginService {
     if (!login || login.client !== client) return
     clearTimeout(login.timer)
     this.pending.delete(id)
-    const closed = client.closeAndWait().finally(() => {
-      if (this.closing.get(id) === closed) this.closing.delete(id)
-    })
-    this.closing.set(id, closed)
+    this.closing.set(id, client)
+    detach(this.waitForExit(id, client), 'closing the Antigravity login process')
     this.outcomes.set(id, status)
+  }
+  private async waitForExit(id: string, client: AcpClient): Promise<void> {
+    await client.closeAndWait()
+    if (this.closing.get(id) === client) this.closing.delete(id)
   }
   private fail(id: string, client: AcpClient, error: string): void {
     this.finish(id, client, { state: 'failed', verificationUrl: null, error })
@@ -105,7 +107,8 @@ export class AntigravityLoginService {
     const login = this.pending.get(id)
     if (login) this.finish(id, login.client, { state: 'idle', verificationUrl: null, error: null })
     // A late native token write must finish before reconnecting or removing a home.
-    await this.closing.get(id)
+    const closing = this.closing.get(id)
+    if (closing) await this.waitForExit(id, closing)
   }
   async logout(id: string): Promise<void> {
     await this.beforeDisconnect(id)

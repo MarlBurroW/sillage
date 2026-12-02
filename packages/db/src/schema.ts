@@ -2077,12 +2077,25 @@ export const webhookDeliveries = sqliteTable(
   (t) => [index('idx_webhook_deliveries_due').on(t.deliveredAt, t.nextAttemptAt)],
 )
 
+/** Keep the input until handover to the adapter. Terminal receipts retain the fingerprint for retries. */
+export const messageDeliveries = sqliteTable('message_deliveries', {
+  position: integer('position').primaryKey({ autoIncrement: true }),
+  conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+  clientMessageId: text('client_message_id').notNull(),
+  queueId: text('queue_id').notNull().unique(),
+  fingerprint: text('fingerprint').notNull(),
+  state: text('state', { enum: ['queued', 'preparing', 'handing', 'steering', 'held', 'uncertain', 'done', 'discarded'] }).notNull(),
+  visible: integer('visible', { mode: 'boolean' }).notNull(),
+  payload: text('payload'),
+}, (t) => [
+  uniqueIndex('idx_message_delivery_client').on(t.conversationId, t.clientMessageId),
+  index('idx_message_delivery_pending').on(t.state, t.conversationId, t.position).where(sql`${t.payload} IS NOT NULL`),
+])
+
 /**
  * Idempotency keys for task creation.
  *
- * Send deduplication lives in memory for five minutes, suitable for network retransmissions but
- * not an agent retrying ten minutes later: without this table it would open a second
- * conversation.
+ * Task creation needs a key before the conversation exists; message receipts are scoped to an existing conversation.
  *
  * The key is reserved before creation, hence nullable `conversation_id`: a concurrent request
  * must see the reservation and wait instead of launching a second turn. No reference either, so

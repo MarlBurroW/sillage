@@ -381,7 +381,8 @@ export function ConversationPage() {
               actionError={actions.actionError}
               emptyThread={emptyThread}
               handoff={handoff}
-              onStartContinuation={() => actions.send(t('conversation.continuation.prompt'), [], [], [])}
+              // Starting an empty handoff is one intent for the lifetime of this conversation.
+              onStartContinuation={() => actions.send(t('conversation.continuation.prompt'), [], [], [], conversation.id)}
               view={view}
               showEarlier={showEarlier}
               workflowTasks={workflowTasks}

@@ -33,7 +33,7 @@ import {
 } from '@sillage/protocol'
 import { useNavigate } from 'react-router-dom'
 import type { ContextState } from '../../lib/chat-fold'
-import { readDraft, saveDraft } from '../../lib/composer-drafts'
+import { messageAttempt, readDraft, saveDraft } from '../../lib/composer-drafts'
 import { useComposerDrops, useComposerPrefill, useComposerReferences } from '../../lib/composer-ref'
 import { ContextMeter } from './ContextMeter'
 import { ComposerInsert, useComposerPlaceholder, type ComposerPrefix } from './ComposerInsert'
@@ -178,6 +178,7 @@ interface ComposerProps {
     attachmentIds: string[],
     mentions: string[],
     skills: string[],
+    clientMessageId: string,
   ): Promise<void>
   /**
    * Execute commands handled by Sillage rather than sending text to the CLI
@@ -200,6 +201,7 @@ interface ComposerProps {
     attachmentIds: string[],
     mentions: string[],
     skills: string[],
+    clientMessageId: string,
   ): Promise<void>
   /**
    * Initial field content after forks: open with the cut message ready to rephrase. Read once
@@ -256,6 +258,7 @@ export function Composer({
   // afterward local state is authoritative and updates the retained draft.
   const [restored] = useState(() => readDraft(draftKey))
   const [text, setText] = useState(restored.text || initialText)
+  const [failedAttempt, setFailedAttempt] = useState(restored.failedAttempt)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [attachments, setAttachments] = useState<AttachmentDto[]>(restored.attachments)
@@ -349,12 +352,12 @@ export function Composer({
   // longer read its state while disappearing.
   useEffect(() => {
     saveDraft(draftKey, {
-      text,
+      text, failedAttempt,
       attachments,
       mentions: [...mentioned],
       skills: [...invoked],
     })
-  }, [draftKey, text, attachments, mentioned, invoked])
+  }, [draftKey, text, attachments, mentioned, invoked, failedAttempt])
 
   const { data: files, isFetching: searching, isError: searchFailed } = useFileSuggestions(
     projectId,
@@ -615,6 +618,7 @@ export function Composer({
       attachmentIds: string[],
       mentions: string[],
       skills: string[],
+      clientMessageId: string,
     ) => Promise<void>,
   ) => {
     if (!canSend) return
@@ -628,6 +632,9 @@ export function Composer({
     const paths = mentionsIn(value, mentioned)
     const invocations = [...invoked].filter((name) => value.includes(`$${name}`))
 
+    const ids = sent.map(attachment => attachment.id)
+    const attempt = messageAttempt(failedAttempt, [action === onSteer ? 'steer' : 'send', value, ids, paths, invocations])
+    setFailedAttempt(undefined)
     setSending(true)
     setError(null)
     recall.current = null
@@ -640,14 +647,10 @@ export function Composer({
     setCardToken(null)
     setSessionToken(null)
     try {
-      await action(
-        value,
-        sent.map((attachment) => attachment.id),
-        paths,
-        invocations,
-      )
+      await action(value, ids, paths, invocations, attempt.id)
     } catch (err) {
       // Silent send failures look like dead buttons: restore contents and display every failure cause.
+      setFailedAttempt(attempt)
       setText(value)
       setAttachments(sent)
       setMentioned(new Set(paths))

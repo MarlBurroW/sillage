@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { ConversationRow } from '@sillage/db'
 import type { ConversationStatus } from '@sillage/protocol'
 import { describeOutgoingMessage } from '../agents/outgoing.js'
@@ -11,10 +10,11 @@ import type { TurnCheckpoints } from './turn-checkpoints.js'
 
 /** A message announced by `announce`, until `deliver` has handed it over or given up. */
 export interface Delivery {
+  queueId: string
   /** The CLI has been given the message: from then on only the CLI can stop the turn. */
   handing: boolean
   /** Stop asked before the hand-over. The turn is already closed in the journal; `deliver` drops the message, and with `terminate` stops the CLI it may have started. */
-  cancel: 'interrupt' | 'terminate' | null
+  cancel: 'interrupt' | 'terminate' | 'shutdown' | null
 }
 
 /** Sends slower than this are logged with their phases. */
@@ -22,6 +22,8 @@ const SLOW_SEND_MS = 1_000
 
 /** What a delivery needs from the session manager beyond the pool, checkpoints and queue. */
 export interface MessageDeliveryHooks {
+  closing(): boolean
+  waitingForRestore(conversation: ConversationRow): Promise<unknown> | undefined
   /** Before snapshot of the turn; see `SessionManager.openCheckpoint`. */
   openCheckpoint(conversation: ConversationRow): Promise<void>
   setStatus(conversationId: string, status: ConversationStatus): void
@@ -43,20 +45,21 @@ export class MessageDelivery {
   ) {}
 
   /** Journals the user's message and opens the turn before any CLI work. Starting a CLI takes seconds on Windows, MCP servers included, and users saw nothing until then: the thread shows the message and the activity indicator at Enter, for every CLI alike. Runners therefore no longer echo in `send`. `isBusy` holds until the hand-over so a second message queues instead of racing the start. */
-  announce(conversation: ConversationRow, text: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[], skills: string[]): void {
+  announce(conversation: ConversationRow, queueId: string, text: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[], skills: string[]): void {
     // Commands the CLI last published for this conversation: a leading `/name` among them is one.
     const published = this.log.latest(conversation.id, ['commands.updated'], 1)[0]?.event as { commands?: { name: string }[] } | undefined
     const commands = published?.commands?.map((command) => command.name) ?? []
     const { blocks } = describeOutgoingMessage(text, attachments, null, { mentions, skills, commands })
-    this.log.append(conversation.id, { type: 'message.completed', messageId: randomUUID(), role: 'user', blocks, parentToolCallId: null })
+    this.queue.announce(conversation.id, { type: 'message.completed', messageId: queueId, role: 'user', blocks, parentToolCallId: null })
     this.log.append(conversation.id, { type: 'turn.started' })
-    this.pending.set(conversation.id, { handing: false, cancel: null })
+    this.pending.set(conversation.id, { queueId, handing: false, cancel: null })
     this.hooks.setStatus(conversation.id, 'running')
   }
 
   /** Hands an announced message to the CLI, starting it when necessary. Failures are journaled where the message already sits and the conversation returns to idle: nobody awaits an HTTP reply anymore. Returns whether the CLI took the message. */
   async deliver(
     conversation: ConversationRow,
+    queueId: string,
     release: () => void,
     text: string,
     attachments: OutgoingAttachment[],
@@ -67,6 +70,14 @@ export class MessageDelivery {
     const delivery = this.pending.get(conversationId)
     const started = Date.now()
     try {
+      const restore = this.hooks.waitingForRestore(conversation)
+      if (restore) {
+        await restore
+        if (delivery?.cancel) {
+          await this.drop(conversationId, delivery.cancel)
+          return false
+        }
+      }
       // Cold starts and the before snapshot are independent, and both are slow on Windows:
       // overlap them rather than paying for one after the other.
       const [runner] = await Promise.all([this.pool.ensure(conversation), this.hooks.openCheckpoint(conversation)])
@@ -77,9 +88,12 @@ export class MessageDelivery {
       // The CLI may have died or been stopped while the snapshot finished: handing it the message
       // would reopen a turn that no process closes.
       if (this.pool.runners.get(conversationId)?.runner !== runner) throw new Error('The CLI stopped before receiving the message.')
+      this.queue.handing(conversationId, queueId)
       if (delivery) delivery.handing = true
       const prepared = Date.now()
       await runner.send(text, attachments, resolved, skills)
+      if (this.hooks.closing()) return false
+      this.queue.finish(conversationId, queueId, 'sent')
       // Only slow hand-overs are worth a log line: the Desktop keeps stderr, and this is what
       // the user waits for after Enter.
       if (Date.now() - started > SLOW_SEND_MS) {
@@ -89,6 +103,7 @@ export class MessageDelivery {
       return true
     } catch (err) {
       this.turnCheckpoints.forget(conversationId)
+      if (this.hooks.closing() && delivery?.handing) return false
       // Stopped while its CLI was starting: the stop explains the failure and has closed the turn.
       if (delivery?.cancel) {
         await this.drop(conversationId, delivery.cancel)
@@ -97,6 +112,7 @@ export class MessageDelivery {
       // The failure may be the journal itself, or a conversation deleted while its CLI started:
       // journaling must not throw past the status reset below, or the thread stays busy.
       try {
+        this.queue.fail(conversationId, queueId)
         this.log.append(conversationId, {
           type: 'error',
           code: 'send_failed',
@@ -113,7 +129,8 @@ export class MessageDelivery {
       this.hooks.setStatus(conversationId, 'idle')
       return false
     } finally {
-      this.pending.delete(conversationId)
+      // Closing this turn can already have started the next delivery.
+      if (this.pending.get(conversationId) === delivery) this.pending.delete(conversationId)
       release()
     }
   }
@@ -128,14 +145,19 @@ export class MessageDelivery {
     if (!delivery || delivery.handing) return false
     if (delivery.cancel) return true
     delivery.cancel = kind
+    this.queue.finish(conversationId, delivery.queueId, 'cancelled')
     this.log.append(conversationId, { type: 'turn.completed', stopReason: 'interrupted', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
     return true
   }
 
   /** `deliver`'s side of a cancellation: the message is dropped, a terminated conversation loses its CLI, an interrupted one keeps it warm and sends what was queued meanwhile. */
-  private async drop(conversationId: string, kind: 'interrupt' | 'terminate'): Promise<void> {
+  private async drop(conversationId: string, kind: 'interrupt' | 'terminate' | 'shutdown'): Promise<void> {
     this.pending.delete(conversationId)
     this.turnCheckpoints.close(conversationId)
+    if (kind === 'shutdown') {
+      await this.pool.stop(conversationId, { keepQueue: true })
+      return
+    }
     if (kind === 'terminate') {
       await this.pool.stop(conversationId)
       this.queue.expire(conversationId)

@@ -2,7 +2,7 @@ import { continueInProject } from '../../conversations/continue-in-project.js'
 import { bumpConversation } from '../../conversations/bump.js'
 import { join } from 'node:path'
 import { readableConversation, readableConversationFilter } from '../../conversations/access.js'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, isNotNull, isNull, min, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import {
@@ -31,6 +31,7 @@ import {
   parseAgentConfig,
   AGENT_CAPABILITIES,
   reorderConversationsBodySchema,
+  resumeQueuedBodySchema,
   sendMessageBodySchema,
   steerBodySchema,
   updateConversationBodySchema,
@@ -44,6 +45,7 @@ import {
   type ToolOutputDto,
 } from '@sillage/protocol'
 import { ForkError, type AgentRegistry } from '../../agents/registry.js'
+import { hasMessageReceipt } from '../../sessions/message-queue.js'
 import type { OutgoingAttachment } from '../../agents/types.js'
 import { isInlineImage, type AttachmentStore } from '../../attachments/store.js'
 import { createConversation } from '../../conversations/create.js'
@@ -65,13 +67,23 @@ import { resolveConversationCwd } from '../../workspace.js'
 import type { EventLog } from '../../events/event-log.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import type { AppContext } from '../context.js'
-import { badRequest, forbidden, notFound } from '../errors.js'
+import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { detach } from '../../detach.js'
 
 /** Replay page limits (`EventLog.readForReplay`). Every page costs a round trip and clients load sequentially; 500-event pages required 147 requests for the largest conversation. Byte limits bound database payloads and daemon memory; row limits bound the preceding listing. Keep the cap at 16 MB: the largest conversations replay below 96 MB in a constrained heap, whereas old 500-event pages exceeded 128 MB. Larger pages save a few round trips at the expense of memory also needed by active sessions. */
 const PAGE_ROWS = 5000
 const PAGE_BYTES = 16_000_000
+
+/** A draft's first send has no server-side conversation ID yet. Scope its UUID to this account and original location. */
+function draftConversationId(userId: string, projectId: string | null, clientMessageId: string): string {
+  const digest = createHash('sha256').update(JSON.stringify([userId, projectId, clientMessageId])).digest()
+  // RFC 9562 UUIDv8 allows application-defined bits and retains normal session links.
+  digest[6] = (digest[6]! & 0x0f) | 0x80
+  digest[8] = (digest[8]! & 0x3f) | 0x80
+  const hex = digest.subarray(0, 16).toString('hex')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
 
 /** Pass `lastReadSeq`, `card` and `favorite` instead of rereading: list routes fetch them in one join, while reading each row would make sidebar work quadratic. */
 export function conversationToDto(
@@ -297,6 +309,7 @@ export function registerConversationRoutes(
     )
   })
 
+  const creatingDrafts = new Map<string, Promise<ConversationRow>>()
   for (const endpoint of ['/api/projects/:id/conversations', '/api/discussions']) app.post(endpoint, async (request, reply) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
@@ -305,56 +318,73 @@ export function registerConversationRoutes(
     if (body.config.agent !== body.agent) {
       throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
     }
-    // Before `resolveDefaults`, which may launch the CLI to list its models.
-    sessions.assertCliEnabled(body.agent)
-
     if (id) {
       const project = ctx.db.select().from(projects).where(eq(projects.id, id)).get()
       if (!project || (project.ownerId !== user.id && project.visibility !== 'shared')) throw notFound('project_not_found', 'Project not found.')
-      if (body.worktreeId) assertWorktreeBelongs(ctx, id, body.worktreeId)
-      if (body.cardId) assertCardInProject(ctx, body.cardId, id)
     } else if (body.worktreeId || body.cardId) {
       throw badRequest('personal_project_target', 'Personal discussions cannot use a project worktree or card.')
     }
 
-    // Resolve `CLI_DEFAULT` from CLI announcements before database writes:
-    // conversations then retain explicit, stable settings.
-    const config = await registry.adapter(body.agent).resolveDefaults(body.config)
+    const first = body.firstMessage
+    const draftId = first && draftConversationId(user.id, id ?? null, first.clientMessageId)
+    const create = async () => {
+      if (first && draftId) {
+        const existing = ctx.db.select().from(conversations).where(eq(conversations.id, draftId)).get()
+        if (existing) {
+          if (existing.userId !== user.id || existing.projectId !== (id ?? null)) {
+            throw conflict('draft_conversation_moved', 'This draft no longer belongs to this project.')
+          }
+          // Check before resolving uploads: acceptance already claimed them. A crash between
+          // inserting the conversation and accepting its first message leaves no receipt.
+          if (!hasMessageReceipt(ctx.db, existing.id, first.clientMessageId, first, 'send')) {
+            await sessions.sendMessage(existing.id, first.clientMessageId, first.text,
+              resolveAttachments(user.id, first.attachmentIds), first.mentions, first.skills)
+          }
+          return existing
+        }
+      }
 
-    const firstMessage = body.firstMessage
-    const row = await createConversation(ctx.db, sessions, {
-      projectId: id ?? null,
-      workspaceRoot: join(ctx.config.paths.data, 'discussions'),
-      userId: user.id,
-      agent: body.agent,
-      config,
-      worktreeId: body.worktreeId,
-      cardId: body.cardId,
-      title: body.title,
-      origin: null,
-      firstMessage: firstMessage && {
-        clientMessageId: firstMessage.clientMessageId,
-        text: firstMessage.text,
-        attachments: resolveAttachments(user.id, firstMessage.attachmentIds),
-        mentions: firstMessage.mentions,
-        skills: firstMessage.skills,
-      },
+      sessions.assertCliEnabled(body.agent)
+      if (body.worktreeId) assertWorktreeBelongs(ctx, id, body.worktreeId)
+      if (body.cardId) assertCardInProject(ctx, body.cardId, id)
+      const config = await registry.adapter(body.agent).resolveDefaults(body.config)
+      const row = await createConversation(ctx.db, sessions, {
+        id: draftId,
+        projectId: id ?? null,
+        workspaceRoot: join(ctx.config.paths.data, 'discussions'),
+        userId: user.id,
+        agent: body.agent,
+        config,
+        worktreeId: body.worktreeId,
+        cardId: body.cardId,
+        title: body.title,
+        origin: null,
+        firstMessage: first && {
+          clientMessageId: first.clientMessageId,
+          text: first.text,
+          attachments: resolveAttachments(user.id, first.attachmentIds),
+          mentions: first.mentions,
+          skills: first.skills,
+        },
+      })
+      if (body.cardId) advanceCardOnLaunch(ctx, body.cardId)
+      return row
+    }
+
+    // Serialise concurrent retries only for this draft. Each retry checks its own payload
+    // against the committed receipt, including when a previous request lost its response.
+    const previous = draftId && creatingDrafts.get(draftId)
+    const pending = previous ? previous.then(create, create) : create()
+    if (draftId) creatingDrafts.set(draftId, pending)
+    const row = await pending.finally(() => {
+      if (draftId && creatingDrafts.get(draftId) === pending) creatingDrafts.delete(draftId)
     })
-
-    // Attach only after successful sends: when the CLI rejects, the conversation is
-    // deleted and files remain available for retry.
-    if (firstMessage) attachments.claim(firstMessage.attachmentIds, row.id)
-
-    // The board's sole automatic transition follows an action:
-    // the send just succeeded, rather than merely detecting a running session.
-    // Cards beyond `todo` never move backward.
-    if (body.cardId) advanceCardOnLaunch(ctx, body.cardId)
 
     // Start the cursor at zero: clients mark conversations read when opening them,
     // as usual. Advancing it early would misrepresent database state.
     return reply
       .status(201)
-      .send(conversationToDto(row, user.id, 0, readCardLink(ctx, body.cardId), false))
+      .send(conversationToDto(row, user.id, 0, readCardLink(ctx, row.cardId), false))
   })
 
   /** Manual conversation order within a project. Clients send the complete intended list; rewriting positions together avoids gaps and ties caused by individual moves. */
@@ -812,6 +842,7 @@ export function registerConversationRoutes(
     const { id } = request.params as { id: string }
     const body = sendMessageBodySchema.parse(request.body)
     const conversation = await loadWritable(id, user.id)
+    if (hasMessageReceipt(ctx.db, id, body.clientMessageId, body, 'send')) return reply.status(202).send({ accepted: true })
 
     // Writing in archived conversations unarchives them; otherwise they would resume
     // work invisibly without activity being reported anywhere.
@@ -821,7 +852,6 @@ export function registerConversationRoutes(
 
     const files = resolveAttachments(user.id, body.attachmentIds)
     await sessions.sendMessage(id, body.clientMessageId, body.text, files, body.mentions, body.skills)
-    attachments.claim(body.attachmentIds, id)
     if (bumpConversation(ctx.db, conversation)) sessions.statusBus.emit('lists')
 
     return reply.status(202).send({ accepted: true })
@@ -834,6 +864,7 @@ export function registerConversationRoutes(
     const body = steerBodySchema.parse(request.body)
     const conversation = await loadWritable(id, user.id)
 
+    if (hasMessageReceipt(ctx.db, id, body.clientMessageId, body, 'steer')) return reply.status(202).send({ accepted: true })
     const files = resolveAttachments(user.id, body.attachmentIds)
     const steered = await sessions.steer(
       id,
@@ -849,7 +880,6 @@ export function registerConversationRoutes(
         'No turn in progress to steer, or this CLI does not support it.',
       )
     }
-    attachments.claim(body.attachmentIds, id)
     if (bumpConversation(ctx.db, conversation)) sessions.statusBus.emit('lists')
 
     return reply.status(202).send({ accepted: true })
@@ -987,6 +1017,15 @@ export function registerConversationRoutes(
       throw badRequest('queue_entry_gone', 'This message has already been sent.')
     }
     return reply.status(204).send()
+  })
+
+  app.post('/api/conversations/:id/queue/:queueId/resume', async (request, reply) => {
+    const user = requireUser(request)
+    const { id, queueId } = request.params as { id: string; queueId: string }
+    await loadWritable(id, user.id)
+    const { recoveryToken } = resumeQueuedBodySchema.parse(request.body)
+    if (!sessions.resumeQueued(id, queueId, recoveryToken)) throw badRequest('queue_entry_gone', 'This message has already been sent.')
+    return reply.status(202).send({ accepted: true })
   })
 
   /** Sends a pending message into the current turn. Counterpart to `DELETE` on the same entry: the message is already written and queued; this only chooses when the agent reads it. */

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { cp, mkdir, mkdtemp, open, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
@@ -8,10 +9,10 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { conversationHandoffs, conversations, openDatabase, personalWorkspaces, projects, runMigrations, users } from '@sillage/db'
+import { attachments as attachmentRows, conversationHandoffs, conversations, openDatabase, personalWorkspaces, projects, runMigrations, users } from '@sillage/db'
 import { conversationPath, defaultConfigFor, sessionReferenceRanges, type AgentConfig, type ConversationDto, type PersonalMemoryDto, type PersonalWorkspaceDto } from '@sillage/protocol'
 import type { AgentRegistry } from '../src/agents/registry.js'
-import type { AttachmentStore } from '../src/attachments/store.js'
+import { AttachmentStore } from '../src/attachments/store.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -21,6 +22,7 @@ import { registerInstructionRoutes } from '../src/http/routes/instructions.js'
 import { registerTreeRoutes } from '../src/http/routes/tree.js'
 import { readPersonalMemory, writePersonalMemory } from '../src/memory/personal.js'
 import { searchMessages } from '../src/search/search-messages.js'
+import { MessageQueue } from '../src/sessions/message-queue.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
@@ -53,7 +55,7 @@ async function harness(t: TestContext) {
     modelsFor: () => registry.adapter('claude').models(),
   } as unknown as SessionManager
   const registry = { adapter: () => ({ resolveDefaults: async (config: AgentConfig) => config, models: async () => ({ models: [] }) }) } as unknown as AgentRegistry
-  const attachments = { claim() {}, async removeForConversations() {}, async removeForCards() {} } as unknown as AttachmentStore
+  const attachments = new AttachmentStore(db, join(dir, 'uploads'))
   const terminals = { async closeForProject() {} } as unknown as TerminalManager
   const log = new EventLog(db)
   const requests = new AgentRequests(ctx, sessions, registry, undefined, undefined, undefined, undefined, log, undefined, attachments, terminals)
@@ -85,7 +87,7 @@ async function harness(t: TestContext) {
       return JSON.parse(output).result as { isError?: boolean; content: { text: string }[]; tools?: { name: string }[] }
     } finally { child.kill() }
   }
-  return { app, ctx, db, sqlite, dir, log, create, mcp, sent, deliveries, interrupted, steered, sessions }
+  return { app, ctx, db, sqlite, dir, log, create, mcp, sent, deliveries, interrupted, steered, sessions, attachments }
 }
 
 test('personal discussions isolate lists, transcripts, search, folders and memory, including from other admins', async t => {
@@ -109,6 +111,60 @@ test('personal discussions isolate lists, transcripts, search, folders and memor
   assert.equal((await app.inject({ url: '/api/me/memory', headers: { 'x-user': 'other' } })).json<PersonalMemoryDto>().files.length, 0)
   const workspace = (await app.inject('/api/discussions/workspaces')).json<PersonalWorkspaceDto[]>()[0]!
   assert.equal((await app.inject({ url: `/api/personal-workspaces/${workspace.id}/tree`, headers: { 'x-user': 'other' } })).statusCode, 404)
+})
+
+test('a lost send response replays before attachment validation and never accepts a different request', async t => {
+  const { app, create, db, log, sent, dir } = await harness(t)
+  const { id } = await create()
+  const file = { id: randomUUID(), filename: 'report.txt', path: join(dir, 'report.txt'), mimeType: 'text/plain', sizeBytes: 1, inlineImage: false }
+  db.insert(attachmentRows).values({ ...file, userId: 'owner', storagePath: file.path, createdAt: 1 }).run()
+  const clientMessageId = randomUUID()
+  const store = new MessageQueue(db, log)
+  const queueId = store.accept(id, { clientMessageId, attachments: [file], text: 'report', mentions: [], skills: [] }, 'preparing')
+  store.finish(id, queueId, 'sent')
+  const payload = { clientMessageId, attachmentIds: [file.id], text: 'report' }
+  const url = `/api/conversations/${id}/messages`
+  assert.equal((await app.inject({ method: 'POST', url, payload })).statusCode, 202)
+  assert.equal((await app.inject({ method: 'POST', url, payload: { ...payload, text: 'second message' } })).statusCode, 409)
+  assert.equal((await app.inject({ method: 'POST', url: `/api/conversations/${id}/steer`, payload })).statusCode, 409)
+  assert.equal((await app.inject({ method: 'POST', url, payload, headers: { 'x-user': 'other' } })).statusCode, 404)
+  assert.deepEqual(sent, [])
+})
+
+test('a retried first send returns one conversation per account and project after claiming its uploads', async t => {
+  const { app, db, dir, log, sessions, attachments } = await harness(t)
+  const projectId = randomUUID()
+  db.insert(projects).values({ id: projectId, name: 'Project', workspacePath: dir, ownerId: 'owner', visibility: 'shared', createdAt: 1 }).run()
+  const queue = new MessageQueue(db, log)
+  const accepted: string[] = []
+  sessions.sendMessage = async (id, clientMessageId, text, files = [], mentions = [], skills = []) => {
+    const queueId = queue.accept(id, { clientMessageId, text, attachments: files, mentions, skills }, 'preparing')
+    queue.finish(id, queueId, 'sent')
+    accepted.push(id)
+  }
+  const clientMessageId = randomUUID()
+  const post = (url: string, user: string, attachmentId: string, text = 'Read this file') => app.inject({
+    method: 'POST', url, headers: { 'x-user': user },
+    payload: { agent: 'codex', config: defaultConfigFor('codex'),
+      firstMessage: { text, clientMessageId, attachmentIds: [attachmentId], mentions: [], skills: [] } },
+  })
+  for (const [url, user] of [
+    ['/api/discussions', 'owner'], ['/api/discussions', 'other'], [`/api/projects/${projectId}/conversations`, 'owner'],
+  ] as const) {
+    const file = await attachments.save({ userId: user, filename: 'a.txt', content: Buffer.from('ok') })
+    const responses = await Promise.all([post(url, user, file.id), post(url, user, file.id)])
+    responses.push(await post(url, user, file.id))
+    for (const response of responses) assert.equal(response.statusCode, 201, response.body)
+    const [first, ...retries] = responses.map(response => response.json<ConversationDto>().id)
+    assert.ok(retries.every(id => id === first))
+    assert.equal(attachments.listClaimable(user, [file.id]).length, 0)
+    const conflict = await post(url, user, file.id, 'Different intent')
+    assert.equal(conflict.statusCode, 409, conflict.body)
+  }
+  assert.equal(accepted.length, 3)
+  assert.equal(new Set(accepted).size, 3)
+  assert.equal(db.select().from(conversations).all().length, 3)
+  assert.equal(db.select().from(personalWorkspaces).all().length, 2)
 })
 
 test('deleting a discussion retains its files, which can only be deleted separately when unused', async t => {

@@ -89,7 +89,7 @@ test('plans, outils récents, événements inconnus et clôtures orphelines rest
   const f = await runnerFixture(t)
   await f.emit([
     { method: 'turn/plan/updated', params: { threadId: 'root', turnId: 'turn-1', explanation: null, plan: [{ step: 'Inspect the CLI', status: 'inProgress' }] } },
-    { method: 'item/plan/delta', params: { threadId: 'root', itemId: 'plan', delta: 'Draft' } },
+    { method: 'item/plan/delta', params: { threadId: 'root', turnId: 'turn-1', itemId: 'plan', delta: 'Draft' } },
     itemEvent({ type: 'plan', id: 'plan', text: 'Final plan' }),
     itemEvent({ type: 'dynamicToolCall', id: 'dynamic', namespace: 'functions', tool: 'exec', arguments: { code: '1 + 1' }, status: 'completed', contentItems: [{ type: 'inputText', text: '2' }], success: true, durationMs: 3 }),
     itemEvent({ type: 'futureTool', id: 'future', result: 'preserved' }),
@@ -253,6 +253,27 @@ async function settled(check: () => boolean): Promise<void> {
   for (let i = 0; i < 200 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 10))
   assert.ok(check(), 'La séquence rejouée doit aboutir.')
 }
+
+test('malformed fragments, final messages and completions leave the turn intact', async (t) => {
+  const f = await runnerFixture(t)
+  const bad = { method: 'item/agentMessage/delta', params: {
+    threadId: 'root', turnId: 'turn-1', itemId: 'answer', extra: 'private-fragment',
+  } }
+  const badFinal = itemEvent({ type: 'agentMessage', id: 'answer' })
+  const prematureEnd = { method: 'turn/completed', params: {
+    threadId: 'root', turn: { id: 'turn-1', items: [], status: 'inProgress' },
+  } }
+  await f.emit([bad, bad, delta('answer', 'Hello'), badFinal, prematureEnd, delta('answer', ' again'), done()])
+  const endings = f.events.filter((event) => event.type === 'turn.completed')
+  assert.deepEqual(endings.map((event) => event.stopReason), ['completed'])
+  const reply = f.events.find((event) => event.type === 'message.completed' && event.messageId === 'answer')
+  assert.ok(reply?.type === 'message.completed')
+  assert.deepEqual(reply.blocks, [{ type: 'text', text: 'Hello again' }])
+  const warnings = f.events.filter((event) => event.type === 'agent.notice' && event.code === 'codex_translation_failed')
+  assert.equal(warnings.length, 3)
+  assert.ok(!JSON.stringify(warnings).includes('private-fragment'))
+  for (const event of f.events) sillageEventSchema.parse(event)
+})
 
 for (const prefix of ['fixture:', 'fixture-late:']) test(`steer pendant la réponse (instant_interrupt) : écho unique, réponse coupée close, un seul tour (${prefix})`, async (t) => {
   const f = await runnerFixture(t)

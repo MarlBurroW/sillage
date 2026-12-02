@@ -9,7 +9,6 @@ import type {
   SillageEvent,
 } from '@sillage/protocol'
 import { api } from './api'
-import { uuidv4 } from './uuid'
 
 export const conversationsKey = (projectId: string | null) => ['conversations', projectId]
 const ALL_CONVERSATIONS_KEY = ['conversations', 'all']
@@ -253,6 +252,7 @@ export function useDeleteConversation() {
 
 export function sendMessage(
   conversationId: string,
+  clientMessageId: string,
   text: string,
   attachmentIds: string[] = [],
   mentions: string[] = [],
@@ -260,7 +260,7 @@ export function sendMessage(
 ): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/messages`, {
     // Stable client ID: the server ignores a retry after network timeout instead of posting twice (invariant I5).
-    clientMessageId: uuidv4(),
+    clientMessageId,
     text,
     attachmentIds,
     mentions,
@@ -274,13 +274,14 @@ export function sendMessage(
  */
 export function steerConversation(
   conversationId: string,
+  clientMessageId: string,
   text: string,
   attachmentIds: string[] = [],
   mentions: string[] = [],
   skills: string[] = [],
 ): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/steer`, {
-    clientMessageId: uuidv4(),
+    clientMessageId,
     text,
     attachmentIds,
     mentions,
@@ -365,6 +366,11 @@ export function useHandoff(conversationId: string | undefined, enabled: boolean)
 /** Remove a queued message before sending it to the CLI. */
 export function cancelQueuedMessage(conversationId: string, queueId: string): Promise<unknown> {
   return api.delete(`/api/conversations/${conversationId}/queue/${queueId}`)
+}
+
+/** Return a recovered message to normal FIFO delivery. */
+export function resumeQueuedMessage(conversationId: string, queueId: string, recoveryToken: string): Promise<unknown> {
+  return api.post(`/api/conversations/${conversationId}/queue/${queueId}/resume`, { recoveryToken })
 }
 
 /** Move a queued message into the current turn instead of the next. */

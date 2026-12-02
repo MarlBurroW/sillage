@@ -5,12 +5,15 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
-import { conversations, openDatabase, permissionRequests, runMigrations, users } from '@sillage/db'
+import { attachments, conversations, messageDeliveries, openDatabase, permissionRequests, runMigrations, users } from '@sillage/db'
 import { defaultConfigFor, type ConversationStatus, type SillageEvent } from '@sillage/protocol'
-import type { RunnerContext } from '../src/agents/types.js'
+import type { AgentRunner, RunnerContext } from '../src/agents/types.js'
+import type { RunnerPool } from '../src/sessions/runner-pool.js'
+import { RunnerExitTimeout } from '../src/agents/session-close.js'
 import { loadConfig } from '../src/config.js'
 import { createPersonalWorkspace } from '../src/conversations/personal-workspaces.js'
 import { EventLog } from '../src/events/event-log.js'
+import { MessageQueue } from '../src/sessions/message-queue.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
 
 /** A conversation's life on a real SessionManager: recovery, sends, queue, stops, reaping and eviction. */
@@ -46,6 +49,8 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
   config.paths = { ...config.paths, data: root, agents: join(root, 'agents'), memory: join(root, 'memory') }
   config.limits = { ...config.limits, maxConcurrentSessions: options.limit ?? 10, sessionIdleTimeoutMin: options.idleMin ?? 30 }
   const runners = new Map<string, Fake>()
+  const received: Parameters<AgentRunner['send']>[] = []
+  const steerReplies = new Map<string, () => Promise<boolean>>()
   /** Set per conversation to hold its CLI start, or make it fail. */
   const starts = new Map<string, () => Promise<void>>()
   /** Conversations whose CLI is gone: interrupting it rejects, like the Claude SDK after its process died. */
@@ -55,7 +60,8 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
     runners.set(ctx.conversationId, fake)
     return fakeRunner(ctx, {
       async start() { await starts.get(ctx.conversationId)?.() },
-      async send(text: string) { fake.sends.push(text); ctx.setStatus('running') },
+      async send(...input) { received.push(input); fake.sends.push(input[0]); ctx.setStatus('running') },
+      async steer() { return await steerReplies.get(ctx.conversationId)?.() ?? false },
       async interrupt() {
         fake.interrupts++
         if (dead.has(ctx.conversationId)) throw new Error('Query closed before response received')
@@ -65,17 +71,35 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
   })
   const log = new EventLog(db)
   const sessions = makeSessionManager({ db, log, config, adapters: [adapter] })
-  t.after(async () => { await sessions.stopAll(); sqlite.close(); await rm(root, { recursive: true, force: true }) })
+  const closeRestarts: Array<() => Promise<void>> = []
+  t.after(async () => {
+    await sessions.stopAll()
+    for (const close of closeRestarts) await close()
+    sqlite.close()
+    await rm(root, { recursive: true, force: true })
+  })
   const deliveries = (sessions as unknown as { pendingDeliveries: Map<string, unknown> }).pendingDeliveries
   const row = (id: string) => db.select().from(conversations).where(eq(conversations.id, id)).get()!
   const events = (id: string): SillageEvent[] => log.read(id, 0, 10_000).map((entry) => entry.event)
+  const recoveryToken = (conversationId: string, queueId: string) => {
+    const held = events(conversationId).filter((e) => e.type === 'message.queued' && e.queueId === queueId && e.recoveryToken).at(-1)
+    assert.ok(held?.type === 'message.queued' && held.recoveryToken)
+    return held.recoveryToken
+  }
   const types = (id: string) => events(id).map((event) => event.type)
   /** Sends and waits until the CLI has the message and runs its turn. */
   const run = async (id: string, clientMessageId: string, text = 'work') => {
     await sessions.sendMessage(id, clientMessageId, text)
     await until(() => !deliveries.has(id))
   }
-  return { db, log, sessions, runners, starts, dead, deliveries, row, events, types, run, workspace }
+  const restart = () => {
+    const reopened = openDatabase(join(root, 'test.db'))
+    const manager = makeSessionManager({ db: reopened.db, log: new EventLog(reopened.db), config, adapters: [adapter] })
+    closeRestarts.push(async () => { await manager.stopAll(); reopened.sqlite.close() })
+    manager.recoverInterrupted()
+    return manager
+  }
+  return { db, log, sessions, runners, starts, dead, deliveries, row, events, types, run, workspace, restart, received, steerReplies, recoveryToken }
 }
 
 test('restart recovery interrupts open turns, closes what they left open, and spares idle conversations', async (t) => {
@@ -113,7 +137,7 @@ test('restart recovery interrupts open turns, closes what they left open, and sp
   assert.equal(h.types('run').length, before)
 })
 
-test('a resent client message id is delivered once, and becomes sendable again when delivery fails', async (t) => {
+test('a resent client message id is delivered once, and a failed cold start keeps the accepted message for explicit retry', async (t) => {
   const h = await harness(t, { c: 'idle', f: 'idle' })
   await h.sessions.sendMessage('c', 'm1', 'hello')
   await h.sessions.sendMessage('c', 'm1', 'hello')
@@ -122,7 +146,7 @@ test('a resent client message id is delivered once, and becomes sendable again w
   assert.equal(h.events('c').filter((event) => event.type === 'message.completed' && event.role === 'user').length, 1)
   assert.equal(h.types('c').includes('message.queued'), false, 'a duplicate is dropped, not queued')
 
-  // The CLI fails to start: the message did not reach it, so the client's retry must go through.
+  // The user received an acceptance before the CLI failed. Retrying the POST returns its receipt.
   h.starts.set('f', async () => { throw new Error('spawn ENOENT') })
   await h.run('f', 'm1')
   assert.ok(h.events('f').some((event) => event.type === 'error' && event.code === 'send_failed'))
@@ -130,7 +154,80 @@ test('a resent client message id is delivered once, and becomes sendable again w
   assert.equal(h.row('f').status, 'idle')
   h.starts.delete('f')
   await h.run('f', 'm1')
+  assert.deepEqual(h.runners.get('f')!.sends, [])
+  const held = h.events('f').find((e) => e.type === 'message.queued' && e.recovery === 'held')
+  assert.ok(held?.type === 'message.queued')
+  assert.equal(h.sessions.resumeQueued('f', held.queueId, h.recoveryToken('f', held.queueId)), true)
+  await until(() => !h.deliveries.has('f'))
   assert.deepEqual(h.runners.get('f')!.sends, ['work'])
+  assert.equal(h.events('f').filter((e) => e.type === 'message.completed' && e.role === 'user').length, 1)
+})
+
+test('a restart preserves unsent input and its attachment, and an acknowledged message is never sent twice', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  await h.run('c', 'first', 'active turn')
+  const file = { id: 'upload', filename: 'report.txt', path: join(h.workspace.path, 'report.txt'), mimeType: 'text/plain', sizeBytes: 15, inlineImage: false }
+  h.db.insert(attachments).values({ ...file, userId: 'user', storagePath: file.path, createdAt: 1 }).run()
+  await h.sessions.sendMessage('c', 'follow', 'check report', [file], ['.'], ['review'])
+  await h.sessions.sendMessage('c', 'last', 'last message')
+  await h.sessions.stopAll()
+  const restarted = h.restart()
+  const rows = h.db.select().from(messageDeliveries).orderBy(messageDeliveries.position).all()
+  assert.deepEqual(rows.map((row) => row.state), ['done', 'held', 'held'])
+  assert.equal(rows[0]!.payload, null)
+  assert.equal(h.db.select().from(attachments).get()!.conversationId, 'c')
+  assert.deepEqual(h.events('c').filter(e => e.type === 'message.queued' && e.recovery === 'held').map(e => 'queueId' in e && e.queueId), rows.slice(1).map(row => row.queueId))
+
+  await restarted.sendMessage('c', 'first', 'active turn')
+  await restarted.sendMessage('c', 'follow', 'check report', [file], ['.'], ['review'])
+  await assert.rejects(restarted.sendMessage('c', 'follow', 'different input'), /different message/)
+  assert.equal(h.received.length, 1)
+  assert.equal(restarted.resumeQueued('c', rows[1]!.queueId, h.recoveryToken('c', rows[1]!.queueId)), true)
+  assert.equal(restarted.resumeQueued('c', rows[1]!.queueId, h.recoveryToken('c', rows[1]!.queueId)), true)
+  await until(() => h.received.length === 2)
+  assert.equal(h.received[1]![0], 'check report')
+  assert.deepEqual(h.received[1]![1], [file])
+  assert.equal(h.received[1]![2][0]?.relativePath, '.')
+  assert.deepEqual(h.received[1]![3], ['review'])
+  h.runners.get('c')!.ctx.setStatus('idle')
+  assert.equal(restarted.cancelQueued('c', rows[2]!.queueId), true)
+  assert.equal(restarted.resumeQueued('c', rows[2]!.queueId, h.recoveryToken('c', rows[2]!.queueId)), false)
+  assert.deepEqual(h.received.map(([text]) => text), ['active turn', 'check report'])
+})
+
+test('interruption at the CLI boundary stays uncertain until the user explicitly sends again', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  const store = new MessageQueue(h.db, h.log)
+  const input = { clientMessageId: 'timeout', text: 'once', attachments: [], mentions: [], skills: [] }
+  const queueId = store.accept('c', input, 'preparing')
+  store.handing('c', queueId)
+  const restarted = h.restart()
+  await restarted.sendMessage('c', 'timeout', 'once')
+  restarted.recoverInterrupted()
+  assert.equal(h.received.length, 0)
+  assert.equal(h.events('c').filter(e => e.type === 'message.queued' && e.recovery === 'uncertain').length, 1)
+  assert.equal(restarted.resumeQueued('c', queueId, h.recoveryToken('c', queueId)), true)
+  await until(() => h.received.length === 1)
+  await restarted.sendMessage('c', 'timeout', 'once')
+  assert.deepEqual(h.received.map(([text]) => text), ['once'])
+})
+
+test('a stale confirmation cannot resend an attempt that returned to uncertain', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  const store = new MessageQueue(h.db, h.log)
+  const queueId = store.accept('c', { clientMessageId: 'message', text: 'once', attachments: [], mentions: [], skills: [] }, 'preparing')
+  store.handing('c', queueId)
+  store.fail('c', queueId)
+  const firstToken = h.recoveryToken('c', queueId)
+  assert.equal(store.resume('c', queueId, firstToken), 'released')
+  store.take(store.next('c')!, 'preparing')
+  store.handing('c', queueId)
+  store.fail('c', queueId)
+  const nextToken = h.recoveryToken('c', queueId)
+  assert.notEqual(nextToken, firstToken)
+  assert.throws(() => store.resume('c', queueId, firstToken), /new delivery confirmation/)
+  assert.equal(store.get('c', queueId)!.state, 'uncertain')
+  assert.equal(store.resume('c', queueId, nextToken), 'released')
 })
 
 test('a CLI dying between its start and the hand-over fails the send instead of leaving a turn no process closes', async (t) => {
@@ -179,6 +276,27 @@ test('a message sent during a turn waits for its end, then leaves alone', async 
   assert.deepEqual(h.runners.get('c')!.sends, ['first', 'second'], 'one queued message per turn')
   h.runners.get('c')!.ctx.setStatus('idle')
   await until(() => h.runners.get('c')!.sends.length === 3)
+})
+
+test('a queued steer refused after turn end resumes delivery in its original position', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  await h.run('c', 'first', 'active')
+  await h.sessions.sendMessage('c', 'second', 'next')
+  await h.sessions.sendMessage('c', 'third', 'last')
+  const queued = h.events('c').find(e => e.type === 'message.queued')
+  assert.ok(queued?.type === 'message.queued')
+  const gate = deferred()
+  h.steerReplies.set('c', async () => { await gate.promise; return false })
+  const steering = h.sessions.steerQueued('c', queued.queueId)
+  h.runners.get('c')!.ctx.setStatus('idle')
+  assert.deepEqual(h.received.map(([text]) => text), ['active'])
+  gate.resolve()
+  assert.equal(await steering, 'unavailable')
+  await until(() => !h.deliveries.has('c'))
+  assert.deepEqual(h.received.map(([text]) => text), ['active', 'next'])
+  h.runners.get('c')!.ctx.setStatus('idle')
+  await until(() => !h.deliveries.has('c'))
+  assert.deepEqual(h.received.map(([text]) => text), ['active', 'next', 'last'])
 })
 
 test('Stop during a cold start closes the turn at once and the message never reaches the CLI', async (t) => {
@@ -319,4 +437,31 @@ test('Stop closes a turn left open when no CLI can answer it', async (t) => {
   assert.ok(h.events('dying').some((event) => event.type === 'turn.completed' && event.stopReason === 'interrupted'))
   assert.equal(h.row('dying').status, 'idle')
   assert.equal(h.sessions.activeCount(), 0, 'the dead runner no longer holds a slot')
+})
+
+test('a configuration restart cannot replace a runner with an unconfirmed exit', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  const { pool } = h.sessions as unknown as { pool: RunnerPool }
+  const original = await pool.ensure(h.row('c'))
+  const gate = deferred()
+  let allowExit = false
+  Object.assign(original, {
+    requiresConfirmedExit: true,
+    async stop() {
+      await gate.promise
+      if (!allowExit) throw new RunnerExitTimeout('still closing')
+    },
+  })
+  const restart = h.sessions.reloadConfig('c')
+  await until(() => Boolean(pool.runners.get('c')?.closing))
+  const concurrentSend = pool.ensure(h.row('c'))
+  gate.resolve()
+  await Promise.all([
+    assert.rejects(restart, RunnerExitTimeout),
+    assert.rejects(concurrentSend, RunnerExitTimeout),
+  ])
+  await assert.rejects(pool.ensure(h.row('c')), RunnerExitTimeout)
+  assert.equal(pool.runners.get('c')?.runner, original)
+  allowExit = true
+  assert.notEqual(await pool.ensure(h.row('c')), original)
 })

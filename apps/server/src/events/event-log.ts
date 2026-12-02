@@ -121,6 +121,7 @@ export class EventLog {
     event: SillageEvent,
     raw?: unknown,
     rawFormat?: string,
+    checkpoint?: (tx: Tx) => void,
   ): JournalEntry {
     const ts = Date.now()
 
@@ -162,6 +163,7 @@ export class EventLog {
       // or omit committed ones.
       if (event.type === 'message.completed') indexMessage(tx, conversationId, seq)
       recordTouchedPaths(tx, conversationId, event, ts)
+      checkpoint?.(tx)
 
       return { conversationId, seq, ts, event }
     })

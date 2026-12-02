@@ -58,13 +58,25 @@ async function mount(page) {
     const routerModule = composerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1]
     const { MemoryRouter } = await import(routerModule)
     const { Composer } = await import('/src/components/chat/Composer.tsx')
+    const { QueuedMessages } = await import('/src/components/chat/QueuedMessages.tsx')
+    const { applyEvent, emptyChatState } = await import('/src/lib/chat-fold.ts')
+    function QueueHarness() {
+      const [fold] = React.useState(emptyChatState)
+      const [messages, setMessages] = React.useState([])
+      const [owner, setOwner] = React.useState(true)
+      window.setQueueOwner = setOwner
+      window.queueEvent = (event) => {
+        applyEvent(fold, fold.lastSeq + 1, Date.now(), event)
+        setMessages(fold.queued)
+      }
+      return React.createElement(QueuedMessages, { conversationId: 'codex', messages, canCancel: owner, canSteer: owner })
+    }
     const { toggleConcentration } = await import('/src/lib/concentration.ts')
     window.toggleConcentration = toggleConcentration
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { useConversationConfig } = await import('/src/lib/conversation-config.ts')
-    const { useConversation } = await import('/src/lib/conversations.ts')
+    const { useConversation, sendMessage } = await import('/src/lib/conversations.ts')
     const { useVisualViewport } = await import('/src/lib/viewport.ts')
-    const { api } = await import('/src/lib/api.ts')
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     window.client = client
     function Harness() {
@@ -88,14 +100,70 @@ async function mount(page) {
         // Permission mode, suggestions and the Bash sandbox are launch-only: the running session keeps the old values.
         appliedConfig: data?.config.agent === 'claude' ? { ...data.config, permissionMode: 'manual', promptSuggestions: false, bashSandbox: false } : null,
         onConfigChange: settings.change, configError: settings.error?.message, onConfigRetry: settings.retry,
-        onSend: async (text) => { await settings.flush(); await api.post(`/api/conversations/${id}/messages`, { text }) },
+        onSend: async (text, attachments, mentions, skills, messageId) => { await settings.flush(); await sendMessage(id, messageId, text, attachments, mentions, skills) },
         onInterrupt: () => { window.interrupted = true },
         onSteer: async () => { window.steered = true },
       })
     }
-    createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client }, React.createElement(MemoryRouter, { initialEntries: ['/p/demo/c/demo'] }, React.createElement(TooltipProvider, null, React.createElement(Harness)))))
+    createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client }, React.createElement(MemoryRouter, { initialEntries: ['/p/demo/c/demo'] }, React.createElement(TooltipProvider, null, React.createElement(QueueHarness), React.createElement(Harness)))))
   })
   await page.getByRole('button', { name: 'Modèle et effort : Modèle Alpha · Élevé', exact: true }).waitFor()
+}
+
+async function checkQueueRecovery(page) {
+  const calls = []
+  await page.route('**/api/conversations/codex/queue/**', (route) => {
+    const request = route.request()
+    calls.push([request.method(), new URL(request.url()).pathname, request.postDataJSON().recoveryToken])
+    return route.fulfill({ json: {} })
+  })
+  const held = { type: 'message.queued', queueId: 'held-id', text: 'Préparer le rapport', attachmentCount: 0, recovery: 'held', recoveryToken: 'held-token' }
+  const uncertain = { ...held, queueId: 'uncertain-id', text: 'Publier le rapport', recovery: 'uncertain', recoveryToken: 'uncertain-token' }
+  const emit = (event) => page.evaluate((event) => window.queueEvent(event), event)
+  await emit(held)
+  await emit(uncertain)
+  const resume = page.getByRole('button', { name: 'Reprendre l’envoi', exact: true })
+  const resend = page.getByRole('button', { name: 'Renvoyer le message', exact: true })
+  const steer = page.getByRole('button', { name: /^Infléchir maintenant/ })
+  await page.getByText('Envoi suspendu', { exact: true }).waitFor()
+  await page.getByText('Réception non confirmée', { exact: true }).waitFor()
+  assert.equal(await steer.count(), 0)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+
+  await page.evaluate(() => window.setQueueOwner(false))
+  await resume.waitFor({ state: 'detached' })
+  assert.equal(await resend.count(), 0)
+  await page.evaluate(() => window.setQueueOwner(true))
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith('/held-id/resume')),
+    resume.click(),
+  ])
+  await page.getByText('Envoi suspendu', { exact: true }).waitFor()
+  await emit({ ...held, recovery: undefined })
+  await steer.waitFor()
+  await emit({ type: 'message.dequeued', queueId: 'held-id' })
+  await steer.waitFor({ state: 'detached' })
+
+  await resend.click()
+  const dialog = page.getByRole('dialog', { name: 'Renvoyer ce message ?' })
+  await dialog.getByText('Publier le rapport', { exact: true }).waitFor()
+  // A later ambiguous attempt invalidates a confirmation still open in another tab.
+  await emit({ ...uncertain, recoveryToken: 'second-attempt' })
+  await dialog.waitFor({ state: 'detached' })
+  await resend.click()
+  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click()
+  assert.equal(calls.length, 1)
+  await resend.click()
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith('/uncertain-id/resume')),
+    dialog.getByRole('button', { name: 'Renvoyer le message', exact: true }).click(),
+  ])
+  assert.deepEqual(calls, [
+    ['POST', '/api/conversations/codex/queue/held-id/resume', 'held-token'],
+    ['POST', '/api/conversations/codex/queue/uncertain-id/resume', 'second-attempt'],
+  ])
+  await emit({ type: 'message.dequeued', queueId: 'uncertain-id' })
+  await resend.waitFor({ state: 'detached' })
 }
 
 try {
@@ -120,6 +188,7 @@ try {
     const patches = []
     const messages = []
     let hold = null
+    let loseNextMessageReply = false
     let failNext = false
     let catalogRefreshes = 0
     // The host lacks what Claude Code's Bash sandbox needs until a check past the server cache.
@@ -151,9 +220,13 @@ try {
       if (path === '/api/conversations') return route.fulfill({ json: [] })
       // projectId null = a global server, the only kind the composer can toggle; project servers
       // are inert rows since 4253a1062, so a mock without it no longer renders a switch.
-      if (path === '/api/mcp/servers') return route.fulfill({ json: { servers: [{ id: 'docs', name: 'Documentation', enabled: true, projectId: null }], sillageServer: true } })
+      if (path === '/api/mcp/servers') return route.fulfill({ json: { servers: [{ id: 'docs', name: 'Documentation', enabled: true, projectId: null, transport: { type: 'stdio', command: 'docs-fixture', args: [], env: {} } }], sillageServer: true, connections: {} } })
       if (path.endsWith('/messages')) {
-        messages.push({ text: request.postDataJSON().text, config: structuredClone(stored[id]) })
+        messages.push({ ...request.postDataJSON(), config: structuredClone(stored[id]) })
+        if (loseNextMessageReply) {
+          loseNextMessageReply = false
+          return route.abort('connectionreset')
+        }
         return route.fulfill({ json: { ok: true } })
       }
       if (path.startsWith('/api/conversations/')) {
@@ -688,6 +761,20 @@ try {
     assert.ok((await quietSettings.boundingBox()).width >= 60, 'Plan fits beside its settings icon')
     await page.evaluate(() => { window.setRunning(false); window.toggleConcentration() })
     await chip().waitFor()
+    loseNextMessageReply = true
+    const uncertain = 'Renvoyer le même brouillon'
+    const send = page.getByRole('button', { name: 'Envoyer le message', exact: true })
+    await field.fill(uncertain)
+    await send.click()
+    await page.waitForFunction(value => document.querySelector('textarea')?.value === value, uncertain)
+    const lostId = messages.at(-1).clientMessageId
+    assert.ok(lostId)
+    await Promise.all([page.waitForResponse(r => r.url().endsWith('/messages')), send.click()])
+    assert.equal(messages.at(-1).clientMessageId, lostId)
+    await field.fill(uncertain)
+    await Promise.all([page.waitForResponse(r => r.url().endsWith('/messages')), send.click()])
+    assert.notEqual(messages.at(-1).clientMessageId, lostId, 'a new message may repeat the same text')
+    await checkQueueRecovery(page)
     assert.deepEqual(errors, [])
     console.log(`OK ${viewport.width}×${viewport.height}: quick choices, ordered saves, send waits, retry, draft, Claude/Codex, MCP, pinned chips, reorder, bounds`)
     await context.close()

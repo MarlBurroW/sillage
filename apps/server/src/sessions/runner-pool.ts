@@ -1,3 +1,4 @@
+import { RunnerExitTimeout } from '../agents/session-close.js'
 import { statSync } from 'node:fs'
 import type { ConversationRow, Db } from '@sillage/db'
 import { DETACHED_WORK_EVICTED_NOTICE, type AgentKind, type ConversationStatus } from '@sillage/protocol'
@@ -9,12 +10,17 @@ import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import { detach } from '../detach.js'
 import { HttpError } from '../http/errors.js'
 import { readAppSettings } from '../settings/app-settings.js'
+import { canonicalMainFolder } from '../projects/folder-path.js'
 import { resolveConversationCwd } from '../workspace.js'
 import type { RunnerLease } from './runner-context.js'
 import { clearActivity, closeDetachedWork } from './session-journal.js'
 
 export interface ManagedRunner {
+  /** The CLI keeps its launch directory even if the project changes its main folder. */
+  cwd: string
   runner: AgentRunner
+  /** ACP runners retain their slot until native storage is closed. Null retries an unconfirmed exit. */
+  closing?: Promise<void> | null
   lastActivity: number
   status: ConversationStatus
   idleTimer: NodeJS.Timeout | null
@@ -108,6 +114,10 @@ export class RunnerPool {
 
   async ensure(conversation: ConversationRow): Promise<AgentRunner> {
     const existing = this.runners.get(conversation.id)
+    if (existing?.closing !== undefined) {
+      await this.stop(conversation.id, { keepQueue: true })
+      return this.ensure(conversation)
+    }
     if (existing) return existing.runner
 
     // Only one startup per conversation: `makeRoom` yields control, so concurrent sends
@@ -142,6 +152,7 @@ export class RunnerPool {
     const runner = this.registry.adapter(fresh.agent).createRunner(context)
 
     this.runners.set(conversationId, {
+      cwd: canonicalMainFolder(context.cwd),
       runner,
       lastActivity: Date.now(),
       status: 'idle',
@@ -155,16 +166,23 @@ export class RunnerPool {
     try {
       await runner.start()
     } catch (err) {
-      // Failed starts must not occupy live slots; otherwise later sends would retry
-      // nonexistent processes.
-      if (this.runners.get(conversationId)?.lease === lease) this.runners.delete(conversationId)
-      clearActivity(this.db, conversationId)
-      await runner.stop().catch(() => undefined)
+      if (runner.requiresConfirmedExit && this.runners.get(conversationId)?.lease === lease) {
+        await this.stop(conversationId, { keepQueue: true })
+      } else {
+        if (this.runners.get(conversationId)?.lease === lease) this.runners.delete(conversationId)
+        clearActivity(this.db, conversationId)
+        await runner.stop().catch(() => undefined)
+      }
       throw err
     }
-    // Stopped while it was starting (terminate, a deletion): its entry is gone, and a runner
-    // nobody tracks would keep a CLI alive that no interrupt, reaper or shutdown can reach.
-    if (this.runners.get(conversationId)?.lease !== lease) {
+    // A stop can race a cold start. A runner waiting for native exit still owns its slot,
+    // but no new prompt can be handed to it.
+    const current = this.runners.get(conversationId)
+    if (current?.lease === lease && current.closing !== undefined) {
+      await this.stop(conversationId, { keepQueue: true })
+      throw new Error('The session was stopped while its CLI was starting.')
+    }
+    if (current?.lease !== lease) {
       await runner.stop().catch(() => undefined)
       throw new Error('The session was stopped while its CLI was starting.')
     }
@@ -213,17 +231,26 @@ export class RunnerPool {
     // Pending messages cannot depart after runner shutdown: leaving them queued
     // would silently lose them at the next message.
     if (!keepQueue) this.hooks.expireQueue(conversationId)
+    if (managed.closing) return managed.closing
 
-    this.runners.delete(conversationId)
+    const waitForExit = managed.runner.requiresConfirmedExit
+    if (!waitForExit) this.runners.delete(conversationId)
     this.usage?.forget(conversationId)
     clearActivity(this.db, conversationId)
     if (managed.idleTimer) clearTimeout(managed.idleTimer)
     try {
-      await managed.runner.stop()
+      const stopping = managed.runner.stop()
+      if (waitForExit) managed.closing = stopping
+      await stopping
     } catch (err) {
+      if (err instanceof RunnerExitTimeout) {
+        managed.closing = null
+        throw err
+      }
       // The rest still has to run: background work closed in the journal, cold status announced.
       console.error(`sillage: stopping the runner of ${conversationId} failed`, err)
     }
+    if (waitForExit) this.runners.delete(conversationId)
     // After shutdown, CLIs can no longer overwrite our final list;
     // synchronous writes persist even when daemon shutdown
     // follows immediately.

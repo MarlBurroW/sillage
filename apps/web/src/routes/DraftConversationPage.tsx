@@ -43,7 +43,6 @@ import { useRememberProjectView } from '../lib/project-view'
 import { locale, useTranslate } from '../lib/i18n'
 import { usePanelPresence } from '../lib/panel'
 import { useUserSettings } from '../lib/user-settings'
-import { uuidv4 } from '../lib/uuid'
 import { ActionsLauncher } from '../components/actions/ActionsLauncher'
 import { PanelToggle } from '../components/panel/PanelToggle'
 import { tourAnchor } from '../components/tour/steps'
@@ -252,6 +251,7 @@ export function DraftConversationPage() {
     attachmentIds: string[],
     mentions: string[],
     skills: string[],
+    clientMessageId: string,
   ) => {
     // The composer stays usable while availability loads, but the CLI picked meanwhile
     // may be disabled or missing: wait for the answer rather than send blind. The
@@ -265,7 +265,7 @@ export function DraftConversationPage() {
       // Use the card title rather than a message excerpt: the conversation handles named
       // work, and the CLI need not suggest a title.
       title: card?.title,
-      firstMessage: { clientMessageId: uuidv4(), text, attachmentIds, mentions, skills },
+      firstMessage: { clientMessageId, text, attachmentIds, mentions, skills },
     })
 
     // `replace`: going back must not return to a draft that no longer
