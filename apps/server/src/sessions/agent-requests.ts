@@ -47,7 +47,6 @@ import { LaunchConfigs } from './agent-requests-models.js'
 import { ScheduleRequests } from './agent-requests-schedules.js'
 import { SessionOperations } from './agent-requests-sessions.js'
 import { describeError, Refusal, type Requester } from './agent-requests-shared.js'
-import type { BrowserManager } from '../browser/manager.js'
 import { describePreview } from './agent-requests-previews.js'
 import { WorktreeRequests } from './agent-requests-worktrees.js'
 
@@ -99,7 +98,6 @@ export class AgentRequests {
     worktreeCleanup?: WorktreeCleanup,
     /** Skill library and sources; absent means `search_skills` and `install_skill` are rejected. */
     private readonly skills?: Omit<AgentSkillDeps, 'log' | 'paths' | 'enabled'>,
-    private readonly browsers?: BrowserManager,
   ) {
     this.configs = new LaunchConfigs(ctx, registry, sessions)
     this.launches = new SessionLaunches(ctx, sessions, this.configs, worktreeStatus)
@@ -215,22 +213,6 @@ export class AgentRequests {
         const { title } = renameSessionBodySchema.parse(payload)
         const result = adoptSessionTitle(this.ctx.db, this.sessions.statusBus, conversation.id, title, 'agent')
         this.settle(request.id, result === 'protected' ? 'The user chose the title; it is preserved.' : `Your session title: “${title}”.`, false)
-        return
-      }
-      if (request.kind === 'list_browser_tabs' || request.kind === 'control_browser_tab' || request.kind === 'release_browser_tab') {
-        if (!this.browsers || !conversation || conversation.projectId !== request.projectId) throw new Refusal('Personal tabs require their requesting Sillage conversation.')
-        const devices = this.browsers.devices
-        if (request.kind === 'release_browser_tab') {
-          devices.release(conversation.id)
-          this.settle(request.id, 'Control released. The tab remains open.', false)
-        } else if (request.kind === 'control_browser_tab') {
-          if (!this.browsers.install.mcpEntry()) throw new Refusal('Install the browser tools from Sillage before controlling a tab.')
-          if (typeof payload.deviceId !== 'string' || typeof payload.targetId !== 'string') throw new Refusal('Use deviceId and targetId from list_browser_tabs.')
-          const selected = await devices.claim(conversation.id, payload.deviceId, payload.targetId)
-          this.settle(request.id, JSON.stringify(selected), false)
-        } else {
-          this.settle(request.id, JSON.stringify(devices.listTabs(conversation.id)), false)
-        }
         return
       }
       if (request.kind === 'describe_preview') {

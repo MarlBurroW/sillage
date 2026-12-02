@@ -684,9 +684,6 @@ export const agentRequests = sqliteTable(
         'remove_worktree',
         // Title or hide a dev server's thread card; previews are computed in the daemon.
         'describe_preview',
-        'list_browser_tabs',
-        'control_browser_tab',
-        'release_browser_tab',
       ],
     }).notNull(),
     /** Tool arguments as JSON, exactly as supplied by the agent. */
@@ -1068,6 +1065,10 @@ export const conversations = sqliteTable(
     index('idx_conversations_benchmark').on(t.benchmarkId),
   ],
 )
+
+// The three browser tables below come from a first browser extension, since removed. Migrations
+// 0084-0085 that create them are published and already applied, so they stay declared, unused,
+// until the extension that replaces it reuses or drops them.
 
 /** A revocable device grant; pairing secrets are short-lived and kept only in memory. */
 export const personalBrowsers = sqliteTable('personal_browsers', {

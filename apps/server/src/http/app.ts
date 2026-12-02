@@ -147,7 +147,6 @@ const API_V1_PREFIX = '/api/v1/'
 
 import { BROWSER_CDP_PREFIX, type BrowserManager } from '../browser/manager.js'
 import { registerBrowserRoutes } from '../browser/routes.js'
-import { isExtensionTransport } from '../browser/personal-origin.js'
 import type { PreviewService } from '../previews/service.js'
 import { registerPreviewRoutes } from '../previews/routes.js'
 export async function buildApp(
@@ -241,7 +240,6 @@ export async function buildApp(
     if (path.startsWith(BENCHMARK_PREVIEW_PREFIX) && request.method === 'GET') return
     // An agent's Playwright MCP has no session: the conversation's token in the URL authorizes it.
     if (path.startsWith(BROWSER_CDP_PREFIX) && request.method === 'GET') return
-    if (isExtensionTransport(request)) return
     // A CLI reaching an OAuth MCP server: the conversation's relay token authorizes it.
     if (path.startsWith(MCP_PROXY_PREFIX)) return
     // The provider's redirect: its single-use state names who signed in (`mcp-oauth/routes.ts`).

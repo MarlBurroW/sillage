@@ -48,8 +48,6 @@ const AboutSection = lazyWithReload(() => import('./routes/AboutSection').then((
 const AccountSection = lazyWithReload(() => import('./routes/AccountSection').then((module) => ({ default: module.AccountSection })))
 const StorageSettingsPage = lazyWithReload(() => import('./routes/StorageSettingsPage').then((module) => ({ default: module.StorageSettingsPage })))
 const ArchivingSettingsPage = lazyWithReload(() => import('./routes/ArchivingSettingsPage').then((module) => ({ default: module.ArchivingSettingsPage })))
-const BrowserDevicesSettingsPage = lazyWithReload(() => import('./routes/BrowserDevicesSettingsPage').then(module => ({ default: module.BrowserDevicesSettingsPage })))
-const BrowserDeviceAddPage = lazyWithReload(() => import('./routes/BrowserDevicesSettingsPage').then(module => ({ default: module.BrowserDeviceAddPage })))
 const RemoteAccessSettingsPage = lazyWithReload(() => import('./routes/RemoteAccessSettingsPage').then((module) => ({ default: module.RemoteAccessSettingsPage })))
 const AppearanceSection = lazyWithReload(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })))
 const CliVersionsSettingsPage = lazyWithReload(() => import('./routes/CliVersionsSettingsPage').then((module) => ({ default: module.CliVersionsSettingsPage })))
@@ -103,23 +101,7 @@ function BootMarkEnd() {
   return null
 }
 
-function BrowserEnrollment() {
-  const t = useTranslate()
-  useEffect(dismissBootMark, [])
-  return <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6">
-    <h1 className="text-xl font-semibold">{t('devices.enroll')}</h1>
-    <p>{t('devices.landing')}</p>
-    <span className="font-mono text-xs text-ink-faint">{location.host}</span>
-  </main>
-}
-
 export function App() {
-  // Desktop hands a one-use ticket to a separate browser with no Electron session cookie.
-  if (location.pathname === '/browser-enrollment') return <BrowserEnrollment />
-  return <AuthenticatedApp />
-}
-
-function AuthenticatedApp() {
   const { data: user, isPending } = useCurrentUser()
   // Await with the session so screens read capabilities without an intermediate state.
   const { data: instance, isPending: instancePending } = useInstance()
@@ -222,8 +204,6 @@ function AuthenticatedApp() {
             <Route path="mcp" element={<Suspense fallback={null}><McpSettingsPage /></Suspense>} />
             <Route path="consignes" element={<Suspense fallback={null}><InstructionsSettingsPage /></Suspense>} />
             <Route path="skills" element={<Suspense fallback={null}><SkillLibrarySettingsPage /></Suspense>} />
-            <Route path="navigateurs" element={<Suspense fallback={null}><BrowserDevicesSettingsPage /></Suspense>} />
-            <Route path="navigateurs/ajouter" element={<Suspense fallback={null}><BrowserDeviceAddPage /></Suspense>} />
             <Route path="api" element={<Suspense fallback={null}><ApiTokensSettingsPage /></Suspense>} />
             <Route path="git" element={<Suspense fallback={null}><GitCredentialsSettingsPage /></Suspense>} />
             <Route path="comptes-claude" element={<Suspense fallback={null}><ClaudeAccountsSettingsPage /></Suspense>} />

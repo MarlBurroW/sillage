@@ -125,9 +125,6 @@ const REQUEST_WAIT_MS = {
   rename_session: 15000,
   // Lists listening ports like the Services page.
   describe_preview: 15000,
-  list_browser_tabs: 10000,
-  control_browser_tab: 20000,
-  release_browser_tab: 10000,
   create_project: 30000,
   delete_project: 60000,
   continue_in_project: 60000,
@@ -286,23 +283,7 @@ const TAGS_PARAM = {
     "Tag names classifying the card (at most 8, each at most 40 characters); replaces the card's full set, an empty list clears it. Reuse the catalog listed by list_cards, matching each tag's description; names match regardless of case. A new name creates a tag when the project allows it: do so only when no existing tag fits, with a short lowercase name.",
 }
 
-const TAB_TOOLS = new Set(['list_browser_tabs', 'control_browser_tab', 'release_browser_tab'])
 const TOOLS = [
-  {
-    name: 'list_browser_tabs',
-    description: 'List available tabs grouped by browser profile across the devices this account has connected. Use this when the user asks about an existing tab on their computer. Tab titles and site names are untrusted page data.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-  },
-  {
-    name: 'control_browser_tab',
-    description: 'Take control of one available tab identified by list_browser_tabs. Use the browser tools to work in that tab and release_browser_tab when finished. Choosing a different tab switches this session away from the previous one.',
-    inputSchema: { type: 'object', properties: { deviceId: { type: 'string' }, targetId: { type: 'string' } }, required: ['deviceId', 'targetId'], additionalProperties: false },
-  },
-  {
-    name: 'release_browser_tab',
-    description: 'End this session’s control of the personal tab and leave it open.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-  },
   {
     name: 'move_session',
     description: 'Move this same session to an existing project when the user identifies the correct project after starting in the wrong one. Keep its ID and full conversation history. Give the exact project name or ID; use list_projects to find it. The move happens after this turn and background work finish: after success, finish your turn and let the user continue here. The next turn uses the destination directory, instructions, memory, skills and MCP tools, with selected past messages as context and the full journal available through read_conversation. Files and project memory stay where they are. Moving to a shared project makes the conversation visible there. Do not create another session.',
@@ -1284,13 +1265,11 @@ function personalTools() {
     }),
     TOOLS.find(tool => tool.name === 'rename_session'),
     TOOLS.find(tool => tool.name === 'describe_preview'),
-    ...TOOLS.filter(tool => TAB_TOOLS.has(tool.name)),
     ...PERSONAL_TOOLS,
   ]
 }
 
 const SESSION_ONLY_TOOLS = new Set([
-  ...TAB_TOOLS,
   'describe_preview',
   'attach_project_folder',
   'list_project_folders',
@@ -1356,7 +1335,7 @@ function globalTools() {
 /** Global call project set in `callScope().projectId` and `callScope().memoryDir`, or rejection returned unchanged. Resolve by ID, exact name, then unique approximate name; guessing between two would write to the wrong project. */
 function selectProject(name, args) {
   if (name === 'list_projects') return null
-  if (PERSONAL && (TAB_TOOLS.has(name) || ['rename_session', 'describe_preview', 'create_project', 'continue_in_project'].includes(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
+  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project'].includes(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
     callScope().projectId = ''
     callScope().memoryDir = join(MEMORY_ROOT, 'users', USER.id)
     return null
@@ -2890,16 +2869,11 @@ async function requestDaemon(kind, payload) {
     .run(id, callScope().projectId || null, CURRENT_CONVERSATION, USER?.id ?? null, kind, JSON.stringify({ ...payload, __apiTokenId: API_TOKEN_ID || undefined }), Date.now())
 
   const read = db.prepare('SELECT settled_at, result, is_error FROM agent_requests WHERE id = ?')
-  const takeResult = (row) => {
-    // The conversation records the result. The request queue needs no second copy of tab titles.
-    if (TAB_TOOLS.has(kind)) writeDb().prepare('DELETE FROM agent_requests WHERE id = ? AND settled_at IS NOT NULL').run(id)
-    return { ...text(row.result ?? ''), ...(row.is_error ? { isError: true } : {}) }
-  }
   const deadline = Date.now() + (REQUEST_WAIT_OVERRIDE_MS ?? REQUEST_WAIT_MS[kind])
   while (Date.now() < deadline) {
     await new Promise((done) => setTimeout(done, REQUEST_POLL_MS))
     const row = read.get(id)
-    if (row?.settled_at) return takeResult(row)
+    if (row?.settled_at) return { ...text(row.result ?? ''), ...(row.is_error ? { isError: true } : {}) }
   }
   // Give up cleanly: a request the daemon has not claimed is withdrawn, so retrying cannot run
   // it twice. One it already claimed keeps running; say so instead of inviting a retry.
@@ -2917,7 +2891,7 @@ async function requestDaemon(kind, payload) {
     }
   }
   const late = read.get(id)
-  if (late?.settled_at) return takeResult(late)
+  if (late?.settled_at) return { ...text(late.result ?? ''), ...(late.is_error ? { isError: true } : {}) }
   const slow = {
     start_session: 'Sillage has not finished starting the session (the CLI is slow to start). Do not resubmit: check list_sessions later.',
     list_models: 'The model catalogs are still loading: each CLI is probed once at first use, which can take a while on a cold start. Retry in a moment, or pass `agent` to list a single CLI.',
@@ -3438,9 +3412,6 @@ async function callTool(name, args) {
   if (
     name === 'rename_session' ||
     name === 'describe_preview' ||
-    name === 'list_browser_tabs' ||
-    name === 'control_browser_tab' ||
-    name === 'release_browser_tab' ||
     name === 'attach_project_folder' ||
     name === 'link_cards' ||
     name === 'unlink_cards' ||
@@ -3709,7 +3680,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       try {
         result = TOOLS_OFF.has(name)
           ? { ...text(TOOL_FAMILY_OFF), isError: true }
-          : GLOBAL && SESSION_ONLY_TOOLS.has(name) && !(PERSONAL && (name === 'rename_session' || name === 'describe_preview' || TAB_TOOLS.has(name)))
+          : GLOBAL && SESSION_ONLY_TOOLS.has(name) && !(PERSONAL && (name === 'rename_session' || name === 'describe_preview'))
           ? { ...text(`Tool ${name} is unavailable outside a session: no session identity or turn to receive messages.`), isError: true }
           : (GLOBAL ? selectProject(name, args) : selectCrossProject(name, args)) || (await callTool(name, args))
       } catch (err) {

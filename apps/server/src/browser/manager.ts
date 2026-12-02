@@ -20,9 +20,6 @@ import type { Config } from '../config.js'
 import { processOrigins } from '../services/origins.js'
 import { CdpConnection } from './cdp.js'
 import { BrowserInstall } from './engine.js'
-import { agentToolsFor } from '../agents/agent-tools.js'
-import { BrowserDeviceManager } from './devices.js'
-import { PersonalBrowserManager } from './personal.js'
 
 /** Each browser costs a few hundred MB; past this, a new one is refused with an explanation. */
 const MAX_BROWSERS = 6
@@ -62,8 +59,6 @@ interface RunningBrowser {
  */
 export class BrowserManager {
   readonly install: BrowserInstall
-  readonly devices: BrowserDeviceManager
-  readonly personal: PersonalBrowserManager
   private readonly running = new Map<string, RunningBrowser>()
   private readonly launching = new Map<string, Promise<RunningBrowser>>()
   private readonly key: Buffer
@@ -73,15 +68,6 @@ export class BrowserManager {
   constructor(private readonly db: Db, private readonly config: Config) {
     const root = join(config.paths.data, 'browser')
     this.install = new BrowserInstall(root)
-    this.personal = new PersonalBrowserManager(db, async (id) => {
-      await this.launching.get(id)?.catch(ignore)
-      await this.close(id)
-    })
-    this.devices = new BrowserDeviceManager(db, projectId => agentToolsFor(db, config, projectId).personalBrowser, async id => {
-      this.personal.releaseClient(id)
-      await this.launching.get(id)?.catch(ignore)
-      await this.close(id)
-    })
     this.key = loadKey(join(root, 'key'))
     this.sweeper = setInterval(() => this.sweep(), 60_000)
     this.sweeper.unref()
@@ -112,17 +98,10 @@ export class BrowserManager {
     return expected.length === given.length && timingSafeEqual(expected, given)
   }
 
-  hostedEnabled(conversationId: string): boolean {
-    const row = this.db.select({ projectId: conversations.projectId }).from(conversations)
-      .where(eq(conversations.id, conversationId)).get()
-    return Boolean(row && agentToolsFor(this.db, this.config, row.projectId).browser)
-  }
-
   /** The MCP server handed to a session whose `browser` family is on; null when not installed. */
   mcpServerFor(conversationId: string): McpServer | null {
     const entry = this.install.mcpEntry()
-    if (!entry) return null
-    if (!this.personal.hasBinding(conversationId) && !this.install.engine() && !this.devices.eligible(conversationId)) return null
+    if (!entry || !this.install.engine()) return null
     const endpoint = `ws://${loopbackAuthority(this.config)}${BROWSER_CDP_PREFIX}${conversationId}?token=${this.tokenFor(conversationId)}`
     return {
       id: 'builtin:browser',
@@ -224,8 +203,6 @@ export class BrowserManager {
   }
 
   async shutdown(): Promise<void> {
-    this.devices.shutdown()
-    this.personal.shutdown()
     if (this.sweeper) clearInterval(this.sweeper)
     if (this.titles) clearInterval(this.titles)
     await Promise.all([...this.running.keys()].map((id) => this.close(id)))
@@ -239,7 +216,6 @@ export class BrowserManager {
   }
 
   private ensure(conversationId: string): Promise<RunningBrowser> {
-    if (this.devices.hasDestination(conversationId) || this.personal.hasBinding(conversationId)) return Promise.reject(new Error('This conversation uses a personal browser. Reconnect its browser tools.'))
     const running = this.running.get(conversationId)
     if (running) return Promise.resolve(running)
     const pending = this.launching.get(conversationId)
@@ -302,13 +278,6 @@ export class BrowserManager {
     }
 
     const cdp = await CdpConnection.open(endpoint)
-    // Pairing can complete while Chromium starts. Never leave a second browser behind it.
-    if (this.personal.hasBinding(conversationId)) {
-      cdp.close()
-      await stopProcess(child)
-      await rm(profile, { recursive: true, force: true }).catch(ignore)
-      throw new Error('This conversation now uses a personal browser. Reconnect its browser tools.')
-    }
     const browser: RunningBrowser = {
       conversationId,
       process: child,

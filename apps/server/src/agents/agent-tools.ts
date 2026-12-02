@@ -10,7 +10,7 @@ import {
   type AgentToolSettings,
 } from '@sillage/protocol'
 import type { Config } from '../config.js'
-import { readInstanceAgentTools } from '../settings/app-settings.js'
+import { readAppSettings } from '../settings/app-settings.js'
 
 /** Must match `TOOL_FAMILY_OFF` in `apps/server/src/mcp/sillage-mcp.mjs`. */
 export const TOOL_FAMILY_OFF = "This Sillage tool is turned off for this project. The project owner can turn its family back on from the project page, Agents tab, “Agent tools” (French interface: onglet « Agents », « Outils des agents »); an administrator sets the default under Settings › Agent tools. Tell the user about this setting instead of working around it."
@@ -30,8 +30,8 @@ export function readProjectAgentTools(raw: string | null | undefined): AgentTool
  * applies to the next runner start, the same moment MCP servers are resolved. Personal
  * discussions (no project) follow the instance defaults.
  */
-export function agentToolsFor(db: Db, _config: Config, projectId: string | null): Record<AgentToolFamily, boolean> {
-  const instance = readInstanceAgentTools(db)
+export function agentToolsFor(db: Db, config: Config, projectId: string | null): Record<AgentToolFamily, boolean> {
+  const instance = readAppSettings(db, config).agentTools
   const project = projectId === null
     ? null
     : readProjectAgentTools(db.select({ agentTools: projects.agentTools }).from(projects).where(eq(projects.id, projectId)).get()?.agentTools)
@@ -58,7 +58,6 @@ export function sessionFamilies(db: Db, conversation: { id: string; projectId: s
 /** Human names for the live notice, in English like all model-facing text. */
 const FAMILY_NAMES: Record<Exclude<AgentToolFamily, 'browser'>, string> = {
   history: 'History and sessions',
-  personalBrowser: 'Personal browser tabs',
   board: 'Board',
   coordination: 'Coordination',
   automations: 'Schedules and automations',
