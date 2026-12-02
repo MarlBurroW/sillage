@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.117**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.118**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,8 +8,8 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** was then compared with it on the scripted provider
-only (see [1.0.117](#10117)):
+cover the same ground; **1.0.117** and **1.0.118** were then compared with it on the
+scripted provider only (see [1.0.117](#10117) and [1.0.118](#10118)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -327,6 +327,22 @@ option Sillage uses are unchanged. What differs:
 Re-checked on 1.0.117 through the runner: MCP servers in `--additional-mcp-config`
 (and the dollar-sign escape), `assistant.idle` with an attached shell, `/after`
 schedules, hooks, repository skills and sub-agent models.
+
+## 1.0.118
+
+Compared with 1.0.117 on the scripted provider (2 Dec 2026), with a fresh
+`COPILOT_HOME`; no signed-in turn. The `initialize` answer, the `session/new` answer
+(models, the three session options), the command list, the session events of a turn with
+a shell call, `copilot --help` and `copilot help acp | environment | config` are
+identical. The release notes bring nothing Sillage must adapt to:
+
+- ACP turns keep running when the client answers a permission request with an error.
+  Sillage never does: it answers `selected` or `cancelled`.
+- `/after`, `/every` and `/loop` accept natural-language schedules with Auto. ACP lists
+  only `after` and `every`, whose schedule events Sillage already follows.
+- `COPILOT_ALLOW_PROCESS_SPAWN=0` stops the runtime from launching shells and Git. It is
+  absent from `copilot help environment`, and Sillage has no use for it.
+- New ACP sessions honor `customAgents.defaultLocalOnly`.
 
 ## Sources
 
