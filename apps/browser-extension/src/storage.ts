@@ -43,6 +43,8 @@ interface LocalArea {
   enabled?: boolean
   /** Ticket from `config.json` already spent, so a reload does not retry it forever. */
   spentTicket?: string
+  /** This browser's name in Sillage, for the popup: sent on each connection and on rename. */
+  label?: string
 }
 
 interface SessionArea {
@@ -55,7 +57,7 @@ interface SessionArea {
 }
 
 export async function readLocal(): Promise<LocalArea> {
-  return (await chrome.storage.local.get(['link', 'enabled', 'spentTicket'])) as LocalArea
+  return (await chrome.storage.local.get(['link', 'enabled', 'spentTicket', 'label'])) as LocalArea
 }
 
 export async function writeLocal(values: LocalArea): Promise<void> {

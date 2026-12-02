@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { and, asc, eq, isNotNull } from 'drizzle-orm'
 import { browserDevices, type Db } from '@sillage/db'
+import { USER_BROWSER_LABEL_MAX } from '@sillage/protocol'
 
 /**
  * A browser linked to an account. The secret is the HMAC key of the handshake: the daemon must
@@ -19,6 +20,7 @@ export interface DeviceStore {
   get(id: string): BrowserDevice | null
   create(userId: string, label: string): BrowserDevice
   touch(id: string, at: number): void
+  rename(id: string, label: string): void
   list(userId: string): BrowserDevice[]
   /** False when the device is not this account's. */
   remove(id: string, userId: string): boolean
@@ -41,6 +43,11 @@ export class MemoryDeviceStore implements DeviceStore {
   touch(id: string, at: number): void {
     const device = this.devices.get(id)
     if (device) device.lastSeenAt = at
+  }
+
+  rename(id: string, label: string): void {
+    const device = this.devices.get(id)
+    if (device) device.label = label
   }
 
   list(userId: string): BrowserDevice[] {
@@ -69,7 +76,7 @@ export class DbDeviceStore implements DeviceStore {
 
   create(userId: string, label: string): BrowserDevice {
     const secret = randomBytes(32).toString('hex')
-    const device: BrowserDevice = { id: randomUUID(), userId, label: label.slice(0, 80), secret, createdAt: Date.now(), lastSeenAt: null }
+    const device: BrowserDevice = { id: randomUUID(), userId, label: label.slice(0, USER_BROWSER_LABEL_MAX), secret, createdAt: Date.now(), lastSeenAt: null }
     this.db.insert(browserDevices).values({ id: device.id, userId, name: device.label, tokenHash: hash(secret), secret, createdAt: device.createdAt, lastSeenAt: null }).run()
     return device
   }
@@ -78,6 +85,10 @@ export class DbDeviceStore implements DeviceStore {
     if (at - (this.touched.get(id) ?? 0) < TOUCH_THROTTLE_MS) return
     this.touched.set(id, at)
     this.db.update(browserDevices).set({ lastSeenAt: at }).where(eq(browserDevices.id, id)).run()
+  }
+
+  rename(id: string, label: string): void {
+    this.db.update(browserDevices).set({ name: label }).where(eq(browserDevices.id, id)).run()
   }
 
   list(userId: string): BrowserDevice[] {

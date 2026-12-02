@@ -32,7 +32,8 @@ export class ExtensionLink {
     private readonly socket: ServerSocket,
     readonly deviceId: string,
     readonly userId: string,
-    readonly label: string,
+    /** Follows renames, so tool output and refusals use the name the user knows. */
+    public label: string,
     readonly userAgent: string,
     readonly version: string,
     enabled: boolean,

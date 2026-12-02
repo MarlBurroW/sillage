@@ -35,6 +35,7 @@ const connection = new Connection({
     await writeLocal({ link, spentTicket: config.ticket ?? spentTicket })
     connection.ensure({ kind: 'link', link })
   },
+  named: (label: string) => void writeLocal({ label }),
 })
 
 // Listeners registered synchronously at top level, so each of these events wakes the worker.
@@ -110,8 +111,8 @@ async function relinkFromTicket(): Promise<void> {
   if (!local.link) return
   const config = await readPackagedConfig()
   if (!config.instance || !config.ticket || config.ticket === local.spentTicket) return
-  // The storage listener reboots the worker's connection with the ticket.
-  await chrome.storage.local.remove('link')
+  // The storage listener reboots the worker's connection with the ticket; the new link brings its name.
+  await chrome.storage.local.remove(['link', 'label'])
 }
 
 async function handle(request: Request): Promise<unknown> {
@@ -148,6 +149,9 @@ async function handle(request: Request): Promise<unknown> {
       return tabs.send(request.params.tabId, request.params.sessionId, request.params.method, request.params.params)
     case 'ring':
       await ring(request.params.owner)
+      return {}
+    case 'device.label':
+      await writeLocal({ label: request.params.label })
       return {}
     default:
       throw new RequestError('unknown_method', `Unknown method ${(request as { method: string }).method}.`)

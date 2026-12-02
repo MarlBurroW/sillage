@@ -66,5 +66,8 @@
   },
   "userScriptsOpen": {
     "message": "Open the switch"
+  },
+  "browserNameHint": {
+    "message": "This browser's name in Sillage"
   }
 }

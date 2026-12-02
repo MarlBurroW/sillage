@@ -66,5 +66,8 @@
   },
   "userScriptsOpen": {
     "message": "Ouvrir l'option"
+  },
+  "browserNameHint": {
+    "message": "Nom de ce navigateur dans Sillage"
   }
 }

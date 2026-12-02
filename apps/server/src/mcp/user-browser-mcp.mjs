@@ -21,6 +21,7 @@ const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 const INSTRUCTIONS = [
   'These tools act in the user\'s own browser, signed in to their real accounts.',
   'Work in tabs you open (hidden in their window, so they keep theirs); take one of the user\'s tabs only when they point you to it, and release it when done.',
+  'With several browsers linked (named like "MacBook" or "PC"), browser_tabs list shows each; pass `browser` to new or take to pick one, otherwise the one the user turned on last is used.',
   'Read pages with browser_snapshot and pass its references as `target`. Ask the user before anything irreversible: sending, paying, deleting, publishing.',
 ].join(' ')
 
@@ -106,6 +107,7 @@ const TOOLS = [
         index: { type: 'number', description: 'Index in your tabs, for select, close and release (default: current).' },
         tabId: { type: 'number', description: 'The user\'s tab to take, from list.' },
         url: { type: 'string', description: 'URL for new.' },
+        browser: { type: 'string', description: 'Name of the user\'s browser for new and take, as list shows it (default: the one they turned on last).' },
       },
       required: ['action'],
     },

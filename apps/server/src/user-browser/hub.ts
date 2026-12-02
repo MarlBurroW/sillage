@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { WebSocket as ServerSocket } from 'ws'
 import { z } from 'zod'
 import {
+  USER_BROWSER_LABEL_MAX,
   USER_BROWSER_PROOF_LABELS,
   USER_BROWSER_PROTOCOL_VERSION,
   userBrowserHelloSchema,
@@ -29,6 +30,19 @@ const enrollSchema = z.object({
     enabled: z.boolean(),
   }),
 })
+
+/** One of the account's browsers as the tab tools show it; tabs only for an available one. */
+export interface BrowserView {
+  deviceId: string
+  label: string
+  /** `on`: available. `off`: the user's switch is off. `offline`: not connected. */
+  state: 'on' | 'off' | 'offline'
+  /** Where new tabs open when the agent names no browser. */
+  isDefault: boolean
+  /** Chrome's “Allow User Scripts” switch, without which pages cannot be driven. */
+  userScripts: boolean
+  tabs: UserBrowserTab[]
+}
 
 /** Who a conversation belongs to, and what its tab group shows. */
 export interface ConversationInfo {
@@ -98,7 +112,8 @@ export class UserBrowserHub implements RelayHost {
         socket.close(CLOSE.unauthorized, 'unknown_device')
         return
       }
-      socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce) } }))
+      // The name rides along for the popup; extensions before 0.4.0 ignore it.
+      socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce), label: device.label } }))
       this.devices.touch(device.id, Date.now())
       this.register(new ExtensionLink(socket, device.id, device.userId, device.label, params.userAgent, params.version, params.enabled, params.userScripts ?? false))
     })
@@ -116,7 +131,7 @@ export class UserBrowserHub implements RelayHost {
       socket.close(CLOSE.unauthorized, 'ticket')
       return
     }
-    const device = this.devices.create(userId, params.label || 'Browser')
+    const device = this.devices.create(userId, this.freeLabel(userId, params.label))
     socket.send(JSON.stringify({ event: 'enrolled', params: { deviceId: device.id, secret: device.secret } }))
     this.onLinked?.(userId, device.label)
     // The extension reconnects with its new credentials and closes this socket; this is a backstop.
@@ -186,6 +201,23 @@ export class UserBrowserHub implements RelayHost {
     return this.devices.list(userId).length > 0
   }
 
+  /**
+   * Renames one of the account's browsers. Agents pick a browser by name, so two browsers of an
+   * account never share one; the extension shows the new name in its popup.
+   */
+  rename(userId: string, deviceId: string, label: string): 'renamed' | 'not_found' | 'taken' {
+    const device = this.devices.get(deviceId)
+    if (!device || device.userId !== userId) return 'not_found'
+    if (this.devices.list(userId).some((other) => other.id !== deviceId && sameLabel(other.label, label))) return 'taken'
+    this.devices.rename(deviceId, label)
+    const link = this.links.get(deviceId)
+    if (link) {
+      link.label = label
+      link.send('device.label', { label }).catch(() => {})
+    }
+    return 'renamed'
+  }
+
   /** Unlinks a browser: its credentials stop working and its live connection is cut. */
   revoke(userId: string, deviceId: string): boolean {
     if (!this.devices.remove(deviceId, userId)) return false
@@ -200,18 +232,30 @@ export class UserBrowserHub implements RelayHost {
 
   // Agent side.
 
-  /**
-   * The browser new tabs open in: among the owner's linked browsers, the one whose switch was
-   * turned on last, since that is the one the user just made available (measured: with a Mac
-   * and a PC linked, taking the first connected one drove the Mac the user had left).
-   */
-  browserFor(conversationId: string): ExtensionLink {
+  /** The owner's browser an agent acts in: the one it names, else the default one. */
+  browserFor(conversationId: string, name?: string): ExtensionLink {
     const info = this.conversations(conversationId)
     if (!info) throw new UserBrowserError('no_conversation', 'Unknown conversation.')
-    const mine = [...this.links.values()].filter((link) => link.userId === info.userId)
-    if (mine.length === 0) throw new UserBrowserError('offline', 'The user\'s browser is not connected to Sillage: the extension is missing, signed out or the browser is closed.')
-    const on = mine.filter((link) => link.enabled).sort((a, b) => b.enabledAt - a.enabledAt)
-    return on[0] ?? mine[0]!
+    if (name !== undefined) return this.namedBrowser(info.userId, name)
+    const link = this.defaultBrowser(info.userId)
+    if (!link) throw new UserBrowserError('offline', 'The user\'s browser is not connected to Sillage: the extension is missing, signed out or the browser is closed.')
+    return link
+  }
+
+  /**
+   * Every browser of the conversation's owner, with the tabs of the available ones. Listing never
+   * rings: a browser whose switch is off is only named, so the agent can ask for the one it needs.
+   */
+  async browserViews(conversationId: string): Promise<BrowserView[]> {
+    const info = this.conversations(conversationId)
+    if (!info) throw new UserBrowserError('no_conversation', 'Unknown conversation.')
+    const fallback = this.defaultBrowser(info.userId)
+    return Promise.all(this.devices.list(info.userId).map(async (device): Promise<BrowserView> => {
+      const link = this.links.get(device.id)
+      if (!link) return { deviceId: device.id, label: device.label, state: 'offline', isDefault: false, userScripts: false, tabs: [] }
+      const tabs = link.enabled ? await link.send('tabs.list', {}).then((result) => result.tabs, () => null) : null
+      return { deviceId: device.id, label: link.label, state: tabs ? 'on' : 'off', isDefault: link === fallback, userScripts: link.userScripts, tabs: tabs ?? [] }
+    }))
   }
 
   async listTabs(conversationId: string): Promise<UserBrowserTab[]> {
@@ -219,9 +263,12 @@ export class UserBrowserHub implements RelayHost {
     return (await this.guard(conversationId, link, () => link.send('tabs.list', {}))).tabs
   }
 
-  /** `page` (default) drives the tab from inside, like the browser tools; `debugger` serves Playwright. */
-  async take(conversationId: string, tabId: number, mode: 'debugger' | 'page' = 'page'): Promise<Lease> {
-    const link = this.browserFor(conversationId)
+  /**
+   * `page` (default) drives the tab from inside, like the browser tools; `debugger` serves
+   * Playwright. `browser` names one of the user's browsers, else the default one.
+   */
+  async take(conversationId: string, tabId: number, mode: 'debugger' | 'page' = 'page', browser?: string): Promise<Lease> {
+    const link = this.browserFor(conversationId, browser)
     const result = await this.guard(conversationId, link, () => link.send('tabs.take', { owner: this.owner(conversationId), tabId, mode }))
     return this.addLease({ deviceId: link.deviceId, tabId: result.tabId, conversationId, openedByAgent: false, mode, targetInfo: result.targetInfo })
   }
@@ -255,8 +302,8 @@ export class UserBrowserHub implements RelayHost {
   }
 
   /** `background`: a hidden tab driven from inside the page (no banner, untrusted events). */
-  async open(conversationId: string, url: string | undefined, background = false): Promise<Lease> {
-    const link = this.browserFor(conversationId)
+  async open(conversationId: string, url: string | undefined, background = false, browser?: string): Promise<Lease> {
+    const link = this.browserFor(conversationId, browser)
     const result = await this.guard(conversationId, link, () => link.send('tabs.open', { owner: this.owner(conversationId), ...(url ? { url } : {}), ...(background ? { background } : {}) }))
     return this.addLease({ deviceId: link.deviceId, tabId: result.tabId, conversationId, openedByAgent: true, mode: background ? 'page' : 'debugger', targetInfo: result.targetInfo })
   }
@@ -297,6 +344,11 @@ export class UserBrowserHub implements RelayHost {
 
   held(conversationId: string): Lease[] {
     return [...this.leases.values()].filter((lease) => lease.conversationId === conversationId)
+  }
+
+  /** Name of the browser a lease is in, for the agent's list of its tabs. */
+  labelOf(deviceId: string): string {
+    return this.links.get(deviceId)?.label ?? this.devices.get(deviceId)?.label ?? ''
   }
 
   send(conversationId: string, tabId: number, sessionId: string | undefined, method: string, params: Record<string, unknown> | undefined): Promise<unknown> {
@@ -345,10 +397,43 @@ export class UserBrowserHub implements RelayHost {
     } catch (err) {
       if (err instanceof UserBrowserError && err.code === 'switched_off') {
         await link.send('ring', { owner: this.owner(conversationId) }).catch(() => {})
-        throw new UserBrowserError('switched_off', 'The user\'s browser is switched off for Sillage. They now see your request on the extension icon; ask them to turn the switch on, then try again.')
+        throw new UserBrowserError('switched_off', `The user's browser "${link.label}" is switched off for Sillage. They now see your request on its extension icon; ask them to turn the switch on there, then try again.`)
       }
       throw err
     }
+  }
+
+  /**
+   * Among the account's connected browsers, the one whose switch was turned on last, since that is
+   * the one the user just made available (measured: with a Mac and a PC linked, taking the first
+   * connected one drove the Mac the user had left).
+   */
+  private defaultBrowser(userId: string): ExtensionLink | null {
+    const mine = [...this.links.values()].filter((link) => link.userId === userId)
+    const on = mine.filter((link) => link.enabled).sort((a, b) => b.enabledAt - a.enabledAt)
+    return on[0] ?? mine[0] ?? null
+  }
+
+  /** One browser by the name the user gave it, for an agent asked to work “on the PC”. */
+  private namedBrowser(userId: string, name: string): ExtensionLink {
+    const devices = this.devices.list(userId)
+    const device = devices.find((entry) => sameLabel(entry.label, name))
+    if (!device) {
+      const names = devices.map((entry) => `"${entry.label}"`).join(', ')
+      throw new UserBrowserError('unknown_browser', names ? `No browser of the user is named "${name}". Their browsers: ${names}.` : 'The user has not linked a browser yet.')
+    }
+    const link = this.links.get(device.id)
+    if (!link) throw new UserBrowserError('offline', `The browser "${device.label}" is not connected to Sillage: it is closed, or the Sillage extension is not running there.`)
+    return link
+  }
+
+  /** The extension's “Chrome · macOS”, numbered when the account already has a browser by that name. */
+  private freeLabel(userId: string, wanted: string): string {
+    const base = wanted.trim().slice(0, USER_BROWSER_LABEL_MAX) || 'Browser'
+    const taken = this.devices.list(userId).map((device) => device.label)
+    let label = base
+    for (let n = 2; taken.some((other) => sameLabel(other, label)); n++) label = `${base.slice(0, USER_BROWSER_LABEL_MAX - String(n).length - 1)} ${n}`
+    return label
   }
 
   private owner(conversationId: string): UserBrowserOwner {
@@ -382,6 +467,11 @@ export class UserBrowserHub implements RelayHost {
   private leasesOf(deviceId: string): Lease[] {
     return [...this.leases.values()].filter((lease) => lease.deviceId === deviceId)
   }
+}
+
+/** Names compare as people read them, whatever the case and surrounding spaces. */
+function sameLabel(a: string, b: string): boolean {
+  return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
 }
 
 function leaseKey(deviceId: string, tabId: number): string {

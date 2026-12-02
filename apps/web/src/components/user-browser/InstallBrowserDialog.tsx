@@ -1,10 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Check, Copy, Download, Loader2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { USER_BROWSER_LABEL_MAX, type UserBrowserDeviceDto } from '@sillage/protocol'
 import { useCopy } from '../../lib/clipboard'
 import { useTranslate } from '../../lib/i18n'
-import { downloadExtension, useUserBrowsers } from '../../lib/user-browser'
-import { Button, IconButton, InfoHint, cx } from '../ui'
+import { downloadExtension, renameFailure, useRenameUserBrowser, useUserBrowsers } from '../../lib/user-browser'
+import { Button, Field, IconButton, InfoHint } from '../ui'
 
 const EXTENSIONS_PAGE = 'chrome://extensions'
 
@@ -63,12 +64,53 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
               </li>
             ))}
           </ol>
-          <p className={cx('flex items-center gap-2 border-t border-line pt-3 text-sm', linked ? 'text-positive' : 'text-ink-soft')} data-user-browser-install-status>
-            {linked ? <Check size={16} /> : <Loader2 size={16} className="animate-spin" />}
-            {linked ? t('userBrowser.install.linked', { label: linked.label }) : t('userBrowser.install.waiting')}
-          </p>
+          {linked ? (
+            <NameLinkedBrowser key={linked.id} device={linked} onDone={() => onOpenChange(false)} />
+          ) : (
+            <p className="flex items-center gap-2 border-t border-line pt-3 text-sm text-ink-soft" data-user-browser-install-status>
+              <Loader2 size={16} className="animate-spin" />
+              {t('userBrowser.install.waiting')}
+            </p>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  )
+}
+
+/** Right after linking: the moment to name the browser, since agents tell browsers apart by name. */
+function NameLinkedBrowser({ device, onDone }: { device: UserBrowserDeviceDto; onDone: () => void }) {
+  const t = useTranslate()
+  const rename = useRenameUserBrowser()
+  // The extension's “Chrome · macOS” until the user types something better.
+  const [label, setLabel] = useState(device.label)
+  const trimmed = label.trim()
+  const failure = renameFailure(rename.error)
+
+  const finish = (event: FormEvent) => {
+    event.preventDefault()
+    if (trimmed === '' || trimmed === device.label) onDone()
+    else rename.mutate({ id: device.id, label: trimmed }, { onSuccess: onDone })
+  }
+
+  return (
+    <form onSubmit={finish} className="flex flex-col gap-3 border-t border-line pt-3" data-user-browser-install-status>
+      <p className="flex items-center gap-2 text-sm text-positive">
+        <Check size={16} />
+        {t('userBrowser.install.linked', { label: device.label })}
+      </p>
+      <Field
+        label={t('userBrowser.install.name')}
+        value={label}
+        onChange={(event) => setLabel(event.target.value)}
+        maxLength={USER_BROWSER_LABEL_MAX}
+        error={failure ? t(`userBrowser.rename.${failure}`) : undefined}
+        autoFocus
+        data-user-browser-install-name
+      />
+      <div className="flex justify-end">
+        <Button type="submit" busy={rename.isPending} data-user-browser-install-done>{t('userBrowser.install.done')}</Button>
+      </div>
+    </form>
   )
 }
