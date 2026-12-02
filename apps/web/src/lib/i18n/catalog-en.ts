@@ -6117,6 +6117,7 @@ export const en = {
   'claude.notice.permissionModeAdjusted': 'Claude Code is using permission mode {actual} instead of {requested}. Its permission prompts follow the mode actually applied.',
   'claudeAccounts.host.title': 'Host CLI sign-in',
   'claudeAccounts.host.description': 'Shared by conversations that use the CLI sign-in account.',
+  'claudeAccounts.host.dismiss': 'Hide until the date gets closer',
   'claudeAccounts.host.attention': 'Claude sign-in needs attention',
   'claudeAccounts.host.expires': 'Estimated expiry: {date}',
   'claudeAccounts.host.estimate': 'This date can be an estimate. Sign-in may stop working up to three days earlier.',

@@ -91,6 +91,12 @@ export class SessionAccounts {
     return { CODEX_HOME: this.codexAccounts.homes.ensure(account.id) }
   }
 
+  /** Label of the extra Claude account a session runs on; null for the CLI's own sign-in or a missing account. */
+  claudeAccountLabel(conversation: ConversationRow, config: AgentConfig): string | null {
+    if (config.agent !== 'claude' || !config.account) return null
+    return this.claudeAccounts.find(conversation.userId, config.account)?.label ?? null
+  }
+
   antigravityHome(userId: string, accountId: string | null): string | undefined {
     if (!accountId) return undefined
     const account = this.antigravityAccounts.store.find(userId, accountId)

@@ -112,12 +112,33 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
 
+  // The Activity row can be dismissed for this date and level…
+  const expiryRow = activity.getByRole('link', { name: /Connexion Claude à renouveler/ })
+  await page.locator('[data-nav-space="activity"]').click()
+  await expiryRow.hover()
+  await activity.getByRole('button', { name: 'Masquer jusqu’à l’approche de l’échéance', exact: true }).click()
+  await expiryRow.waitFor({ state: 'hidden' })
+  const reloaded = page.waitForResponse((response) => response.url().includes('/api/claude-accounts/host-login'))
+  await page.goto(`${base}/settings/comptes-claude`)
+  await reloaded
+  await page.locator('[data-nav-space="activity"]').click()
+  await activity.waitFor()
+  assert.equal(await expiryRow.count(), 0, 'the dismissal survives a reload')
+
+  await page.goto(`${base}/settings/comptes-claude`)
+  await page.getByRole('heading', { name: 'Connexion du CLI hôte', exact: true }).waitFor()
+
   // A new native expiry causes a real server notification, delivered over /api/ws.
   await setDate(2)
   await page.getByRole('button', { name: 'Revérifier la connexion de l’hôte', exact: true }).click()
   await page.getByText('Renouvelle la connexion maintenant', { exact: false }).waitFor()
   await page.getByRole('button', { name: 'Voir les comptes Claude', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Voir les comptes Claude', exact: true }).click()
+  // …and comes back once the expiry gets closer.
+  await page.locator('[data-nav-space="activity"]').click()
+  await expiryRow.waitFor()
+  await expiryRow.click()
+  await page.getByRole('heading', { name: 'Connexion du CLI hôte', exact: true }).waitFor()
   if (process.env.SHOTS) {
     await mkdir(process.env.SHOTS, { recursive: true })
     await page.screenshot({ path: join(process.env.SHOTS, `${profile}-host-expiry-wide.png`), animations: 'disabled' })

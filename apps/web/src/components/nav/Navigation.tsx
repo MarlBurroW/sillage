@@ -1,4 +1,4 @@
-import { claudeLoginExpiry, conversationPath } from '@sillage/protocol'
+import { conversationPath } from '@sillage/protocol'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
@@ -6,7 +6,7 @@ import { useTabTitle } from '../../lib/tab-title'
 import { useFollowedActivity, type ActivityCounts } from '../../lib/activity'
 import { useCliUpdateNotice } from '../../lib/agents'
 import { benchmarkState, useBenchmarks, useWaitingRuns } from '../../lib/benchmarks'
-import { useClaudeHostLogin } from '../../lib/claude-accounts'
+import { useHostExpiryNotice } from '../../lib/claude-accounts'
 import { useAllConversations, useToggleFavorite } from '../../lib/conversations'
 import { useRefreshLists, useStatusFeed } from '../../lib/conversation-status'
 import { useTranslate } from '../../lib/i18n'
@@ -55,8 +55,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const { data: user } = useCurrentUser()
   const { data: projects, isPending: projectsPending, refetch: reloadProjects } = useProjects()
   const { data: conversations } = useAllConversations()
-  const { data: hostLogin } = useClaudeHostLogin()
-  const hostExpiry = hostLogin && claudeLoginExpiry(hostLogin.loginExpiresAt) ? hostLogin : null
+  const { hostExpiry, dismiss: dismissHostExpiry } = useHostExpiryNotice()
   const toggleFavorite = useToggleFavorite()
   const reorderProjects = useReorderProjects()
   const logout = useLogout()
@@ -199,7 +198,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
               <span className="mt-1 flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => { if (toggleFavorite.variables) toggleFavorite.mutate(toggleFavorite.variables) }}>{t('editor.retry')}</Button><IconButton size="sm" label={t('common.close')} onClick={() => toggleFavorite.reset()}><X size={14} /></IconButton></span>
             </Banner></div>}
             {listed === 'activity' ? (
-              <ActivityColumn runningBenchmarks={runningBenchmarks} waitingRuns={waitingRuns} awaiting={activity.awaiting} running={activity.running} unread={activity.unread} decisions={pending} hostExpiry={hostExpiry} favorites={activity.favorites} projects={projects ?? []} toggleFavorite={toggleFavorite} />
+              <ActivityColumn runningBenchmarks={runningBenchmarks} waitingRuns={waitingRuns} awaiting={activity.awaiting} running={activity.running} unread={activity.unread} decisions={pending} hostExpiry={hostExpiry} dismissHostExpiry={dismissHostExpiry} favorites={activity.favorites} projects={projects ?? []} toggleFavorite={toggleFavorite} />
             ) : listed === 'discussions' ? (
               <DiscussionsColumn conversations={conversations ?? []} toggleFavorite={toggleFavorite} />
             ) : listed === 'benchmarks' ? (

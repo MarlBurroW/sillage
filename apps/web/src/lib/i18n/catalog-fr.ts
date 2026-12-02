@@ -6108,6 +6108,7 @@ export const fr: Catalog = {
   'claude.notice.permissionModeAdjusted': 'Claude Code utilise le mode d’autorisation {actual} au lieu de {requested}. Ses demandes d’autorisation suivent le mode réellement appliqué.',
   'claudeAccounts.host.title': 'Connexion du CLI hôte',
   'claudeAccounts.host.description': 'Partagée par les conversations qui utilisent le compte Connexion du CLI.',
+  'claudeAccounts.host.dismiss': 'Masquer jusqu’à l’approche de l’échéance',
   'claudeAccounts.host.attention': 'Connexion Claude à renouveler',
   'claudeAccounts.host.expires': 'Expiration estimée : {date}',
   'claudeAccounts.host.estimate': 'Cette date peut être une estimation. La connexion peut cesser de fonctionner jusqu’à trois jours avant.',

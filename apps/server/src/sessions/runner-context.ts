@@ -226,11 +226,13 @@ export class RunnerContextFactory {
           activity: this.config.mcp.sillageServer && current.sillageMcp,
           families,
         })
+        // Read before liveSent flips: once per launch, and an account change relaunches.
+        const account = liveSent ? null : claudeAccountNote(this.accounts.claudeAccountLabel(conversation, config))
         liveSent = true
         const references = sessionReferenceContext(
           this.db, conversation.projectId, text, publicUrlOf(this.db, this.config), sillageMcp && (families?.history !== false), conversation.userId,
         )
-        return [live, references].filter((part) => part !== null).join('\n\n') || null
+        return [live, account, references].filter((part) => part !== null).join('\n\n') || null
       },
 
       // Follow MCP server switches except `strictMcp`, which excludes undeclared
@@ -429,4 +431,14 @@ export class RunnerContextFactory {
       },
     }
   }
+}
+
+/**
+ * Claude Code puts the email of the machine's own sign-in (`oauthAccount` in ~/.claude.json) in
+ * its context even when CLAUDE_CODE_OAUTH_TOKEN runs another subscription (probed 2.1.334): asked
+ * which account it uses, the model named the host's. This note gives it the one that pays.
+ */
+function claudeAccountNote(label: string | null): string | null {
+  if (!label) return null
+  return `This session runs on the Claude account “${label}” that the user chose in Sillage; that subscription pays for it. The email address Claude Code shows you belongs to the machine's own CLI sign-in and does not tell which account this session uses. If asked which account you run on, name “${label}”.`
 }

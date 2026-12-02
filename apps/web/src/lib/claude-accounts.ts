@@ -1,5 +1,6 @@
+import { useCallback, useSyncExternalStore } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ClaudeAccount, ClaudeAccountListDto, ClaudeHostLoginDto, ClaudeLoginStatusDto } from '@sillage/protocol'
+import { claudeLoginExpiry, type ClaudeAccount, type ClaudeAccountListDto, type ClaudeHostLoginDto, type ClaudeLoginStatusDto } from '@sillage/protocol'
 import { api } from './api'
 import { useCurrentUser } from './session'
 
@@ -23,6 +24,38 @@ export function useClaudeHostLogin() {
     refetchInterval: 60_000,
     retry: false,
   })
+}
+
+const EXPIRY_DISMISSED_KEY = 'sillage.hostExpiryDismissed'
+const expiryListeners = new Set<() => void>()
+
+function readDismissedExpiry(): string | null {
+  try { return localStorage.getItem(EXPIRY_DISMISSED_KEY) } catch { return null }
+}
+
+function subscribeDismissedExpiry(listener: () => void) {
+  expiryListeners.add(listener)
+  window.addEventListener('storage', listener)
+  return () => { expiryListeners.delete(listener); window.removeEventListener('storage', listener) }
+}
+
+/**
+ * Host sign-in expiry as an Activity row, or null when there is nothing to show. The row can be
+ * dismissed for one expiry date at one level: it comes back when the date gets closer (soon →
+ * urgent → expired) or when a new sign-in brings another date: a warning that cannot be cleared
+ * for ten days ends up ignored.
+ */
+export function useHostExpiryNotice() {
+  const { data } = useClaudeHostLogin()
+  const dismissed = useSyncExternalStore(subscribeDismissedExpiry, readDismissedExpiry, () => null)
+  const level = data ? claudeLoginExpiry(data.loginExpiresAt) : null
+  const stamp = level && data?.loginExpiresAt ? `${data.loginExpiresAt}|${level}` : null
+  const dismiss = useCallback(() => {
+    if (!stamp) return
+    try { localStorage.setItem(EXPIRY_DISMISSED_KEY, stamp) } catch { /* private mode: dismissal lasts until reload */ }
+    for (const listener of expiryListeners) listener()
+  }, [stamp])
+  return { hostExpiry: stamp && stamp !== dismissed ? data ?? null : null, dismiss }
 }
 
 export function useRefreshClaudeHostLogin() {

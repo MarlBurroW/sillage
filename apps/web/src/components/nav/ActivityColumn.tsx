@@ -1,6 +1,6 @@
 import { benchmarkPath, conversationPath, type BenchmarkDto } from '@sillage/protocol'
 import type { ClaudeHostLoginDto, ConversationDto, DecisionDto, ProjectDto } from '@sillage/protocol'
-import { CircleHelp, FlaskConical, History, KeyRound, LayoutGrid } from 'lucide-react'
+import { CircleHelp, FlaskConical, History, KeyRound, LayoutGrid, X } from 'lucide-react'
 import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { activitySectionOf, activityWallPath, type ActivityEntry, type ActivitySection } from '../../lib/activity'
 import type { WaitingRun } from '../../lib/benchmarks'
@@ -22,7 +22,7 @@ import { SessionRow, type FavoriteMutation } from './SessionRow'
  * tile forward. In a phone drawer the wall cannot stand beside the list, so rows open their
  * conversation and headings lead to the wall.
  */
-export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRuns, unread, decisions, hostExpiry, favorites, projects, toggleFavorite }: {
+export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRuns, unread, decisions, hostExpiry, dismissHostExpiry, favorites, projects, toggleFavorite }: {
   awaiting: ActivityEntry[]
   running: ActivityEntry[]
   runningBenchmarks: BenchmarkDto[]
@@ -31,6 +31,7 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
   unread: ActivityEntry[]
   decisions: DecisionDto[]
   hostExpiry: ClaudeHostLoginDto | null
+  dismissHostExpiry: () => void
   /** Account bookmarks across projects, archived threads included: archiving must not hide them. */
   favorites: ConversationDto[]
   projects: ProjectDto[]
@@ -95,6 +96,11 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
                   <span className="sidebar-session-project"><span>{t('claudeAccounts.host.expires', { date: new Date(hostExpiry.loginExpiresAt).toLocaleDateString(locale()) })}</span></span>
                 </span>
               </NavLink>
+              <span className="sidebar-session-actions">
+                <Tooltip label={t('claudeAccounts.host.dismiss')} side="bottom">
+                  <button type="button" aria-label={t('claudeAccounts.host.dismiss')} className="sidebar-session-menu" onClick={dismissHostExpiry}><X size={15} /></button>
+                </Tooltip>
+              </span>
             </li> : null}
             {decisions.map((decision) => (
               <li key={decision.id} className="sidebar-session sidebar-session-wide">
