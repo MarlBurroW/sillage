@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { HttpError } from './errors.js'
+import { isExtensionOriginRequest } from '../browser/personal-origin.js'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -51,6 +52,8 @@ export function registerServerOriginGuard(app: FastifyInstance, publicUrl: () =>
     const upgrade = request.headers.upgrade?.toLowerCase() === 'websocket'
     if (!upgrade && SAFE_METHODS.has(request.method)) return
     if (request.apiToken && request.url.startsWith('/api/v1/')) return
+
+    if (isExtensionOriginRequest(request)) return
 
     const origin = request.headers.origin
     if (origin === undefined) {

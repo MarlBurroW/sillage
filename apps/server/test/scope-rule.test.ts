@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm'
 import { conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users } from '@sillage/db'
 import { DEFAULT_CLAUDE_CONFIG, type McpServer, type McpServerListDto } from '@sillage/protocol'
 import { proposeMcpInstall } from '../src/agents/mcp-install.js'
+import { PersonalBrowserManager } from '../src/browser/personal.js'
 import { proposeSkillInstall } from '../src/skill-library/agent-install.js'
 import { SkillSources } from '../src/skill-library/sources.js'
 import { SkillLibrary } from '../src/skill-library/store.js'
@@ -367,4 +368,19 @@ test('only project owners manage attached folders, and every viewer may edit the
   assert.equal((await call('owner', 'GET', file + '?path=notes.md')).status, 404)
   assert.equal(await readFile(join(path, 'notes.md'), 'utf8'), 'member')
   assert.equal((await call('owner', 'PATCH', '/api/projects/shared', { workspacePath: path })).status, 200)
+})
+
+
+test('personal browsers belong to the conversation account, independently of project ownership and admin role', async t => {
+  const { db } = await harness(t)
+  const personal = new PersonalBrowserManager(db)
+  t.after(() => personal.shutdown())
+  for (const owner of ['owner', 'member']) {
+    for (const caller of ['admin', 'owner', 'member']) {
+      const id = `c-${owner}`
+      assert.equal(personal.status(id, caller).eligible, owner === caller)
+      if (owner === caller) assert.ok(personal.createPairing(id, caller).code)
+      else assert.throws(() => personal.createPairing(id, caller), /Only the conversation owner/)
+    }
+  }
 })

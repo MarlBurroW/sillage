@@ -84,6 +84,8 @@ try {
     return { status: response.status, body: response.status === 204 ? null : await response.json() }
   }
 
+  assert.equal((await call('PATCH', '/api/settings', { agentTools: { browser: true } })).status, 200)
+
   // Install: pinned MCP server; the engine comes from the machine (Playwright cache here).
   let status = (await call('POST', '/api/browser/install')).body
   for (let i = 0; i < 600 && status.installing; i++) {

@@ -51,6 +51,10 @@ export function visibleSections(isAdmin: boolean, capabilities: InstanceCapabili
 /** Read through `visibleSections`, which enforces permissions and capabilities. */
 const SECTIONS: Section[] = [
   {
+    to: 'navigateurs', group: 'personal', labelKey: 'devices.title',
+    descriptionKey: 'devices.description', icon: <Globe size={16} />,
+  },
+  {
     to: 'veille',
     group: 'personal',
     labelKey: 'news.title',

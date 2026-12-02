@@ -20,6 +20,7 @@ export const AGENT_TOOL_FAMILIES = [
   'instructions',
   'project',
   'browser',
+  'personalBrowser',
 ] as const
 export type AgentToolFamily = (typeof AGENT_TOOL_FAMILIES)[number]
 
@@ -38,6 +39,7 @@ export const AGENT_TOOL_DEFAULTS: Record<AgentToolFamily, boolean> = {
   instructions: true,
   project: true,
   browser: false,
+  personalBrowser: false,
 }
 
 /**
@@ -53,6 +55,7 @@ export const SILLAGE_TOOL_FAMILIES: Record<Exclude<AgentToolFamily, 'browser'>, 
     'read_session', 'wait_for_session', 'message_session', 'steer_session', 'interrupt_session', 'reply_session'],
   automations: ['schedule_task', 'create_automation'],
   worktrees: ['create_worktree', 'list_worktrees', 'remove_worktree'],
+  personalBrowser: ['list_browser_tabs', 'control_browser_tab', 'release_browser_tab'],
   actions: ['list_actions', 'register_action', 'remove_action', 'run_action', 'read_action_output'],
   instructions: ['read_instructions', 'edit_instructions', 'write_instructions'],
   project: ['set_project_image', 'attach_project_folder', 'list_project_folders', 'list_mcp_servers', 'install_mcp_server', 'search_skills', 'install_skill'],

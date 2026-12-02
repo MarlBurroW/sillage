@@ -60,8 +60,6 @@ import { BrowserPane } from '../browser/BrowserPane'
 import { PreviewPane, projectTargets } from '../preview/PreviewPane'
 import { usePreviews } from '../../lib/previews'
 import { useBrowsers } from '../../lib/browsers'
-import { useAppSettings } from '../../lib/app-settings'
-import { resolveAgentTools } from '@sillage/protocol'
 import { TerminalsPane } from './TerminalsPane'
 import { QuickOpen } from './QuickOpen'
 
@@ -148,17 +146,16 @@ export function SidePanel({
       : conversationId || !['history', 'agents', 'mcp', 'browser'].includes(chosenTab) ? chosenTab : 'files'
   const treeOpen = usePanelTree()
   const selectedSubAgent = useSelectedSubAgent()
-  // The Browser tab exists where agents may open one (the family is on for this project) or where
-  // one is open anyway (turned off since, still running).
+  // Headless browsers keep their running indicator; personal setup is reachable without one.
   const { data: browsers } = useBrowsers()
-  const { data: appSettings } = useAppSettings()
   // The Preview tab follows the project's dev servers: shown while one listens (always on Desktop,
   // where ports can be named by hand), with their count.
   const { data: previewList } = usePreviews()
   const previewCount = projectId ? projectTargets(previewList?.targets ?? [], projectId, conversationId).length : 0
   const previewTab = projectId !== undefined && (previewCount > 0 || previewList?.mode === 'direct' || chosenTab === 'preview')
   const browserOpen = conversationId !== undefined && (browsers ?? []).some((entry) => entry.conversationId === conversationId)
-  const browserTab = conversationId !== undefined && (browserOpen || resolveAgentTools(appSettings?.agentTools ?? {}, project?.agentTools ?? null).browser)
+  // Personal-browser setup must remain reachable before its tools are enabled.
+  const browserTab = conversationId !== undefined
   /**
    * First render deliberately starts offscreen, entering only next render: elements born in place
    * have no transition and would appear abruptly.

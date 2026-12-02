@@ -1,4 +1,4 @@
-import { Bot, CalendarClock, Download, FileText, FolderCog, GitBranch, Globe, History, ShieldCheck, SquareKanban, Wrench, Zap } from 'lucide-react'
+import { Bot, CalendarClock, Download, FileText, FolderCog, GitBranch, Globe, History, PanelsTopLeft, ShieldCheck, SquareKanban, Wrench, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AGENT_TOOL_DEFAULTS, AGENT_TOOL_FAMILIES, SILLAGE_TOOL_FAMILIES, resolveAgentTools, type AgentToolFamily, type AgentToolSettings } from '@sillage/protocol'
 import { Banner, Button, Card, CardBody, CardHeader, EmptyState, Select, Switch } from '../ui'
@@ -20,12 +20,13 @@ const FAMILY_ICONS: Record<AgentToolFamily, ReactNode> = {
   instructions: <FileText size={16} />,
   project: <FolderCog size={16} />,
   browser: <Globe size={16} />,
+  personalBrowser: <PanelsTopLeft size={16} />,
 }
 
 /** Built into the `sillage` server, then extra tools Sillage adds as their own servers. */
 const GROUPS: { key: 'builtin' | 'extra'; families: AgentToolFamily[] }[] = [
-  { key: 'builtin', families: AGENT_TOOL_FAMILIES.filter((family) => family !== 'browser') },
-  { key: 'extra', families: ['browser'] },
+  { key: 'builtin', families: AGENT_TOOL_FAMILIES.filter((family) => family !== 'browser' && family !== 'personalBrowser') },
+  { key: 'extra', families: ['browser', 'personalBrowser'] },
 ]
 
 /** One row per family; each screen decides what the control does. A wide control (`stack`) goes under the text on phones. */

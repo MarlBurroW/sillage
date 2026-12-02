@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm'
 import { conversationHandoffs, conversations, permissionRequests, projects, scheduledTasks, type ConversationRow, type Db } from '@sillage/db'
 import {
   disabledSillageTools,
+  SILLAGE_TOOL_FAMILIES,
   parseAgentConfig,
   type ConversationStatus,
   type SillageEvent,
@@ -133,6 +134,8 @@ export class RunnerContextFactory {
     // null for a personal discussion, which keeps every built-in tool; `toolFamilies` also covers
     // it for the browser, which follows the instance default there.
     const toolFamilies = agentToolsFor(this.db, this.config, conversation.projectId)
+    // Keep unavailable personal devices out of the tools list as well as refusing their use.
+    if (toolFamilies.personalBrowser) toolFamilies.personalBrowser = this.browsers?.devices.eligible(conversationId) ?? false
     const families = sessionFamilies(this.db, conversation, toolFamilies)
     const memoryDir = () => {
       // Benchmark runs share nothing: a variant that read what the previous one wrote would
@@ -197,7 +200,7 @@ export class RunnerContextFactory {
           conversationId,
           memoryDir: memoryDir(),
           memoryRoot: this.config.paths.memory,
-          disabledTools: families ? disabledSillageTools(families) : [],
+          disabledTools: families ? disabledSillageTools(families) : toolFamilies.personalBrowser ? [] : [...SILLAGE_TOOL_FAMILIES.personalBrowser],
           familyTable: families ? familyTableForMcp() : undefined,
         })
         // Agent browser (tool family `browser`): only when the family is on for this project
@@ -205,7 +208,7 @@ export class RunnerContextFactory {
         // they follow the instance default like personal discussions.
         // `strictMcp` promises only declared servers, like the built-in one below.
         const strict = current.agent === 'claude' && current.strictMcp
-        const browser = this.browsers && !strict && toolFamilies.browser
+        const browser = this.browsers && !strict && (toolFamilies.browser || (toolFamilies.personalBrowser && builtin))
           ? this.browsers.mcpServerFor(conversationId)
           : null
         const servers = [...resolved.servers, ...(browser ? [browser] : []), ...(builtin ? [builtin] : [])]

@@ -29,9 +29,14 @@ export function readAppSettings(db: Db, config: Config): AppSettings {
         ? maxSessions
         : config.limits.maxConcurrentSessions,
     publicUrl: publicUrlOf(db, config),
-    agentTools: sanitizeAgentToolSettings(readValue(db, 'agentTools')),
+    agentTools: readInstanceAgentTools(db),
     previewDomain: previewDomainOf(db, config),
   }
+}
+
+/** The browser relay checks this switch while a tab is in use, including immediately after edits. */
+export function readInstanceAgentTools(db: Db) {
+  return sanitizeAgentToolSettings(readValue(db, 'agentTools'))
 }
 
 /** Public root for links and browser-origin checks. Read only this setting on the HTTP hot path; changes in onboarding and settings must take effect immediately. */
