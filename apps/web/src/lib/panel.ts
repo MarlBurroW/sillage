@@ -77,6 +77,11 @@ export function usePanelLayout() {
   return { containerRef, canDock, docked: canDock && !isExpanded }
 }
 
+/** Open state outside React, for handlers attached once. */
+export function isPanelOpen(): boolean {
+  return concentrationOpen ?? open
+}
+
 export function usePanelOpen(): boolean {
   return useSyncExternalStore(
     subscribe,

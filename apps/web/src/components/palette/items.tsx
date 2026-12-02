@@ -10,6 +10,7 @@ import {
   FolderGit2,
   FolderPlus,
   FolderTree,
+  Keyboard,
   LayoutGrid,
   Link2,
   MessageSquare,
@@ -65,6 +66,7 @@ import {
 import type { PanelTab } from '../../lib/panel'
 import type { SessionCommand } from '../../lib/session-commands'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
+import { setShortcutHelpOpen, shortcutKeys } from '../../lib/shortcuts'
 import { THEMES, THEME_LABELS, type Theme } from '../../lib/theme'
 import { AgentIcon } from '../AgentIcon'
 import { ProjectAvatar } from '../ProjectAvatar'
@@ -147,7 +149,7 @@ function projectItems(t: Translate, project: ProjectDto, current: boolean): Pale
       ],
       target: { type: 'navigate', to: projectViewPath(project.id, projectViewOf(project.id)) },
     },
-    action('new', t('board.newConversation'), `/p/${project.id}/c/new`, <Plus size={ICON} />),
+    { ...action('new', t('board.newConversation'), `/p/${project.id}/c/new`, <Plus size={ICON} />), shortcut: current ? shortcutKeys('newConversation') : undefined },
     action('board', t('shell.project.board'), `/p/${project.id}/board`, <SquareKanban size={ICON} />),
     action('schedules', t('schedule.title'), `/p/${project.id}/schedules`, <CalendarClock size={ICON} />),
     action('settings', t('shell.project.settings'), `/p/${project.id}`, <SlidersHorizontal size={ICON} />),
@@ -355,6 +357,10 @@ function generalItems(sources: PaletteSources): PaletteItem[] {
   }
   const commands = [
     command('new-project', t('shell.projects.add'), <FolderPlus size={ICON} />, { type: 'navigate', to: '/projects/new' }),
+    {
+      ...command('shortcuts', t('shortcuts.title'), <Keyboard size={ICON} />, { type: 'run', run: () => setShortcutHelpOpen(true) }),
+      shortcut: shortcutKeys('help'),
+    },
     command('services', t('services.title'), <Server size={ICON} />, { type: 'navigate', to: '/services' }),
     command('resources', t('resources.title'), <Gauge size={ICON} />, { type: 'navigate', to: '/resources' }),
     command('consumption', t('consumption.title'), <ChartColumn size={ICON} />, { type: 'navigate', to: '/consumption' }),

@@ -973,6 +973,7 @@ export function Composer({
           <ComposerHighlights text={text} ranges={highlights} textarea={textarea} className={TEXT_BOX} />
           <textarea
             ref={textarea}
+            data-composer-input
             value={text}
             onChange={(event) => {
               setText(event.target.value)

@@ -34,6 +34,11 @@ export function useNavColumnFolded(): boolean {
   )
 }
 
+/** Folded state outside React, for handlers attached once. */
+export function isNavColumnFolded(): boolean {
+  return hidden
+}
+
 export function setNavColumnFolded(next: boolean): void {
   if (next === hidden) return
   hidden = next

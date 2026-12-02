@@ -11,6 +11,7 @@ import { useTranslate } from '../lib/i18n'
 import { useCapability } from '../lib/instance'
 import { useRememberContext } from '../lib/last-context'
 import { setPanelConcentration } from '../lib/panel'
+import { useGlobalShortcuts } from '../lib/shortcuts'
 import { restoreSidebarWidth } from '../lib/sidebar'
 import { useMediaQuery, useVisualViewport } from '../lib/viewport'
 import { lazyWithReload } from '../lib/lazy-reload'
@@ -22,6 +23,7 @@ import { Logo } from './Logo'
 import { MobileNavigationButton, MobileNavigationContext } from './MobileNavigation'
 import { Navigation } from './nav/Navigation'
 import { RadioPlayer } from './RadioPlayer'
+import { ShortcutsDialog } from './ShortcutsDialog'
 import { Toaster } from './Toaster'
 import { ActionRunNotices } from './actions/ActionRunNotices'
 import { UpdatePrompt } from './UpdatePrompt'
@@ -74,6 +76,8 @@ export function AppShell() {
   const automationRoute = useMatch('/p/:projectId/schedules/:taskId')
   const contextualHeader = Boolean(conversationRoute || discussionRoute || boardRoute || servicesRoute || resourcesRoute || consumptionRoute || wallRoute || schedulesRoute || automationRoute)
   const navInactive = concentration || (!wide && !navOpen)
+  // Drafts match these too: the panel opens beside a new conversation as well.
+  useGlobalShortcuts({ wide, panelRoute: Boolean(conversationRoute || discussionRoute) })
   useVisualViewport()
   useFileDropGuard()
   useRememberContext()
@@ -213,6 +217,7 @@ export function AppShell() {
       <RadioPlayer />
       <InterfaceTour />
       <Toaster />
+      <ShortcutsDialog />
       <ActionRunNotices />
     </div>
     </MobileNavigationContext.Provider>
