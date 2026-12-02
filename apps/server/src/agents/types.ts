@@ -119,6 +119,8 @@ export interface OutgoingMention {
 
 /** Common CLI contract (invariant I3). Other server code knows only this interface: adding CLIs requires implementations without changing routes, journals or frontends. */
 export interface AgentRunner {
+  /** Native history must be closed before another runner can use it. */
+  readonly requiresConfirmedExit?: boolean
   readonly conversationId: string
   /** Actual running configuration, potentially differing from stored requests until unsupported live changes trigger restart. Enables users to see which settings govern current turns. */
   readonly appliedConfig: AgentConfig

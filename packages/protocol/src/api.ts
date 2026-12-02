@@ -355,6 +355,8 @@ export const updateConversationBodySchema = z
   })
   .partial()
 
+export const resumeQueuedBodySchema = z.object({ recoveryToken: z.string().uuid() })
+
 export const sendMessageBodySchema = messagePayloadSchema
 
 /**

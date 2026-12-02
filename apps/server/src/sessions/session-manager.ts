@@ -1,5 +1,7 @@
 import type { McpOAuthService } from '../mcp-oauth/service.js'
 import type { BrowserManager } from '../browser/manager.js'
+import { canonicalMainFolder } from '../projects/folder-path.js'
+import { isUnder } from '../agents/paths.js'
 import { detach } from '../detach.js'
 import { EventEmitter } from 'node:events'
 import { and, eq } from 'drizzle-orm'
@@ -44,7 +46,7 @@ import { closeInterruptedTurn, closeOpenTurn, expireOpenPrompts, recoverInterrup
 import { SessionAccounts } from './session-accounts.js'
 import type { GitCredentialStore } from '../git-credentials/store.js'
 import { RunnerContextFactory } from './runner-context.js'
-import { ClientMessageDedupe, MessageQueue } from './message-queue.js'
+import { hasMessageReceipt, identity, MessageQueue } from './message-queue.js'
 import { TurnCheckpoints, type RestoreResult } from './turn-checkpoints.js'
 import { ProjectMoves } from './project-moves.js'
 import { RunnerPool } from './runner-pool.js'
@@ -90,8 +92,11 @@ export interface StatusBroadcast {
 export class SessionManager {
   private readonly pool: RunnerPool
   private readonly cliGate: CliGate
-  private readonly clientMessages = new ClientMessageDedupe()
+  /** A turn can report idle before the CLI answers an outstanding steer. */
+  private readonly steering = new Map<string, number>()
   private readonly queue: MessageQueue
+  private readonly restoring = new Map<string, Promise<RestoreResult>>()
+  private readonly compacting = new Set<string>()
   private readonly turnCheckpoints: TurnCheckpoints
   private readonly moves: ProjectMoves
   private readonly delivery: MessageDelivery
@@ -121,7 +126,7 @@ export class SessionManager {
     this.statusBus.setMaxListeners(200)
     this.cliGate = new CliGate(registry)
     this.accounts = new SessionAccounts(log, claudeAccounts, codexAccounts, grokAccounts, antigravityAccounts, copilotAccounts)
-    this.queue = new MessageQueue(log)
+    this.queue = new MessageQueue(db, log)
     this.pool = new RunnerPool(db, log, config, registry, usage, {
       isQuiescent: (conversationId) => this.isQuiescent(conversationId),
       assertOpen: () => this.assertOpen(),
@@ -133,6 +138,8 @@ export class SessionManager {
     })
     this.turnCheckpoints = new TurnCheckpoints(db, log, (conversationId) => this.workingDirectory(conversationId))
     this.delivery = new MessageDelivery(log, this.pool, this.turnCheckpoints, this.queue, {
+      closing: () => this.closing,
+      waitingForRestore: (conversation) => this.waitingForRestore(conversation),
       openCheckpoint: (conversation) => this.openCheckpoint(conversation),
       setStatus: (conversationId, status) => this.setStatus(conversationId, status),
       settleIdle: (conversationId) => this.settleIdle(conversationId),
@@ -194,7 +201,9 @@ export class SessionManager {
 
   /** At startup no conversations can legitimately run: runners died with the previous process. Leaving `running` would misrepresent state and block messages. */
   recoverInterrupted(): string[] {
-    return recoverInterrupted(this.db, this.log)
+    const interrupted = recoverInterrupted(this.db, this.log)
+    this.queue.recover()
+    return interrupted
   }
 
   private loadConversation(conversationId: string): ConversationRow {
@@ -357,7 +366,7 @@ export class SessionManager {
 
   private phase(conversationId: string): ConversationPhase {
     if (this.moves.isMoving(conversationId)) return 'moving'
-    if (this.pendingDeliveries.has(conversationId)) return 'delivering'
+    if (this.pendingDeliveries.has(conversationId) || this.steering.has(conversationId)) return 'delivering'
     if (this.startingRunners.has(conversationId)) return 'starting'
     const managed = this.runners.get(conversationId)
     if (!managed) return 'cold'
@@ -384,6 +393,7 @@ export class SessionManager {
 
   /** On returning idle, apply pending restarts before flushing queues. Restarts call `setStatus('idle')` and reenter here; clear flags beforehand so reentry goes directly to queues and pending messages reach reconfigured runners. */
   private async settleIdle(conversationId: string): Promise<void> {
+    if (this.steering.has(conversationId) || this.closing) return
     if (this.moves.isPending(conversationId)) {
       await this.moves.apply(conversationId)
       return
@@ -415,14 +425,20 @@ export class SessionManager {
     // queued until the next idle transition.
     if (this.isBusy(conversationId)) return
 
-    const next = this.queue.shift(conversationId)
-    if (!next) return
-
+    const next = this.queue.next(conversationId)
+    if (!next || this.closing) return
+    const input = this.queue.take(next, 'preparing')
     try {
-      const prepared = this.prepareSend(conversationId, next.mentions)
-      this.delivery.announce(prepared.conversation, next.text, next.attachments, prepared.resolved, next.skills)
-      await this.delivery.deliver(prepared.conversation, prepared.release, next.text, next.attachments, prepared.resolved, next.skills)
+      const prepared = this.prepareSend(conversationId, input.mentions)
+      try {
+        this.delivery.announce(prepared.conversation, next.queueId, input.text, input.attachments, prepared.resolved, input.skills)
+      } catch (err) {
+        prepared.release()
+        throw err
+      }
+      await this.delivery.deliver(prepared.conversation, next.queueId, prepared.release, input.text, input.attachments, prepared.resolved, input.skills)
     } catch (err) {
+      this.queue.fail(conversationId, next.queueId)
       this.log.append(conversationId, {
         type: 'error',
         code: 'queued_message_failed',
@@ -434,34 +450,34 @@ export class SessionManager {
     }
   }
 
-  /** Removes queued messages for injection into current turns. Remove before asynchronous CLI calls to prevent `flushQueue` sending them again during round trips; restore their positions on rejection, preserving original turn-end waits. */
+  /** Reserve before steering so a simultaneous turn end cannot also send this entry. */
   async steerQueued(
     conversationId: string,
     queueId: string,
   ): Promise<'steered' | 'gone' | 'unavailable'> {
-    const queued = this.queue.peek(conversationId, queueId)
-    if (!queued) return 'gone'
-
+    this.assertOpen()
+    const queued = this.queue.get(conversationId, queueId)
+    if (!queued || queued.state !== 'queued') return 'gone'
     const managed = this.runners.get(conversationId)
     if (!managed) return 'unavailable'
-
-    // Resolve before taking the entry out: a throw here must leave the message in the queue, since
-    // only the steer call below puts it back on failure.
-    const conversation = this.loadConversation(conversationId)
-    const resolved = this.resolveMentions(this.resolveCwd(conversation), queued.mentions)
-    const { entry, restore } = this.queue.take(conversationId, queueId)!
-
-    let steered = false
+    const entry = this.queue.take(queued, 'steering')
+    let resolved: OutgoingMention[]
     try {
-      steered = await managed.runner.steer(entry.text, entry.attachments, resolved, entry.skills)
-    } finally {
-      if (!steered) restore()
+      resolved = this.resolveMentions(this.resolveCwd(this.loadConversation(conversationId)), entry.mentions)
+    } catch (err) {
+      this.queue.reject(conversationId, queueId)
+      throw err
     }
-    if (!steered) return 'unavailable'
+    const steered = await this.deliverSteer(conversationId, queueId, () =>
+      managed.runner.steer(entry.text, entry.attachments, resolved, entry.skills))
+    return steered ? 'steered' : 'unavailable'
+  }
 
-    this.log.append(conversationId, { type: 'message.dequeued', queueId, reason: 'steered' })
-    this.pool.touch(conversationId)
-    return 'steered'
+  resumeQueued(conversationId: string, queueId: string, recoveryToken: string): boolean {
+    this.assertOpen()
+    const result = this.queue.resume(conversationId, queueId, recoveryToken)
+    if (result === 'released') detach(this.flushQueue(conversationId), 'resumed message delivery')
+    return result !== 'gone'
   }
 
   /** Removes queued messages before sending. */
@@ -525,24 +541,38 @@ export class SessionManager {
     skills: string[] = [],
     options: SteerOptions = {},
   ): Promise<boolean> {
-    // Network retries must not steer twice: the first already delivered.
-    if (!this.clientMessages.claim(conversationId, clientMessageId)) return true
+    this.assertOpen()
+    const input = { clientMessageId, text, attachments, mentions, skills }
+    if (hasMessageReceipt(this.db, conversationId, clientMessageId, identity(input))) return true
+    const managed = this.runners.get(conversationId)
+    if (!managed) return false
+    const conversation = this.loadConversation(conversationId)
+    const resolved = this.resolveMentions(this.resolveCwd(conversation), mentions)
+    const queueId = this.queue.accept(conversationId, input, 'steering')
+    return this.deliverSteer(conversationId, queueId, () =>
+      managed.runner.steer(text, attachments, resolved, skills, options))
+  }
 
-    // Rejected or failed steering delivered nothing: callers fall back to
-    // ordinary sends using the same ID, which must not count as duplicates.
-    let steered = false
+  private async deliverSteer(conversationId: string, queueId: string, send: () => Promise<boolean>): Promise<boolean> {
+    this.steering.set(conversationId, (this.steering.get(conversationId) ?? 0) + 1)
     try {
-      const managed = this.runners.get(conversationId)
-      if (!managed) return false
-
-      const conversation = this.loadConversation(conversationId)
-      const resolved = this.resolveMentions(this.resolveCwd(conversation), mentions)
-
-      steered = await managed.runner.steer(text, attachments, resolved, skills, options)
-      if (steered) this.pool.touch(conversationId)
+      const steered = await send()
+      if (this.closing) return steered
+      if (steered) {
+        this.queue.finish(conversationId, queueId, 'steered')
+        this.pool.touch(conversationId)
+      } else this.queue.reject(conversationId, queueId)
       return steered
+    } catch (err) {
+      if (!this.closing) this.queue.fail(conversationId, queueId)
+      throw err
     } finally {
-      if (!steered) this.clientMessages.release(conversationId, clientMessageId)
+      const remaining = this.steering.get(conversationId)! - 1
+      if (remaining > 0) this.steering.set(conversationId, remaining)
+      else {
+        this.steering.delete(conversationId)
+        if (!this.closing && this.phase(conversationId) === 'idle') detach(this.settleIdle(conversationId), 'queue flush after a steer')
+      }
     }
   }
 
@@ -556,31 +586,26 @@ export class SessionManager {
   ): Promise<void> {
     this.assertOpen()
     if (this.moves.isPending(conversationId)) await this.moves.apply(conversationId)
-    if (!this.clientMessages.claim(conversationId, clientMessageId)) return
-
-    // During active turns, messages wait rather than enter CLIs
-    // and mix into current-turn context.
+    const input = { clientMessageId, text, attachments, mentions, skills }
+    if (hasMessageReceipt(this.db, conversationId, clientMessageId, identity(input))) return
     if (this.isBusy(conversationId) || this.moves.isPending(conversationId)) {
-      this.queue.push(conversationId, { clientMessageId, text, attachments, mentions, skills })
+      this.queue.accept(conversationId, input, 'queued')
       this.pool.touch(conversationId)
       return
     }
 
-    let prepared: ReturnType<SessionManager['prepareSend']>
+    const prepared = this.prepareSend(conversationId, mentions)
+    let queueId: string | undefined
     try {
-      prepared = this.prepareSend(conversationId, mentions)
+      queueId = this.queue.accept(conversationId, input, 'preparing')
+      this.delivery.announce(prepared.conversation, queueId, text, attachments, prepared.resolved, skills)
     } catch (err) {
-      // Sends failed before reaching CLIs: release IDs so clients can retry
-      // without deduplication swallowing their messages.
-      this.clientMessages.release(conversationId, clientMessageId)
+      prepared.release()
+      if (queueId) this.queue.reject(conversationId, queueId)
       throw err
     }
-    this.delivery.announce(prepared.conversation, text, attachments, prepared.resolved, skills)
-    // Detached: the reply is 'accepted' and the thread already shows the message. The CLI start
-    // that follows is what took seconds on Windows.
-    detach(this.delivery.deliver(prepared.conversation, prepared.release, text, attachments, prepared.resolved, skills).then((delivered) => {
-      if (!delivered) this.clientMessages.release(conversationId, clientMessageId)
-    }), 'message delivery')
+    // A cold CLI can take seconds on Windows; acceptance and the payload are durable before this reply.
+    detach(this.delivery.deliver(prepared.conversation, queueId, prepared.release, text, attachments, prepared.resolved, skills), 'message delivery')
   }
 
   /** Synchronous part of a send: the conversation, the CLI lock and the mentions. Invalid mentions must reject sends rather than leave launched sessions with lost messages. */
@@ -622,25 +647,47 @@ export class SessionManager {
       )
     }
     const cwd = this.workingDirectory(conversationId)
-    // Sessions sharing the directory (the project root, typically) would have their files
-    // rewritten in the middle of a turn without knowing it.
-    const sharing = [...new Set([...this.runners.keys(), ...this.pendingDeliveries.keys()])].find((id) =>
-      id !== conversationId && this.isBusy(id) && this.workingDirectoryOrNull(id) === cwd,
-    )
-    if (sharing) {
-      throw new HttpError(409, 'checkpoint_workspace_busy', 'Another session is working in this directory: wait for its turn to finish before restoring.')
+    const target = canonicalMainFolder(cwd)
+    const active = new Set([
+      ...this.runners.keys(), ...this.pendingDeliveries.keys(), ...this.startingRunners.keys(), ...this.compacting,
+    ])
+    for (const id of active) {
+      const activeTurn = this.isBusy(id) || this.startingRunners.has(id) || this.compacting.has(id)
+      if (!activeTurn && !this.hasDetachedWork(id) && this.runners.get(id)?.closing === undefined) continue
+      const folders = this.turnFolders(this.loadConversation(id))
+      if (folders.some(other => isUnder(target, other) || isUnder(other, target))) {
+        throw new HttpError(409, 'checkpoint_workspace_busy', 'This workspace overlaps active session work.')
+      }
+    }
+    if (this.overlappingRestores(target).length > 0) {
+      throw new HttpError(409, 'checkpoint_restore_in_progress', 'A checkpoint is being restored in this workspace.')
     }
 
-    return this.turnCheckpoints.restore(cwd, conversationId, key, options)
+    // Admission and reservation are synchronous. New deliveries see the reservation before any
+    // Git operation can yield, and keep their pending status until it clears.
+    const restore = this.turnCheckpoints.restore(cwd, conversationId, key, options)
+    this.restoring.set(target, restore)
+    try {
+      return await restore
+    } finally {
+      this.restoring.delete(target)
+    }
   }
 
-  /** `workingDirectory` for a conversation that may have been deleted meanwhile. */
-  private workingDirectoryOrNull(conversationId: string): string | null {
-    try {
-      return this.workingDirectory(conversationId)
-    } catch {
-      return null
-    }
+  private overlappingRestores(target: string): Promise<RestoreResult>[] {
+    return [...this.restoring].filter(([cwd]) => isUnder(target, cwd) || isUnder(cwd, target)).map(([, restore]) => restore)
+  }
+
+  private turnFolders(conversation: ConversationRow): string[] {
+    const configured = canonicalMainFolder(this.resolveCwd(conversation))
+    const running = this.runners.get(conversation.id)?.cwd
+    return running && running !== configured ? [configured, running] : [configured]
+  }
+
+  private waitingForRestore(conversation: ConversationRow): Promise<unknown> | undefined {
+    if (this.restoring.size === 0) return undefined
+    const overlaps = this.turnFolders(conversation).flatMap(folder => this.overlappingRestores(folder))
+    if (overlaps.length) return Promise.allSettled(overlaps)
   }
 
   /** Gives forks source snapshots so copied journal markers resolve. */
@@ -655,7 +702,7 @@ export class SessionManager {
 
   /** Compacts conversation context. Restart cold runners because compaction requires loaded sessions and the next message would resume them anyway. */
   async compact(conversationId: string): Promise<boolean> {
-    if (this.isBusy(conversationId)) {
+    if (this.isBusy(conversationId) || this.compacting.has(conversationId)) {
       throw new HttpError(
         409,
         'conversation_busy',
@@ -665,12 +712,16 @@ export class SessionManager {
 
     const conversation = this.loadConversation(conversationId)
     const release = this.useCli(conversation.agent)
+    this.compacting.add(conversationId)
     try {
+      const restore = this.waitingForRestore(conversation)
+      if (restore) await restore
       const runner = await this.pool.ensure(conversation)
       const compacted = await runner.compact()
       if (compacted) this.pool.touch(conversationId)
       return compacted
     } finally {
+      this.compacting.delete(conversationId)
       release()
     }
   }
@@ -849,16 +900,14 @@ export class SessionManager {
         closeInterruptedTurn(this.db, this.log, conversationId, 'The daemon stopped during this conversation. The agent was interrupted.')
         const delivery = this.pendingDeliveries.get(conversationId)
         // A CLI that comes up after this snapshot is stopped by `deliver` instead of receiving the message.
-        if (delivery && !delivery.handing) delivery.cancel = 'terminate'
+        if (delivery && !delivery.handing) delivery.cancel = 'shutdown'
         const managed = this.runners.get(conversationId)
         if (managed) managed.status = 'interrupted'
-        // Already expired from the journal: `stopRunner` would announce them a second time.
-        this.queue.discard(conversationId)
       } catch (err) {
         console.error(`sillage: closing the turn of ${conversationId} failed`, err)
       }
     }
-    await Promise.allSettled([...this.runners.keys()].map((id) => this.pool.stop(id)))
+    await Promise.allSettled([...this.runners.keys()].map((id) => this.pool.stop(id, { keepQueue: true })))
   }
 
   private assertOpen(): void {

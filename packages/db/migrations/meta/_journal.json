@@ -603,6 +603,13 @@
       "when": 1796167811451,
       "tag": "0085_mean_outlaw_kid",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "6",
+      "when": 1796227724704,
+      "tag": "0086_silent_stranger",
+      "breakpoints": true
     }
   ]
 }

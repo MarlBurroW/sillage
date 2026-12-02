@@ -1,7 +1,9 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { launchOf } from '../launch.js'
 import { createInterface, type Interface } from 'node:readline'
+import { Socket } from 'node:net'
 import type { InitializeRequest, InitializeResponse } from '@agentclientprotocol/sdk'
+import { RunnerExitTimeout } from '../session-close.js'
 import { detach } from '../../detach.js'
 
 /** Newline-delimited stdio JSON-RPC Agent Client Protocol used by editors such as Zed and Grok's `grok agent stdio`. Handwritten transport with official SDK types rather than `ClientSideConnection`, whose zod validation would reject agent-specific session/update variants (`_x.ai/…`) instead of showing unknown notices once. Like Codex app-server: minimal transport without business logic; runners decide translations. */
@@ -52,6 +54,7 @@ export class AcpClient {
   private readonly pending = new Map<number, PendingCall>()
   private nextId = 1
   private closed = false
+  private waitingForExit: Promise<void> | null = null
   private stderrTail = ''
 
   constructor(private readonly options: AcpClientOptions) {
@@ -84,10 +87,21 @@ export class AcpClient {
     return this.child.pid
   }
 
+  private releaseOutput(): void {
+    this.reader.close()
+    this.child.stderr.removeAllListeners('data')
+    // A surviving service can still write the inherited pipes. Drain them without keeping
+    // this Node instance or its session callbacks alive for the lifetime of the service.
+    for (const stream of [this.child.stdout, this.child.stderr]) {
+      stream.resume()
+      if (stream instanceof Socket) stream.unref()
+    }
+  }
+
   private fail(error: Error, code: number | null = null): void {
     if (this.closed) return
     this.closed = true
-    this.reader.close()
+    this.releaseOutput()
     this.child.kill()
     this.rejectAll(error)
     this.options.onExit?.(code, this.stderrTail)
@@ -202,10 +216,8 @@ export class AcpClient {
   close(): void {
     if (this.closed) return
     this.closed = true
-    this.reader.close()
-    // Close stdin first so ACP agents persist sessions and shut down gracefully;
-    // signals follow for agents that
-    // linger.
+    this.releaseOutput()
+    // EOF gives the CLI time to commit native history before it is signalled.
     this.child.stdin.end()
     const child = this.child
     setTimeout(() => {
@@ -216,11 +228,29 @@ export class AcpClient {
 
   /** Native SQLite histories must be closed before another account resumes them. */
   async closeAndWait(): Promise<void> {
-    if (this.child.exitCode !== null || this.child.signalCode !== null || !this.child.pid) { this.close(); return }
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => this.child.kill('SIGKILL'), 5_000)
-      this.child.once('close', () => { clearTimeout(timer); resolve() })
+    if (!this.child.pid || this.child.exitCode !== null || this.child.signalCode !== null) {
       this.close()
-    })
+      return
+    }
+    if (this.waitingForExit) return this.waitingForExit
+    // A descendant can keep the pipes open indefinitely. The CLI's exit is the point at
+    // which its SQLite handles are gone. Never signal unrelated work holding its stdio.
+    const child = this.child
+    this.waitingForExit = new Promise<void>((resolve, reject) => {
+      const force = setTimeout(() => child.kill('SIGKILL'), 5_000)
+      const deadline = setTimeout(() => {
+        cleanup()
+        reject(new RunnerExitTimeout(`Could not confirm that ${this.options.label} (PID ${child.pid}) stopped.`))
+      }, 7_000)
+      const onExit = () => { cleanup(); resolve() }
+      function cleanup() {
+        clearTimeout(force)
+        clearTimeout(deadline)
+        child.off('exit', onExit)
+      }
+      child.once('exit', onExit)
+      this.close()
+    }).finally(() => { this.waitingForExit = null })
+    return this.waitingForExit
   }
 }

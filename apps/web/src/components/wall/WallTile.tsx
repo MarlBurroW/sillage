@@ -2,6 +2,7 @@ import { conversationPath, worktreeDisplayState, type ConversationDto, type Deci
 import { ArrowUp, EyeOff, MessageCircleQuestion, Pin, PinOff, Square, SquareArrowOutUpRight, X } from 'lucide-react'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { messageAttempt, type MessageAttempt } from '../../lib/composer-drafts'
 import { describeActivity } from '../../lib/chat-fold'
 import { interruptConversation, sendMessage } from '../../lib/conversations'
 import { relativeDate } from '../../lib/dates'
@@ -178,6 +179,7 @@ function ReadTracker({ conversationId, lastSeq }: { conversationId: string; last
 function TileComposer({ conversationId, running, onLeave }: { conversationId: string; running: boolean; onLeave: () => void }) {
   const t = useTranslate()
   const [text, setText] = useState('')
+  const retry = useRef<MessageAttempt | undefined>(undefined)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submit = async (event: FormEvent) => {
@@ -188,7 +190,10 @@ function TileComposer({ conversationId, running, onLeave }: { conversationId: st
     setError(null)
     try {
       // While a turn runs, the server queues the message like the main composer does.
-      await sendMessage(conversationId, message)
+      const attempt = messageAttempt(retry.current, [conversationId, message])
+      retry.current = attempt
+      await sendMessage(conversationId, attempt.id, message)
+      retry.current = undefined
       setText('')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))

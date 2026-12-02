@@ -472,6 +472,8 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('message.queued'),
     queueId: z.string(),
+    recovery: z.enum(['held', 'uncertain']).optional(),
+    recoveryToken: z.string().uuid().optional(),
     text: z.string(),
     /** Attachment count, displayed without exposing their contents. */
     attachmentCount: z.number().default(0),

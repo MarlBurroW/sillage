@@ -94,7 +94,7 @@ import { badRequest } from '../../http/errors.js'
 import { CodexAppServerClient, CodexRpcError } from './app-server-client.js'
 import { CodexAsyncQuestions } from './async-questions.js'
 import { startedItem, completedItem } from './item-events.js'
-import { NOTIFICATION_POLICY } from './notification-policy.js'
+import { notificationShapeError, NOTIFICATION_POLICY } from './notification-policy.js'
 import { CodexSubAgentUsage, CodexTurnUsage } from './turn-usage.js'
 import { CLIENT_INFO } from './client-info.js'
 import { codexErrorCode, describeTurnError } from './errors.js'
@@ -282,6 +282,7 @@ export class CodexRunner implements AgentRunner {
   private readonly childThreads = new Map<string, ChildThread>()
   private readonly turnUsage = new CodexTurnUsage()
   private readonly subAgentUsage = new CodexSubAgentUsage()
+  private readonly warnedNotificationShapes = new Set<string>()
   private readonly startedItems = new Set<string>()
   private readonly completedItems = new Set<string>()
   private readonly durations = new ToolDurations()
@@ -682,6 +683,15 @@ export class CodexRunner implements AgentRunner {
   }
 
   private translate(method: string, params: unknown): void {
+    const reason = notificationShapeError(method, params)
+    if (reason) {
+      const key = `${method}:${reason}`
+      if (!this.warnedNotificationShapes.has(key)) {
+        this.warnedNotificationShapes.add(key)
+        this.notice('codex_translation_failed', `Sillage cannot read Codex event ${method}: ${reason}`, 'warning', { method, reason })
+      }
+      return
+    }
     if (method === 'thread/started') {
       const { thread } = params as ThreadStartedNotification
       if (thread.parentThreadId) {

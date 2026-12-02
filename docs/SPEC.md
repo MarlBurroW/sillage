@@ -120,9 +120,13 @@ derived from data rather than another setting to maintain.
 
 ### I5. Idempotent sending
 
-Client generates `client_message_id` (UUID) per sent message. Retries after network
-timeouts using the same ID are ignored server-side. Otherwise, mobile messages
-send twice whenever the network falters.
+The client keeps the UUID of an unchanged send across an ambiguous network failure.
+The server stores a receipt scoped to the conversation and rejects reuse for different content.
+Resending an accepted request returns its acknowledgement, including after a server restart.
+A first message also identifies its draft within the account and project, so retrying creation
+opens the same conversation. A receipt records handover to the adapter. Some adapters enqueue
+input locally and have no native acknowledgement at that point. An interrupted handover stays
+available for explicit review.
 
 ---
 
@@ -1099,9 +1103,13 @@ Queue lives server-side, not CLI: messages pushed mid-turn are consumed immediat
 there. That is precisely steering below, not ordinary sending. Sillage therefore
 provides determinism and identical defaults for both CLIs.
 
-Queue is in memory: messages never reaching CLI need not survive restart. Journal
-still records enough for clean recovery closure (`EventLog.openQueuedMessages`),
-otherwise replay would show them queued forever.
+SQLite stores the message text, attachments, mentions, skills and queue order until delivery.
+The receipt and the initial queue event commit together. At startup, unstarted messages wait for
+explicit release. A message being handed to the CLI at shutdown is marked uncertain because its
+external effects may already have happened. The user can discard it or authorize a new turn.
+Each hold has a fresh confirmation token, so a delayed retry from another tab cannot authorize
+a subsequent attempt.
+Older journal-only entries expire because they lack the payload needed to send them again.
 
 **Steer active turn.** Message is taken **immediately** inside existing turn,
 rather than waiting like queue. Both CLIs support it through unrelated mechanisms.

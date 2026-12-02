@@ -92,6 +92,7 @@ export interface CopilotRunnerOptions {
  * completed by the session events subscribed at `initialize`; see `launch.ts`.
  */
 export class CopilotRunner implements AgentRunner {
+  readonly requiresConfirmedExit = true
   readonly conversationId: string
   private config: CopilotConfig
   private client: AcpClient | null = null
@@ -827,7 +828,7 @@ export class CopilotRunner implements AgentRunner {
     // A second prompt cancels the one in progress (probed on 1.0.116): let a compaction finish.
     await this.compacting
     if (this.refresh || !this.client) {
-      const old = this.client; this.client = null; await old?.closeAndWait()
+      await this.closeClient()
       await this.start(); this.refresh = false
     }
     const { promptText } = describeOutgoingMessage(message, attachments, this.ctx.sessionReferenceContext?.(message, this.config))
@@ -963,11 +964,20 @@ export class CopilotRunner implements AgentRunner {
   async steer(): Promise<boolean> { return false }
   async stopBackgroundTask(): Promise<boolean> { return false }
 
+  private async closeClient(): Promise<void> {
+    const client = this.client
+    this.client = null
+    try { await client?.closeAndWait() }
+    catch (error) {
+      this.client = client
+      throw error
+    }
+  }
+
   async stop(): Promise<void> {
     this.turn.dispose()
     this.interactions.expireAll()
-    const client = this.client; this.client = null
-    await client?.closeAndWait()
+    await this.closeClient()
     rmSync(this.instructionsRoot, { recursive: true, force: true })
     rmSync(this.mcpConfigFile, { force: true })
   }

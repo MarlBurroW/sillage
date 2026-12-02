@@ -1,4 +1,59 @@
 import type { ServerNotification } from '@sillage/codex-bindings'
+import { z } from 'zod'
+
+// Validate the fields read by the translator before it changes the reply buffer or closes a turn.
+// New protocol fields and new item kinds still reach the existing translation policy.
+const itemIds = { threadId: z.string(), turnId: z.string(), itemId: z.string() }
+const delta = z.object({ ...itemIds, delta: z.string() })
+const item = z.object({ id: z.string(), type: z.string() })
+const itemFrame = z.object({ threadId: z.string(), turnId: z.string(), item })
+const question = z.object({ title: z.string(), options: z.array(z.string()).nullish() })
+const completedTextItems = new Map<string, z.ZodTypeAny>([
+  ['agentMessage', itemFrame.extend({ item: item.extend({ text: z.string(), questions: z.array(question).nullish() }) })],
+  ['plan', itemFrame.extend({ item: item.extend({ text: z.string() }) })],
+  ['reasoning', itemFrame.extend({ item: item.extend({ summary: z.array(z.string()), content: z.array(z.string()) }) })],
+])
+
+const notifications = new Map<string, z.ZodTypeAny>(Object.entries({
+  'item/agentMessage/delta': delta,
+  'item/plan/delta': delta,
+  'item/reasoning/textDelta': delta,
+  'item/reasoning/summaryTextDelta': delta,
+  'item/commandExecution/outputDelta': delta,
+  'item/fileChange/outputDelta': delta,
+  'item/reasoning/summaryPartAdded': z.object({ ...itemIds, summaryIndex: z.number().int().nonnegative() }),
+  'item/started': itemFrame,
+  'item/completed': itemFrame,
+  'turn/started': z.object({ threadId: z.string(), turn: z.object({ id: z.string(), rootTurnId: z.string().nullish() }) }),
+  'turn/completed': z.object({
+    threadId: z.string(),
+    turn: z.object({
+      id: z.string(),
+      status: z.enum(['completed', 'failed', 'interrupted']),
+      items: z.array(z.object({ type: z.string(), text: z.unknown() })
+        .refine((entry) => entry.type !== 'agentMessage' || typeof entry.text === 'string', { path: ['text'] })),
+      error: z.object({
+        message: z.string(), codexErrorInfo: z.union([z.string(), z.object({})]).nullable(),
+        additionalDetails: z.string().nullish(),
+      }).nullish(),
+    }),
+  }),
+} satisfies Partial<Record<ServerNotification['method'], z.ZodTypeAny>>))
+
+export function notificationShapeError(method: string, params: unknown): string | null {
+  let schema = notifications.get(method)
+  if (method === 'item/completed') {
+    const type = (params as { item?: { type?: string } } | null)?.item?.type
+    if (type) schema = completedTextItems.get(type) ?? schema
+  }
+  if (!schema) return null
+  const result = schema.safeParse(params)
+  if (result.success) return null
+  // Only schema field names enter the journal. Normalize array indices to bound distinct notices.
+  const issue = result.error.issues[0]!
+  const path = issue.path.map((part) => typeof part === 'number' ? '[]' : part).join('.')
+  return `${path || 'params'} (${issue.code})`
+}
 
 /** Every notification added by regeneration requires an explicit policy decision. */
 export const NOTIFICATION_POLICY: Record<string, 'handled' | 'notice' | 'ignore' | undefined> = {

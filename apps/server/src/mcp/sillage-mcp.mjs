@@ -438,6 +438,8 @@ const TOOLS = [
           type: 'string',
           description: 'Return only cards carrying this tag (name, case-insensitive).',
         },
+        cursor: { type: 'integer', minimum: 0, description: 'Continue from the cursor returned by the previous page, with the same project, column and tag.' },
+        limit: { type: 'integer', minimum: 1, maximum: CARD_LIMIT, description: `Cards per page (default and maximum ${CARD_LIMIT}).` },
       },
     },
   },
@@ -2088,37 +2090,41 @@ function renderBySession(rows) {
 }
 
 /** Project board, one row per card. Count sessions with subqueries rather than joins: joining `conversations` duplicates cards per session, and compensating `GROUP BY` would hide cards without sessions. */
-function listCards(column, tag) {
+function listCards(column, tag, cursor, limit) {
+  const filters = ['c.project_id = ?']
+  const params = [callScope().projectId]
+  if (column) {
+    filters.push('c.column = ?')
+    params.push(column)
+  }
+  if (tag) {
+    // Older databases have no tags, so no card can match this filter.
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_tags'").get()) return []
+    filters.push(`c.id IN (SELECT l.card_id FROM card_tag_links AS l
+      JOIN card_tags AS t ON t.id = l.tag_id WHERE t.project_id = ? AND t.name_key = ?)`)
+    params.push(callScope().projectId, tag.trim().replace(/\s+/g, ' ').toLocaleLowerCase())
+  }
+  // Count and page the same snapshot. Fetch descriptions and session counts only for the page.
   const rows = db
     .prepare(
-      `SELECT c.id       AS id,
-              c.number   AS number,
-              c.title    AS title,
-              c.column   AS column,
-              c.description AS description,
-              c.updated_at  AS updatedAt,
+      `WITH page AS (
+         SELECT c.id, c.position, c.number, COUNT(*) OVER () AS total,
+                CASE c.column WHEN 'todo' THEN 0 WHEN 'in_progress' THEN 1 WHEN 'review' THEN 2
+                              WHEN 'done' THEN 3 ELSE 4 END AS column_order
+         FROM cards AS c WHERE ${filters.join(' AND ')}
+         ORDER BY column_order, c.position, c.number LIMIT ? OFFSET ?
+       )
+       SELECT c.id, c.number, c.title, c.column, c.description, page.total,
               (SELECT COUNT(*) FROM conversations AS v WHERE v.card_id = c.id) AS sessions,
               i.number AS issue, i.author AS issueAuthor, i.detached AS detached
-       FROM cards AS c
+       FROM page JOIN cards AS c ON c.id = page.id
        LEFT JOIN card_issues AS i ON i.card_id = c.id
-       WHERE c.project_id = ?
-         AND (? IS NULL OR c.column = ?)
-       ORDER BY CASE c.column
-                  WHEN 'todo' THEN 0
-                  WHEN 'in_progress' THEN 1
-                  WHEN 'review' THEN 2
-                  WHEN 'done' THEN 3
-                  ELSE 4
-                END,
-                c.position
-       LIMIT ?`,
+       ORDER BY page.column_order, page.position, page.number`,
     )
-    .all(callScope().projectId, column, column, tag ? -1 : CARD_LIMIT + 1)
+    .all(...params, limit, cursor)
   const tags = cardTagsOf(rows.map((row) => row.id))
   for (const row of rows) row.tags = tags.get(row.id) ?? []
-  if (!tag) return rows
-  const key = tag.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
-  return rows.filter((row) => row.tags.some((name) => name.toLocaleLowerCase() === key)).slice(0, CARD_LIMIT + 1)
+  return rows
 }
 
 /** Tag names per card. Tables must match `card_tags` and `card_tag_links` in `packages/db/src/schema.ts`. */
@@ -2601,11 +2607,9 @@ function readSessionMessages(withId) {
   return rows
 }
 
-function renderCards(rows, column, tag) {
-  const truncated = rows.length > CARD_LIMIT
-  const shown = truncated ? rows.slice(0, CARD_LIMIT) : rows
-
-  if (shown.length === 0) {
+function renderCards(rows, column, tag, cursor) {
+  if (rows.length === 0) {
+    if (cursor > 0) return 'No more cards match these filters.'
     if (tag) return `No cards tagged “${tag}”${column ? ` in “${COLUMN_LABELS[column]}”` : ''}.\n\n${describeTagCatalog()}`
     return column
       ? `No cards in this project's “${COLUMN_LABELS[column]}” column.`
@@ -2613,7 +2617,7 @@ function renderCards(rows, column, tag) {
   }
 
   const mine = currentCard()?.number ?? null
-  const lines = shown.map((row) => {
+  const lines = rows.map((row) => {
     const excerpt = (row.description ?? '').trim().replace(/\s+/g, ' ')
     const summary = excerpt
       ? `\n  ${excerpt.length > CARD_EXCERPT_CHARS ? `${excerpt.slice(0, CARD_EXCERPT_CHARS)}...` : excerpt}`
@@ -2631,9 +2635,11 @@ function renderCards(rows, column, tag) {
   })
 
   const link = boardLink()
-  const head = `${link ? `${describeBoardLink(link)}\n\n` : ''}${shown.length} card(s)${column ? ` in “${COLUMN_LABELS[column]}”` : ''}${tag ? ` tagged “${tag}”` : ''}:`
-  const tail = truncated
-    ? `\n\n${rows.length - CARD_LIMIT} additional card(s) omitted. Filter by column or tag to see more.`
+  const head = `${link ? `${describeBoardLink(link)}\n\n` : ''}${rows.length} card(s)${column ? ` in “${COLUMN_LABELS[column]}”` : ''}${tag ? ` tagged “${tag}”` : ''}:`
+  const next = cursor + rows.length
+  const remaining = rows[0].total - next
+  const tail = remaining > 0
+    ? `\n\n${remaining} more card(s). Continue with cursor ${next} and the same filters.`
     : ''
   return `${head}\n${lines.join('\n')}${tail}\n\n${describeTagCatalog()}`
 }
@@ -3153,7 +3159,11 @@ async function callTool(name, args) {
   if (name === 'list_cards') {
     const column = typeof args?.column === 'string' && COLUMN_LABELS[args.column] ? args.column : null
     const tag = typeof args?.tag === 'string' && args.tag.trim() ? args.tag.trim() : null
-    return text(renderCards(listCards(column, tag), column, tag))
+    const cursor = args?.cursor ?? 0
+    const limit = args?.limit ?? CARD_LIMIT
+    if (!Number.isSafeInteger(cursor) || cursor < 0) return { ...text('cursor must be a non-negative integer.'), isError: true }
+    if (!Number.isInteger(limit) || limit < 1 || limit > CARD_LIMIT) return { ...text(`limit must be an integer from 1 to ${CARD_LIMIT}.`), isError: true }
+    return text(renderCards(listCards(column, tag, cursor, limit), column, tag, cursor))
   }
 
   if (name === 'read_card') {

@@ -248,6 +248,8 @@ export function isAwaitingUser(item: ChatItem): boolean {
  * would force turn navigation and tool grouping to ignore it.
  */
 export interface QueuedMessage {
+  recoveryToken?: string
+  recovery?: 'held' | 'uncertain'
   queueId: string
   text: string
   attachmentCount: number
@@ -1143,10 +1145,10 @@ export function applyEvent(
     }
 
     case 'message.queued': {
-      state.queued = [
-        ...state.queued,
-        { queueId: event.queueId, text: event.text, attachmentCount: event.attachmentCount },
-      ]
+      const next = { queueId: event.queueId, text: event.text, attachmentCount: event.attachmentCount,
+        ...(event.recovery ? { recovery: event.recovery, recoveryToken: event.recoveryToken } : {}) }
+      const present = state.queued.some((entry) => entry.queueId === event.queueId)
+      state.queued = present ? state.queued.map((entry) => entry.queueId === event.queueId ? next : entry) : [...state.queued, next]
       break
     }
 

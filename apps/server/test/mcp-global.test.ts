@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
-import { cardNotes, cards, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { cardNotes, cards, cardTagLinks, cardTags, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { EventLog } from '../src/events/event-log.js'
 
 /** Global MCP server launched without projects as an account through local CLIs connected to the instance (`docs/mcp.md`). Daemon-backed actions are covered in `agent-requests.test.ts`; these tests cover tool lists, project selection and direct writes. */
@@ -107,6 +107,39 @@ test('each call names its project, by id, name or unambiguous fragment', async (
   assert.match(call('count_active_sessions', {}).content[0]!.text, /1/)
   assert.equal(call('read_instructions', { scope: 'global' }).isError, undefined)
   assert.equal(call('read_instructions', {}).isError, true)
+})
+
+test('list_cards traverses a board with tied positions and counts matching cards after each page', async (t) => {
+  const { db, call } = await harness(t)
+  const numbers = Array.from({ length: 83 }, (_, index) => index + 1)
+  db.insert(cards).values(numbers.map((number) => ({
+    id: `card-${number}`, projectId: 'alpha', number, title: `Card ${number}`, column: 'todo' as const,
+    position: 1, createdBy: 'owner', createdAt: 1, updatedAt: 1,
+  })).reverse()).run()
+  db.insert(cardTags).values({ id: 'bug', projectId: 'alpha', name: 'Bug', nameKey: 'bug', color: '#000000', createdAt: 1 }).run()
+  const odd = numbers.filter((number) => number % 2 === 1)
+  db.insert(cardTagLinks).values(odd.map((number) => ({ cardId: `card-${number}`, tagId: 'bug' }))).run()
+
+  const list = (options: Record<string, unknown> = {}) => {
+    const result = call('list_cards', { project: 'alpha', column: 'todo', ...options })
+    assert.ok(!result.isError, result.content[0]?.text)
+    return result.content[0]!.text
+  }
+  const ids = (page: string) => [...page.matchAll(/^- #(\d+)/gm)].map((match) => Number(match[1]))
+  const first = list()
+  assert.match(first, /43 more card\(s\). Continue with cursor 40/)
+  const second = list({ cursor: 40 })
+  assert.match(second, /3 more card\(s\). Continue with cursor 80/)
+  const last = list({ cursor: 80 })
+  assert.doesNotMatch(last, /Continue with cursor/)
+  assert.deepEqual([...ids(first), ...ids(second), ...ids(last)], numbers)
+  assert.match(list({ cursor: 83 }), /No more cards/)
+
+  const filtered = list({ tag: 'BUG', cursor: 39, limit: 2 })
+  assert.deepEqual(ids(filtered), odd.slice(39, 41))
+  assert.match(filtered, /1 more card\(s\). Continue with cursor 41/)
+  assert.equal(call('list_cards', { project: 'alpha', limit: 0 }).isError, true)
+  assert.equal(call('list_cards', { project: 'alpha', cursor: -1 }).isError, true)
 })
 
 test('direct writes carry the account, and the card comes from the call', async (t) => {

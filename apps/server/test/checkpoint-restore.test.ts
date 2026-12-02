@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { conversations, openDatabase, runMigrations, users } from '@sillage/db'
+import { eq } from 'drizzle-orm'
+import { conversations, openDatabase, personalWorkspaces, runMigrations, users } from '@sillage/db'
 import { defaultConfigFor, type SillageEvent } from '@sillage/protocol'
 import type { RunnerContext } from '../src/agents/types.js'
 import { captureSnapshot, checkpointRef, readSnapshot, restoreSnapshot } from '../src/checkpoints.js'
+import { serialized } from '../src/git-workflow.js'
 import { loadConfig } from '../src/config.js'
 import { createPersonalWorkspace } from '../src/conversations/personal-workspaces.js'
 import { EventLog } from '../src/events/event-log.js'
@@ -46,8 +48,12 @@ test('a restoration refuses while another session works there, keeps what it rep
   writeFileSync(join(repo, 'a.txt'), 'before the turn\n')
   git(repo, 'add', '-A')
   git(repo, 'commit', '-q', '-m', 'root')
-  for (const id of ['a', 'b']) {
-    db.insert(conversations).values({ id, userId: 'user', workspaceId: workspace.id, title: id, status: 'idle', agent: 'codex', config: JSON.stringify(defaultConfigFor('codex')), createdAt: 1, updatedAt: 1 }).run()
+  // A second project can point inside the first, including through a filesystem alias.
+  mkdirSync(join(repo, 'nested'))
+  symlinkSync(join(repo, 'nested'), join(root, 'alias'), process.platform === 'win32' ? 'junction' : 'dir')
+  db.insert(personalWorkspaces).values({ ...workspace, id: 'nested', path: join(root, 'alias') }).run()
+  for (const id of ['a', 'b', 'child']) {
+    db.insert(conversations).values({ id, userId: 'user', workspaceId: id === 'child' ? 'nested' : workspace.id, title: id, status: 'idle', agent: 'codex', config: JSON.stringify(defaultConfigFor('codex')), createdAt: 1, updatedAt: 1 }).run()
   }
 
   const config = loadConfig()
@@ -79,7 +85,38 @@ test('a restoration refuses while another session works there, keeps what it rep
   await until(() => !deliveries.has('b'))
   contexts.get('b')!.setStatus('idle')
 
-  const restored = await sessions.restoreCheckpoint('a', KEY)
+  await sessions.sendMessage('child', 'nested-turn', 'work')
+  await until(() => contexts.has('child') && !deliveries.has('child'))
+  writeFileSync(join(repo, 'nested', 'work.txt'), 'child session edits')
+  await assert.rejects(sessions.restoreCheckpoint('a', KEY), { code: 'checkpoint_workspace_busy' })
+  assert.equal(readFileSync(join(repo, 'nested', 'work.txt'), 'utf8'), 'child session edits')
+  // Editing a project's location changes future launches, but a warm runner still owns its old cwd.
+  db.update(personalWorkspaces).set({ path: root + '-different' }).where(eq(personalWorkspaces.id, 'nested')).run()
+  await assert.rejects(sessions.restoreCheckpoint('a', KEY), { code: 'checkpoint_workspace_busy' })
+  db.update(personalWorkspaces).set({ path: join(root, 'alias') }).where(eq(personalWorkspaces.id, 'nested')).run()
+  contexts.get('child')!.setStatus('idle')
+
+  // Hold the Git queue so a turn is admitted between the restore request and its file writes.
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  const blocked = serialized(repo, () => gate)
+  const restoring = sessions.restoreCheckpoint('a', KEY)
+  let reachedRunner = false
+  const calls = contexts.get('child')!
+  const start = calls.setStatus
+  calls.setStatus = (status) => { if (status === 'running') reachedRunner = true; start(status) }
+  try {
+    await sessions.sendMessage('child', 'overlap', 'after the restore')
+    await new Promise(resolve => setImmediate(resolve))
+    assert.ok(deliveries.has('child'))
+    assert.equal(reachedRunner, false)
+  } finally {
+    release()
+  }
+  await blocked
+  const restored = await restoring
+  await until(() => reachedRunner && !deliveries.has('child'))
+  calls.setStatus('idle')
   assert.equal(restored.skipped, 0)
   assert.equal(readFileSync(join(repo, 'a.txt'), 'utf8'), 'before the turn\n')
   assert.ok(!existsSync(join(repo, 'new.txt')))

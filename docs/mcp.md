@@ -338,6 +338,9 @@ Changes to GitHub-linked cards synchronize to their issues.
 Tags are defined per project and shared by its cards; each has a name, a color and
 a description saying when it applies. `list_cards` prints every card's tags and the
 catalog with those descriptions, and accepts `tag` to keep only cards carrying one.
+It returns up to 40 cards per page. Use `limit` for a smaller page. When more
+cards match, the response gives the remaining count and a numeric `cursor` for
+the next call. Keep the same filters. Moving cards between calls can shift pages.
 `create_card` and `update_card` take `tags`, a list of names that replaces the
 card's set (an empty list clears it). Names match regardless of case; a new name
 creates a tag unless the project owner turned off “Agents can create tags” in the

@@ -1,5 +1,5 @@
-import { eq, gt, or } from 'drizzle-orm'
-import { conversations, permissionRequests, type Db } from '@sillage/db'
+import { and, eq, gt, or } from 'drizzle-orm'
+import { conversations, messageDeliveries, permissionRequests, type Db } from '@sillage/db'
 import type { ConversationMetrics } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { conversationMetrics } from '../conversations/metrics.js'
@@ -49,9 +49,10 @@ export function expireOpenPrompts(log: EventLog, conversationId: string): void {
   }
 }
 
-/** Closes messages left queued at daemon shutdown. Memory queues are lost; without events, replay would show them pending forever for sends that cannot happen. */
-export function expireQueuedMessages(log: EventLog, conversationId: string): void {
+/** Old journals contain the text and attachment count only. These entries cannot be resumed. */
+function expireLegacyQueuedMessages(db: Db, log: EventLog, conversationId: string): void {
   for (const queueId of log.openQueuedMessages(conversationId)) {
+    if (db.select({ id: messageDeliveries.position }).from(messageDeliveries).where(and(eq(messageDeliveries.conversationId, conversationId), eq(messageDeliveries.queueId, queueId))).get()) continue
     log.append(conversationId, { type: 'message.dequeued', queueId, reason: 'expired' })
   }
 }
@@ -99,7 +100,7 @@ export function closeOpenTurn(log: EventLog, conversationId: string, stopReason:
 export function closeInterruptedTurn(db: Db, log: EventLog, conversationId: string, message: string): void {
   log.append(conversationId, { type: 'error', code: 'daemon_restarted', message, recoverable: true })
   expireOpenPrompts(log, conversationId)
-  expireQueuedMessages(log, conversationId)
+  expireLegacyQueuedMessages(db, log, conversationId)
   log.append(conversationId, { type: 'session.ended', reason: 'interrupted' })
   db.update(conversations).set({ status: 'interrupted' }).where(eq(conversations.id, conversationId)).run()
 }
@@ -139,7 +140,7 @@ export function recoverInterrupted(db: Db, log: EventLog): string[] {
       recoverable: true,
     })
     expireOpenPrompts(log, row.id)
-    expireQueuedMessages(log, row.id)
+    expireLegacyQueuedMessages(db, log, row.id)
     closeDetachedWork(log, row.id, detached.get(row.id) ?? false)
     detached.delete(row.id)
     log.append(row.id, { type: 'session.ended', reason: 'interrupted' })

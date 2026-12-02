@@ -1,4 +1,16 @@
+import { uuidv4 } from './uuid'
 import type { AttachmentDto } from '@sillage/protocol'
+
+export interface MessageAttempt {
+  id: string
+  payload: string
+}
+
+/** A retry belongs to the failed draft. An edited payload or a successful send starts a new intent. */
+export function messageAttempt(previous: MessageAttempt | undefined, payload: unknown[]): MessageAttempt {
+  const serialized = JSON.stringify(payload)
+  return previous?.payload === serialized ? previous : { id: uuidv4(), payload: serialized }
+}
 
 /**
  * Message drafts per conversation. The composer remounts by key on conversation changes; without
@@ -9,6 +21,7 @@ import type { AttachmentDto } from '@sillage/protocol'
  */
 export interface ComposerDraft {
   text: string
+  failedAttempt?: MessageAttempt
   attachments: AttachmentDto[]
   /** Paths selected from mention suggestions, distinct from manually typed `@` references. */
   mentions: string[]
