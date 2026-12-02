@@ -2,13 +2,15 @@ import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { ProjectDto } from '@sillage/protocol'
-import { Archive, CalendarClock, ChevronRight, FolderGit2, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
+import { Archive, CalendarClock, ChevronRight, Folder, FolderGit2, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAllConversations, useReorderConversations } from '../../lib/conversations'
 import { useRefreshLists } from '../../lib/conversation-status'
 import { relativeDate } from '../../lib/dates'
+import { homeRelativePath } from '../../lib/home-path'
 import { useTranslate } from '../../lib/i18n'
+import { useInstance } from '../../lib/instance'
 import { useUpdateProject } from '../../lib/projects'
 import type { RailProjects } from '../../lib/rail-projects'
 import { useWorktreeStatuses, worktreeCounts } from '../../lib/worktrees'
@@ -35,6 +37,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
 }) {
   const t = useTranslate()
   const sessions = useAllConversations()
+  const { data: instance } = useInstance()
   const conversations = useMemo(() => (sessions.data ?? []).filter((entry) => entry.projectId === project.id), [sessions.data, project.id])
   const navigate = useNavigate()
   const { pathname, search, hash } = useLocation()
@@ -75,41 +78,50 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
 
   return (
     <>
-      <ColumnHead
-        // The mark opens the settings, the shortest way there; the name keeps double-click renaming.
-        // It is the rail's mark, so a project without an image keeps the same face in both places.
-        lead={<Tooltip label={t('shell.project.settings')}>
-          <Link to={`/p/${project.id}`} onClick={onNavigate} aria-label={t('shell.project.settings')} className="nav-column-mark">
-            <ProjectMark project={project} size={22} />
-          </Link>
-        </Tooltip>}
-        title={editing ? (
-          <RenameInput value={project.name} onCancel={() => setEditing(false)} onCommit={(draft) => {
-            setEditing(false)
-            const name = draft.trim()
-            if (name && name !== project.name) updateProject.mutate({ id: project.id, name })
-          }} className="h-8 w-full rounded border border-accent bg-sunken px-2 text-sm font-normal outline-none" />
-        ) : (
-          // Double-click renames, as in file explorers.
-          <span className="flex min-w-0 items-center gap-2" title={project.name} onDoubleClick={() => { if (project.isOwner) setEditing(true) }}>
-            <span className="truncate">{project.name}</span>
-            {/* A project shell is running: reminder for development servers left behind closed sessions. */}
-            {project.activeTerminals > 0 ? <SquareTerminal size={12} className="shrink-0 text-positive" aria-label={t('shell.project.terminals')} /> : null}
-            {/* Mark only shared projects: private is normal and a lock on every project adds no information. */}
-            {project.visibility === 'shared' ? <Users size={12} className="shrink-0 text-ink-faint" aria-label={t('shell.project.shared')} /> : null}
-          </span>
-        )}
-        actions={<Menu trigger={<IconButton label={t('shell.project.actions', { name: project.name })} size="sm"><MoreHorizontal size={16} /></IconButton>}>
-          {project.isOwner ? <ProjectMenuItems variant="dropdown" project={project} onRename={() => setEditing(true)} onNavigate={onNavigate} />
-            : <MenuItem icon={<SlidersHorizontal size={14} />} onSelect={() => go(`/p/${project.id}`)}>{t('shell.project.settings')}</MenuItem>}
-          <MenuSeparator />
-          {rail.isKept(project.id)
-            ? <MenuItem icon={<Minus size={14} />} disabled={!rail.canRemove} onSelect={() => rail.setKept(project, false)}>{t('shell.rail.remove')}</MenuItem>
-            : <MenuItem icon={<Plus size={14} />} onSelect={() => rail.setKept(project, true)}>{t('shell.rail.add')}</MenuItem>}
-          <MenuItem icon={<RefreshCw size={14} />} disabled={refreshing} onSelect={refresh}>{t('shell.refresh')}</MenuItem>
-        </Menu>}
-      />
-      <ViewBar project={project} onSettings={onProjectPage && !onWorktrees} onWorktrees={onWorktrees} />
+      {/* The banner: identity and views on a halo in the theme's hue (sidebar.css). */}
+      <div className="project-banner">
+        <ColumnHead
+          // The mark opens the settings, the shortest way there; the name keeps double-click renaming.
+          // It is the rail's mark, so a project without an image keeps the same face in both places.
+          lead={<Tooltip label={t('shell.project.settings')}>
+            <Link to={`/p/${project.id}`} onClick={onNavigate} aria-label={t('shell.project.settings')} className="nav-column-mark">
+              <ProjectMark project={project} size={34} />
+            </Link>
+          </Tooltip>}
+          title={<>
+            {editing ? (
+              <RenameInput value={project.name} onCancel={() => setEditing(false)} onCommit={(draft) => {
+                setEditing(false)
+                const name = draft.trim()
+                if (name && name !== project.name) updateProject.mutate({ id: project.id, name })
+              }} className="h-8 w-full rounded border border-accent bg-sunken px-2 text-sm font-normal outline-none" />
+            ) : (
+              // Double-click renames, as in file explorers.
+              <span className="flex min-w-0 items-center gap-2" title={project.name} onDoubleClick={() => { if (project.isOwner) setEditing(true) }}>
+                <span className="truncate">{project.name}</span>
+                {/* A project shell is running: reminder for development servers left behind closed sessions. */}
+                {project.activeTerminals > 0 ? <SquareTerminal size={12} className="shrink-0 text-positive" aria-label={t('shell.project.terminals')} /> : null}
+                {/* Mark only shared projects: private is normal and a lock on every project adds no information. */}
+                {project.visibility === 'shared' ? <Users size={12} className="shrink-0 text-ink-faint" aria-label={t('shell.project.shared')} /> : null}
+              </span>
+            )}
+            {/* The folder under the name, home shortened to ~; the full path in the tooltip. */}
+            <Tooltip label={project.workspacePath}>
+              <span className="project-banner-path"><Folder size={11} aria-hidden /><span>{homeRelativePath(project.workspacePath, instance?.homeDir)}</span></span>
+            </Tooltip>
+          </>}
+          actions={<Menu trigger={<IconButton label={t('shell.project.actions', { name: project.name })} size="sm"><MoreHorizontal size={16} /></IconButton>}>
+            {project.isOwner ? <ProjectMenuItems variant="dropdown" project={project} onRename={() => setEditing(true)} onNavigate={onNavigate} />
+              : <MenuItem icon={<SlidersHorizontal size={14} />} onSelect={() => go(`/p/${project.id}`)}>{t('shell.project.settings')}</MenuItem>}
+            <MenuSeparator />
+            {rail.isKept(project.id)
+              ? <MenuItem icon={<Minus size={14} />} disabled={!rail.canRemove} onSelect={() => rail.setKept(project, false)}>{t('shell.rail.remove')}</MenuItem>
+              : <MenuItem icon={<Plus size={14} />} onSelect={() => rail.setKept(project, true)}>{t('shell.rail.add')}</MenuItem>}
+            <MenuItem icon={<RefreshCw size={14} />} disabled={refreshing} onSelect={refresh}>{t('shell.refresh')}</MenuItem>
+          </Menu>}
+        />
+        <ViewBar project={project} onSettings={onProjectPage && !onWorktrees} onWorktrees={onWorktrees} />
+      </div>
       <ColumnHeading label={t('shell.project.sessions')} count={sessions.data ? active.length : undefined}>
         <IconButton label={t('shell.sessions.filter')} size="sm" aria-expanded={filterOpen} onClick={() => { setFilterOpen((value) => !value); setFilter(''); if (!filterOpen) requestAnimationFrame(() => filterInput.current?.focus()) }}><Search size={14} /></IconButton>
         <Tooltip label={t('shell.project.newSession')}><NavLink to={`/p/${project.id}/c/new`} onClick={onNavigate} aria-label={t('shell.project.newSession')} className="sidebar-add-session"><Plus size={16} /></NavLink></Tooltip>
