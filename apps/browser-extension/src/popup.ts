@@ -39,6 +39,11 @@ async function render(): Promise<void> {
 
   $('instance').textContent = instance ? new URL(instance).host : ''
   const status = local.link ? session.status ?? 'connecting' : 'unlinked'
+  // The name the user gave this browser in Sillage, so several machines are told apart at a glance.
+  const name = local.link && status !== 'refused' ? local.label : undefined
+  const heading = $('name')
+  heading.textContent = name ?? t('extName')
+  heading.title = name ? t('browserNameHint') : ''
   const badge = $('status')
   badge.dataset.state = status
   badge.textContent = t(STATUS_TEXT[status])

@@ -13,8 +13,9 @@ import { createRequire } from 'node:module'
 
 // The user's own browser on a real instance: the download from Settings links a headed Chrome
 // with no typing, a session's browser tools act in a hidden tab, an agent's offer card is
-// answered both ways (dismissed, then settled by a new link), and Settings › Browser lists and
-// unlinks browsers. Captures on a large screen and a phone. No agent runs: the tools server is
+// answered both ways (dismissed, then settled by a new link), the new browser is named in the link
+// dialog and its popup shows the name, Settings › Browser renames, lists and unlinks browsers, and
+// the agent tells them apart by name. Captures on a large screen and a phone. No agent runs: the tools server is
 // launched as a CLI would launch it, and the offer is queued as `sillage-mcp.mjs` queues it.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
@@ -104,7 +105,19 @@ async function launchChrome(display, folder, profile) {
     await until('user scripts', async () => (await inWorker('typeof chrome.userScripts')) === 'object')
     await inWorker('chrome.storage.local.set({ enabled: true })')
   }
-  return { chrome, inWorker, allow }
+  /** The popup, opened as a page: the name its header shows, and a capture of it. */
+  const popup = async (file) => {
+    const { targetId } = await browser.send('Target.createTarget', { url: `chrome-extension://${EXTENSION_ID}/popup.html` })
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
+    const evaluate = async (expression) => (await browser.send('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result.value
+    const name = await until('popup rendered', async () => evaluate('document.getElementById("name")?.textContent || null'))
+    const height = Math.ceil(await evaluate('document.body.getBoundingClientRect().height'))
+    const { data } = await browser.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 320, height, scale: 2 } }, sessionId)
+    await writeFile(file, Buffer.from(data, 'base64'))
+    await browser.send('Target.closeTarget', { targetId })
+    return name
+  }
+  return { chrome, inWorker, allow, popup }
 }
 
 function stdioMcp(args, env) {
@@ -258,10 +271,53 @@ try {
     await context.close()
   }
 
-  // A new link settles every waiting offer of the account, and the agent hears it.
+  // A new link settles every waiting offer of the account, and the agent hears it. The link
+  // dialog, open in Settings meanwhile, offers to name the new browser.
   await offer(conversations[2])
+  const naming = await ui.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' })
+  await naming.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
+  const settings = await naming.newPage()
+  await settings.goto(`${base}/settings/navigateur`)
+  await settings.locator('[data-user-browser-add]').first().click()
+  await settings.locator('[data-user-browser-install]').waitFor()
   const second = await launchChrome(display, await download(join(data, 'second')), join(data, 'profile-second'))
   await until('second browser linked', async () => (await call('GET', '/api/user-browser/devices')).body.devices.length === 2)
+  const autoNames = (await call('GET', '/api/user-browser/devices')).body.devices.map((device) => device.label)
+  assert.equal(new Set(autoNames.map((label) => label.toLowerCase())).size, 2, `two browsers of one kind get distinct names: ${autoNames.join(', ')}`)
+  const nameField = settings.locator('[data-user-browser-install-name]')
+  await nameField.waitFor({ timeout: 15_000 })
+  await nameField.fill('PC de test')
+  await settings.screenshot({ path: join(shots, 'install-name.png') })
+  await settings.locator('[data-user-browser-install-done]').click()
+  await settings.locator('[data-user-browser-install]').waitFor({ state: 'detached' })
+  await settings.getByText('PC de test', { exact: true }).waitFor()
+  await until('the extension learns its name', async () => (await second.inWorker('chrome.storage.local.get("label").then((s) => s.label)')) === 'PC de test')
+  assert.equal(await second.popup(join(shots, 'popup-named.png')), 'PC de test')
+  log('second browser named in the link dialog; its popup shows the name')
+
+  // Renaming from Settings › Browser; names stay distinct within the account.
+  await settings.locator('[data-user-browser-list] li').first().locator('[data-user-browser-rename-open]').click()
+  const renameField = settings.locator('[data-user-browser-rename]')
+  await renameField.fill('pc DE test')
+  await renameField.press('Enter')
+  await settings.getByText(/already has this name|porte déjà ce nom/).waitFor()
+  await settings.screenshot({ path: join(shots, 'rename-taken.png') })
+  await renameField.fill('Bureau')
+  await renameField.press('Enter')
+  await renameField.waitFor({ state: 'detached' })
+  await settings.getByText('Bureau', { exact: true }).waitFor()
+  await naming.close()
+  assert.equal(await first.popup(join(shots, 'popup-renamed.png')), 'Bureau', 'a rename reaches a connected extension')
+  log('first browser renamed from Settings; a taken name is refused')
+
+  // The agent sees both browsers by name and asks for the one it needs.
+  const listed = await tools.call('browser_tabs', { action: 'list' })
+  assert.match(listed.text, /### Tabs in "Bureau" \(default browser/, listed.text)
+  assert.match(listed.text, /- "PC de test": its switch is off/, listed.text)
+  const refused = await tools.call('browser_tabs', { action: 'take', tabId: 1, browser: 'pc de test' })
+  assert.ok(refused.isError && /"PC de test" is switched off/.test(refused.text), refused.text)
+  await until('the named browser rings', async () => (await second.inWorker('chrome.storage.session.get("rings").then((s) => (s.rings ?? []).length)')) > 0)
+  log('agent: browsers listed by name; the one it named rang')
   const resolved = await until('offer resolved by the link', async () => {
     const context = await ui.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', serviceWorkers: 'block' })
     await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })

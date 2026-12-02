@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UserBrowserDevicesDto } from '@sillage/protocol'
-import { api } from './api'
+import { api, ApiRequestError } from './api'
 
 /**
  * The user's own browsers, linked through the Sillage extension: data for Settings › Browser, the
@@ -36,6 +36,22 @@ export function useRevokeUserBrowser() {
     mutationFn: (id: string) => api.delete<void>(`/api/user-browser/devices/${encodeURIComponent(id)}`),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
+}
+
+/** Names a browser; agents pick browsers by name, so another of the account's may not have it. */
+export function useRenameUserBrowser() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, label }: { id: string; label: string }) =>
+      api.patch<void>(`/api/user-browser/devices/${encodeURIComponent(id)}`, { label }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
+  })
+}
+
+/** Why a rename failed, for the form to say: the name is taken, or it could not be saved. */
+export function renameFailure(error: unknown): 'taken' | 'failed' | null {
+  if (!error) return null
+  return error instanceof ApiRequestError && error.code === 'device_name_taken' ? 'taken' : 'failed'
 }
 
 /** The owner turns the agent's offer down; the agent hears it and goes on without. */

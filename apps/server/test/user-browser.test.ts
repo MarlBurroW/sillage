@@ -20,6 +20,7 @@ import { DbDeviceStore, EnrollmentTickets, MemoryDeviceStore, TICKET_TTL_MS } fr
 import { createUserBrowserHub, userBrowserMcpServer, userBrowserNote } from '../src/user-browser/service.js'
 import { pageEngine } from '../src/user-browser/engine.js'
 import { CLOSE, UserBrowserHub } from '../src/user-browser/hub.js'
+import { callUserBrowserTool } from '../src/user-browser/tools.js'
 
 const extension = fileURLToPath(new URL('../../browser-extension/', import.meta.url))
 
@@ -74,6 +75,35 @@ function setup() {
 }
 
 const sign = (secret: string, message: string) => createHmac('sha256', Buffer.from(secret, 'hex')).update(message).digest('hex')
+
+type Answers = Record<string, (params: Record<string, unknown>) => unknown>
+/** An answer that makes the fake extension refuse, as it does with the switch off. */
+const refuse = (code: string) => ({ refuse: code })
+
+/** A linked extension that completes the handshake and answers the daemon's requests from `answers`. */
+function connectBrowser(hub: UserBrowserHub, device: { id: string; secret: string }, answers: Answers, enabled = true): FakeSocket {
+  const socket = new FakeSocket()
+  const record = socket.send.bind(socket)
+  socket.send = (text: string) => {
+    record(text)
+    const message = JSON.parse(text) as { id?: number; method?: string; params?: Record<string, unknown> }
+    if (typeof message.id !== 'number' || !message.method) return
+    const out = (answers[message.method] ?? (() => ({})))(message.params ?? {})
+    const reply = out && typeof out === 'object' && 'refuse' in out
+      ? { id: message.id, error: { code: String(out.refuse), message: String(out.refuse) } }
+      : { id: message.id, result: out }
+    setImmediate(() => socket.receive(reply))
+  }
+  hub.acceptExtension(socket as never)
+  const { nonce } = (socket.sent[0] as { params: { nonce: string } }).params
+  socket.receive({
+    event: 'hello',
+    params: { protocol: USER_BROWSER_PROTOCOL_VERSION, deviceId: device.id, nonce: 'n'.repeat(32), proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.extension + nonce), version: '0.4.0', enabled, userAgent: '', userScripts: true },
+  })
+  return socket
+}
+
+const tab = (tabId: number, title: string, heldBy: string | null = null) => ({ tabId, windowId: 1, title, url: `https://${title}.test/`, active: true, heldBy, openedByAgent: false })
 
 test('a ticket enrolls a device, which then completes the mutual proof', () => {
   const { tickets, hub } = setup()
@@ -152,6 +182,63 @@ test('new tabs go to the browser whose switch was turned on last', async () => {
   assert.equal(hub.browserFor('conv').label, 'Chrome · macOS')
 })
 
+test('browsers get distinct names, and a rename reaches agents and the extension', () => {
+  const { devices, tickets, hub } = setup()
+  const enroll = () => {
+    const socket = new FakeSocket()
+    hub.acceptExtension(socket as never)
+    socket.receive({ event: 'enroll', params: { protocol: USER_BROWSER_PROTOCOL_VERSION, ticket: tickets.issue('alex'), label: 'Chrome · macOS', userAgent: '', version: '0.4.0', enabled: false } })
+    return (socket.sent.find((message) => message.event === 'enrolled') as { params: { deviceId: string; secret: string } }).params
+  }
+  const first = enroll()
+  const second = enroll()
+  assert.deepEqual(devices.list('alex').map((device) => device.label), ['Chrome · macOS', 'Chrome · macOS 2'])
+
+  const socket = connectBrowser(hub, { id: second.deviceId, secret: second.secret }, {})
+  const welcome = socket.sent.find((message) => message.event === 'welcome') as { params: { label: string } }
+  assert.equal(welcome.params.label, 'Chrome · macOS 2', 'the popup learns its name on connection')
+  assert.equal(hub.rename('alex', second.deviceId, 'PC fixe'), 'renamed')
+  assert.deepEqual(socket.sent.find((message) => message.method === 'device.label')?.params, { label: 'PC fixe' })
+  assert.equal(hub.browserFor('conv', ' pc FIXE ').label, 'PC fixe', 'agents name browsers loosely')
+
+  assert.equal(hub.rename('alex', first.deviceId, 'pc fixe'), 'taken')
+  assert.equal(hub.rename('sam', first.deviceId, 'Mine'), 'not_found', 'another account cannot rename it')
+  assert.throws(() => hub.browserFor('conv', 'Laptop'), /Their browsers: "Chrome · macOS", "PC fixe"/)
+  assert.throws(() => hub.browserFor('conv', 'chrome · macos'), /"Chrome · macOS" is not connected/)
+})
+
+test('agents see each browser by name and act in the one they name', async () => {
+  const { devices, hub } = setup()
+  const mac = devices.create('alex', 'MacBook')
+  const pc = devices.create('alex', 'PC')
+  devices.create('alex', 'Mac mini')
+  const snapshot = (params: Record<string, unknown>) => (params.name === 'snapshot' ? { value: { url: 'https://mail.test/', title: 'mail', yaml: '- document' } } : { value: true })
+  connectBrowser(hub, mac, { 'tabs.list': () => ({ tabs: [tab(7, 'mail', hub.held('conv').length ? 'conv' : null), tab(8, 'calendar')] }), 'tabs.take': () => ({ tabId: 7, targetInfo: null }), 'engine.call': snapshot })
+  const pcSocket = connectBrowser(hub, pc, { 'tabs.list': () => refuse('switched_off'), 'tabs.take': () => refuse('switched_off') }, false)
+
+  const text = async (args: Record<string, unknown>) => {
+    const result = await callUserBrowserTool(hub, 'conv', 'browser_tabs', args)
+    return { error: result.isError === true, text: result.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n') }
+  }
+  const list = await text({ action: 'list' })
+  assert.match(list.text, /### Tabs in "MacBook" \(default browser/)
+  assert.match(list.text, /- tabId 8: \[calendar\]/)
+  assert.match(list.text, /- "PC": its switch is off/)
+  assert.match(list.text, /- "Mac mini": not connected/)
+  assert.equal(pcSocket.sent.some((message) => message.method === 'ring'), false, 'listing never rings')
+
+  // A tab id alone could exist in both browsers: the name says which one.
+  const refused = await text({ action: 'take', tabId: 7, browser: 'pc' })
+  assert.equal(refused.error, true)
+  assert.match(refused.text, /"PC" is switched off/)
+  assert.equal(pcSocket.sent.some((message) => message.method === 'ring'), true, 'the browser the agent needs rings')
+
+  const taken = await text({ action: 'take', tabId: 7, browser: 'macbook' })
+  assert.equal(taken.error, false, taken.text)
+  assert.equal(hub.held('conv')[0]?.deviceId, mac.id)
+  assert.match((await text({ action: 'list' })).text, /- 0: \(current\) \[mail\]\(https:\/\/mail\.test\/\) \(taken from the user\) in "MacBook"/)
+})
+
 test('the page engine wraps Playwright\'s injected script under a stable version', () => {
   const engine = pageEngine()
   assert.match(engine.version, /^[0-9a-f]{16}$/)
@@ -184,6 +271,8 @@ test('linked browsers live in the database; sessions get the tools server with t
   assert.equal(hub.hasDevices('alex'), true)
   assert.deepEqual(hub.devicesOf('alex').map(({ label, online }) => ({ label, online })), [{ label: 'Chrome · macOS', online: false }])
   assert.equal(new DbDeviceStore(db).get(device.id)?.secret, device.secret, 'the handshake key is readable back')
+  assert.equal(hub.rename('alex', device.id, 'MacBook'), 'renamed')
+  assert.equal(new DbDeviceStore(db).get(device.id)?.label, 'MacBook', 'names survive a restart')
   assert.equal(hub.revoke('sam', device.id), false, 'another account cannot unlink it')
   assert.equal(hub.revoke('alex', device.id), true)
   assert.equal(hub.hasDevices('alex'), false)

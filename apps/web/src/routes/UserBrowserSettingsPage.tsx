@@ -1,8 +1,9 @@
-import { AppWindow, Plus, Trash2 } from 'lucide-react'
+import { AppWindow, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { UserBrowserDeviceDto } from '@sillage/protocol'
 import { Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, IconButton, InfoHint } from '../components/ui'
 import { InstallBrowserDialog } from '../components/user-browser/InstallBrowserDialog'
+import { RenameBrowserDialog } from '../components/user-browser/RenameBrowserDialog'
 import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
 import { useRevokeUserBrowser, useUserBrowsers } from '../lib/user-browser'
@@ -15,6 +16,7 @@ export function UserBrowserSettingsPage() {
   const revoke = useRevokeUserBrowser()
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<UserBrowserDeviceDto | null>(null)
+  const [renaming, setRenaming] = useState<UserBrowserDeviceDto | null>(null)
   const add = <Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-user-browser-add>{t('userBrowser.settings.add')}</Button>
 
   return (
@@ -45,6 +47,9 @@ export function UserBrowserSettingsPage() {
                     </p>
                   </div>
                   <DeviceState device={device} />
+                  <IconButton size="sm" label={t('userBrowser.settings.rename')} onClick={() => setRenaming(device)} data-user-browser-rename-open>
+                    <Pencil size={15} />
+                  </IconButton>
                   <IconButton size="sm" label={t('userBrowser.settings.remove')} onClick={() => setRemoving(device)}>
                     <Trash2 size={15} />
                   </IconButton>
@@ -56,6 +61,7 @@ export function UserBrowserSettingsPage() {
       </Card>
 
       <InstallBrowserDialog open={adding} onOpenChange={setAdding} />
+      {renaming ? <RenameBrowserDialog key={renaming.id} device={renaming} onClose={() => setRenaming(null)} /> : null}
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => { if (!open) setRemoving(null) }}

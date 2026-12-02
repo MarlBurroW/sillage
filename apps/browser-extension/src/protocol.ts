@@ -39,6 +39,7 @@ export type Request =
   | { id: number; method: 'tabs.close'; params: { tabId: number } }
   | { id: number; method: 'cdp.send'; params: { tabId: number; sessionId?: string; method: string; params?: Record<string, unknown> } }
   | { id: number; method: 'ring'; params: { owner: Owner } }
+  | { id: number; method: 'device.label'; params: { label: string } }
   | { id: number; method: 'page.run'; params: { tabId: number; action: 'ready' | 'type' | 'click' | 'text'; selector?: string; text?: string } }
 
 /** Failure with a stable code the daemon turns into an explanation for the agent. */

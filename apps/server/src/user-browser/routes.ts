@@ -7,6 +7,7 @@ import {
   USER_BROWSER_CDP_PREFIX,
   USER_BROWSER_EXTENSION_ORIGIN,
   USER_BROWSER_EXTENSION_PATH,
+  userBrowserRenameSchema,
   type UserBrowserDevicesDto,
 } from '@sillage/protocol'
 import { eq } from 'drizzle-orm'
@@ -62,7 +63,7 @@ function extensionDist(): string | null {
   return candidates.find((dir) => existsSync(join(dir, 'manifest.json'))) ?? null
 }
 
-/** Settings › Browser: an account's linked browsers, unlinking one, and the download that links a new one. */
+/** Settings › Browser: an account's linked browsers, naming or unlinking one, and the download that links a new one. */
 export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: AppContext, hub: UserBrowserHub, offers: UserBrowserOffers): void {
   /** Only the owner answers an offer: it concerns their own browser, not a project member's. */
   app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/user-browser-offers/:requestId/dismiss', async (request, reply) => {
@@ -76,6 +77,15 @@ export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: App
   app.get('/api/user-browser/devices', async (request): Promise<UserBrowserDevicesDto> => {
     const user = requireUser(request)
     return { devices: hub.devicesOf(user.id) }
+  })
+
+  app.patch<{ Params: { id: string } }>('/api/user-browser/devices/:id', async (request, reply) => {
+    const user = requireUser(request)
+    const { label } = userBrowserRenameSchema.parse(request.body)
+    const outcome = hub.rename(user.id, request.params.id, label)
+    if (outcome === 'not_found') throw notFound('device_not_found', 'Browser not found.')
+    if (outcome === 'taken') throw new HttpError(409, 'device_name_taken', 'Another of your browsers already has this name.')
+    return reply.status(204).send()
   })
 
   app.delete<{ Params: { id: string } }>('/api/user-browser/devices/:id', async (request, reply) => {

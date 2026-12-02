@@ -25,6 +25,8 @@ interface Callbacks {
   identity: () => Promise<Identity>
   /** The daemon accepted the ticket: store the link, then reconnect with it. */
   enrolled: (link: Link) => Promise<void>
+  /** This browser's name in Sillage, from a daemon that proved itself. */
+  named: (label: string) => void
 }
 
 /**
@@ -130,6 +132,7 @@ export class Connection {
           }
           this.ready = true
           this.backoff = 1000
+          if (typeof message.params?.label === 'string') this.callbacks.named(message.params.label)
           this.callbacks.status('connected')
           this.startKeepalive(socket)
         }

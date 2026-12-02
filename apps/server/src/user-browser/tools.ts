@@ -1,4 +1,5 @@
-import type { UserBrowserHub } from './hub.js'
+import type { BrowserView, UserBrowserHub } from './hub.js'
+import type { Lease } from './relay.js'
 
 /**
  * Browser tools of the user's own browser, served by `mcp/user-browser-mcp.mjs`. Same names and
@@ -151,20 +152,17 @@ class Tools {
     }
     switch (action) {
       case 'list': {
-        const all = await this.hub.listTabs(this.conversationId)
-        const current = this.hub.currentTab(this.conversationId)
-        const byId = new Map(all.map((tab) => [tab.tabId, tab]))
-        const lines = ['### Your tabs', ...(mine.length ? mine.map((lease, index) => {
-          const tab = byId.get(lease.tabId)
-          return `- ${index}:${lease.tabId === current ? ' (current)' : ''} [${tab?.title ?? ''}](${tab?.url ?? ''})${lease.openedByAgent ? '' : ' (taken from the user)'}`
-        }) : ['(none)'])]
-        const others = all.filter((tab) => tab.heldBy === null)
-        lines.push('### Other tabs of the user\'s browser (action "take" with their tabId)', ...(others.length ? others.map((tab) => `- tabId ${tab.tabId}: [${tab.title}](${tab.url})`) : ['(none)']))
-        return this.result(...lines)
+        let browsers = await this.hub.browserViews(this.conversationId)
+        if (!browsers.some((browser) => browser.state === 'on')) {
+          // Nothing to list: the default browser's refusal rings its doorbell and says what to ask.
+          await this.hub.listTabs(this.conversationId)
+          browsers = await this.hub.browserViews(this.conversationId)
+        }
+        return this.result(...this.listing(browsers, mine))
       }
       case 'new': {
         const url = typeof args.url === 'string' && args.url ? args.url : 'about:blank'
-        const lease = await this.hub.open(this.conversationId, url, true)
+        const lease = await this.hub.open(this.conversationId, url, true, browserArg(args))
         await this.waitReady(lease.tabId)
         return this.result(await this.snapshot(undefined, lease.tabId))
       }
@@ -175,7 +173,7 @@ class Tools {
       }
       case 'take': {
         if (typeof args.tabId !== 'number') throw new Error('Give the tabId of one of the user\'s tabs, from action "list".')
-        const lease = await this.hub.take(this.conversationId, args.tabId, 'page')
+        const lease = await this.hub.take(this.conversationId, args.tabId, 'page', browserArg(args))
         return this.result(await this.snapshot(undefined, lease.tabId))
       }
       case 'close': {
@@ -193,6 +191,37 @@ class Tools {
     }
   }
 
+  /** One browser: the format agents know from the agent browser. Several: tabs grouped under each name. */
+  private listing(browsers: BrowserView[], mine: Lease[]): string[] {
+    const current = this.hub.currentTab(this.conversationId)
+    const several = browsers.length > 1
+    const lines = ['### Your tabs', ...(mine.length ? mine.map((lease, index) => {
+      const tab = browsers.find((browser) => browser.deviceId === lease.deviceId)?.tabs.find((entry) => entry.tabId === lease.tabId)
+      const where = several ? ` in "${this.hub.labelOf(lease.deviceId)}"` : ''
+      return `- ${index}:${lease.tabId === current ? ' (current)' : ''} [${tab?.title ?? ''}](${tab?.url ?? ''})${lease.openedByAgent ? '' : ' (taken from the user)'}${where}`
+    }) : ['(none)'])]
+    const free = (browser: BrowserView | undefined) => {
+      const tabs = (browser?.tabs ?? []).filter((tab) => tab.heldBy === null)
+      return tabs.length ? tabs.map((tab) => `- tabId ${tab.tabId}: [${tab.title}](${tab.url})`) : ['(none)']
+    }
+    if (!several) {
+      lines.push('### Other tabs of the user\'s browser (action "take" with their tabId)', ...free(browsers[0]))
+      return lines
+    }
+    for (const browser of browsers.filter((entry) => entry.state === 'on')) {
+      const how = browser.isDefault ? 'default browser: new tabs open here; action "take" with a tabId' : `action "new" or "take" with browser "${browser.label}"`
+      lines.push(`### Tabs in "${browser.label}" (${how})`, ...free(browser))
+      if (!browser.userScripts) lines.push('Chrome\'s “Allow User Scripts” is off in this browser: its pages cannot be driven until the user turns it on.')
+    }
+    const away = browsers.filter((entry) => entry.state !== 'on')
+    if (away.length) {
+      lines.push('### Unavailable browsers', ...away.map((browser) => browser.state === 'off'
+        ? `- "${browser.label}": its switch is off; if you need it, ask the user to turn it on there`
+        : `- "${browser.label}": not connected (closed, or the Sillage extension is not running there)`))
+    }
+    return lines
+  }
+
   /** A freshly opened tab answers once its document exists. */
   private async waitReady(tabId: number): Promise<void> {
     const deadline = Date.now() + 15_000
@@ -207,6 +236,11 @@ class Tools {
 function text(value: unknown, name: string): string {
   if (typeof value !== 'string' || !value) throw new Error(`The \`${name}\` parameter is required.`)
   return value
+}
+
+/** The browser an agent names, as the list shows it; none means the default one. */
+function browserArg(args: Args): string | undefined {
+  return typeof args.browser === 'string' && args.browser.trim() ? args.browser.trim() : undefined
 }
 
 function failure(message: string): ToolResult {
