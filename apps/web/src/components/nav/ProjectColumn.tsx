@@ -3,7 +3,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { ProjectDto } from '@sillage/protocol'
 import { Archive, CalendarClock, ChevronRight, Folder, FolderGit2, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAllConversations, useReorderConversations } from '../../lib/conversations'
 import { useRefreshLists } from '../../lib/conversation-status'
@@ -11,6 +11,7 @@ import { relativeDate } from '../../lib/dates'
 import { homeRelativePath } from '../../lib/home-path'
 import { useTranslate } from '../../lib/i18n'
 import { useInstance } from '../../lib/instance'
+import { useLogoHue } from '../../lib/logo-hue'
 import { useUpdateProject } from '../../lib/projects'
 import type { RailProjects } from '../../lib/rail-projects'
 import { useWorktreeStatuses, worktreeCounts } from '../../lib/worktrees'
@@ -38,6 +39,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
   const t = useTranslate()
   const sessions = useAllConversations()
   const { data: instance } = useInstance()
+  const logo = useLogoHue(project.image?.url)
   const conversations = useMemo(() => (sessions.data ?? []).filter((entry) => entry.projectId === project.id), [sessions.data, project.id])
   const navigate = useNavigate()
   const { pathname, search, hash } = useLocation()
@@ -78,8 +80,9 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
 
   return (
     <>
-      {/* The banner: identity and views on a halo in the theme's hue (sidebar.css). */}
-      <div className="project-banner">
+      {/* The banner: identity and views on a halo in the logo's hue, else the theme's (sidebar.css). */}
+      <div className="project-banner" data-halo={logo ? 'logo' : undefined}
+        style={logo ? { '--halo-source': `oklch(0.7 ${logo.chroma} ${logo.hue})` } as CSSProperties : undefined}>
         <ColumnHead
           // The mark opens the settings, the shortest way there; the name keeps double-click renaming.
           // It is the rail's mark, so a project without an image keeps the same face in both places.
