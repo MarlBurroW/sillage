@@ -137,6 +137,25 @@ test('restart recovery interrupts open turns, closes what they left open, and sp
   assert.equal(h.types('run').length, before)
 })
 
+test('an idle conversation can dismiss its own journal-only queue entry after an upgrade', async (t) => {
+  const h = await harness(t, { source: 'idle', other: 'idle' })
+  h.log.append('source', { type: 'message.queued', queueId: 'legacy', text: 'edit me', attachmentCount: 0 })
+  const restarted = h.restart()
+
+  assert.equal(restarted.cancelQueued('other', 'legacy'), false)
+  assert.equal(restarted.cancelQueued('source', 'unknown'), false)
+  assert.deepEqual(h.log.openQueuedMessages('source'), ['legacy'])
+
+  assert.equal(restarted.cancelQueued('source', 'legacy'), true)
+  assert.equal(restarted.cancelQueued('source', 'legacy'), false)
+  assert.deepEqual(h.events('source'), [
+    { type: 'message.queued', queueId: 'legacy', text: 'edit me', attachmentCount: 0 },
+    { type: 'message.dequeued', queueId: 'legacy', reason: 'cancelled' },
+  ])
+  assert.deepEqual(h.events('other'), [])
+  assert.equal(h.runners.size, 0)
+})
+
 test('a resent client message id is delivered once, and a failed cold start keeps the accepted message for explicit retry', async (t) => {
   const h = await harness(t, { c: 'idle', f: 'idle' })
   await h.sessions.sendMessage('c', 'm1', 'hello')

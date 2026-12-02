@@ -1109,7 +1109,9 @@ explicit release. A message being handed to the CLI at shutdown is marked uncert
 external effects may already have happened. The user can discard it or authorize a new turn.
 Each hold has a fresh confirmation token, so a delayed retry from another tab cannot authorize
 a subsequent attempt.
-Older journal-only entries expire because they lack the payload needed to send them again.
+Before migration 0086 the journal kept only the queued text and attachment count. Recovery
+expires these entries in interrupted turns. Users can dismiss an entry left in an idle
+conversation or return their own text-only message to the composer.
 
 **Steer active turn.** Message is taken **immediately** inside existing turn,
 rather than waiting like queue. Both CLIs support it through unrelated mechanisms.

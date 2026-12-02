@@ -188,7 +188,12 @@ export class MessageQueue {
 
   cancel(conversationId: string, queueId: string): boolean {
     const row = this.get(conversationId, queueId)
-    if (!row || !['queued', 'held', 'uncertain'].includes(row.state)) return false
+    if (!row) {
+      if (!this.log.isQueuedMessageOpen(conversationId, queueId)) return false
+      this.log.append(conversationId, { type: 'message.dequeued', queueId, reason: 'cancelled' })
+      return true
+    }
+    if (!['queued', 'held', 'uncertain'].includes(row.state)) return false
     this.finish(conversationId, queueId, 'cancelled')
     return true
   }
