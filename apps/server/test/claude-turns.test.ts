@@ -134,3 +134,30 @@ test('without terminal_reason, Sillage\'s own interrupt request tells the abort 
   assert.equal(failure.code, 'error_during_execution')
   assert.equal(failure.message, 'API overloaded')
 })
+
+test('a start-up refusal the person must fix is coded so the thread can title it (2.1.334)', async (t) => {
+  const f = runner()
+  t.after(() => f.instance.stop())
+  const url = 'https://claude.ai/legal/consumer-terms'
+  f.translate(aborted({ errors: [`Accept the updated Consumer Terms at ${url}`], startup_failure_reason: 'consumer_terms_accept_on_web' }))
+  const failure = f.events.find((event) => event.type === 'error')
+  assert.ok(failure?.type === 'error')
+  assert.equal(failure.code, 'consumer_terms_accept_on_web')
+  assert.match(failure.message, /claude\.ai\/legal/)
+
+  // Other reasons keep the subtype: the thread has no title for them and shows the CLI's text.
+  const g = runner()
+  t.after(() => g.instance.stop())
+  g.translate(aborted({ errors: ['proxy is not a URL'], startup_failure_reason: 'proxy_invalid' }))
+  assert.equal((g.events.find((event) => event.type === 'error') as { code?: string } | undefined)?.code, 'error_during_execution')
+})
+
+test('a background shell\'s end carries its run time, which only agent tasks report through usage', async (t) => {
+  const f = runner()
+  t.after(() => f.instance.stop())
+  f.translate({ type: 'system', subtype: 'task_notification', task_id: 'b1', status: 'completed', output_file: '', summary: 'done', duration_ms: 4200 })
+  f.translate({ type: 'system', subtype: 'task_notification', task_id: 'a1', status: 'completed', output_file: '', summary: 'ok', usage: { total_tokens: 1, tool_uses: 0, duration_ms: 900 } })
+  f.translate({ type: 'system', subtype: 'task_notification', task_id: 'c1', status: 'failed', output_file: '', summary: 'old CLI' })
+  const durations = f.events.flatMap((event) => event.type === 'task.completed' ? [[event.taskId, event.durationMs]] : [])
+  assert.deepEqual(durations, [['b1', 4200], ['a1', 900], ['c1', null]])
+})
