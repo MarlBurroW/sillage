@@ -68,6 +68,29 @@ img.nav-project-mark { background: none; }
 .nav-view-figure { color: var(--sg-ink-soft); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .nav-view-figure[data-tone='caution'] { color: var(--sg-caution); }
 .nav-view-figure[data-tone='positive'] { color: var(--sg-positive); }
+
+/*
+ * A project's banner: its identity and view bar on a halo in the theme's accent hue, never the
+ * project's own colour, which stays its mark. The hue is held at a fixed lightness, dark in the dark
+ * theme and light in the light one: mixing the accent with transparency lifted a dark column
+ * toward the accent's own lightness. Lift moves it like the surfaces; the ambience setting scales
+ * its chroma like theirs. Browsers without relative colours simply show no halo.
+ */
+.project-banner { --banner-l: 0.29; position: relative; isolation: isolate; flex-shrink: 0; margin-bottom: 4px; }
+:root[data-theme='light'] .project-banner { --banner-l: 0.93; }
+.project-banner::before {
+  --halo: oklch(from var(--sg-accent) calc(var(--banner-l) + var(--sg-lift)) calc(c * (0.35 + var(--sg-tint) * 0.35)) h);
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .85;
+  background: radial-gradient(140% 130% at 6% 0%, var(--halo) 0%, color-mix(in oklch, var(--halo) 50%, transparent) 40%, transparent 78%);
+}
+.project-banner > .nav-column-head { align-items: flex-start; min-height: 74px; padding-top: 13px; gap: 11px; }
+.project-banner > .nav-column-head h2 { display: flex; flex-direction: column; gap: 4px; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
+.project-banner-path { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--sg-ink-faint); font-size: 10.5px; font-weight: 400; letter-spacing: 0; }
+.project-banner-path > svg { flex-shrink: 0; }
+.project-banner-path > span { min-width: 0; overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+/* Cells sit on the halo as darker glass; the current one keeps its own wash. */
+.project-banner .nav-view-cell:not([aria-current='page']) { background-color: color-mix(in oklch, var(--sg-sunken) 40%, transparent); }
+.project-banner .nav-view-cell:not([aria-current='page']):hover { background-color: var(--sg-surface-high); }
 .sidebar-sessions-heading { display: flex; align-items: center; flex-shrink: 0; min-height: 40px; padding: 0 4px 0 12px; border-top: 1px solid var(--sg-line); font-size: 12px; font-weight: 500; }
 .sidebar-sessions-heading > span { flex: 1; }
 /* A heading that opens its list as a page: same text, and the accent says which one is shown. */
