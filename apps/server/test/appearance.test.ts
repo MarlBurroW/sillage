@@ -30,11 +30,11 @@ test('apparence : le style d’activité traverse l’API et la base, les ancien
   const appearance = { theme: 'dark', syntax: 'ocean', values: { hue: 250, readingSize: 1 } }
   const saved = await app.inject({
     method: 'PATCH', url: '/api/me/settings',
-    payload: { appearance: { ...appearance, typingIndicator: 'constellation' } },
+    payload: { appearance: { ...appearance, typingIndicator: 'constellation', thinkingDisplay: 'hidden' } },
   })
   assert.equal(saved.statusCode, 200, saved.body)
   assert.deepEqual((await app.inject('/api/me/settings')).json().appearance, {
-    ...appearance, typingIndicator: 'constellation',
+    ...appearance, typingIndicator: 'constellation', thinkingDisplay: 'hidden',
   })
 
   // Older interfaces omit this choice without losing their colors.

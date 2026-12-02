@@ -65,7 +65,10 @@ export function ChatThread({
   canDecide?: boolean
   /** A completed sequence may fold now: false while the reader is elsewhere, so nothing moves. */
   mayCollapseTools?: boolean
-  /** Thread search is open: one-line sequences show their calls so matches inside are found. */
+  /**
+   * Thread search is open: one-line sequences show their calls and folded reasoning opens, so
+   * matches inside are found.
+   */
   revealTools?: boolean
   /** Absent when threads cannot fork because subagents have no independent entity. */
   onFork?: (message: MessageItem) => void
@@ -162,6 +165,7 @@ export function ChatThread({
                 <MessageBubble
                   message={item}
                   onFork={item.role === 'user' ? onFork : undefined}
+                  reveal={revealTools}
                 />
               </div>
             )

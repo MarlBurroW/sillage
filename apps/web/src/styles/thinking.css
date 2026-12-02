@@ -8,6 +8,12 @@
 .sg-thinking-heading:hover{color:var(--sg-ink-soft)}
 .sg-thinking-heading:focus-visible{outline:2px solid var(--sg-accent);outline-offset:2px}
 .sg-thinking-label{flex-shrink:0}
+.sg-thinking-duration{flex-shrink:0;font-variant-numeric:tabular-nums}
+.sg-thinking-duration::before{content:'· '}
+/* Closed while still thinking: the label breathes so the line says the reasoning is under way. */
+.sg-thinking-pending .sg-thinking-label{animation:sg-thinking-pulse 1.6s ease-in-out infinite}
+@keyframes sg-thinking-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.sg-thinking-pending .sg-thinking-label{animation:none}}
 .sg-thinking-preview{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sg-ink-soft)}
 .sg-thinking-preview::before{content:'— ';color:var(--sg-ink-faint)}
 .sg-thinking-body{margin:4px 0 2px 1px;padding-left:12px;border-left:1px solid var(--sg-line-strong);border-radius:0;font-size:13px;font-style:italic;color:var(--sg-ink-soft)}

@@ -153,3 +153,23 @@ choice, Minimal (`sober`). It changes what the thread shows, not how a call look
 The preference is the account's existing `appearance.toolStyle` string: no server or schema change,
 and a client predating it falls back to the default style. `pnpm test:tool-styles-ui` covers it at
 desktop and phone widths.
+
+## Reasoning display (December 2026)
+
+Appearance › Agent (the former Tools tab, still `?section=tools`) also chooses how threads show
+reasoning, in `appearance.thinkingDisplay`:
+
+- **Folded**, the default, including for accounts that never chose: one line, “Thinking · 12 s”,
+  with no first-line preview, opened by a click. It never opens by itself; while the agent is still
+  thinking, the label pulses.
+- **Live**, the earlier behaviour: open while written, folded with a first-line preview once the
+  answer starts, plus the duration.
+- **Hidden**: no row at all. Messages holding only reasoning drop out of `buildRows`, so the calls
+  around them join one sequence. The activity line still says when the agent thinks.
+
+The duration is the time from the message's first event to its first text or completion
+(`MessageItem.thinkingEndedAt`, set by the fold). Tokens would mislead: Claude and Codex show a
+summary of their reasoning, and only Claude reports a token estimate, live. Messages imported
+whole, without deltas, have no measurable span and show no duration. Thread search opens folded
+reasoning while it is up. The server stores the field, so it ships with a server release;
+`pnpm test:thinking-ui` covers the three displays at desktop and phone widths.

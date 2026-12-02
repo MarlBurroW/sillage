@@ -11,9 +11,10 @@ export type ChatRow =
 
 /**
  * Split a thread into displayable rows. `thread` identifies its author: `null` for the main agent,
- * spawning call ID for a subagent (see `threadOf`).
+ * spawning call ID for a subagent (see `threadOf`). With `thinkingShown` false, messages holding
+ * only reasoning drop out, so the calls around them join one sequence.
  */
-export function buildRows(items: ChatItem[], thread: string | null = null, turnRunning = false): ChatRow[] {
+export function buildRows(items: ChatItem[], thread: string | null = null, turnRunning = false, thinkingShown = true): ChatRow[] {
   const rows: ChatRow[] = []
   let run: ToolItem[] = []
 
@@ -46,7 +47,7 @@ export function buildRows(items: ChatItem[], thread: string | null = null, turnR
     if (threadOf(item) !== thread) continue
 
     // An invisible item must not interrupt a tool sequence.
-    if (!hasVisibleContent(item)) continue
+    if (!hasVisibleContent(item, thinkingShown)) continue
 
     const textResumed = item.kind === 'message' && (item.streamingText.trim().length > 0 || item.blocks.some((block) => block.type === 'text' && block.text.trim().length > 0))
     flush(textResumed)
