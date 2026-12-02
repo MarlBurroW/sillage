@@ -5150,7 +5150,7 @@ export const en = {
   'error.delivery_not_found': "This call is not in the log anymore.",
   'schedule.title': "Automations",
   'schedule.new': "New automation",
-  'schedule.description': "Each automation opens a fresh session with nobody at the keyboard, on a schedule or each time its webhook is called. Its sessions stay out of the session list: they are grouped here and under “Automations” in the sidebar.",
+  'schedule.description': "Each automation opens a fresh session with nobody at the keyboard, on a schedule or each time its webhook is called. Its sessions stay out of the session list: they are grouped here, in each automation’s history.",
   'schedule.loadError': "Could not load the automations.",
   'schedule.loading': "Loading…",
   'schedule.empty': "No automation in this project",

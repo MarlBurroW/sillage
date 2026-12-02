@@ -108,7 +108,9 @@ try {
   await dialog.getByRole('spinbutton', { name: 'Tous les', exact: true }).fill('0')
   assert.equal(await dialog.getByRole('button', { name: 'Créer la tâche', exact: true }).isDisabled(), true)
   await dialog.getByRole('radio', { name: 'Cron', exact: true }).click()
-  await dialog.getByText(/À 09:00, uniquement le lundi/).waitFor()
+  // The preview sits in the Cadence fieldset; the footer summary repeats it after the agent.
+  await dialog.getByRole('group', { name: 'Cadence', exact: true }).getByText(/À 09:00, uniquement le lundi/).waitFor()
+  await dialog.locator('footer').getByText('Claude Code · À 09:00, uniquement le lundi', { exact: true }).waitFor()
   await dialog.getByRole('radio', { name: 'Intervalle', exact: true }).click()
   await dialog.getByRole('spinbutton', { name: 'Tous les', exact: true }).fill('1')
   await dialog.getByRole('combobox', { name: 'Unité', exact: true }).click()
@@ -140,26 +142,25 @@ try {
   await card.getByRole('button', { name: 'Mettre en pause', exact: true }).click()
   await until('la tâche est en pause', (task) => !task.enabled && task.nextRunAt === null, 10_000)
 
-  // Sidebar: thread is under its task, not in the project list.
+  // Column: runs stay out of the session list; the project's view bar counts the task, and
+  // its runs are reached from the task's history.
   const nav = page.locator('aside nav')
-  const threadLink = nav.locator(`a[href$="/c/${thread.id}"]`)
-  const section = nav.locator('[data-sidebar-schedules]')
-  await section.getByText('Automatisations', { exact: true }).waitFor()
-  assert.equal(await threadLink.count(), 0, 'Un tir ne doit pas apparaître dans la liste principale')
-  await section.getByRole('button', { name: /Veille de test/ }).click()
-  await threadLink.waitFor()
-  assert.equal(await threadLink.count(), 1)
-  assert.equal(await section.locator(`a[href$="/c/${thread.id}"]`).count(), 1, 'Le tir est rangé sous sa tâche')
+  const automations = nav.getByRole('link', { name: 'Automatisations', exact: true })
+  await automations.locator('.nav-view-figure').getByText('1', { exact: true }).waitFor()
+  assert.equal(await nav.locator(`a[href$="/c/${thread.id}"]`).count(), 0, 'Un tir ne doit pas apparaître dans la liste principale')
+  const threadLink = card.locator(`a[href$="/c/${thread.id}"]`)
 
   const done = await until('le tir se termine', (task) => task.runs.every((entry) => entry.status !== 'running'), 150_000)
   assert.equal(done.runs.find((entry) => entry.id === run1.id).status, 'succeeded', JSON.stringify(done.runs))
   await card.getByRole('button', { name: /Historique des tirs/ }).click()
   await card.getByText('terminé', { exact: true }).first().waitFor({ timeout: 30_000 })
+  assert.equal(await threadLink.count(), 1, 'Le tir est rangé sous sa tâche')
   await page.screenshot({ animations: 'disabled', path: join(shots, 'schedule-desktop.png') })
 
-  // Thread opens like an ordinary conversation; agent knew it ran autonomously.
+  // Thread opens like an ordinary conversation; agent knew it ran autonomously (the injected
+  // situation is in English, like every Sillage instruction to the model).
   await threadLink.click()
-  await page.getByText(/personne n'est au clavier/).first().waitFor()
+  await page.getByText(/nobody is at the keyboard/).first().waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'run-desktop.png') })
 
   // --- Run now from the phone ---------------------------------------------------
@@ -173,10 +174,10 @@ try {
   assert.equal(manual.enabled, false, 'Lancer maintenant ne sort pas la tâche de sa pause')
   await card.getByText('En cours', { exact: true }).waitFor({ timeout: 30_000 })
 
+  await card.getByRole('button', { name: /Historique des tirs/ }).click()
+  await card.locator('a[href*="/c/"]').nth(1).waitFor()
   await page.getByRole('button', { name: /^Ouvrir la navigation/ }).click()
-  const drawer = page.locator('aside nav')
-  await drawer.locator('[data-sidebar-schedules]').getByRole('button', { name: /Veille de test/ }).click()
-  await drawer.locator('[data-sidebar-schedules] a[href*="/c/"]').nth(1).waitFor()
+  await automations.locator('.nav-view-figure').getByText('1', { exact: true }).waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'sidebar-mobile.png') })
   await page.getByRole('button', { name: 'Fermer la navigation', exact: true }).click()
 
@@ -199,8 +200,9 @@ try {
   const after = (await api('/api/conversations')).filter((entry) => entry.title.startsWith('Veille de test · '))
   assert.equal(after.length, 2)
   assert.ok(after.every((entry) => entry.scheduleId === null && entry.archivedAt !== null))
-  // Section stays empty: it also creates tasks (see 61129df).
-  assert.equal(await nav.locator('[data-sidebar-schedules]').getByText('Veille de test').count(), 0)
+  // The view cell stays, without a count: it is also the way to create a task.
+  await automations.waitFor()
+  assert.equal(await automations.locator('.nav-view-figure').count(), 0)
 
   assert.deepEqual(errors, [])
   console.log(`schedule-ui-check: ok (captures dans ${shots})`)
