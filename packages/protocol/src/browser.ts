@@ -56,28 +56,6 @@ export interface BrowserListDto {
   browsers: BrowserDto[]
 }
 
-/** A personal browser is visible only to the account that owns the conversation. */
-export interface PersonalBrowserStatusDto {
-  deviceDestination?: { deviceName: string | null; title: string | null; active: boolean }
-  eligible: boolean
-  toolsInstalled: boolean
-  toolsEnabled: boolean
-  projectId: string | null
-  browser: {
-    conversationId: string
-    name: string
-    connected: boolean
-    paused: boolean
-    tabs: BrowserTabDto[]
-  } | null
-}
-
-export interface PersonalBrowserPairDto {
-  /** One-use secret, shown only when the owner creates it. Expires after five minutes. */
-  code: string
-  expiresAt: number
-}
-
 const modifiers = z.number().int().min(0).max(15).default(0)
 
 /** Viewer → daemon, over `/api/conversations/:id/browser/live`. Coordinates are CSS pixels of the page. */

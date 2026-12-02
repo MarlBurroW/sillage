@@ -222,7 +222,6 @@ const TOOL_CLAUSES: [AgentToolFamily | null, string][] = [
   ['actions', '`list_actions` and `register_action` for one-click project buttons that launch a server, tests or a script, and `read_action_output` to read a run, including one the user started'],
   [null, '`describe_preview` to show the user a dev server you started for them to look at, with a title and the page to open (servers you do not present get no card in the thread)'],
   ['project', '`list_mcp_servers` and `install_mcp_server` to propose an MCP server the user confirms, typing any secret themselves'],
-  ['personalBrowser', '`list_browser_tabs` and `control_browser_tab` to work in a tab the user has made available from a connected device, and `release_browser_tab` when done'],
   ['project', '`search_skills` and `install_skill` to find a skill and propose it for the user to review and install'],
 ]
 

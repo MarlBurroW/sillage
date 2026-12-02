@@ -6,11 +6,8 @@ import { notFound } from '../http/errors.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { canReadConversation } from '../http/routes/conversations.js'
 import { BROWSER_CDP_PREFIX, type BrowserManager } from './manager.js'
-import { registerPersonalBrowserRoutes } from './personal-routes.js'
 
 export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, browsers: BrowserManager): void {
-  registerPersonalBrowserRoutes(app, ctx, browsers)
-
   app.get('/api/browser/status', async (request): Promise<BrowserStatusDto> => {
     requireUser(request)
     return browsers.install.status()
@@ -71,18 +68,6 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     const conversationId = request.params.id
     if (!browsers.verify(conversationId, request.query.token ?? '')) {
       socket.close(4401, 'unauthorized')
-      return
-    }
-    if (browsers.devices.hasDestination(conversationId)) {
-      browsers.devices.attachAgent(conversationId, socket)
-      return
-    }
-    if (!browsers.hostedEnabled(conversationId)) {
-      socket.close(4403, 'Select a personal browser tab or enable hosted browser tools.')
-      return
-    }
-    if (browsers.personal.hasBinding(conversationId)) {
-      browsers.personal.attachAgent(conversationId, socket)
       return
     }
     // Messages sent before the browser is up wait here instead of being lost.
