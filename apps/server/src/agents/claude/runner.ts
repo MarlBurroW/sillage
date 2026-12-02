@@ -164,6 +164,17 @@ function isAbortReason(reason: string | undefined): boolean {
   return reason === 'aborted_streaming' || reason === 'aborted_tools'
 }
 
+/**
+ * Start-up refusals (2.1.334) whose fix is up to the person, not a retry. They become the error's
+ * code so the thread can title them in the reader's language; the CLI's text, which carries the
+ * claude.ai URL for the terms, stays below the title.
+ */
+const TITLED_STARTUP_FAILURES = new Set(['resume_target_not_found', 'consumer_terms_review_in_terminal', 'consumer_terms_accept_on_web'])
+
+export function titledStartupFailure(reason: string | undefined): string | undefined {
+  return reason !== undefined && TITLED_STARTUP_FAILURES.has(reason) ? reason : undefined
+}
+
 export class ClaudeRunner implements AgentRunner {
   /** Time allowed for CLI to close turns suspected of producing no `result`; tests shorten it. See `armTurnWatchdog`. */
   static turnCloseGraceMs = 15_000
@@ -627,7 +638,9 @@ export class ClaudeRunner implements AgentRunner {
               taskId: message.task_id,
               status: message.status,
               summary: message.summary,
-              durationMs: message.usage?.duration_ms ?? null,
+              // `usage` belongs to agent tasks; a background shell reports its run time as
+              // `duration_ms` (2.1.334), so its card can show how long the command ran.
+              durationMs: message.usage?.duration_ms ?? message.duration_ms ?? null,
               ambient: message.skip_transcript ?? false,
               runId: message.run_id,
             },
@@ -859,7 +872,7 @@ export class ClaudeRunner implements AgentRunner {
           this.ctx.emit(
             {
               type: 'error',
-              code: message.subtype,
+              code: titledStartupFailure(message.startup_failure_reason) ?? message.subtype,
               message: message.errors.join('\n') || `The turn stopped: ${message.subtype}.`,
               recoverable: true,
             },
