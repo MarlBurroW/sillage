@@ -65,6 +65,7 @@ const FAMILY_NAMES: Record<Exclude<AgentToolFamily, 'browser'>, string> = {
   actions: 'Project actions',
   instructions: 'Instructions',
   project: 'Project setup',
+  userBrowser: 'User\'s browser',
 }
 
 /**

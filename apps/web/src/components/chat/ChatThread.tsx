@@ -10,6 +10,7 @@ import { Banner, cx } from '../ui'
 import { ElicitationPrompt } from './ElicitationPrompt'
 import { McpInstallPrompt } from './McpInstallPrompt'
 import { SkillInstallPrompt } from './SkillInstallPrompt'
+import { UserBrowserOfferCard } from './UserBrowserOfferCard'
 import { MessageBubble } from './MessageBubble'
 import { PermissionPrompt } from './PermissionPrompt'
 import { PlanReview } from './PlanReview'
@@ -182,6 +183,8 @@ export function ChatThread({
                 canDecide={canDecide}
               />
             )
+          case 'user_browser_offer':
+            return <UserBrowserOfferCard key={item.id} conversationId={conversationId} item={item} />
           case 'skill_install':
             return (
               <SkillInstallPrompt

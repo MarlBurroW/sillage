@@ -152,6 +152,7 @@ const REQUEST_WAIT_MS = {
   request_decision: 15000,
   withdraw_decision: 15000,
   install_mcp_server: 15000,
+  offer_user_browser: 15000,
   // skills.sh answers within its own 8 s timeout.
   search_skills: 20000,
   // A proposal shallow-clones the repository; Codex gives up on a tool call after 60 s by default.
@@ -1121,6 +1122,17 @@ const TOOLS = [
     },
   },
   {
+    name: 'offer_user_browser',
+    description:
+      "Offer the user to let you act in their own browser (their signed-in accounts, their open tabs) through the Sillage extension. Posts a card in this conversation that walks them through installing it; nothing is installed by this call. Use it when a task needs their logged-in sites or a page they have open, rather than asking them to copy things by hand. Returns immediately: end your turn or continue independent work. A message tells you once a browser is linked, and the `user-browser` tools arrive after that turn.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        purpose: { type: 'string', description: 'One sentence for the user on what you need their browser for (at most 300 characters).' },
+      },
+    },
+  },
+  {
     name: 'search_skills',
     description:
       "Search for a skill (packaged instructions, sometimes with scripts, that a CLI loads when a task calls for it): in the Sillage skill library this session already receives, in the library's registered git sources, and on skills.sh, the public directory. Use when the user asks for a skill or a task would clearly benefit from one. Returns what each result needs for install_skill.",
@@ -1287,6 +1299,7 @@ const SESSION_ONLY_TOOLS = new Set([
   'list_mcp_servers',
   'search_skills',
   'install_skill',
+  'offer_user_browser',
 ])
 
 /** Tools permitting some calls without projects. */
@@ -3430,6 +3443,7 @@ async function callTool(name, args) {
     name === 'request_decision' ||
     name === 'withdraw_decision' ||
     name === 'install_mcp_server' ||
+    name === 'offer_user_browser' ||
     name === 'search_skills' ||
     name === 'install_skill' ||
     name === 'message_session' ||

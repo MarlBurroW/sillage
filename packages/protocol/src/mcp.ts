@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { USER_BROWSER_MCP_SERVER_NAME } from './user-browser.js'
 
 /**
  * MCP servers registered in Sillage.
@@ -39,7 +40,7 @@ export const CODEX_BUILTIN_MCP_SERVER_NAME = 'sillage_builtin'
  * the table unusable.
  */
 export function isReservedMcpServerName(name: string): boolean {
-  return [BUILTIN_MCP_SERVER_NAME, CODEX_BUILTIN_MCP_SERVER_NAME].includes(name.toLowerCase())
+  return [BUILTIN_MCP_SERVER_NAME, CODEX_BUILTIN_MCP_SERVER_NAME, USER_BROWSER_MCP_SERVER_NAME].includes(name.toLowerCase())
 }
 
 const stdioTransportSchema = z.object({

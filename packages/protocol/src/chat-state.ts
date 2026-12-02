@@ -119,6 +119,16 @@ export interface McpInstallItem {
   installedScope: McpInstallScope | null
 }
 
+/** The agent's offer to set up the user's own browser, open or settled. */
+export interface UserBrowserOfferItem {
+  kind: 'user_browser_offer'
+  id: string
+  purpose: string | null
+  status: 'pending' | 'linked' | 'dismissed'
+  /** The browser linked in answer, “Chrome · macOS”. */
+  label: string | null
+}
+
 /** A library skill proposed by the agent from a repository, read at a fixed commit. */
 export interface SkillInstallItem {
   kind: 'skill_install'
@@ -221,6 +231,7 @@ export type ChatItem = (
   | QuestionItem
   | ElicitationItem
   | McpInstallItem
+  | UserBrowserOfferItem
   | SkillInstallItem
   | PlanItem
   | ErrorItem
@@ -1231,6 +1242,19 @@ export function applyEvent(
           installedName: event.name ?? null,
           installedScope: event.scope ?? null,
         })
+      }
+      break
+    }
+
+    case 'user_browser.offered': {
+      appendItem(state, { kind: 'user_browser_offer', id: event.requestId, purpose: event.purpose ?? null, status: 'pending', label: null })
+      break
+    }
+
+    case 'user_browser.resolved': {
+      const index = findLastIndex(state.items, (item) => item.kind === 'user_browser_offer' && item.id === event.requestId)
+      if (index !== -1) {
+        replaceItem(state, index, { ...(state.items[index] as UserBrowserOfferItem), status: event.outcome, label: event.label ?? null })
       }
       break
     }

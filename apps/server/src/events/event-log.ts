@@ -76,6 +76,7 @@ const NOTABLE = new Set<SillageEvent['type']>([
   'plan.review_requested',
   'mcp_install.requested',
   'skill_install.requested',
+  'user_browser.offered',
   // Held session messages await human delivery or dismissal.
   'session_message.held',
 ])

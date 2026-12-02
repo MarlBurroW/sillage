@@ -1,0 +1,48 @@
+/* Explicit width on both elements: Chrome sizes the popup from the document, and a body
+   without one can collapse to a sliver. */
+html, body { width: 320px; margin: 0; }
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1c1d26; --muted: #6b6e80; --line: #e6e7ef;
+  --accent: #535cda; --track: #c9cbd8; --warn: #e8590c;
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #17181f; --fg: #ecedf5; --muted: #9a9cb0; --line: #2a2c38; --accent: #8f9bff; --track: #3a3d4d; }
+}
+body { background: var(--bg); color: var(--fg); }
+header, .switch-row, #rings, .tabs, footer { padding: 12px 14px; }
+header { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
+.who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.who span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--track); margin-right: 6px; vertical-align: 1px; }
+.status[data-state="connected"]::before { background: #2f9e44; }
+.status[data-state="connecting"]::before { background: #f59f00; }
+.status[data-state="offline"]::before, .status[data-state="refused"]::before { background: var(--warn); }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+.switch-row label { font-weight: 600; font-size: 14px; }
+.hint { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+#switch { flex: none; width: 40px; height: 22px; border-radius: 11px; border: 0; padding: 0; background: var(--track); position: relative; cursor: pointer; transition: background .15s; }
+#switch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+#switch[aria-checked="true"] { background: var(--accent); }
+#switch[aria-checked="true"] span { transform: translateX(18px); }
+#switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#rings { border-bottom: 1px solid var(--line); border-left: 3px solid var(--warn); }
+#rings p { margin: 0; }
+#rings strong { display: block; }
+h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+li + li { border-top: 1px solid var(--line); }
+li .what { flex: 1; min-width: 0; }
+li .title, li .owner { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li .owner { color: var(--muted); font-size: 12px; }
+button.ghost { flex: none; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+button.ghost:hover { border-color: var(--accent); }
+footer { border-top: 1px solid var(--line); }
+button.link { border: 0; background: none; color: var(--accent); padding: 0; font: inherit; cursor: pointer; }
+/* Left rule with square corners, like Sillage's own notices. */
+.notice { padding: 12px 14px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--accent); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.notice p { margin: 0; }
+.notice strong { display: block; }

@@ -456,7 +456,8 @@ async function stopProcess(child: ChildProcess): Promise<void> {
 }
 
 /** Created once with owner-only permissions; losing it only invalidates running MCP servers' URLs. */
-function loadKey(path: string): Buffer {
+/** A 32-byte key kept in a file, created on first use; shared by token-signing services. */
+export function loadKey(path: string): Buffer {
   if (existsSync(path)) {
     const key = Buffer.from(readFileSync(path, 'utf8').trim(), 'hex')
     if (key.length === 32) return key

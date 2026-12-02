@@ -1,4 +1,4 @@
-import { Archive, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, GitBranch, Globe, Info, KeyRound, Mic, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Shield, SlidersHorizontal, Terminal, TimerReset, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
+import { AppWindow, Archive, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, GitBranch, Globe, Info, KeyRound, Mic, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Shield, SlidersHorizontal, Terminal, TimerReset, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
@@ -93,6 +93,13 @@ const SECTIONS: Section[] = [
     labelKey: 'radio.settings.title',
     descriptionKey: 'radio.settings.description',
     icon: <Radio size={16} />,
+  },
+  {
+    to: 'navigateur',
+    group: 'personal',
+    labelKey: 'userBrowser.settings.title',
+    descriptionKey: 'userBrowser.settings.nav',
+    icon: <AppWindow size={16} />,
   },
   {
     to: 'cli',

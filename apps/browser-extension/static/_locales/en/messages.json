@@ -1,0 +1,70 @@
+{
+  "extName": {
+    "message": "Sillage"
+  },
+  "extDescription": {
+    "message": "Lets your Sillage agents use tabs of this browser while you allow it."
+  },
+  "available": {
+    "message": "Available to Sillage"
+  },
+  "availableOn": {
+    "message": "Agents can open tabs and take the ones they need."
+  },
+  "availableOff": {
+    "message": "No agent can touch this browser."
+  },
+  "statusConnected": {
+    "message": "Connected"
+  },
+  "statusConnecting": {
+    "message": "Connecting…"
+  },
+  "statusOffline": {
+    "message": "Sillage unreachable"
+  },
+  "statusUnlinked": {
+    "message": "Not linked"
+  },
+  "statusRefused": {
+    "message": "Link refused"
+  },
+  "heldTabs": {
+    "message": "Controlled tabs"
+  },
+  "noHeldTabs": {
+    "message": "No tab is under an agent's control."
+  },
+  "takeBack": {
+    "message": "Take back"
+  },
+  "ringTitle": {
+    "message": "$SESSION$ asks for your browser",
+    "placeholders": {
+      "session": {
+        "content": "$1"
+      }
+    }
+  },
+  "ringHint": {
+    "message": "Turn on the switch to let it continue."
+  },
+  "openSillage": {
+    "message": "Open Sillage"
+  },
+  "badgeOff": {
+    "message": "OFF"
+  },
+  "untitledSession": {
+    "message": "Sillage session"
+  },
+  "userScriptsTitle": {
+    "message": "Allow user scripts"
+  },
+  "userScriptsHint": {
+    "message": "Agents need this Chrome switch to act in pages, hidden ones included."
+  },
+  "userScriptsOpen": {
+    "message": "Open the switch"
+  }
+}

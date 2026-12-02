@@ -20,6 +20,7 @@ export const AGENT_TOOL_FAMILIES = [
   'instructions',
   'project',
   'browser',
+  'userBrowser',
 ] as const
 export type AgentToolFamily = (typeof AGENT_TOOL_FAMILIES)[number]
 
@@ -38,6 +39,11 @@ export const AGENT_TOOL_DEFAULTS: Record<AgentToolFamily, boolean> = {
   instructions: true,
   project: true,
   browser: false,
+  /**
+   * On: until the account links a browser it only adds `offer_user_browser`, one small tool;
+   * once linked, the session gets the `user-browser` server.
+   */
+  userBrowser: true,
 }
 
 /**
@@ -56,6 +62,8 @@ export const SILLAGE_TOOL_FAMILIES: Record<Exclude<AgentToolFamily, 'browser'>, 
   actions: ['list_actions', 'register_action', 'remove_action', 'run_action', 'read_action_output'],
   instructions: ['read_instructions', 'edit_instructions', 'write_instructions'],
   project: ['set_project_image', 'attach_project_folder', 'list_project_folders', 'list_mcp_servers', 'install_mcp_server', 'search_skills', 'install_skill'],
+  /** Offered while the account has no linked browser; the browser tools are a server of their own. */
+  userBrowser: ['offer_user_browser'],
 }
 
 /**

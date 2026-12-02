@@ -1,4 +1,5 @@
 import type { McpOAuthService } from '../mcp-oauth/service.js'
+import type { UserBrowserHub } from '../user-browser/hub.js'
 import type { BrowserManager } from '../browser/manager.js'
 import { canonicalMainFolder } from '../projects/folder-path.js'
 import { isUnder } from '../agents/paths.js'
@@ -187,6 +188,10 @@ export class SessionManager {
   }
 
   /** Agent browsers, wired after construction like other optional services; absent in tests. */
+  setUserBrowsers(hub: UserBrowserHub): void {
+    this.contexts.userBrowsers = hub
+  }
+
   setBrowsers(browsers: BrowserManager): void {
     this.contexts.browsers = browsers
   }

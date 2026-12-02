@@ -1,0 +1,308 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { createHmac, randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer as createHttpServer } from 'node:http'
+import { createServer } from 'node:net'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
+
+// The user's own browser on a real instance: the download from Settings links a headed Chrome
+// with no typing, a session's browser tools act in a hidden tab, an agent's offer card is
+// answered both ways (dismissed, then settled by a new link), and Settings › Browser lists and
+// unlinks browsers. Captures on a large screen and a phone. No agent runs: the tools server is
+// launched as a CLI would launch it, and the offer is queued as `sillage-mcp.mjs` queues it.
+const root = fileURLToPath(new URL('../', import.meta.url))
+const serverDir = join(root, 'apps/server')
+const webDir = join(root, 'apps/web')
+const require = createRequire(join(serverDir, 'package.json'))
+const Database = require('better-sqlite3')
+const { chromium } = createRequire(join(root, 'package.json'))('playwright')
+const CHROME = process.env.SILLAGE_CHECK_CHROME ?? join(homedir(), '.cache/ms-playwright/chromium-1255/chrome-linux64/chrome')
+const EXTENSION_ID = 'ceikhhddhfbfekbdpckfjbckjmpennff'
+const data = await mkdtemp('/var/tmp/sillage-user-browser-ui-')
+const shots = process.env.SILLAGE_CHECK_SHOTS ?? '/var/tmp/sillage-user-browser-ui-check'
+const processes = []
+const log = (...args) => console.log(new Date().toISOString().slice(11, 23), ...args)
+
+async function freePort() {
+  const socket = createServer().listen(0, '127.0.0.1')
+  await once(socket, 'listening')
+  const port = socket.address().port
+  await new Promise((resolve) => socket.close(resolve))
+  return port
+}
+
+function run(command, args, cwd, env) {
+  const child = spawn(command, args, { cwd, env, stdio: 'pipe' })
+  processes.push(child)
+  child.diagnostics = ''
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { child.diagnostics = (child.diagnostics + chunk).slice(-6000) })
+  return child
+}
+
+async function until(label, check, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const value = await check().catch(() => null)
+    if (value) return value
+    await delay(200)
+  }
+  throw new Error(`timed out waiting for ${label}`)
+}
+
+/** DevTools client for the harness itself, to drive the extension's worker and settings page. */
+async function cdp(url) {
+  const socket = new WebSocket(url)
+  await once(socket, 'open')
+  let nextId = 1
+  const pending = new Map()
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(String(event.data))
+    if (message.id === undefined) return
+    const entry = pending.get(message.id)
+    pending.delete(message.id)
+    if (message.error) entry?.reject(new Error(message.error.message))
+    else entry?.resolve(message.result)
+  })
+  return {
+    send: (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+      const id = nextId++
+      pending.set(id, { resolve, reject })
+      socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }))
+    }),
+  }
+}
+
+/** A headed Chrome with the downloaded extension unpacked into `folder`. */
+async function launchChrome(display, folder, profile) {
+  const chrome = run(CHROME, [`--user-data-dir=${profile}`, `--load-extension=${folder}`, '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', '--window-size=1280,860', 'about:blank'], root, { ...process.env, DISPLAY: display })
+  const port = await until('DevToolsActivePort', async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0])
+  const browser = await cdp(JSON.parse(await (await fetch(`http://127.0.0.1:${port}/json/version`)).text()).webSocketDebuggerUrl)
+  const inWorker = async (expression) => {
+    const worker = await until('extension worker', async () => (await browser.send('Target.getTargets')).targetInfos
+      .find((target) => target.type === 'service_worker' && target.url === `chrome-extension://${EXTENSION_ID}/background.js`))
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId: worker.targetId, flatten: true })
+    const { result } = await browser.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)
+    await browser.send('Target.detachFromTarget', { sessionId }).catch(() => {})
+    return result.value
+  }
+  /** The user's two gestures: “Allow User Scripts” on the extension's page, then the popup switch. */
+  const allow = async () => {
+    const page = (await browser.send('Target.createTarget', { url: `chrome://extensions/?id=${EXTENSION_ID}` })).targetId
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId: page, flatten: true })
+    await delay(1500)
+    await browser.send('Runtime.evaluate', { expression: `(() => {
+      const all = []; const walk = (root) => { for (const el of root.querySelectorAll('*')) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot) } }; walk(document)
+      const row = all.find((el) => el.id === 'allow-user-scripts'); (row.shadowRoot?.querySelector('cr-toggle') || row).click()
+    })()` }, sessionId)
+    await browser.send('Target.closeTarget', { targetId: page })
+    await until('user scripts', async () => (await inWorker('typeof chrome.userScripts')) === 'object')
+    await inWorker('chrome.storage.local.set({ enabled: true })')
+  }
+  return { chrome, inWorker, allow }
+}
+
+function stdioMcp(args, env) {
+  const child = spawn(process.execPath, args, { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } })
+  processes.push(child)
+  let buffer = ''
+  const replies = new Map()
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk
+    let newline
+    while ((newline = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, newline)
+      buffer = buffer.slice(newline + 1)
+      try {
+        const message = JSON.parse(line)
+        if (message.id !== undefined) replies.get(message.id)?.(message)
+      } catch {}
+    }
+  })
+  let nextId = 1
+  const rpc = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++
+    const timer = setTimeout(() => reject(new Error(`${method} timed out`)), 60_000)
+    replies.set(id, (message) => { clearTimeout(timer); message.error ? reject(new Error(JSON.stringify(message.error))) : resolve(message.result) })
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+  })
+  return {
+    async start() {
+      await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '0' } })
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
+    },
+    async call(name, args) {
+      const result = await rpc('tools/call', { name, arguments: args })
+      return { isError: result.isError === true, text: result.content?.filter((part) => part.type === 'text').map((part) => part.text).join('\n') ?? '' }
+    },
+  }
+}
+
+const refOf = (text, pattern) => text.split('\n').find((line) => pattern.test(line))?.match(/\[ref=(\w+)\]/)?.[1] ?? null
+
+try {
+  await mkdir(shots, { recursive: true })
+  execFileSync(process.execPath, [join(root, 'apps/browser-extension/scripts/build.mjs')], { stdio: 'inherit' })
+
+  // A disposable instance with the demo data, and the interface in development.
+  const apiPort = await freePort()
+  const webPort = await freePort()
+  const config = join(data, 'config.toml')
+  await writeFile(config, '[agents.claude]\nenabled = false\n[agents.codex]\nenabled = false\n')
+  const env = { ...process.env, SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1', SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, 'data'), SILLAGE_WEB_ROOT: join(data, 'web') }
+  const server = run(process.execPath, ['--import', 'tsx', 'src/main.ts'], serverDir, env)
+  const vite = run(process.execPath, [join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
+  const api = `http://127.0.0.1:${apiPort}`
+  const base = `http://127.0.0.1:${webPort}`
+  await until('daemon', async () => (await fetch(`${api}/api/health`)).ok && server.exitCode === null, 60_000).catch(() => { throw new Error(server.diagnostics) })
+  await until('vite', async () => (await fetch(base)).ok, 60_000)
+  const seed = run(process.execPath, ['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
+  const [seedCode] = await once(seed, 'exit')
+  assert.equal(seedCode, 0, seed.diagnostics)
+  const login = await fetch(`${api}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'alex', password: 'sillage-demo' }) })
+  assert.ok(login.ok)
+  const cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
+  const call = async (method, path) => {
+    const response = await fetch(`${api}${path}`, { method, headers: { cookie } })
+    return { status: response.status, body: response.status === 204 ? null : await response.json() }
+  }
+  assert.deepEqual((await call('GET', '/api/user-browser/devices')).body, { devices: [] })
+
+  // A page for the agent to act on.
+  const site = createHttpServer((request, response) => {
+    response.setHeader('content-type', 'text/html')
+    response.end(`<!doctype html><title>Form</title><label>Name <input id="name"></label><button id="go">Greet</button><p id="out"></p>
+<script>document.getElementById('go').addEventListener('click', () => { document.getElementById('out').textContent = 'Hello ' + document.getElementById('name').value })</script>`)
+  }).listen(0, '127.0.0.1')
+  await once(site, 'listening')
+  processes.push({ kill: () => site.close() })
+  const page = `http://127.0.0.1:${site.address().port}/`
+
+  // The download from Settings links a headed Chrome with no typing.
+  const download = async (folder) => {
+    const response = await fetch(`${api}/api/user-browser/extension.zip`, { headers: { cookie } })
+    assert.equal(response.status, 200)
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'download.zip'), Buffer.from(await response.arrayBuffer()))
+    execFileSync('unzip', ['-q', join(folder, 'download.zip'), '-d', folder])
+    const stamped = JSON.parse(await readFile(join(folder, 'sillage-extension', 'config.json'), 'utf8'))
+    assert.equal(stamped.instance, api, 'the download names the address it came from')
+    return join(folder, 'sillage-extension')
+  }
+  const xvfb = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1280x860x24', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] })
+  processes.push(xvfb)
+  let announced = ''
+  xvfb.stdio[3].on('data', (chunk) => { announced += chunk })
+  const display = `:${await until('Xvfb display', async () => /\n/.test(announced) && announced.trim(), 10_000)}`
+  const first = await launchChrome(display, await download(join(data, 'first')), join(data, 'profile-first'))
+  const linked = await until('first browser linked', async () => (await call('GET', '/api/user-browser/devices')).body.devices.find((device) => device.online))
+  log('linked:', linked.label, linked.version, 'user scripts', linked.userScripts)
+  await first.allow()
+  await until('switch reported on', async () => (await call('GET', '/api/user-browser/devices')).body.devices.find((device) => device.enabled && device.userScripts))
+
+  // A session's browser tools, launched as a CLI launches them, act in a hidden tab.
+  const db = new Database(join(data, 'data', 'sillage.db'))
+  const conversations = db.prepare("SELECT c.id, c.project_id AS projectId FROM conversations c JOIN users u ON u.id = c.user_id WHERE u.username = 'alex' AND c.project_id IS NOT NULL ORDER BY c.updated_at DESC LIMIT 3").all()
+  assert.ok(conversations.length >= 3, 'the demo has conversations')
+  const key = Buffer.from((await readFile(join(data, 'data', 'user-browser', 'key'), 'utf8')).trim(), 'hex')
+  const token = (id) => createHmac('sha256', key).update(`user-browser:${id}`).digest('hex')
+  const tools = stdioMcp([join(serverDir, 'src/mcp/user-browser-mcp.mjs')], { SILLAGE_USER_BROWSER_URL: api, SILLAGE_USER_BROWSER_CONVERSATION: conversations[0].id, SILLAGE_USER_BROWSER_TOKEN: token(conversations[0].id) })
+  await tools.start()
+  const opened = await tools.call('browser_navigate', { url: page })
+  assert.ok(!opened.isError, opened.text)
+  await tools.call('browser_type', { element: 'Name', target: refOf(opened.text, /textbox "Name"/), text: 'Sillage' })
+  const clicked = await tools.call('browser_click', { element: 'Greet', target: refOf(opened.text, /button "Greet"/) })
+  assert.match(clicked.text, /Hello Sillage/, clicked.text)
+  log('tools: hidden-tab click reached the page')
+  const forged = await fetch(`${api}/api/user-browser/agent/${conversations[0].id}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token(conversations[1].id)}` }, body: '{"tool":"browser_snapshot"}' })
+  assert.equal(forged.status, 401, 'another conversation\'s token is refused')
+
+  // Offers, queued as `sillage-mcp.mjs` queues them, then answered in the interface.
+  const offer = (conversation) => {
+    const id = randomUUID()
+    db.prepare('INSERT INTO agent_requests (id, project_id, conversation_id, user_id, kind, payload, created_at) VALUES (?, ?, ?, (SELECT user_id FROM conversations WHERE id = ?), ?, ?, ?)')
+      .run(id, conversation.projectId, conversation.id, conversation.id, 'offer_user_browser', JSON.stringify({ purpose: 'To read your invoices on your accounting site.' }), Date.now())
+    return until('offer settled', async () => db.prepare('SELECT result, is_error AS isError FROM agent_requests WHERE id = ? AND settled_at IS NOT NULL').get(id))
+  }
+  const settled = await offer(conversations[1])
+  assert.equal(settled.isError, 0, settled.result)
+  assert.match(settled.result, /shown to the user/)
+  const again = await offer(conversations[1])
+  assert.equal(again.isError, 1, 'one open offer per conversation')
+
+  const ui = await chromium.launch()
+  // The phone first, to capture the card still waiting; the large screen then answers it.
+  for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1440, height: 900 }]]) {
+    const context = await ui.newContext({ viewport, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' })
+    await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
+    const tab = await context.newPage()
+    await tab.goto(`${base}/p/${conversations[1].projectId}/c/${conversations[1].id}`)
+    const card = tab.locator('[data-user-browser-offer]')
+    await card.waitFor({ timeout: 30_000 })
+    await card.scrollIntoViewIfNeeded()
+    await tab.screenshot({ path: join(shots, `offer-${name}.png`) })
+    if (name === 'desktop') {
+      await card.locator('[data-user-browser-offer-install]').click()
+      await tab.locator('[data-user-browser-install]').waitFor()
+      await tab.screenshot({ path: join(shots, 'install-dialog.png') })
+      await tab.keyboard.press('Escape')
+      await card.getByRole('button', { name: /Not now|Pas maintenant/ }).click()
+      await card.getByText(/Declined|Refusé/).waitFor()
+      log('offer dismissed from the card')
+    }
+    await context.close()
+  }
+
+  // A new link settles every waiting offer of the account, and the agent hears it.
+  await offer(conversations[2])
+  const second = await launchChrome(display, await download(join(data, 'second')), join(data, 'profile-second'))
+  await until('second browser linked', async () => (await call('GET', '/api/user-browser/devices')).body.devices.length === 2)
+  const resolved = await until('offer resolved by the link', async () => {
+    const context = await ui.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', serviceWorkers: 'block' })
+    await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
+    const tab = await context.newPage()
+    await tab.goto(`${base}/p/${conversations[2].projectId}/c/${conversations[2].id}`)
+    const card = tab.locator('[data-user-browser-offer]')
+    await card.waitFor({ timeout: 15_000 })
+    const done = await card.getByText(/Linked|Lié/).first().isVisible().catch(() => false)
+    if (done) await card.screenshot({ path: join(shots, 'offer-linked.png') })
+    await context.close()
+    return done
+  }, 30_000)
+  assert.ok(resolved)
+  log('offer settled by linking a second browser')
+
+  // Settings › Browser lists both, with their state, and unlinks one.
+  for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const context = await ui.newContext({ viewport, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' })
+    await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
+    const tab = await context.newPage()
+    await tab.goto(`${base}/settings/navigateur`)
+    await tab.locator('[data-user-browser-list] li').nth(1).waitFor({ timeout: 30_000 })
+    await tab.screenshot({ path: join(shots, `settings-${name}.png`) })
+    await context.close()
+  }
+  const devices = (await call('GET', '/api/user-browser/devices')).body.devices
+  const secondDevice = devices.find((device) => !device.userScripts)
+  assert.ok(secondDevice, JSON.stringify(devices))
+  assert.equal((await call('DELETE', `/api/user-browser/devices/${secondDevice.id}`)).status, 204)
+  await until('unlinked browser refused', async () => (await second.inWorker('chrome.storage.session.get("status").then((s) => s.status)')) === 'refused')
+  assert.equal((await call('GET', '/api/user-browser/devices')).body.devices.length, 1)
+  log('unlinked: the extension now reports its link refused')
+  await ui.close()
+  db.close()
+  console.log(`ok — captures in ${shots}`)
+} catch (err) {
+  console.error(err)
+  process.exitCode = 1
+} finally {
+  for (const child of processes) child.kill()
+  await delay(500)
+  await rm(data, { recursive: true, force: true, maxRetries: 5 }).catch(() => {})
+  process.exit()
+}

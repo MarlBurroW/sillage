@@ -73,6 +73,7 @@ const UsersSettingsPage = lazyWithReload(() => import('./routes/UsersSettingsPag
 const NewsSettingsPage = lazyWithReload(() => import('./routes/NewsSettingsPage').then((module) => ({ default: module.NewsSettingsPage })))
 const SoundsSettingsPage = lazyWithReload(() => import('./routes/SoundsSettingsPage').then((module) => ({ default: module.SoundsSettingsPage })))
 const RadioSettingsPage = lazyWithReload(() => import('./routes/RadioSettingsPage').then((module) => ({ default: module.RadioSettingsPage })))
+const UserBrowserSettingsPage = lazyWithReload(() => import('./routes/UserBrowserSettingsPage').then((module) => ({ default: module.UserBrowserSettingsPage })))
 import { AgentToolsSettingsPage } from './components/agent-tools/AgentTools'
 import { SettingsLayout } from './routes/SettingsPage'
 
@@ -196,6 +197,7 @@ export function App() {
             <Route path="veille" element={<Suspense fallback={null}><NewsSettingsPage /></Suspense>} />
             <Route path="sons" element={<Suspense fallback={null}><SoundsSettingsPage /></Suspense>} />
             <Route path="radio" element={<Suspense fallback={null}><RadioSettingsPage /></Suspense>} />
+            <Route path="navigateur" element={<Suspense fallback={null}><UserBrowserSettingsPage /></Suspense>} />
             <Route path="notifications" element={<Suspense fallback={null}><NotificationsSection /></Suspense>} />
             <Route path="cli" element={<Suspense fallback={null}><CliDefaultsSettingsPage /></Suspense>} />
             <Route path="cli-versions" element={<Suspense fallback={null}><CliVersionsSettingsPage /></Suspense>} />

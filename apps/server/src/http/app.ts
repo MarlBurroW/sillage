@@ -1,4 +1,4 @@
-import { compareCliVersions, PREFERRED_CLI_RELEASES } from '@sillage/protocol'
+import { compareCliVersions, PREFERRED_CLI_RELEASES, USER_BROWSER_AGENT_PREFIX, USER_BROWSER_CDP_PREFIX, USER_BROWSER_EXTENSION_PATH } from '@sillage/protocol'
 import { registerDiscussionRoutes } from './routes/discussions.js'
 import { registerNewsRoutes } from './routes/news.js'
 import { registerRadioRoutes } from './routes/radio.js'
@@ -147,6 +147,9 @@ const API_V1_PREFIX = '/api/v1/'
 
 import { BROWSER_CDP_PREFIX, type BrowserManager } from '../browser/manager.js'
 import { registerBrowserRoutes } from '../browser/routes.js'
+import type { UserBrowserHub } from '../user-browser/hub.js'
+import type { UserBrowserOffers } from '../user-browser/offers.js'
+import { registerUserBrowserRoutes, registerUserBrowserSettingsRoutes } from '../user-browser/routes.js'
 import type { PreviewService } from '../previews/service.js'
 import { registerPreviewRoutes } from '../previews/routes.js'
 export async function buildApp(
@@ -192,6 +195,8 @@ export async function buildApp(
   storage: StorageService | null = null,
   /** OAuth sign-ins to MCP servers; built here with a throwaway key when absent (tests). */
   mcpOAuth: McpOAuthService | null = null,
+  /** The user's own browsers through the Sillage extension, and agents' offers to set one up; absent in tests that do not exercise them. */
+  userBrowsers: { hub: UserBrowserHub; offers: UserBrowserOffers } | null = null,
 ): Promise<FastifyInstance> {
   const oauth = mcpOAuth ?? new McpOAuthService(ctx.db, randomBytes(32), secrets)
   const app = Fastify({
@@ -240,6 +245,11 @@ export async function buildApp(
     if (path.startsWith(BENCHMARK_PREVIEW_PREFIX) && request.method === 'GET') return
     // An agent's Playwright MCP has no session: the conversation's token in the URL authorizes it.
     if (path.startsWith(BROWSER_CDP_PREFIX) && request.method === 'GET') return
+    // The Sillage extension proves its device secret in its own handshake; the browser tools and
+    // the CDP relay present their conversation's token.
+    if (path === USER_BROWSER_EXTENSION_PATH && request.method === 'GET') return
+    if (path.startsWith(USER_BROWSER_CDP_PREFIX) && request.method === 'GET') return
+    if (path.startsWith(USER_BROWSER_AGENT_PREFIX) && request.method === 'POST') return
     // A CLI reaching an OAuth MCP server: the conversation's relay token authorizes it.
     if (path.startsWith(MCP_PROXY_PREFIX)) return
     // The provider's redirect: its single-use state names who signed in (`mcp-oauth/routes.ts`).
@@ -377,6 +387,10 @@ export async function buildApp(
   // After the hub, which registers the websocket plugin required by terminals.
   registerTerminalHub(app, ctx, terminals)
   if (browsers) registerBrowserRoutes(app, ctx, browsers)
+  if (userBrowsers) {
+    registerUserBrowserRoutes(app, userBrowsers.hub)
+    registerUserBrowserSettingsRoutes(app, ctx, userBrowsers.hub, userBrowsers.offers)
+  }
 
   await registerWebClient(app, ctx)
 
