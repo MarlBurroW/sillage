@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sillage</title>
+    <link rel="stylesheet" href="popup.css">
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <img src="icons/mark.svg" width="36" height="36" alt="">
+      <div class="brand"><strong>Sillage</strong><span data-i18n="appSubtitle"></span></div>
+      <button id="open-window" class="icon-button" data-i18n-title="openWindow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M21 3l-10 10M10 3H4a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6"/></svg></button>
+    </header>
+    <div id="error" class="error" role="alert" hidden></div>
+    <main>
+      <section id="pairing" hidden>
+        <div class="section-heading"><h1 data-i18n="pairTitle"></h1><details class="info"><summary data-i18n-title="infoLabel">i</summary><p data-i18n="pairHelp"></p></details></div>
+        <div class="browser-name-field">
+          <label for="device-name" data-i18n="deviceLabel"></label>
+          <input id="device-name" name="device-name" maxlength="80" data-i18n-placeholder="devicePlaceholder" autocomplete="off">
+        </div>
+        <div id="quick-connection" hidden>
+          <div class="candidate"><strong id="candidate-title"></strong><span id="candidate-host"></span></div>
+          <button id="quick-connect" class="primary" data-i18n="connectConversation"></button>
+        </div>
+        <p id="open-conversation" class="connection-invitation" data-i18n="openConversation"></p>
+        <details id="manual-connection" class="manual-connection">
+          <summary data-i18n="manualConnection"></summary>
+          <p data-i18n="manualHelp"></p>
+          <form id="pair-form">
+          <label for="server" data-i18n="serverLabel"></label>
+          <input id="server" name="server" type="url" required autocomplete="url" data-i18n-placeholder="serverPlaceholder" spellcheck="false">
+          <label for="code" data-i18n="codeLabel"></label>
+          <input id="code" name="code" required autocomplete="off" data-i18n-placeholder="codePlaceholder" spellcheck="false">
+          <button type="submit" id="pair-button" class="primary" data-i18n="pairButton"></button>
+          </form>
+        </details>
+      </section>
+      <section id="paired" hidden>
+        <div id="connection" class="connection">
+          <div class="connection-heading"><span id="status-mark" aria-hidden="true"></span><strong id="status" role="status"></strong><details class="info"><summary data-i18n-title="infoLabel">i</summary><div class="help"><p data-i18n="accessHelp"></p><p data-i18n="connectionHelp"></p></div></details></div>
+          <strong id="browser-name"></strong>
+          <span id="instance"></span>
+        </div>
+        <label class="availability" for="availability">
+          <span data-i18n="availability"></span>
+          <input type="checkbox" id="availability" role="switch">
+        </label>
+        <p class="availability-detail" data-i18n="availabilityDetail"></p>
+        <footer class="connected-footer"><button id="forget" class="quiet danger" data-i18n="disconnect"></button></footer>
+      </section>
+    </main>
+    <dialog id="forget-dialog">
+      <p data-i18n="disconnectConfirm"></p>
+      <div class="dialog-actions"><button id="forget-cancel" class="secondary" data-i18n="disconnectCancel"></button><button id="forget-accept" class="destructive" data-i18n="disconnectAccept"></button></div>
+    </dialog>
+  </body>
+</html>

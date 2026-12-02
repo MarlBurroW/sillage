@@ -13,7 +13,7 @@
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @sillage/server --filter @sillage/web test",
+    "test": "pnpm --filter @sillage/server --filter @sillage/web test && pnpm test:browser-extension-unit",
     "test:project-loading-ui": "node scripts/project-loading-ui-check.mjs",
     "test:api-mcp-ui": "node scripts/api-mcp-ui-check.mjs",
     "test:agent-tools-ui": "node scripts/agent-tools-ui-check.mjs",
@@ -51,7 +51,7 @@
     "test:usage-resets-ui": "node scripts/usage-resets-ui-check.mjs",
     "test:qol-ui": "node scripts/qol-ui-check.mjs",
     "test:status-bar-ui": "node scripts/status-bar-ui-check.mjs",
-  "test:mentions-ui": "node scripts/mentions-ui-check.mjs",
+    "test:mentions-ui": "node scripts/mentions-ui-check.mjs",
     "test:viewport-ui": "node scripts/viewport-ui-check.mjs",
     "test:skill-updates-ui": "node scripts/skill-updates-ui-check.mjs",
     "test:skills-navigation-ui": "node scripts/skills-navigation-ui-check.mjs",
@@ -118,7 +118,12 @@
     "test:consumption-ui": "node scripts/consumption-ui-check.mjs",
     "test:resources-ui": "node scripts/resources-ui-check.mjs",
     "test:storage-ui": "node scripts/storage-ui-check.mjs",
-    "test:release-notes-ui": "node scripts/release-notes-ui-check.mjs"
+    "test:release-notes-ui": "node scripts/release-notes-ui-check.mjs",
+    "build:browser-extension": "node scripts/build-browser-extension.mjs",
+    "test:browser-extension": "node scripts/browser-extension-check.mjs",
+    "test:personal-browser-ui": "node scripts/personal-browser-ui-check.mjs",
+    "test:browser-extension-unit": "node --test apps/browser-extension/test/*.test.mjs",
+    "test:browser-extension-popup": "node scripts/browser-extension-popup-check.mjs"
   },
   "devDependencies": {
     "openapi-typescript": "^7.13.0",

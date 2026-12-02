@@ -57,7 +57,7 @@ test('a disabled family leaves the startup context and the server', async (t) =>
   const replies = run.stdout.trim().split('\n').map((line) => JSON.parse(line) as { id: number; result: { tools?: { name: string }[]; isError?: boolean; content?: { text: string }[] } })
   const names = replies.find((reply) => reply.id === 1)!.result.tools!.map((tool) => tool.name)
   assert.ok(names.includes('search_history') && names.includes('rename_session'))
-  for (const tool of ['create_card', 'start_session', 'set_project_image']) assert.ok(!names.includes(tool), tool)
+  for (const tool of ['create_card', 'start_session', 'set_project_image', 'list_browser_tabs', 'control_browser_tab', 'release_browser_tab']) assert.ok(!names.includes(tool), tool)
   const refused = replies.find((reply) => reply.id === 2)!.result
   assert.equal(refused.isError, true)
   assert.match(refused.content![0]!.text, /turned off for this project/)

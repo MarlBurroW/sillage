@@ -4,7 +4,9 @@ import type { BrowserClientMessage } from '@sillage/protocol'
 import { useBrowserLive, useCloseBrowser } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
-import { Banner, EmptyState, IconButton, Select, cx } from '../ui'
+import { Banner, Button, EmptyState, IconButton, InfoHint, Select, Tabs, cx } from '../ui'
+import { usePersonalBrowser } from '../../lib/personal-browser'
+import { PersonalBrowserPane } from './PersonalBrowserPane'
 
 /** CDP modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8. */
 function modifiersOf(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): number {
@@ -19,6 +21,49 @@ const BUTTONS = ['left', 'middle', 'right'] as const
  * switching off. The agent keeps its own connection throughout.
  */
 export function BrowserPane({ conversationId }: { conversationId: string }) {
+  return <BrowserDestinations key={conversationId} conversationId={conversationId} />
+}
+
+function BrowserDestinations({ conversationId }: { conversationId: string }) {
+  const t = useTranslate()
+  const personal = usePersonalBrowser(conversationId)
+  const [chosen, setChosen] = useState<'sillage' | 'personal' | null>(null)
+  const personalTarget = personal.data?.deviceDestination ?? personal.data?.browser
+  const destination = personal.data?.eligible && (chosen === 'personal' || (!chosen && personalTarget)) ? 'personal' : 'sillage'
+
+  if (personal.error && !personal.data) return <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <Banner tone="critical">{personal.error.message}</Banner>
+    <Button variant="ghost" busy={personal.isFetching} onClick={() => { void personal.refetch() }}>{t('personalBrowser.retry')}</Button>
+    <SillageBrowserPane conversationId={conversationId} />
+  </div>
+  if (!personal.data?.eligible) return <SillageBrowserPane conversationId={conversationId} />
+
+  return (
+    <Tabs<'sillage' | 'personal'>
+      label={t('browser.destination')}
+      tabs={[{ value: 'sillage', label: t('browser.destination.sillage') }, { value: 'personal', label: t('browser.destination.personal') }]}
+      value={destination}
+      onChange={setChosen}
+      pinned={false}
+      className="min-h-0 flex-1 !gap-0"
+      panelClassName="flex min-h-0 flex-1 flex-col"
+    >
+      {destination === 'personal'
+        ? <PersonalBrowserPane conversationId={conversationId} status={personal.data} error={personal.error?.message} />
+        : personalTarget ? <PanelEmptyState>
+          <Globe size={26} className="text-accent" />
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm font-medium">{t('personalBrowser.inUse')}</p>
+            <InfoHint label={t('browser.destination')}>{t('personalBrowser.inUse.hint')}</InfoHint>
+          </div>
+          <Button variant="secondary" onClick={() => setChosen('personal')}>{t('personalBrowser.view')}</Button>
+        </PanelEmptyState>
+          : <SillageBrowserPane conversationId={conversationId} />}
+    </Tabs>
+  )
+}
+
+function SillageBrowserPane({ conversationId }: { conversationId: string }) {
   const t = useTranslate()
   const live = useBrowserLive(conversationId)
   const close = useCloseBrowser()

@@ -684,6 +684,9 @@ export const agentRequests = sqliteTable(
         'remove_worktree',
         // Title or hide a dev server's thread card; previews are computed in the daemon.
         'describe_preview',
+        'list_browser_tabs',
+        'control_browser_tab',
+        'release_browser_tab',
       ],
     }).notNull(),
     /** Tool arguments as JSON, exactly as supplied by the agent. */
@@ -1065,6 +1068,31 @@ export const conversations = sqliteTable(
     index('idx_conversations_benchmark').on(t.benchmarkId),
   ],
 )
+
+/** A revocable device grant; pairing secrets are short-lived and kept only in memory. */
+export const personalBrowsers = sqliteTable('personal_browsers', {
+  conversationId: text('conversation_id').primaryKey().references(() => conversations.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  /** Only the digest is retained; the extension keeps the bearer secret on its own device. */
+  tokenHash: text('token_hash').notNull().unique(),
+  paused: integer('paused', { mode: 'boolean' }).notNull().default(true),
+  createdAt: timestamp('created_at').notNull(),
+})
+
+/** A browser profile registered to a Sillage account; availability is live extension state. */
+export const browserDevices = sqliteTable('browser_devices', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  createdAt: timestamp('created_at').notNull(),
+}, (t) => [index('idx_browser_devices_user').on(t.userId)])
+
+/** Keep the selected destination after disconnect/restart, without restoring control of a tab. */
+export const browserDeviceDestinations = sqliteTable('browser_device_destinations', {
+  conversationId: text('conversation_id').primaryKey().references(() => conversations.id, { onDelete: 'cascade' }),
+})
 
 /**
  * Context passed to a conversation continuing another in a different CLI.

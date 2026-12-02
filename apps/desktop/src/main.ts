@@ -369,6 +369,10 @@ function openWindow(): BrowserWindow {
 app.on('web-contents-created', (_event, contents) => {
   contents.setWindowOpenHandler(({ url }) => {
     if (isAppUrl(url)) {
+      if (new URL(url).pathname === '/browser-enrollment') {
+        openExternal(url)
+        return { action: 'deny' }
+      }
       // The slideshow is recorded or shared on screen: no menu bar over it, sized by its content.
       if (isSlidesUrl(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, useContentSize: true, backgroundColor: '#0f0b11' } }
       return { action: 'allow' }
