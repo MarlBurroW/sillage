@@ -6,14 +6,14 @@ export const projects = {
   busy: {
     id: 'sillage', name: 'sillage', logo: true, color: '#8f9bff', path: '~/projects/sillage',
     visibility: 'private', members: 1, terminals: 1,
-    board: { todo: 17, in_progress: 0, review: 77 },
+    board: { todo: 15, in_progress: 2, review: 77 },
     trees: ['dirty', 'unmerged', 'merged', 'merged', 'merged', 'merged', 'merged', 'leftovers', 'leftovers'],
-    automations: 6, nextRun: '14:00', archived: 212,
+    automations: 6, paused: 1, nextRun: '14:00', archived: 212,
   },
   calm: {
     id: 'photos', name: 'Photos', color: '#e58fd0', path: '~/projects/photos',
     visibility: 'shared', members: 3, terminals: 0,
-    board: {}, trees: [], automations: 0, nextRun: null, archived: 9,
+    board: {}, trees: [], automations: 0, paused: 0, nextRun: null, archived: 9,
   },
 }
 
