@@ -70,11 +70,12 @@ img.nav-project-mark { background: none; }
 .nav-view-figure[data-tone='positive'] { color: var(--sg-positive); }
 
 /*
- * A project's banner: its identity and view bar on a halo in the theme's accent hue, never the
- * project's own colour, which stays its mark. The hue is held at a fixed lightness, dark in the dark
- * theme and light in the light one: mixing the accent with transparency lifted a dark column
- * toward the accent's own lightness. Lift moves it like the surfaces; the ambience setting scales
- * its chroma like theirs. Browsers without relative colours simply show no halo.
+ * A project's banner: its identity and view bar on a halo in the hue of the project's logo, or the
+ * theme's accent hue without a logo or with a colourless one. Never the colour chosen for the
+ * project, which stays its initials tile. The hue is held at a fixed lightness, dark in the dark
+ * theme and light in the light one: mixing a colour with transparency lifted a dark column toward
+ * that colour's own lightness. Lift moves it like the surfaces; the ambience setting scales its
+ * chroma like theirs. Browsers without relative colours simply show no halo.
  */
 .project-banner { --banner-l: 0.29; position: relative; isolation: isolate; flex-shrink: 0; margin-bottom: 4px; }
 :root[data-theme='light'] .project-banner { --banner-l: 0.93; }
@@ -82,6 +83,10 @@ img.nav-project-mark { background: none; }
   --halo: oklch(from var(--sg-accent) calc(var(--banner-l) + var(--sg-lift)) calc(c * (0.35 + var(--sg-tint) * 0.35)) h);
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .85;
   background: radial-gradient(140% 130% at 6% 0%, var(--halo) 0%, color-mix(in oklch, var(--halo) 50%, transparent) 40%, transparent 78%);
+}
+/* lib/logo-hue.ts gives the logo's hue and chroma as --halo-source. */
+.project-banner[data-halo='logo']::before {
+  --halo: oklch(from var(--halo-source) calc(var(--banner-l) + var(--sg-lift)) calc(c * (0.35 + var(--sg-tint) * 0.35)) h);
 }
 .project-banner > .nav-column-head { align-items: flex-start; min-height: 74px; padding-top: 13px; gap: 11px; }
 .project-banner > .nav-column-head h2 { display: flex; flex-direction: column; gap: 4px; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
