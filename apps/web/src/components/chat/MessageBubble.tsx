@@ -9,6 +9,7 @@ import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
 import { locale, useTranslate } from '../../lib/i18n'
 import { sessionHref, useSessionReferences } from '../../lib/session-references'
+import { thinkingDuration, useThinkingDisplay, type ThinkingDisplay } from '../../lib/thinking-display'
 import { cx } from '../ui'
 import { CopyButton } from './CopyButton'
 import { ImageGallery } from './ImageViewer'
@@ -91,12 +92,16 @@ function MessageFooter({
 export const MessageBubble = memo(function MessageBubble({
   message,
   onFork,
+  reveal = false,
 }: {
   message: MessageItem
   /** Absent in read-only or nonforkable conversations. */
   onFork?: (message: MessageItem) => void
+  /** Thread search is open: folded reasoning opens so matches inside are found. */
+  reveal?: boolean
 }) {
   const t = useTranslate()
+  const [thinkingDisplay] = useThinkingDisplay()
   const blocks = renderableBlocks(message.blocks)
   const thinking = blocks
     .filter((block) => block.type === 'thinking')
@@ -115,9 +120,11 @@ export const MessageBubble = memo(function MessageBubble({
   const liveText = message.streamingText
   // Final text takes precedence over streaming buffers cleared on completion. Copy the same text to clipboard.
   const shown = text || liveText
+  // Hidden reasoning leaves no trace in the thread: the activity line already says the agent thinks.
+  const reasoning = thinkingDisplay === 'hidden' ? '' : thinking || liveThinking
 
   const hasAttachments = images.length > 0 || files.length > 0
-  if (!shown && !thinking && !liveThinking && !hasAttachments) return null
+  if (!shown && !reasoning && !hasAttachments) return null
 
   // Other-session messages use the CLI's user-message channel; specialized rendering prevents
   // mistaking them for typed instructions.
@@ -154,8 +161,14 @@ export const MessageBubble = memo(function MessageBubble({
 
   return (
     <div className="group flex flex-col gap-2">
-      {thinking || liveThinking ? (
-        <ThinkingBlock text={thinking || liveThinking} live={!thinking && !liveText} />
+      {reasoning && thinkingDisplay !== 'hidden' ? (
+        <ThinkingBlock
+          text={reasoning}
+          live={!thinking && !liveText}
+          display={thinkingDisplay}
+          reveal={reveal}
+          durationMs={message.thinkingEndedAt === undefined ? null : message.thinkingEndedAt - message.ts}
+        />
       ) : null}
       <Attachments images={images} files={files} />
       {shown ? (
@@ -284,16 +297,26 @@ function Attachments({
 
 /**
  * The agent's reasoning, set apart from tool calls: tools are actions shown as rows or cards,
- * reasoning is prose, so it gets no frame, only a left rule and the agent's own words. It
- * unfolds while it is being written and folds once the answer starts, unless the reader chose.
- * Running state belongs to turn activity, which remains visible after reasoning completes.
+ * reasoning is prose, so it gets no frame, only a left rule and the agent's own words. In the
+ * live display it unfolds while it is being written and folds once the answer starts, unless the
+ * reader chose; folded, it stays one line with its duration until clicked, without a preview,
+ * since its text is what that reader keeps out of sight. Running state belongs to turn activity,
+ * which remains visible after reasoning completes.
  */
-function ThinkingBlock({ text, live }: { text: string; live: boolean }) {
-  // null follows the stream; a click pins the reader's choice for this message.
+function ThinkingBlock({ text, live, display, reveal, durationMs }: {
+  text: string
+  live: boolean
+  display: Exclude<ThinkingDisplay, 'hidden'>
+  reveal: boolean
+  /** From the reasoning's start to its end, null while it runs or when the log cannot tell. */
+  durationMs: number | null
+}) {
+  // null follows the display; a click pins the reader's choice for this message.
   const [chosen, setChosen] = useState<boolean | null>(null)
-  const open = chosen ?? live
+  const open = reveal || (chosen ?? (display === 'live' && live))
   const t = useTranslate()
-  const preview = thinkingPreview(text)
+  const preview = display === 'live' ? thinkingPreview(text) : ''
+  const duration = durationMs === null ? null : thinkingDuration(durationMs)
   const body = useRef<HTMLDivElement>(null)
   const [clipped, setClipped] = useState(false)
   // Fade the top only once early lines are actually cut off, or short reasoning looks dimmed.
@@ -303,7 +326,7 @@ function ThinkingBlock({ text, live }: { text: string; live: boolean }) {
   }, [text, live, open])
 
   return (
-    <div className={cx('sg-thinking', live && 'sg-thinking-live')}>
+    <div className={cx('sg-thinking', live && 'sg-thinking-live', live && !open && 'sg-thinking-pending')}>
       <button
         type="button"
         onClick={() => setChosen(!open)}
@@ -311,6 +334,7 @@ function ThinkingBlock({ text, live }: { text: string; live: boolean }) {
         className="sg-thinking-heading"
       >
         <span className="sg-thinking-label">{t('message.thinking.label')}</span>
+        {duration ? <span className="sg-thinking-duration">{duration}</span> : null}
         {!open && preview ? <span className="sg-thinking-preview">{preview}</span> : null}
         <ChevronRight size={12} className={cx('shrink-0 transition-transform', open && 'rotate-90')} />
       </button>

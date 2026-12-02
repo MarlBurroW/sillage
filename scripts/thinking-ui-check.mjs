@@ -1,5 +1,6 @@
-// Reasoning must read differently from tool calls in every tool style, unfold while written and
-// fold once the answer starts. Screenshots go to THINKING_UI_OUTPUT.
+// Reasoning must read differently from tool calls in every tool style. Live unfolds it while
+// written and folds it once the answer starts; Folded keeps one line with its duration until
+// clicked; Hidden leaves no trace. Screenshots go to THINKING_UI_OUTPUT.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -21,9 +22,9 @@ const vite = spawn(process.execPath, [web + 'node_modules/vite/bin/vite.js', '--
 let browser
 const errors = []
 
-async function mount(page, toolStyle) {
+async function mount(page, toolStyle, display) {
   await page.goto(origin + '/__thinking_check')
-  await page.evaluate(async (toolStyle) => {
+  await page.evaluate(async ([toolStyle, display]) => {
     const refresh = (await import('/@react-refresh')).default
     refresh.injectIntoGlobalHook(window)
     window.$RefreshReg$ = () => {}
@@ -32,6 +33,7 @@ async function mount(page, toolStyle) {
     document.documentElement.dataset.theme = 'dark'
     localStorage.setItem('sillage.locale', 'fr')
     localStorage.setItem('sillage.toolStyle', toolStyle)
+    localStorage.setItem('sillage.thinkingDisplay', display)
     await (await import('/src/lib/i18n/index.ts')).initLocale()
     await import('/src/styles/index.css')
     const React = (await import('/node_modules/.vite/deps/react.js')).default
@@ -44,13 +46,15 @@ async function mount(page, toolStyle) {
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { buildRows } = await import('/src/lib/tool-rows.ts')
     const { applyToolStyle } = await import('/src/lib/tool-style.ts')
+    const { applyThinkingDisplay } = await import('/src/lib/thinking-display.ts')
     applyToolStyle(toolStyle)
+    applyThinkingDisplay(display)
     const tool = (id, name, input) => ({ kind: 'tool', id, name, ts: 0, input, output: 'ok', outputBytes: null, status: 'done', durationMs: 120, parentToolCallId: null })
     const message = (id, blocks, extra = {}) => ({ kind: 'message', id, role: 'assistant', ts: 0, seq: 1, blocks, streamingText: '', streamingThinking: '', parentToolCallId: null, ...extra })
     const long = Array.from({ length: 14 }, (_, i) => `Étape ${i + 1} : je relis le découpage de \`agent-requests.ts\` et je vérifie que le handler suit la même convention.`).join('\n\n')
     window.cases = {
       done: [
-        message('m1', [{ type: 'thinking', text: '**Listing primes through 60**\n\nI need the primes up to 60, then a count. Checking `2, 3, 5, 7` first.' }, { type: 'text', text: 'Je regarde les fichiers concernés.' }]),
+        message('m1', [{ type: 'thinking', text: '**Listing primes through 60**\n\nI need the primes up to 60, then a count. Checking `2, 3, 5, 7` first.' }, { type: 'text', text: 'Je regarde les fichiers concernés.' }], { thinkingEndedAt: 12_000 }),
         tool('t1', 'Read', { file_path: 'apps/server/src/agents/codex/runner.ts' }),
         tool('t2', 'Bash', { command: 'pnpm test', description: 'Lancer les tests' }),
         tool('t3', 'mcp__sillage__read_memory', {}),
@@ -65,13 +69,25 @@ async function mount(page, toolStyle) {
     }
     function Screen() {
       const [items, setItems] = React.useState(window.cases.done)
+      const [reveal, setReveal] = React.useState(false)
       window.setItems = setItems
+      window.setReveal = setReveal
       return React.createElement('main', { className: 'mx-auto max-w-3xl p-4' },
-        React.createElement(ChatThread, { rows: buildRows(items, null, false), conversationId: 'fixture', mayCollapseTools: false }))
+        React.createElement(ChatThread, { rows: buildRows(items, null, false, display !== 'hidden'), conversationId: 'fixture', mayCollapseTools: false, revealTools: reveal }))
     }
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null, React.createElement(Screen)))))
-  }, toolStyle)
-  await page.locator('.sg-thinking').first().waitFor()
+  }, [toolStyle, display])
+  await page.locator('main').waitFor()
+}
+
+async function open(width, toolStyle, display) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' })
+  const page = await context.newPage()
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/__thinking_check', (route) => route.fulfill({ contentType: 'text/html', body: '<html><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="check"></div></body></html>' }))
+  await page.route('**/api/**', (route) => route.fulfill({ json: {} }))
+  await mount(page, toolStyle, display)
+  return { context, page }
 }
 
 try {
@@ -79,16 +95,13 @@ try {
   browser = await chromium.launch()
   for (const width of [1440, 390]) {
     for (const style of ['console', 'inline', 'cards']) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' })
-      const page = await context.newPage()
-      page.on('pageerror', (error) => errors.push(error.message))
-      await page.route('**/__thinking_check', (route) => route.fulfill({ contentType: 'text/html', body: '<html><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="check"></div></body></html>' }))
-      await page.route('**/api/**', (route) => route.fulfill({ json: {} }))
-      await mount(page, style)
+      const { context, page } = await open(width, style, 'live')
       const thinking = page.locator('.sg-thinking')
-      // Finished reasoning is folded, titled by its first line without Markdown marks.
+      // Finished reasoning is folded, titled by its first line without Markdown marks, after its duration.
       assert.equal(await thinking.first().locator('.sg-thinking-body').count(), 0)
       assert.equal(await thinking.first().locator('.sg-thinking-preview').innerText(), 'Listing primes through 60')
+      assert.equal(await thinking.first().locator('.sg-thinking-duration').innerText(), '12 s')
+      assert.equal(await thinking.nth(1).locator('.sg-thinking-duration').count(), 0, 'No duration when the log cannot tell')
       // No frame or background: a tool row's box must not be mistaken for reasoning.
       const box = await thinking.first().evaluate((node) => { const s = getComputedStyle(node); return [s.borderTopWidth, s.backgroundColor] })
       assert.deepEqual(box, ['0px', 'rgba(0, 0, 0, 0)'])
@@ -111,6 +124,36 @@ try {
         assert.equal(await page.locator('.sg-thinking-live').count(), 0, 'Folds once the answer starts')
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'No horizontal overflow')
+      await context.close()
+    }
+
+    {
+      // Folded: one line with the duration and no preview, opened only by a click or by search.
+      const { context, page } = await open(width, 'inline', 'folded')
+      const thinking = page.locator('.sg-thinking')
+      assert.equal(await thinking.count(), 2)
+      assert.equal(await page.locator('.sg-thinking-body, .sg-thinking-preview').count(), 0)
+      assert.equal((await thinking.first().locator('.sg-thinking-heading').innerText()).replace(/\s+/g, ' ').trim(), 'Réflexion 12 s', 'The separator comes from CSS')
+      await page.screenshot({ path: `${output}/folded-${width}.png`, fullPage: true })
+      await thinking.first().locator('.sg-thinking-heading').click()
+      assert.match(await thinking.first().locator('.sg-thinking-body').innerText(), /primes up to 60/)
+      await page.evaluate(() => window.setReveal(true))
+      await page.waitForFunction(() => document.querySelectorAll('.sg-thinking-body').length === 2)
+      await page.evaluate(() => { window.setReveal(false); window.setItems(window.cases.live) })
+      await page.locator('.sg-thinking-pending').waitFor()
+      assert.equal(await page.locator('.sg-thinking-body').count(), 0, 'Live reasoning stays folded')
+      await page.screenshot({ path: `${output}/folded-live-${width}.png`, fullPage: true })
+      await context.close()
+    }
+
+    {
+      // Hidden: no reasoning row at all, and the calls around reasoning-only messages join.
+      const { context, page } = await open(width, 'inline', 'hidden')
+      assert.equal(await page.locator('.sg-thinking').count(), 0)
+      assert.match(await page.locator('main').innerText(), /C’est corrigé/)
+      await page.evaluate(() => window.setItems(window.cases.live))
+      await page.waitForFunction(() => !document.querySelector('.sg-thinking'))
+      await page.screenshot({ path: `${output}/hidden-${width}.png`, fullPage: true })
       await context.close()
     }
   }

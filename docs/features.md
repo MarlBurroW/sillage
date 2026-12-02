@@ -137,6 +137,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   view. Completed sequences fold when the agent speaks again. Open details to read
   inputs, outputs and file changes; failures remain visible in folded groups.
   Long histories load progressively and full tool outputs load on demand.
+- **Your choice of reasoning display.** The agent's thinking shows folded by default, one
+  line with its duration that opens on a click. Live opens it while the agent writes and
+  folds it once the answer starts; Hidden leaves only the activity line. Only the display
+  changes, so past reasoning returns when you switch back.
 - **Concentration mode.** Hide navigation and secondary controls while keeping the
   conversation, composer and temporary file panels available. Restore the previous
   layout without losing a draft or your reading position. Conversation actions

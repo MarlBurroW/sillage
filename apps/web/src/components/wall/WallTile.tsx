@@ -11,6 +11,7 @@ import { useTranslate } from '../../lib/i18n'
 import { useTrackRead } from '../../lib/reads'
 import { buildRows, threadTail } from '../../lib/tool-rows'
 import { useRunningToolLabel } from '../../lib/tool-style'
+import { useThinkingShown } from '../../lib/thinking-display'
 import { useChatStream } from '../../lib/use-chat-stream'
 import { AgentIcon, AGENT_LABELS } from '../AgentIcon'
 import { ChatThread } from '../chat/ChatThread'
@@ -52,7 +53,8 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
   const stream = useChatStream(conversation.id, conversation.status)
 
   const { items, turnRunning } = stream.state
-  const rows = useMemo(() => buildRows(threadTail(items, TAIL_ITEMS), null, turnRunning), [items, turnRunning])
+  const thinkingShown = useThinkingShown()
+  const rows = useMemo(() => buildRows(threadTail(items, TAIL_ITEMS), null, turnRunning, thinkingShown), [items, turnRunning, thinkingShown])
   const runningTool = useRunningToolLabel()
   const activity = facts.state === 'running' ? describeActivity(stream.state, runningTool) ?? t('wall.tile.working') : null
 

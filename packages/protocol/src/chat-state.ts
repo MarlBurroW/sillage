@@ -38,6 +38,12 @@ export interface MessageItem {
   /** Incoming text, cleared when the corresponding message arrives. */
   streamingText: string
   streamingThinking: string
+  /**
+   * When the message's reasoning ended: its first text or its completion, the one boundary every
+   * CLI marks. Reasoning opens the message, so `ts` is its start. Absent while the agent is still
+   * reasoning and on messages without reasoning.
+   */
+  thinkingEndedAt?: number
   /** Call that spawned the subagent authoring this message. Null for the main agent. */
   parentToolCallId: string | null
 }
@@ -594,12 +600,6 @@ export function renderableBlocks(blocks: ContentBlock[]): ContentBlock[] {
 }
 
 /**
- * Whether the item produces visible content. An agent message containing only `tool_use` blocks
- * renders nothing because its blocks appear separately as tool calls. It remains in the thread, but
- * counting it as visible left an empty gutter row and split consecutive tools into two groups for
- * no apparent reason.
- */
-/**
  * Author of an item: a subagent's spawning call, or null for the main thread. Items without an
  * author (prompts, plans, errors, notices) belong to the main thread, the only place to answer them.
  */
@@ -607,10 +607,21 @@ export function threadOf(item: ChatItem): string | null {
   return item.kind === 'tool' || item.kind === 'message' || item.kind === 'task' ? item.parentToolCallId : null
 }
 
-export function hasVisibleContent(item: ChatItem): boolean {
+/** Whether the message carries reasoning someone could read. */
+export function hasThinking(message: MessageItem): boolean {
+  return message.streamingThinking.trim() !== '' || message.blocks.some((block) => block.type === 'thinking' && block.text.trim() !== '')
+}
+
+/**
+ * Whether the item produces visible content. An agent message containing only `tool_use` blocks
+ * renders nothing because its blocks appear separately as tool calls. It remains in the thread, but
+ * counting it as visible left an empty gutter row and split consecutive tools into two groups for
+ * no apparent reason. The same goes for a message holding only reasoning the reader chose to hide.
+ */
+export function hasVisibleContent(item: ChatItem, thinkingShown = true): boolean {
   if (item.kind !== 'message') return true
-  if (item.streamingText.trim() || item.streamingThinking.trim()) return true
-  return renderableBlocks(item.blocks).length > 0
+  if (item.streamingText.trim() || (thinkingShown && item.streamingThinking.trim())) return true
+  return renderableBlocks(item.blocks).some((block) => thinkingShown || block.type !== 'thinking')
 }
 
 /**
@@ -684,6 +695,17 @@ function updateMessage(
   // discard a known parent, since transcript resynchronization emits null.
   const parent = current.parentToolCallId ?? parentToolCallId
   replaceItem(state, index, { ...update(current), parentToolCallId: parent })
+}
+
+/**
+ * Close the message's reasoning at its first text or completion. Claude and Codex complete the
+ * reasoning block before writing, ACP agents close their reasoning lane when text or a tool
+ * interrupts it; replayed journals keep the first delta's time, so the span reads the same live
+ * and after a reload.
+ */
+function endThinking(message: MessageItem, ts: number): MessageItem {
+  if (message.thinkingEndedAt !== undefined || !hasThinking(message)) return message
+  return { ...message, thinkingEndedAt: ts }
 }
 
 /**
@@ -873,10 +895,10 @@ export function applyEvent(
     }
 
     case 'message.delta': {
-      updateMessage(state, event.messageId, 'assistant', ts, seq, event.parentToolCallId, (message) => ({
+      updateMessage(state, event.messageId, 'assistant', ts, seq, event.parentToolCallId, (message) => endThinking({
         ...message,
         streamingText: message.streamingText + event.text,
-      }))
+      }, ts))
       break
     }
 
@@ -910,14 +932,14 @@ export function applyEvent(
           )
         }
       }
-      updateMessage(state, event.messageId, event.role, ts, seq, event.parentToolCallId, (message) => ({
+      updateMessage(state, event.messageId, event.role, ts, seq, event.parentToolCallId, (message) => endThinking({
         ...message,
         // A message arrives in several parts under one ID: append blocks rather than replace them.
         // The blocks now carry streamed content, so clear the buffers.
         blocks: [...message.blocks, ...event.blocks],
         streamingText: '',
         streamingThinking: '',
-      }))
+      }, ts))
       break
     }
 

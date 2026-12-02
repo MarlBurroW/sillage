@@ -1,5 +1,6 @@
 import { ToolStyleControls } from '../components/ToolStyleControls'
-import { Code, Contrast, Languages, Loader, Moon, Palette, Sun, TextQuote, Type, Wrench } from 'lucide-react'
+import { ThinkingDisplayControls } from '../components/ThinkingDisplayControls'
+import { Bot, Brain, Code, Contrast, Languages, Loader, Moon, Palette, Sun, TextQuote, Type, Wrench } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AppearanceControls } from '../components/AppearanceControls'
@@ -12,7 +13,7 @@ import { Logo } from '../components/Logo'
 import { useAppearance } from '../lib/appearance'
 import { LOCALES, LOCALE_LABELS, setLocale, useLocale, usePendingLocale, useTranslate } from '../lib/i18n'
 import { THEMES, THEME_LABELS, useTheme, type Theme } from '../lib/theme'
-import { Card, CardBody, CardHeader, cx } from '../components/ui'
+import { Card, CardBody, CardHeader, InfoHint, cx } from '../components/ui'
 import { SectionHeader } from './SettingsPage'
 
 const THEME_ICONS: Record<Theme, ReactNode> = {
@@ -27,7 +28,8 @@ const CATEGORIES = [
   { key: 'fonts', icon: Type },
   { key: 'motion', icon: Logo },
   { key: 'code', icon: Code },
-  { key: 'tools', icon: Wrench },
+  // Key kept from when the tab held tools only: links still open it.
+  { key: 'tools', icon: Bot },
 ] as const
 
 export function AppearanceSection() {
@@ -218,10 +220,21 @@ export function AppearanceSection() {
       </section>
       <section aria-label={t('appearance.category.tools')} hidden={category !== 'tools'}
         className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1', category !== 'tools' && 'hidden')}>
-        <Card>
-          <CardHeader title={t('toolStyle.title')} description={t('toolStyle.description')} icon={<Wrench size={16} />} />
-          <CardBody><ToolStyleControls /></CardBody>
-        </Card>
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHeader title={t('toolStyle.title')} description={t('toolStyle.description')} icon={<Wrench size={16} />} />
+            <CardBody><ToolStyleControls /></CardBody>
+          </Card>
+          <Card>
+            <CardHeader
+              title={t('thinkingDisplay.title')}
+              description={t('thinkingDisplay.description')}
+              icon={<Brain size={16} />}
+              hint={<InfoHint label={t('thinkingDisplay.about')}>{t('thinkingDisplay.aboutText')}</InfoHint>}
+            />
+            <CardBody><ThinkingDisplayControls /></CardBody>
+          </Card>
+        </div>
       </section>
     </div>
   )

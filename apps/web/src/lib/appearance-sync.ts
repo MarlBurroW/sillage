@@ -1,4 +1,5 @@
 import { applyToolStyle, currentToolStyle, resolveToolStyle, subscribeToolStyle } from './tool-style'
+import { applyThinkingDisplay, currentThinkingDisplay, resolveThinkingDisplay, subscribeThinkingDisplay } from './thinking-display'
 import { useEffect } from 'react'
 import type { AppearancePrefs } from '@sillage/protocol'
 import {
@@ -35,6 +36,7 @@ function snapshot(): AppearancePrefs {
     syntax: currentSyntaxTheme(),
     typingIndicator: currentTypingIndicator(),
     toolStyle: currentToolStyle(),
+    thinkingDisplay: currentThinkingDisplay(),
     fonts: { ...currentFonts() },
     values: { ...currentAppearance() },
   }
@@ -68,6 +70,8 @@ function adopt(prefs: AppearancePrefs): void {
   try {
     const toolStyle = resolveToolStyle(prefs.toolStyle)
     if (toolStyle !== currentToolStyle()) applyToolStyle(toolStyle)
+    const thinkingDisplay = resolveThinkingDisplay(prefs.thinkingDisplay)
+    if (thinkingDisplay !== currentThinkingDisplay()) applyThinkingDisplay(thinkingDisplay)
     const typingIndicator = resolveTypingIndicator(prefs.typingIndicator)
     if (typingIndicator !== currentTypingIndicator()) applyTypingIndicator(typingIndicator)
     // A missing or unknown family means the system stack, like a reset on another device.
@@ -113,6 +117,7 @@ export function useAppearanceSync(): void {
       subscribeSyntaxTheme(schedulePush),
       subscribeTypingIndicator(schedulePush),
       subscribeToolStyle(schedulePush),
+      subscribeThinkingDisplay(schedulePush),
       subscribeFonts(schedulePush),
       subscribeAppearance(schedulePush),
     ]

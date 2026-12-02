@@ -45,8 +45,13 @@ export async function checkAppearance(context, origin, width, profile, shots) {
   await go('Code')
   await save(() => region('Code').getByRole('button', { name: 'Océan', exact: true }).click(), (a) => a?.syntax === 'ocean')
   await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${width}-code.png`) })
-  await go('Outils')
-  await save(() => region('Outils').getByRole('button', { name: 'Chronologie', exact: true }).click(), (a) => a?.toolStyle === 'timeline')
+  await go('Agent')
+  await save(() => region('Agent').getByRole('button', { name: 'Chronologie', exact: true }).click(), (a) => a?.toolStyle === 'timeline')
+  // Accounts that never chose start folded; the choice travels with the other appearance settings.
+  const thinking = region('Agent').getByRole('group', { name: 'Réflexion', exact: true })
+  assert.equal(await thinking.getByRole('button', { pressed: true }).innerText().then((text) => text.split('\n')[0]), 'Repliée')
+  await save(() => thinking.getByRole('button', { name: 'Masquée', exact: true }).click(), (a) => a?.thinkingDisplay === 'hidden')
+  assert.equal(await region('Agent').locator('[data-thinking-display-preview] .sg-thinking').count(), 0)
   await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${width}-tools.png`) })
   await go('Interface')
   assert.equal(await page.locator('details').getAttribute('open'), '')
@@ -80,7 +85,8 @@ export async function checkAppearance(context, origin, width, profile, shots) {
   assert.equal(stored.appearance.syntax, 'ocean')
   assert.equal(stored.appearance.typingIndicator, 'orbit')
   assert.equal(stored.appearance.toolStyle, 'timeline')
-  for (const [key, label] of [['motion', 'Animations'], ['code', 'Code'], ['tools', 'Outils'], ['unknown', 'Interface']]) {
+  assert.equal(stored.appearance.thinkingDisplay, 'hidden')
+  for (const [key, label] of [['motion', 'Animations'], ['code', 'Code'], ['tools', 'Agent'], ['unknown', 'Interface']]) {
     await page.goto(`${url}?section=${key}`)
     await region(label).waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

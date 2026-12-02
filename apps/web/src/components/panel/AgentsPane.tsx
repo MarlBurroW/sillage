@@ -21,6 +21,7 @@ import { formatTokens } from '../../lib/tokens'
 import { currentPhase, findWorkflowAgent, useWorkflowAgentThread, type LocatedWorkflowAgent } from '../../lib/workflows'
 import { workflowAgentThread, type TaskState } from '../../lib/chat-fold'
 import { buildRows } from '../../lib/tool-rows'
+import { useThinkingShown } from '../../lib/thinking-display'
 import { ChatThread } from '../chat/ChatThread'
 import { TurnActivity } from '../chat/TurnActivity'
 import { SubAgentRow } from '../chat/SubAgentRow'
@@ -385,7 +386,8 @@ function SubAgentThread({
   // Only work detached from its call can be stopped alone: a subagent the turn is waiting on ends
   // with the turn's own stop.
   const stoppable = canStop && running && agent.detached && agent.taskId !== null
-  const rows = useMemo(() => buildRows(agent.items, agent.id, running), [agent.items, agent.id, running])
+  const thinkingShown = useThinkingShown()
+  const rows = useMemo(() => buildRows(agent.items, agent.id, running, thinkingShown), [agent.items, agent.id, running, thinkingShown])
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -494,12 +496,13 @@ function WorkflowAgentThread({
   const { data, isError, isPending } = useWorkflowAgentThread(conversationId, agentId, running, limit)
   const thread = workflowAgentThread(agentId)
   const items = data?.items ?? null
+  const thinkingShown = useThinkingShown()
   const rows = useMemo(() => {
     if (!items) return []
     // A call still open once the agent stopped will never return: say so, as the main thread does.
     const settled = running ? items : items.map((item) => item.kind === 'tool' && item.status === 'running' ? { ...item, status: 'interrupted' as const } : item)
-    return buildRows(settled, thread, running)
-  }, [items, thread, running])
+    return buildRows(settled, thread, running, thinkingShown)
+  }, [items, thread, running, thinkingShown])
   const details = agent ? workflowAgentDetails(agent, t, !!located?.task.done).details : ''
 
   let body: ReactNode

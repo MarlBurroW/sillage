@@ -76,6 +76,7 @@
     "test:fonts-ui": "node scripts/fonts-ui-check.mjs",
     "test:update-prompt-ui": "node scripts/update-prompt-ui-check.mjs",
     "test:tool-styles-ui": "node scripts/tool-styles-ui-check.mjs",
+    "test:thinking-ui": "node scripts/thinking-ui-check.mjs",
     "test:worktrees-ui": "node scripts/worktree-status-ui-check.mjs",
     "test:workflow-progress-ui": "node scripts/workflow-progress-ui-check.mjs",
     "test:desktop-ui": "node scripts/desktop-ui-check.mjs",
