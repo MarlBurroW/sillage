@@ -3229,6 +3229,16 @@ export const fr: Catalog = {
   // Common
   'common.close': 'Fermer',
   'common.about': 'À propos : {name}',
+  'shortcuts.title': 'Raccourcis clavier',
+  'shortcuts.palette': 'Ouvrir la palette',
+  'shortcuts.find': 'Chercher dans le fil',
+  'shortcuts.newConversation': 'Nouvelle conversation',
+  'shortcuts.previousSession': 'Session précédente',
+  'shortcuts.nextSession': 'Session suivante',
+  'shortcuts.togglePanel': 'Ouvrir ou fermer le panneau',
+  'shortcuts.toggleColumn': 'Replier ou déplier la colonne',
+  'shortcuts.focusComposer': 'Écrire un message',
+  'shortcuts.help': 'Afficher les raccourcis',
   'common.cancel': 'Annuler',
   'pathField.browse': 'Parcourir',
 

@@ -253,8 +253,11 @@ export function HitRow({
 /** Compute age only at display: of a thousand conversations, only ten are visible. */
 function Aside({ item }: { item: PaletteItem }) {
   const parts = [item.aside, item.at === undefined ? undefined : relativeDate(item.at)].filter(Boolean)
-  if (parts.length === 0) return null
-  return <span className="shrink-0 text-[0.6875rem] text-ink-faint">{parts.join(' · ')}</span>
+  if (parts.length === 0 && !item.shortcut) return null
+  return <span className="flex shrink-0 items-center gap-1.5 text-[0.6875rem] text-ink-faint">
+    {parts.join(' · ')}
+    {item.shortcut ? <kbd className="rounded border border-line px-1 font-sans text-[0.625rem]">{item.shortcut}</kbd> : null}
+  </span>
 }
 
 export function MoreRow({

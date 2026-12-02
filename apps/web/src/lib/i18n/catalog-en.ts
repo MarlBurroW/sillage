@@ -3237,6 +3237,16 @@ export const en = {
   // Common
   'common.close': 'Close',
   'common.about': 'About: {name}',
+  'shortcuts.title': 'Keyboard shortcuts',
+  'shortcuts.palette': 'Open the palette',
+  'shortcuts.find': 'Search the thread',
+  'shortcuts.newConversation': 'New conversation',
+  'shortcuts.previousSession': 'Previous session',
+  'shortcuts.nextSession': 'Next session',
+  'shortcuts.togglePanel': 'Open or close the panel',
+  'shortcuts.toggleColumn': 'Fold or unfold the column',
+  'shortcuts.focusComposer': 'Write a message',
+  'shortcuts.help': 'Show shortcuts',
   'common.cancel': 'Cancel',
   'pathField.browse': 'Browse',
 

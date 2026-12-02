@@ -150,6 +150,8 @@ export interface PaletteItem {
   badge?: ReactNode
   /** Left out of usage ranking: its key does not name a lasting destination. */
   transient?: boolean
+  /** Keyboard shortcut that does the same outside the palette, shown at the row's end. */
+  shortcut?: string
   /** Order among equal results without a timestamp, higher first: ticket numbers. */
   rank?: number
 }
