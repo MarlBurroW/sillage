@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import type { ServiceAppAction, ServiceAppDto, ServiceDto, ServicesDto } from '@sillage/protocol'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { PortBadge } from '../components/PortBadge'
-import { Badge, Banner, Button, EmptyState, IconButton, Tabs } from '../components/ui'
+import { Badge, Banner, Button, EmptyState, IconButton, InfoHint, Tabs } from '../components/ui'
 import { BrowsersList } from '../components/browser/BrowsersList'
 import { useBrowsers } from '../lib/browsers'
 import { api } from '../lib/api'
@@ -79,6 +79,7 @@ export function ServicesPage() {
         <Server size={19} className="shrink-0 text-ink-faint" />
         <h1 className="text-base font-semibold">{t('services.title')}</h1>
         {query.data?.supported ? <Badge>{total}</Badge> : null}
+        <InfoHint label={t('common.about', { name: t('services.title') })}>{t('services.description')}</InfoHint>
         <div className="ml-auto">
           <IconButton label={t('services.refresh')} disabled={query.isFetching} onClick={() => { void query.refetch() }}>
             <RefreshCw size={17} />
@@ -87,8 +88,7 @@ export function ServicesPage() {
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mx-auto flex max-w-5xl flex-col gap-6">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <p className="max-w-xl text-sm text-ink-soft">{t('services.description')}</p>
+          <div className="flex sm:justify-end">
             <ProjectSelector value={project} onChange={setProject} options={options} label={t('apiTokens.projects.label')} className="sm:w-56 sm:shrink-0" />
           </div>
           {query.error ? <Banner>{t('services.loadError')} {query.error.message}</Banner> : null}
@@ -151,11 +151,12 @@ export function ServicesPage() {
 }
 
 function Section({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
+  const t = useTranslate()
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1">
         <h2 id={id} className="text-sm font-semibold">{title}</h2>
-        <p className="max-w-2xl text-xs text-ink-faint">{description}</p>
+        <InfoHint label={t('common.about', { name: title })}>{description}</InfoHint>
       </div>
       {children}
     </section>
@@ -171,26 +172,28 @@ function useDuration(scannedAt: number) {
   }
 }
 
-/** Project, then source conversation or terminal, on one line. */
+/**
+ * Project, then source conversation or terminal, on one line. Without a project the line says
+ * nothing about it: "unknown project" repeated on every unattached app was only noise, and the
+ * filter still offers it.
+ */
 function Attribution({ entry }: { entry: Attributed }) {
   const t = useTranslate()
+  const parts: ReactNode[] = []
+  if (entry.projectId) parts.push(<Link key="project" to={`/p/${entry.projectId}`} className="font-medium text-ink-soft hover:text-accent">{entry.projectName}</Link>)
+  if (entry.conversationId) {
+    parts.push(
+      <Link key="source" to={conversationPath({ projectId: entry.projectId, id: entry.conversationId })} className="flex min-w-0 items-center gap-1 text-accent hover:underline">
+        <span className="truncate">{entry.conversationTitle || t('services.conversation')}</span><ArrowUpRight size={12} className="shrink-0" />
+      </Link>,
+    )
+  } else if (entry.origin !== 'unknown' || entry.projectId) {
+    parts.push(<span key="source" className="text-ink-faint">{t(entry.origin === 'terminal' ? 'services.terminal' : entry.origin === 'agent' ? 'services.deletedConversation' : 'services.unknownOrigin')}</span>)
+  }
+  if (parts.length === 0) return null
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-      {entry.projectId ? <Link to={`/p/${entry.projectId}`} className="font-medium text-ink-soft hover:text-accent">{entry.projectName}</Link>
-        : <span className="text-ink-faint">{t('services.noProject')}</span>}
-      {entry.conversationId ? (
-        <>
-          <span aria-hidden className="text-ink-faint">·</span>
-          <Link to={conversationPath({ projectId: entry.projectId, id: entry.conversationId })} className="flex min-w-0 items-center gap-1 text-accent hover:underline">
-            <span className="truncate">{entry.conversationTitle || t('services.conversation')}</span><ArrowUpRight size={12} className="shrink-0" />
-          </Link>
-        </>
-      ) : entry.origin === 'unknown' && !entry.projectId ? null : (
-        <>
-          <span aria-hidden className="text-ink-faint">·</span>
-          <span className="text-ink-faint">{t(entry.origin === 'terminal' ? 'services.terminal' : entry.origin === 'agent' ? 'services.deletedConversation' : 'services.unknownOrigin')}</span>
-        </>
-      )}
+      {parts.flatMap((part, index) => index === 0 ? [part] : [<span key={`dot-${index}`} aria-hidden className="text-ink-faint">·</span>, part])}
     </span>
   )
 }

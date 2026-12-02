@@ -22,8 +22,10 @@ function useHistoryEnds() {
   const read = () => ({ back: navigation?.canGoBack ?? true, forward: navigation?.canGoForward ?? true })
   const [ends, setEnds] = useState(read)
   useEffect(() => {
-    if (!navigation) return
-    const update = () => setEnds(read)
+    if (!navigation || !chrome) return
+    // The event fires synchronously from history.replaceState, which BrowserRouter calls while
+    // it renders: updating now would set this bar's state in the middle of that render.
+    const update = () => queueMicrotask(() => setEnds(read))
     navigation.addEventListener('currententrychange', update)
     return () => navigation.removeEventListener('currententrychange', update)
   }, [])

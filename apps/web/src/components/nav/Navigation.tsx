@@ -211,7 +211,8 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
             ) : !projects ? (
               <LoadError retry={() => void reloadProjects()} />
             ) : (
-              <p className="px-4 py-4 text-sm text-ink-faint">{t('shell.projects.empty')}</p>
+              // A dead project link must not claim there are no projects at all.
+              <p className="px-4 py-4 text-sm text-ink-faint">{t(projects.length === 0 ? 'shell.projects.empty' : 'project.notFound')}</p>
             )}
           </nav>
         ) : null}

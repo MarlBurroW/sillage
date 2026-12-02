@@ -3,6 +3,7 @@ import { Suspense, useEffect } from 'react'
 import { lazyWithReload } from './lib/lazy-reload'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
+import { PageNotFound } from './components/PageLoading'
 import { dismissBootMark } from './lib/boot-mark'
 import { useInstance } from './lib/instance'
 import { useCurrentUser } from './lib/session'
@@ -88,6 +89,12 @@ function OnboardingExit() {
   // Read from the address bar, where the tour wrote it (see `finish` in OnboardingPage).
   const sample = new URLSearchParams(window.location.search).get(ONBOARDING_EXIT_PARAM) === 'sample'
   return <Navigate to={sample ? '/projects/new?mode=sample' : '/projects/new'} replace />
+}
+
+/** An address the router does not know, shown in the shell with a way back. */
+function NotFoundRoute() {
+  const t = useTranslate()
+  return <PageNotFound title={t('notFound.page')} menu={false} />
 }
 
 /** Inside the boundary of a lazy first screen: takes the startup mark away once it is there. */
@@ -239,8 +246,9 @@ function AuthenticatedApp() {
           </Route>
           <Route path="/skills/:skillId" element={<Suspense fallback={null}><SkillEditorPage /></Suspense>} />
           <Route path="/design" element={<Suspense fallback={null}><DesignPage /></Suspense>} />
+          {/* Inside the shell: an unknown address says so instead of silently landing on home. */}
+          <Route path="*" element={<NotFoundRoute />} />
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   )

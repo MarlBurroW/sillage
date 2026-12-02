@@ -6,7 +6,7 @@ import { AgentIcon } from '../components/AgentIcon'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { CheckApprovalDialog } from '../components/schedule/CheckSection'
 import { ScheduleDialog } from '../components/schedule/ScheduleDialog'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, cx } from '../components/ui'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, InfoHint, cx } from '../components/ui'
 import { cronToHuman } from '../lib/cron'
 import { relativeDate } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
@@ -99,6 +99,7 @@ export function SchedulePage() {
           {project ? <p className="truncate text-xs text-ink-faint">{project.name}</p> : null}
         </div>
         {tasks.length > 0 ? <Badge>{tasks.length}</Badge> : null}
+        <InfoHint label={t('common.about', { name: t('schedule.title') })}>{t('schedule.description')}</InfoHint>
         <div className="ml-auto">
           <Button size="sm" icon={<Plus size={15} />} disabled={!project} onClick={() => setEditing('new')}>
             {t('schedule.new')}
@@ -108,7 +109,6 @@ export function SchedulePage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
-          <p className="text-sm text-ink-soft">{t('schedule.description')}</p>
           {isError ? <Banner>{t('schedule.loadError')}</Banner> : null}
           {isPending ? (
             <p role="status" className="text-sm text-ink-faint">{t('schedule.loading')}</p>

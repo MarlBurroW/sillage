@@ -1,4 +1,4 @@
-import { PageLoading, PageLoadError } from '../components/PageLoading'
+import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
 import { configAccount, conversationPath } from '@sillage/protocol'
 import { EyeOff, History, SquareKanban, X } from 'lucide-react'
 import { Suspense, useMemo, useState } from 'react'
@@ -275,6 +275,7 @@ export function DraftConversationPage() {
 
   if (projectId && projectPending) return <PageLoading />
   if (projectId && !projects) return <PageLoadError retry={() => void reloadProject()} />
+  if (projectId && !project) return <PageNotFound title={t('project.notFound')} />
 
   return (
     // `relative`: this container anchors the absolutely positioned side panel.

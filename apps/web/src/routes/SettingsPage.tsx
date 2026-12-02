@@ -51,17 +51,6 @@ export function visibleSections(isAdmin: boolean, capabilities: InstanceCapabili
 /** Read through `visibleSections`, which enforces permissions and capabilities. */
 const SECTIONS: Section[] = [
   {
-    to: 'navigateurs', group: 'personal', labelKey: 'devices.title',
-    descriptionKey: 'devices.description', icon: <Globe size={16} />,
-  },
-  {
-    to: 'veille',
-    group: 'personal',
-    labelKey: 'news.title',
-    descriptionKey: 'news.description',
-    icon: <Rss size={16} />,
-  },
-  {
     to: 'compte',
     group: 'personal',
     labelKey: 'settings.section.account',
@@ -90,6 +79,17 @@ const SECTIONS: Section[] = [
     labelKey: 'sounds.title',
     descriptionKey: 'sounds.nav.description',
     icon: <Volume2 size={16} />,
+  },
+  {
+    to: 'navigateurs', group: 'personal', labelKey: 'devices.title',
+    descriptionKey: 'devices.description', icon: <Globe size={16} />,
+  },
+  {
+    to: 'veille',
+    group: 'personal',
+    labelKey: 'news.title',
+    descriptionKey: 'news.description',
+    icon: <Rss size={16} />,
   },
   {
     to: 'radio',

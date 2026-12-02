@@ -1,4 +1,4 @@
-import { PageLoading, PageLoadError } from '../components/PageLoading'
+import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
 import {
   DndContext,
   DragOverlay,
@@ -37,7 +37,7 @@ import { CardTile } from '../components/board/CardTile'
 import { CardLaunch } from '../components/board/CardLaunch'
 import { TooltipButton } from '../components/ui/Tooltip'
 import { COLUMN_DOTS, columnLabel } from '../components/board/columns'
-import { Button, EmptyState, IconButton, Menu, MenuCheckboxItem, MenuItem, MenuSeparator, cx } from '../components/ui'
+import { Button, IconButton, InfoHint, Menu, MenuCheckboxItem, MenuItem, MenuSeparator, cx } from '../components/ui'
 import { CardRefContext } from '../lib/card-refs'
 import { useBoardOrder } from '../lib/user-settings'
 import { useBoardLink } from '../lib/board-link'
@@ -311,10 +311,12 @@ export function BoardPage() {
   }
 
   if (!projectId) return null
-  if (projectsPending || isPending) return <PageLoading label={t('board.loading')} />
+  if (projectsPending) return <PageLoading label={t('board.loading')} />
   if (!projects) return <PageLoadError retry={() => void reloadProjects()} />
+  // Before the cards: a missing project's board answers 404, which no retry will fix.
+  if (!project) return <PageNotFound title={t('project.notFound')} />
+  if (isPending) return <PageLoading label={t('board.loading')} />
   if (isError && !cards) return <div role="alert" className="p-6"><p>{t('board.loadError')}</p><Button onClick={() => void refetch()}>{t('agent.install.retry')}</Button></div>
-  if (!project) return <EmptyState title={t('project.notFound')} />
 
   const open = CARD_COLUMNS.filter((column) => !CARD_CLOSED_COLUMNS.includes(column))
   const hasClosed = CARD_CLOSED_COLUMNS.some((column) => (layout.get(column) ?? []).length > 0)
@@ -470,7 +472,7 @@ export function BoardPage() {
           >
             <span className="hidden sm:inline">{t('board.select.toggle')}</span>
           </Button>
-          <p className="hidden text-xs text-ink-faint lg:block">{t(search ? 'board.searchHint' : order === 'manual' ? 'board.hint' : 'board.hint.arrival')}</p>
+          <InfoHint label={t('common.about', { name: t('project.board.title') })}>{t(search ? 'board.searchHint' : order === 'manual' ? 'board.hint' : 'board.hint.arrival')}</InfoHint>
           {reorder.isError ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.moveError')}</p> : null}
         </div>
         {filtering && !(cards ?? []).some(matches) ? <p role="status" className="px-5 pt-4 text-sm text-ink-faint">{t('board.noResults')}</p> : null}
