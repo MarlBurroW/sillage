@@ -135,7 +135,7 @@ function UsageContent({ agent, account }: { agent: AgentKind; account: string | 
             ) : null}
 
             {!usage.limitsAvailable ? (
-              <p className="text-sm text-ink-faint">{t('usage.noLimits')}</p>
+              <p className="text-sm text-ink-faint">{t(usage.limitsUnread ? 'usage.limitsUnread' : 'usage.noLimits')}</p>
             ) : (
               <div className="flex flex-col gap-3.5">
                 {usage.windows.map((window) => (

@@ -61,6 +61,12 @@ export const agentUsageSchema = z.object({
    * is not a failure.
    */
   limitsAvailable: z.boolean(),
+  /**
+   * True when limits could not be read rather than known not to apply: an extra subscription's
+   * token only learns them from its last reply's headers, and some accounts (organisation seats)
+   * send none. Not proof of usage billing.
+   */
+  limitsUnread: z.boolean().optional(),
   windows: z.array(usageWindowSchema),
   credits: usageCreditsSchema.nullable(),
   /** Absent for CLIs without the concept; null when the account reports none. */

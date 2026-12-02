@@ -89,7 +89,7 @@ async function harness(t: TestContext) {
   registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, { aliveCount: () => 0 } as unknown as TerminalManager)
   registerSecretRoutes(app, ctx, secrets)
   registerClaudeAccountRoutes(app, {} as ClaudeAccountStore, {} as ClaudeLoginService, {
-    read: async () => ({ state: 'connected', loginExpiresAt: '2026-12-11T20:53:03.641Z', checkedAt: 1 }),
+    read: async () => ({ state: 'connected', loginExpiresAt: '2026-12-11T20:53:03.641Z', email: null, checkedAt: 1 }),
     check: async () => {},
   })
   // OpenCode is never started: what is checked is who may reach it.

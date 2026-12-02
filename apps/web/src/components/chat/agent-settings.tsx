@@ -1,4 +1,5 @@
 import { useAntigravityAccounts } from '../../lib/antigravity-accounts'
+import { useCliSignInLabel } from '../../lib/account-name'
 import { BookOpen, Box, Brain, Compass, FilePen, Globe, IdCard, Lightbulb, MessageSquareText, ShieldCheck, Sparkles, SquareTerminal, UserRoundSearch, UsersRound, Wallet, Zap } from 'lucide-react'
 import { cloneElement, useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import {
@@ -727,6 +728,7 @@ export function useAgentSettings({
   const { data: grokAccountList } = useGrokAccounts(grok !== null)
   const { data: antigravityAccountList } = useAntigravityAccounts(antigravity !== null)
   const { data: copilotAccountList } = useCopilotAccounts(copilot !== null)
+  const cliSignIn = useCliSignInLabel(claude ? 'claude' : null)
   const accountOptions = useMemo((): SettingChoice<string>[] => {
     const chosen = claude?.account ?? codex?.account ?? grok?.account ?? antigravity?.account ?? copilot?.account ?? null
     const accounts = claude
@@ -740,7 +742,7 @@ export function useAgentSettings({
     if (accounts === null) return []
     if (accounts.length === 0 && !chosen) return []
     const known: SettingChoice<string>[] = [
-      { value: CLI_DEFAULT_CHOICE, label: t('composer.account.cli'), hint: t('composer.account.cli.hint') },
+      { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint') },
       ...accounts.map((account) => ({ value: account.id, label: account.label })),
     ]
     // For deleted accounts still referenced by conversations, the server falls back to CLI login;
@@ -749,7 +751,7 @@ export function useAgentSettings({
       known.push({ value: chosen, label: t('composer.account.missing'), hint: t('composer.select.saved') })
     }
     return known
-  }, [claudeAccountList, codexAccountList, grokAccountList, antigravityAccountList, copilotAccountList, claude, codex, grok, antigravity, copilot, t])
+  }, [claudeAccountList, codexAccountList, grokAccountList, antigravityAccountList, copilotAccountList, claude, codex, grok, antigravity, copilot, cliSignIn, t])
   const accountChoice = (account: string | null) => account ?? CLI_DEFAULT_CHOICE
 
   const permissionOptionList = permissionOptions(t)

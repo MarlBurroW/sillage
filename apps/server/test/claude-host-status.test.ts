@@ -21,14 +21,14 @@ async function database(t: TestContext) {
   return db
 }
 
-test('host status retains only state and a valid subscription expiry, including old and logged-out CLIs', () => {
+test('host status retains only state, the signed-in email and a valid subscription expiry, including old and logged-out CLIs', () => {
   const fields = { loggedIn: true, authMethod: 'claude.ai', loginExpiresAt: '2026-12-11T20:53:03.641Z', email: 'private@example.test', token: 'never-return-this' }
-  assert.deepEqual(parseHostLogin(JSON.stringify(fields)), { state: 'connected', loginExpiresAt: fields.loginExpiresAt })
-  assert.deepEqual(parseHostLogin(JSON.stringify({ ...fields, authMethod: 'api_key' })), { state: 'connected', loginExpiresAt: null })
-  assert.deepEqual(parseHostLogin(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' })), { state: 'connected', loginExpiresAt: null })
-  assert.deepEqual(parseHostLogin(JSON.stringify({ ...fields, loginExpiresAt: 'invalid' })), { state: 'connected', loginExpiresAt: null })
-  assert.deepEqual(parseHostLogin(JSON.stringify({ loggedIn: false })), { state: 'disconnected', loginExpiresAt: null })
-  for (const raw of ['', 'null', 'unknown auth command', '{}']) assert.deepEqual(parseHostLogin(raw), { state: 'unavailable', loginExpiresAt: null })
+  assert.deepEqual(parseHostLogin(JSON.stringify(fields)), { state: 'connected', loginExpiresAt: fields.loginExpiresAt, email: fields.email })
+  assert.deepEqual(parseHostLogin(JSON.stringify({ ...fields, authMethod: 'api_key' })), { state: 'connected', loginExpiresAt: null, email: fields.email })
+  assert.deepEqual(parseHostLogin(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' })), { state: 'connected', loginExpiresAt: null, email: null })
+  assert.deepEqual(parseHostLogin(JSON.stringify({ ...fields, loginExpiresAt: 'invalid' })), { state: 'connected', loginExpiresAt: null, email: fields.email })
+  assert.deepEqual(parseHostLogin(JSON.stringify({ loggedIn: false, email: 'stale@example.test' })), { state: 'disconnected', loginExpiresAt: null, email: null })
+  for (const raw of ['', 'null', 'unknown auth command', '{}']) assert.deepEqual(parseHostLogin(raw), { state: 'unavailable', loginExpiresAt: null, email: null })
 })
 
 test('expiry thresholds allow a three-day safety margin without treating unknown dates as safe', () => {

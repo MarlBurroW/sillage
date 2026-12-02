@@ -53,7 +53,7 @@ async function check(profile) {
   const binary = join(dir, 'claude-fixture.mjs')
   const setDate = async (days) => {
     const date = new Date(Date.now() + days * 86_400_000).toISOString()
-    await writeFile(statusFile, JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', loginExpiresAt: date }))
+    await writeFile(statusFile, JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', loginExpiresAt: date, email: 'host@example.test' }))
     return date
   }
   const initialDate = await setDate(9)
@@ -92,7 +92,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   else assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
   const status = await context.request.get(`${base}/api/claude-accounts/host-login`)
   assert.equal(status.status(), 200, await status.text())
-  assert.deepEqual(Object.keys(await status.json()).sort(), ['checkedAt', 'loginExpiresAt', 'state'])
+  assert.deepEqual(Object.keys(await status.json()).sort(), ['checkedAt', 'email', 'loginExpiresAt', 'state'])
   assert.equal((await status.json()).loginExpiresAt, initialDate)
 
   const page = await context.newPage()
@@ -101,6 +101,8 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.goto(`${base}/settings/comptes-claude`)
   await page.getByRole('heading', { name: 'Connexion du CLI hôte', exact: true }).waitFor()
   await page.getByText('Renouvelle la connexion avant que', { exact: false }).waitFor()
+  // The host card names the account it is signed into.
+  await page.getByText('host@example.test', { exact: true }).waitFor()
   await page.locator('[data-nav-space="activity"]').click()
   const activity = page.locator('[data-nav-activity]')
   await activity.getByRole('link', { name: /Connexion Claude à renouveler/ }).waitFor()
@@ -124,6 +126,26 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.locator('[data-nav-space="activity"]').click()
   await activity.waitFor()
   assert.equal(await expiryRow.count(), 0, 'the dismissal survives a reload')
+
+  // With an extra account, a session preview says which account it runs on, the CLI sign-in by its address.
+  await context.route('**/api/claude-accounts', (route) => route.fulfill({ json: { accounts: [{ id: 'acc-pro', label: 'pro', kind: 'oauth', createdAt: 1, updatedAt: 1 }] } }))
+  const conversations = await (await context.request.get(`${base}/api/conversations`)).json()
+  const session = conversations.find((entry) => entry.agent === 'claude' && entry.projectId && entry.isOwner && !entry.archived && !entry.scheduleId)
+  assert.ok(session, 'a seeded Claude session')
+  await page.goto(`${base}/p/${session.projectId}/c/${session.id}`)
+  const sessionRow = page.locator(`[data-sidebar-session="${session.id}"]`)
+  await sessionRow.locator('[data-session-details]').click()
+  const preview = page.locator('.session-preview-popover')
+  await preview.locator('[data-preview-account]').getByText('host@example.test', { exact: true }).waitFor()
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${profile}-preview-account.png`), animations: 'disabled' })
+  await page.keyboard.press('Escape')
+  // The account setting names the CLI sign-in by its address too.
+  await page.getByRole('button', { name: /^Réglages de la conversation/ }).click()
+  const settings = page.getByRole('dialog', { name: 'Réglages de la conversation' })
+  await settings.getByText('host@example.test', { exact: true }).first().waitFor()
+  await page.keyboard.press('Escape')
+  await settings.waitFor({ state: 'hidden' })
+  await context.unroute('**/api/claude-accounts')
 
   await page.goto(`${base}/settings/comptes-claude`)
   await page.getByRole('heading', { name: 'Connexion du CLI hôte', exact: true }).waitFor()

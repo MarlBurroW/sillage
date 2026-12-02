@@ -12,7 +12,7 @@ import type { Notifications } from '../notifications/dispatcher.js'
 const run = promisify(execFile)
 const CACHE_MS = 5 * 60_000
 const CHECK_MS = 60 * 60_000
-const UNKNOWN = { state: 'unavailable', loginExpiresAt: null } as const
+const UNKNOWN = { state: 'unavailable', loginExpiresAt: null, email: null } as const
 
 /** auth status reads the existing home in place; copying OAuth credentials can revoke the host's refresh token. */
 async function readStatus(binary: string): Promise<string> {
@@ -39,6 +39,7 @@ export function parseHostLogin(raw: string): Omit<ClaudeHostLoginDto, 'checkedAt
     return {
       state: value.loggedIn ? 'connected' : 'disconnected',
       loginExpiresAt: Number.isFinite(date) ? new Date(date).toISOString() : null,
+      email: value.loggedIn && typeof value.email === 'string' && value.email ? value.email : null,
     }
   } catch {
     return UNKNOWN

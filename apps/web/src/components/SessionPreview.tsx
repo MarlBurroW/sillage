@@ -1,7 +1,8 @@
-import { Info, Star, X } from 'lucide-react'
+import { Info, KeyRound, Star, X } from 'lucide-react'
 import { useRef, useState, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { worktreeDisplayState, type CardLinkDto, type ConversationDto, type ConversationMetrics, type ConversationStatsDto, type WorktreeStatusDto } from '@sillage/protocol'
+import { useSessionAccountName } from '../lib/account-name'
 import { formatBytes } from '../lib/attachments'
 import { cardHref } from '../lib/card-refs'
 import { formatCount, formatUsd } from '../lib/consumption'
@@ -87,11 +88,13 @@ export function SessionDetails({ conversation, metrics, signals }: {
   const project = projects?.find(item => item.id === conversation.projectId)
   const timestamp = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(conversation.updatedAt)
   const card = conversation.card
+  const account = useSessionAccountName(conversation)
   return <div className="session-preview-content">
     <header className="session-preview-head">
       <div className="session-preview-cli">
         <AgentIcon agent={conversation.agent} size={14} /><span>{AGENT_LABELS[conversation.agent]}</span>
         {project && <><span aria-hidden className="session-preview-sep" /><span className="truncate">{project.name}</span></>}
+        {account && <><span aria-hidden className="session-preview-sep" /><span className="flex min-w-0 items-center gap-1" data-preview-account title={t('shell.preview.account')}><KeyRound size={11} className="shrink-0" aria-label={t('shell.preview.account')} /><span className="truncate">{account}</span></span></>}
         {conversation.favorite && <Star size={12} className="ml-auto shrink-0 fill-current text-caution" aria-label={t('shell.favorites.heading')} />}
       </div>
       <h3>{conversation.title}</h3>

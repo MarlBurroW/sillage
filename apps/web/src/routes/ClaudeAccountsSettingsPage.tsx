@@ -125,6 +125,7 @@ function HostLoginCard({ onAdd }: { onAdd: () => void }) {
     <CardBody className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={state === 'connected' ? 'positive' : 'neutral'}>{t(isPending ? 'claudeAccounts.host.checking' : `claudeAccounts.host.${state}`)}</Badge>
+        {data?.state === 'connected' && data.email ? <span className="text-sm font-medium text-ink">{data.email}</span> : null}
         {data?.loginExpiresAt ? <span className="text-sm text-ink-soft">{t('claudeAccounts.host.expires', { date: new Date(data.loginExpiresAt).toLocaleString(locale()) })}</span> : null}
       </div>
       {expiry ? <Banner tone={expiry === 'soon' ? 'caution' : 'critical'}>{t(`claudeAccounts.host.${expiry}`)} {t('claudeAccounts.host.estimate')}</Banner> : null}
