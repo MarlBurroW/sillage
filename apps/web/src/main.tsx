@@ -5,6 +5,7 @@ import { TooltipProvider } from './components/ui/Tooltip'
 import { DesktopTitleBar } from './components/DesktopTitleBar'
 import { App } from './App'
 import { AppCrash, ErrorBoundary } from './components/ErrorBoundary'
+import { ApiRequestError } from './lib/api'
 import { restoreFonts } from './lib/fonts'
 import { initLocale } from './lib/i18n'
 import { reloadOnPreloadError } from './lib/lazy-reload'
@@ -15,7 +16,10 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: true,
-      retry: 1,
+      // A missing or forbidden resource answers the same the second time: retrying only
+      // delays the page that says so. Timeouts and rate limits may still clear.
+      retry: (failures, error) =>
+        failures < 1 && !(error instanceof ApiRequestError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429),
     },
   },
 })

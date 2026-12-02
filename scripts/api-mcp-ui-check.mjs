@@ -132,7 +132,7 @@ async function exercise(context, base, profile) {
   const token = await response.json()
   assert.deepEqual(token.token.projectIds, [projects[0].id])
   assert.deepEqual(token.token.executionPolicy.agents, [{ agent: 'claude', models: ['alpha', 'beta'], efforts: ['low'], maxBudgetUsd: 2 }])
-  await page.getByRole('heading', { name: 'Votre jeton', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Ton jeton', exact: true }).waitFor()
   assert.ok(await page.getByText(`Authorization: Bearer ${token.secret}`, { exact: true }).isVisible())
   // Do not put secrets into screenshot artifacts.
   await page.getByRole('button', { name: 'Terminé', exact: true }).click()

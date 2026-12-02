@@ -147,13 +147,13 @@ try {
   await insert.click()
   const help = page.getByRole('dialog', { name: 'Aides de saisie', exact: true })
   await help.waitFor()
-  for (const label of ['Fichier', 'Session', 'Ticket']) await help.getByRole('button', { name: label, exact: true }).waitFor()
+  for (const label of ['Fichier', 'Session', 'Carte']) await help.getByRole('button', { name: label, exact: true }).waitFor()
   await page.screenshot({ path: join(shots, 'desktop-insert.png') })
   await help.getByRole('button', { name: 'Session', exact: true }).click()
   await page.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA' && document.activeElement.value === 'Consulte @@')
   await page.getByRole('listbox', { name: 'Sessions de ce projet' }).waitFor()
   await composer.press('Escape')
-  for (const [label, prefix] of [['Fichier', '@'], ['Ticket', '#']]) {
+  for (const [label, prefix] of [['Fichier', '@'], ['Carte', '#']]) {
     await composer.fill('Voir')
     await insert.click()
     await help.getByRole('button', { name: label, exact: true }).click()

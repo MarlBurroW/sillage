@@ -158,13 +158,13 @@ try {
 
   // Card created as issue through dialog.
   await page.goto(`${base}/p/${project.id}/board`)
-  await page.getByRole('button', { name: 'Nouveau ticket' }).first().click()
+  await page.getByRole('button', { name: 'Nouvelle carte' }).first().click()
   const create = page.getByRole('dialog')
   await create.getByLabel('Titre').fill('Document the cache folder')
   await create.getByRole('radio', { name: /Issue sur acme\/nimbus/ }).click()
   await page.waitForTimeout(300)
   await page.screenshot({ path: join(shots, 'board-github-create.png') })
-  await create.getByRole('button', { name: 'Créer le ticket' }).click()
+  await create.getByRole('button', { name: 'Créer la carte' }).click()
   await create.waitFor({ state: 'detached' })
   assert.ok([...github.issues.values()].some((issue) => issue.title === 'Document the cache folder'))
 

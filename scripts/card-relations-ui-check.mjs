@@ -94,12 +94,12 @@ try {
       const section = page.getByRole('region', { name: 'Relations', exact: true })
       await section.waitFor()
       // Create each relationship type from the ticket without editing its description.
-      for (const [target, label] of [[2, 'Bloque'], [3, 'Est lié à'], [4, 'Est un doublon de'], [5, 'Contient le sous-ticket'], [6, 'Remplace']]) {
+      for (const [target, label] of [[2, 'Bloque'], [3, 'Est lié à'], [4, 'Est un doublon de'], [5, 'Contient la sous-carte'], [6, 'Remplace']]) {
         await section.getByRole('button', { name: 'Ajouter une relation', exact: true }).click()
-        await section.getByRole('combobox', { name: 'Ce ticket…' }).click()
+        await section.getByRole('combobox', { name: 'Cette carte…' }).click()
         await page.getByRole('option', { name: label, exact: true }).click()
-        await section.getByLabel('Chercher un ticket', { exact: true }).fill(`#${target}`)
-        await section.getByRole('list', { name: 'Tickets correspondants' }).getByRole('button', { name: new RegExp(`^#${target} `) }).click()
+        await section.getByLabel('Chercher une carte', { exact: true }).fill(`#${target}`)
+        await section.getByRole('list', { name: 'Cartes correspondantes' }).getByRole('button', { name: new RegExp(`^#${target} `) }).click()
         await section.getByRole('button', { name: 'Ajouter le lien', exact: true }).click()
         await section.getByRole('button', { name: 'Ajouter une relation', exact: true }).waitFor()
         await section.getByText(label, { exact: true }).waitFor()
@@ -123,8 +123,8 @@ try {
       await section.getByText('Aucune relation pour le moment.', { exact: true }).waitFor()
       // Title search also works, and cancel writes nothing.
       await section.getByRole('button', { name: 'Ajouter une relation', exact: true }).click()
-      await section.getByLabel('Chercher un ticket', { exact: true }).fill('offline')
-      await section.getByRole('list', { name: 'Tickets correspondants' }).getByRole('button', { name: /Offline caching/ }).waitFor()
+      await section.getByLabel('Chercher une carte', { exact: true }).fill('offline')
+      await section.getByRole('list', { name: 'Cartes correspondantes' }).getByRole('button', { name: /Offline caching/ }).waitFor()
       await section.getByRole('button', { name: 'Annuler', exact: true }).click()
       assert.deepEqual(await (await context.request.get(`${base}/api/cards/${card(1).id}/relations`)).json(), [])
       assert.deepEqual(errors, [])

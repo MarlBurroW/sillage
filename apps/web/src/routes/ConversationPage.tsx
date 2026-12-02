@@ -1,4 +1,4 @@
-import { PageLoading, PageLoadError } from '../components/PageLoading'
+import { isNotFound, PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
 import { conversationPath } from '@sillage/protocol'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
@@ -58,14 +58,14 @@ import { useTurnNavigation } from './conversation/use-turn-navigation'
  */
 export function ConversationPage() {
   const t = useTranslate()
-  const { conversationId } = useParams()
+  const { conversationId, projectId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
   // Draft passed by a fork: the cut message returns to the composer.
   const draft = (useLocation().state as { draft?: string } | null)?.draft ?? ''
   const queryClient = useQueryClient()
   const { data: user } = useCurrentUser()
-  const { data: conversation, isPending: conversationPending, refetch: reloadConversation } = useConversation(conversationId)
+  const { data: conversation, isPending: conversationPending, error: conversationError, refetch: reloadConversation } = useConversation(conversationId)
   useEffect(() => {
     if (!conversation || location.pathname === conversationPath(conversation)) return
     // Old project URLs and agent-triggered moves follow the same stable conversation ID.
@@ -214,6 +214,9 @@ export function ConversationPage() {
   // know it: include it in the guard instead of forcing it later.
   if (!conversationId) return null
   if (conversationPending) return <PageLoading label={t('conversation.loading')} />
+  if (!conversation && isNotFound(conversationError)) {
+    return <PageNotFound title={t('conversation.notFound')} back={{ to: projectId ? `/p/${projectId}/c/new` : '/discussions/new', label: t('draft.title') }} />
+  }
   if (!conversation) return <PageLoadError retry={() => void reloadConversation()} />
   if (!config) return null
 

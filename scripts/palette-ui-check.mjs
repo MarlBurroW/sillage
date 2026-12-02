@@ -306,7 +306,7 @@ try {
   assert.ok((await titles()).includes('Renommer la session...'))
   await search('#')
   rows = (await options()).filter((text) => !text.startsWith('Chercher partout'))
-  assert.ok(rows.length > 3 && rows.every((text) => text.endsWith('Ticket')), rows.join(' | '))
+  assert.ok(rows.length > 3 && rows.every((text) => text.endsWith('Carte')), rows.join(' | '))
   // Open tickets before closed ones.
   assert.ok(rows.findIndex((text) => text.includes('Terminé')) > rows.findIndex((text) => text.includes('À faire')), rows.join(' | '))
   await search('#chart')
@@ -341,7 +341,7 @@ try {
   // A ticket is picked in a step listing the project's tickets.
   await open()
   await search('lier')
-  assert.equal(await selected(), 'Lier à un autre ticket...')
+  assert.equal(await selected(), 'Lier à une autre carte...')
   await page.keyboard.press('Enter')
   await stepToken.waitFor()
   await search('wind')
@@ -381,9 +381,9 @@ try {
   await open()
   await search('Tide table for harbours')
   assert.equal((await groups()).at(-1), 'Créer')
-  await select('Nouveau ticket')
+  await select('Nouvelle carte')
   await page.keyboard.press('Enter')
-  await palette.getByText('Ticket créé. Tape le suivant, ou ouvre-le.').waitFor()
+  await palette.getByText('Carte créée. Tape la suivante, ou ouvre-la.').waitFor()
   // The palette stays open and empty for the next one; Enter opens the ticket just made.
   assert.equal(await input.inputValue(), '')
   assert.match(await selected(), /^#\d+ Tide table for harbours$/)

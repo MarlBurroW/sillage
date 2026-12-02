@@ -1,4 +1,4 @@
-import { PageLoading, PageLoadError } from '../components/PageLoading'
+import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
 import {
   BookOpen,
   Brain,
@@ -51,8 +51,8 @@ import {
   CardHeader,
   ChoiceList,
   cx,
-  EmptyState,
   Field,
+  InfoHint,
   Select,
   Switch,
   type Choice,
@@ -99,7 +99,7 @@ export function ProjectPage() {
   const project = projects?.find((p) => p.id === projectId)
   if (isPending) return <PageLoading />
   if (!projects) return <PageLoadError retry={() => void refetch()} />
-  if (!project) return <EmptyState title={t('project.notFound')} />
+  if (!project) return <PageNotFound title={t('project.notFound')} menu={false} />
 
   return <ProjectWorkspace key={project.id} project={project} hasConversations={Boolean(conversations?.some((c) => c.projectId === project.id))} />
 }
@@ -125,6 +125,11 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
   // Existing sidebar links use #worktrees; new links carry a shareable category.
   const requested = params.get('section') ?? (location.hash === '#worktrees' ? 'worktrees' : 'general')
   const active = sections.find((section) => section.key === requested)?.key ?? 'general'
+  // A section opened by link may sit past the strip's visible end on a phone.
+  const tabStrip = useRef<HTMLElement>(null)
+  useEffect(() => {
+    tabStrip.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active])
   const [visited, setVisited] = useState<Set<string>>(() => new Set([active]))
   useEffect(() => {
     setVisited((previous) => previous.has(active) ? previous : new Set([...previous, active]))
@@ -155,13 +160,14 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
             </> : <Badge>{t('project.git.none')}</Badge>}
           </div>
         </header>
-        <nav aria-label={t('project.navigation')} className="mx-auto grid max-w-4xl grid-cols-3 gap-x-1 md:flex">
+        {/* One scrolling row on phones: seven sections wrapped to three rows pushed the page down. */}
+        <nav ref={tabStrip} aria-label={t('project.navigation')} className="mx-auto flex max-w-4xl gap-x-1 overflow-x-auto [scrollbar-width:none]">
           {sections.map(({ key, icon: Icon }) => {
             const search = new URLSearchParams(params)
             search.set('section', key)
             return <Link key={key} to={{ pathname: location.pathname, search: `?${search}` }}
               aria-current={active === key ? 'page' : undefined}
-              className={cx('flex min-h-11 min-w-0 items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent md:flex-1 md:text-sm',
+              className={cx('flex min-h-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 md:min-w-0 md:flex-1 md:shrink md:px-2 md:text-sm',
                 active === key ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:bg-sunken hover:text-ink')}>
               {key === 'instructions' ? <ProjectInstructionsIcon projectId={project.id} size={15} className="shrink-0" /> : <Icon size={15} className="shrink-0" />}<span>{t(`project.section.${key}`)}</span>
             </Link>
@@ -488,9 +494,9 @@ function ProjectSettings({
 
         {/* Applied on click outside the form: a switch, not a checkbox to save. */}
         <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 items-center gap-1">
             <p className="text-sm">{t('project.settings.checkpoints')}</p>
-            <p className="text-xs text-ink-faint">{t('project.settings.checkpoints.hint')}</p>
+            <InfoHint label={t('common.about', { name: t('project.settings.checkpoints') })}>{t('project.settings.checkpoints.hint')}</InfoHint>
           </div>
           <Switch
             checked={turnCheckpoints}
