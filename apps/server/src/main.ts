@@ -65,6 +65,7 @@ import { SecretStore } from './secrets/store.js'
 import { SessionManager } from './sessions/session-manager.js'
 import { TerminalManager } from './terminals/terminal-manager.js'
 import { backfillCommandPaths } from './worktrees/backfill.js'
+import { migrateCardReferenceSyntax } from './board/card-reference-syntax.js'
 import { WorktreeCleanup } from './worktrees/cleanup.js'
 import { watchMergedCards } from './worktrees/merged-cards.js'
 import { WorktreeStatusService } from './worktrees/status-service.js'
@@ -97,6 +98,7 @@ async function main(): Promise<void> {
   const { db, sqlite } = openDatabase(config.paths.database)
   runPendingMigrations(db, migrationsFolder())
   backfillCommandPaths(db)
+  migrateCardReferenceSyntax(db)
   await purgeExpiredSessions(db)
   purgeIdempotencyKeys(db)
 

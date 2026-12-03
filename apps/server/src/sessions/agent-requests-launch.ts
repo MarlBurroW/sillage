@@ -94,7 +94,7 @@ export class SessionLaunches {
       `Session started: “${row.title}”, id ${row.id}.`,
       `CLI ${agent}, model ${describeModel(config)}, effort ${describeEffort(config)}.`,
       tree ? `Working in worktree “${tree}”.` : 'Working at the project root.',
-      card ? `Attached to card #${card.number} “${card.title}”.` : null,
+      card ? `Attached to card:${card.number} “${card.title}”.` : null,
       describePermissions(config),
       requester.personal || !requester.id
         ? 'The user sees it in Sillage. Use read_session or wait_for_session for progress, and interrupt_session to stop its turn. Reuse this ID to continue the mission.'

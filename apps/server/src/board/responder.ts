@@ -232,7 +232,7 @@ export function firstPrompt(
   const parts: Array<string | null> = [
     `[Sillage — ${what}, repository ${link.repo}]`,
     '',
-    `Maintenance session for issue #${issue.number} “${issue.title}” (${issue.url}), opened automatically by Sillage. Attached to board card #${card.number}; future issue comments will arrive here. ${worktree ? `You are working in worktree “${worktree}”.` : 'You are working in the project main tree.'}`,
+    `Maintenance session for issue #${issue.number} “${issue.title}” (${issue.url}), opened automatically by Sillage. Attached to board card:${card.number}; future issue comments will arrive here. ${worktree ? `You are working in worktree “${worktree}”.` : 'You are working in the project main tree.'}`,
     '',
     publishing(link, conversationId),
     userInstructions('\nUser reply style instructions:', link.replyStyle),

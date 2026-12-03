@@ -422,7 +422,7 @@ test('start_session links a card and moves it to in progress', async (t) => {
   }).run()
 
   const result = await mcp('parent', 'start_session', { prompt: 'Traiter la carte.', card: 7 })
-  assert.match(result.content[0]!.text, /card #7/)
+  assert.match(result.content[0]!.text, /card:7/)
   assert.equal(db.select().from(cards).get()?.column, 'in_progress')
   const request = db.select().from(agentRequests).get()!
   assert.equal(db.select().from(conversations).where(eq(conversations.id, request.launchedConversationId!)).get()?.cardId, 'card')
@@ -550,11 +550,11 @@ test('any project session can edit a card and add notes without being attached',
   conversation('editor', 'codex')
   await mcp('author', 'create_card', { title: 'Initial', description: 'À compléter' })
   await mcp('author', 'create_card', { title: 'Référence' })
-  const edited = await mcp('editor', 'update_card', { number: 1, title: 'Corrigé', description: 'Voir #2' })
+  const edited = await mcp('editor', 'update_card', { number: 1, title: 'Corrigé', description: 'Voir card:2, PR #1' })
   assert.equal(edited.isError, undefined, edited.content[0]?.text)
   const card = db.select().from(cards).where(eq(cards.number, 1)).get()!
   assert.equal(card.title, 'Corrigé')
-  assert.equal(card.description, 'Voir #2')
+  assert.equal(card.description, 'Voir card:2, PR #1')
   assert.equal(db.select().from(cardRefs).all().length, 1)
   const noted = await mcp('editor', 'add_card_note', { number: 1, body: 'Complément' })
   assert.equal(noted.isError, undefined, noted.content[0]?.text)
@@ -584,8 +584,8 @@ test('MCP : relations depuis toute session du projet et lecture des deux sens', 
   await mcp('author', 'create_card', { title: 'Enfant' })
   const linked = await mcp('peer', 'link_cards', { number: 2, target: 1, kind: 'child' })
   assert.equal(linked.isError, undefined, linked.content[0]?.text)
-  assert.match((await mcp('peer', 'read_card', { number: 1 })).content[0]!.text, /Contains #2/)
-  assert.match((await mcp('peer', 'read_card', { number: 2 })).content[0]!.text, /Child of #1/)
+  assert.match((await mcp('peer', 'read_card', { number: 1 })).content[0]!.text, /Contains card:2/)
+  assert.match((await mcp('peer', 'read_card', { number: 2 })).content[0]!.text, /Child of card:1/)
   assert.equal((await mcp('peer', 'link_cards', { number: 1, target: 1, kind: 'blocks' })).isError, true)
   assert.equal((await mcp('peer', 'link_cards', { number: 1, target: 99, kind: 'related' })).isError, true)
   const removed = await mcp('', 'unlink_cards', { project: 'project', number: 1, target: 2, kind: 'parent' })
@@ -600,14 +600,14 @@ test('MCP : les erreurs de ciblage indiquent la carte et le paramètre de la ses
   for (const [tool, fields] of [['add_card_note', { body: 'Note' }], ['update_issue', { state: 'closed' }]] as const) {
     const absent = await mcp('editor', tool, { ...fields, number: 99 })
     assert.equal(absent.isError, true)
-    assert.match(absent.content[0]!.text, /No card #99/)
+    assert.match(absent.content[0]!.text, /No card number 99/)
     const invalid = await mcp('editor', tool, { ...fields, number: 'incorrect' })
     assert.equal(invalid.isError, true)
     assert.match(invalid.content[0]!.text, /`number`/)
   }
   const local = await mcp('editor', 'update_issue', { number: 1, state: 'closed' })
   assert.equal(local.isError, true)
-  assert.match(local.content[0]!.text, /Card #1 does not track a GitHub issue/)
+  assert.match(local.content[0]!.text, /card:1 does not track a GitHub issue/)
 })
 
 test('attach_card links the session to a card, advances todo work and broadcasts the change', async (t) => {
@@ -620,18 +620,18 @@ test('attach_card links the session to a card, advances todo work and broadcasts
 
   const attached = await mcp('worker', 'attach_card', { number: 1 })
   assert.equal(attached.isError, undefined, attached.content[0]?.text)
-  assert.match(attached.content[0]!.text, /#1 “Première”, moved to in progress/)
+  assert.match(attached.content[0]!.text, /card:1 “Première”, moved to in progress/)
   assert.equal(db.select().from(conversations).where(eq(conversations.id, 'worker')).get()?.cardId, db.select().from(cards).where(eq(cards.number, 1)).get()?.id)
   assert.equal(db.select().from(cards).where(eq(cards.number, 1)).get()?.column, 'in_progress')
-  assert.match((await mcp('worker', 'list_cards', {})).content[0]!.text, /#1 .*this conversation's card/)
+  assert.match((await mcp('worker', 'list_cards', {})).content[0]!.text, /card:1 .*this conversation's card/)
 
   db.update(cards).set({ column: 'review' }).where(eq(cards.number, 2)).run()
   const replaced = await mcp('worker', 'attach_card', { number: 2 })
-  assert.match(replaced.content[0]!.text, /replacing #1/)
+  assert.match(replaced.content[0]!.text, /replacing card:1/)
   assert.equal(db.select().from(cards).where(eq(cards.number, 2)).get()?.column, 'review')
 
   const detached = await mcp('worker', 'detach_card', {})
-  assert.match(detached.content[0]!.text, /detached from card #2/)
+  assert.match(detached.content[0]!.text, /detached from card:2/)
   assert.equal(db.select().from(conversations).where(eq(conversations.id, 'worker')).get()?.cardId, null)
   assert.equal(lists, 3)
 
@@ -654,7 +654,7 @@ test('agents tag cards from the shared catalog and create tags only while the pr
   assert.equal(db.select().from(cardTags).all().length, 2)
   const listed = (await mcp('author', 'list_cards', { tag: 'BUG' })).content[0]!.text
   assert.match(listed, /2 card\(s\) tagged “BUG”/)
-  assert.match(listed, /#1 \[[^\]]+\] Crash \{Bug, ui\}/)
+  assert.match(listed, /card:1 \[[^\]]+\] Crash \{Bug, ui\}/)
   assert.match(listed, /- Bug \(2 card\(s\)\)/)
   assert.match((await mcp('author', 'read_card', { number: 1 })).content[0]!.text, /Tags: Bug, ui/)
 

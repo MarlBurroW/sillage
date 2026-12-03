@@ -12,17 +12,17 @@ import type { SessionManager } from './session-manager.js'
 
 /** Board requests: `create_card`, `update_card`, `attach_card`/`detach_card` and `link_cards`/`unlink_cards`. */
 
-/** The project's card named by an agent-supplied number (`12` or `"#12"`), or null when none was given. */
+/** The project's card named by an agent-supplied number (`12`, `"card:12"` or `"#12"`), or null when none was given. */
 export function findCard(db: AppContext['db'], projectId: string, value: unknown): { id: string; number: number; title: string } | null {
   if (value === undefined || value === null || value === '') return null
-  const number = typeof value === 'number' ? value : Number(String(value).replace(/^#/, ''))
+  const number = typeof value === 'number' ? value : Number(String(value).trim().replace(/^(?:card:|#)/i, ''))
   if (!Number.isInteger(number)) throw new Refusal('The `card` parameter is a card number, e.g. 12.')
   const card = db
     .select({ id: cards.id, number: cards.number, title: cards.title })
     .from(cards)
     .where(and(eq(cards.projectId, projectId), eq(cards.number, number)))
     .get()
-  if (!card) throw new Refusal(`No card #${number} in this project. Use list_cards to see cards.`)
+  if (!card) throw new Refusal(`No card number ${number} in this project. Use list_cards to see cards.`)
   return card
 }
 
@@ -59,7 +59,7 @@ export class CardRequests {
     if (tags) setCardTags(this.ctx.db, card.id, requester.projectId, tags.ids)
     updateCard(this.ctx.db, card, body)
     this.board?.kick(requester.projectId)
-    return `Card #${card.number} updated.${tags ? describeTags(tags) : ''}`
+    return `card:${card.number} updated.${tags ? describeTags(tags) : ''}`
   }
 
   private resolveTags(requester: Requester, names: unknown): { ids: string[]; created: string[]; names: string[] } {
@@ -88,12 +88,12 @@ export class CardRequests {
       const card = this.ctx.db.select({ number: cards.number }).from(cards).where(eq(cards.id, current.cardId)).get()
       this.ctx.db.update(conversations).set({ cardId: null }).where(eq(conversations.id, requester.id)).run()
       this.sessions.statusBus.emit('lists')
-      return card ? `Session detached from card #${card.number}; the card keeps its column and notes.` : 'Session detached.'
+      return card ? `Session detached from card:${card.number}; the card keeps its column and notes.` : 'Session detached.'
     }
 
     const card = findCard(this.ctx.db, requester.projectId, payload.number)
     if (!card) throw new Refusal('The `number` parameter is required: the card number, e.g. 12.')
-    if (current?.cardId === card.id) return `This session is already attached to card #${card.number} “${card.title}”.`
+    if (current?.cardId === card.id) return `This session is already attached to card:${card.number} “${card.title}”.`
     const previous = current?.cardId
       ? this.ctx.db.select({ number: cards.number }).from(cards).where(eq(cards.id, current.cardId)).get()
       : undefined
@@ -106,7 +106,7 @@ export class CardRequests {
     this.board?.kick(requester.projectId)
     this.sessions.statusBus.emit('lists')
     return [
-      `Session attached to card #${card.number} “${card.title}”${previous ? ` (replacing #${previous.number})` : ''}${advanced ? ', moved to in progress' : ''}.`,
+      `Session attached to card:${card.number} “${card.title}”${previous ? ` (replacing card:${previous.number})` : ''}${advanced ? ', moved to in progress' : ''}.`,
       'The user now sees the card in the session list and header. Call read_card for its description and previous notes if you have not; leave a note with add_card_note before finishing.',
     ].join(' ')
   }
@@ -163,7 +163,7 @@ export class CardRequests {
       : link
         ? ', local (not published to GitHub)'
         : ''
-    return `Card #${card.number} “${card.title}” created in todo${where}.${tags ? describeTags(tags) : ''} To handle it immediately in a new session, start_session (when available) accepts card=${card.number}.`
+    return `card:${card.number} “${card.title}” created in todo${where}.${tags ? describeTags(tags) : ''} To handle it immediately in a new session, start_session (when available) accepts card=${card.number}.`
   }
 }
 

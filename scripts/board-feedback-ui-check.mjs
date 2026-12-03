@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// Board feedback (October 20, 2026): clickable `#n` references with hover previews,
+// Board feedback (October 20, 2026): clickable `card:n` references with hover previews,
 // composer `#`, drawer closed by outside click, cards grabbed by body, column order
 // by arrival. Real components/API, temporary database.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -89,13 +89,14 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
 
-  // 1. Response `#n` references: links when card exists, plain text otherwise.
+  // 1. Response `card:n` references: links when card exists, plain text otherwise; `PR #10` is never a card.
   await page.goto(`${base}/p/${project.id}/c/${radar.id}`)
   const ref4 = page.locator('button.sg-card-ref[data-sg-card="4"]')
   await ref4.waitFor()
   await page.locator('button.sg-card-ref[data-sg-card="10"]').waitFor()
   assert.equal(await page.locator('[data-sg-card="42"]').count(), 0, '#42 n’existe pas : il reste du texte')
-  await page.getByText('the old #42 idea is gone').waitFor()
+  await page.getByText('the old card:42 idea is gone').waitFor()
+  assert.equal(await page.locator('[data-sg-card="10"]').count(), 1, 'PR #10 reste du texte')
   await ref4.hover()
   const tooltip = page.getByRole('tooltip').filter({ hasText: 'Radar map performance' })
   await tooltip.waitFor()
@@ -112,7 +113,7 @@ try {
   await picker.getByRole('option', { name: /Radar map performance/ }).waitFor()
   await page.screenshot({ path: '/tmp/sillage-bf-composer-picker.png' })
   await page.keyboard.press('Enter')
-  assert.equal(await composer.inputValue(), 'voir #4 ')
+  assert.equal(await composer.inputValue(), 'voir card:4 ')
   await composer.fill('')
 
   // 3. Clicking a reference opens card on board.
@@ -120,7 +121,7 @@ try {
   await page.waitForURL(/\/board\?carte=10$/)
   const panel = page.getByRole('complementary', { name: /#10/ })
   await panel.getByRole('heading', { name: 'City list virtualization' }).waitFor()
-  // Description mentions #2: link and preview also work in drawer.
+  // Description mentions card:2: link and preview also work in drawer.
   const ref2 = panel.locator('button.sg-card-ref[data-sg-card="2"]')
   await ref2.hover()
   await page.getByRole('tooltip').filter({ hasText: 'Offline caching for forecasts' }).waitFor()

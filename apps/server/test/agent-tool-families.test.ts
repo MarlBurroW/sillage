@@ -87,7 +87,7 @@ test('the launch context names turned-off families, keeps the card, and maintena
 
   const live = liveSessionContext(db, { projectId: 'home', conversationId: 'c', sillageMcp: true, activity: true, families }) ?? ''
   assert.match(live, /turned off: Board \(`list_cards`/)
-  assert.match(live, /card #12 “Login”/, 'the card stays as context')
+  assert.match(live, /card:12 “Login”/, 'the card stays as context')
   assert.match(live, /already worked on it/)
   assert.doesNotMatch(live, /Call `read_card`/, "no instruction to use a turned-off tool")
 

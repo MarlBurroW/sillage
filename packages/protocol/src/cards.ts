@@ -144,7 +144,7 @@ export const reorderCardsBodySchema = z.object({
     .max(CARD_COLUMNS.length),
 })
 
-/** A card viewed from another card: enough to render a `#12` badge without a second request. */
+/** A card viewed from another card: enough to render a `card:12` badge without a second request. */
 export interface CardLinkDto {
   id: string
   number: number
@@ -291,10 +291,21 @@ export interface CardDto {
 }
 
 /**
- * `#` must start a word, like `@` for files: otherwise hexadecimal colors or URL fragments
- * would be mistaken for references.
+ * A card is cited as `card:12`, like a session as `session:<id>`. A bare `#12` is ambiguous: agents
+ * and people write "PR #14" or "issue #3" for the repository, and a project usually has a card
+ * with the same number, so `#n` was linking pull requests to the wrong card. The prefix must
+ * start a word, so `scorecard:3` or a URL path is not a reference.
  */
-const CARD_REFERENCE = /(?:^|[^\w#])#(\d+)\b/g
+const CARD_REFERENCE = /(?<![\w:/.-])card:(\d+)\b/g
+
+/**
+ * GitHub's own `#n` issue reference. Only a GitHub-tracked card's description uses it to mean
+ * another tracked card, since that text is the issue body read on GitHub. `#` must start a word:
+ * otherwise hexadecimal colors or URL fragments would be mistaken for references.
+ */
+const ISSUE_REFERENCE = /(?<![\w#])#(\d+)\b/g
+
+export interface ReferenceRange { start: number; end: number; number: number }
 
 /**
  * Card numbers cited in text, deduplicated in order of appearance.
@@ -304,26 +315,44 @@ const CARD_REFERENCE = /(?:^|[^\w#])#(\d+)\b/g
  * absent on the other is worse than no reference.
  */
 export function parseCardReferences(text: string): number[] {
-  const found: number[] = []
-  for (const { number } of cardReferenceRanges(text)) {
-    if (!found.includes(number)) found.push(number)
+  return unique(cardReferenceRanges(text))
+}
+
+/** Issue numbers cited as `#n`, deduplicated in order of appearance. */
+export function parseIssueReferences(text: string): number[] {
+  return unique(ranges(text, ISSUE_REFERENCE))
+}
+
+/**
+ * Every `card:n` in text with its position: start of `card:` and end of the number. Rendering
+ * replaces it with a link without touching the surrounding text.
+ */
+export function cardReferenceRanges(text: string): ReferenceRange[] {
+  return ranges(text, CARD_REFERENCE)
+}
+
+/** Every `#n` in text with its position, for the one-time rewrite of old card descriptions. */
+export function issueReferenceRanges(text: string): ReferenceRange[] {
+  return ranges(text, ISSUE_REFERENCE)
+}
+
+function ranges(text: string, pattern: RegExp): ReferenceRange[] {
+  const found: ReferenceRange[] = []
+  for (const match of text.matchAll(pattern)) {
+    const number = Number(match[1])
+    if (!Number.isSafeInteger(number) || number <= 0) continue
+    found.push({ start: match.index, end: match.index + match[0].length, number })
   }
   return found
 }
 
-/**
- * Every `#n` in text with its position: start of `#` and end of the number. Rendering replaces
- * it with a link without touching the preceding character.
- */
-export function cardReferenceRanges(text: string): { start: number; end: number; number: number }[] {
-  const ranges: { start: number; end: number; number: number }[] = []
-  for (const match of text.matchAll(CARD_REFERENCE)) {
-    const number = Number(match[1])
-    if (!Number.isSafeInteger(number) || number <= 0) continue
-    const end = match.index + match[0].length
-    ranges.push({ start: end - (match[1] ?? '').length - 1, end, number })
-  }
-  return ranges
+function unique(found: ReferenceRange[]): number[] {
+  return [...new Set(found.map((range) => range.number))]
+}
+
+/** How text cites a card, as the composer inserts it and agents are told to write it. */
+export function cardReference(number: number): string {
+  return `card:${number}`
 }
 
 /**

@@ -86,7 +86,7 @@ function cardBriefing(db: Db, input: OverviewInput): string | null {
 
   const previous = before?.total ?? 0
   const lines = [
-    `This conversation handles card #${card.number} “${card.title}”, ${COLUMN_WORDS[card.column]}.`,
+    `This conversation handles card:${card.number} “${card.title}”, ${COLUMN_WORDS[card.column]}.`,
   ]
 
   if (previous > 0) {
@@ -266,6 +266,9 @@ export function projectOverview(db: Db, input: OverviewInput): string | null {
   const crossReminder = crossProjectsEnabled(db, input.projectId) ? crossProjectsReminder(input) : null
   return [
     `To cite a session in your replies, write session:<id> using its exact Sillage identifier: the interface turns it into a link with its title and details.${on(input, 'history') ? ' read_conversation accepts this identifier or reference to read the thread, including archives.' : ''} A mention alone is not a request to message another agent.`,
+    on(input, 'board')
+      ? "To cite a board card, write card:<number> (card:12): the interface turns it into a link to the card. A bare #12 is never a card; keep it for the repository's pull requests and issues."
+      : null,
     on(input, 'coordination')
       ? 'If the task belongs to a different project, point out the mismatch. Once the user identifies the intended project, use list_projects and move_session to move this same session with its full history, then finish your turn so the move can take effect. The next turn uses the destination workspace and instructions; files and project memory stay in their original folders.'
       : null,

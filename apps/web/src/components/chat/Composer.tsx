@@ -17,6 +17,7 @@ import {
   DEFAULT_COMPOSER_LAYOUT,
   sessionMentionAt,
   sessionReference,
+  cardReference,
   sessionReferenceRanges,
   type ConversationDto,
   MAX_ATTACHMENTS_PER_MESSAGE,
@@ -426,7 +427,7 @@ export function Composer({
     const node = textarea.current
     if (!cardToken || !node) return
 
-    const reference = `#${card.number}`
+    const reference = cardReference(card.number)
     const next = `${text.slice(0, cardToken.start)}${reference} ${text.slice(cardToken.end)}`
     const caret = cardToken.start + reference.length + 1
 

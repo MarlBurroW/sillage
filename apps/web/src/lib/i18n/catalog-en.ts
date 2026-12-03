@@ -769,7 +769,7 @@ export const en = {
   "board.editor.write": "Write",
   "board.editor.emptyPreview": "Nothing to preview yet.",
   "board.editor.placeholder": "Describe the need, the expected outcome and useful context for this card…",
-  "board.editor.hint": "Markdown supported: lists, links, code blocks. Reference a card with #12.",
+  "board.editor.hint": "Markdown supported: lists, links, code blocks. Reference a card with card:12.",
   "board.editor.addDescription": "Add a description to guide the work…",
   "board.editor.saved": "No changes to save.",
   "board.files.title": "Attachments",
@@ -3758,7 +3758,7 @@ export const en = {
   'board.card.notes.goneSession': 'deleted session',
   'board.panel.close': 'Close',
   'draft.card.detach': 'Detach this card',
-  'draft.card.prompt': "Take on this project's card #{number}.",
+  'draft.card.prompt': "Take on this project's card card:{number}.",
 
   // GitHub-linked board
   'board.github.connect': 'Link to GitHub',

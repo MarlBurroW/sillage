@@ -22,7 +22,7 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
   const [viewer, setViewer] = useState<{ images: ViewerImage[]; index: number } | null>(null)
   const conversationId = useContext(FileLinkContext)
   const openPanelFile = useOpenPanelFile()
-  // Project cards, when the screen has context: turn their #12 references into links.
+  // Project cards, when the screen has context: turn their card:12 references into links.
   const { projectId, cards: cardsByNumber } = useCardRefs()
   const cards = useMemo(() => (cardsByNumber.size > 0 ? new Set(cardsByNumber.keys()) : undefined), [cardsByNumber])
   const cardRefs = useCardRefPreview(projectId, cardsByNumber)

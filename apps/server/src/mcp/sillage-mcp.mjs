@@ -406,7 +406,7 @@ const TOOLS = [
   {
     name: 'list_cards',
     description:
-      "List this project's board: cards representing work to do, in progress, awaiting review or done. A card survives the conversations working on it and can have several. Call before starting a new topic to check for an existing card, and when the user cites a card number (`#12`). Returns a summary per card with its tags, and the project's tag catalog with what each tag means; use read_card for full descriptions.",
+      "List this project's board: cards representing work to do, in progress, awaiting review or done. A card survives the conversations working on it and can have several. Call before starting a new topic to check for an existing card, and when the user cites a card (`card:12`). Cite a card as `card:12` in replies and descriptions: Sillage shows it as a link to the card. A bare `#12` is never a card: keep it for the repository's pull requests and issues. Returns a summary per card with its tags, and the project's tag catalog with what each tag means; use read_card for full descriptions.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -503,7 +503,7 @@ const TOOLS = [
   {
     name: 'attach_card',
     description:
-      "Attach this session to a project card when you start working on it and the session is not attached yet, for instance when the user asks you to handle `#12` here. The board counts attached sessions as work on the card, and the user sees the card on this session in the session list and header; merely citing `#12` does not attach. A todo card moves to in progress. A session handles one card at a time: attaching replaces the previous card. Not needed for sessions started from a card.",
+      "Attach this session to a project card when you start working on it and the session is not attached yet, for instance when the user asks you to handle `card:12` here. The board counts attached sessions as work on the card, and the user sees the card on this session in the session list and header; merely citing `card:12` does not attach. A todo card moves to in progress. A session handles one card at a time: attaching replaces the previous card. Not needed for sessions started from a card.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -547,7 +547,7 @@ const TOOLS = [
         description: {
           type: 'string',
           description:
-            "Markdown description understandable without this thread: symptoms, relevant files and lines, reproduction steps and a possible fix. Use `#12` to cite another card.",
+            "Markdown description understandable without this thread: symptoms, relevant files and lines, reproduction steps and a possible fix. Use `card:12` to cite another card; `#12` stays plain text.",
         },
         tags: TAGS_PARAM,
         github: {
@@ -1594,7 +1594,7 @@ function workLog(args) {
       lines.push(`- ${name}: ${hoursMinutes(group.active)} (${clock(group.first)}–${clock(group.last)})`)
       for (const entry of group.sessions.sort((a, b) => b.active - a.active)) {
         const extras = [
-          entry.cardNumber ? `card #${entry.cardNumber} “${entry.cardTitle}”` : null,
+          entry.cardNumber ? `card:${entry.cardNumber} “${entry.cardTitle}”` : null,
           entry.branch ? `branch ${entry.branch}` : null,
         ].filter(Boolean)
         lines.push(`  - ${sessionReference(entry.id)} “${entry.title}” (${entry.agent}): ${hoursMinutes(entry.active)}, ${clock(entry.first)}–${clock(entry.last)}${extras.length ? ` · ${extras.join(' · ')}` : ''}`)
@@ -2623,7 +2623,7 @@ function renderCards(rows, column, tag, cursor) {
           ? ` (from GitHub issue #${row.issue}, detached)`
           : ` (GitHub #${row.issue}${row.issueAuthor ? ` by @${row.issueAuthor}` : ''})`
     const tags = row.tags.length > 0 ? ` {${row.tags.join(', ')}}` : ''
-    return `- #${row.number} [${COLUMN_LABELS[row.column] ?? row.column}] ${row.title}${tags}${issue}${sessions}${self}${summary}`
+    return `- card:${row.number} [${COLUMN_LABELS[row.column] ?? row.column}] ${row.title}${tags}${issue}${sessions}${self}${summary}`
   })
 
   const link = boardLink()
@@ -2638,7 +2638,7 @@ function renderCards(rows, column, tag, cursor) {
 
 function renderCard(card) {
   const parts = [
-    `#${card.number} [${COLUMN_LABELS[card.column] ?? card.column}] ${card.title}`,
+    `card:${card.number} [${COLUMN_LABELS[card.column] ?? card.column}] ${card.title}`,
   ]
 
   if (card.issue && !card.issue.detached) {
@@ -2694,9 +2694,9 @@ function renderCard(card) {
   }
 
   const link = (rows) =>
-    rows.map((row) => `- #${row.number} [${COLUMN_LABELS[row.column] ?? row.column}] ${row.title}`).join('\n')
+    rows.map((row) => `- card:${row.number} [${COLUMN_LABELS[row.column] ?? row.column}] ${row.title}`).join('\n')
   if (card.relations.length > 0) {
-    parts.push(`Relations (local to Sillage):\n${card.relations.map(r => `- ${r.label} #${r.number} “${r.title}” (${COLUMN_LABELS[r.column]})`).join('\n')}`)
+    parts.push(`Relations (local to Sillage):\n${card.relations.map(r => `- ${r.label} card:${r.number} “${r.title}” (${COLUMN_LABELS[r.column]})`).join('\n')}`)
   }
   if (card.references.length > 0) parts.push(`This card references:\n${link(card.references)}`)
   if (card.referencedBy.length > 0) parts.push(`Referenced by:\n${link(card.referencedBy)}`)
@@ -3043,7 +3043,7 @@ const NO_CARD =
 function missingTargetCard(args) {
   const number = GLOBAL ? (args?.card ?? args?.number) : args?.number
   if (!GLOBAL && number === undefined) return NO_CARD
-  if (Number.isInteger(number)) return `No card #${number} in this project. Use list_cards to see available cards.`
+  if (Number.isInteger(number)) return `No card number ${number} in this project. Use list_cards to see available cards.`
   const parameter = GLOBAL && (args?.card != null || args?.number === undefined) ? 'card' : 'number'
   return `The \`${parameter}\` parameter must be an integer card number in this project; see list_cards.`
 }
@@ -3161,7 +3161,7 @@ async function callTool(name, args) {
     const card = readCard(number)
     if (!card) {
       return {
-        ...text(`No card #${number} in this project. Use list_cards to see available cards.`),
+        ...text(`No card number ${number} in this project. Use list_cards to see available cards.`),
         isError: true,
       }
     }
@@ -3180,19 +3180,19 @@ async function callTool(name, args) {
       const issue = cardIssue(card.id)
       if (!link || !issue || issue.detached) {
         return {
-          ...text(`Card #${card.number} does not track a GitHub issue: the note can only be local. Retry without \`github\`.`),
+          ...text(`card:${card.number} does not track a GitHub issue: the note can only be local. Retry without \`github\`.`),
           isError: true,
         }
       }
       addCardNote(card.id, body, true)
       const signed = link.identity === 'ai' && (link.signature ?? '').trim()
       return text(
-        `Note added to card #${card.number} and queued for GitHub issue #${issue.number} (${issue.url}): Sillage publishes it within seconds with your session marker${signed ? ` and signature ${JSON.stringify(link.signature.trim())}` : ', without a visible signature'}.`,
+        `Note added to card:${card.number} and queued for GitHub issue #${issue.number} (${issue.url}): Sillage publishes it within seconds with your session marker${signed ? ` and signature ${JSON.stringify(link.signature.trim())}` : ', without a visible signature'}.`,
       )
     }
 
     addCardNote(card.id, body, false)
-    return text(`Note added to card #${card.number} “${card.title}”.`)
+    return text(`Note added to card:${card.number} “${card.title}”.`)
   }
 
   if (name === 'move_card') {
@@ -3217,12 +3217,12 @@ async function callTool(name, args) {
       .get(callScope().projectId, target.number)
     if (!card) {
       return {
-        ...text(`No card #${target.number} in this project. Use list_cards to see available cards.`),
+        ...text(`No card number ${target.number} in this project. Use list_cards to see available cards.`),
         isError: true,
       }
     }
     if (card.column === column) {
-      return text(`Card #${card.number} “${card.title}” is already in “${COLUMN_LABELS[column]}”.`)
+      return text(`card:${card.number} “${card.title}” is already in “${COLUMN_LABELS[column]}”.`)
     }
     moveCard(card.id, column)
     const reason = typeof args?.reason === 'string' ? args.reason.trim().slice(0, 500) : ''
@@ -3235,7 +3235,7 @@ async function callTool(name, args) {
     const issue = cardIssue(card.id)
     const tracked = issue && !issue.detached && boardLink()
     return text(
-      `Card #${card.number} “${card.title}” moved from “${COLUMN_LABELS[card.column]}” to “${COLUMN_LABELS[column]}”.` +
+      `card:${card.number} “${card.title}” moved from “${COLUMN_LABELS[card.column]}” to “${COLUMN_LABELS[column]}”.` +
         (tracked ? ` Issue #${issue.number} will follow on GitHub within seconds.` : ''),
     )
   }
@@ -3249,7 +3249,7 @@ async function callTool(name, args) {
     if (!issue || issue.detached || !boardLink()) {
       return {
         ...text(
-          `Card #${card.number} does not track a GitHub issue: there is nothing to close or reopen.`,
+          `card:${card.number} does not track a GitHub issue: there is nothing to close or reopen.`,
         ),
         isError: true,
       }
@@ -3257,7 +3257,7 @@ async function callTool(name, args) {
     const column = state === 'open' ? 'todo' : args?.reason === 'not_planned' ? 'abandoned' : 'done'
     moveCard(card.id, column)
     const verb = state === 'open' ? 'reopened' : column === 'abandoned' ? 'closed as not planned' : 'closed as completed'
-    return text(`Card #${card.number} moved to “${COLUMN_LABELS[column]}”: issue #${issue.number} will be ${verb} on GitHub within seconds.`)
+    return text(`card:${card.number} moved to “${COLUMN_LABELS[column]}”: issue #${issue.number} will be ${verb} on GitHub within seconds.`)
   }
 
   if (name === 'set_project_image') {

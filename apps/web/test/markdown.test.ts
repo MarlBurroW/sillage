@@ -76,9 +76,14 @@ test('a confirmed image is served through the workspace read route', () => {
 })
 
 test('card references link only to known cards and never inside code or links', () => {
-  const out = html('fixes #12 and #99, `#12`, [#12](https://x.test)', { cards: new Set([12]) })
+  const out = html('fixes card:12 and card:99, `card:12`, [card:12](https://x.test)', { cards: new Set([12]) })
   assert.equal(out.match(/data-sg-card="12"/g)?.length, 1)
-  assert.doesNotMatch(out, /data-sg-card="99"/)
+  assert.match(out, /fixes <button type="button" class="sg-card-ref" data-sg-card="12">#12<\/button> and card:99/)
+})
+
+test('a bare #12 is never a card: it names a pull request or an issue', () => {
+  const out = html('Je l’ajoute à la PR #14 ? See #14, scorecard:14, https://x.test/card:14', { cards: new Set([14]) })
+  assert.doesNotMatch(out, /data-sg-card/)
 })
 
 test('a code span with spaces is a phrase, not a path', () => {

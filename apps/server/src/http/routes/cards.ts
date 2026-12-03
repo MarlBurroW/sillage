@@ -29,6 +29,7 @@ import {
   createCardRelationBodySchema,
   createCardNoteBodySchema,
   parseCardReferences,
+  parseIssueReferences,
   reorderCardsBodySchema,
   updateCardBodySchema,
   type CardColumn,
@@ -774,44 +775,33 @@ function insertCard(
 /**
  * Rewrites a card's backlinks from its description.
  *
- * A `#12` referencing no card in this project is not an error: preserve its text
+ * A `card:12` referencing no card in this project is not an error: preserve its text
  * without producing a link. Rejecting saves for dead references would let a typo
  * block editing, although descriptions are prose before they are structure.
  */
 export function syncCardReferences(db: Db, card: CardRow, description: string): void {
   const numbers = parseCardReferences(description)
-  // In issue text, `#15` means repository issue 15, not card 15: descriptions are
-  // published and read on GitHub. Resolve the reference to the card tracking that
-  // issue, if any.
+  // In issue text, `#15` means repository issue 15: descriptions are published and read on
+  // GitHub. Resolve it to the card tracking that issue, if any. `card:n` still names a card.
   const issue = db
     .select({ repo: cardIssues.repo })
     .from(cardIssues)
     .where(and(eq(cardIssues.cardId, card.id), eq(cardIssues.detached, false)))
     .get()
-  const targets =
-    numbers.length === 0
-      ? []
-      : (issue
-          ? db
-              .select({ id: cardIssues.cardId })
-              .from(cardIssues)
-              .where(
-                and(
-                  eq(cardIssues.projectId, card.projectId),
-                  eq(cardIssues.repo, issue.repo),
-                  inArray(cardIssues.number, numbers),
-                ),
-              )
-              .all()
-          : db
-              .select({ id: cards.id })
-              .from(cards)
-              .where(and(eq(cards.projectId, card.projectId), inArray(cards.number, numbers)))
-              .all()
-        )
-          .map((row) => row.id)
-          // A card referencing itself conveys nothing useful.
-          .filter((id) => id !== card.id)
+  const issues = issue ? parseIssueReferences(description) : []
+  const byNumber = numbers.length === 0
+    ? []
+    : db.select({ id: cards.id }).from(cards).where(and(eq(cards.projectId, card.projectId), inArray(cards.number, numbers))).all()
+  const byIssue = !issue || issues.length === 0
+    ? []
+    : db
+        .select({ id: cardIssues.cardId })
+        .from(cardIssues)
+        .where(and(eq(cardIssues.projectId, card.projectId), eq(cardIssues.repo, issue.repo), inArray(cardIssues.number, issues)))
+        .all()
+  const targets = [...new Set([...byNumber, ...byIssue].map((row) => row.id))]
+    // A card referencing itself conveys nothing useful.
+    .filter((id) => id !== card.id)
 
   writeTransaction(db, (tx) => {
     tx.delete(cardRefs).where(eq(cardRefs.sourceId, card.id)).run()

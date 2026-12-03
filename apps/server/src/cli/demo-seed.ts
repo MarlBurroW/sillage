@@ -582,7 +582,7 @@ async function main(): Promise<void> {
     { number: 6, title: 'Dark mode for the map layer', column: 'todo', position: 1, description: 'The radar tiles stay light in dark mode and glow. Swap to the dark tile set when the theme changes.' },
     { number: 3, title: 'Hourly forecast chart', column: 'todo', position: 2, description: 'A 24h temperature and precipitation chart on the city detail view.' },
     { number: 7, title: 'Wind direction arrows on the map', column: 'todo', position: 3, description: 'Overlay animated arrows from the wind field. Same tile grid as the radar layer.' },
-    { number: 10, title: 'City list virtualization', column: 'todo', position: 4, description: 'The city list re-renders every card on refresh. Follow-up of #2: reuse the cache timestamps to skip untouched rows.' },
+    { number: 10, title: 'City list virtualization', column: 'todo', position: 4, description: 'The city list re-renders every card on refresh. Follow-up of card:2: reuse the cache timestamps to skip untouched rows.' },
     { number: 2, title: 'Offline caching for forecasts', column: 'in_progress', position: 0, description: 'The app goes blank without a connection. Cache the last forecast per city and show how old the data is.' },
     { number: 4, title: 'Radar map performance', column: 'review', position: 0, description: 'Tile prefetching landed on feat/radar-prefetch, needs a review pass on mobile.' },
     { number: 5, title: 'Onboarding flow', column: 'done', position: 0, description: 'First-run screen: pick a city, choose units, done.' },
@@ -607,7 +607,7 @@ async function main(): Promise<void> {
       updatedAt: now - 86400e3,
     })
   }
-  // Backlink from card 10's description referencing #2.
+  // Backlink from card 10's description referencing card:2.
   await db.insert(cardRefs).values({ sourceId: cardIds.get(10)!, targetId: cardIds.get(2)! })
 
   const atlasCardRows = [
@@ -1334,7 +1334,7 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
       events: watchEvents(
         watchDate(1),
         watchDate(8),
-        'Claude Code moved from 2.1.288 to 2.1.291. The changelog mentions a new `/advisor` command and a fix to background task limits; nothing that touches the Nimbus build. Opened card #11 with the two items worth a look. Codex is unchanged at 0.157.1.',
+        'Claude Code moved from 2.1.288 to 2.1.291. The changelog mentions a new `/advisor` command and a fix to background task limits; nothing that touches the Nimbus build. Opened card:11 with the two items worth a look. Codex is unchanged at 0.157.1.',
       ),
     },
     {
@@ -1441,7 +1441,7 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
           file: { path: 'src/lib/radar-prefetch.ts', action: 'created' },
         },
         assistant:
-          'Prefetching is in: `tilesToPrefetch` computes the ring around the viewport and the map layer warms those tiles on idle. Panning one screen in any direction no longer shows blanks.\n\n| Viewport | Ring tiles | Warm-up |\n|---|---|---|\n| Phone (390×844) | 12 | 180 ms |\n| Tablet (1024×768) | 20 | 310 ms |\n| Desktop (1440×900) | 28 | 420 ms |\n\nWorth a review pass on mobile, where the tile budget is tighter, before closing #4. Card #10 can reuse the same tile cache; the old #42 idea is gone.',
+          'Prefetching is in: `tilesToPrefetch` computes the ring around the viewport and the map layer warms those tiles on idle. Panning one screen in any direction no longer shows blanks.\n\n| Viewport | Ring tiles | Warm-up |\n|---|---|---|\n| Phone (390×844) | 12 | 180 ms |\n| Tablet (1024×768) | 20 | 310 ms |\n| Desktop (1440×900) | 28 | 420 ms |\n\nWorth a review pass on mobile, where the tile budget is tighter, before closing card:4. card:10 can reuse the same tile cache once PR #10 lands; the old card:42 idea is gone.',
         costUsd: 0.3418,
         outputTokens: 2450,
       }),
