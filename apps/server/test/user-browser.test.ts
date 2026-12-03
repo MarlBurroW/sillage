@@ -16,6 +16,7 @@ import {
   USER_BROWSER_EXTENSION_PATH,
   USER_BROWSER_PROOF_LABELS,
   USER_BROWSER_PROTOCOL_VERSION,
+  type UserBrowserTheme,
 } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { DbDeviceStore, EnrollmentTickets, MemoryDeviceStore, TICKET_TTL_MS } from '../src/user-browser/devices.js'
@@ -216,7 +217,7 @@ test('the extension takes the account\'s look, on connection and when it changes
   assert.deepEqual(userBrowserTheme({ theme: 'dark-contrast', syntax: null, values: { hue: 230, tint: 9 } }), { mode: 'dark', hue: 230, tint: 2.5 })
   assert.equal(userBrowserTheme({ theme: 'light', syntax: null, values: {} }).mode, 'light')
 
-  let alex = { mode: 'light' as const, hue: 140, tint: 0.5 }
+  let alex: UserBrowserTheme = { mode: 'light', hue: 140, tint: 0.5 }
   const devices = new MemoryDeviceStore()
   const hub = new UserBrowserHub(devices, new EnrollmentTickets(), () => null, randomBytes(32), (userId) => (userId === 'alex' ? alex : DEFAULT_USER_BROWSER_THEME))
   const mine = connectBrowser(hub, devices.create('alex', 'MacBook'), {})
