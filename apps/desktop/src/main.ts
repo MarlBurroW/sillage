@@ -1,10 +1,11 @@
 import { setupWindowChrome, windowChromeOptions } from './window-chrome'
 import { setupDiagnostics } from './diagnostics'
 import type { DiagnosticLog } from './diagnostic-log'
+import { existsSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { BrowserWindow, app, dialog, ipcMain, nativeTheme, powerSaveBlocker, session, shell } from 'electron'
-import { REMOTE_ACCESS_CHANNELS } from './ipc'
+import { EXTENSION_CHANNELS, EXTENSION_FOLDER, REMOTE_ACCESS_CHANNELS } from './ipc'
 import { releaseInstallDir } from './install-dir'
 import { stablePort } from './port'
 import { ServerStartError, startServer, type RunningServer } from './server'
@@ -75,6 +76,7 @@ let interfaceTimed = false
 if (process.env.SILLAGE_DESKTOP_USER_DATA) app.setPath('userData', process.env.SILLAGE_DESKTOP_USER_DATA)
 else if (process.platform === 'win32' && process.env.LOCALAPPDATA) app.setPath('userData', join(process.env.LOCALAPPDATA, 'Sillage'))
 const userData = app.getPath('userData')
+const dataDir = join(userData, 'data')
 const logFile = join(userData, 'logs', 'server.log')
 const portFile = join(userData, 'desktop.json')
 /** Read now: the first window opens before anything else, in the user's theme. */
@@ -130,6 +132,13 @@ async function boot(): Promise<void> {
   setupWindowChrome(isAppUrl, windowThemes)
   ipcMain.on(REMOTE_ACCESS_CHANNELS.changed, (event, enabled: unknown) => {
     if (isAppUrl(event.senderFrame?.url ?? '')) keepAwake(enabled === true)
+  })
+  // The page names no path: only the folder the server writes can be shown.
+  ipcMain.handle(EXTENSION_CHANNELS.reveal, (event) => {
+    const folder = join(dataDir, EXTENSION_FOLDER)
+    if (!isAppUrl(event.senderFrame?.url ?? '') || !existsSync(join(folder, 'manifest.json'))) return false
+    shell.showItemInFolder(folder)
+    return true
   })
   diagnostics = setupDiagnostics({ logDir: dirname(logFile), serverPid: () => server?.pid, origin: () => origin, isAppUrl })
   // Show the window at once: Node, the server and its first page take seconds on
@@ -214,7 +223,7 @@ async function launch(settings: LaunchSettings): Promise<void> {
   const started = startServer({
     node,
     runtime: join(resources, 'sillage'),
-    dataDir: join(userData, 'data'),
+    dataDir,
     configFile: join(userData, 'config.toml'),
     logFile,
     port: settings.port,

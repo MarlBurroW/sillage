@@ -1,23 +1,26 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
 import {
   USER_BROWSER_AGENT_PREFIX,
   USER_BROWSER_CDP_PREFIX,
   USER_BROWSER_EXTENSION_ORIGIN,
+  USER_BROWSER_EXTENSION_FOLDER,
   USER_BROWSER_EXTENSION_PATH,
   userBrowserRenameSchema,
   type UserBrowserDevicesDto,
+  type UserBrowserExtensionFolderDto,
 } from '@sillage/protocol'
 import { eq } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
 import type { AppContext } from '../http/context.js'
 import { HttpError, notFound } from '../http/errors.js'
 import { requireUser } from '../http/require-user.js'
+import { INSTANCE_PROFILE } from '../instance/profile.js'
 import { CLOSE, type UserBrowserHub } from './hub.js'
 import type { UserBrowserOffers } from './offers.js'
-import { extensionZip } from './package.js'
+import { extensionZip, writeExtensionFolder } from './package.js'
 import { callUserBrowserTool } from './tools.js'
 
 /**
@@ -103,12 +106,30 @@ export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: App
     const user = requireUser(request)
     const dist = extensionDist()
     if (!dist) throw new HttpError(503, 'extension_not_built', 'The browser extension is not part of this installation.')
-    const instance = `${request.protocol}://${request.headers.host ?? ''}`
-    const zip = extensionZip(dist, { instance, ticket: hub.issueTicket(user.id) })
+    const zip = extensionZip(dist, { instance: requestOrigin(request), ticket: hub.issueTicket(user.id) })
     return reply
       .type('application/zip')
       .header('content-disposition', 'attachment; filename="sillage-extension.zip"')
       .header('cache-control', 'no-store')
       .send(Buffer.from(zip))
   })
+
+  /**
+   * Desktop app only: the same extension written to its data directory, for the Chrome of this
+   * machine to load; the app shows the folder. Each call stamps a new ticket into it.
+   */
+  app.post('/api/user-browser/extension-folder', async (request): Promise<UserBrowserExtensionFolderDto> => {
+    const user = requireUser(request)
+    if (INSTANCE_PROFILE !== 'desktop') throw notFound('extension_folder_desktop_only', 'Only the desktop app writes the extension to a folder.')
+    const dist = extensionDist()
+    if (!dist) throw new HttpError(503, 'extension_not_built', 'The browser extension is not part of this installation.')
+    const path = join(ctx.config.paths.data, USER_BROWSER_EXTENSION_FOLDER)
+    writeExtensionFolder(dist, path, { instance: requestOrigin(request), ticket: hub.issueTicket(user.id) })
+    return { path }
+  })
+}
+
+/** The address this browser reaches Sillage at: the extension connects back to it. */
+function requestOrigin(request: FastifyRequest): string {
+  return `${request.protocol}://${request.headers.host ?? ''}`
 }
