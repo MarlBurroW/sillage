@@ -644,3 +644,25 @@ after a tool call whose input is not an object; the SDK no longer blames the lib
 `cwd` does not exist (Sillage already checks the directory first); a `PreCompact`
 callback that blocks keeps its reason; requests with thinking off are resent without that
 setting on models that refuse it.
+
+## December 3, 2026 addendum: target 2.1.335
+
+Card #187 bumps the target to 2.1.335 and the SDK to `^0.3.335`. The host's native binary
+is **2.1.334**; Sillage's managed prefix is still 2.1.332. Probe: the downloaded 2.1.335
+binary under `/var/tmp`, SDK 0.3.335, empty `CLAUDE_CONFIG_DIR`. `mcpServersDelivery` still
+documents "Claude Code 2.1.326 or newer", so the MCP delivery floor is unchanged.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| Plugins fetched during a headless first start may not load until a later start or an SDK reload | Nothing to do: the skill library passes local plugins (`type: 'local'`), which are not fetched | Probe: a local plugin's skill is listed in `commands` at initialize |
+| `idleCompaction` now also compacts before the first message when resuming a session whose prompt cache has expired | Card #188: Sillage reaps idle runners and resumes them on the next message, so this can hit any reply after a pause; decide whether to expose the setting | Read; needs a logged-in run past the cache TTL to observe |
+| `Interrupt` hook event (`source`, `reason`, `via`); bridge `onInterrupt` receives `source` | Sillage registers no hooks and knows who stopped its own turns | Type diff |
+| `utilization_precise` on usage windows | Not read: Sillage shows whole percentages, and `utilization` stays the field that says a limit is reached | Type diff |
+| Read's PDF page images live in a temporary directory | Sillage does not read them after the call | Type diff |
+
+Fixes that explain behaviour seen in Sillage: a background agent no longer loses its task
+when woken in a session that saves no transcript; MCP servers with five-minute OAuth tokens
+no longer refresh before every request; MCP forms can be accepted again after an optional
+field was filled and emptied; starting several worktree-isolated agents at once no longer
+fails with "failed to read commondir"; `~/.claude.json` is no longer reset to defaults when
+the drive errors at startup.
