@@ -22,6 +22,15 @@ export function matchesPattern(value: string, pattern: string, platform: NodeJS.
   return new RegExp(`^${source}$`, platform === 'win32' ? 'si' : 's').test(value.replaceAll('\\', '/'))
 }
 
+/**
+ * A request flagged `metadata.required` (2.4.4: managed policies, such as a shell command that
+ * a deny policy cannot parse) must be asked every time: opencode's own auto-accept and its
+ * `always` replies skip it, so Sillage's session scope does too.
+ */
+export function mustAsk(metadata: unknown): boolean {
+  return typeof metadata === 'object' && metadata !== null && (metadata as { required?: unknown }).required === true
+}
+
 /** Patterns approved for the session, by opencode action (`shell`, `edit`, `webfetch`…). */
 export class SessionGrants {
   private readonly patterns = new Map<string, Set<string>>()

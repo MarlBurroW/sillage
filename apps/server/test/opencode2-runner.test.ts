@@ -293,6 +293,17 @@ test('OpenCode 2 : « pour la session » reste dans la conversation, jamais une 
   await until(() => f.count('permission.requested') === 3)
   assert.deepEqual(await replies(3), [['per_1', 'once'], ['per_2', 'once'], ['per_3', 'once']])
   assert.deepEqual(f.of('permission.requested').slice(1).map((event) => event.input), [{ command: 'echo three && rm -rf build' }, { url: 'echo two' }])
+
+  // A request a managed policy marks `required` (2.4.4) is asked again despite the grant,
+  // and offers nothing to remember.
+  await f.play([permission('per_6', 'shell', ['echo four'], { command: 'echo four', required: true })])
+  await until(() => f.count('permission.requested') === 4)
+  const required = f.of('permission.requested')[3]!
+  assert.deepEqual(required.suggestions.map((option: { id: string }) => option.id), ['allow-once', 'deny'])
+  f.runner.resolvePermission(required.requestId, { decision: 'allowed', scope: 'session', decidedBy: 'u' })
+  assert.deepEqual((await replies(4)).at(-1), ['per_6', 'once'])
+  await f.play([permission('per_7', 'shell', ['echo five'], { command: 'echo five', required: true })])
+  await until(() => f.count('permission.requested') === 5)
 })
 
 test('OpenCode 2 : compaction et titre comptés, sans doubler les étapes', async (t) => {

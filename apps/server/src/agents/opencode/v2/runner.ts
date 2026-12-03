@@ -36,7 +36,7 @@ import type {
   RunnerContext,
 } from '../../types.js'
 import { TurnLifecycle } from '../../turn-lifecycle.js'
-import { PendingInteractions } from '../../interactions.js'
+import { PERMISSION_SUGGESTIONS, PendingInteractions } from '../../interactions.js'
 import { failedStatuses } from '../../mcp-registry.js'
 import { describeOutgoingMessage } from '../../outgoing.js'
 import { agentProcessEnv } from '../../process-env.js'
@@ -48,7 +48,7 @@ import { OpencodeServer } from '../server.js'
 import { fromOpencode2McpStatus, toOpencode2Config, type Opencode2Config } from './config.js'
 import { historyEvents, historyPages } from './history.js'
 import { agentMentions, type AgentMention } from './mentions.js'
-import { SessionGrants } from './permissions.js'
+import { SessionGrants, mustAsk } from './permissions.js'
 import { elicitationAnswer, formElicitation, formQuestions, isQuestionForm, questionAnswer } from './forms.js'
 import {
   contentText,
@@ -800,17 +800,22 @@ export class Opencode2Runner implements AgentRunner {
   private onPermissionAsked(request: EventData<'permission.asked'>): void {
     if (!this.inTree(request.sessionID) || this.nativeRequests.has(request.id)) return
     const path = `/api/session/${request.sessionID}/permission/${request.id}/reply`
-    if (this.sessionGrants.covers(request.action, request.resources)) {
+    const required = mustAsk(request.metadata)
+    if (!required && this.sessionGrants.covers(request.action, request.resources)) {
       this.reply('POST', path, { decision: 'once' satisfies PermissionReply })
       return
     }
-    const details = describePermission(request.action, request.resources, request.metadata, this.ctx.cwd)
+    const details = {
+      ...describePermission(request.action, request.resources, request.metadata, this.ctx.cwd),
+      // Nothing to remember for a request that must be asked again: offer once or deny only.
+      ...(required ? { suggestions: PERMISSION_SUGGESTIONS.filter((option) => option.scope === 'once') } : {}),
+    }
     const requestId = this.interactions.requestPermission(details, (decision) => {
       this.nativeRequests.delete(request.id)
       if (this.settledNatively.delete(request.id)) return
       // Never `always`: 2.x would save a widened, permanent project rule (see permissions.ts).
       const allowed = decision?.decision === 'allowed'
-      if (allowed && decision.scope !== 'once') this.sessionGrants.grant(request.action, request.resources, request.save)
+      if (allowed && decision.scope !== 'once' && !required) this.sessionGrants.grant(request.action, request.resources, request.save)
       const reply: PermissionReply = allowed ? 'once' : 'reject'
       this.reply('POST', path, { decision: reply })
     })
