@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 // The extension's popup in each state it can show, light and dark, rendered from the built files
 // with a stand-in for the `chrome` API: linked and available with tabs in use, switched off while a
 // session asks for the browser, “Allow User Scripts” off, unlinked, refused, Sillage unreachable,
-// and an account whose own theme overrides the system's. Captures go to SILLAGE_CHECK_SHOTS for review; the asserts catch overflow and
+// a newer extension available, one too old for the instance, and an account whose own theme
+// overrides the system's. Captures go to SILLAGE_CHECK_SHOTS for review; the asserts catch overflow and
 // rows that do not match the state.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dist = join(root, 'apps/browser-extension/dist')
@@ -35,6 +36,10 @@ const STATES = {
   unlinked: { local: {}, session: {}, userScripts: true },
   refused: { local: { link, enabled: false, label: 'Ancien poste' }, session: { status: 'refused', userScripts: true }, userScripts: true },
   offline: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'offline', userScripts: true }, userScripts: true },
+  // Sillage hands out a newer extension: a notice offers the download.
+  update: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', userScripts: true, latest: '9.0.0' }, userScripts: true },
+  // This Sillage refuses the extension's protocol: only a new download helps.
+  outdated: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'outdated', userScripts: true }, userScripts: true },
   // An account that chose a dark theme in blue with more colour: it wins over the system's light.
   themed: { local: { link, enabled: true, label: 'MacBook Pro', theme: { mode: 'dark', hue: 230, tint: 0.8 } }, session: { status: 'connected', userScripts: true, held }, userScripts: true },
 }
@@ -102,7 +107,9 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 320), `${name}: overflows sideways`)
       const height = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height))
       await page.screenshot({ path: join(shots, `${scheme}-${name}.png`), clip: { x: 0, y: 0, width: 320, height } })
-      const linked = Boolean(state.local.link) && state.session.status !== 'refused'
+      const linked = Boolean(state.local.link) && !['refused', 'outdated'].includes(state.session.status)
+      assert.equal(await page.locator('#update').isVisible(), name === 'update', `${name}: update notice only when Sillage offers newer`)
+      assert.equal(await page.locator('#away-update').isVisible(), name === 'outdated', `${name}: update button when the protocol is refused`)
       assert.equal(await page.locator('#linked').isVisible(), linked, `${name}: switch shown only when linked`)
       assert.equal(await page.locator('#scripts').isVisible(), linked && !state.userScripts, `${name}: user scripts notice`)
       assert.equal(await page.locator('#tab-list li').count(), linked ? (state.session.held ?? []).length : 0, `${name}: one row per held tab`)

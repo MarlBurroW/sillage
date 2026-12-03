@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
@@ -20,7 +19,7 @@ import { requireUser } from '../http/require-user.js'
 import { INSTANCE_PROFILE } from '../instance/profile.js'
 import { CLOSE, type UserBrowserHub } from './hub.js'
 import type { UserBrowserOffers } from './offers.js'
-import { extensionZip, writeExtensionFolder } from './package.js'
+import { extensionDist, extensionZip, writeExtensionFolder } from './package.js'
 import { callUserBrowserTool } from './tools.js'
 
 /**
@@ -60,11 +59,6 @@ export function registerUserBrowserRoutes(app: FastifyInstance, hub: UserBrowser
   })
 }
 
-/** The built extension: `apps/browser-extension/dist` in development, `dist/browser-extension` in a release. */
-function extensionDist(): string | null {
-  const candidates = [join(import.meta.dirname, '../../../browser-extension/dist'), join(import.meta.dirname, 'browser-extension')]
-  return candidates.find((dir) => existsSync(join(dir, 'manifest.json'))) ?? null
-}
 
 /** Settings › Browser: an account's linked browsers, naming or unlinking one, and the download that links a new one. */
 export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: AppContext, hub: UserBrowserHub, offers: UserBrowserOffers): void {
@@ -79,7 +73,7 @@ export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: App
 
   app.get('/api/user-browser/devices', async (request): Promise<UserBrowserDevicesDto> => {
     const user = requireUser(request)
-    return { devices: hub.devicesOf(user.id) }
+    return { devices: hub.devicesOf(user.id), latestVersion: hub.latestExtension() }
   })
 
   app.patch<{ Params: { id: string } }>('/api/user-browser/devices/:id', async (request, reply) => {

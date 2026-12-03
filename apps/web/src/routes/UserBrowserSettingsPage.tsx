@@ -1,20 +1,32 @@
-import { AppWindow, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { AppWindow, ArrowUpCircle, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { UserBrowserDeviceDto } from '@sillage/protocol'
 import { Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, IconButton, InfoHint } from '../components/ui'
 import { InstallBrowserDialog } from '../components/user-browser/InstallBrowserDialog'
 import { RenameBrowserDialog } from '../components/user-browser/RenameBrowserDialog'
 import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
-import { useRevokeUserBrowser, useUserBrowsers } from '../lib/user-browser'
+import { useLatestExtensionVersion, useRevokeUserBrowser, useUserBrowsers } from '../lib/user-browser'
 import { SectionHeader } from './SettingsPage'
 
 /** Settings › Browser: the account's browsers linked through the Sillage extension, one per row. */
 export function UserBrowserSettingsPage() {
   const t = useTranslate()
   const { data: devices } = useUserBrowsers()
+  const { data: latest } = useLatestExtensionVersion()
   const revoke = useRevokeUserBrowser()
   const [adding, setAdding] = useState(false)
+  // The extension's “Update” button lands here with `?link=1`: open the download right away.
+  const [search, setSearch] = useSearchParams()
+  useEffect(() => {
+    if (!search.has('link')) return
+    setAdding(true)
+    setSearch((params) => {
+      params.delete('link')
+      return params
+    }, { replace: true })
+  }, [search, setSearch])
   const [removing, setRemoving] = useState<UserBrowserDeviceDto | null>(null)
   const [renaming, setRenaming] = useState<UserBrowserDeviceDto | null>(null)
   const add = <Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-user-browser-add>{t('userBrowser.settings.add')}</Button>
@@ -39,13 +51,20 @@ export function UserBrowserSettingsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{device.label}</p>
                     <p className="text-xs text-ink-faint">
-                      {device.online
+                      {device.online && device.outdated && latest
+                        ? t('userBrowser.settings.onlineOutdated', { version: device.version ?? '', latest })
+                        : device.online
                         ? t('userBrowser.settings.online', { version: device.version ?? '' })
                         : device.lastSeenAt
                           ? t('userBrowser.settings.seen', { when: relativeDate(device.lastSeenAt) })
                           : t('userBrowser.settings.neverSeen')}
                     </p>
                   </div>
+                  {device.online && device.outdated ? (
+                    <Button size="sm" variant="ghost" icon={<ArrowUpCircle size={14} />} onClick={() => setAdding(true)} data-user-browser-update>
+                      {t('userBrowser.settings.update')}
+                    </Button>
+                  ) : null}
                   <DeviceState device={device} />
                   <IconButton size="sm" label={t('userBrowser.settings.rename')} onClick={() => setRenaming(device)} data-user-browser-rename-open>
                     <Pencil size={15} />

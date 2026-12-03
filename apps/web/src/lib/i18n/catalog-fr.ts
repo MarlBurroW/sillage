@@ -634,6 +634,8 @@ export const fr: Catalog = {
   "userBrowser.settings.add": "Lier un navigateur",
   "userBrowser.settings.empty": "Aucun navigateur lié pour l’instant",
   "userBrowser.settings.online": "Connecté · extension {version}",
+  "userBrowser.settings.update": "Mettre à jour",
+  "userBrowser.settings.onlineOutdated": "Connecté · extension {version}, la {latest} est disponible",
   "userBrowser.settings.seen": "Vu {when}",
   "userBrowser.settings.neverSeen": "Jamais connecté",
   "userBrowser.settings.remove": "Délier",

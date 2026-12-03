@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { WebSocket as ServerSocket } from 'ws'
 import { z } from 'zod'
 import {
+  compareCliVersions,
   DEFAULT_USER_BROWSER_THEME,
   USER_BROWSER_LABEL_MAX,
   USER_BROWSER_PROOF_LABELS,
@@ -43,7 +44,17 @@ export interface BrowserView {
   isDefault: boolean
   /** Chrome's “Allow User Scripts” switch, without which pages cannot be driven. */
   userScripts: boolean
+  /** Its extension is older than the one this Sillage hands out. */
+  outdated: boolean
   tabs: UserBrowserTab[]
+}
+
+/** What the hub learns from the rest of Sillage; tests and the hub-level check leave it out. */
+export interface HubOptions {
+  /** The account's look in Sillage, which the extension follows. */
+  themeOf?: (userId: string) => UserBrowserTheme
+  /** The extension version this Sillage hands out, to tell outdated browsers. */
+  latestExtension?: () => string | null
 }
 
 /** Who a conversation belongs to, and what its tab group shows. */
@@ -77,9 +88,23 @@ export class UserBrowserHub implements RelayHost {
     private readonly tickets: EnrollmentTickets,
     private readonly conversations: (conversationId: string) => ConversationInfo | null,
     private readonly key: Buffer,
-    /** The account's look in Sillage, which the extension follows. */
-    private readonly themeOf: (userId: string) => UserBrowserTheme = () => DEFAULT_USER_BROWSER_THEME,
+    private readonly options: HubOptions = {},
   ) {}
+
+  private themeOf(userId: string): UserBrowserTheme {
+    return this.options.themeOf?.(userId) ?? DEFAULT_USER_BROWSER_THEME
+  }
+
+  /** The extension version a download from this Sillage carries. */
+  latestExtension(): string | null {
+    return this.options.latestExtension?.() ?? null
+  }
+
+  /** Connected with an older extension than this Sillage hands out. */
+  private outdated(link: ExtensionLink): boolean {
+    const latest = this.latestExtension()
+    return latest !== null && (compareCliVersions(link.version, latest) ?? 0) < 0
+  }
 
   // Extension side.
 
@@ -116,8 +141,8 @@ export class UserBrowserHub implements RelayHost {
         socket.close(CLOSE.unauthorized, 'unknown_device')
         return
       }
-      // Name and look ride along for the popup; older extensions ignore what they do not know.
-      socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce), label: device.label, theme: this.themeOf(device.userId) } }))
+      // Name, look and latest version ride along for the popup; older extensions ignore what they do not know.
+      socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce), label: device.label, theme: this.themeOf(device.userId), latest: this.latestExtension() } }))
       this.devices.touch(device.id, Date.now())
       this.register(new ExtensionLink(socket, device.id, device.userId, device.label, params.userAgent, params.version, params.enabled, params.userScripts ?? false))
     })
@@ -195,6 +220,7 @@ export class UserBrowserHub implements RelayHost {
         enabled: link?.enabled ?? false,
         userScripts: link?.userScripts ?? false,
         version: link?.version ?? null,
+        outdated: link ? this.outdated(link) : false,
         heldTabs: this.leasesOf(device.id).length,
       }
     })
@@ -264,9 +290,9 @@ export class UserBrowserHub implements RelayHost {
     const fallback = this.defaultBrowser(info.userId)
     return Promise.all(this.devices.list(info.userId).map(async (device): Promise<BrowserView> => {
       const link = this.links.get(device.id)
-      if (!link) return { deviceId: device.id, label: device.label, state: 'offline', isDefault: false, userScripts: false, tabs: [] }
+      if (!link) return { deviceId: device.id, label: device.label, state: 'offline', isDefault: false, userScripts: false, outdated: false, tabs: [] }
       const tabs = link.enabled ? await link.send('tabs.list', {}).then((result) => result.tabs, () => null) : null
-      return { deviceId: device.id, label: link.label, state: tabs ? 'on' : 'off', isDefault: link === fallback, userScripts: link.userScripts, tabs: tabs ?? [] }
+      return { deviceId: device.id, label: link.label, state: tabs ? 'on' : 'off', isDefault: link === fallback, userScripts: link.userScripts, outdated: this.outdated(link), tabs: tabs ?? [] }
     }))
   }
 

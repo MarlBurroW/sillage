@@ -29,6 +29,8 @@ interface Callbacks {
   named: (label: string) => void
   /** The account's look, from the same welcome. */
   themed: (theme: Theme) => void
+  /** The extension version this Sillage hands out, from the same welcome. */
+  latest: (version: string | null) => void
 }
 
 /**
@@ -43,8 +45,9 @@ export class Connection {
   private keepalive: ReturnType<typeof setInterval> | null = null
   private retry: ReturnType<typeof setTimeout> | null = null
   private current: Credentials | null = null
-  /** Credentials the daemon refused: not retried until they change. */
+  /** Credentials the daemon refused: not retried until they change, or the extension reloads. */
   private refused: string | null = null
+  private refusedStatus: 'refused' | 'outdated' = 'refused'
 
   constructor(private readonly callbacks: Callbacks) {}
 
@@ -57,7 +60,7 @@ export class Connection {
     }
     const key = JSON.stringify(credentials)
     if (this.refused === key) {
-      this.callbacks.status('refused')
+      this.callbacks.status(this.refusedStatus)
       return
     }
     const same = this.current !== null && JSON.stringify(this.current) === key
@@ -136,6 +139,7 @@ export class Connection {
           this.backoff = 1000
           if (typeof message.params?.label === 'string') this.callbacks.named(message.params.label)
           if (message.params?.theme && typeof message.params.theme === 'object') this.callbacks.themed(message.params.theme as Theme)
+          this.callbacks.latest(typeof message.params?.latest === 'string' ? message.params.latest : null)
           this.callbacks.status('connected')
           this.startKeepalive(socket)
         }
@@ -158,10 +162,12 @@ export class Connection {
       this.socket = null
       this.ready = false
       // 4401: unknown or revoked device, spent ticket. 4403: the daemon failed its proof or refused
-      // our origin. Retrying would not change the answer; a new link will.
-      if (event.code === 4401 || event.code === 4403) {
+      // our origin. 4426: this Sillage needs a newer extension. Retrying would not change the
+      // answer; a new link or a new download will.
+      if (event.code === 4401 || event.code === 4403 || event.code === 4426) {
         this.refused = JSON.stringify(credentials)
-        this.callbacks.status('refused')
+        this.refusedStatus = event.code === 4426 ? 'outdated' : 'refused'
+        this.callbacks.status(this.refusedStatus)
         return
       }
       this.callbacks.status('offline')
