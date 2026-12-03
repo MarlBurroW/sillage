@@ -14,7 +14,7 @@ import type {
 } from './types.js'
 
 /** Default permission suggestions shared across CLIs: actions Sillage can replay rather than native choices retained in runner responses. */
-const PERMISSION_SUGGESTIONS: PermissionOption[] = [
+export const PERMISSION_SUGGESTIONS: PermissionOption[] = [
   { id: 'allow-once', label: 'Autoriser', scope: 'once', behavior: 'allow' },
   { id: 'allow-session', label: 'Autoriser pour la session', scope: 'session', behavior: 'allow' },
   { id: 'deny', label: 'Refuser', scope: 'once', behavior: 'deny' },

@@ -145,7 +145,10 @@ Probed on 2.4.1, data directories isolated.
   `once` and remembers the `save` patterns, then answers matching requests of the same
   conversation itself (`v2/permissions.ts`, opencode's wildcard). Rules saved by
   Sillage before this fix stay until removed: `GET /api/permission/saved`, then
-  `DELETE /api/permission/saved/{id}`.
+  `DELETE /api/permission/saved/{id}`. Since 2.4.4, managed policies can mark a request
+  `metadata.required: true` (for instance a shell command a deny policy cannot parse):
+  opencode's auto-accept and `always` replies skip it, so Sillage asks it every time and
+  offers only "Allow" and "Deny".
 - **Forms** replace 1.x questions. The question tool opens a form with
   `metadata.kind: "question"`: one field per question, a `string` with options for
   a single choice, a `multiselect` for several, `custom` allowing free text.
