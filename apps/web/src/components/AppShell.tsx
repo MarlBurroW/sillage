@@ -29,6 +29,7 @@ import { ActionRunNotices } from './actions/ActionRunNotices'
 import { UpdatePrompt } from './UpdatePrompt'
 import { cx } from './ui'
 import { InterfaceTour } from './tour/InterfaceTour'
+import { WhatsNew } from './whats-new/WhatsNew'
 
 /**
  * The palette reaches every kind of thing, so it imports from every corner of the app. Loaded apart,
@@ -216,6 +217,7 @@ export function AppShell() {
       <DecisionDialog />
       <RadioPlayer />
       <InterfaceTour />
+      <WhatsNew />
       <Toaster />
       <ShortcutsDialog />
       <ActionRunNotices />

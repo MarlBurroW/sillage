@@ -116,6 +116,8 @@ export interface UserSettingsDto {
    * appearance, instructions), so resuming on another device must continue at the right step.
    */
   onboarding: OnboardingState
+  /** What this account was last shown after an update. */
+  whatsNew: WhatsNewState
   /**
    * Saved views of the session wall, in tab order; `null` until the account changes any, so the
    * built-in views can still evolve for accounts that never touched them.
@@ -251,6 +253,31 @@ export const onboardingStateSchema = z.object({
 })
 
 /**
+ * The window (or, for a patch release, the toast) shown the first time an account opens Sillage
+ * after an update. Account-level like the tour: seen once, whatever the device.
+ */
+export interface WhatsNewState {
+  /**
+   * Last release (`X.Y.Z`) whose news this account was shown. `null` until a version with the
+   * window first runs: such an account sees the installed release only, and a new account, whose
+   * tour is due, starts at the installed release without seeing it.
+   */
+  lastSeenVersion: string | null
+  /** Off: updates pass silently, the notes staying in Settings › Release notes. */
+  showAfterUpdate: boolean
+}
+
+export const DEFAULT_WHATS_NEW: WhatsNewState = {
+  lastSeenVersion: null,
+  showAfterUpdate: true,
+}
+
+export const whatsNewStateSchema = z.object({
+  lastSeenVersion: z.string().regex(/^\d+\.\d+\.\d+$/).nullable().default(null).catch(null),
+  showAfterUpdate: z.boolean().default(true).catch(true),
+})
+
+/**
  * Pinned category keys per CLI. Unknown keys are ignored on display, as are `model` and
  * `effort` saved by earlier versions.
  */
@@ -379,6 +406,7 @@ export const storedUserSettingsSchema = z
     usageLimitResume: usageLimitResumePrefsSchema.default(DEFAULT_USAGE_LIMIT_RESUME).catch(DEFAULT_USAGE_LIMIT_RESUME),
     composerLayout: composerLayoutSchema.default(DEFAULT_COMPOSER_LAYOUT).catch(DEFAULT_COMPOSER_LAYOUT),
     onboarding: onboardingStateSchema.default(DEFAULT_ONBOARDING).catch(DEFAULT_ONBOARDING),
+    whatsNew: whatsNewStateSchema.default(DEFAULT_WHATS_NEW).catch(DEFAULT_WHATS_NEW),
     projectDefaults: projectDefaultsSchema.default(DEFAULT_PROJECT_DEFAULTS).catch(DEFAULT_PROJECT_DEFAULTS),
     sessionViews: z.array(sessionViewSchema).max(MAX_SESSION_VIEWS).nullable().default(null).catch(null),
     radioUrl: radioUrlSchema.nullable().default(null).catch(null),
@@ -397,6 +425,7 @@ export const storedUserSettingsSchema = z
     usageLimitResume: DEFAULT_USAGE_LIMIT_RESUME,
     composerLayout: DEFAULT_COMPOSER_LAYOUT,
     onboarding: DEFAULT_ONBOARDING,
+    whatsNew: DEFAULT_WHATS_NEW,
     projectDefaults: DEFAULT_PROJECT_DEFAULTS,
     sessionViews: null,
     radioUrl: null,
@@ -429,6 +458,8 @@ export const updateUserSettingsBodySchema = z.object({
   composerLayout: composerLayoutSchema.optional(),
   /** Replaced wholesale: onboarding knows its complete state at every step. */
   onboarding: onboardingStateSchema.optional(),
+  /** Replaced wholesale: the window records the version and the settings page the switch. */
+  whatsNew: whatsNewStateSchema.optional(),
   /** Replaced wholesale: two choices always made together. */
   projectDefaults: projectDefaultsSchema.optional(),
   /** Whole list in tab order, like collapsed projects: the wall knows every view it shows. */

@@ -146,6 +146,24 @@ test('la visite se mémorise au compte, et un membre créé par un administrateu
   assert.equal(readUserSettings(db, bob.id).onboarding.pending, true)
 })
 
+test('the post-update window is remembered per account, and a malformed version is dropped', async (t) => {
+  const { db, app } = await harness(t)
+  await app.inject({ method: 'POST', url: '/api/auth/setup', payload: { username: 'admin', displayName: 'Admin', password: 'correct horse battery' } })
+  const admin = db.select().from(users).where(eq(users.username, 'admin')).get()!
+  // Nothing seen yet, and shown by default.
+  assert.deepEqual(readUserSettings(db, admin.id).whatsNew, { lastSeenVersion: null, showAfterUpdate: true })
+
+  const patch = (whatsNew: unknown) => app.inject({ method: 'PATCH', url: '/api/me/settings', headers: { 'x-user': admin.id }, payload: { whatsNew } })
+  assert.equal((await patch({ lastSeenVersion: '0.52.0', showAfterUpdate: false })).statusCode, 200)
+  const read = await app.inject({ url: '/api/me/settings', headers: { 'x-user': admin.id } })
+  assert.deepEqual(read.json<UserSettingsDto>().whatsNew, { lastSeenVersion: '0.52.0', showAfterUpdate: false })
+  // Other settings stay as they were.
+  assert.equal(read.json<UserSettingsDto>().onboarding.pending, true)
+
+  await patch({ lastSeenVersion: 'v0.53.0-4-gabc1234', showAfterUpdate: true })
+  assert.deepEqual(readUserSettings(db, admin.id).whatsNew, { lastSeenVersion: null, showAfterUpdate: true })
+})
+
 test('adresse publique : la base l’emporte sur le fichier, et la chaîne vide est un choix', async (t) => {
   const { db, ctx } = await harness(t)
   assert.equal(publicUrlOf(db, ctx.config), '')

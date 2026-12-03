@@ -12,6 +12,7 @@ import { wsClient } from '../lib/ws-client'
 import { Button, IconButton } from './ui'
 import { ActionRunToast } from './actions/ActionRunNotices'
 import { CardLaunchToast } from './board/CardLaunchToast'
+import { AppUpdatedToast } from './whats-new/AppUpdatedToast'
 import { toastQuestion } from './decisions/decision-text'
 
 /** Summarize beyond this count: screen-covering stacks are unreadable. */
@@ -57,6 +58,8 @@ export function Toaster() {
           <ActionRunToast key={toast.id} id={toast.id} notice={toast.notification} />
         ) : toast.notification.kind === 'cardLaunch' ? (
           <CardLaunchToast key={toast.id} id={toast.id} notice={toast.notification} />
+        ) : toast.notification.kind === 'appUpdated' ? (
+          <AppUpdatedToast key={toast.id} id={toast.id} notice={toast.notification} />
         ) : (
           <ToastCard key={toast.id} id={toast.id} notification={toast.notification} />
         ),

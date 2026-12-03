@@ -186,6 +186,13 @@ French; English notes for the releases first published in French live in
 `scripts/site-changelog/en/`. A release without French notes shows its English ones,
 marked as such, until its translation is added.
 
+The application bundles these files too: the window it shows after an update reads its notes
+from `scripts/site-changelog/{en,fr}/<tag>.md` (the newest twelve), so it works offline and in
+French. From v0.52.0 on, the commit that prepares a release adds both files, the English one
+holding the notes published on GitHub: a release whose files are missing shows a link to GitHub
+in that window. Features worth a slide in it are listed in `apps/web/src/lib/whats-new-highlights.ts`,
+with captures made by `node scripts/whats-new-shots.mjs`.
+
 French runs longer than English: check new copy at phone widths in both languages. On
 phones (≤480px) the header's call to action gives way so the bar keeps one row, and between
 851 and 1080px the French bar drops it too. A headline phrase that must not split on a phone

@@ -17,6 +17,7 @@ import {
   writeStatusBar,
   writeUsageLimitResume,
   writeUserAgentDefault,
+  writeWhatsNew,
 } from '../../settings/user-settings.js'
 import type { AppContext } from '../context.js'
 import { requireUser } from '../require-user.js'
@@ -53,6 +54,7 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.usageLimitResume) writeUsageLimitResume(ctx.db, user.id, body.usageLimitResume)
     if (body.composerLayout) writeComposerLayout(ctx.db, user.id, body.composerLayout)
     if (body.onboarding) writeOnboarding(ctx.db, user.id, body.onboarding)
+    if (body.whatsNew) writeWhatsNew(ctx.db, user.id, body.whatsNew)
     if (body.projectDefaults) writeProjectDefaults(ctx.db, user.id, body.projectDefaults)
     if (body.sessionViews) writeSessionViews(ctx.db, user.id, body.sessionViews)
     if (body.radioUrl !== undefined) writeRadioUrl(ctx.db, user.id, body.radioUrl)

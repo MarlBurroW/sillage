@@ -1,13 +1,13 @@
 import { useId, type ReactNode } from 'react'
 import { ChevronRight, ExternalLink } from 'lucide-react'
 import type { ReleaseNote as ReleaseNoteData } from '@sillage/protocol'
-import { locale } from '../lib/i18n'
+import { locale, useTranslate } from '../lib/i18n'
 import { releaseSummary } from '../lib/release-notes'
 import { Markdown } from './chat/Markdown'
 import { cx } from './ui'
 
 /**
- * One release's notes, as GitHub publishes them (in English). Given `onToggle`, the row folds
+ * One release's notes, as GitHub publishes them (in English) or as the app bundles them. Given `onToggle`, the row folds
  * down to its opening sentence, so a long history reads as a list of versions; without it the
  * notes are always shown, as on the About page before an update.
  */
@@ -22,6 +22,7 @@ export function ReleaseNote({
   open?: boolean
   onToggle?: () => void
 }) {
+  const t = useTranslate()
   const bodyId = useId()
   const summary = onToggle && !open ? releaseSummary(release.body) : null
   const title = (
@@ -55,8 +56,13 @@ export function ReleaseNote({
           rel="noreferrer"
           className="flex shrink-0 items-center gap-1 text-xs text-ink-faint hover:text-ink"
         >
-          <time dateTime={release.publishedAt}>{new Date(release.publishedAt).toLocaleDateString(locale())}</time>
-          <ExternalLink size={12} />
+          {/* Notes bundled with the app carry no date: the link alone remains. */}
+          {release.publishedAt ? (
+            <time dateTime={release.publishedAt}>{new Date(release.publishedAt).toLocaleDateString(locale())}</time>
+          ) : (
+            <span className="sr-only">{t('releaseNotes.onGithub')}</span>
+          )}
+          <ExternalLink size={12} aria-hidden />
         </a>
       </header>
       <div id={bodyId} className={cx(onToggle && 'pl-[1.375rem]')}>

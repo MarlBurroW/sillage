@@ -6,6 +6,7 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { popupChromeStub } from './extension-popup-stub.mjs'
 
 // The extension's popup in each state it can show, light and dark, rendered from the built files
 // with a stand-in for the `chrome` API: linked and available with tabs in use, switched off while a
@@ -44,32 +45,6 @@ const STATES = {
   themed: { local: { link, enabled: true, label: 'MacBook Pro', theme: { mode: 'dark', hue: 230, tint: 0.8 } }, session: { status: 'connected', userScripts: true, held }, userScripts: true },
 }
 
-/** Just enough of `chrome` for the popup: storage, i18n with placeholders, tabs, runtime. */
-function stub({ state, messages, tabs }) {
-  const listeners = []
-  const pick = (area, keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).filter((key) => key in area).map((key) => [key, area[key]]))
-  const area = (name) => ({
-    get: async (keys) => pick(state[name], keys),
-    set: async (values) => { Object.assign(state[name], values); for (const listener of listeners) listener({}, name) },
-  })
-  window.__sent = []
-  window.chrome = {
-    i18n: {
-      getMessage(key, subs = []) {
-        const entry = messages[key]
-        if (!entry) return ''
-        let text = entry.message
-        for (const [name, { content }] of Object.entries(entry.placeholders ?? {})) text = text.replace(new RegExp(`\\$${name}\\$`, 'gi'), content)
-        return text.replace(/\$(\d)/g, (_, index) => subs[Number(index) - 1] ?? '')
-      },
-    },
-    storage: { local: area('local'), session: area('session'), onChanged: { addListener: (listener) => listeners.push(listener) } },
-    tabs: { get: async (id) => tabs[id] ?? Promise.reject(new Error('gone')), create: async () => ({}) },
-    runtime: { id: 'ceikhhddhfbfekbdpckfjbckjmpennff', sendMessage: async (message) => { window.__sent.push(message) }, getURL: (path) => path, getManifest: () => ({ version: '0.4.0' }) },
-    ...(state.userScripts ? { userScripts: {} } : {}),
-  }
-}
-
 execFileSync(process.execPath, [join(root, 'apps/browser-extension/scripts/build.mjs')], { stdio: 'inherit' })
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' }
 const server = createServer(async (request, response) => {
@@ -92,7 +67,7 @@ try {
       const page = await browser.newPage({ viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, colorScheme: scheme })
       const errors = []
       page.on('pageerror', (err) => errors.push(err.message))
-      await page.addInitScript(stub, { state: structuredClone(state), messages, tabs })
+      await page.addInitScript(popupChromeStub, { state: structuredClone(state), messages, tabs })
       // Chrome styles extension pages' body with its own font: the popup must win over it.
       await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
         const chromeDefaults = document.createElement('style')
