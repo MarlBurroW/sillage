@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ExternalLink, Gauge, IdCard, KeyRound, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Gauge, IdCard, KeyRound, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { claudeLoginExpiry, type ClaudeAccount, type ClaudeLoginStatusDto } from '@sillage/protocol'
 import {
@@ -14,19 +14,18 @@ import {
   EmptyState,
   Field,
   IconButton,
+  InfoHint,
 } from '../components/ui'
+import { GuidedLogin, HostSignInButton } from '../components/ClaudeGuidedLogin'
 import { ListHeading, SectionHeader } from './SettingsPage'
 import { ApiRequestError } from '../lib/api'
 import { locale, useTranslate } from '../lib/i18n'
 import {
-  useCancelClaudeLogin,
   useClaudeAccounts,
   useClaudeHostLogin,
-  useClaudeLoginStatus,
   useCreateClaudeAccount,
   useDeleteClaudeAccount,
   useStartClaudeLogin,
-  useSubmitClaudeLoginCode,
   useUpdateClaudeAccount,
   useRefreshClaudeHostLogin,
 } from '../lib/claude-accounts'
@@ -130,12 +129,15 @@ function HostLoginCard({ onAdd }: { onAdd: () => void }) {
       </div>
       {expiry ? <Banner tone={expiry === 'soon' ? 'caution' : 'critical'}>{t(`claudeAccounts.host.${expiry}`)} {t('claudeAccounts.host.estimate')}</Banner> : null}
       {state === 'connected' && !data?.loginExpiresAt ? <p className="text-xs text-ink-faint">{t('claudeAccounts.host.noDate')}</p> : null}
-      <p className="text-sm text-ink-soft">{t('claudeAccounts.host.addHint')}</p>
-      <Button size="sm" variant="secondary" icon={<Plus size={15} />} onClick={onAdd} className="self-start">{t('claudeAccounts.host.add')}</Button>
-      <details className="text-xs text-ink-faint">
-        <summary className="cursor-pointer">{t('claudeAccounts.host.renew')}</summary>
-        <p className="mt-2">{t('claudeAccounts.host.renewHint')} <code>claude auth login</code></p>
-      </details>
+      <div className="flex flex-wrap items-center gap-2">
+        {/* The renewal leads when the sign-in is gone or ending; otherwise a personal account does. */}
+        <HostSignInButton variant={state === 'disconnected' || expiry ? 'primary' : 'secondary'} />
+        <InfoHint label={t('claudeAccounts.host.renewInfo')}>
+          {t('claudeAccounts.host.renewHint')} <code>claude auth login</code>
+        </InfoHint>
+        <Button size="sm" variant="ghost" icon={<Plus size={15} />} onClick={onAdd}>{t('claudeAccounts.host.add')}</Button>
+        <InfoHint label={t('claudeAccounts.host.addInfo')}>{t('claudeAccounts.host.addHint')}</InfoHint>
+      </div>
     </CardBody>
   </Card>
 }
@@ -223,94 +225,6 @@ export function AddAccountCard({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
         </form>
-      </CardBody>
-    </Card>
-  )
-}
-
-/**
- * Visible CLI steps: URL to open, code to paste, then created account. Rejected codes can be
- * re-entered without starting over while the CLI remains alive.
- */
-export function GuidedLogin({ initial, onClose }: { initial: ClaudeLoginStatusDto; onClose: () => void }) {
-  const t = useTranslate()
-  const { data: polled } = useClaudeLoginStatus(initial.loginId)
-  const submit = useSubmitClaudeLoginCode(initial.loginId)
-  const cancel = useCancelClaudeLogin()
-  const [code, setCode] = useState('')
-  // Code submission places its response in the same query state, which remains authoritative.
-  const status = polled ?? initial
-
-  const send = (event: FormEvent) => {
-    event.preventDefault()
-    submit.mutate({ code: code.trim() })
-  }
-
-  const close = () => {
-    if (status.state !== 'done') cancel.mutate(initial.loginId)
-    onClose()
-  }
-
-  return (
-    <Card>
-      <CardHeader title={t('claudeAccounts.guided.title')} icon={<IdCard size={16} />} />
-      <CardBody className="flex flex-col gap-4">
-        {status.state === 'done' ? (
-          <>
-            <Banner tone="positive">{t('claudeAccounts.guided.done', { label: status.account?.label ?? '' })}</Banner>
-            <div>
-              <Button type="button" onClick={onClose}>
-                {t('common.close')}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <form onSubmit={send} className="flex flex-col gap-4">
-            <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-ink-soft">
-              <li>
-                {t('claudeAccounts.guided.step.open')}{' '}
-                {status.authUrl ? (
-                  <a
-                    href={status.authUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
-                  >
-                    {t('claudeAccounts.guided.openLink')}
-                    <ExternalLink size={14} />
-                  </a>
-                ) : (
-                  <span className="text-ink-faint">{t('claudeAccounts.guided.starting')}</span>
-                )}
-              </li>
-              <li>{t('claudeAccounts.guided.step.authorize')}</li>
-              <li>{t('claudeAccounts.guided.step.paste')}</li>
-            </ol>
-            <Field
-              label={t('claudeAccounts.guided.code.label')}
-              hint={t('claudeAccounts.guided.code.hint')}
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              disabled={status.state === 'starting' || status.state === 'checking'}
-              required
-            />
-            {status.state === 'failed' && status.error ? <Banner>{status.error}</Banner> : null}
-            {errorOf(submit.error) ? <Banner>{errorOf(submit.error)}</Banner> : null}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={submit.isPending || status.state === 'checking' || status.state === 'starting'}>
-                {submit.isPending || status.state === 'checking'
-                  ? t('claudeAccounts.guided.checking')
-                  : t('claudeAccounts.guided.submit')}
-              </Button>
-              <Button type="button" variant="ghost" onClick={close}>
-                {t('common.cancel')}
-              </Button>
-            </div>
-          </form>
-        )}
       </CardBody>
     </Card>
   )

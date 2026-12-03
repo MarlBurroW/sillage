@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn, type IPty } from 'node-pty'
 import { launchOf } from '../agents/launch.js'
-import { claudeSecretKind, type ClaudeLoginStatusDto } from '@sillage/protocol'
+import { claudeSecretKind, type ClaudeLoginErrorCode, type ClaudeLoginStatusDto } from '@sillage/protocol'
 import { agentProcessEnv } from '../agents/process-env.js'
 import type { ClaudeAccountStore } from './store.js'
 import { detach } from '../detach.js'
 
-/** Guided Claude subscription login through `claude setup-token` in a pseudo-terminal. No nonterminal subscription flow exists: setup-token opens browsers or prints authorization URLs, waits for pasted codes, then prints tokens. Probed on 2.1.296 under `script`: URLs use OSC 8 links followed by 'Paste code here if prompted'; wrong codes yield 'OAuth error: Invalid code … Press Enter to retry'; configuration directories remain untouched. Sillage mirrors this dialogue. Use disposable configuration directories to avoid reading or writing host authentication; tokens exist only in memory until encrypted into accounts created at that point. One login is enough: the same token feeds sessions and the usage gauge (see `ClaudeUsageReader.readForToken`). A second `claude auth login` once supplied the gauge, at the cost of a second page and code. */
+/** Guided Claude subscription login through `claude setup-token` in a pseudo-terminal. No nonterminal subscription flow exists: setup-token opens browsers or prints authorization URLs, waits for pasted codes, then prints tokens. Probed on 2.1.296 under `script`: URLs use OSC 8 links followed by 'Paste code here if prompted'; wrong codes yield 'OAuth error: Invalid code … Press Enter to retry'; configuration directories remain untouched. Sillage mirrors this dialogue. Use disposable configuration directories to avoid reading or writing host authentication; tokens exist only in memory until encrypted into accounts created at that point. One login is enough: the same token feeds sessions and the usage gauge (see `ClaudeUsageReader.readForToken`). A second `claude auth login` once supplied the gauge, at the cost of a second page and code.
+
+The host mode renews the machine's own sign-in instead, which conversations without an account use: `claude auth login --claudeai` against the real configuration, since that is what it must replace. Probed on 2.1.334 in a disposable directory: same URL, prompt and OSC 8 link as setup-token; a wrong code prints `Couldn't log in: <reason>` and exits 1, unlike setup-token which offers a retry; success prints `Login successful.` and exits 0; neither a wrong code nor a kill touched existing `.credentials.json`. No token is printed and none is read: the CLI stores it itself, and copying OAuth credentials once rotated and broke the host login. */
 
 /** Close waiting CLIs after this timeout when nobody pasted codes. */
 const LOGIN_TIMEOUT_MS = 15 * 60 * 1000
@@ -31,13 +33,20 @@ const TOKEN_MIN_LENGTH = 60
 const ERROR_PATTERN = /OAuth\s*error:\s*(.*?)(?=[\s\x00]*(?:Press\s*Enter|Retrying|$))/i
 /** Opener the CLI runs instead of a browser. setup-token opens one itself with a localhost-callback URL besides printing the manual one: on Desktop that tab appeared on the user's machine, asked for nothing, and consumed the flow, so the code from Sillage's own link was then refused (October 2026). `true` does nothing and exits 0; Windows has no such command, and an automatic completion there is still caught (see `consume`). */
 const NO_BROWSER: Record<string, string> = process.platform === 'win32' ? {} : { BROWSER: 'true' }
+/** `auth login` exits on a refused code; each refusal starts a fresh CLI with a new link, up to this many. */
+const HOST_RESTARTS = 5
+/** `auth login`'s reason for refusing, printed on stderr before it exits 1. */
+const HOST_REFUSAL = /Couldn't log in:\s*([^\n\x00]*)/
+
+type Mode = Login['status']['kind']
 
 interface Login {
   ownerId: string
-  /** Account label to create. */
+  /** Account label to create; unused by host logins. */
   label: string
   pty: IPty
-  configDir: string
+  /** Disposable directory of an account login; null for the host, whose real configuration is the target. */
+  configDir: string | null
   /** Accumulated terminal-cleaned output for reading prompts and tokens. */
   output: string
   /** Same output raw, retaining full URLs inside link targets. */
@@ -48,6 +57,8 @@ interface Login {
   checking: { since: number; timer: NodeJS.Timeout } | null
   /** Set by `finish`: subsequent CLI exits are expected. */
   closing: boolean
+  /** Host logins: CLIs started again after a refused code. */
+  restarts: number
 }
 
 /** Authorization URLs read from raw output rather than cleaned text. OSC 8 targets hold complete URLs while visible text wraps at terminal width. Cleaning first discarded targets and left incomplete `%3`, reencoded as `%253`, producing invalid OAuth requests (observed 2026-10-13). Keep only complete occurrences (see `COMPLETE_URL`). */
@@ -89,6 +100,18 @@ export function tokenFrom(output: string): string | null {
   return best
 }
 
+/** English fallbacks for logs and screens without the code's translation. */
+const FAILURES: Record<ClaudeLoginErrorCode, string> = {
+  refused: 'Code refused.',
+  otherFlow: 'This code came from another authorization page.',
+  cliExited: 'The CLI stopped without finishing.',
+  checkTimeout: 'The CLI did not finish within three minutes.',
+  noUrl: 'The CLI printed no authorization URL.',
+  timeout: 'Nobody pasted the code in time: sign-in abandoned.',
+  cancelled: 'Sign-in cancelled.',
+  shutdown: 'Server stopped.',
+}
+
 /** Readable token-free output tail shown when CLIs fail to finish. */
 function diagnostic(output: string): string {
   return output
@@ -103,21 +126,39 @@ function diagnostic(output: string): string {
 
 export class ClaudeLoginService {
   private readonly logins = new Map<string, Login>()
+  private readonly hostSignedIn: Array<() => Promise<void>> = []
 
   constructor(
     private readonly store: ClaudeAccountStore,
     private readonly binary: () => Promise<string>,
   ) {}
 
+  /** Runs once a host login succeeded, before screens see `done`: status refresh, runner release. */
+  onHostSignedIn(listener: () => Promise<void>): void {
+    this.hostSignedIn.push(listener)
+  }
+
   status(ownerId: string, loginId: string): ClaudeLoginStatusDto | undefined {
     const login = this.logins.get(loginId)
     return login && login.ownerId === ownerId ? login.status : undefined
   }
 
-  /** Starts CLIs and waits for URLs or earlier failures. */
-  async start(ownerId: string, label: string): Promise<ClaudeLoginStatusDto> {
+  /** Starts an additional-account login: CLIs and waits for URLs or earlier failures. */
+  start(ownerId: string, label: string): Promise<ClaudeLoginStatusDto> {
+    return this.begin(ownerId, label, 'account')
+  }
+
+  /** Renews the host CLI sign-in. The caller checks the admin right. One at a time: two CLIs writing the same credentials would race, so a new start replaces a pending one, whoever opened it. */
+  async startHost(ownerId: string): Promise<ClaudeLoginStatusDto> {
+    for (const [loginId, login] of this.logins) {
+      if (login.status.kind === 'host' && !login.closing) await this.finish(loginId, 'cancelled')
+    }
+    return this.begin(ownerId, '', 'host')
+  }
+
+  private async begin(ownerId: string, label: string, kind: Mode): Promise<ClaudeLoginStatusDto> {
     const loginId = randomUUID()
-    const { pty, configDir } = await this.spawnCli()
+    const { pty, configDir } = await this.spawnCli(kind)
     const login: Login = {
       ownerId,
       label,
@@ -125,10 +166,11 @@ export class ClaudeLoginService {
       configDir,
       output: '',
       raw: '',
-      status: { loginId, state: 'starting', authUrl: null, error: null, account: null },
-      timer: setTimeout(() => this.finish(loginId, 'Personne n’a collé le code à temps : connexion abandonnée.'), LOGIN_TIMEOUT_MS),
+      status: { loginId, kind, state: 'starting', authUrl: null, errorCode: null, error: null, account: null },
+      timer: setTimeout(() => this.finish(loginId, 'timeout'), LOGIN_TIMEOUT_MS),
       checking: null,
       closing: false,
+      restarts: 0,
     }
     this.logins.set(loginId, login)
     this.attach(loginId, pty)
@@ -136,7 +178,7 @@ export class ClaudeLoginService {
     // URLs arrive within a second; longer means CLIs failed to start or
     // printed something else; output is the only clue.
     await this.until(loginId, (current) => current.status.state !== 'starting', 20_000).catch(() => {
-      detach(this.finish(loginId, `Le CLI n'a pas imprimé d'URL d'autorisation : ${login.output.trim().slice(-300) || 'aucune sortie'}`), 'Claude sign-in completion')
+      detach(this.finish(loginId, 'noUrl', diagnostic(login.output) || null), 'Claude sign-in completion')
     })
     return login.status
   }
@@ -145,15 +187,17 @@ export class ClaudeLoginService {
   submitCode(ownerId: string, loginId: string, code: string): ClaudeLoginStatusDto | undefined {
     const login = this.logins.get(loginId)
     if (!login || login.ownerId !== ownerId) return undefined
-    if (login.status.state === 'done' || login.status.state === 'checking' || login.status.state === 'starting') {
+    // A finished login has no CLI left to read the code.
+    if (login.closing || login.status.state === 'done' || login.status.state === 'checking' || login.status.state === 'starting') {
       return login.status
     }
 
     // After rejection, CLIs await Enter to reopen prompts (probed): send it before
     // the next code. Strip pasted whitespace and newlines,
     // which the CLI would reject unchanged.
-    if (login.status.state === 'failed') login.pty.write('\r')
-    login.status = { ...login.status, state: 'checking', error: null }
+    // A host login restarted after a refusal has a fresh prompt already.
+    if (login.status.state === 'failed' && login.status.kind === 'account') login.pty.write('\r')
+    login.status = { ...login.status, state: 'checking', errorCode: null, error: null }
     const since = login.output.length
     // Write code and Enter separately with a delay: together, CLIs treat long codes
     // as pastes including Enter, leaving nothing validated
@@ -168,11 +212,7 @@ export class ClaudeLoginService {
     const timer = setTimeout(() => {
       if (!login.checking) return
       login.checking = null
-      login.status = {
-        ...login.status,
-        state: 'failed',
-        error: `Le CLI n'a pas conclu en trois minutes. Sa sortie : ${diagnostic(login.output.slice(since))}`,
-      }
+      login.status = { ...login.status, state: 'failed', errorCode: 'checkTimeout', error: diagnostic(login.output.slice(since)) || null }
     }, CODE_TIMEOUT_MS)
     login.checking = { since, timer }
     // Streams may already have completed between writing and waiting.
@@ -180,17 +220,18 @@ export class ClaudeLoginService {
     return login.status
   }
 
-  /** Fresh CLI inside its own disposable directory. */
-  private async spawnCli(): Promise<{ pty: IPty; configDir: string }> {
-    const configDir = await mkdtemp(join(tmpdir(), 'sillage-claude-login-'))
+  /** Fresh CLI: inside its own disposable directory for an account, on the machine's configuration for the host. */
+  private async spawnCli(kind: Mode): Promise<{ pty: IPty; configDir: string | null }> {
+    const configDir = kind === 'account' ? await mkdtemp(join(tmpdir(), 'sillage-claude-login-')) : null
     const launch = launchOf(await this.binary())
-    const pty = spawn(launch.command, [...launch.args, 'setup-token'], {
+    const args = kind === 'account' ? ['setup-token'] : ['auth', 'login', '--claudeai']
+    const pty = spawn(launch.command, [...launch.args, ...args], {
       name: 'xterm-256color',
       // Wide terminals keep URLs and tokens on fewer lines; both are reassembled anyway.
       cols: 400,
       rows: 40,
-      cwd: configDir,
-      env: agentProcessEnv({ CLAUDE_CONFIG_DIR: configDir, TERM: 'xterm-256color', ...NO_BROWSER }) as Record<string, string>,
+      cwd: configDir ?? homedir(),
+      env: agentProcessEnv({ ...(configDir ? { CLAUDE_CONFIG_DIR: configDir } : {}), TERM: 'xterm-256color', ...NO_BROWSER }) as Record<string, string>,
     })
     return { pty, configDir }
   }
@@ -211,25 +252,86 @@ export class ClaudeLoginService {
   private exited(loginId: string, exitCode: number): void {
     const login = this.logins.get(loginId)
     if (!login) return
+    if (login.status.kind === 'host') return this.hostExited(loginId, exitCode)
     if (this.adoptToken(loginId)) return
+    if (login.status.errorCode) {
+      detach(this.finish(loginId, login.status.errorCode, login.status.error), 'Claude login cleanup')
+      return
+    }
+    detach(this.finish(loginId, 'cliExited', `exit ${exitCode}: ${diagnostic(login.output)}`), 'Claude login cleanup')
+  }
+
+  /** `auth login` ends either way: 0 once the sign-in is stored, 1 after a refused code, when a fresh CLI offers a new link (each code belongs to one link). */
+  private hostExited(loginId: string, exitCode: number): void {
+    const login = this.logins.get(loginId)
+    if (!login) return
+    const since = login.checking?.since ?? 0
+    if (exitCode === 0) {
+      detach(this.hostDone(loginId), 'Claude host sign-in completion')
+      return
+    }
+    const refused = HOST_REFUSAL.exec(login.output.slice(since))?.[1]?.trim()
+    if (login.checking && refused && login.restarts < HOST_RESTARTS) {
+      clearTimeout(login.checking.timer)
+      login.checking = null
+      login.restarts += 1
+      // `starting` with an error: `consume` turns it into `failed` with the new link.
+      login.status = { ...login.status, state: 'starting', authUrl: null, errorCode: 'refused', error: refused }
+      detach(this.restartHost(loginId), 'Claude host sign-in restart')
+      return
+    }
     detach(this.finish(
       loginId,
-      login.status.error ??
-        `claude setup-token s'est arrêté (code ${exitCode}) sans conclure. Sa sortie : ${diagnostic(login.output)}`,
+      refused ? 'refused' : 'cliExited',
+      refused ?? `exit ${exitCode}: ${diagnostic(login.output.slice(since))}`,
     ), 'Claude login cleanup')
+  }
+
+  private async restartHost(loginId: string): Promise<void> {
+    const login = this.logins.get(loginId)
+    if (!login) return
+    try {
+      const { pty } = await this.spawnCli('host')
+      if (login.closing) {
+        pty.kill()
+        return
+      }
+      login.pty = pty
+      login.output = ''
+      login.raw = ''
+      this.attach(loginId, pty)
+    } catch (err) {
+      await this.finish(loginId, 'cliExited', err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  /** Listeners first (fresh host status, runners released) so a screen seeing `done` reads the new sign-in. */
+  private async hostDone(loginId: string): Promise<void> {
+    const login = this.logins.get(loginId)
+    if (!login) return
+    if (login.checking) {
+      clearTimeout(login.checking.timer)
+      login.checking = null
+    }
+    login.closing = true
+    for (const listener of this.hostSignedIn) {
+      try { await listener() } catch { /* the sign-in itself succeeded */ }
+    }
+    login.status = { ...login.status, state: 'done', errorCode: null, error: null }
+    await this.finish(loginId, null)
   }
 
   async cancel(ownerId: string, loginId: string): Promise<boolean> {
     const login = this.logins.get(loginId)
     if (!login || login.ownerId !== ownerId) return false
-    await this.finish(loginId, 'Connexion annulée.')
+    await this.finish(loginId, 'cancelled')
     this.logins.delete(loginId)
     return true
   }
 
   /** Closes remaining pending logins on shutdown; none survive. */
   async closeAll(): Promise<void> {
-    for (const loginId of [...this.logins.keys()]) await this.finish(loginId, 'Serveur arrêté.')
+    for (const loginId of [...this.logins.keys()]) await this.finish(loginId, 'shutdown')
   }
 
   private consume(loginId: string, data: string): void {
@@ -243,7 +345,7 @@ export class ClaudeLoginService {
     if (login.status.state === 'starting' && url) {
       // After restarts, screens retain failures including reasons and new URLs;
       // only submitting another code clears them.
-      login.status = { ...login.status, state: login.status.error ? 'failed' : 'waiting_code', authUrl: url }
+      login.status = { ...login.status, state: login.status.errorCode ? 'failed' : 'waiting_code', authUrl: url }
     }
     if (login.checking) this.settle(loginId)
     // Also outside verification: a flow completed through the browser callback prints
@@ -274,18 +376,19 @@ export class ClaudeLoginService {
         ...login.status,
         state: 'failed',
         authUrl: reopened,
-        error:
-          "Ce code vient d'une autre page d'autorisation : le CLI en a ouvert une nouvelle. Rouvre le lien ci-dessus et colle le code qu'il affiche.",
+        errorCode: 'otherFlow',
+        error: 'This code came from another authorization page: the CLI opened a new one. Reopen the link and paste the code it shows.',
       }
     } else {
-      login.status = { ...login.status, state: 'failed', error: (refused ?? '').trim() || 'Code refusé.' }
+      login.status = { ...login.status, state: 'failed', errorCode: 'refused', error: (refused ?? '').trim() || null }
     }
   }
 
   /** Creates the account once the CLI has printed its token, whichever way the flow completed. The whole output is searched: the URL and prompts never contain the token prefix. */
   private adoptToken(loginId: string): boolean {
     const login = this.logins.get(loginId)
-    if (!login || login.status.state === 'done') return false
+    // The host CLI stores its own sign-in; nothing it prints is adopted.
+    if (!login || login.status.state === 'done' || login.status.kind === 'host') return false
     const token = tokenFrom(login.output)
     if (!token || claudeSecretKind(token) !== 'oauth') return false
     if (login.checking) {
@@ -295,12 +398,13 @@ export class ClaudeLoginService {
     // Labels may become occupied meanwhile; suffixes are better than lost tokens.
     const label = this.store.labelFree(login.ownerId, login.label) ? login.label : `${login.label} ${new Date().toLocaleDateString('fr-FR')}`
     const account = this.store.create(login.ownerId, label, token)
-    login.status = { ...login.status, state: 'done', error: null, account }
+    login.status = { ...login.status, state: 'done', errorCode: null, error: null, account }
     detach(this.finish(loginId, null), 'Claude login cleanup')
     return true
   }
 
-  private async finish(loginId: string, error: string | null): Promise<void> {
+  /** `detail` is the CLI's words when there are some; an English sentence stands in otherwise. */
+  private async finish(loginId: string, errorCode: ClaudeLoginErrorCode | null, detail: string | null = null): Promise<void> {
     const login = this.logins.get(loginId)
     if (!login) return
     login.closing = true
@@ -309,8 +413,8 @@ export class ClaudeLoginService {
       clearTimeout(login.checking.timer)
       login.checking = null
     }
-    if (error !== null && login.status.state !== 'done') {
-      login.status = { ...login.status, state: 'failed', error }
+    if (errorCode !== null && login.status.state !== 'done') {
+      login.status = { ...login.status, state: 'failed', errorCode, error: detail ?? FAILURES[errorCode] }
     }
     // Delete directories only once CLIs exit: they still write during shutdown,
     // and premature deletion recreated partial directories.
@@ -327,7 +431,7 @@ export class ClaudeLoginService {
       // Already dead, the desired outcome.
     }
     await exited
-    await rm(login.configDir, { recursive: true, force: true })
+    if (login.configDir) await rm(login.configDir, { recursive: true, force: true })
     // Retain state long enough for screens to reread, then discard it.
     setTimeout(() => this.logins.delete(loginId), 5 * 60 * 1000).unref()
   }
@@ -337,9 +441,9 @@ export class ClaudeLoginService {
       const started = Date.now()
       const tick = () => {
         const login = this.logins.get(loginId)
-        if (!login) return reject(new Error('Connexion disparue.'))
+        if (!login) return reject(new Error('Sign-in vanished.'))
         if (done(login)) return resolve()
-        if (Date.now() - started > timeoutMs) return reject(new Error('Délai dépassé.'))
+        if (Date.now() - started > timeoutMs) return reject(new Error('Timed out.'))
         setTimeout(tick, 100)
       }
       tick()

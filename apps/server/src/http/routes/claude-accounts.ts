@@ -45,6 +45,18 @@ export function registerClaudeAccountRoutes(
     return status
   })
 
+  /**
+   * Renews the host CLI sign-in through `claude auth login`, which every conversation without an
+   * additional account uses: instance-wide, so administrators only. Progress, code and cancel go
+   * through the guided-login routes below, like an account login.
+   */
+  app.post('/api/claude-accounts/host-login', async (request, reply): Promise<ClaudeLoginStatusDto> => {
+    const user = requireUser(request)
+    if (!canWriteScope(user, null)) throw forbidden('admin_only', 'Administrators only.')
+    reply.status(201)
+    return login.startHost(user.id)
+  })
+
   app.get('/api/claude-accounts', async (request): Promise<ClaudeAccountListDto> => {
     const user = requireUser(request)
     return { accounts: accounts.list(user.id) }
