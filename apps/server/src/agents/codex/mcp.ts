@@ -28,9 +28,9 @@ function codexServerName(server: McpServer): string {
 export function toCodexThreadConfig(servers: McpServer[]): ThreadConfig {
   const entries = servers.map((server): [string, ConfigValue] => {
     const { transport } = server
-    // Naming the current conversation is platform metadata, with human titles protected by the daemon.
+    // Naming and filing the current conversation is platform metadata, with human titles protected by the daemon.
     const naming = server.id === BUILTIN_MCP_SERVER_ID
-      ? { tools: { rename_session: { approval_mode: 'approve' } } }
+      ? { tools: { rename_session: { approval_mode: 'approve' }, set_topic: { approval_mode: 'approve' } } }
       : {}
     if (transport.type === 'stdio') {
       return [

@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cx } from './cx'
 
@@ -165,3 +165,35 @@ export function MenuSwatch({
 export function MenuSwatchRow({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2">{children}</div>
 }
+
+/**
+ * A nested list, for choosing among a project's own items (moving a session to a topic). Radix
+ * opens it on hover, arrow key or tap, so touch reaches it like any row.
+ */
+export function MenuSub({ icon, label, hint, children }: { icon?: ReactNode; label: ReactNode; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <DropdownMenu.Sub>
+      <DropdownMenu.SubTrigger className={subTriggerClass}>
+        {icon ? <span className="shrink-0">{icon}</span> : null}
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {hint ? <span className="max-w-28 shrink truncate text-xs text-ink-faint">{hint}</span> : null}
+        <ChevronRight size={13} className="shrink-0 text-ink-faint" />
+      </DropdownMenu.SubTrigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.SubContent sideOffset={4} collisionPadding={8} className={subContentClass}>
+          {children}
+        </DropdownMenu.SubContent>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Sub>
+  )
+}
+
+/** Shared with ContextMenuSub: the two primitives cannot share components, only their look. */
+export const subTriggerClass = cx(
+  'flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-ink-soft outline-none',
+  'data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink data-[state=open]:bg-accent-wash data-[state=open]:text-ink',
+)
+export const subContentClass = cx(
+  'z-50 max-h-[min(24rem,var(--radix-popper-available-height))] min-w-48 overflow-y-auto rounded-lg border border-line p-1',
+  'surface shadow-pop',
+)

@@ -1,14 +1,17 @@
 import { AGENT_TOOL_DEFAULTS, type AgentToolFamily } from '@sillage/protocol'
 import { disabledFamiliesNotice, type Families } from './agent-tools.js'
-import { and, count, desc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm'
 import { crossProjectsEnabled } from '../projects/cross-projects.js'
-import { automationWebhooks, cards, conversations, projectActions, projectImages, projects, scheduledTasks, worktrees, type Db } from '@sillage/db'
+import { automationWebhooks, cards, conversations, projectActions, projectImages, projects, scheduledTasks, topics, worktrees, type Db } from '@sillage/db'
 import { MAX_SESSION_TITLE_CHARS, sessionReference, sessionMarker, sessionTrailer } from '@sillage/protocol'
 
 /** Project context injected at session startup (stable part as system prompt, moving part with the first message: see `projectOverview`). CLIs lack others' history and may not think to query MCP; this unsolicited overview justifies its token cost. Compute rather than store notes that grow stale with undeserved authority: one fresh query per start. Durable user-managed instructions belong separately in SILLAGE.md (`instructions/store.ts`). Cover the whole project rather than `find_file_edits`' worktree scope because other branches are active work too; identify worktrees per row for agents to distinguish. */
 
 /** Beyond this size, overviews cost more context than guidance. */
 const MAX_SESSIONS = 6
+
+/** Sessions named beside this one under its topic; the rest are counted. */
+const MAX_TOPIC_NEIGHBOURS = 5
 
 /** Recent-session window: three days rather than one so Friday work remains relevant Monday. Currently working sessions always appear regardless of age. */
 const RECENT_MS = 3 * 24 * 60 * 60 * 1000
@@ -35,6 +38,7 @@ interface Row {
   updatedAt: number
   tokens: number
   worktree: string | null
+  topic: string | null
 }
 
 /** Readable ages avoid model subtraction of absolute timestamps. */
@@ -64,7 +68,7 @@ function describe(row: Row, now: number): string {
         ? 'interrupted'
         : 'finished'
 
-  const where = row.worktree ? `worktree ${row.worktree}` : 'project root'
+  const where = `${row.worktree ? `worktree ${row.worktree}` : 'project root'}${row.topic ? `, topic “${row.topic}”` : ''}`
   return `- ${row.title} | ${sessionReference(row.id)}\n  ${row.agent}, ${state}, ${where}, ${size(row.tokens)}, opened ${ago(row.createdAt, now)}, last exchange ${ago(row.updatedAt, now)}`
 }
 
@@ -91,7 +95,7 @@ function cardBriefing(db: Db, input: OverviewInput): string | null {
 
   if (previous > 0) {
     lines.push(
-      `${previous} other session(s) have already worked on it: this is not a new topic.`,
+      `${previous} other session(s) have already worked on it: this is not new work.`,
     )
   }
 
@@ -102,6 +106,35 @@ function cardBriefing(db: Db, input: OverviewInput): string | null {
     )
   }
 
+  return lines.join(' ')
+}
+
+/**
+ * The session's topic and the project's topics. The topic names neighbours in subject, where the
+ * activity list only gives neighbours in time; the catalog lets the tools that take a `topic` reuse
+ * a name instead of inventing a near duplicate. Nothing for a project without topics.
+ */
+function topicBriefing(db: Db, input: OverviewInput): string | null {
+  const all = db.select({ id: topics.id, name: topics.name }).from(topics)
+    .where(eq(topics.projectId, input.projectId)).orderBy(asc(topics.position), asc(topics.createdAt)).all()
+  if (all.length === 0) return null
+  const own = db.select({ topicId: conversations.topicId }).from(conversations).where(eq(conversations.id, input.conversationId)).get()?.topicId
+  const mine = all.find((topic) => topic.id === own)
+  const lines: string[] = []
+  if (mine) {
+    const filter = and(eq(conversations.topicId, mine.id), ne(conversations.id, input.conversationId), isNull(conversations.archivedAt))
+    const total = db.select({ total: count() }).from(conversations).where(filter).get()?.total ?? 0
+    const named = db.select({ id: conversations.id, title: conversations.title }).from(conversations).where(filter)
+      .orderBy(desc(conversations.updatedAt)).limit(MAX_TOPIC_NEIGHBOURS).all()
+    const others = named.map((row) => `“${row.title}” (${sessionReference(row.id)})`).join(', ')
+    const more = total > named.length ? ` and ${total - named.length} more` : ''
+    lines.push(`This conversation is filed under topic “${mine.name}” in the session list${total > 0 ? `, beside ${others}${more}` : ''}.`)
+  }
+  lines.push(`Project topics, the groups of sessions and cards in the session list: ${all.map((topic) => `“${topic.name}”`).join(', ')}.`)
+  if (input.sillageMcp) {
+    const tools = [on(input, 'coordination') ? '`start_session`' : null, on(input, 'board') ? '`create_card`, `update_card`' : null].filter(Boolean)
+    lines.push(`${tools.length > 0 ? `Reuse these names in the \`topic\` parameter of ${tools.join(', ')}; ` : ''}file this session with \`set_topic\` only when the user asks.`)
+  }
   return lines.join(' ')
 }
 
@@ -195,9 +228,9 @@ export function sessionTitleReminder(db: Db, input: { projectId: string | null; 
     .get()
   if (!current || current.user) return null
   if (current.agent) {
-    return `This session's title is ${JSON.stringify(current.title)}. Keep it unless the main topic changes. If the request genuinely changes topic, update it with the \`sillage\` server's \`rename_session\` tool, using 3 to 6 words in the user's language (${MAX_SESSION_TITLE_CHARS} characters maximum).`
+    return `This session's title is ${JSON.stringify(current.title)}. Keep it unless the main subject changes. If the request genuinely changes subject, update it with the \`sillage\` server's \`rename_session\` tool, using 3 to 6 words in the user's language (${MAX_SESSION_TITLE_CHARS} characters maximum).`
   }
-  return `Once you understand the request, call the \`sillage\` server's \`rename_session\` tool to give this session a short, descriptive title: aim for 3 to 6 words, at most ${MAX_SESSION_TITLE_CHARS} characters, in the user's language. Name the concrete topic, for example “Sidebar redesign” or “Fix login”, rather than copying their sentence or announcing progress. The title helps the user find the conversation; set it without asking for confirmation or interrupting the requested work. Change it later only if the main topic changes.`
+  return `Once you understand the request, call the \`sillage\` server's \`rename_session\` tool to give this session a short, descriptive title: aim for 3 to 6 words, at most ${MAX_SESSION_TITLE_CHARS} characters, in the user's language. Name the concrete subject, for example “Sidebar redesign” or “Fix login”, rather than copying their sentence or announcing progress. The title helps the user find the conversation; set it without asking for confirmation or interrupting the requested work. Change it later only if the main subject changes.`
 }
 
 /**
@@ -297,6 +330,7 @@ export function liveSessionContext(
     sessionTitleReminder(db, input),
     input.sillageMcp ? disabledFamiliesNotice(input.families ?? null) : null,
     project ? cardBriefing(db, project) : null,
+    project ? topicBriefing(db, project) : null,
     project && on(input, 'project') ? imageReminder(db, project) : null,
     project && on(input, 'actions') ? actionsBriefing(db, project) : null,
     project ? sessionActivity(db, project) : null,
@@ -321,9 +355,11 @@ function sessionActivity(db: Db, input: OverviewInput): string | null {
       updatedAt: conversations.updatedAt,
       tokens: sql<number>`${conversations.inputTokens} + ${conversations.outputTokens}`,
       worktree: worktrees.name,
+      topic: topics.name,
     })
     .from(conversations)
     .leftJoin(worktrees, eq(worktrees.id, conversations.worktreeId))
+    .leftJoin(topics, eq(topics.id, conversations.topicId))
     .where(
       and(
         eq(conversations.projectId, input.projectId),

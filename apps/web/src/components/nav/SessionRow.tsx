@@ -2,8 +2,8 @@ import { conversationPath, sessionReference } from '@sillage/protocol'
 import type { ConversationDto, ProjectDto } from '@sillage/protocol'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Archive, ArchiveRestore, Link2, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Archive, ArchiveRestore, Check, FolderInput, FolderPlus, Link2, Minus, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react'
+import { useContext, useMemo, useState } from 'react'
 import { NavLink, useMatch, useNavigate } from 'react-router-dom'
 import { useCopy } from '../../lib/clipboard'
 import {
@@ -22,8 +22,12 @@ import { AgentIcon } from '../AgentIcon'
 import { SignalDot } from '../chat/Signals'
 import { ProjectAvatar } from '../ProjectAvatar'
 import { SessionPreview } from '../SessionPreview'
-import { ContextMenu, ContextMenuItem, ContextMenuSeparator, Menu, MenuItem, MenuSeparator, cx } from '../ui'
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub, cx } from '../ui'
+import { useMediaQuery } from '../../lib/viewport'
+import { useSetConversationTopic, useTopics } from '../../lib/topics'
+import { TopicMark } from '../TopicMark'
 import { RenameInput, useContextMenuEnabled } from './shared'
+import { TopicCreationContext } from './topic-creation'
 
 export type FavoriteMutation = ReturnType<typeof useToggleFavorite>
 
@@ -190,6 +194,7 @@ function ConversationMenuItems({
       <Item icon={<Link2 size={14} />} onSelect={event => { event.preventDefault(); copy(sessionReference(conversation.id)) }}>
         {t(copyState === 'copied' ? 'sessionRef.copied' : copyState === 'failed' ? 'sessionRef.copyFailed' : 'sessionRef.copy')}
       </Item>
+      {conversation.projectId && !isArchived ? <TopicItems variant={variant} conversation={conversation} /> : null}
       {conversation.isOwner ? (
         <>
           <Separator />
@@ -224,5 +229,60 @@ function ConversationMenuItems({
         </>
       ) : null}
     </>
+  )
+}
+
+/**
+ * "Move to": the project's topics, "no topic" and, in the project column, a new topic named in
+ * place. Anyone who sees a shared project files its sessions, as anyone reorders them; the menu
+ * appears without topics too, since it is where the first one is made from a row. On a narrow
+ * screen a submenu has room on neither side of the menu, so the choices follow in the menu itself.
+ */
+function TopicItems({ variant, conversation }: { variant: 'context' | 'dropdown'; conversation: ConversationDto }) {
+  const t = useTranslate()
+  const { data: topics = [] } = useTopics(conversation.projectId)
+  const setTopic = useSetConversationTopic()
+  const requestTopic = useContext(TopicCreationContext)
+  const current = topics.find((topic) => topic.id === conversation.topicId) ?? null
+  const narrow = useMediaQuery('(max-width: 47.99rem)')
+  if (topics.length === 0 && !requestTopic) return null
+  const Sub = variant === 'context' ? ContextMenuSub : MenuSub
+  const Item = variant === 'context' ? ContextMenuItem : MenuItem
+  const Separator = variant === 'context' ? ContextMenuSeparator : MenuSeparator
+  const choose = (topicId: string | null) => { if (topicId !== (current?.id ?? null)) setTopic.mutate({ id: conversation.id, topicId }) }
+  const choices = (
+    <>
+      {topics.map((topic) => (
+        <Item key={topic.id} icon={<span className="grid size-[14px] place-items-center"><TopicMark topic={topic} /></span>} onSelect={() => choose(topic.id)}>
+          <span className="min-w-0 flex-1 truncate">{topic.name}</span>
+          {topic.id === current?.id ? <Check size={13} className="shrink-0 text-accent" aria-label={t('shell.topics.current')} /> : null}
+        </Item>
+      ))}
+      <Item icon={<Minus size={14} />} onSelect={() => choose(null)}>
+        <span className="min-w-0 flex-1 truncate">{t('shell.topics.none')}</span>
+        {current === null ? <Check size={13} className="shrink-0 text-accent" aria-label={t('shell.topics.current')} /> : null}
+      </Item>
+      {requestTopic ? (
+        <>
+          <Separator />
+          <Item icon={<FolderPlus size={14} />} onSelect={() => requestTopic(conversation.id)}>{t('shell.topics.newFor')}</Item>
+        </>
+      ) : null}
+    </>
+  )
+  // The context menu never opens on touch screens, so only the dropdown needs the flat form.
+  if (narrow && variant === 'dropdown') {
+    return (
+      <>
+        <Separator />
+        <MenuLabel>{t('shell.topics.moveTo')}</MenuLabel>
+        {choices}
+      </>
+    )
+  }
+  return (
+    <Sub icon={<FolderInput size={14} />} label={t('shell.topics.moveTo')} hint={current?.name ?? t('shell.topics.none')}>
+      {choices}
+    </Sub>
   )
 }

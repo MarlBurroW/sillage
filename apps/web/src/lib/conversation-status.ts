@@ -236,6 +236,8 @@ export function useStatusFeed(): void {
           // Agents attach their sessions to cards and grow the tag catalog outside any route.
           void queryClient.invalidateQueries({ queryKey: ['cards'] })
           void queryClient.invalidateQueries({ queryKey: ['card-tags'] })
+          // Anyone in a shared project, and agents, add, rename and fill topics.
+          void queryClient.invalidateQueries({ queryKey: ['topics'] })
           // The open thread's header must also reflect renames or deletion elsewhere without requiring navigation away.
           void queryClient.invalidateQueries({ queryKey: ['conversation'] })
         }, LISTS_REFRESH_DELAY_MS)

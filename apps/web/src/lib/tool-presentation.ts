@@ -57,6 +57,7 @@ const BROWSER_LABELS: Record<string, MessageKey> = {
 const BROWSER_INSPECT = new Set(['browser_snapshot', 'browser_take_screenshot', 'browser_find', 'browser_console_messages', 'browser_network_requests', 'browser_network_request'])
 const SILLAGE_LABELS: Record<string, MessageKey> = {
   rename_session: 'sillageTool.rename_session',
+  set_topic: 'sillageTool.set_topic',
   move_session: 'sillageTool.move_session',
   search_history: 'sillageTool.search_history',
   read_conversation: 'sillageTool.read_conversation',

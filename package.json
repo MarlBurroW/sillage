@@ -42,6 +42,7 @@
     "test:copilot-accounts-ui": "node scripts/copilot-accounts-ui-check.mjs",
     "test:card-relations-ui": "node scripts/card-relations-ui-check.mjs",
     "test:card-tags-ui": "node scripts/card-tags-ui-check.mjs",
+    "test:topics-ui": "node scripts/topics-ui-check.mjs",
     "test:board-ui": "node scripts/board-ui-check.mjs",
     "test:board-launch-ui": "node scripts/board-launch-ui-check.mjs",
     "test:board-worktrees-ui": "node scripts/board-worktrees-ui-check.mjs",

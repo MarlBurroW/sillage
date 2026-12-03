@@ -342,9 +342,9 @@ export class ClaudeRunner implements AgentRunner {
         mcpServers: this.appliedMcpServers,
         // Over stdin when the CLI accepts it, so server secrets stay out of `ps`; see mcp-delivery.ts.
         mcpServersDelivery: this.mcpDelivery,
-        // Only the built-in tool can name this session; it never overrides a human title.
+        // Only the built-in tools can name and file this session; they never override a human title.
         allowedTools: resolved.servers.filter((server) => server.id === BUILTIN_MCP_SERVER_ID)
-          .map((server) => `mcp__${server.name}__rename_session`),
+          .flatMap((server) => [`mcp__${server.name}__rename_session`, `mcp__${server.name}__set_topic`]),
         strictMcpConfig: config.strictMcp,
         settings: flagSettings(
           config,

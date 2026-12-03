@@ -7,18 +7,18 @@ import { resolveAgentTags, setCardTags, TagRefusal, type TagAuthor } from '../bo
 import type { BoardSync } from '../board/board-sync.js'
 import type { AppContext } from '../http/context.js'
 import { createCard, updateCard } from '../http/routes/cards.js'
-import { Refusal, type Requester } from './agent-requests-shared.js'
+import { Refusal, topicParam, type Requester } from './agent-requests-shared.js'
 import type { SessionManager } from './session-manager.js'
 
 /** Board requests: `create_card`, `update_card`, `attach_card`/`detach_card` and `link_cards`/`unlink_cards`. */
 
 /** The project's card named by an agent-supplied number (`12`, `"card:12"` or `"#12"`), or null when none was given. */
-export function findCard(db: AppContext['db'], projectId: string, value: unknown): { id: string; number: number; title: string } | null {
+export function findCard(db: AppContext['db'], projectId: string, value: unknown): { id: string; number: number; title: string; topicId: string | null } | null {
   if (value === undefined || value === null || value === '') return null
   const number = typeof value === 'number' ? value : Number(String(value).trim().replace(/^(?:card:|#)/i, ''))
   if (!Number.isInteger(number)) throw new Refusal('The `card` parameter is a card number, e.g. 12.')
   const card = db
-    .select({ id: cards.id, number: cards.number, title: cards.title })
+    .select({ id: cards.id, number: cards.number, title: cards.title, topicId: cards.topicId })
     .from(cards)
     .where(and(eq(cards.projectId, projectId), eq(cards.number, number)))
     .get()
@@ -51,15 +51,17 @@ export class CardRequests {
       title: typeof payload.title === 'string' ? payload.title.trim() : payload.title,
       description: payload.description,
     })
-    if (body.title === undefined && body.description === undefined && payload.tags === undefined) {
-      throw new Refusal('Provide at least a title, description or tags to change.')
+    if (body.title === undefined && body.description === undefined && payload.tags === undefined && payload.topic === undefined) {
+      throw new Refusal('Provide at least a title, description, tags or topic to change.')
     }
     // Resolve tags before writing anything: a refused name must leave the card untouched.
     const tags = payload.tags === undefined ? null : this.resolveTags(requester, payload.tags)
+    const topic = payload.topic === undefined ? null : topicParam(this.ctx.db, requester.projectId, payload.topic, card.topicId, requester)
     if (tags) setCardTags(this.ctx.db, card.id, requester.projectId, tags.ids)
-    updateCard(this.ctx.db, card, body)
+    updateCard(this.ctx.db, card, { ...body, ...(topic ? { topicId: topic.id } : {}) })
     this.board?.kick(requester.projectId)
-    return `card:${card.number} updated.${tags ? describeTags(tags) : ''}`
+    if (topic) this.sessions.statusBus.emit('lists')
+    return `card:${card.number} updated.${tags ? describeTags(tags) : ''}${topic ? describeTopic(topic) : ''}`
   }
 
   private resolveTags(requester: Requester, names: unknown): { ids: string[]; created: string[]; names: string[] } {
@@ -121,6 +123,8 @@ export class CardRequests {
     if (title.length > 200) throw new Refusal('Title too long (maximum 200 characters).')
     if (description.length > 20000) throw new Refusal('Description too long (maximum 20,000 characters).')
     const tags = payload.tags === undefined ? null : this.resolveTags(requester, payload.tags)
+    // A card noted while working on a topic belongs to it unless the agent says otherwise.
+    const topic = topicParam(this.ctx.db, requester.projectId, payload.topic, requester.topicId, requester)
 
     // Board settings decide unless agents explicitly request otherwise based on
     // user instructions, as tool descriptions require.
@@ -140,6 +144,7 @@ export class CardRequests {
           )
         : createCard(this.ctx.db, requester.projectId, requester.userId, fields)
     if (tags && tags.ids.length > 0) setCardTags(this.ctx.db, card.id, requester.projectId, tags.ids)
+    if (topic.id) updateCard(this.ctx.db, card, { topicId: topic.id })
     // Provenance lives in card threads with session links, preserving agent-written
     // descriptions while showing origins to subsequent users.
     // Account-created cards already identify their authors.
@@ -163,8 +168,14 @@ export class CardRequests {
       : link
         ? ', local (not published to GitHub)'
         : ''
-    return `card:${card.number} “${card.title}” created in todo${where}.${tags ? describeTags(tags) : ''} To handle it immediately in a new session, start_session (when available) accepts card=${card.number}.`
+    return `card:${card.number} “${card.title}” created in todo${where}.${tags ? describeTags(tags) : ''}${topic.id ? describeTopic(topic) : ''} To handle it immediately in a new session, start_session (when available) accepts card=${card.number}.`
   }
+}
+
+/** Topic outcome, naming a new topic so the agent can tell the user it added a heading. */
+function describeTopic(topic: { name: string | null; created: boolean }): string {
+  if (!topic.name) return ' Outside every topic.'
+  return ` Topic: ${topic.name}${topic.created ? ' (new topic, created for it)' : ''}.`
 }
 
 /** Tag outcome for the agent, naming new tags so it can tell the user it grew the catalog. */

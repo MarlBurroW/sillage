@@ -6,6 +6,8 @@ import { useAgentAvailability, unavailableReason } from '../../lib/agents'
 import { cardTreeName, cardWorktree, startingConfig, useCardLaunch, useLaunchMemory, type LaunchPlace } from '../../lib/card-launch'
 import { useTranslate } from '../../lib/i18n'
 import { useProjects } from '../../lib/projects'
+import { useTopics } from '../../lib/topics'
+import { TopicMark } from '../TopicMark'
 import { pushToast } from '../../lib/toasts'
 import { useUserSettings } from '../../lib/user-settings'
 import { uuidv4 } from '../../lib/uuid'
@@ -13,7 +15,7 @@ import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'
 import { ComposerQuickSettings, ComposerSettingsButton, SettingsSurface } from '../chat/ComposerSettings'
 import { SettingsHeading } from '../chat/SettingsPanel'
-import { Banner, Button, Segmented, cx } from '../ui'
+import { Banner, Button, Segmented, Select, cx } from '../ui'
 
 /** No pins beside the model chip: the full settings button is right next to it. */
 const NO_PINS: string[] = []
@@ -60,6 +62,10 @@ export function CardLaunch({ projectId, cards, trigger, onLaunched, side = 'bott
   )
 }
 
+/** Launch panel topic choices besides the project's topics. */
+const CARD_TOPIC = '__card__'
+const NO_TOPIC = '__none__'
+
 function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }: {
   projectId: string
   cards: CardDto[]
@@ -105,6 +111,9 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
   const effectivePlace: LaunchPlace = isRepository ? place : 'root'
   const [instruction, setInstruction] = useState('')
   const [failures, setFailures] = useState<{ number: number; error: string }[]>([])
+  // Each card's own topic unless chosen here for this launch.
+  const { data: topics = [] } = useTopics(projectId)
+  const [topicChoice, setTopicChoice] = useState<string>(CARD_TOPIC)
 
   const single = cards.length === 1 ? cards[0]! : null
   const reused = single ? cardWorktree(single, worktrees) : undefined
@@ -113,7 +122,8 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
     if (progress || blocked || !usable || cards.length === 0) return
     remember({ config, place: effectivePlace, instruction })
     setFailures([])
-    const outcomes = await launch({ cards, config, place: effectivePlace, instruction })
+    const outcomes = await launch({ cards, config, place: effectivePlace, instruction,
+      topic: topicChoice === CARD_TOPIC ? undefined : { id: topicChoice === NO_TOPIC ? null : topicChoice } })
     const started = outcomes.flatMap((outcome) => outcome.conversationId
       ? [{ conversationId: outcome.conversationId, number: outcome.card.number, title: outcome.card.title }]
       : [])
@@ -172,6 +182,16 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
               ) : t('board.launch.place.many')}
             </p>
           </div>
+        ) : null}
+
+        {topics.length > 0 ? (
+          <Select label={t('board.launch.topic')} value={topicChoice} onChange={setTopicChoice} disabled={busy} options={[
+            { value: CARD_TOPIC, label: single
+              ? t('board.launch.topic.card', { name: topics.find((topic) => topic.id === single.topicId)?.name ?? t('shell.topics.none') })
+              : t('board.launch.topic.cards') },
+            ...topics.map((topic) => ({ value: topic.id, label: topic.name, icon: <span className="grid size-[15px] place-items-center"><TopicMark topic={topic} /></span> })),
+            { value: NO_TOPIC, label: t('shell.topics.none') },
+          ]} />
         ) : null}
 
         <div className="flex flex-col gap-1.5">

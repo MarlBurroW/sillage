@@ -31,7 +31,7 @@ export function useCards(projectId: string | undefined, live = false) {
 export function useCreateCard(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { title: string; description?: string; column?: CardColumn; github?: boolean }) =>
+    mutationFn: (input: { title: string; description?: string; column?: CardColumn; github?: boolean; topicId?: string | null }) =>
       api.post<CardDto>(`/api/projects/${projectId}/cards`, input),
     onSuccess: () => {
       invalidateCardCounts(queryClient)
@@ -53,6 +53,7 @@ export function useUpdateCard(projectId: string) {
       description?: string
       column?: CardColumn
       tagIds?: string[]
+      topicId?: string | null
     }) => api.patch<CardDto>(`/api/cards/${id}`, patch),
     onSuccess: (_card, patch) => {
       if (patch.column) invalidateCardCounts(queryClient)

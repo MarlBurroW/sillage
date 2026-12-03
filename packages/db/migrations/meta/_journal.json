@@ -617,6 +617,13 @@
       "when": 1796251755904,
       "tag": "0087_outgoing_hawkeye",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "6",
+      "when": 1796314081792,
+      "tag": "0088_opposite_leo",
+      "breakpoints": true
     }
   ]
 }

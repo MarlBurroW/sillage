@@ -123,6 +123,7 @@ const MAX_ACTION_OUTPUT_WAIT_SECONDS = 45
 /** How long tools wait for daemon request processing. Session starts launch CLIs and sometimes worktrees, usually seconds but longer under load. After this timeout, report that processing continues rather than remain suspended. */
 const REQUEST_WAIT_MS = {
   rename_session: 15000,
+  set_topic: 15000,
   // Lists listening ports like the Services page.
   describe_preview: 15000,
   create_project: 30000,
@@ -276,6 +277,19 @@ function writeDb() {
   return writable
 }
 
+/** Must match TOPIC_NAME_MAX and NO_TOPIC in @sillage/protocol (`packages/protocol/src/topics.ts`). */
+const MAX_TOPIC_NAME_CHARS = 60
+const NO_TOPIC = '@none'
+
+/** Shared by start_session, create_card and update_card; `fallback` says what omitting it does. */
+function topicParam(fallback) {
+  return {
+    type: 'string',
+    maxLength: MAX_TOPIC_NAME_CHARS,
+    description: `Topic, a named group of sessions and cards in the session list: an existing topic name (case-insensitive; your startup context lists them), a new name to create one only when none fits, or \`${NO_TOPIC}\` for no topic. ${fallback}`,
+  }
+}
+
 /** Shared by create_card and update_card. Limits must match CARD_TAG_NAME_MAX and CARD_TAGS_PER_CARD_MAX in @sillage/protocol. */
 const TAGS_PARAM = {
   type: 'array',
@@ -294,11 +308,23 @@ const TOOLS = [
     name: 'rename_session',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description:
-      "Give your own session a short, descriptive title for the sidebar. Do this once you understand the request: use 3 to 6 words in the user's language, naming the concrete topic (for example “Sidebar redesign”), without a preamble or progress report. Change it only if the main topic changes. A title manually chosen by the user takes priority: if Sillage preserves it, do not retry. Cannot rename another session.",
+      "Give your own session a short, descriptive title for the sidebar. Do this once you understand the request: use 3 to 6 words in the user's language, naming the concrete subject (for example “Sidebar redesign”), without a preamble or progress report. Change it only if the main subject changes. A title manually chosen by the user takes priority: if Sillage preserves it, do not retry. Cannot rename another session.",
     inputSchema: {
       type: 'object',
       properties: { title: { type: 'string', minLength: 1, maxLength: MAX_SESSION_TITLE_CHARS, description: `Single-line title, at most ${MAX_SESSION_TITLE_CHARS} characters.` } },
       required: ['title'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_topic',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description:
+      `File your own session under a topic of this project: topics group sessions and cards by subject in the session list. Use it when the user asks you to file or move this session, not on your own initiative. Reuse an existing topic, as listed in your startup context; a new name creates one. \`${NO_TOPIC}\` takes the session out of every topic. Cannot file another session.`,
+    inputSchema: {
+      type: 'object',
+      properties: { topic: { type: 'string', minLength: 1, maxLength: MAX_TOPIC_NAME_CHARS, description: `Topic name, case-insensitive, or \`${NO_TOPIC}\`.` } },
+      required: ['topic'],
       additionalProperties: false,
     },
   },
@@ -529,6 +555,7 @@ const TOOLS = [
         title: { type: 'string', description: 'New nonempty title (at most 200 characters).' },
         description: { type: 'string', description: 'New full description in Markdown (at most 20,000 characters).' },
         tags: TAGS_PARAM,
+        topic: topicParam('Omit to keep the current one.'),
       },
       required: ['number'],
     },
@@ -550,6 +577,7 @@ const TOOLS = [
             "Markdown description understandable without this thread: symptoms, relevant files and lines, reproduction steps and a possible fix. Use `card:12` to cite another card; `#12` stays plain text.",
         },
         tags: TAGS_PARAM,
+        topic: topicParam('Omit to file it under your own session\'s topic.'),
         github: {
           type: 'boolean',
           description:
@@ -750,6 +778,7 @@ const TOOLS = [
           type: 'integer',
           description: 'Card number to handle. The session is attached to it; todo cards move to in_progress.',
         },
+        topic: topicParam("Omit to use the card's topic, else your own session's."),
       },
       required: ['prompt'],
     },
@@ -1287,6 +1316,7 @@ const SESSION_ONLY_TOOLS = new Set([
   'list_project_folders',
   'move_session',
   'rename_session',
+  'set_topic',
   'attach_card',
   'detach_card',
   'send_session_message',
@@ -1737,11 +1767,13 @@ function listSessions(withinMinutes) {
               c.loop_count AS loops,
               c.updated_at AS updatedAt,
               w.name AS worktree,
+              t.name AS topic,
               coalesce(w.path, p.workspace_path, d.path) AS path
        FROM conversations AS c
        LEFT JOIN projects AS p ON p.id = c.project_id
        LEFT JOIN worktrees AS w ON w.id = c.worktree_id
        LEFT JOIN personal_workspaces AS d ON d.id = c.workspace_id
+       LEFT JOIN topics AS t ON t.id = c.topic_id
        WHERE ${scope.sql}
          AND c.id != ?
          AND c.archived_at IS NULL
@@ -2012,7 +2044,8 @@ function renderSessions(rows, withinMinutes) {
     const tree = git
       ? `, branch ${git.branch}${git.dirty > 0 ? `, ${git.dirty} modified file(s)` : ''}`
       : ''
-    return `- ${row.id} | ${sessionReference(row.id)} | ${row.agent} | ${describeActivity(row)} | ${where}${tree} | ${ago(row.updatedAt)}\n  ${row.title}`
+    const topic = row.topic ? ` | topic “${row.topic}”` : ''
+    return `- ${row.id} | ${sessionReference(row.id)} | ${row.agent} | ${describeActivity(row)} | ${where}${tree}${topic} | ${ago(row.updatedAt)}\n  ${row.title}`
   })
   return `${rows.length} conversation(s), ${withinMinutes} min window:\n${lines.join('\n')}`
 }
@@ -2108,9 +2141,11 @@ function listCards(column, tag, cursor, limit) {
        )
        SELECT c.id, c.number, c.title, c.column, c.description, page.total,
               (SELECT COUNT(*) FROM conversations AS v WHERE v.card_id = c.id) AS sessions,
-              i.number AS issue, i.author AS issueAuthor, i.detached AS detached
+              i.number AS issue, i.author AS issueAuthor, i.detached AS detached,
+              tp.name AS topic
        FROM page JOIN cards AS c ON c.id = page.id
        LEFT JOIN card_issues AS i ON i.card_id = c.id
+       LEFT JOIN topics AS tp ON tp.id = c.topic_id
        ORDER BY page.column_order, page.position, page.number`,
     )
     .all(...params, limit, cursor)
@@ -2195,8 +2230,9 @@ function renderActions(actions) {
 function readCard(number) {
   const card = db
     .prepare(
-      `SELECT id, number, title, column, description, created_at AS createdAt
-       FROM cards WHERE project_id = ? AND number = ?`,
+      `SELECT c.id, c.number, c.title, c.column, c.description, c.created_at AS createdAt, t.name AS topic
+       FROM cards AS c LEFT JOIN topics AS t ON t.id = c.topic_id
+       WHERE c.project_id = ? AND c.number = ?`,
     )
     .get(callScope().projectId, number)
   if (!card) return null
@@ -2623,7 +2659,8 @@ function renderCards(rows, column, tag, cursor) {
           ? ` (from GitHub issue #${row.issue}, detached)`
           : ` (GitHub #${row.issue}${row.issueAuthor ? ` by @${row.issueAuthor}` : ''})`
     const tags = row.tags.length > 0 ? ` {${row.tags.join(', ')}}` : ''
-    return `- card:${row.number} [${COLUMN_LABELS[row.column] ?? row.column}] ${row.title}${tags}${issue}${sessions}${self}${summary}`
+    const topic = row.topic ? ` (topic “${row.topic}”)` : ''
+    return `- card:${row.number} [${COLUMN_LABELS[row.column] ?? row.column}] ${row.title}${tags}${topic}${issue}${sessions}${self}${summary}`
   })
 
   const link = boardLink()
@@ -2652,6 +2689,7 @@ function renderCard(card) {
   }
 
   if (card.tags.length > 0) parts.push(`Tags: ${card.tags.join(', ')}`)
+  if (card.topic) parts.push(`Topic: ${card.topic}; sessions launched for this card start under it.`)
   parts.push(card.description.trim() || '(no description)')
   if (card.attachments.length) {
     parts.push('Attachments — local files to inspect with your reading tools:\n' +
@@ -3424,6 +3462,7 @@ async function callTool(name, args) {
 
   if (
     name === 'rename_session' ||
+    name === 'set_topic' ||
     name === 'describe_preview' ||
     name === 'attach_project_folder' ||
     name === 'link_cards' ||
@@ -3461,6 +3500,12 @@ async function callTool(name, args) {
       const title = typeof args?.title === 'string' ? args.title.trim() : ''
       if (!title || title.length > MAX_SESSION_TITLE_CHARS) {
         return { ...text(`The \`title\` parameter must contain 1 to ${MAX_SESSION_TITLE_CHARS} characters.`), isError: true }
+      }
+    }
+    if (name === 'set_topic') {
+      const topic = typeof args?.topic === 'string' ? args.topic.trim() : ''
+      if (!topic || topic.length > MAX_TOPIC_NAME_CHARS) {
+        return { ...text(`The \`topic\` parameter must contain 1 to ${MAX_TOPIC_NAME_CHARS} characters: a topic name, or \`${NO_TOPIC}\`.`), isError: true }
       }
     }
     if (name === 'describe_preview') {

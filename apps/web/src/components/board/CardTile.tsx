@@ -7,6 +7,8 @@ import { liveStatus, subscribeStatus } from '../../lib/conversation-status'
 import { relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { useCardWorktrees } from '../../lib/worktrees'
+import { useTopics } from '../../lib/topics'
+import { TopicLabel } from '../TopicMark'
 import { AgentIcon } from '../AgentIcon'
 import { WorktreeStateIcon, WorktreeStateLine } from '../WorktreeTag'
 import { cx } from '../ui'
@@ -29,6 +31,8 @@ interface CardTileProps {
   picked?: boolean
   /** Controls beside the drag handle, such as the launch button. Hidden while picking. */
   actions?: ReactNode
+  /** False while the board shows a single topic: every card there carries the same one. */
+  showTopic?: boolean
   onOpen?: (event: MouseEvent) => void
 }
 
@@ -82,11 +86,13 @@ function CardTree({ tree, others }: { tree: WorktreeStatusDto; others: WorktreeS
  * (6px mouse, touch long-press) distinguish clicks. Keyboard uses Space for both actions, so the
  * body remains an open button and only the handle starts dragging, preserving mouse-free access.
  */
-export function CardTile({ card, selected = false, overlay = false, disabled = false, showArrival = false, picked = false, actions, onOpen }: CardTileProps) {
+export function CardTile({ card, selected = false, overlay = false, disabled = false, showArrival = false, picked = false, actions, showTopic = true, onOpen }: CardTileProps) {
   const t = useTranslate()
   const activity = useCardActivity(card)
   const working = activity !== 'idle'
   const [tree, ...otherTrees] = useCardWorktrees(card)
+  const { data: topics } = useTopics(card.topicId ? card.projectId : null)
+  const topic = showTopic && card.topicId ? topics?.find((entry) => entry.id === card.topicId) : undefined
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
     useSortable({ id: card.id, disabled: overlay || disabled })
   // dnd-kit types listeners as Function; these come from its three sensors.
@@ -133,8 +139,10 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
         </p>
       ) : null}
 
-      {sessions > 0 || links > 0 || tree || branch || card.attachmentCount > 0 || showArrival || working ? (
+      {topic || sessions > 0 || links > 0 || tree || branch || card.attachmentCount > 0 || showArrival || working ? (
         <div className="mt-3 flex flex-wrap border-t border-line/60 pt-2.5 items-center gap-x-2.5 gap-y-1 text-[0.6875rem] text-ink-faint">
+          {/* First in the foot: where the card lives, in the small capitals of its heading in the session list. */}
+          {topic ? <TopicLabel topic={topic} /> : null}
           {showArrival ? (
             <span className="inline-flex items-center gap-1" title={t('board.card.arrived', { when: relativeDate(card.columnEnteredAt) })}>
               <Clock size={11} />

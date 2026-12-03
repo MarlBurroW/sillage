@@ -129,6 +129,36 @@ img.nav-project-mark { background: none; }
 .sidebar-archives { flex-shrink: 0; max-height: 40%; display: flex; flex-direction: column; }
 .sidebar-archives > button { display: flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 36px; padding: 5px 12px; color: var(--sg-ink-faint); font-size: 12px; }
 .sidebar-archives > ul { min-height: 0; overflow-y: auto; }
+
+/*
+ * Topics: a project's sessions grouped under headings. A heading is small capitals, a count and a
+ * rule, never bold ink, so it cannot read as an unread session; its square mark carries the topic's
+ * colour (round marks are tags and states). Hover actions sit over the rule instead of keeping room
+ * for themselves, so long names keep their width.
+ */
+.nav-topic { margin-top: 10px; }
+.nav-topic-head { position: relative; display: flex; align-items: center; min-height: 28px; border-radius: 5px; }
+.nav-topic-toggle { display: flex; flex: 1; align-items: center; gap: 6px; align-self: stretch; min-width: 0; padding: 0 3px 0 11px; color: var(--sg-ink-faint); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+.nav-topic-toggle:hover { color: var(--sg-ink-soft); }
+.nav-topic-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-topic-count { flex-shrink: 0; font-size: 10px; font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.nav-topic-rule { flex: 1; min-width: 10px; height: 1px; background: var(--sg-line); }
+.nav-topic-chevron { flex-shrink: 0; opacity: 0; transition: transform .15s; }
+.nav-topic-head[data-folded='false'] .nav-topic-chevron { transform: rotate(90deg); }
+.nav-topic-head:hover .nav-topic-chevron, .nav-topic-head[data-folded='true'] .nav-topic-chevron, .nav-topic-toggle:focus-visible .nav-topic-chevron { opacity: 1; }
+.nav-topic-actions { position: absolute; top: 50%; right: 19px; display: flex; align-items: center; gap: 1px; padding-left: 6px; background: var(--sg-surface); opacity: 0; transform: translateY(-50%); }
+.nav-topic-head:hover .nav-topic-actions, .nav-topic-head:focus-within .nav-topic-actions, .nav-topic-actions:has([data-state='open']) { opacity: 1; }
+.nav-topic-action { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; color: var(--sg-ink-faint); }
+.nav-topic-action:hover, .nav-topic-action[data-state='open'] { background-color: var(--sg-surface-high); color: var(--sg-ink); }
+.nav-topic-input { width: 100%; height: 26px; padding: 0 6px; border: 1px solid var(--sg-accent); border-radius: 4px; background: var(--sg-sunken); color: var(--sg-ink); font-size: 12px; outline: none; }
+.nav-topic-naming { padding-left: 4px; }
+.nav-topic-empty { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 11px; border-radius: 5px; color: var(--sg-ink-faint); font-size: 11.5px; }
+.nav-topic-empty:hover { background-color: var(--sg-surface-high); color: var(--sg-ink); }
+.nav-topic-loose { display: flex; align-items: center; min-height: 32px; margin: 2px 0 4px; padding: 0 11px; border: 1px dashed var(--sg-line-strong); border-radius: 5px; color: var(--sg-ink-faint); font-size: 11.5px; }
+.nav-topic-drop { background-color: color-mix(in oklch, var(--sg-accent-wash) 70%, transparent); outline: 1px dashed var(--sg-accent); outline-offset: -1px; }
+/* A topic's mark wherever it appears, and its name as a fact about something else (a card). */
+.topic-mark { display: inline-block; flex-shrink: 0; border-radius: 2px; }
+.topic-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 11rem; color: var(--sg-ink-faint); font-size: 9.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .sidebar-account-avatar { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid var(--sg-line-strong); border-radius: 50%; font-size: 11px; }
 .sidebar-project-link:hover, .sidebar-session:hover, .sidebar-add-session:hover, .sidebar-session-menu:hover, .sidebar-session-details:hover, .sidebar-archives > button:hover, .sidebar-account:hover { background-color: var(--sg-surface-high); }
 .sidebar-session :focus-visible, .sidebar-layout button:focus-visible, .sidebar-layout a:focus-visible { outline: 2px solid var(--sg-accent); outline-offset: -2px; }
@@ -206,6 +236,12 @@ a.session-preview-card:hover { border-color: var(--sg-line-strong); }
   .sidebar-session-age { visibility: hidden; }
   .sidebar-session-menu, .sidebar-session-info { opacity: 1; }
   .sidebar-session-filter input { font-size: 16px; }
+  /* No hover: a heading keeps its menu in sight, which also starts a session in it. */
+  .nav-topic-head { min-height: 44px; }
+  .nav-topic-actions { opacity: 1; }
+  .nav-topic-new { display: none; }
+  .nav-topic-action { width: 40px; height: 40px; }
+  .nav-topic-empty, .nav-topic-loose { min-height: 44px; }
 }
 
 /* Inline references share the sidebar's details, while keeping navigation and touch details distinct. */

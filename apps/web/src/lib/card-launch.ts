@@ -159,6 +159,8 @@ export function useCardLaunch(projectId: string, isRepository: boolean) {
     config: AgentConfig
     place: LaunchPlace
     instruction: string
+    /** A topic for every launched session; absent, each session starts under its card's topic. */
+    topic?: { id: string | null }
   }): Promise<LaunchOutcome[]> => {
     const outcomes: LaunchOutcome[] = []
     const instruction = input.instruction.trim()
@@ -174,6 +176,7 @@ export function useCardLaunch(projectId: string, isRepository: boolean) {
             config: input.config,
             worktreeId,
             cardId: card.id,
+            topicId: input.topic ? input.topic.id : card.topicId,
             title: card.title,
             firstMessage: { clientMessageId: uuidv4(), text, attachmentIds: [], mentions: [], skills: [] },
           })

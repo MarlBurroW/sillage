@@ -36,6 +36,15 @@ The tool has no target-session parameter and is unavailable in global mode.
 Existing unnamed sessions receive the instruction when their runner next starts;
 disabling Sillage MCP keeps the native CLI naming behavior.
 
+Topics group a project's sessions and cards by subject in the session list.
+`set_topic({ topic })` files the agent's own session under one, by name
+(case-insensitive, a new name creates the topic) or `@none` to take it out; the
+startup context lists the project's topics and asks agents to use it only when the
+user asks. `start_session`, `create_card` and `update_card` take the same `topic`
+parameter: omitted, a started session takes the card's topic, else the delegating
+session's, and a new card takes the session's. Like `rename_session`, `set_topic`
+has no target-session parameter, is unavailable in global mode, and needs no approval.
+
 Likewise, `describe_preview({ port, title?, path?, show? })` presents a dev server
 the session started in its thread, with a title and the page to open; the thread shows
 no server the agent did not present (see [previews](previews.md)). It

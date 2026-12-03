@@ -139,8 +139,9 @@ export function registerClaudeSessionRoutes(
       projectId: project.id,
       worktreeId: null,
       workspaceId: null,
-      // CLI-imported sessions do not originate from cards.
+      // CLI-imported sessions do not originate from cards, nor sit in a topic yet.
       cardId: null,
+      topicId: null,
       userId: user.id,
       title: importTitle(info, prepared.firstPrompt),
       titleSetByUser: false,

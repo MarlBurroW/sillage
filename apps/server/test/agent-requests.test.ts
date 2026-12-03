@@ -21,6 +21,7 @@ import {
   previewLabels,
   projects,
   runMigrations,
+  topics,
   userSettings,
   users,
 } from '@sillage/db'
@@ -33,6 +34,7 @@ import { AgentRequests, matchEffort, matchModel } from '../src/sessions/agent-re
 import { adoptSessionTitle } from '../src/conversations/title.js'
 import { liveSessionContext, projectOverview } from '../src/agents/overview.js'
 import { recordSeen, seenPreviews } from '../src/previews/targets.js'
+import { createTopic } from '../src/topics/topics.js'
 
 const model = (value: string, displayName: string, efforts: string[], isDefault = false): AgentModelDto => ({
   value,
@@ -340,7 +342,7 @@ test('every CLI receives a naming instruction, respecting manual titles and disa
   }
   assert.doesNotMatch(overview(false), /rename_session/)
   adoptSessionTitle(db, statusBus, 'self', 'Refonte de la sidebar', 'agent')
-  assert.match(overview(), /Keep it unless the main topic changes/)
+  assert.match(overview(), /Keep it unless the main subject changes/)
   db.update(conversations).set({ titleSetByUser: true }).run()
   assert.doesNotMatch(overview(), /rename_session/)
 })
@@ -357,7 +359,7 @@ test('the system-prompt overview stays identical while titles and neighbors chan
   // The moving part carries what changed instead.
   const live = liveSessionContext(db, { projectId: 'project', conversationId: 'self', sillageMcp: true, activity: true }) ?? ''
   assert.match(live, /1 currently working/)
-  assert.match(live, /Keep it unless the main topic changes/)
+  assert.match(live, /Keep it unless the main subject changes/)
 })
 
 test('matchModel finds a model by the name the user says, and never guesses between two', () => {
@@ -802,4 +804,60 @@ test('work_log sums active time per day and project, leaving long pauses out', a
   assert.doesNotMatch(closed, /Timesheet export/)
   assert.match(closed, /Only this project is listed\. .*Act on my other projects/)
   assert.equal((await mcp('self', 'work_log', { from: '2026-11-18', to: '2026-10-01' })).isError, true)
+})
+
+test('agents file their own session under a topic and keep delegated work and cards in it', async (t) => {
+  const { db, conversation, mcp, statusBus } = await harness(t)
+  conversation('lead')
+  conversation('other')
+  let lists = 0
+  statusBus.on('lists', () => { lists += 1 })
+  const kafka = createTopic(db, 'project', { name: 'Migration Kafka' }, { userId: 'owner', conversationId: null })
+  const topicOf = (id: string) => db.select({ topicId: conversations.topicId }).from(conversations).where(eq(conversations.id, id)).get()?.topicId
+
+  // Names match regardless of case: an agent reuses the heading rather than adding a twin.
+  const filed = await mcp('lead', 'set_topic', { topic: 'migration KAFKA' })
+  assert.equal(filed.isError, undefined, filed.content[0]?.text)
+  assert.match(filed.content[0]!.text, /under topic “Migration Kafka”/)
+  assert.equal(topicOf('lead'), kafka.id)
+  assert.ok(lists > 0, 'session lists refresh')
+  assert.equal(db.select().from(topics).all().length, 1)
+
+  // Delegated work and noted cards land under the delegating session's topic unless told otherwise.
+  const started = await mcp('lead', 'start_session', { prompt: 'Écrire le runbook.' })
+  assert.match(started.content[0]!.text, /Filed under topic “Migration Kafka”/)
+  const child = db.select().from(agentRequests).where(eq(agentRequests.kind, 'start_session')).get()!.launchedConversationId!
+  assert.equal(topicOf(child), kafka.id)
+  const noted = await mcp('lead', 'create_card', { title: 'Rejouer la DLQ' })
+  assert.match(noted.content[0]!.text, /Topic: Migration Kafka\./)
+  const card = db.select().from(cards).where(eq(cards.title, 'Rejouer la DLQ')).get()!
+  assert.equal(card.topicId, kafka.id)
+
+  // A new name creates the topic; `@none` takes the card out of every topic.
+  const moved = await mcp('lead', 'update_card', { number: card.number, topic: 'Astreinte' })
+  assert.match(moved.content[0]!.text, /Topic: Astreinte \(new topic, created for it\)/)
+  const oncall = db.select().from(topics).where(eq(topics.name, 'Astreinte')).get()!
+  assert.equal(oncall.createdByConversationId, 'lead')
+  assert.equal(db.select().from(cards).get()?.topicId, oncall.id)
+  assert.match((await mcp('lead', 'read_card', { number: card.number })).content[0]!.text, /Topic: Astreinte;/)
+  assert.match((await mcp('lead', 'list_cards', {})).content[0]!.text, /Rejouer la DLQ \(topic “Astreinte”\)/)
+  await mcp('lead', 'update_card', { number: card.number, topic: '@none' })
+  assert.equal(db.select().from(cards).get()?.topicId, null)
+
+  // A card's topic wins over the delegating session's when launching it.
+  db.update(cards).set({ topicId: oncall.id }).where(eq(cards.id, card.id)).run()
+  await mcp('lead', 'start_session', { prompt: 'Traiter la carte.', card: card.number })
+  const launched = db.select().from(conversations).where(eq(conversations.cardId, card.id)).get()!
+  assert.equal(launched.topicId, oncall.id)
+
+  assert.match((await mcp('other', 'list_sessions', { within_minutes: 1440 })).content[0]!.text, /topic “Migration Kafka”/)
+  const context = liveSessionContext(db, { projectId: 'project', conversationId: 'lead', sillageMcp: true, activity: true }) ?? ''
+  assert.match(context, /filed under topic “Migration Kafka” in the session list, beside “[^”]+” \(session:/)
+  assert.match(context, /Project topics, the groups of sessions and cards in the session list: “Astreinte”, “Migration Kafka”\./)
+  assert.match(context, /file this session with `set_topic` only when the user asks/)
+
+  const out = await mcp('lead', 'set_topic', { topic: '@none' })
+  assert.match(out.content[0]!.text, /outside every topic/)
+  assert.equal(topicOf('lead'), null)
+  assert.equal((await mcp('lead', 'set_topic', { topic: '' })).isError, true)
 })

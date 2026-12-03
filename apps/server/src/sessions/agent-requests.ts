@@ -47,9 +47,10 @@ import { SessionLaunches } from './agent-requests-launch.js'
 import { LaunchConfigs } from './agent-requests-models.js'
 import { ScheduleRequests } from './agent-requests-schedules.js'
 import { SessionOperations } from './agent-requests-sessions.js'
-import { describeError, Refusal, type Requester } from './agent-requests-shared.js'
+import { describeError, Refusal, topicParam, type Requester } from './agent-requests-shared.js'
 import { describePreview } from './agent-requests-previews.js'
 import { WorktreeRequests } from './agent-requests-worktrees.js'
+import { setConversationTopic } from '../topics/topics.js'
 
 export { launchRefusal, MAX_LAUNCH_DEPTH, MAX_LAUNCH_PROMPT_CHARS } from './agent-requests-launch.js'
 export { matchEffort, matchModel } from './agent-requests-models.js'
@@ -222,6 +223,17 @@ export class AgentRequests {
         this.settle(request.id, result === 'protected' ? 'The user chose the title; it is preserved.' : `Your session title: “${title}”.`, false)
         return
       }
+      if (request.kind === 'set_topic') {
+        if (!conversation?.projectId) throw new Refusal('This tool files your own project session only; personal discussions have no topics.')
+        if (typeof payload.topic !== 'string' || !payload.topic.trim()) throw new Refusal('The `topic` parameter is required: a topic name, or `@none`.')
+        const topic = topicParam(this.ctx.db, conversation.projectId, payload.topic, conversation.topicId, conversation)
+        setConversationTopic(this.ctx.db, conversation.id, topic.id)
+        this.sessions.statusBus.emit('lists')
+        this.settle(request.id, topic.name
+          ? `Your session is under topic “${topic.name}”${topic.created ? ', created for it' : ''}.`
+          : 'Your session is outside every topic.', false)
+        return
+      }
       if (request.kind === 'describe_preview') {
         if (!conversation) throw new Refusal('This tool only presents dev servers your own session started.')
         this.settle(request.id, await describePreview(this.ctx, conversation, user, payload), false)
@@ -287,6 +299,8 @@ export class AgentRequests {
             projectId: project.id,
             personal: conversation.projectId === null,
             worktreeId: conversation.projectId === project.id ? conversation.worktreeId : null,
+            // A topic belongs to one project: work started elsewhere does not inherit it.
+            topicId: conversation.projectId === project.id ? conversation.topicId : null,
             // Named in what it starts or signs there, so the other project's sessions know where it comes from.
             fromProject: conversation.projectId && conversation.projectId !== project.id
               ? this.ctx.db.select({ name: projects.name }).from(projects).where(eq(projects.id, conversation.projectId)).get()?.name
@@ -433,6 +447,7 @@ export class AgentRequests {
       agent: token?.agent ?? 'claude',
       apiToken: token,
       worktreeId: null,
+      topicId: null,
       scheduleId: null,
       title: user.displayName,
     }

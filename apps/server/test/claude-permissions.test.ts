@@ -58,7 +58,7 @@ for (const mode of ['manual', 'bypassPermissions'] as const) {
       assert.ok(args.includes(`--permission-mode=${mode === 'manual' ? 'default' : mode}`))
       assert.equal(args.includes('--allow-dangerously-skip-permissions'), mode === 'bypassPermissions')
       assert.equal(args.includes(`--resume=${resume}`), resume !== null)
-      assert.ok(args.includes('--allowedTools=mcp__sillage__rename_session'), 'only session naming is pre-authorized')
+      assert.ok(args.includes('--allowedTools=mcp__sillage__rename_session,mcp__sillage__set_topic'), 'only session naming and filing are pre-authorized')
 
       // Managers must restart CLIs in both directions: control acknowledgments alone
       // must not imply live application.

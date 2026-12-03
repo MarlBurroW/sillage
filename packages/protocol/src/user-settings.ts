@@ -58,6 +58,11 @@ export interface UserSettingsDto {
    */
   collapsedProjects: string[]
   /**
+   * Topics folded in the session list, like collapsed projects: per account, since topics are
+   * shared and one member folding "On call" must not fold it for the others.
+   */
+  collapsedTopics: string[]
+  /**
    * CLIs to hide while uninstalled.
    *
    * Someone using only Claude Code need not see three “Install” buttons for every new session.
@@ -365,6 +370,7 @@ export const storedUserSettingsSchema = z
     // while cleanup would require touching these settings on every deletion,
     // including for accounts that no longer sign in.
     collapsedProjects: z.array(z.string()).default([]).catch([]),
+    collapsedTopics: z.array(z.string()).default([]).catch([]),
     hiddenAgents: z.array(agentKindSchema).default([]).catch([]),
     boardOrder: z.record(z.string(), boardOrderSchema).default({}).catch({}),
     projectsDir: z.string().nullable().default(null).catch(null),
@@ -382,6 +388,7 @@ export const storedUserSettingsSchema = z
     news: DEFAULT_NEWS_PREFERENCES,
     agentDefaults: DEFAULT_AGENT_DEFAULTS,
     collapsedProjects: [],
+    collapsedTopics: [],
     hiddenAgents: [],
     boardOrder: {},
     projectsDir: null,
@@ -405,6 +412,8 @@ export const updateUserSettingsBodySchema = z.object({
   agentDefault: agentConfigSchema.optional(),
   /** Whole list: display state, not an opening-history log. */
   collapsedProjects: z.array(z.string().uuid()).optional(),
+  /** Whole list, for the same reason. */
+  collapsedTopics: z.array(z.string().uuid()).optional(),
   /** Whole list, for the same reason. */
   hiddenAgents: z.array(agentKindSchema).optional(),
   /** Order for one board; other projects keep theirs. */
