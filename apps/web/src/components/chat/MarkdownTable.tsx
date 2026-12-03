@@ -61,11 +61,11 @@ export function MarkdownTable({ html, rows }: { html: string; rows: string[][] }
       <div className="flex items-center gap-1 border-b border-line px-2 py-1">
         <span className="min-w-0 flex-1 truncate text-[0.6875rem] text-ink-faint">
           {/* The first row is the header, not data. */}
-          {Math.max(rows.length - 1, 0)} ligne{rows.length > 2 ? 's' : ''}
+          {t(rows.length === 2 ? 'markdown.table.rowCountOne' : 'markdown.table.rowCountMany', { count: Math.max(rows.length - 1, 0) })}
         </span>
         <ToolbarButton
           label={t('markdown.table.downloadCsv')}
-          onClick={() => downloadText('tableau.csv', toCsv(rows), 'text/csv')}
+          onClick={() => downloadText(t('markdown.table.csvFilename'), toCsv(rows), 'text/csv')}
         >
           <Sheet size={13} />
         </ToolbarButton>
