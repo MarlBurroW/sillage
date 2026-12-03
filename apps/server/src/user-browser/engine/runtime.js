@@ -8,6 +8,22 @@
 function createEngine(injected, version) {
   const message = (err) => (err && err.message) || String(err)
 
+  // Set once this document starts loading another page. A form post or a link keeps the old
+  // document alive until the server answers, so the tools would read the page they just left and
+  // an agent could submit twice; with this flag they wait for the next page instead. One engine
+  // per document: the next page starts with a fresh one, and the flag false.
+  let leaving = false
+  const navigation = globalThis.navigation
+  if (navigation) {
+    navigation.addEventListener('navigate', (event) => {
+      if (!event.destination.sameDocument && !event.downloadRequest) leaving = true
+    })
+    // The page intercepted it (a client-side router) or it was cancelled: this document stays.
+    navigation.addEventListener('navigatesuccess', () => { leaving = false })
+    navigation.addEventListener('navigateerror', () => { leaving = false })
+  }
+  addEventListener('beforeunload', () => { leaving = true })
+
   /** Snapshot references only resolve against the latest snapshot of this document. */
   function resolve(ref) {
     if (typeof ref !== 'string' || !ref) throw new Error('A `target` reference from the page snapshot is required.')
@@ -111,6 +127,9 @@ function createEngine(injected, version) {
 
   const actions = {
     ready: () => document.readyState,
+
+    /** Whether an action sent this document away, and how far its own loading got. */
+    page: () => ({ leaving, readyState: document.readyState }),
 
     snapshot: ({ depth }) => ({
       url: location.href,

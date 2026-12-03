@@ -1,3 +1,4 @@
+import { UserBrowserError } from './extension-link.js'
 import type { BrowserView, UserBrowserHub } from './hub.js'
 import type { Lease } from './relay.js'
 
@@ -15,6 +16,10 @@ export interface ToolResult {
 
 /** Lets handlers run and renders start before the snapshot that reports an action's effect. */
 const SETTLE_MS = 400
+/** How long the page an action loads may take to arrive; past this, the tools read what is there. */
+const NAVIGATION_TIMEOUT_MS = 15_000
+/** Refusals that waiting would not change. */
+const LASTING = new Set(['not_held', 'offline', 'switched_off', 'user_scripts_off', 'no_conversation'])
 /** Agents read snapshots whole; past this, the rest of the page is cut with a note. */
 const MAX_SNAPSHOT_CHARS = 60_000
 
@@ -83,7 +88,7 @@ class Tools {
   async act(name: string, args: Args): Promise<ToolResult> {
     const tabId = this.tab()
     await this.engine(name, args, tabId)
-    await delay(SETTLE_MS)
+    await this.settle(tabId)
     return this.result(await this.snapshot(undefined, tabId))
   }
 
@@ -91,8 +96,27 @@ class Tools {
     const tabId = this.tab()
     await this.engine('type', { target: args.target, text: typeof args.text === 'string' ? args.text : '', submit: args.submit === true }, tabId)
     if (args.submit !== true) return this.result(`Typed into ${typeof args.element === 'string' ? args.element : args.target}.`)
-    await delay(SETTLE_MS)
+    await this.settle(tabId)
     return this.result(await this.snapshot(undefined, tabId))
+  }
+
+  /**
+   * Waits for what an action caused. When it loads another page, the old document keeps answering
+   * until the server replies: reading it would show the page unchanged, and an agent could submit
+   * twice. So wait until a new document has replaced it; between the two, nothing answers.
+   */
+  private async settle(tabId: number): Promise<void> {
+    await delay(SETTLE_MS)
+    const deadline = Date.now() + NAVIGATION_TIMEOUT_MS
+    while (Date.now() < deadline) {
+      try {
+        const page = await this.engine('page', {}, tabId) as { leaving: boolean; readyState: string }
+        if (!page.leaving && page.readyState !== 'loading') return
+      } catch (err) {
+        if (err instanceof UserBrowserError && LASTING.has(err.code)) return
+      }
+      await delay(250)
+    }
   }
 
   async navigate(url: string): Promise<ToolResult> {
