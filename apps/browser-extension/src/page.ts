@@ -17,11 +17,12 @@ export interface PageResult {
 }
 
 /**
- * The visible sign that an agent holds the tab: a glowing frame around the viewport and a pill
- * naming the session, with a button to take the tab back. Pointer events pass through the frame,
- * and the host is hidden from accessibility so the agent's own reading of the page skips it.
+ * The visible sign that an agent holds the tab: the viewport framed in Sillage's wake colours, and
+ * a pill naming the session with a button to take the tab back. Pointer events pass through the
+ * frame, and the host is hidden from accessibility so the agent's own reading of the page skips it.
+ * The page's fonts are not ours to load, so the pill uses the system's.
  */
-export function overlayInPage(show: boolean, label: string, takeBack: string): void {
+export function overlayInPage(show: boolean, session: string, takeBack: string): void {
   const id = 'sillage-agent-overlay'
   document.getElementById(id)?.remove()
   if (!show) return
@@ -31,21 +32,29 @@ export function overlayInPage(show: boolean, label: string, takeBack: string): v
   host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;'
   const root = host.attachShadow({ mode: 'closed' })
   root.innerHTML = `<style>
-    .frame { position: fixed; inset: 0; animation: breathe 2.6s ease-in-out infinite; }
+    .frame { position: fixed; inset: 0; border: 2px solid transparent; border-image: linear-gradient(120deg, #c062e0, #e8588f) 1;
+      animation: breathe 2.8s ease-in-out infinite; }
     @keyframes breathe {
-      0%, 100% { box-shadow: inset 0 0 0 2px rgba(83, 92, 218, .85), inset 0 0 18px 4px rgba(83, 92, 218, .32); }
-      50% { box-shadow: inset 0 0 0 2px rgba(143, 155, 255, 1), inset 0 0 36px 10px rgba(143, 155, 255, .5); }
+      0%, 100% { box-shadow: inset 0 0 16px 2px rgba(192, 98, 224, .26); }
+      50% { box-shadow: inset 0 0 38px 8px rgba(232, 88, 143, .34); }
     }
-    .pill { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center;
-      padding: 5px 6px 5px 12px; border-radius: 999px; background: rgba(23, 24, 31, .9); color: #fff; pointer-events: auto;
-      font: 500 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 4px 18px rgba(0, 0, 0, .28); }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: #8f9bff; animation: pulse 1.3s ease-in-out infinite; }
-    @keyframes pulse { 50% { opacity: .3; } }
-    button { all: unset; cursor: pointer; padding: 3px 11px; border-radius: 999px; background: rgba(255, 255, 255, .15); }
-    button:hover { background: rgba(255, 255, 255, .26); }
-    @media (prefers-reduced-motion: reduce) { .frame, .dot { animation: none; } }
-  </style><div class="frame"></div><div class="pill"><span class="dot"></span><span class="label"></span><button type="button"></button></div>`
-  root.querySelector('.label')!.textContent = label
+    .pill { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center;
+      max-width: min(480px, calc(100vw - 32px)); padding: 5px 5px 5px 11px; border-radius: 999px; pointer-events: auto;
+      background: rgba(26, 19, 28, .92); color: #f6f1f7; border: 1px solid rgba(255, 255, 255, .09);
+      box-shadow: 0 8px 28px rgba(26, 19, 28, .35), 0 0 0 1px rgba(192, 98, 224, .18);
+      font: 500 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    svg { width: 15px; height: 15px; flex: none; }
+    .brand { font-weight: 650; }
+    .session { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(246, 241, 247, .7); }
+    button { all: unset; flex: none; cursor: pointer; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, .12); font-weight: 600; }
+    button:hover { background: rgba(255, 255, 255, .22); }
+    button:focus-visible { outline: 2px solid #e8588f; outline-offset: 1px; }
+    @media (prefers-reduced-motion: reduce) { .frame { animation: none; box-shadow: inset 0 0 24px 4px rgba(192, 98, 224, .28); } }
+  </style><div class="frame"></div><div class="pill">
+    <svg viewBox="0 0 100 100"><defs><linearGradient id="w" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#c062e0"/><stop offset="1" stop-color="#e8588f"/></linearGradient></defs>
+      <g fill="url(#w)"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></g></svg>
+    <span class="brand">Sillage</span><span class="session"></span><button type="button"></button></div>`
+  root.querySelector('.session')!.textContent = session
   const button = root.querySelector('button')!
   button.textContent = takeBack
   button.addEventListener('click', () => void chrome.runtime.sendMessage({ type: 'takeBack' }))

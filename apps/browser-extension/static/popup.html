@@ -6,31 +6,55 @@
 </head>
 <body>
   <header>
-    <img id="mark" src="icons/on-32.png" alt="" width="20" height="20">
+    <!-- The Sillage mark: three waves, lit while agents may use this browser. -->
+    <svg id="mark" class="mark" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id="wake" x1="0" y1="1" x2="1" y2="0">
+          <stop class="from" offset="0"/>
+          <stop class="to" offset="1"/>
+        </linearGradient>
+      </defs>
+      <path class="wave" d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/>
+      <path class="wave" d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/>
+      <path class="wave" d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/>
+    </svg>
     <div class="who">
       <strong id="name"></strong>
-      <span id="instance"></span>
+      <span id="where" class="where"><span id="instance"></span><span id="status" class="status"></span></span>
     </div>
-    <span id="status" class="status"></span>
   </header>
-  <section class="switch-row">
-    <div>
-      <label id="switch-label" for="switch" data-i18n="available"></label>
-      <p id="switch-hint" class="hint"></p>
-    </div>
-    <button id="switch" type="button" role="switch" aria-checked="false" aria-labelledby="switch-label"><span></span></button>
+
+  <main id="linked" hidden>
+    <section id="panel" class="panel">
+      <div class="panel-text">
+        <label id="switch-label" for="switch" data-i18n="available"></label>
+        <p id="switch-hint" class="hint"></p>
+      </div>
+      <button id="switch" type="button" role="switch" aria-checked="false" aria-labelledby="switch-label" aria-describedby="switch-hint"><span></span></button>
+    </section>
+    <section id="rings" class="notice caution" hidden></section>
+    <section id="scripts" class="notice" hidden>
+      <p><strong data-i18n="userScriptsTitle"></strong><span data-i18n="userScriptsHint"></span></p>
+      <button id="scripts-open" type="button" class="quiet" data-i18n="userScriptsOpen"></button>
+    </section>
+    <section class="tabs">
+      <h2 data-i18n="heldTabs"></h2>
+      <ul id="tab-list"></ul>
+      <p id="no-tabs" class="empty" data-i18n="noHeldTabs"></p>
+    </section>
+  </main>
+
+  <section id="away" class="away" hidden>
+    <strong id="away-title"></strong>
+    <p id="away-hint"></p>
   </section>
-  <section id="scripts" class="notice" hidden>
-    <p><strong data-i18n="userScriptsTitle"></strong><span class="hint" data-i18n="userScriptsHint"></span></p>
-    <button id="scripts-open" type="button" class="ghost" data-i18n="userScriptsOpen"></button>
-  </section>
-  <section id="rings" hidden></section>
-  <section class="tabs">
-    <h2 data-i18n="heldTabs"></h2>
-    <ul id="tab-list"></ul>
-    <p id="no-tabs" class="hint" data-i18n="noHeldTabs"></p>
-  </section>
-  <footer><button id="open" type="button" class="link" data-i18n="openSillage"></button></footer>
+
+  <footer id="footer" hidden>
+    <button id="open" type="button" class="open">
+      <span data-i18n="openSillage"></span>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V10M9 2h5v5M14 2 7.5 8.5"/></svg>
+    </button>
+  </footer>
   <script type="module" src="popup.js"></script>
 </body>
 </html>
