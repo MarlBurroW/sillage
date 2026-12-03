@@ -20,6 +20,7 @@ import { TaskResult } from './TaskResult'
 import { ToolCall, ToolCallGroup } from './ToolCall'
 import { TurnChanges } from './TurnChanges'
 import { ErrorBoundary, ItemCrash } from '../ErrorBoundary'
+import { HostSignInFix } from '../ClaudeGuidedLogin'
 
 /**
  * Additional content beneath translated Sillage error titles. Full messages serve log readers
@@ -236,6 +237,7 @@ export function ChatThread({
                 {title ? <span className="font-medium">{title}</span> : null}
                 {title && message ? <br /> : null}
                 {message ? <span className="whitespace-pre-wrap break-words">{message}</span> : null}
+                {item.code === 'claude_host_auth_failed' ? <HostSignInFix /> : null}
               </Banner>
             )
           }

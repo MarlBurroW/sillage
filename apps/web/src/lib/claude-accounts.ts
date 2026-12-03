@@ -124,6 +124,26 @@ export function useStartClaudeLogin() {
   })
 }
 
+/** Renews the host CLI sign-in (administrators); then followed like an account login. */
+export function useStartClaudeHostLogin() {
+  return useMutation({
+    mutationFn: () => api.post<ClaudeLoginStatusDto>('/api/claude-accounts/host-login', {}),
+  })
+}
+
+/** What a finished login changed: the new account, or the host sign-in. */
+function refreshAfterLogin(queryClient: ReturnType<typeof useQueryClient>, status: ClaudeLoginStatusDto) {
+  if (status.state !== 'done') return
+  if (status.kind === 'host') {
+    void queryClient.invalidateQueries({ queryKey: HOST_LOGIN_KEY })
+    // Model lists and the CLI's own usage follow the host sign-in.
+    void queryClient.invalidateQueries({ queryKey: ['usage'] })
+    return
+  }
+  void queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY })
+  void queryClient.invalidateQueries({ queryKey: ['usage'] })
+}
+
 export function useClaudeLoginStatus(loginId: string | null) {
   const queryClient = useQueryClient()
   return useQuery({
@@ -132,10 +152,7 @@ export function useClaudeLoginStatus(loginId: string | null) {
       const status = await api.get<ClaudeLoginStatusDto>(`/api/claude-accounts/login/${encodeURIComponent(loginId ?? '')}`)
       // Polling detects completion; submitting a code merely forwards it. Newly created accounts
       // must appear without reload.
-      if (status.state === 'done') {
-        void queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY })
-        void queryClient.invalidateQueries({ queryKey: ['usage'] })
-      }
+      refreshAfterLogin(queryClient, status)
       return status
     },
     enabled: loginId !== null,
@@ -154,7 +171,7 @@ export function useSubmitClaudeLoginCode(loginId: string | null) {
       api.post<ClaudeLoginStatusDto>(`/api/claude-accounts/login/${encodeURIComponent(loginId ?? '')}/code`, input),
     onSuccess: (status) => {
       queryClient.setQueryData(loginKey(loginId ?? ''), status)
-      if (status.state === 'done') void queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY })
+      refreshAfterLogin(queryClient, status)
     },
   })
 }

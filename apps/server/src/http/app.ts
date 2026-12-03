@@ -340,6 +340,8 @@ export async function buildApp(
   const claudeHostStatus = new ClaudeHostStatus(ctx.db, () => registry.adapter('claude').cli.executable(), notifications, undefined, ctx.config.agents.claude.enabled)
   app.addHook('onReady', async () => { claudeHostStatus.start(app.log) })
   app.addHook('onClose', async () => { claudeHostStatus.stop() })
+  // A renewed host sign-in must show at once, not after the five-minute cache.
+  claudeLogin.onHostSignedIn(async () => { await claudeHostStatus.read(true) })
   registerClaudeAccountRoutes(app, claudeAccounts, claudeLogin, claudeHostStatus)
   // Disabled Claude launches nothing, a sandbox check included.
   registerClaudeSandboxRoutes(app, ctx.config.agents.claude.enabled ? new ClaudeSandboxSupport(() => registry.adapter('claude').cli.executable()) : null)

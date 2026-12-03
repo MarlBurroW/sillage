@@ -518,6 +518,20 @@ export class SessionManager {
     }
   }
 
+  /**
+   * After the host sign-in was renewed: idle Claude CLIs on that sign-in are stopped so their next
+   * turn starts on it. 2.1.334 does reread stored credentials after a 401 (`recovered_from_disk`),
+   * but a CLI that already gave up on its session may not, and a resume costs nothing. Busy ones
+   * keep running, as `releaseRunner` decides; a turn they fail is resent by the user.
+   */
+  async releaseClaudeHostRunners(): Promise<void> {
+    for (const [id, managed] of [...this.runners]) {
+      const config = managed.runner.appliedConfig
+      if (config.agent !== 'claude' || config.account) continue
+      await this.releaseRunner(id).catch(() => false)
+    }
+  }
+
   /** Imports through the same event translator as live sessions, preserving tool metadata. */
   async importNativeHistory(conversation: ConversationRow): Promise<void> {
     const release = this.useCli(conversation.agent)

@@ -94,7 +94,8 @@ export function claudeLoginExpiry(date: string | null | undefined, now = Date.no
 }
 
 /**
- * Guided subscription login: Sillage runs `claude setup-token` in a pseudoterminal, shows the
+ * Guided subscription login: Sillage runs `claude setup-token` (or `claude auth login` to renew
+ * the host sign-in) in a pseudoterminal, shows the
  * authorization URL, accepts the code displayed by the page and captures the printed token. The
  * account is created only at completion, with that token, which also reads its usage gauge.
  */
@@ -110,7 +111,29 @@ export interface ClaudeLoginStatusDto {
    * resubmitted while the CLI remains alive.
    */
   state: 'starting' | 'waiting_code' | 'checking' | 'done' | 'failed'
+  /**
+   * `account` creates an additional account through `claude setup-token`; `host` renews the
+   * machine's own CLI sign-in through `claude auth login`, which every conversation without an
+   * account uses. A host login ends `done` with no account.
+   */
+  kind: 'account' | 'host'
   authUrl: string | null
+  /**
+   * Why the login failed, for screens to title in the reader's language. `error` then carries
+   * the CLI's own words when there are some (`refused`, `cliExited`, `checkTimeout`, `noUrl`),
+   * otherwise an English sentence for logs and older screens.
+   */
+  errorCode: ClaudeLoginErrorCode | null
   error: string | null
   account: ClaudeAccount | null
 }
+
+export type ClaudeLoginErrorCode =
+  | 'refused'
+  | 'otherFlow'
+  | 'cliExited'
+  | 'checkTimeout'
+  | 'noUrl'
+  | 'timeout'
+  | 'cancelled'
+  | 'shutdown'

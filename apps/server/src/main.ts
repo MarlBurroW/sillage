@@ -134,6 +134,7 @@ async function main(): Promise<void> {
   const turnUsage = new TurnUsageRecorder(db, undefined, { accounts: config.paths.antigravityAccounts, user: userAntigravityHome() })
   const prices = new PriceCatalog(db)
   const sessions = new SessionManager(db, log, config, registry, secrets, claudeAccounts, codexAccounts, grokAccounts, antigravityAccounts, copilotAccounts, turnUsage)
+  claudeLogin.onHostSignedIn(() => sessions.releaseClaudeHostRunners())
   // Agent browsers (tool family `browser`): launched on the agent's first use, closed when idle.
   const browsers = new BrowserManager(db, config)
   sessions.setBrowsers(browsers)

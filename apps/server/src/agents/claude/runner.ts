@@ -74,6 +74,7 @@ import { describeFastMode, describePluginErrors, translateSignal } from './signa
 import { claudeTurnCost, claudeTurnTokens } from '../../consumption/turn-usage.js'
 import { sandboxFailureReason } from './sandbox-support.js'
 import { detach } from '../../detach.js'
+import { claudeCredentialOfEnv } from './credential.js'
 
 /**
  * Native messages intentionally ignored: internal progress (session state changes) adds nothing to
@@ -175,6 +176,20 @@ export function titledStartupFailure(reason: string | undefined): string | undef
   return reason !== undefined && TITLED_STARTUP_FAILURES.has(reason) ? reason : undefined
 }
 
+/** The CLI's words for a sign-in it cannot use (2.1.334), for results that come without the assistant's `authentication_failed`. */
+const AUTH_FAILURE = /Failed to authenticate|OAuth (?:session expired|token (?:has expired|revoked))|Not logged in|Please run \/login|Invalid API key|Could not resolve authentication method/i
+
+/**
+ * A turn refused for its sign-in gets a code of its own, so the thread can offer the fix: sign the
+ * host CLI in again (admins, from Sillage) or replace the account's token. Which one depends on
+ * what the session ran on, known here and not from the conversation's settings: a deleted account
+ * falls back to the host sign-in.
+ */
+export function authFailureCode(assistantError: string | null, text: string, hostLogin: boolean): string | undefined {
+  if (assistantError !== 'authentication_failed' && !AUTH_FAILURE.test(text)) return undefined
+  return hostLogin ? 'claude_host_auth_failed' : 'claude_account_auth_failed'
+}
+
 export class ClaudeRunner implements AgentRunner {
   /** Time allowed for CLI to close turns suspected of producing no `result`; tests shorten it. See `armTurnWatchdog`. */
   static turnCloseGraceMs = 15_000
@@ -228,6 +243,8 @@ export class ClaudeRunner implements AgentRunner {
   private turnOpen = false
   /** Sillage asked the CLI to interrupt the open turn; cleared when that turn closes. */
   private interruptRequested = false
+  /** `error` of the turn's last assistant message, which names an authentication failure; cleared at `result`. */
+  private assistantError: string | null = null
   /** Last `total_cost_usd` the CLI process reported. */
   private processCostUsd = 0
   /** Forced-closure deadline armed when no `result` is expected. */
@@ -738,6 +755,7 @@ export class ClaudeRunner implements AgentRunner {
       }
 
       case 'assistant': {
+        if (message.error) this.assistantError = message.error
         const blocks: ContentBlock[] = []
         const parentToolCallId = this.threadOf(message)
 
@@ -851,6 +869,10 @@ export class ClaudeRunner implements AgentRunner {
         const interrupted = message.subtype === 'error_during_execution'
           && (isAbortReason(message.terminal_reason) || this.interruptRequested)
         this.interruptRequested = false
+        const assistantError = this.assistantError
+        this.assistantError = null
+        const authFailure = (text: string) =>
+          authFailureCode(assistantError, text, claudeCredentialOfEnv(this.ctx.processEnv) === undefined)
         // Failed turns explain before closing. CLI emits either error subtype with causes or
         // `is_error` “success” containing error text, such as exhausted quota. Without forwarding
         // both ended silently.
@@ -869,11 +891,12 @@ export class ClaudeRunner implements AgentRunner {
             message,
           )
         } else if (message.subtype !== 'success') {
+          const text = message.errors.join('\n')
           this.ctx.emit(
             {
               type: 'error',
-              code: titledStartupFailure(message.startup_failure_reason) ?? message.subtype,
-              message: message.errors.join('\n') || `The turn stopped: ${message.subtype}.`,
+              code: titledStartupFailure(message.startup_failure_reason) ?? authFailure(text) ?? message.subtype,
+              message: text || `The turn stopped: ${message.subtype}.`,
               recoverable: true,
             },
             message,
@@ -882,7 +905,7 @@ export class ClaudeRunner implements AgentRunner {
           this.ctx.emit(
             {
               type: 'error',
-              code: 'turn_failed',
+              code: authFailure(message.result ?? '') ?? 'turn_failed',
               message: message.result || 'The turn failed without an explanation from the CLI.',
               recoverable: true,
             },
