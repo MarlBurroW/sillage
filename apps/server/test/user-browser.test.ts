@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { openDatabase, runMigrations, users } from '@sillage/db'
 import {
+  DEFAULT_USER_BROWSER_THEME,
   USER_BROWSER_AGENT_PREFIX,
   USER_BROWSER_EXTENSION_FOLDER,
   USER_BROWSER_MCP_SERVER_NAME,
@@ -22,6 +23,7 @@ import { createUserBrowserHub, userBrowserMcpServer, userBrowserNote } from '../
 import { pageEngine } from '../src/user-browser/engine.js'
 import { CLOSE, UserBrowserHub } from '../src/user-browser/hub.js'
 import { writeExtensionFolder } from '../src/user-browser/package.js'
+import { userBrowserTheme } from '../src/user-browser/theme.js'
 import { callUserBrowserTool } from '../src/user-browser/tools.js'
 
 const extension = fileURLToPath(new URL('../../browser-extension/', import.meta.url))
@@ -209,6 +211,23 @@ test('browsers get distinct names, and a rename reaches agents and the extension
   assert.throws(() => hub.browserFor('conv', 'chrome · macos'), /"Chrome · macOS" is not connected/)
 })
 
+test('the extension takes the account\'s look, on connection and when it changes', () => {
+  assert.deepEqual(userBrowserTheme(null), DEFAULT_USER_BROWSER_THEME, 'an account that chose nothing looks like Sillage')
+  assert.deepEqual(userBrowserTheme({ theme: 'dark-contrast', syntax: null, values: { hue: 230, tint: 9 } }), { mode: 'dark', hue: 230, tint: 2.5 })
+  assert.equal(userBrowserTheme({ theme: 'light', syntax: null, values: {} }).mode, 'light')
+
+  let alex = { mode: 'light' as const, hue: 140, tint: 0.5 }
+  const devices = new MemoryDeviceStore()
+  const hub = new UserBrowserHub(devices, new EnrollmentTickets(), () => null, randomBytes(32), (userId) => (userId === 'alex' ? alex : DEFAULT_USER_BROWSER_THEME))
+  const mine = connectBrowser(hub, devices.create('alex', 'MacBook'), {})
+  const theirs = connectBrowser(hub, devices.create('sam', 'PC'), {})
+  assert.deepEqual((mine.sent.find((message) => message.event === 'welcome') as { params: { theme: unknown } }).params.theme, alex)
+  alex = { mode: 'dark', hue: 20, tint: 0.25 }
+  hub.themeChanged('alex')
+  assert.deepEqual(mine.sent.find((message) => message.method === 'device.theme')?.params, alex)
+  assert.equal(theirs.sent.some((message) => message.method === 'device.theme'), false, 'another account\'s browser keeps its look')
+})
+
 test('agents see each browser by name and act in the one they name', async () => {
   const { devices, hub } = setup()
   const mac = devices.create('alex', 'MacBook')
@@ -247,6 +266,12 @@ test('the page engine wraps Playwright\'s injected script under a stable version
   assert.equal(pageEngine().version, engine.version)
   assert.ok(engine.code.includes('module.exports.InjectedScript()'))
   assert.ok(engine.code.includes('createEngine(__sillageInjected'))
+})
+
+test('the extension falls back to the same default look as the protocol', async () => {
+  const source = await readFile(join(extension, 'src/theme.ts'), 'utf8')
+  const { mode, hue, tint } = DEFAULT_USER_BROWSER_THEME
+  assert.ok(source.includes(`DEFAULT_THEME: Theme = { mode: '${mode}', hue: ${hue}, tint: ${tint} }`))
 })
 
 test('the desktop app shows the folder the server writes', async () => {

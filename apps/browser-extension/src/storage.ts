@@ -1,4 +1,4 @@
-import type { Owner } from './protocol.js'
+import type { Owner, Theme } from './protocol.js'
 
 /** Credentials of this browser on one Sillage instance, written once the link succeeds. */
 export interface Link {
@@ -45,6 +45,8 @@ interface LocalArea {
   spentTicket?: string
   /** This browser's name in Sillage, for the popup: sent on each connection and on rename. */
   label?: string
+  /** The account's look in Sillage, which the popup, icon and page frame follow. */
+  theme?: Theme
 }
 
 interface SessionArea {
@@ -57,7 +59,7 @@ interface SessionArea {
 }
 
 export async function readLocal(): Promise<LocalArea> {
-  return (await chrome.storage.local.get(['link', 'enabled', 'spentTicket', 'label'])) as LocalArea
+  return (await chrome.storage.local.get(['link', 'enabled', 'spentTicket', 'label', 'theme'])) as LocalArea
 }
 
 export async function writeLocal(values: LocalArea): Promise<void> {

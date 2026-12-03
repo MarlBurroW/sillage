@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url'
 
 // The extension's popup in each state it can show, light and dark, rendered from the built files
 // with a stand-in for the `chrome` API: linked and available with tabs in use, switched off while a
-// session asks for the browser, “Allow User Scripts” off, unlinked, refused, and Sillage
-// unreachable. Captures go to SILLAGE_CHECK_SHOTS for review; the asserts catch overflow and
+// session asks for the browser, “Allow User Scripts” off, unlinked, refused, Sillage unreachable,
+// and an account whose own theme overrides the system's. Captures go to SILLAGE_CHECK_SHOTS for review; the asserts catch overflow and
 // rows that do not match the state.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dist = join(root, 'apps/browser-extension/dist')
@@ -35,6 +35,8 @@ const STATES = {
   unlinked: { local: {}, session: {}, userScripts: true },
   refused: { local: { link, enabled: false, label: 'Ancien poste' }, session: { status: 'refused', userScripts: true }, userScripts: true },
   offline: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'offline', userScripts: true }, userScripts: true },
+  // An account that chose a dark theme in blue with more colour: it wins over the system's light.
+  themed: { local: { link, enabled: true, label: 'MacBook Pro', theme: { mode: 'dark', hue: 230, tint: 0.8 } }, session: { status: 'connected', userScripts: true, held }, userScripts: true },
 }
 
 /** Just enough of `chrome` for the popup: storage, i18n with placeholders, tabs, runtime. */
@@ -104,6 +106,15 @@ try {
       assert.equal(await page.locator('#linked').isVisible(), linked, `${name}: switch shown only when linked`)
       assert.equal(await page.locator('#scripts').isVisible(), linked && !state.userScripts, `${name}: user scripts notice`)
       assert.equal(await page.locator('#tab-list li').count(), linked ? (state.session.held ?? []).length : 0, `${name}: one row per held tab`)
+      if (name === 'themed') {
+        // The account's dark blue, whatever the system says.
+        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--hue').trim()), '230')
+        const lightness = await page.evaluate(() => {
+          const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number)
+          return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+        })
+        assert.ok(lightness < 0.25, `themed: dark background expected, got ${lightness}`)
+      }
       if (name === 'off') {
         // Turning the switch on lights the panel and plays the wake on the mark.
         await page.locator('#switch').click()
@@ -125,7 +136,9 @@ try {
       document.documentElement.style.cssText = `width:auto;background:${scheme === 'dark' ? '#202124' : '#ffffff'}`
       document.body.style.cssText = 'width:auto;margin:0'
       const { overlayInPage } = await import('/page.js')
-      overlayInPage(true, session, takeBack)
+      const { oklchHex } = await import('/color.js')
+      // The colours the extension's worker computes for Sillage's default hue.
+      overlayInPage(true, session, takeBack, { from: oklchHex(0.66, 0.18, 318), to: oklchHex(0.66, 0.18, 358), ground: oklchHex(0.2, 0.02, 318) })
     }, { scheme, session: 'Relevé des factures du trimestre', takeBack: messages.takeBack.message })
     await page.waitForTimeout(1500)
     await page.screenshot({ path: join(shots, `overlay-${scheme}.png`) })

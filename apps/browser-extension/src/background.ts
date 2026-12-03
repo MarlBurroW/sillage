@@ -3,6 +3,7 @@ import { Connection, type Credentials, type Identity } from './connection.js'
 import { RequestError, type Owner, type Request } from './protocol.js'
 import { readLocal, readPackagedConfig, readSession, writeLocal, writeSession, type Link, type Status } from './storage.js'
 import { TabController } from './tabs.js'
+import { DEFAULT_THEME, readTheme } from './theme.js'
 
 /**
  * Service worker: keeps the connection to the instance, serves the daemon's requests within what
@@ -11,6 +12,8 @@ import { TabController } from './tabs.js'
 
 let enabled = false
 let rings: Owner[] = []
+/** The account's look, for the icon and the frame drawn in held tabs. */
+let theme = DEFAULT_THEME
 /** Last “Allow User Scripts” state the daemon heard: the user turns it on after linking. */
 let reportedScripts: boolean | null = null
 /** Held tabs are reloaded once per worker life; later wake-ups only reconnect. */
@@ -20,7 +23,7 @@ const tabs = new TabController(() => enabled, {
   released: (tabId, reason) => connection.emit('tab.released', { tabId, reason }),
   cdpEvent: (tabId, sessionId, method, params) => connection.emit('cdp.event', { tabId, sessionId, method, params }),
   changed: () => void refreshBadge(),
-})
+}, () => theme)
 
 const connection = new Connection({
   handle,
@@ -36,6 +39,7 @@ const connection = new Connection({
     connection.ensure({ kind: 'link', link })
   },
   named: (label: string) => void writeLocal({ label }),
+  themed: (next) => void writeLocal({ theme: readTheme(next) }),
 })
 
 // Listeners registered synchronously at top level, so each of these events wakes the worker.
@@ -58,6 +62,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   // The popup writes the switch; this worker applies it.
   if (area === 'local' && changes.enabled && Boolean(changes.enabled.newValue) !== enabled) void applySwitch(Boolean(changes.enabled.newValue))
   if (area === 'local' && changes.link) void boot()
+  if (area === 'local' && changes.theme) {
+    theme = readTheme(changes.theme.newValue)
+    void refreshBadge()
+  }
 })
 chrome.runtime.onMessage.addListener((message: { type?: string; tabId?: number }, sender, reply) => {
   // From the popup (names the tab) or from the frame drawn in the page (its own tab).
@@ -74,6 +82,7 @@ void boot()
 async function boot(): Promise<void> {
   const local = await readLocal()
   enabled = local.enabled ?? false
+  theme = readTheme(local.theme)
   rings = (await readSession()).rings ?? []
   restored ??= tabs.restore()
   await restored
@@ -111,8 +120,9 @@ async function relinkFromTicket(): Promise<void> {
   if (!local.link) return
   const config = await readPackagedConfig()
   if (!config.instance || !config.ticket || config.ticket === local.spentTicket) return
-  // The storage listener reboots the worker's connection with the ticket; the new link brings its name.
-  await chrome.storage.local.remove(['link', 'label'])
+  // The storage listener reboots the worker's connection with the ticket; the new link brings its
+  // name and its account's look.
+  await chrome.storage.local.remove(['link', 'label', 'theme'])
 }
 
 async function handle(request: Request): Promise<unknown> {
@@ -153,6 +163,9 @@ async function handle(request: Request): Promise<unknown> {
     case 'device.label':
       await writeLocal({ label: request.params.label })
       return {}
+    case 'device.theme':
+      await writeLocal({ theme: readTheme(request.params) })
+      return {}
     default:
       throw new RequestError('unknown_method', `Unknown method ${(request as { method: string }).method}.`)
   }
@@ -183,7 +196,7 @@ async function applySwitch(next: boolean): Promise<void> {
 }
 
 async function refreshBadge(): Promise<void> {
-  await renderBadge({ enabled, held: tabs.list().length, ringing: rings.length > 0 })
+  await renderBadge({ enabled, held: tabs.list().length, ringing: rings.length > 0, hue: theme.hue })
 }
 
 async function identity(): Promise<Identity> {

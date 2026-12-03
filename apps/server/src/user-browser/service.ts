@@ -6,8 +6,10 @@ import { USER_BROWSER_MCP_SERVER_NAME, type McpServer } from '@sillage/protocol'
 import { loadKey } from '../browser/manager.js'
 import type { Config } from '../config.js'
 import { loopbackAuthority } from '../http/loopback.js'
+import { readUserSettings } from '../settings/user-settings.js'
 import { DbDeviceStore, EnrollmentTickets } from './devices.js'
 import { UserBrowserHub } from './hub.js'
+import { userBrowserTheme } from './theme.js'
 
 /** The daemon's hub: devices in the database, tickets in memory, the token key in the data folder. */
 export function createUserBrowserHub(db: Db, config: Config): UserBrowserHub {
@@ -20,6 +22,7 @@ export function createUserBrowserHub(db: Db, config: Config): UserBrowserHub {
       return row ? { userId: row.userId, title: row.title, agent: row.agent } : null
     },
     loadKey(join(config.paths.data, 'user-browser', 'key')),
+    (userId) => userBrowserTheme(readUserSettings(db, userId).appearance),
   )
 }
 

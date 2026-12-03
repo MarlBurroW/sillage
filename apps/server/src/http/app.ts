@@ -367,7 +367,7 @@ export async function buildApp(
   registerAutomationRoutes(app, ctx, automations)
   registerActionRoutes(app, ctx, sessions, actions)
   registerSttRoutes(app, ctx, secrets)
-  registerUserSettingsRoutes(app, ctx)
+  registerUserSettingsRoutes(app, ctx, { appearanceChanged: (userId) => userBrowsers?.hub.themeChanged(userId) })
   registerNewsRoutes(app, ctx)
   registerRadioRoutes(app, ctx)
   registerSystemRoutes(app, ctx)

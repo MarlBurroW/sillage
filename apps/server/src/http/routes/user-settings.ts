@@ -21,7 +21,12 @@ import type { AppContext } from '../context.js'
 import { requireUser } from '../require-user.js'
 
 /** Signed-in account settings. No reading or writing other accounts' settings, including by administrators: these are preferences rather than policy, and nobody should choose the model a colleague starts conversations with. */
-export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext): void {
+/** Others that follow a setting: the linked browsers' extension takes the account's look. */
+export interface UserSettingsHooks {
+  appearanceChanged?: (userId: string) => void
+}
+
+export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext, hooks: UserSettingsHooks = {}): void {
   app.get('/api/me/settings', async (request): Promise<UserSettingsDto> => {
     const user = requireUser(request)
     return readUserSettings(ctx.db, user.id)
@@ -38,7 +43,10 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.hiddenAgents) writeHiddenAgents(ctx.db, user.id, body.hiddenAgents)
     if (body.boardOrder) writeBoardOrder(ctx.db, user.id, body.boardOrder.projectId, body.boardOrder.order)
     if (body.projectsDir !== undefined) writeProjectsDir(ctx.db, user.id, body.projectsDir)
-    if (body.appearance) writeAppearance(ctx.db, user.id, body.appearance)
+    if (body.appearance) {
+      writeAppearance(ctx.db, user.id, body.appearance)
+      hooks.appearanceChanged?.(user.id)
+    }
     if (body.notifications) writeNotificationPrefs(ctx.db, user.id, body.notifications)
     if (body.usageLimitResume) writeUsageLimitResume(ctx.db, user.id, body.usageLimitResume)
     if (body.composerLayout) writeComposerLayout(ctx.db, user.id, body.composerLayout)

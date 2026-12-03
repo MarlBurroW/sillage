@@ -44,6 +44,21 @@ export const USER_BROWSER_EXTENSION_FOLDER = 'sillage-extension'
 /** Longest name of a linked browser. Agents pick a browser by name, so an account's names differ. */
 export const USER_BROWSER_LABEL_MAX = 60
 
+/**
+ * The account's look in Sillage, which the extension's popup, toolbar icon and page frame follow,
+ * so they match the app the user chose. `system` follows the browser's light or dark preference.
+ */
+export interface UserBrowserTheme {
+  mode: 'light' | 'dark' | 'system'
+  /** Accent hue, 0–360, Sillage's hue setting. */
+  hue: number
+  /** How much surfaces take the hue, Sillage's tint setting. */
+  tint: number
+}
+
+/** Sillage's own defaults: the look of an account that chose nothing, and of an unlinked browser. */
+export const DEFAULT_USER_BROWSER_THEME: UserBrowserTheme = { mode: 'system', hue: 318, tint: 0.25 }
+
 /** Renaming a linked browser, from Settings › Browser or right after linking it. */
 export const userBrowserRenameSchema = z.object({
   label: z.string().trim().min(1).max(USER_BROWSER_LABEL_MAX),
@@ -117,6 +132,8 @@ export interface UserBrowserRequests {
   ring: { params: { owner: UserBrowserOwner }; result: Record<string, never> }
   /** The browser's new name in Sillage, for the popup. Extensions before 0.4.0 refuse it. */
   'device.label': { params: { label: string }; result: Record<string, never> }
+  /** The account's look changed in Sillage. Extensions before 0.5.0 refuse it. */
+  'device.theme': { params: UserBrowserTheme; result: Record<string, never> }
   /**
    * An action run inside the page rather than through the debugger: no Chrome banner, and it
    * works in a hidden tab, with untrusted events. Proof of concept, by CSS selector.
@@ -144,8 +161,8 @@ export type UserBrowserReleaseReason = z.infer<typeof userBrowserReleaseReasonSc
  * Handshake, so the device secret never crosses the wire: the daemon sends a challenge, the
  * extension proves it knows the secret and sends its own challenge, the daemon proves it back.
  * The second proof matters on localhost, where another program could take the port while Sillage
- * is closed and would otherwise get to drive the browser. The daemon's `welcome` carries its proof
- * and the browser's name in Sillage (`label`), which the popup shows.
+ * is closed and would otherwise get to drive the browser. The daemon's `welcome` carries its proof,
+ * the browser's name in Sillage (`label`) and the account's look (`theme`), which the popup shows.
  */
 export const userBrowserHelloSchema = z.object({
   event: z.literal('hello'),
