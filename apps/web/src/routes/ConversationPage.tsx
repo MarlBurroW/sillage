@@ -253,7 +253,7 @@ export function ConversationPage() {
     // the project, determines what relative paths mean when the conversation runs
     // inside a worktree.
     <FileLinkContext.Provider value={conversationId}>
-    {/* Thread `#12` references identify this project's board cards. */}
+    {/* Thread `card:12` references identify this project's board cards. */}
     <CardRefContext.Provider value={conversation.projectId}>
     {/* `overflow-clip`, not `hidden`: hidden containers remain programmatically scrollable. An editor revealing a line while the panel slid out shifted the container, leaving the panel clipped on the left. */}
     <div ref={panelLayout.containerRef} className={cx("relative flex h-full overflow-clip", concentration && "sg-concentration")}>

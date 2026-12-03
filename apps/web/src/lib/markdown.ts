@@ -382,9 +382,9 @@ markSessionReferences(md)
 markFilePaths(md)
 
 /**
- * Make `#12` references to board cards clickable. Only numbers in `cards` are transformed, like
- * file paths: issue numbers from other repositories or missing cards remain text rather than
- * linking to the wrong card. Never modify code or links, only text tokens outside links. The button
+ * Make `card:12` references to board cards clickable, shown as `#12`. Only numbers in `cards` are
+ * transformed, like file paths: a missing card remains text rather than a dead link. A bare `#12`
+ * is never a card: it usually means the repository's pull request or issue. Never modify code or links, only text tokens outside links. The button
  * carries the number; a delegated listener opens and previews the card.
  */
 function markCardReferences(md: MarkdownIt): void {

@@ -132,7 +132,7 @@ try {
   await page.getByRole('button', { name: 'Nouvelle carte', exact: true }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Nouvelle carte', exact: true })
   await dialog.getByRole('textbox', { name: 'Titre', exact: true }).fill('Améliorer l’accueil du projet')
-  await dialog.getByRole('textbox', { name: 'Description', exact: true }).fill('## Objectif\nRetrouver les informations utiles dès l’ouverture du projet.\n\n- Afficher les tickets à vérifier\n- Reprendre la dernière session\n- Donner accès aux documents de référence\n\nVoir aussi #2 pour le fonctionnement hors ligne.')
+  await dialog.getByRole('textbox', { name: 'Description', exact: true }).fill('## Objectif\nRetrouver les informations utiles dès l’ouverture du projet.\n\n- Afficher les tickets à vérifier\n- Reprendre la dernière session\n- Donner accès aux documents de référence\n\nVoir aussi card:2 pour le fonctionnement hors ligne.')
   await dialog.getByRole('button', { name: 'Aperçu', exact: true }).click()
   await dialog.getByRole('heading', { name: 'Objectif', exact: true }).waitFor()
   await dialog.getByRole('button', { name: 'Écrire', exact: true }).click()

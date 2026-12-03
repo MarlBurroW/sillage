@@ -125,7 +125,7 @@ test('list_cards traverses a board with tied positions and counts matching cards
     assert.ok(!result.isError, result.content[0]?.text)
     return result.content[0]!.text
   }
-  const ids = (page: string) => [...page.matchAll(/^- #(\d+)/gm)].map((match) => Number(match[1]))
+  const ids = (page: string) => [...page.matchAll(/^- card:(\d+)/gm)].map((match) => Number(match[1]))
   const first = list()
   assert.match(first, /43 more card\(s\). Continue with cursor 40/)
   const second = list({ cursor: 40 })

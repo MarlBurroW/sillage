@@ -761,7 +761,7 @@ export const fr: Catalog = {
   "board.editor.write": "Écrire",
   "board.editor.emptyPreview": "Rien à prévisualiser pour le moment.",
   "board.editor.placeholder": "Décris le besoin, le résultat attendu et les éléments utiles pour travailler sur cette carte…",
-  "board.editor.hint": "Markdown accepté : listes, liens, blocs de code. Cite une carte avec #12.",
+  "board.editor.hint": "Markdown accepté : listes, liens, blocs de code. Cite une carte avec card:12.",
   "board.editor.addDescription": "Ajouter une description pour guider le travail…",
   "board.editor.saved": "Aucune modification à enregistrer.",
   "board.files.title": "Pièces jointes",
@@ -3750,7 +3750,7 @@ export const fr: Catalog = {
   'board.card.notes.goneSession': 'session supprimée',
   'board.panel.close': 'Fermer',
   'draft.card.detach': 'Détacher cette carte',
-  'draft.card.prompt': 'Prends en charge la carte #{number} de ce projet.',
+  'draft.card.prompt': 'Prends en charge la carte card:{number} de ce projet.',
 
   // GitHub-linked board
   'board.github.connect': 'Relier à GitHub',

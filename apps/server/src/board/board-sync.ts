@@ -285,7 +285,7 @@ export class BoardSync {
     const issue = this.issueOf(cardId)
     if (!issue || issue.detached) throw new HttpError(409, 'card_not_published', 'This card is not linked to an issue.')
     this.ctx.db.update(cardIssues).set({ detached: true }).where(eq(cardIssues.cardId, cardId)).run()
-    // Once local again, its `#n` references identify cards.
+    // Once local again, its `#n` references no longer identify cards: only `card:n` does.
     const card = this.ctx.db.select().from(cards).where(eq(cards.id, cardId)).get()
     if (card) syncCardReferences(this.ctx.db, card, card.description)
   }
@@ -638,7 +638,7 @@ export class BoardSync {
       .where(and(eq(cardIssues.projectId, link.projectId), eq(cardIssues.detached, false)))
       .all()
     for (const { card } of rows) {
-      if (card.description.includes('#')) syncCardReferences(this.ctx.db, card, card.description)
+      if (/#|card:/.test(card.description)) syncCardReferences(this.ctx.db, card, card.description)
     }
   }
 
