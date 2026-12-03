@@ -165,7 +165,14 @@ try {
         });
       </script>`,
   }
+  // A search whose results take a while: the old page stays on screen until they arrive.
+  pages.search = `<title>Search</title><form action="/slow-result"><input name="q" aria-label="Query"><button>Search</button></form>
+    <a href="/slow-result?q=link">Slow link</a>`
   app.get('/page/:name', async (request, reply) => reply.type('text/html').send(pages[request.params.name] ?? 'missing'))
+  app.get('/slow-result', async (request, reply) => {
+    await delay(1500)
+    return reply.type('text/html').send(`<title>Result</title><p>Results for ${String(request.query.q ?? '').replace(/[<>&]/g, '')}</p>`)
+  })
   await app.listen({ host: '127.0.0.1', port: 0 })
   const base = `http://127.0.0.1:${app.server.address().port}`
   log('daemon', base)
@@ -445,6 +452,17 @@ image.save('${join(shots, 'overlay.png')}')`])
   const hiddenShot = await ub.call('browser_take_screenshot', {})
   assert.ok(hiddenShot.isError, 'a hidden tab cannot be captured')
   log('screenshot of a hidden tab:', hiddenShot.text.split('\n').at(-1))
+  // An action that loads another page answers with that page, however slow the server, while an
+  // action that stays on the page answers at once (the greeting above).
+  assert.ok(timings.find(([label]) => label === 'tools: click')[1] < 2000, 'a same-page click does not wait')
+  const searchPage = await ub.call('browser_navigate', { url: `${base}/page/search` })
+  const submitted = await timed('tools: type + Enter to a slow page', () => ub.call('browser_type', { element: 'Query', target: refOf(searchPage.text, /textbox "Query"/), text: 'sillage', submit: true }))
+  assert.match(submitted.text, /Page Title: Result/, submitted.text)
+  assert.match(submitted.text, /Results for sillage/, submitted.text)
+  const linkPage = await ub.call('browser_navigate', { url: `${base}/page/search` })
+  const followed = await timed('tools: click a link to a slow page', () => ub.call('browser_click', { element: 'Slow link', target: refOf(linkPage.text, /link "Slow link"/) }))
+  assert.match(followed.text, /Results for link/, followed.text)
+  log('actions that load a slow page answer with the new page')
   const stale = await ub.call('browser_click', { target: 'e999' })
   log('stale reference:', stale.text.split('\n').at(-1))
   assert.ok(stale.isError)
