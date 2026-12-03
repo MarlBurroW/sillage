@@ -305,7 +305,7 @@ export function buildHandoff(
 
   let prefix = ''
   if (inherited) {
-    const reference = `## Contexte hérité avant ce fil\nRelire avec read_conversation, id="${inherited.fromConversationId}" et before=${inherited.throughSeq + 1}. Ne pas inclure les échanges postérieurs à ce point.`
+    const reference = `## Context inherited before this thread\nReread it with read_conversation, id="${inherited.fromConversationId}" and before=${inherited.throughSeq + 1}. Leave out the exchanges after that point.`
     const full = reference + '\n\n' + inherited.text
     const original = items.find((item) => item.kind === 'user')
     // Reserve the latest thread's original request and at least half the budget
