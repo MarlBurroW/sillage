@@ -228,8 +228,10 @@ class Tools {
       const tabs = (browser?.tabs ?? []).filter((tab) => tab.heldBy === null)
       return tabs.length ? tabs.map((tab) => `- tabId ${tab.tabId}: [${tab.title}](${tab.url})`) : ['(none)']
     }
+    const stale = browsers.filter((browser) => browser.outdated).map((browser) => `"${browser.label}"`)
+    const update = stale.length ? [`The Sillage extension in ${stale.join(', ')} is older than this Sillage's: if something fails there, suggest the user download it again from Settings › Browser.`] : []
     if (!several) {
-      lines.push('### Other tabs of the user\'s browser (action "take" with their tabId)', ...free(browsers[0]))
+      lines.push('### Other tabs of the user\'s browser (action "take" with their tabId)', ...free(browsers[0]), ...update)
       return lines
     }
     for (const browser of browsers.filter((entry) => entry.state === 'on')) {
@@ -243,7 +245,7 @@ class Tools {
         ? `- "${browser.label}": its switch is off; if you need it, ask the user to turn it on there`
         : `- "${browser.label}": not connected (closed, or the Sillage extension is not running there)`))
     }
-    return lines
+    return [...lines, ...update]
   }
 
   /** A freshly opened tab answers once its document exists. */

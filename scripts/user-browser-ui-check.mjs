@@ -184,7 +184,9 @@ try {
     const response = await fetch(`${api}${path}`, { method, headers: { cookie } })
     return { status: response.status, body: response.status === 204 ? null : await response.json() }
   }
-  assert.deepEqual((await call('GET', '/api/user-browser/devices')).body, { devices: [] })
+  // No browser yet; the version a download carries is the extension just built.
+  const builtVersion = JSON.parse(await readFile(join(root, 'apps/browser-extension/dist/manifest.json'), 'utf8')).version
+  assert.deepEqual((await call('GET', '/api/user-browser/devices')).body, { devices: [], latestVersion: builtVersion })
 
   // A page for the agent to act on.
   const site = createHttpServer((request, response) => {
@@ -351,6 +353,31 @@ try {
     await tab.screenshot({ path: join(shots, `settings-${name}.png`) })
     await context.close()
   }
+  // A browser on an older extension is offered the download again, and the popup's “Update” lands
+  // on Settings with the download already open (`?link=1`).
+  {
+    const context = await ui.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' })
+    await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
+    const tab = await context.newPage()
+    await tab.route('**/api/user-browser/devices', async (route) => {
+      const response = await route.fetch()
+      const body = await response.json()
+      body.devices = body.devices.map((device, index) => (index === 0 ? { ...device, version: '0.1.0', outdated: true } : device))
+      await route.fulfill({ response, json: body })
+    })
+    await tab.goto(`${base}/settings/navigateur`)
+    await tab.locator('[data-user-browser-update]').click()
+    await tab.locator('[data-user-browser-install]').waitFor()
+    await tab.keyboard.press('Escape')
+    await tab.locator('[data-user-browser-install]').waitFor({ state: 'detached' })
+    await tab.screenshot({ path: join(shots, 'settings-update.png') })
+    await tab.goto(`${base}/settings/navigateur?link=1`)
+    await tab.locator('[data-user-browser-install]').waitFor()
+    assert.ok(!new URL(tab.url()).searchParams.has('link'), 'the link parameter is consumed')
+    await context.close()
+    log('an outdated browser is offered the download; ?link=1 opens it')
+  }
+
   const devices = (await call('GET', '/api/user-browser/devices')).body.devices
   const secondDevice = devices.find((device) => !device.userScripts)
   assert.ok(secondDevice, JSON.stringify(devices))

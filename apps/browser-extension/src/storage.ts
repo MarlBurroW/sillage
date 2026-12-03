@@ -18,7 +18,8 @@ export interface PackagedConfig {
   secret?: string
 }
 
-export type Status = 'unlinked' | 'connecting' | 'connected' | 'offline' | 'refused'
+/** `outdated`: this Sillage refuses the extension's protocol, so only a new download helps. */
+export type Status = 'unlinked' | 'connecting' | 'connected' | 'offline' | 'refused' | 'outdated'
 
 /** A tab under an agent's control. Kept in session storage: the worker may restart meanwhile. */
 export interface HeldTab {
@@ -56,6 +57,8 @@ interface SessionArea {
   held?: HeldTab[]
   /** Sessions that asked for the browser while it was off. */
   rings?: Owner[]
+  /** The extension version the linked Sillage hands out, when newer ones exist. */
+  latest?: string
 }
 
 export async function readLocal(): Promise<LocalArea> {
@@ -67,7 +70,7 @@ export async function writeLocal(values: LocalArea): Promise<void> {
 }
 
 export async function readSession(): Promise<SessionArea> {
-  return (await chrome.storage.session.get(['status', 'held', 'rings', 'userScripts'])) as SessionArea
+  return (await chrome.storage.session.get(['status', 'held', 'rings', 'userScripts', 'latest'])) as SessionArea
 }
 
 export async function writeSession(values: SessionArea): Promise<void> {

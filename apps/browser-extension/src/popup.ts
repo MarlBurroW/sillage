@@ -1,6 +1,7 @@
 import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from './groups.js'
 import { readLocal, readSession, type HeldTab, type Status } from './storage.js'
 import { DEFAULT_THEME, readTheme } from './theme.js'
+import { compareVersions } from './version.js'
 import type { Owner } from './protocol.js'
 
 /** The popup only reads storage and writes the switch; the worker does the rest. */
@@ -14,6 +15,7 @@ const STATUS_TEXT: Record<Status, string> = {
   offline: 'statusOffline',
   unlinked: 'statusUnlinked',
   refused: 'statusRefused',
+  outdated: 'statusOutdated',
 }
 
 for (const element of document.querySelectorAll<HTMLElement>('[data-i18n]')) element.textContent = t(element.dataset.i18n!)
@@ -29,6 +31,12 @@ $('switch').addEventListener('click', () => {
 $('open').addEventListener('click', () => {
   if (instance) void chrome.tabs.create({ url: instance })
 })
+/** Settings › Browser of the linked Sillage, with the download dialog open. */
+const openUpdate = () => {
+  if (instance) void chrome.tabs.create({ url: new URL('/settings/navigateur?link=1', instance).href })
+}
+$('update-open').addEventListener('click', openUpdate)
+$('away-update').addEventListener('click', openUpdate)
 $('scripts-open').addEventListener('click', () => {
   void chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` })
 })
@@ -42,8 +50,9 @@ async function render(): Promise<void> {
   enabled = local.enabled ?? false
   instance = local.link?.instance ?? null
   const status = local.link ? session.status ?? 'connecting' : 'unlinked'
-  // A refused link is as good as none: the switch and the tabs mean nothing until it is redone.
-  const linked = Boolean(local.link) && status !== 'refused'
+  // A refused link is as good as none: the switch and the tabs mean nothing until it is redone, or
+  // until a new download replaces an extension this Sillage no longer accepts.
+  const linked = Boolean(local.link) && status !== 'refused' && status !== 'outdated'
 
   // The look of the Sillage this browser is linked to; Sillage's own until then.
   const theme = linked ? readTheme(local.theme) : DEFAULT_THEME
@@ -72,10 +81,18 @@ async function render(): Promise<void> {
   $('away').hidden = linked
   $('footer').hidden = !instance || !linked
   if (!linked) {
-    $('away-title').textContent = t(status === 'refused' ? 'refusedTitle' : 'unlinkedTitle')
-    $('away-hint').textContent = t(status === 'refused' ? 'refusedHint' : 'unlinkedHint')
+    const away = status === 'outdated' ? 'outdated' : status === 'refused' ? 'refused' : 'unlinked'
+    $('away-title').textContent = t(`${away}Title`)
+    $('away-hint').textContent = t(`${away}Hint`)
+    $('away-update').hidden = away !== 'outdated' || !instance
     return
   }
+
+  // A newer extension in Sillage: worth a new download, though this one still works.
+  const current = chrome.runtime.getManifest().version
+  const newer = session.latest && compareVersions(session.latest, current) > 0 ? session.latest : null
+  $('update').hidden = !newer
+  if (newer) $('update-hint').textContent = t('updateHint', newer, current)
 
   $('switch').setAttribute('aria-checked', String(enabled))
   $('panel').toggleAttribute('data-on', enabled)

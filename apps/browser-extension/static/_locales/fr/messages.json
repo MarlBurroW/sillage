@@ -81,5 +81,31 @@
   },
   "refusedHint": {
     "message": "Lie-le à nouveau depuis Réglages › Navigateur dans Sillage."
+  },
+  "statusOutdated": {
+    "message": "Mise à jour requise"
+  },
+  "outdatedTitle": {
+    "message": "Cette extension est trop ancienne pour ton Sillage"
+  },
+  "outdatedHint": {
+    "message": "Télécharge la nouvelle version depuis Réglages › Navigateur, puis recharge l’extension."
+  },
+  "updateTitle": {
+    "message": "Une nouvelle version est disponible"
+  },
+  "updateHint": {
+    "message": "Sillage propose la $LATEST$ ; ce navigateur a la $CURRENT$.",
+    "placeholders": {
+      "latest": {
+        "content": "$1"
+      },
+      "current": {
+        "content": "$2"
+      }
+    }
+  },
+  "updateOpen": {
+    "message": "Mettre à jour"
   }
 }

@@ -86,7 +86,7 @@ type Answers = Record<string, (params: Record<string, unknown>) => unknown>
 const refuse = (code: string) => ({ refuse: code })
 
 /** A linked extension that completes the handshake and answers the daemon's requests from `answers`. */
-function connectBrowser(hub: UserBrowserHub, device: { id: string; secret: string }, answers: Answers, enabled = true): FakeSocket {
+function connectBrowser(hub: UserBrowserHub, device: { id: string; secret: string }, answers: Answers, enabled = true, version = '0.4.0'): FakeSocket {
   const socket = new FakeSocket()
   const record = socket.send.bind(socket)
   socket.send = (text: string) => {
@@ -103,7 +103,7 @@ function connectBrowser(hub: UserBrowserHub, device: { id: string; secret: strin
   const { nonce } = (socket.sent[0] as { params: { nonce: string } }).params
   socket.receive({
     event: 'hello',
-    params: { protocol: USER_BROWSER_PROTOCOL_VERSION, deviceId: device.id, nonce: 'n'.repeat(32), proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.extension + nonce), version: '0.4.0', enabled, userAgent: '', userScripts: true },
+    params: { protocol: USER_BROWSER_PROTOCOL_VERSION, deviceId: device.id, nonce: 'n'.repeat(32), proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.extension + nonce), version, enabled, userAgent: '', userScripts: true },
   })
   return socket
 }
@@ -219,7 +219,7 @@ test('the extension takes the account\'s look, on connection and when it changes
 
   let alex: UserBrowserTheme = { mode: 'light', hue: 140, tint: 0.5 }
   const devices = new MemoryDeviceStore()
-  const hub = new UserBrowserHub(devices, new EnrollmentTickets(), () => null, randomBytes(32), (userId) => (userId === 'alex' ? alex : DEFAULT_USER_BROWSER_THEME))
+  const hub = new UserBrowserHub(devices, new EnrollmentTickets(), () => null, randomBytes(32), { themeOf: (userId) => (userId === 'alex' ? alex : DEFAULT_USER_BROWSER_THEME) })
   const mine = connectBrowser(hub, devices.create('alex', 'MacBook'), {})
   const theirs = connectBrowser(hub, devices.create('sam', 'PC'), {})
   assert.deepEqual((mine.sent.find((message) => message.event === 'welcome') as { params: { theme: unknown } }).params.theme, alex)
@@ -227,6 +227,19 @@ test('the extension takes the account\'s look, on connection and when it changes
   hub.themeChanged('alex')
   assert.deepEqual(mine.sent.find((message) => message.method === 'device.theme')?.params, alex)
   assert.equal(theirs.sent.some((message) => message.method === 'device.theme'), false, 'another account\'s browser keeps its look')
+})
+
+test('a browser with an older extension than this Sillage hands out is flagged for an update', async () => {
+  const devices = new MemoryDeviceStore()
+  const hub = new UserBrowserHub(devices, new EnrollmentTickets(), (id) => (id === 'conv' ? { userId: 'alex', title: 'Fix login', agent: 'claude' } : null), randomBytes(32), { latestExtension: () => '0.10.0' })
+  const old = devices.create('alex', 'MacBook')
+  const fresh = devices.create('alex', 'PC')
+  const socket = connectBrowser(hub, old, { 'tabs.list': () => ({ tabs: [] }) })
+  connectBrowser(hub, fresh, { 'tabs.list': () => ({ tabs: [] }) }, true, '0.10.0')
+  assert.equal((socket.sent.find((message) => message.event === 'welcome') as { params: { latest: string } }).params.latest, '0.10.0', 'the popup learns what Sillage offers')
+  assert.deepEqual(hub.devicesOf('alex').map(({ label, outdated }) => ({ label, outdated })), [{ label: 'MacBook', outdated: true }, { label: 'PC', outdated: false }], '0.4.0 is older than 0.10.0, numerically')
+  const list = await callUserBrowserTool(hub, 'conv', 'browser_tabs', { action: 'list' })
+  assert.match(list.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n'), /extension in "MacBook" is older than this Sillage's/)
 })
 
 test('agents see each browser by name and act in the one they name', async () => {

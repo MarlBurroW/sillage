@@ -642,6 +642,8 @@ export const en = {
   "userBrowser.settings.add": "Link a browser",
   "userBrowser.settings.empty": "No browser linked yet",
   "userBrowser.settings.online": "Connected · extension {version}",
+  "userBrowser.settings.update": "Update",
+  "userBrowser.settings.onlineOutdated": "Connected · extension {version}, {latest} available",
   "userBrowser.settings.seen": "Last seen {when}",
   "userBrowser.settings.neverSeen": "Never connected",
   "userBrowser.settings.remove": "Unlink",

@@ -162,7 +162,8 @@ export type UserBrowserReleaseReason = z.infer<typeof userBrowserReleaseReasonSc
  * extension proves it knows the secret and sends its own challenge, the daemon proves it back.
  * The second proof matters on localhost, where another program could take the port while Sillage
  * is closed and would otherwise get to drive the browser. The daemon's `welcome` carries its proof,
- * the browser's name in Sillage (`label`) and the account's look (`theme`), which the popup shows.
+ * the browser's name in Sillage (`label`), the account's look (`theme`) and the extension version
+ * this Sillage hands out (`latest`), which the popup shows.
  */
 export const userBrowserHelloSchema = z.object({
   event: z.literal('hello'),
@@ -216,11 +217,15 @@ export interface UserBrowserDeviceDto {
   userScripts: boolean
   /** Extension version while connected. */
   version: string | null
+  /** Connected with an older extension than this Sillage hands out: worth downloading again. */
+  outdated: boolean
   heldTabs: number
 }
 
 export interface UserBrowserDevicesDto {
   devices: UserBrowserDeviceDto[]
+  /** The extension version a download from this Sillage carries; null when none is built. */
+  latestVersion: string | null
 }
 
 /** The extension the Desktop app wrote for this machine's Chrome, stamped like a download. */

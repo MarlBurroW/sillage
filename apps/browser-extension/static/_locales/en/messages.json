@@ -81,5 +81,31 @@
   },
   "refusedHint": {
     "message": "Link it again from Settings › Browser in Sillage."
+  },
+  "statusOutdated": {
+    "message": "Update required"
+  },
+  "outdatedTitle": {
+    "message": "This extension is too old for your Sillage"
+  },
+  "outdatedHint": {
+    "message": "Download the new version from Settings › Browser, then reload the extension."
+  },
+  "updateTitle": {
+    "message": "A new version is available"
+  },
+  "updateHint": {
+    "message": "Sillage offers $LATEST$; this browser has $CURRENT$.",
+    "placeholders": {
+      "latest": {
+        "content": "$1"
+      },
+      "current": {
+        "content": "$2"
+      }
+    }
+  },
+  "updateOpen": {
+    "message": "Update"
   }
 }

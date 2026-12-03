@@ -32,6 +32,10 @@
       </div>
       <button id="switch" type="button" role="switch" aria-checked="false" aria-labelledby="switch-label" aria-describedby="switch-hint"><span></span></button>
     </section>
+    <section id="update" class="notice" hidden>
+      <p><strong data-i18n="updateTitle"></strong><span id="update-hint"></span></p>
+      <button id="update-open" type="button" class="quiet" data-i18n="updateOpen"></button>
+    </section>
     <section id="rings" class="notice caution" hidden></section>
     <section id="scripts" class="notice" hidden>
       <p><strong data-i18n="userScriptsTitle"></strong><span data-i18n="userScriptsHint"></span></p>
@@ -47,6 +51,7 @@
   <section id="away" class="away" hidden>
     <strong id="away-title"></strong>
     <p id="away-hint"></p>
+    <button id="away-update" type="button" class="quiet" data-i18n="updateOpen" hidden></button>
   </section>
 
   <footer id="footer" hidden>

@@ -33,6 +33,16 @@ export function downloadExtension(): void {
   anchor.click()
 }
 
+/** The extension version a download from this Sillage carries, to tell outdated browsers. */
+export function useLatestExtensionVersion() {
+  return useQuery({
+    queryKey: DEVICES_KEY,
+    queryFn: () => api.get<UserBrowserDevicesDto>('/api/user-browser/devices'),
+    staleTime: 15_000,
+    select: (data) => data.latestVersion,
+  })
+}
+
 /** `watch` while a dialog waits for a new browser to link; otherwise state changes slowly. */
 export function useUserBrowsers(watch = false) {
   return useQuery({
