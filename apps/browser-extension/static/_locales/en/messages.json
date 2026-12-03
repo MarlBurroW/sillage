@@ -9,7 +9,7 @@
     "message": "Available to Sillage"
   },
   "availableOn": {
-    "message": "Agents can open tabs and take the ones they need."
+    "message": "Your agents can open and take tabs."
   },
   "availableOff": {
     "message": "No agent can touch this browser."
@@ -21,16 +21,16 @@
     "message": "Connecting…"
   },
   "statusOffline": {
-    "message": "Sillage unreachable"
+    "message": "Unreachable"
   },
   "statusUnlinked": {
     "message": "Not linked"
   },
   "statusRefused": {
-    "message": "Link refused"
+    "message": "Refused"
   },
   "heldTabs": {
-    "message": "Controlled tabs"
+    "message": "Agents' tabs"
   },
   "noHeldTabs": {
     "message": "No tab is under an agent's control."
@@ -62,12 +62,24 @@
     "message": "Allow user scripts"
   },
   "userScriptsHint": {
-    "message": "Agents need this Chrome switch to act in pages, hidden ones included."
+    "message": "Agents need this Chrome setting to act in pages, hidden ones included."
   },
   "userScriptsOpen": {
-    "message": "Open the switch"
+    "message": "Open the setting"
   },
   "browserNameHint": {
     "message": "This browser's name in Sillage"
+  },
+  "unlinkedTitle": {
+    "message": "This browser is not linked"
+  },
+  "unlinkedHint": {
+    "message": "In Sillage, open Settings › Browser and choose “Link a browser”."
+  },
+  "refusedTitle": {
+    "message": "Sillage no longer knows this browser"
+  },
+  "refusedHint": {
+    "message": "Link it again from Settings › Browser in Sillage."
   }
 }

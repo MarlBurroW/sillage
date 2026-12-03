@@ -1,18 +1,9 @@
+import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from './groups.js'
 import { actInPage, overlayInPage, type PageAction, type PageResult } from './page.js'
 import { RequestError, type Owner, type ReleaseReason, type TabInfo } from './protocol.js'
 import { readSession, writeSession, type HeldTab } from './storage.js'
 
 const DEBUGGER_VERSION = '1.3'
-
-/** Tab group colour per CLI, so people recognise who works in a tab. Unknown agents get blue. */
-const GROUP_COLORS: Record<string, `${chrome.tabGroups.Color}`> = {
-  claude: 'orange',
-  codex: 'grey',
-  opencode: 'cyan',
-  grok: 'purple',
-  antigravity: 'blue',
-  copilot: 'green',
-}
 
 /** Tab group labels stay short in the tab strip. */
 const GROUP_TITLE_MAX = 28
@@ -294,9 +285,9 @@ export class TabController {
   }
 
   private async overlay(held: HeldTab, show: boolean): Promise<void> {
-    const label = `Sillage · ${held.owner.title || chrome.i18n.getMessage('untitledSession')}`
+    const session = held.owner.title || chrome.i18n.getMessage('untitledSession')
     // Pages Chrome protects, or a tab still loading, refuse scripts: the frame comes on completion.
-    await chrome.scripting.executeScript({ target: { tabId: held.tabId }, func: overlayInPage, args: [show, label, chrome.i18n.getMessage('takeBack')] }).catch(() => {})
+    await chrome.scripting.executeScript({ target: { tabId: held.tabId }, func: overlayInPage, args: [show, session, chrome.i18n.getMessage('takeBack')] }).catch(() => {})
   }
 
   // Chrome events, wired by the worker at top level.
@@ -372,7 +363,7 @@ export class TabController {
       if (!sibling) {
         await chrome.tabGroups.update(groupId, {
           title: shorten(held.owner.title || chrome.i18n.getMessage('untitledSession')),
-          color: GROUP_COLORS[held.owner.agent ?? ''] ?? 'blue',
+          color: GROUP_COLORS[held.owner.agent ?? ''] ?? DEFAULT_GROUP_COLOR,
           collapsed: false,
         })
       }

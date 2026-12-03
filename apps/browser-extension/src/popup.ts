@@ -1,3 +1,4 @@
+import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from './groups.js'
 import { readLocal, readSession, type HeldTab, type Status } from './storage.js'
 import type { Owner } from './protocol.js'
 
@@ -18,6 +19,8 @@ for (const element of document.querySelectorAll<HTMLElement>('[data-i18n]')) ele
 
 let enabled = false
 let instance: string | null = null
+/** The switch as last drawn: turning it on while the popup is open plays the wake once. */
+let drawnOn: boolean | null = null
 
 $('switch').addEventListener('click', () => {
   void chrome.storage.local.set({ enabled: !enabled })
@@ -28,6 +31,7 @@ $('open').addEventListener('click', () => {
 $('scripts-open').addEventListener('click', () => {
   void chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` })
 })
+$('mark').addEventListener('animationend', () => $('mark').classList.remove('echo'))
 chrome.storage.onChanged.addListener(() => void render())
 void render()
 
@@ -36,26 +40,40 @@ async function render(): Promise<void> {
   const session = await readSession()
   enabled = local.enabled ?? false
   instance = local.link?.instance ?? null
-
-  $('instance').textContent = instance ? new URL(instance).host : ''
   const status = local.link ? session.status ?? 'connecting' : 'unlinked'
-  // The name the user gave this browser in Sillage, so several machines are told apart at a glance.
-  const name = local.link && status !== 'refused' ? local.label : undefined
+  // A refused link is as good as none: the switch and the tabs mean nothing until it is redone.
+  const linked = Boolean(local.link) && status !== 'refused'
+
+  const name = linked ? local.label : undefined
   const heading = $('name')
   heading.textContent = name ?? t('extName')
   heading.title = name ? t('browserNameHint') : ''
+  $('instance').textContent = instance && linked ? new URL(instance).host : ''
+  $('where').hidden = !linked
   const badge = $('status')
   badge.dataset.state = status
   badge.textContent = t(STATUS_TEXT[status])
 
-  const toggle = $('switch')
-  toggle.setAttribute('aria-checked', String(enabled))
-  $('switch-hint').textContent = t(enabled ? 'availableOn' : 'availableOff')
-  ;($('mark') as HTMLImageElement).src = `icons/${enabled ? 'on' : 'off'}-32.png`
-  $('open').hidden = !instance
+  const on = linked && enabled
+  const mark = $('mark')
+  mark.toggleAttribute('data-on', on)
+  if (drawnOn === false && on) mark.classList.add('echo')
+  drawnOn = on
 
+  $('linked').hidden = !linked
+  $('away').hidden = linked
+  $('footer').hidden = !instance || !linked
+  if (!linked) {
+    $('away-title').textContent = t(status === 'refused' ? 'refusedTitle' : 'unlinkedTitle')
+    $('away-hint').textContent = t(status === 'refused' ? 'refusedHint' : 'unlinkedHint')
+    return
+  }
+
+  $('switch').setAttribute('aria-checked', String(enabled))
+  $('panel').toggleAttribute('data-on', enabled)
+  $('switch-hint').textContent = t(enabled ? 'availableOn' : 'availableOff')
   // The API only exists while Chrome's switch is on; the popup's own context sees the current state.
-  $('scripts').hidden = !local.link || typeof chrome.userScripts !== 'undefined'
+  $('scripts').hidden = typeof chrome.userScripts !== 'undefined'
   renderRings(enabled ? [] : session.rings ?? [])
   await renderTabs(session.held ?? [])
 }
@@ -68,7 +86,6 @@ function renderRings(rings: Owner[]): void {
     const title = document.createElement('strong')
     title.textContent = t('ringTitle', `« ${owner.title || t('untitledSession')} »`)
     const hint = document.createElement('span')
-    hint.className = 'hint'
     hint.textContent = t('ringHint')
     line.append(title, hint)
     return line
@@ -79,6 +96,8 @@ async function renderTabs(held: HeldTab[]): Promise<void> {
   const items = await Promise.all(held.map(async (entry) => {
     const tab = await chrome.tabs.get(entry.tabId).catch(() => null)
     const item = document.createElement('li')
+    // The colour of the tab's group in the tab strip, so the two are matched at a glance.
+    item.dataset.group = GROUP_COLORS[entry.owner.agent ?? ''] ?? DEFAULT_GROUP_COLOR
     const what = document.createElement('span')
     what.className = 'what'
     const title = document.createElement('span')
@@ -90,12 +109,34 @@ async function renderTabs(held: HeldTab[]): Promise<void> {
     what.append(title, owner)
     const back = document.createElement('button')
     back.type = 'button'
-    back.className = 'ghost'
+    back.className = 'quiet'
     back.textContent = t('takeBack')
     back.addEventListener('click', () => void chrome.runtime.sendMessage({ type: 'takeBack', tabId: entry.tabId }))
-    item.append(what, back)
+    item.append(icon(tab), what, back)
     return item
   }))
   $('tab-list').replaceChildren(...items)
   $('no-tabs').hidden = items.length > 0
+}
+
+/** The site's icon when the page has a loadable one, else its first letter. */
+function icon(tab: chrome.tabs.Tab | null): HTMLElement {
+  const url = tab?.favIconUrl ?? ''
+  if (/^(https?|data):/.test(url)) {
+    const image = document.createElement('img')
+    image.className = 'favicon'
+    image.alt = ''
+    image.src = url
+    return image
+  }
+  const letter = document.createElement('span')
+  letter.className = 'letter'
+  let host = ''
+  try {
+    host = new URL(tab?.url ?? '').hostname.replace(/^www\./, '')
+  } catch {
+    // An unloaded tab has no address yet.
+  }
+  letter.textContent = (host[0] ?? '·').toUpperCase()
+  return letter
 }

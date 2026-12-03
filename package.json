@@ -124,7 +124,8 @@
     "test:release-notes-ui": "node scripts/release-notes-ui-check.mjs",
     "test:user-browser": "cd apps/server && node --import tsx ../../scripts/user-browser-check.mjs",
     "test:user-browser-ui": "node scripts/user-browser-ui-check.mjs",
-    "test:user-browser-desktop": "node scripts/user-browser-desktop-check.mjs"
+    "test:user-browser-desktop": "node scripts/user-browser-desktop-check.mjs",
+    "test:extension-popup-ui": "node scripts/extension-popup-ui-check.mjs"
   },
   "devDependencies": {
     "openapi-typescript": "^7.13.0",

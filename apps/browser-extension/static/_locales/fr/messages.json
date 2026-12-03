@@ -3,13 +3,13 @@
     "message": "Sillage"
   },
   "extDescription": {
-    "message": "Permet à tes agents Sillage d'utiliser les onglets de ce navigateur quand tu l'autorises."
+    "message": "Permet à tes agents Sillage d’utiliser les onglets de ce navigateur quand tu l’autorises."
   },
   "available": {
     "message": "Disponible pour Sillage"
   },
   "availableOn": {
-    "message": "Les agents peuvent ouvrir des onglets et prendre ceux dont ils ont besoin."
+    "message": "Tes agents peuvent ouvrir et prendre des onglets."
   },
   "availableOff": {
     "message": "Aucun agent ne peut toucher à ce navigateur."
@@ -21,19 +21,19 @@
     "message": "Connexion…"
   },
   "statusOffline": {
-    "message": "Sillage injoignable"
+    "message": "Injoignable"
   },
   "statusUnlinked": {
     "message": "Non lié"
   },
   "statusRefused": {
-    "message": "Liaison refusée"
+    "message": "Refusé"
   },
   "heldTabs": {
-    "message": "Onglets contrôlés"
+    "message": "Onglets des agents"
   },
   "noHeldTabs": {
-    "message": "Aucun onglet n'est entre les mains d'un agent."
+    "message": "Aucun onglet n’est entre les mains d’un agent."
   },
   "takeBack": {
     "message": "Reprendre"
@@ -47,7 +47,7 @@
     }
   },
   "ringHint": {
-    "message": "Active l'interrupteur pour la laisser continuer."
+    "message": "Active l’interrupteur pour la laisser continuer."
   },
   "openSillage": {
     "message": "Ouvrir Sillage"
@@ -62,12 +62,24 @@
     "message": "Autoriser les scripts utilisateur"
   },
   "userScriptsHint": {
-    "message": "Les agents ont besoin de cette option de Chrome pour agir dans les pages, même cachées."
+    "message": "Les agents ont besoin de ce réglage de Chrome pour agir dans les pages, même cachées."
   },
   "userScriptsOpen": {
-    "message": "Ouvrir l'option"
+    "message": "Ouvrir le réglage"
   },
   "browserNameHint": {
     "message": "Nom de ce navigateur dans Sillage"
+  },
+  "unlinkedTitle": {
+    "message": "Ce navigateur n’est pas lié"
+  },
+  "unlinkedHint": {
+    "message": "Dans Sillage, ouvre Réglages › Navigateur et choisis « Lier un navigateur »."
+  },
+  "refusedTitle": {
+    "message": "Sillage ne reconnaît plus ce navigateur"
+  },
+  "refusedHint": {
+    "message": "Lie-le à nouveau depuis Réglages › Navigateur dans Sillage."
   }
 }

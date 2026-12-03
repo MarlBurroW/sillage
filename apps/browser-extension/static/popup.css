@@ -1,49 +1,157 @@
+/* Archivo, the website's typeface: its width axis gives the browser's name a wider cut. */
+@font-face {
+  font-family: 'Archivo';
+  src: url('fonts/archivo-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+}
+
 /* Explicit width on both elements: Chrome sizes the popup from the document, and a body
    without one can collapse to a sliver. */
 html, body { width: 320px; margin: 0; }
+[hidden] { display: none !important; }
+
+/* Sillage's default theme (hue 318), light and dark like the system. */
 :root {
-  color-scheme: light dark;
-  --bg: #ffffff; --fg: #1c1d26; --muted: #6b6e80; --line: #e6e7ef;
-  --accent: #535cda; --track: #c9cbd8; --warn: #e8590c;
-  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+  --canvas: oklch(0.985 0.004 318);
+  --surface: oklch(1 0 0);
+  --sunken: oklch(0.955 0.008 318);
+  --line: oklch(0.905 0.012 318);
+  --track: oklch(0.86 0.014 318);
+  --ink: oklch(0.24 0.014 318);
+  --soft: oklch(0.47 0.014 318);
+  --faint: oklch(0.6 0.014 318);
+  --accent: oklch(0.54 0.19 318);
+  --wake-from: oklch(0.56 0.2 318);
+  --wake-to: oklch(0.6 0.19 358);
+  --positive: oklch(0.55 0.13 155);
+  --caution: oklch(0.62 0.14 70);
+  --critical: oklch(0.55 0.19 25);
+  --panel-on: color-mix(in oklch, var(--surface) 94%, var(--wake-from));
+  --glow: color-mix(in oklch, var(--wake-from) 45%, transparent);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #17181f; --fg: #ecedf5; --muted: #9a9cb0; --line: #2a2c38; --accent: #8f9bff; --track: #3a3d4d; }
+  :root {
+    color-scheme: dark;
+    --canvas: oklch(0.19 0.018 318);
+    --surface: oklch(0.235 0.022 318);
+    --sunken: oklch(0.165 0.016 318);
+    --line: oklch(0.32 0.026 318);
+    --track: oklch(0.38 0.026 318);
+    --ink: oklch(0.96 0.006 318);
+    --soft: oklch(0.77 0.016 318);
+    --faint: oklch(0.62 0.02 318);
+    --accent: oklch(0.74 0.15 318);
+    --wake-from: oklch(0.72 0.17 318);
+    --wake-to: oklch(0.68 0.17 360);
+    --positive: oklch(0.74 0.15 155);
+    --caution: oklch(0.79 0.14 80);
+    --critical: oklch(0.69 0.18 25);
+    --panel-on: color-mix(in oklch, var(--surface) 90%, var(--wake-from));
+    --glow: color-mix(in oklch, var(--wake-from) 55%, transparent);
+  }
 }
-body { background: var(--bg); color: var(--fg); }
-header, .switch-row, #rings, .tabs, footer { padding: 12px 14px; }
-header { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
-.who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.who strong, .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who span { color: var(--muted); font-size: 12px; }
-.status { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--track); margin-right: 6px; vertical-align: 1px; }
-.status[data-state="connected"]::before { background: #2f9e44; }
-.status[data-state="connecting"]::before { background: #f59f00; }
-.status[data-state="offline"]::before, .status[data-state="refused"]::before { background: var(--warn); }
-.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
-.switch-row label { font-weight: 600; font-size: 14px; }
-.hint { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-#switch { flex: none; width: 40px; height: 22px; border-radius: 11px; border: 0; padding: 0; background: var(--track); position: relative; cursor: pointer; transition: background .15s; }
-#switch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
-#switch[aria-checked="true"] { background: var(--accent); }
+/* On body, not :root: Chrome styles extension pages' body with its own font, which would win. */
+body { font: 400 13px/1.45 'Archivo', system-ui, sans-serif; background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+/* Who this browser is, and where it is linked. */
+header { display: flex; align-items: center; gap: 11px; padding: 14px 16px 12px; }
+.mark { width: 26px; height: 26px; flex: none; fill: var(--faint); overflow: visible; }
+.mark .from { stop-color: var(--wake-from); }
+.mark .to { stop-color: var(--wake-to); }
+.mark[data-on] .wave { fill: url(#wake); }
+/* Turning the switch on: the three waves light up one after another, like a wake. */
+.mark.echo .wave { animation: echo .7s cubic-bezier(.2, .8, .2, 1) backwards; }
+.mark.echo .wave:nth-of-type(2) { animation-delay: .1s; }
+.mark.echo .wave:nth-of-type(3) { animation-delay: .2s; }
+@keyframes echo { from { opacity: .1; transform: translateX(-14px); } }
+.who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+#name { font-size: 15.5px; font-weight: 650; font-stretch: 112%; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.where { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12px; color: var(--soft); }
+#instance { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.status[data-state="connected"]::before { background: var(--positive); box-shadow: 0 0 0 3px color-mix(in oklch, var(--positive) 22%, transparent); }
+.status[data-state="connecting"]::before { background: var(--caution); }
+.status[data-state="offline"] { color: var(--caution); }
+.status[data-state="offline"]::before { background: var(--caution); }
+.status[data-state="refused"] { color: var(--critical); }
+.status[data-state="refused"]::before { background: var(--critical); }
+
+/* The switch, the one thing people come here for: lit with the wake while agents may act. */
+.panel { margin: 2px 12px 12px; padding: 14px 14px 14px 16px; display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); transition: box-shadow .3s; }
+.panel[data-on] {
+  border-color: transparent;
+  background: linear-gradient(var(--panel-on), var(--panel-on)) padding-box, linear-gradient(115deg, var(--wake-from), var(--wake-to)) border-box;
+  box-shadow: 0 12px 28px -16px var(--glow);
+}
+.panel-text { flex: 1; min-width: 0; }
+.panel label { display: block; font-size: 14px; font-weight: 620; font-stretch: 106%; cursor: pointer; }
+.hint { margin: 3px 0 0; font-size: 12.5px; color: var(--soft); }
+#switch { position: relative; flex: none; width: 46px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: var(--track); cursor: pointer; }
+#switch span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 2px 6px rgb(0 0 0 / .12); transition: transform .25s cubic-bezier(.3, .7, .3, 1); }
+#switch[aria-checked="true"] { background: linear-gradient(115deg, var(--wake-from), var(--wake-to)); }
 #switch[aria-checked="true"] span { transform: translateX(18px); }
-#switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#rings { border-bottom: 1px solid var(--line); border-left: 3px solid var(--warn); }
-#rings p { margin: 0; }
-#rings strong { display: block; }
-h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-ul { list-style: none; margin: 0; padding: 0; }
-li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
-li + li { border-top: 1px solid var(--line); }
-li .what { flex: 1; min-width: 0; }
-li .title, li .owner { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-li .owner { color: var(--muted); font-size: 12px; }
-button.ghost { flex: none; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; }
-button.ghost:hover { border-color: var(--accent); }
-footer { border-top: 1px solid var(--line); }
-button.link { border: 0; background: none; color: var(--accent); padding: 0; font: inherit; cursor: pointer; }
-/* Left rule with square corners, like Sillage's own notices. */
-.notice { padding: 12px 14px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--accent); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+#switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Notices: neutral surface and a left rule with square corners, like Sillage's own. */
+.notice { margin: 0 12px 12px; padding: 10px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; background: var(--sunken); border-left: 3px solid var(--accent); }
+.notice.caution { border-left-color: var(--caution); }
 .notice p { margin: 0; }
-.notice strong { display: block; }
+.notice strong { display: block; font-weight: 620; }
+.notice span { color: var(--soft); font-size: 12.5px; }
+
+/* Tabs in agents' hands: each carries the colour of its group in Chrome's tab strip. */
+.tabs { padding: 2px 12px 14px; }
+h2 { margin: 2px 4px 8px; font-size: 12.5px; font-weight: 600; color: var(--soft); }
+#tab-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#tab-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; background: var(--surface); border-left: 3px solid var(--group); }
+.favicon { width: 16px; height: 16px; border-radius: 3px; }
+.letter { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; background: var(--sunken); color: var(--soft); font-size: 10px; font-weight: 700; }
+.what { min-width: 0; }
+.title, .owner { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.owner { font-size: 12px; color: var(--soft); }
+.empty { margin: 0 4px; font-size: 12.5px; color: var(--faint); }
+button.quiet { flex: none; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 12px; font-weight: 560; cursor: pointer; }
+button.quiet:hover { border-color: var(--accent); color: var(--accent); }
+button.quiet:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Chrome's own tab group colours, light and dark. */
+li { --group: #1a73e8; }
+li[data-group="grey"] { --group: #5f6368; }
+li[data-group="red"] { --group: #d93025; }
+li[data-group="yellow"] { --group: #f9ab00; }
+li[data-group="green"] { --group: #188038; }
+li[data-group="pink"] { --group: #d01884; }
+li[data-group="purple"] { --group: #a142f4; }
+li[data-group="cyan"] { --group: #007b83; }
+li[data-group="orange"] { --group: #fa903e; }
+@media (prefers-color-scheme: dark) {
+  li { --group: #8ab4f8; }
+  li[data-group="grey"] { --group: #dadce0; }
+  li[data-group="red"] { --group: #f28b82; }
+  li[data-group="yellow"] { --group: #fdd663; }
+  li[data-group="green"] { --group: #81c995; }
+  li[data-group="pink"] { --group: #ff8bcb; }
+  li[data-group="purple"] { --group: #c58af9; }
+  li[data-group="cyan"] { --group: #78d9ec; }
+  li[data-group="orange"] { --group: #fcad70; }
+}
+
+/* Not linked, or no longer: what to do, and nothing else. */
+.away { margin: 2px 12px 16px; padding: 16px; border: 1px dashed var(--line); border-radius: 14px; }
+.away strong { display: block; font-size: 14px; font-weight: 620; font-stretch: 106%; }
+.away p { margin: 4px 0 0; font-size: 12.5px; color: var(--soft); }
+
+footer { border-top: 1px solid var(--line); }
+.open { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 11px 16px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 560; cursor: pointer; }
+.open svg { width: 14px; height: 14px; fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.open:hover { background: var(--surface); }
+.open:hover svg { stroke: var(--accent); }
+.open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mark.echo .wave { animation: none; }
+  #switch span, .panel { transition: none; }
+}
