@@ -43,6 +43,8 @@ import { useRememberProjectView } from '../lib/project-view'
 import { locale, useTranslate } from '../lib/i18n'
 import { usePanelPresence } from '../lib/panel'
 import { useUserSettings } from '../lib/user-settings'
+import { useTopics } from '../lib/topics'
+import { TopicSelect } from '../components/TopicSelect'
 import { ActionsLauncher } from '../components/actions/ActionsLauncher'
 import { PanelToggle } from '../components/panel/PanelToggle'
 import { tourAnchor } from '../components/tour/steps'
@@ -196,6 +198,17 @@ export function DraftConversationPage() {
   const [worktreeTouched, setWorktreeTouched] = useState(false)
   const effectiveWorktreeId = projectId ? worktreeTouched ? worktreeId : (cardWorktree ?? worktreeId) : null
 
+  // The topic the session will sit under: the one whose "+" opened this draft, else the card's.
+  // Only a topic the project still has counts; a stale link falls back to none.
+  const { data: topics } = useTopics(projectId)
+  const requestedTopic = projectId ? params.get('topic') : null
+  const [topicId, setTopicId] = useState<string | null>(null)
+  const [topicTouched, setTopicTouched] = useState(false)
+  const suggestedTopic = requestedTopic ?? card?.topicId ?? null
+  const effectiveTopicId = projectId
+    ? (() => { const id = topicTouched ? topicId : suggestedTopic; return id && topics?.some((topic) => topic.id === id) ? id : null })()
+    : null
+
   // Nothing is sent before the first message, so the protocol defaults `startingConfig` falls
   // back on during loading are only a temporary starting point.
   const { data: userSettings } = useUserSettings()
@@ -262,6 +275,7 @@ export function DraftConversationPage() {
       config: effective,
       worktreeId: effectiveWorktreeId,
       cardId: card?.id ?? null,
+      topicId: effectiveTopicId,
       // Use the card title rather than a message excerpt: the conversation handles named
       // work, and the CLI need not suggest a title.
       title: card?.title,
@@ -418,6 +432,11 @@ export function DraftConversationPage() {
               isRepository={project?.git !== null && project !== undefined}
               suggestedName={card ? cardBranchName(card.number, card.title) : undefined}
             />
+          ) : null}
+
+          {projectId ? (
+            <TopicSelect projectId={projectId} topics={topics ?? []} value={effectiveTopicId}
+              onChange={(next) => { setTopicTouched(true); setTopicId(next) }} />
           ) : null}
 
           {cardPending ? null : (

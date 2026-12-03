@@ -95,6 +95,7 @@ import { registerOpencodeSessionRoutes } from './routes/opencode-sessions.js'
 import { registerCopilotSessionRoutes } from './routes/copilot-sessions.js'
 import { registerClaudeSessionRoutes } from './routes/claude-sessions.js'
 import { registerCardRoutes } from './routes/cards.js'
+import { registerTopicRoutes } from './routes/topics.js'
 import { registerBoardLinkRoutes } from './routes/board-link.js'
 import type { BoardSync } from '../board/board-sync.js'
 import { registerConversationRoutes } from './routes/conversations.js'
@@ -352,6 +353,7 @@ export async function buildApp(
   registerOpencodeProviderRoutes(app, (registry.adapter('opencode') as OpencodeAdapter).providers)
   registerWorktreeRoutes(app, ctx, worktreeStatus, worktreeCleanup)
   registerCardRoutes(app, ctx, attachments, board)
+  registerTopicRoutes(app, ctx, sessions.statusBus)
   registerBoardLinkRoutes(app, ctx, board)
   registerUserRoutes(app, ctx)
   registerApiTokenRoutes(app, ctx, registry)

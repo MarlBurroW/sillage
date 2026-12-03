@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink, GitBranch, Link2, MoreHorizontal, Pencil, Play, Plus, Trash2, Unlink, X } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, FolderPlus, GitBranch, Link2, Minus, MoreHorizontal, Pencil, Play, Plus, Trash2, Unlink, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CARD_COLUMNS, type BoardLinkDto, type CardColumn, type CardDto } from '@sillage/protocol'
@@ -11,11 +11,13 @@ import { translate, useTranslate } from '../../lib/i18n'
 import { resizeHandle } from '../../lib/resize-handle'
 import { useMediaQuery } from '../../lib/viewport'
 import { conversationWorktree, useWorktreeStatuses } from '../../lib/worktrees'
+import { useTopics } from '../../lib/topics'
+import { TopicLabel, TopicMark } from '../TopicMark'
 import { PanelFocus } from '../PanelFocus'
 import { Markdown } from '../chat/Markdown'
 import { AgentIcon } from '../AgentIcon'
 import { WorktreeStateLine } from '../WorktreeTag'
-import { Badge, Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, cx } from '../ui'
+import { Badge, Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
 import { CardAttachments } from './CardAttachments'
 import { CardEditor } from './CardEditor'
 import { CardLaunch } from './CardLaunch'
@@ -122,6 +124,8 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
   const navigate = useNavigate()
   const updateCard = useUpdateCard(projectId)
   const { data: trees } = useWorktreeStatuses(projectId)
+  const { data: topics = [] } = useTopics(projectId)
+  const topic = topics.find((entry) => entry.id === card.topicId)
   const deleteCard = useDeleteCard(projectId)
   const publish = usePublishCard(projectId)
   const detach = useDetachCard(projectId)
@@ -183,6 +187,31 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
             </MenuItem>
           ))}
         </Menu>
+        {/* Beside the column: both say where the card lives, and its sessions start under this topic. */}
+        {topics.length > 0 || topic ? (
+          <Menu align="start" scrollable trigger={
+            <button type="button" disabled={saving} aria-label={topic ? t('board.card.topicChange', { name: topic.name }) : t('board.card.topicAdd')}
+              className={cx('flex min-h-11 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-xs hover:bg-surface-high md:min-h-9 pointer-coarse:min-h-11',
+                topic ? 'font-medium text-ink-soft' : 'text-ink-faint')}>
+              {topic ? <TopicMark topic={topic} /> : <FolderPlus size={13} />}
+              <span className="max-w-40 truncate">{topic?.name ?? t('board.card.topic')}</span>
+              <ChevronDown size={13} className="shrink-0 text-ink-faint" />
+            </button>
+          }>
+            {topics.map((entry) => (
+              <MenuItem key={entry.id} icon={<span className="grid size-[14px] place-items-center"><TopicMark topic={entry} /></span>}
+                onSelect={() => { if (entry.id !== card.topicId) updateCard.mutate({ id: card.id, topicId: entry.id }) }}>
+                <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+                {entry.id === card.topicId ? <Check size={13} className="shrink-0 text-accent" /> : null}
+              </MenuItem>
+            ))}
+            {topics.length > 0 ? <MenuSeparator /> : null}
+            <MenuItem icon={<Minus size={14} />} onSelect={() => { if (card.topicId) updateCard.mutate({ id: card.id, topicId: null }) }}>
+              <span className="min-w-0 flex-1 truncate">{t('shell.topics.none')}</span>
+              {card.topicId === null ? <Check size={13} className="shrink-0 text-accent" /> : null}
+            </MenuItem>
+          </Menu>
+        ) : null}
         {issue ? (
           <a href={issue.url} target="_blank" rel="noreferrer" title={t('board.github.openIssue', { number: issue.number })}
             className="inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-ink-faint hover:bg-surface-high hover:text-ink pointer-coarse:min-h-11">
@@ -309,6 +338,13 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
                       >
                         {session.title}
                       </span>
+                      {/* A session moved to another topic keeps its card: say where it went. */}
+                      {session.topicId !== card.topicId ? (
+                        (() => {
+                          const elsewhere = topics.find((entry) => entry.id === session.topicId)
+                          return elsewhere ? <TopicLabel topic={elsewhere} className="max-w-[35%] shrink-0" /> : <span className="topic-label shrink-0">{t('shell.topics.none')}</span>
+                        })()
+                      ) : null}
                       {tree ? (
                         <WorktreeStateLine tree={tree} className="max-w-[55%] shrink-0 text-[0.6875rem]" />
                       ) : session.worktreeName ? (

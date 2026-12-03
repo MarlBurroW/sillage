@@ -323,6 +323,8 @@ export const createConversationBodySchema = z.object({
    * conversation exists to associate.
    */
   cardId: z.string().uuid().nullable().default(null),
+  /** Topic the conversation starts under in the session list, in the same project. */
+  topicId: z.string().uuid().nullable().default(null),
   title: z.string().min(1).max(200).optional(),
   /**
    * First message, sent immediately after creation.
@@ -494,6 +496,8 @@ export interface ConversationDto {
    * thread must show the current version.
    */
   card: CardLinkDto | null
+  /** Topic the conversation sits under in the session list; null outside every topic. */
+  topicId: string | null
   userId: string
   title: string
   /** True if the user renamed it: the CLI will no longer suggest a title. */

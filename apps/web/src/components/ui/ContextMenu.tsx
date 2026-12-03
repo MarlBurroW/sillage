@@ -1,7 +1,8 @@
 import * as Primitive from '@radix-ui/react-context-menu'
 import type { ReactNode } from 'react'
 import { cx } from './cx'
-import { MenuHint } from './Menu'
+import { ChevronRight } from 'lucide-react'
+import { MenuHint, subContentClass, subTriggerClass } from './Menu'
 
 /**
  * Right-click menu using a separate primitive: position at the pointer rather than beneath a
@@ -108,5 +109,24 @@ export function ContextMenuSwatch({
         style={{ background: color ?? 'var(--sg-accent)' }}
       />
     </Primitive.Item>
+  )
+}
+
+/** Context-menu equivalent of MenuSub. */
+export function ContextMenuSub({ icon, label, hint, children }: { icon?: ReactNode; label: ReactNode; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <Primitive.Sub>
+      <Primitive.SubTrigger className={subTriggerClass}>
+        {icon ? <span className="shrink-0">{icon}</span> : null}
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {hint ? <span className="max-w-28 shrink truncate text-xs text-ink-faint">{hint}</span> : null}
+        <ChevronRight size={13} className="shrink-0 text-ink-faint" />
+      </Primitive.SubTrigger>
+      <Primitive.Portal>
+        <Primitive.SubContent sideOffset={4} collisionPadding={8} className={subContentClass}>
+          {children}
+        </Primitive.SubContent>
+      </Primitive.Portal>
+    </Primitive.Sub>
   )
 }

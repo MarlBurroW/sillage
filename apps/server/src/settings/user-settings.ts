@@ -59,6 +59,17 @@ export function writeCollapsedProjects(db: Db, userId: string, projectIds: strin
     .run()
 }
 
+/** Replaces the whole set of folded topics, for the same reason as collapsed projects. */
+export function writeCollapsedTopics(db: Db, userId: string, topicIds: string[]): void {
+  const current = readUserSettings(db, userId)
+  const data = JSON.stringify({ ...current, collapsedTopics: [...new Set(topicIds)] })
+
+  db.insert(userSettings)
+    .values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } })
+    .run()
+}
+
 /** Project board order without affecting other projects. */
 export function writeBoardOrder(db: Db, userId: string, projectId: string, order: BoardOrder): void {
   const current = readUserSettings(db, userId)

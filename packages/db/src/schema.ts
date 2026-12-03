@@ -294,6 +294,13 @@ export const cards = sqliteTable(
      * must not move it back on every calculation.
      */
     doneByMerge: text('done_by_merge'),
+    /**
+     * Topic the card belongs to, if any; sessions launched from it start in that topic.
+     *
+     * No foreign key, like `conversations.cardId`: adding one makes SQLite rebuild the table. The
+     * topic deletion route clears the column itself.
+     */
+    topicId: text('topic_id'),
     createdBy: text('created_by')
       .notNull()
       .references(() => users.id),
@@ -345,6 +352,37 @@ export const cardTagLinks = sqliteTable(
       .references(() => cardTags.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.cardId, t.tagId] }), index('idx_card_tag_links_tag').on(t.tagId)],
+)
+
+/**
+ * A project's topics: named, coloured groups of its sessions and cards, for work spread over
+ * several subjects (or repositories) in one project.
+ *
+ * Unlike tags, a session or card has at most one topic: it is a place in the session list, not a
+ * label. Like tags, names are unique regardless of case (`nameKey`) so agents reuse a topic
+ * rather than create a near duplicate, and members of a shared project may create them: they
+ * organise work, they configure nothing.
+ */
+export const topics = sqliteTable(
+  'topics',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    nameKey: text('name_key').notNull(),
+    /** `#rrggbb`, from the tag palette. */
+    color: text('color').notNull(),
+    /** Ascending order of the headings in the session list. */
+    position: integer('position').notNull().default(0),
+    /** Person who created it, or the account an agent acted for. */
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    /** Creating session for agent-made topics, so the user can see where one came from. */
+    createdByConversationId: text('created_by_conversation_id'),
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_topics_project_key').on(t.projectId, t.nameKey), index('idx_topics_project').on(t.projectId, t.position)],
 )
 
 /**
@@ -648,6 +686,7 @@ export const agentRequests = sqliteTable(
         'delete_personal_memory',
         'start_session',
         'rename_session',
+        'set_topic',
         'create_card',
         'update_card',
         'link_cards',
@@ -913,6 +952,14 @@ export const conversations = sqliteTable(
      * ordinary conversations again.
      */
     cardId: text('card_id'),
+    /**
+     * Topic the conversation sits under in the session list, if any.
+     *
+     * No foreign key, like `cardId`: adding one makes SQLite rebuild this table. Deleting a topic
+     * clears the column; moving the conversation to another project too, since topics belong to
+     * one project.
+     */
+    topicId: text('topic_id'),
     userId: text('user_id')
       .notNull()
       .references(() => users.id),
@@ -2148,6 +2195,7 @@ export type EventRow = typeof events.$inferSelect
 export type WorktreeRow = typeof worktrees.$inferSelect
 export type CardRow = typeof cards.$inferSelect
 export type CardTagRow = typeof cardTags.$inferSelect
+export type TopicRow = typeof topics.$inferSelect
 export type CardNoteRow = typeof cardNotes.$inferSelect
 export type UsageLimitResumeRow = typeof usageLimitResumes.$inferSelect
 export type BoardLinkRow = typeof boardLinks.$inferSelect

@@ -39,6 +39,7 @@ import type { ClaudeAccountStore } from '../src/claude-accounts/store.js'
 import type { ClaudeLoginService } from '../src/claude-accounts/login.js'
 import { SecretStore } from '../src/secrets/store.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { registerTopicRoutes } from '../src/http/routes/topics.js'
 
 /**
  * The scope rule (`src/http/scope-access.ts`): what is global belongs to administrators, what is
@@ -83,6 +84,7 @@ async function harness(t: TestContext) {
   registerMcpRoutes(app, ctx, () => {}, { log, secrets, sessions })
   registerSkillInstallRoutes(app, ctx, { log, library, sources: skillSourceCache, sessions })
   registerInstructionRoutes(app, ctx)
+  registerTopicRoutes(app, ctx)
   registerMemoryRoutes(app, ctx)
   registerFileRoutes(app, ctx)
   registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, { aliveCount: () => 0 } as unknown as TerminalManager)
@@ -157,6 +159,22 @@ test('moving a session is work: its owner may choose a visible project, regardle
   assert.throws(() => transferTarget(db, 'c-member', 'admin', 'destination'), { code: 'conversation_write_forbidden' })
   assert.throws(() => transferTarget(db, 'c-member', 'owner', 'destination'), { code: 'conversation_write_forbidden' })
   assert.throws(() => transferTarget(db, 'c-member', 'member', 'private'), { code: 'project_not_found' })
+})
+
+test('topics are work, like card tags: every account that sees the project manages them and files its sessions', async (t) => {
+  const { call } = await harness(t)
+  for (const user of ['owner', 'member', 'admin']) {
+    const made = await call(user, 'POST', '/api/projects/shared/topics', { name: `Topic ${user}` })
+    assert.equal(made.status, 201, user)
+    const id = (made.body as { id: string }).id
+    assert.equal((await call(user, 'PATCH', `/api/topics/${id}`, { color: '#5B9DF9' })).status, 200, user)
+    assert.equal((await call(user, 'PUT', '/api/conversations/c-owner/topic', { topicId: id })).status, 204, user)
+  }
+  // A private project is invisible to the others, administrators included: no topics there.
+  for (const user of ['member', 'admin']) {
+    assert.equal((await call(user, 'POST', '/api/projects/private/topics', { name: 'Intrus' })).code, 'project_not_found', user)
+  }
+  // Agents file their own session through the daemon (set_topic): see agent-requests.test.ts.
 })
 
 test('MCP servers: administrators write the global scope, owners their project, nobody else', async (t) => {

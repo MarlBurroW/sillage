@@ -114,6 +114,8 @@ export const createCardBodySchema = z.object({
   description: z.string().max(DESCRIPTION_MAX).default(''),
   column: cardColumnSchema.default('todo'),
   tagIds: tagIdsSchema.default([]),
+  /** Topic of the project the card belongs to; its sessions start there. */
+  topicId: z.string().uuid().nullable().default(null),
 })
 
 export const updateCardBodySchema = z
@@ -123,6 +125,8 @@ export const updateCardBodySchema = z
     column: cardColumnSchema,
     /** Replaces the card's full tag set. */
     tagIds: tagIdsSchema,
+    /** Moves the card to a topic of its project, or outside every topic with `null`. */
+    topicId: z.string().uuid().nullable(),
   })
   .partial()
 
@@ -188,6 +192,8 @@ export interface CardConversationDto {
   costUsd: number
   worktreeId: string | null
   worktreeName: string | null
+  /** The session's own topic: it may have moved away from the card's. */
+  topicId: string | null
   archivedAt: number | null
   createdAt: number
 }
@@ -288,6 +294,8 @@ export interface CardDto {
   external: CardExternalDto | null
   /** Sorted by name. */
   tags: CardTagRefDto[]
+  /** Topic the card belongs to; null outside every topic. */
+  topicId: string | null
 }
 
 /**

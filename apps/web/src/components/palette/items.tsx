@@ -8,6 +8,7 @@ import {
   CircleHelp,
   Contrast,
   FolderGit2,
+  FolderInput,
   FolderPlus,
   FolderTree,
   Keyboard,
@@ -48,6 +49,7 @@ import type {
   ProjectDto,
   ScheduledTaskDto,
   SearchMessageDto,
+  TopicDto,
 } from '@sillage/protocol'
 import { actionView, describeActionState } from '../../lib/actions'
 import type { MessageKey, MessageParams } from '../../lib/i18n'
@@ -73,6 +75,7 @@ import { ProjectAvatar } from '../ProjectAvatar'
 import { columnLabel } from '../board/columns'
 import { decisionQuestion } from '../decisions/decision-text'
 import { FileIcon } from './FileIcon'
+import { TopicMark } from '../TopicMark'
 import { SessionState } from './SessionState'
 
 /**
@@ -478,6 +481,9 @@ export interface SessionSources {
   toggleFavorite: () => void
   toggleArchived: () => void
   setCard: (cardId: string | null) => void
+  /** The open session's project topics, to file it under one from the palette. */
+  topics: readonly TopicDto[]
+  setTopic: (topicId: string | null) => void
   copyReference: () => Promise<PaletteNotice>
   openPanel: (tab: PanelTab) => void
 }
@@ -574,6 +580,42 @@ export function buildSessionItems(sources: SessionSources): PaletteItem[] {
     if (card) {
       items.push(command('card-detach', t('search.session.card.detach', { number: card.number }), <Unlink size={ICON} />, run(() => sources.setCard(null))))
     }
+  }
+  // Any reader of the project files its sessions, as in the session list: not only the author.
+  if (conversation.projectId && sources.topics.length > 0) {
+    const current = conversation.topicId
+    items.push(command('topic', t('search.session.topic'), <FolderInput size={ICON} />, {
+      type: 'step',
+      step: {
+        type: 'pick',
+        key: 'topic',
+        title: t('shell.topics.moveTo'),
+        placeholder: t('search.session.topic.search'),
+        items: () => [
+          ...sources.topics.filter((topic) => topic.id !== current).map((topic): PaletteItem => ({
+            key: `topic:${topic.id}`,
+            kind: 'command',
+            projectId: null,
+            title: topic.name,
+            icon: <span className="grid size-[15px] place-items-center"><TopicMark topic={topic} /></span>,
+            fields: [sentence(topic.name)],
+            target: run(() => sources.setTopic(topic.id)),
+            rank: topic.position,
+            transient: true,
+          })),
+          ...(current ? [{
+            key: 'topic:none',
+            kind: 'command' as const,
+            projectId: null,
+            title: t('shell.topics.none'),
+            icon: <FolderInput size={ICON} />,
+            fields: [sentence(t('shell.topics.none'))],
+            target: run(() => sources.setTopic(null)),
+            transient: true,
+          }] : []),
+        ],
+      },
+    }))
   }
   for (const entry of sources.commands) items.push(command(entry.key, entry.label, entry.icon, run(entry.run)))
   for (const { tab, label, icon } of PANEL_TABS) {

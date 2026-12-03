@@ -1,6 +1,7 @@
-import type { ApiTokenRow, ConversationRow } from '@sillage/db'
+import type { ApiTokenRow, ConversationRow, Db } from '@sillage/db'
 import type { ZodError } from 'zod'
 import { HttpError } from '../http/errors.js'
+import { resolveAgentTopic, topicRefs } from '../topics/topics.js'
 
 /** Shared by every agent request handler: the refusal the caller reads verbatim, the requester shape and error wording. */
 
@@ -8,7 +9,7 @@ import { HttpError } from '../http/errors.js'
 export class Refusal extends Error {}
 
 /** Requester is a session or an account without sessions. Global MCP local clients (`docs/mcp.md`) supply `user_id` instead of conversations, with empty `id`, no worktree/task ancestry and no session-specific launch chains, provenance notes or decisions. Use `Pick` rather than whole rows so types expose only fields actually read. */
-export type Requester = Pick<ConversationRow, 'id' | 'userId' | 'agent' | 'worktreeId' | 'scheduleId' | 'title'> & { projectId: string; personal?: boolean; apiToken?: ApiTokenRow; fromProject?: string }
+export type Requester = Pick<ConversationRow, 'id' | 'userId' | 'agent' | 'worktreeId' | 'topicId' | 'scheduleId' | 'title'> & { projectId: string; personal?: boolean; apiToken?: ApiTokenRow; fromProject?: string }
 
 export interface StartSessionPayload {
   prompt?: unknown
@@ -18,6 +19,28 @@ export interface StartSessionPayload {
   effort?: unknown
   worktree?: unknown
   card?: unknown
+  topic?: unknown
+}
+
+/**
+ * An agent's `topic` parameter: absent keeps `fallback`, `@none` is no topic, a name matches an
+ * existing topic regardless of case or creates one. Returns the topic's name too, for the reply.
+ */
+export function topicParam(
+  db: Db,
+  projectId: string,
+  value: unknown,
+  fallback: string | null,
+  requester: Pick<Requester, 'id' | 'userId'>,
+): { id: string | null; name: string | null; created: boolean } {
+  let id = fallback
+  let created = false
+  if (value !== undefined) {
+    if (typeof value !== 'string' || !value.trim()) throw new Refusal('The `topic` parameter is a topic name, or `@none` for no topic.')
+    if (value.trim().length > 60) throw new Refusal('Topic name too long (maximum 60 characters).')
+    ;({ id, created } = resolveAgentTopic(db, projectId, value, { userId: requester.userId, conversationId: requester.id || null }))
+  }
+  return { id, name: id ? topicRefs(db, [id]).get(id)?.name ?? null : null, created }
 }
 
 /** Interpolates HTTP error `{param}` placeholders because shared route errors are API-oriented but models read them verbatim. */

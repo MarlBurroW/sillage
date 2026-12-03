@@ -938,6 +938,20 @@ repeats the rule for whoever adds one:
 Spaces without a list (services, settings) show no column: they carry their own
 navigation and a session list beside them would name another space.
 
+**A project's sessions can be grouped under topics** (`components/nav/TopicList.tsx`),
+named groups for work spread over several subjects or repositories in one project.
+Sessions without a topic come first and without a heading, so a project without
+topics looks as it always did. Each topic follows under a heading in small capitals,
+with a count, a rule and a square mark in the topic's colour: never the bold ink of an
+unread session, and never round like a tag. Headings fold per account
+(`collapsedTopics`); a folded heading keeps the one mark the rail would give the rows
+it hides, and the open session stays in sight under it. A row changes topic by
+dragging or from its menu ("Move to", a submenu, laid flat in the menu on narrow
+screens where a submenu has room on neither side). Topics are work, not
+configuration: anyone who sees the project creates them and files any of its sessions.
+A board card has at most one topic too: the board filters on one, a card launched from
+it starts under its topic, and agents get the same `topic` parameter (see `docs/mcp.md`).
+
 **Activity's page is the wall.** The two were separate rail entries at first, and
 Activity then looked like a wall with a sidebar whose rows did not even open it.
 Now the Activity list is the column and the wall beside it shows what the list

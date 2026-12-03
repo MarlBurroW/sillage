@@ -5,6 +5,7 @@ import { conversationHandoffs, conversations, type ConversationRow, type Db } fr
 import type { AgentConfig, AgentKind } from '@sillage/protocol'
 import type { OutgoingAttachment } from '../agents/types.js'
 import type { SessionManager } from '../sessions/session-manager.js'
+import { assertTopicInProject } from '../topics/topics.js'
 
 const PROVISIONAL_TITLE_MAX = 60
 
@@ -30,6 +31,11 @@ export interface CreateConversationInput {
   worktreeId: string | null
   /** Target card when launched from the board. */
   cardId: string | null
+  /**
+   * Topic to file the conversation under; checked against the project. Callers pass the source's
+   * for forks, continuations and delegated sessions, so related work stays together.
+   */
+  topicId?: string | null
   title?: string
   /** Text for provisional titles when the first message is unsuitable: delegated missions start with a tagged envelope. */
   titleSource?: string
@@ -73,11 +79,12 @@ export async function createConversation(
   let workspaceId: string | null = null
   if (input.benchmarkId && input.projectId !== null) throw new Error('Benchmark runs are personal conversations.')
   if (input.projectId === null) {
-    if (input.worktreeId || input.cardId) throw new Error('Personal discussions cannot target a project worktree or card.')
+    if (input.worktreeId || input.cardId || input.topicId) throw new Error('Personal discussions cannot target a project worktree, card or topic.')
     if (input.workspaceId) workspaceId = personalWorkspace(db, input.workspaceId, input.userId).id
     else if (input.workspaceRoot) workspaceId = createPersonalWorkspace(db, input.workspaceRoot, input.userId, title).id
     else throw new Error('A personal discussion requires its managed directory.')
   }
+  assertTopicInProject(db, input.topicId ?? null, input.projectId)
   const now = Date.now()
   const row: ConversationRow = {
     id: input.id ?? randomUUID(),
@@ -85,6 +92,7 @@ export async function createConversation(
     workspaceId,
     worktreeId: input.worktreeId,
     cardId: input.cardId,
+    topicId: input.topicId ?? null,
     userId: input.userId,
     title,
     titleSetByUser: input.title !== undefined,

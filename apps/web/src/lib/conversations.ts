@@ -216,6 +216,8 @@ export function useCreateConversation(projectId: string | null) {
       worktreeId?: string | null
       /** Associated card when the draft was opened from the board. */
       cardId?: string | null
+      /** Topic the session starts under in the session list. */
+      topicId?: string | null
       /** Sent with creation: without a message, no conversation is written. */
       firstMessage?: {
         clientMessageId: string

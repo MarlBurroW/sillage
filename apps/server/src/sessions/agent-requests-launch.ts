@@ -9,7 +9,7 @@ import { createWorktree } from '../http/routes/worktrees.js'
 import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import { findCard } from './agent-requests-cards.js'
 import { describeEffort, describeModel, describePermissions, type LaunchConfigs } from './agent-requests-models.js'
-import { Refusal, type Requester, type StartSessionPayload } from './agent-requests-shared.js'
+import { Refusal, topicParam, type Requester, type StartSessionPayload } from './agent-requests-shared.js'
 import { assertWorktreeName } from './agent-requests-worktrees.js'
 import type { SessionManager } from './session-manager.js'
 
@@ -51,6 +51,9 @@ export class SessionLaunches {
     const config = await this.configs.launchConfig(agent, project, requester.userId, payload, requester.apiToken)
     const worktreeId = await this.launchTree(requester, project, payload.worktree)
     const card = findCard(this.ctx.db, project.id, payload.card)
+    // Explicit topic first, then the card's, then the delegating session's: delegated work stays
+    // under the subject it belongs to.
+    const topic = topicParam(this.ctx.db, project.id, payload.topic, card?.topicId ?? requester.topicId ?? null, requester)
     const title =
       typeof payload.title === 'string' && payload.title.trim() ? payload.title.trim().slice(0, 200) : undefined
 
@@ -61,6 +64,7 @@ export class SessionLaunches {
       config,
       worktreeId,
       cardId: card?.id ?? null,
+      topicId: topic.id,
       title,
       titleSource: prompt,
       origin: requester.apiToken ? { tokenId: requester.apiToken.id, label: requester.apiToken.label } : null,
@@ -95,6 +99,7 @@ export class SessionLaunches {
       `CLI ${agent}, model ${describeModel(config)}, effort ${describeEffort(config)}.`,
       tree ? `Working in worktree “${tree}”.` : 'Working at the project root.',
       card ? `Attached to card:${card.number} “${card.title}”.` : null,
+      topic.name ? `Filed under topic “${topic.name}”${topic.created ? ' (new topic, created for it)' : ''}.` : null,
       describePermissions(config),
       requester.personal || !requester.id
         ? 'The user sees it in Sillage. Use read_session or wait_for_session for progress, and interrupt_session to stop its turn. Reuse this ID to continue the mission.'

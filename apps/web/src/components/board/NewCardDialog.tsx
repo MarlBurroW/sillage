@@ -11,8 +11,11 @@ import { CardEditor } from './CardEditor'
 import { columnLabel } from './columns'
 import { GitHubMark } from './GitHubMark'
 
-export function NewCardDialog({ projectId, link, open, onClose, onCreated }: {
-  projectId: string; link: BoardLinkDto | null; open: boolean; onClose: () => void; onCreated: (card: CardDto) => void
+export function NewCardDialog({ projectId, link, topicId = null, open, onClose, onCreated }: {
+  projectId: string; link: BoardLinkDto | null
+  /** The topic the board shows: a card created there belongs to it. */
+  topicId?: string | null
+  open: boolean; onClose: () => void; onCreated: (card: CardDto) => void
 }) {
   const t = useTranslate()
   const { data: user } = useCurrentUser()
@@ -26,7 +29,7 @@ export function NewCardDialog({ projectId, link, open, onClose, onCreated }: {
   const submit = () => {
     if (!value.title.trim() || create.isPending) return
     create.mutate(
-      { ...value, title: value.title.trim(), column, ...(link ? { github: where === 'github' } : {}) },
+      { ...value, title: value.title.trim(), column, topicId, ...(link ? { github: where === 'github' } : {}) },
       { onSuccess: (card) => { acknowledge(value); setTarget(null); onCreated(card) } },
     )
   }

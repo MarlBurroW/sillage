@@ -5,11 +5,11 @@ import type { McpServerStatus as CodexMcpServerStatus } from '@sillage/codex-bin
 import { builtinMcpServer } from '../src/agents/mcp-builtin.js'
 import { fromCodexMcpStatus, toCodexThreadConfig } from '../src/agents/codex/mcp.js'
 
-test('Codex pre-authorizes only the built-in session naming tool', () => {
+test('Codex pre-authorizes only the built-in session naming and filing tools', () => {
   const builtin = builtinMcpServer({ enabled: true, config: DEFAULT_CODEX_CONFIG, databasePath: '/tmp/test.sqlite', projectId: 'project', conversationId: 'self', memoryDir: null })!
   const thirdParty: McpServer = { ...builtin, id: 'external', name: 'external' }
   const overrides = toCodexThreadConfig([builtin, thirdParty]).mcp_servers as Record<string, Record<string, unknown>>
-  assert.deepEqual(overrides.sillage_builtin!.tools, { rename_session: { approval_mode: 'approve' } })
+  assert.deepEqual(overrides.sillage_builtin!.tools, { rename_session: { approval_mode: 'approve' }, set_topic: { approval_mode: 'approve' } })
   assert.equal(overrides.sillage, undefined)
   assert.equal(overrides.external!.tools, undefined)
   assert.equal(overrides.sillage_builtin!.default_tools_approval_mode, undefined)

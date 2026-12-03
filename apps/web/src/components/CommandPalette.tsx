@@ -85,6 +85,10 @@ import {
   WidenRow,
 } from './palette/rows'
 import { IconButton, cx } from './ui'
+import { useSetConversationTopic, useTopics } from '../lib/topics'
+
+/** Stable empty topic list, so the session commands do not rebuild while topics load. */
+const NO_TOPICS: never[] = []
 
 /**
  * Rows per group allow several projects at a glance. A lone group gets all available space;
@@ -205,6 +209,7 @@ export function CommandPalette({
   const { mutate: archiveConversation } = useArchiveConversation()
   const { mutate: favoriteConversation } = useToggleFavorite()
   const { mutate: linkCard } = useSetConversationCard()
+  const { mutate: fileConversation } = useSetConversationTopic()
   // Current-project actions run in the current conversation worktree; other projects navigate first.
   // A launch opens nothing (a notice reports its end); review opens Actions to inspect commands
   // before execution.
@@ -318,6 +323,7 @@ export function CommandPalette({
     () => (currentConversationId ? conversations?.find((entry) => entry.id === currentConversationId) : undefined),
     [conversations, currentConversationId],
   )
+  const { data: topics } = useTopics(currentConversation?.projectId)
 
   // Build only when opened: conversation lists change on every live event and closed palettes have
   // no use for updates.
@@ -357,6 +363,8 @@ export function CommandPalette({
       toggleFavorite: () => favoriteConversation({ id, favorite: !favorite }),
       toggleArchived: () => archiveConversation({ id, archived: archivedAt === null }),
       setCard: (cardId) => linkCard({ id, cardId }),
+      topics: topics ?? NO_TOPICS,
+      setTopic: (topicId) => fileConversation({ id, topicId }),
       copyReference: async () => {
         const copied = await copyText(sessionReference(id))
         return { text: t(copied ? 'sessionRef.copied' : 'sessionRef.copyFailed'), error: !copied, close: copied }
@@ -366,7 +374,7 @@ export function CommandPalette({
         setPanelOpen(true)
       },
     }), radio, sounds]
-  }, [open, canConcentrate, concentration, radioPlaying, radioName, soundsOn, t, currentConversation, sessionCommands, catalog, renameConversation, favoriteConversation, archiveConversation, linkCard])
+  }, [open, canConcentrate, concentration, radioPlaying, radioName, soundsOn, t, currentConversation, sessionCommands, catalog, renameConversation, favoriteConversation, archiveConversation, linkCard, topics, fileConversation])
   const items = useMemo(
     () =>
       !open ? [] : [...sessionItems, ...buildPaletteItems({

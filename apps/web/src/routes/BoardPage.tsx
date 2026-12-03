@@ -21,7 +21,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { ArrowDownUp, Check, ChevronDown, ChevronRight, ListChecks, Play, Plus, Search, Settings2, Tag, X } from 'lucide-react'
+import { ArrowDownUp, Check, ChevronDown, ChevronRight, Folder, LayoutGrid, ListChecks, Minus, Play, Plus, Search, Settings2, Tag, X } from 'lucide-react'
 import { Suspense, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -29,6 +29,8 @@ import { CARD_CLOSED_COLUMNS, CARD_COLUMNS, type BoardLinkDto, type BoardOrder, 
 import { BoardLinkDialog } from '../components/board/BoardLinkDialog'
 import { CardTagsDialog } from '../components/board/CardTagsDialog'
 import { useCardTags } from '../lib/card-tags'
+import { useTopics } from '../lib/topics'
+import { TopicMark } from '../components/TopicMark'
 import { GitHubMark } from '../components/board/GitHubMark'
 import { NewCardDialog } from '../components/board/NewCardDialog'
 import { CardPanel } from '../components/board/CardPanel'
@@ -153,13 +155,25 @@ export function BoardPage() {
     () => new Set([...tagFilter].filter((id) => !tagCatalog || tagCatalog.tags.some((tag) => tag.id === id))),
     [tagFilter, tagCatalog],
   )
+  // One topic at a time, kept in the address: a topic's menu in the session list opens its cards here.
+  const { data: topics } = useTopics(projectId)
+  const topicParam = params.get('topic')
+  const activeTopic = topicParam === 'none' ? 'none' : topics?.some((topic) => topic.id === topicParam) ? topicParam : null
+  const shownTopic = activeTopic && activeTopic !== 'none' ? topics?.find((topic) => topic.id === activeTopic) : undefined
+  const setTopicFilter = (value: string | null) => setParams((current) => {
+    const next = new URLSearchParams(current)
+    if (value) next.set('topic', value)
+    else next.delete('topic')
+    return next
+  }, { replace: true })
+  const matchesTopic = (card: CardDto) => activeTopic === null || (activeTopic === 'none' ? card.topicId === null : card.topicId === activeTopic)
   const search = query.trim().toLocaleLowerCase()
   // Origin filtering only makes sense on connected boards; after unlinking, it must
   // not hide cards without any visible explanation.
   const from: CardSource = link ? source : 'all'
   const matches = (card: CardDto) =>
-    matchesCard(card, search) && (from === 'all' || (from === 'github') === isGitHubCard(card)) && matchesTags(card, activeTags)
-  const filtering = Boolean(search) || from !== 'all' || activeTags.size > 0
+    matchesCard(card, search) && (from === 'all' || (from === 'github') === isGitHubCard(card)) && matchesTags(card, activeTags) && matchesTopic(card)
+  const filtering = Boolean(search) || from !== 'all' || activeTags.size > 0 || activeTopic !== null
   const [visibleColumn, setVisibleColumn] = useState<CardColumn>('todo')
   /**
    * Visible initially: the board shows project progress, and hiding completed work conceals
@@ -422,6 +436,36 @@ export function BoardPage() {
               ))}
             </div>
           ) : null}
+          {(topics?.length ?? 0) > 0 ? (
+            <Menu
+              align="start"
+              scrollable
+              trigger={
+                <Button variant={activeTopic ? 'secondary' : 'ghost'} size="sm" icon={shownTopic ? <TopicMark topic={shownTopic} /> : <Folder size={14} />} aria-label={t('board.topics.filter')}>
+                  <span className="hidden max-w-40 truncate sm:inline">{shownTopic?.name ?? (activeTopic === 'none' ? t('shell.topics.none') : t('board.topics.title'))}</span>
+                </Button>
+              }
+            >
+              <MenuItem icon={<LayoutGrid size={14} />} onSelect={() => setTopicFilter(null)}>
+                <span className="min-w-0 flex-1 truncate">{t('board.topics.all')}</span>
+                <span className="text-xs text-ink-faint">{(cards ?? []).length}</span>
+                {activeTopic === null ? <Check size={13} className="shrink-0 text-accent" /> : null}
+              </MenuItem>
+              <MenuSeparator />
+              {(topics ?? []).map((topic) => (
+                <MenuItem key={topic.id} icon={<span className="grid size-[14px] place-items-center"><TopicMark topic={topic} /></span>} onSelect={() => setTopicFilter(topic.id)}>
+                  <span className="min-w-0 flex-1 truncate">{topic.name}</span>
+                  <span className="text-xs text-ink-faint">{(cards ?? []).filter((card) => card.topicId === topic.id).length}</span>
+                  {activeTopic === topic.id ? <Check size={13} className="shrink-0 text-accent" /> : null}
+                </MenuItem>
+              ))}
+              <MenuItem icon={<Minus size={14} />} onSelect={() => setTopicFilter('none')}>
+                <span className="min-w-0 flex-1 truncate">{t('shell.topics.none')}</span>
+                <span className="text-xs text-ink-faint">{(cards ?? []).filter((card) => card.topicId === null).length}</span>
+                {activeTopic === 'none' ? <Check size={13} className="shrink-0 text-accent" /> : null}
+              </MenuItem>
+            </Menu>
+          ) : null}
           <Menu
             align="start"
             trigger={
@@ -531,6 +575,7 @@ export function BoardPage() {
                   .map((id) => byId.get(id))
                   .filter((card): card is CardDto => card !== undefined && matches(card))}
                 filtered={filtering}
+                topicId={shownTopic?.id ?? null}
                 projectId={projectId}
                 link={link}
                 openNumber={openCard?.number ?? null}
@@ -579,7 +624,7 @@ export function BoardPage() {
       {linkState ? (
         <BoardLinkDialog projectId={projectId} project={project} state={linkState} canEdit={project.isOwner} open={linking} onClose={() => setLinking(false)} />
       ) : null}
-      <NewCardDialog projectId={projectId} link={link} open={creating} onClose={() => setCreating(false)} onCreated={(card) => {
+      <NewCardDialog projectId={projectId} link={link} topicId={shownTopic?.id ?? null} open={creating} onClose={() => setCreating(false)} onCreated={(card) => {
         setCreating(false); setQuery(''); setVisibleColumn(card.column); showCard(card.number)
       }} />
       {lingering ? (
@@ -612,6 +657,7 @@ function BoardColumn({
   openNumber,
   onOpenCard,
   filtered,
+  topicId,
   link,
   showArrival,
   picked,
@@ -619,6 +665,8 @@ function BoardColumn({
 }: {
   column: CardColumn
   filtered: boolean
+  /** The topic the board shows, if one: new cards join it and tiles stop repeating it. */
+  topicId: string | null
   showArrival: boolean
   link: BoardLinkDto | null
   cards: CardDto[]
@@ -640,7 +688,7 @@ function BoardColumn({
   const submit = () => {
     const value = title.trim()
     if (!value || createCard.isPending) return
-    createCard.mutate({ title: value, column }, { onSuccess: (card) => { setTitle(''); setAdding(false); onOpenCard(card) } })
+    createCard.mutate({ title: value, column, topicId }, { onSuccess: (card) => { setTitle(''); setAdding(false); onOpenCard(card) } })
   }
 
   return (
@@ -728,6 +776,7 @@ function BoardColumn({
               disabled={filtered}
               selected={card.number === openNumber}
               showArrival={showArrival}
+              showTopic={topicId === null}
               picked={picked.has(card.id)}
               // Closed work is rarely restarted from the board; the card's drawer still offers it.
               actions={picking || CARD_CLOSED_COLUMNS.includes(column) ? undefined : (

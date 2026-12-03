@@ -1,11 +1,8 @@
-import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
-import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
-import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { ProjectDto } from '@sillage/protocol'
-import { Archive, CalendarClock, ChevronRight, Folder, FolderGit2, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
+import { Archive, CalendarClock, ChevronRight, Folder, FolderGit2, FolderPlus, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useAllConversations, useReorderConversations } from '../../lib/conversations'
+import { useAllConversations } from '../../lib/conversations'
 import { useRefreshLists } from '../../lib/conversation-status'
 import { relativeDate } from '../../lib/dates'
 import { homeRelativePath } from '../../lib/home-path'
@@ -24,7 +21,9 @@ import { IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
 import { ColumnHead, ColumnHeading, useNavChrome } from './chrome'
 import { ProjectMenuItems } from './ProjectMenuItems'
 import { SessionRow, type FavoriteMutation } from './SessionRow'
-import { RenameInput, swallowNextClick, useDragSensors } from './shared'
+import { RenameInput } from './shared'
+import { TopicCreationContext } from './topic-creation'
+import { TopicList } from './TopicList'
 
 /**
  * A project's column: its views, then its sessions over all the height left. Nothing global sits
@@ -45,7 +44,6 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
   const { pathname, search, hash } = useLocation()
   const { onNavigate } = useNavChrome()
   const updateProject = useUpdateProject()
-  const reorder = useReorderConversations(project.id)
   const { refreshing, refresh } = useRefreshLists()
   // Scheduled runs live beneath their task on the scheduling page, not among followed sessions.
   const active = useMemo(() => conversations.filter((entry) => !entry.archivedAt && !entry.scheduleId), [conversations])
@@ -54,24 +52,15 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const [editing, setEditing] = useState(false)
+  // A topic being named: from the heading's button, or a row's "New topic…" that files the row in it.
+  const [creatingTopic, setCreatingTopic] = useState<{ conversationId: string | null } | null>(null)
   const filterInput = useRef<HTMLInputElement>(null)
   const { data: treeStatus } = useWorktreeStatuses(project.id)
   const query = filter.trim().toLocaleLowerCase()
   const matching = active.filter((entry) => !query || entry.title.toLocaleLowerCase().includes(query)
     || treeStatus?.worktrees.some((tree) => tree.conversations.some((link) => link.id === entry.id) && `${tree.name} ${tree.branch ?? ''}`.toLocaleLowerCase().includes(query)))
-  const sensors = useDragSensors()
-
-  const onDragEnd = (event: DragEndEvent) => {
-    // Dragging ends with mouseup on the link, causing a click: suppress it or reordering opens the conversation.
-    swallowNextClick()
-    const { active: dragged, over } = event
-    if (!over || dragged.id === over.id) return
-    const ids = active.map((entry) => entry.id)
-    const from = ids.indexOf(String(dragged.id))
-    const to = ids.indexOf(String(over.id))
-    if (from === -1 || to === -1) return
-    reorder.mutate(arrayMove(ids, from, to))
-  }
+  const matchingIds = new Set(matching.map((entry) => entry.id))
+  const matches = (entry: (typeof active)[number]) => matchingIds.has(entry.id)
 
   const go = (path: string) => { navigate(path); onNavigate() }
   // The project page holds two views: its worktrees tab marks Worktrees, any other tab Settings.
@@ -127,18 +116,19 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
       </div>
       <ColumnHeading label={t('shell.project.sessions')} count={sessions.data ? active.length : undefined}>
         <IconButton label={t('shell.sessions.filter')} size="sm" aria-expanded={filterOpen} onClick={() => { setFilterOpen((value) => !value); setFilter(''); if (!filterOpen) requestAnimationFrame(() => filterInput.current?.focus()) }}><Search size={14} /></IconButton>
+        <IconButton label={t('shell.topics.new')} size="sm" onClick={() => setCreatingTopic({ conversationId: null })}><FolderPlus size={14} /></IconButton>
         <Tooltip label={t('shell.project.newSession')}><NavLink to={`/p/${project.id}/c/new`} onClick={onNavigate} aria-label={t('shell.project.newSession')} className="sidebar-add-session"><Plus size={16} /></NavLink></Tooltip>
       </ColumnHeading>
       {filterOpen && <div className="sidebar-session-filter"><Search size={14} /><input ref={filterInput} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setFilterOpen(false); setFilter('') } }} aria-label={t('shell.sessions.search')} placeholder={t('shell.sessions.search')} /><IconButton label={t('shell.sessions.clear')} size="sm" onClick={() => { setFilter(''); filterInput.current?.focus() }}><X size={13} /></IconButton></div>}
       <div className="nav-column-scroll" data-sidebar-session-scroll={project.id}>
-        {sessions.isPending ? <SessionListLoading /> : !sessions.data ? <LoadError retry={() => void sessions.refetch()} /> : <ul className="flex flex-col gap-px">
-          {active.length > 0 ? <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd} onDragCancel={swallowNextClick}>
-            <SortableContext items={matching.map((entry) => entry.id)} strategy={verticalListSortingStrategy}>
-              {matching.map((conversation) => <SessionRow key={conversation.id} conversation={conversation} toggleFavorite={toggleFavorite} draggable={!query} onNavigate={onNavigate} />)}
-            </SortableContext>
-          </DndContext> : <li className="px-3 py-3 text-xs text-ink-faint">{t('shell.conversations.empty')}</li>}
-          {query && active.length > 0 && !matching.length && <li role="status" className="px-3 py-3 text-xs text-ink-faint">{t('shell.sessions.noResults')}</li>}
-        </ul>}
+        {sessions.isPending ? <SessionListLoading /> : !sessions.data ? <LoadError retry={() => void sessions.refetch()} /> : <>
+          <TopicCreationContext.Provider value={(conversationId) => setCreatingTopic({ conversationId })}>
+            <TopicList projectId={project.id} active={active} matches={matches} filtering={Boolean(query)} toggleFavorite={toggleFavorite}
+              creating={creatingTopic} onCreated={() => setCreatingTopic(null)} />
+          </TopicCreationContext.Provider>
+          {active.length === 0 ? <p className="px-3 py-3 text-xs text-ink-faint">{t('shell.conversations.empty')}</p> : null}
+          {query && active.length > 0 && !matching.length && <p role="status" className="px-3 py-3 text-xs text-ink-faint">{t('shell.sessions.noResults')}</p>}
+        </>}
       </div>
       {archived.length > 0 && <div className="sidebar-archives">
         <button type="button" onClick={() => setArchiveOpen((value) => !value)} aria-expanded={archiveOpen} aria-controls={`sidebar-archives-${project.id}`}><Archive size={14} /><span>{t('shell.conversations.archived', { count: String(archived.length) })}</span><ChevronRight size={12} className={cx('ml-auto', archiveOpen && 'rotate-90')} /></button>

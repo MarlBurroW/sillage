@@ -98,6 +98,7 @@ export function conversationToDto(
     projectId: row.projectId,
     worktreeId: row.worktreeId,
     card,
+    topicId: row.topicId,
     userId: row.userId,
     title: row.title,
     titleSetByUser: row.titleSetByUser,
@@ -357,6 +358,7 @@ export function registerConversationRoutes(
         config,
         worktreeId: body.worktreeId,
         cardId: body.cardId,
+        topicId: body.topicId,
         title: body.title,
         origin: null,
         firstMessage: first && {
@@ -575,6 +577,7 @@ export function registerConversationRoutes(
       // tool.
       worktreeId: source.worktreeId,
       cardId: source.cardId,
+      topicId: source.topicId,
       title: body.title ?? source.title,
       origin: null,
       handoff: {

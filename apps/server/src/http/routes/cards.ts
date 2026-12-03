@@ -44,6 +44,7 @@ import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { linkCards, listCardRelations, unlinkCards } from '../../board/card-relations.js'
 import { createTag, deleteTag, loadTag, mergeTags, readTagCatalog, setCardTags, tagsOfCards, updateTag } from '../../board/card-tags.js'
+import { assertTopicInProject } from '../../topics/topics.js'
 
 const MENTION_LIMIT = 20
 
@@ -98,6 +99,7 @@ export function registerCardRoutes(
         costUsd: conversations.costUsd,
         worktreeId: conversations.worktreeId,
         worktreeName: worktrees.name,
+        topicId: conversations.topicId,
         archivedAt: conversations.archivedAt,
         createdAt: conversations.createdAt,
       })
@@ -119,6 +121,7 @@ export function registerCardRoutes(
         costUsd: row.costUsd,
         worktreeId: row.worktreeId,
         worktreeName: row.worktreeName,
+        topicId: row.topicId,
         archivedAt: row.archivedAt,
         createdAt: row.createdAt,
       })
@@ -243,6 +246,7 @@ export function registerCardRoutes(
       referencedBy: incoming.get(row.id) ?? [],
       external: issues.get(row.id) ?? null,
       tags: tags.get(row.id) ?? [],
+      topicId: row.topicId,
     }))
   }
 
@@ -306,8 +310,9 @@ export function registerCardRoutes(
   app.post('/api/projects/:id/cards', async (request, reply) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const { github, tagIds, ...body } = createCardBodySchema.parse(request.body)
+    const { github, tagIds, topicId, ...body } = createCardBodySchema.parse(request.body)
     loadProject(id, user.id)
+    assertTopicInProject(ctx.db, topicId, id)
 
     // Board settings decide unless explicitly overridden; disconnected boards are local.
     const link = board?.link(id)
@@ -316,6 +321,8 @@ export function registerCardRoutes(
         ? await board.createIssueCard(id, user.id, body)
         : createCard(ctx.db, id, user.id, body)
     if (tagIds.length > 0) setCardTags(ctx.db, row.id, id, tagIds)
+    // Set after creation: a GitHub-backed card is inserted by the sync, which knows nothing of topics.
+    if (topicId) updateCard(ctx.db, row, { topicId })
     return reply.status(201).send(readCard(row.id, id))
   })
 
@@ -689,10 +696,14 @@ export function advanceCardOnLaunch(ctx: AppContext, cardId: string): void {
 export function updateCard(
   db: Db,
   card: CardRow,
-  body: { title?: string; description?: string; column?: CardColumn },
+  body: { title?: string; description?: string; column?: CardColumn; topicId?: string | null },
 ): void {
   const patch: Partial<typeof cards.$inferInsert> = {}
   if (body.title !== undefined) patch.title = body.title
+  if (body.topicId !== undefined && body.topicId !== card.topicId) {
+    assertTopicInProject(db, body.topicId, card.projectId)
+    patch.topicId = body.topicId
+  }
   if (body.description !== undefined) patch.description = body.description
   if (body.column !== undefined && body.column !== card.column) {
     patch.column = body.column
@@ -766,6 +777,7 @@ function insertCard(
       updatedAt: now,
       columnEnteredAt: now,
       doneByMerge: null,
+      topicId: null,
     }
     tx.insert(cards).values(created).run()
     return created
