@@ -33,8 +33,10 @@ interface ModelSpend { tokens: Tokens; nanoAiu: number | null }
 const STATE_UPDATES = new Set(['available_commands_update', 'config_option_update', 'current_mode_update'])
 /**
  * Option state sent while the session opens: older than the response, and than what
- * `applyOptions` set since. 1.0.117 sends one before answering `session/new`, with the defaults
- * (permissions on Manual, an empty mode); replayed, it would flip the settings for a moment.
+ * `applyOptions` set since. 1.0.117 and 1.0.118 send one before answering `session/new`, with
+ * the defaults (permissions on Manual, an empty mode); replayed, it would flip the settings for a
+ * moment. 1.0.119 sends the real state just after the answer instead, which the answer already
+ * holds, so dropping it costs nothing and keeps older installs safe.
  */
 const OPENING_OPTIONS = new Set(['config_option_update', 'current_mode_update'])
 /** Lines Copilot writes into the reply for an event it also sends as data. */
