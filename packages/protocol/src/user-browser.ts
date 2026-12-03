@@ -35,6 +35,12 @@ export const USER_BROWSER_CDP_PREFIX = '/api/user-browser/cdp/'
 /** Path prefix the browser tools post their calls to, followed by the conversation id. */
 export const USER_BROWSER_AGENT_PREFIX = '/api/user-browser/agent/'
 
+/**
+ * Folder people pick in Chrome's “Load unpacked”: the one the download unzips to, and the one the
+ * Desktop app writes in its data directory. `apps/desktop/src/ipc.ts` repeats it.
+ */
+export const USER_BROWSER_EXTENSION_FOLDER = 'sillage-extension'
+
 /** Longest name of a linked browser. Agents pick a browser by name, so an account's names differ. */
 export const USER_BROWSER_LABEL_MAX = 60
 
@@ -198,4 +204,9 @@ export interface UserBrowserDeviceDto {
 
 export interface UserBrowserDevicesDto {
   devices: UserBrowserDeviceDto[]
+}
+
+/** The extension the Desktop app wrote for this machine's Chrome, stamped like a download. */
+export interface UserBrowserExtensionFolderDto {
+  path: string
 }

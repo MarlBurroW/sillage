@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import { strToU8, zipSync, type Zippable } from 'fflate'
+import { USER_BROWSER_EXTENSION_FOLDER } from '@sillage/protocol'
 
 /** Folder the zip unpacks to: the one people pick in “Load unpacked”. */
-export const EXTENSION_FOLDER = 'sillage-extension'
+export const EXTENSION_FOLDER = USER_BROWSER_EXTENSION_FOLDER
 
 /**
  * The extension as one account downloads it: the built files plus a `config.json` naming the
@@ -19,6 +20,24 @@ export function extensionZip(distDir: string, config: { instance: string; ticket
   }
   files[`${EXTENSION_FOLDER}/config.json`] = strToU8(`${JSON.stringify(config, null, 2)}\n`)
   return zipSync(files, { level: 6 })
+}
+
+/**
+ * The same files in a folder the Desktop app keeps, for this machine's Chrome to load in place:
+ * nothing to unzip, and no copy in Downloads to delete by mistake. Written over the previous copy
+ * file by file, so a Chrome that loaded it keeps a whole extension. `config.json` goes last: an
+ * extension waiting for a link reads it again on its own and links with the new ticket.
+ */
+export function writeExtensionFolder(distDir: string, target: string, config: { instance: string; ticket: string }): void {
+  for (const path of walk(distDir)) {
+    const name = relative(distDir, path)
+    if (name === 'config.json') continue
+    mkdirSync(dirname(join(target, name)), { recursive: true })
+    copyFileSync(path, join(target, name))
+  }
+  const temporary = join(target, 'config.json.tmp')
+  writeFileSync(temporary, `${JSON.stringify(config, null, 2)}\n`)
+  renameSync(temporary, join(target, 'config.json'))
 }
 
 function walk(dir: string): string[] {

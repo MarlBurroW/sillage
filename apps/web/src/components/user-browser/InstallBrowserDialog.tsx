@@ -1,10 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Check, Copy, Download, Loader2, X } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { Check, Copy, Download, FolderOpen, Loader2, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { USER_BROWSER_LABEL_MAX, type UserBrowserDeviceDto } from '@sillage/protocol'
 import { useCopy } from '../../lib/clipboard'
 import { useTranslate } from '../../lib/i18n'
-import { downloadExtension, renameFailure, useRenameUserBrowser, useUserBrowsers } from '../../lib/user-browser'
+import { desktopExtension, downloadExtension, renameFailure, usePrepareExtensionFolder, useRenameUserBrowser, useUserBrowsers } from '../../lib/user-browser'
 import { Button, Field, IconButton, InfoHint } from '../ui'
 
 const EXTENSIONS_PAGE = 'chrome://extensions'
@@ -26,7 +26,8 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
   }, [open, devices, known])
   const linked = known ? devices?.find((device) => !known.has(device.id)) : undefined
 
-  const steps = [
+  // The Desktop app writes the folder itself: nothing to download or unzip.
+  const fetchSteps = desktopExtension ? [<ExtensionFolderStep reveal={desktopExtension.reveal} />] : [
     <>
       <span>{t('userBrowser.install.download')}</span>
       <Button size="sm" icon={<Download size={14} />} onClick={downloadExtension} data-user-browser-download>
@@ -34,6 +35,9 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
       </Button>
     </>,
     <span>{t('userBrowser.install.unzip')}</span>,
+  ]
+  const steps = [
+    ...fetchSteps,
     <>
       <span>{t('userBrowser.install.load')}</span>
       <button type="button" onClick={() => copy(EXTENSIONS_PAGE)} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 font-mono text-xs hover:border-accent">
@@ -52,7 +56,9 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1">
               <Dialog.Title className="text-[0.9375rem] font-semibold tracking-tight">{t('userBrowser.install.title')}</Dialog.Title>
-              <InfoHint label={t('userBrowser.install.about')}>{t('userBrowser.install.aboutText')}</InfoHint>
+              {desktopExtension
+                ? <InfoHint label={t('userBrowser.install.aboutFolder')}>{t('userBrowser.install.aboutFolderText')}</InfoHint>
+                : <InfoHint label={t('userBrowser.install.about')}>{t('userBrowser.install.aboutText')}</InfoHint>}
             </div>
             <Dialog.Close asChild><IconButton size="sm" label={t('common.close')}><X size={16} /></IconButton></Dialog.Close>
           </div>
@@ -112,5 +118,48 @@ function NameLinkedBrowser({ device, onDone }: { device: UserBrowserDeviceDto; o
         <Button type="submit" busy={rename.isPending} data-user-browser-install-done>{t('userBrowser.install.done')}</Button>
       </div>
     </form>
+  )
+}
+
+/** Desktop app: the extension written to its data folder as the window opens, then shown. */
+function ExtensionFolderStep({ reveal }: { reveal: () => Promise<boolean> }) {
+  const t = useTranslate()
+  const { mutate, data, isError } = usePrepareExtensionFolder()
+  const { state: copied, copy } = useCopy()
+  const started = useRef(false)
+  useEffect(() => {
+    // Once per opening: each call stamps a new ticket into the folder.
+    if (started.current) return
+    started.current = true
+    mutate()
+  }, [mutate])
+
+  if (isError) {
+    return (
+      <>
+        <span className="text-critical">{t('userBrowser.install.prepareFailed')}</span>
+        <Button size="sm" variant="ghost" onClick={() => mutate()}>{t('userBrowser.install.retry')}</Button>
+      </>
+    )
+  }
+  if (!data) {
+    return (
+      <span className="flex items-center gap-2 text-ink-soft">
+        <Loader2 size={14} className="animate-spin" />
+        {t('userBrowser.install.preparing')}
+      </span>
+    )
+  }
+  return (
+    <>
+      <span>{t('userBrowser.install.ready')}</span>
+      <button type="button" onClick={() => copy(data.path)} title={t('userBrowser.install.copyPath')} data-user-browser-folder
+        className="inline-flex max-w-full items-center gap-1 rounded border border-line px-1.5 py-0.5 text-left font-mono text-xs break-all hover:border-accent">
+        {data.path} {copied === 'copied' ? <Check size={12} className="shrink-0" /> : <Copy size={12} className="shrink-0" />}
+      </button>
+      <Button size="sm" icon={<FolderOpen size={14} />} onClick={() => void reveal()} data-user-browser-reveal>
+        {t('userBrowser.install.reveal')}
+      </Button>
+    </>
   )
 }

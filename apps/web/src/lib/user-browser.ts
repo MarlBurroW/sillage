@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UserBrowserDevicesDto } from '@sillage/protocol'
+import type { UserBrowserDevicesDto, UserBrowserExtensionFolderDto } from '@sillage/protocol'
 import { api, ApiRequestError } from './api'
 
 /**
@@ -11,6 +11,19 @@ const DEVICES_KEY = ['user-browser-devices']
 
 /** Where the extension downloads, stamped with this address and a single-use link ticket. */
 export const USER_BROWSER_DOWNLOAD = '/api/user-browser/extension.zip'
+
+/**
+ * In the Desktop app's window, which can show a folder: the extension is written to one for this
+ * machine's Chrome rather than downloaded. Absent in browsers, the Desktop app's remote ones included.
+ */
+export const desktopExtension = typeof window === 'undefined' ? undefined : window.sillageDesktop?.browserExtension
+
+/** Writes the extension to the Desktop app's folder with a fresh link ticket, and returns the folder. */
+export function usePrepareExtensionFolder() {
+  return useMutation({
+    mutationFn: () => api.post<UserBrowserExtensionFolderDto>('/api/user-browser/extension-folder'),
+  })
+}
 
 /** Starts the download; the response is an attachment, so the page stays where it is. */
 export function downloadExtension(): void {
