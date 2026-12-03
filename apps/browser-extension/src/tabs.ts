@@ -1,6 +1,7 @@
+import { oklchHex } from './color.js'
 import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from './groups.js'
 import { actInPage, overlayInPage, type PageAction, type PageResult } from './page.js'
-import { RequestError, type Owner, type ReleaseReason, type TabInfo } from './protocol.js'
+import { RequestError, type Owner, type ReleaseReason, type TabInfo, type Theme } from './protocol.js'
 import { readSession, writeSession, type HeldTab } from './storage.js'
 
 const DEBUGGER_VERSION = '1.3'
@@ -32,7 +33,7 @@ export class TabController {
   private engine: { version: string; code: string } | null = null
   private worldReady = false
 
-  constructor(private readonly isEnabled: () => boolean, private readonly events: Events) {}
+  constructor(private readonly isEnabled: () => boolean, private readonly events: Events, private readonly look: () => Theme) {}
 
   /** After a worker restart: keep page tabs still open and debugger tabs still attached. */
   async restore(): Promise<void> {
@@ -286,8 +287,11 @@ export class TabController {
 
   private async overlay(held: HeldTab, show: boolean): Promise<void> {
     const session = held.owner.title || chrome.i18n.getMessage('untitledSession')
+    const { hue } = this.look()
+    // The account's wake, as hex: the page's CSS may not know the colour spaces Sillage uses.
+    const colors = { from: oklchHex(0.66, 0.18, hue), to: oklchHex(0.66, 0.18, hue + 40), ground: oklchHex(0.2, 0.02, hue) }
     // Pages Chrome protects, or a tab still loading, refuse scripts: the frame comes on completion.
-    await chrome.scripting.executeScript({ target: { tabId: held.tabId }, func: overlayInPage, args: [show, session, chrome.i18n.getMessage('takeBack')] }).catch(() => {})
+    await chrome.scripting.executeScript({ target: { tabId: held.tabId }, func: overlayInPage, args: [show, session, chrome.i18n.getMessage('takeBack'), colors] }).catch(() => {})
   }
 
   // Chrome events, wired by the worker at top level.

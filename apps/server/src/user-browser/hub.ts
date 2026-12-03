@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { WebSocket as ServerSocket } from 'ws'
 import { z } from 'zod'
 import {
+  DEFAULT_USER_BROWSER_THEME,
   USER_BROWSER_LABEL_MAX,
   USER_BROWSER_PROOF_LABELS,
   USER_BROWSER_PROTOCOL_VERSION,
@@ -10,6 +11,7 @@ import {
   type UserBrowserEvent,
   type UserBrowserOwner,
   type UserBrowserTab,
+  type UserBrowserTheme,
 } from '@sillage/protocol'
 import type { DeviceStore, EnrollmentTickets } from './devices.js'
 import { pageEngine } from './engine.js'
@@ -75,6 +77,8 @@ export class UserBrowserHub implements RelayHost {
     private readonly tickets: EnrollmentTickets,
     private readonly conversations: (conversationId: string) => ConversationInfo | null,
     private readonly key: Buffer,
+    /** The account's look in Sillage, which the extension follows. */
+    private readonly themeOf: (userId: string) => UserBrowserTheme = () => DEFAULT_USER_BROWSER_THEME,
   ) {}
 
   // Extension side.
@@ -112,8 +116,8 @@ export class UserBrowserHub implements RelayHost {
         socket.close(CLOSE.unauthorized, 'unknown_device')
         return
       }
-      // The name rides along for the popup; extensions before 0.4.0 ignore it.
-      socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce), label: device.label } }))
+      // Name and look ride along for the popup; older extensions ignore what they do not know.
+      socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce), label: device.label, theme: this.themeOf(device.userId) } }))
       this.devices.touch(device.id, Date.now())
       this.register(new ExtensionLink(socket, device.id, device.userId, device.label, params.userAgent, params.version, params.enabled, params.userScripts ?? false))
     })
@@ -216,6 +220,14 @@ export class UserBrowserHub implements RelayHost {
       link.send('device.label', { label }).catch(() => {})
     }
     return 'renamed'
+  }
+
+  /** The account changed its look in Sillage: its connected browsers follow at once. */
+  themeChanged(userId: string): void {
+    const theme = this.themeOf(userId)
+    for (const link of this.links.values()) {
+      if (link.userId === userId) link.send('device.theme', theme).catch(() => {})
+    }
   }
 
   /** Unlinks a browser: its credentials stop working and its live connection is cut. */

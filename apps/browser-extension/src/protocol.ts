@@ -25,6 +25,13 @@ export interface TabInfo {
 
 export type ReleaseReason = 'user' | 'switch_off' | 'debugger_detached' | 'tab_closed'
 
+/** The account's look in Sillage, as `UserBrowserTheme` sends it. */
+export interface Theme {
+  mode: 'light' | 'dark' | 'system'
+  hue: number
+  tint: number
+}
+
 export type Request =
   | { id: number; method: 'tabs.list'; params: Record<string, never> }
   | { id: number; method: 'tabs.open'; params: { owner: Owner; url?: string; background?: boolean } }
@@ -40,6 +47,7 @@ export type Request =
   | { id: number; method: 'cdp.send'; params: { tabId: number; sessionId?: string; method: string; params?: Record<string, unknown> } }
   | { id: number; method: 'ring'; params: { owner: Owner } }
   | { id: number; method: 'device.label'; params: { label: string } }
+  | { id: number; method: 'device.theme'; params: Theme }
   | { id: number; method: 'page.run'; params: { tabId: number; action: 'ready' | 'type' | 'click' | 'text'; selector?: string; text?: string } }
 
 /** Failure with a stable code the daemon turns into an explanation for the agent. */

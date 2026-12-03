@@ -1,4 +1,4 @@
-import { EXTENSION_PATH, PROOF_LABELS, PROTOCOL_VERSION, type Request } from './protocol.js'
+import { EXTENSION_PATH, PROOF_LABELS, PROTOCOL_VERSION, type Request, type Theme } from './protocol.js'
 import type { Link, Status } from './storage.js'
 
 /**
@@ -27,6 +27,8 @@ interface Callbacks {
   enrolled: (link: Link) => Promise<void>
   /** This browser's name in Sillage, from a daemon that proved itself. */
   named: (label: string) => void
+  /** The account's look, from the same welcome. */
+  themed: (theme: Theme) => void
 }
 
 /**
@@ -133,6 +135,7 @@ export class Connection {
           this.ready = true
           this.backoff = 1000
           if (typeof message.params?.label === 'string') this.callbacks.named(message.params.label)
+          if (message.params?.theme && typeof message.params.theme === 'object') this.callbacks.themed(message.params.theme as Theme)
           this.callbacks.status('connected')
           this.startKeepalive(socket)
         }

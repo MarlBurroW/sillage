@@ -14,8 +14,8 @@ import { createRequire } from 'node:module'
 // The user's own browser on a real instance: the download from Settings links a headed Chrome
 // with no typing, a session's browser tools act in a hidden tab, an agent's offer card is
 // answered both ways (dismissed, then settled by a new link), the new browser is named in the link
-// dialog and its popup shows the name, Settings › Browser renames, lists and unlinks browsers, and
-// the agent tells them apart by name. Captures on a large screen and a phone. No agent runs: the tools server is
+// dialog and its popup shows the name, Settings › Browser renames, lists and unlinks browsers, the
+// agent tells them apart by name, and the extension follows the account's theme. Captures on a large screen and a phone. No agent runs: the tools server is
 // launched as a CLI would launch it, and the offer is queued as `sillage-mcp.mjs` queues it.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
@@ -217,6 +217,14 @@ try {
   log('linked:', linked.label, linked.version, 'user scripts', linked.userScripts)
   await first.allow()
   await until('switch reported on', async () => (await call('GET', '/api/user-browser/devices')).body.devices.find((device) => device.enabled && device.userScripts))
+
+  // The account's look reaches the linked extension as soon as it changes in Sillage, and its worker
+  // can draw the toolbar icon in that hue.
+  const themed = await fetch(`${api}/api/me/settings`, { method: 'PATCH', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ appearance: { theme: 'dark', syntax: null, values: { hue: 200, tint: 0.5 } } }) })
+  assert.equal(themed.status, 200)
+  await until('theme in the extension', async () => (await first.inWorker('chrome.storage.local.get("theme").then((s) => s.theme && s.theme.mode + " " + s.theme.hue)')) === 'dark 200')
+  assert.equal(await first.inWorker('(() => { const c = new OffscreenCanvas(16, 16).getContext("2d"); c.fill(new Path2D("M4 79C28 79 20 21 46 21H59Z")); return c.getImageData(0, 0, 16, 16).data.length })()'), 1024)
+  log('theme followed: dark, hue 200')
 
   // A session's browser tools, launched as a CLI launches them, act in a hidden tab.
   const db = new Database(join(data, 'data', 'sillage.db'))

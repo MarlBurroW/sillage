@@ -1,5 +1,6 @@
 import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from './groups.js'
 import { readLocal, readSession, type HeldTab, type Status } from './storage.js'
+import { DEFAULT_THEME, readTheme } from './theme.js'
 import type { Owner } from './protocol.js'
 
 /** The popup only reads storage and writes the switch; the worker does the rest. */
@@ -43,6 +44,13 @@ async function render(): Promise<void> {
   const status = local.link ? session.status ?? 'connecting' : 'unlinked'
   // A refused link is as good as none: the switch and the tabs mean nothing until it is redone.
   const linked = Boolean(local.link) && status !== 'refused'
+
+  // The look of the Sillage this browser is linked to; Sillage's own until then.
+  const theme = linked ? readTheme(local.theme) : DEFAULT_THEME
+  const root = document.documentElement
+  root.dataset.mode = theme.mode
+  root.style.setProperty('--hue', String(theme.hue))
+  root.style.setProperty('--tint', String(theme.tint))
 
   const name = linked ? local.label : undefined
   const heading = $('name')
