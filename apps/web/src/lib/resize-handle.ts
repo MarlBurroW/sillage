@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 /**
  * Width handle shared by the sidebar, side panel, card drawer, and explorer column. Only
  * pointer-position-to-width mapping differs: window left for sidebar, window right for panel and
- * drawer, container left for explorer. Window listeners, temporary cursor and text-selection
+ * drawer, container left for explorer. Pointer capture, temporary cursor and text-selection
  * suppression, and persistence only on release were otherwise duplicated identically.
  */
 
@@ -32,21 +32,40 @@ export function resizeHandle({
 }): ResizeHandle {
   return {
     onPointerDown: (event) => {
+      if (event.button !== 0) return
       event.preventDefault()
 
-      const move = (moved: PointerEvent) => apply(widthAt(moved.clientX), false)
+      // Capture the pointer on the handle: without it, an iframe under the cursor (the Preview tab,
+      // the agent browser) swallows every move and the release, so the panel stops following and the
+      // drag stays stuck until the next click.
+      const target = event.currentTarget
+      const pointerId = event.pointerId
+      target.setPointerCapture(pointerId)
+
+      const move = (moved: PointerEvent) => {
+        if (moved.pointerId === pointerId) apply(widthAt(moved.clientX), false)
+      }
       const stop = (released: PointerEvent) => {
-        apply(widthAt(released.clientX), true)
-        window.removeEventListener('pointermove', move)
-        window.removeEventListener('pointerup', stop)
+        if (released.pointerId !== pointerId) return
+        // A cancelled pointer has no meaningful position: keep the last applied width.
+        if (released.type === 'pointerup') apply(widthAt(released.clientX), true)
+        else {
+          const width = current()
+          if (width !== null) apply(width, true)
+        }
+        target.removeEventListener('pointermove', move)
+        target.removeEventListener('pointerup', stop)
+        target.removeEventListener('pointercancel', stop)
+        target.removeEventListener('lostpointercapture', stop)
+        if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId)
         document.body.style.removeProperty('cursor')
         document.body.style.removeProperty('user-select')
       }
 
-      // Listen on the window rather than the handle: a fast drag leaves the handle on its first
-      // frame and must continue tracking.
-      window.addEventListener('pointermove', move)
-      window.addEventListener('pointerup', stop)
+      target.addEventListener('pointermove', move)
+      target.addEventListener('pointerup', stop)
+      target.addEventListener('pointercancel', stop)
+      target.addEventListener('lostpointercapture', stop)
       // Otherwise dragging selects underlying text and the cursor becomes an arrow outside the handle.
       document.body.style.cursor = 'col-resize'
       document.body.style.userSelect = 'none'

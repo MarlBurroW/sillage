@@ -196,7 +196,14 @@ export function SidePanel({
    * retaining a gesture-start offset.
    */
   const handle = resizeHandle({
-    widthAt: (clientX) => window.innerWidth - clientX,
+    widthAt: (clientX) => {
+      const width = window.innerWidth - clientX
+      // Docked, CSS caps the panel at its row minus 26rem for the thread, not at the window: clamp
+      // the same way, or a drag past the cap stores a width never displayed and the way back has a
+      // dead zone until the pointer reaches the displayed edge again.
+      const row = docked ? aside.current?.parentElement?.getBoundingClientRect().width : undefined
+      return row === undefined ? width : Math.min(width, row - 26 * 16)
+    },
     current: () => aside.current?.getBoundingClientRect().width ?? null,
     apply: docked ? setDockedPanelWidth : setPanelWidth,
   })
