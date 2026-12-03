@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.4.3**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.4.4**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.4.3). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.4.4). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › CLI versions offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -217,6 +217,15 @@ panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown
 one call.
 
 ## Verification
+
+On December 3, 2026, OpenCode **2.4.4** (Linux x64, data directories isolated)
+passed `opencode:types:check` (additions only, apart from experimental routes:
+blob storage reworked, remote machine updates, `agents.title.model`, managed policy
+actions `experimental.tool.auto` and `experimental.permission.save`; the
+`recommended_api` flag is gone, Sillage never set it) and a real turn on the free
+`opencode/big-pickle` (shell, read, edit): no event the runner does not know. The
+port-taken error still reads `Is port N in use?`. The shell result's `outputPath`
+became `fullOutputPath`; Sillage reads neither.
 
 On December 1, 2026, OpenCode **2.4.3** (Linux x64, data directories isolated)
 passed `opencode:types:check` (additions only: `experimental.space.*` routes and
