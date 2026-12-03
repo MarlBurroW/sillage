@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.118**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.119**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,8 +8,9 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** and **1.0.118** were then compared with it on the
-scripted provider only (see [1.0.117](#10117) and [1.0.118](#10118)):
+cover the same ground; **1.0.117**, **1.0.118** and **1.0.119** were then compared with
+it on the scripted provider only (see [1.0.117](#10117), [1.0.118](#10118) and
+[1.0.119](#10119)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -343,6 +344,31 @@ identical. The release notes bring nothing Sillage must adapt to:
 - `COPILOT_ALLOW_PROCESS_SPAWN=0` stops the runtime from launching shells and Git. It is
   absent from `copilot help environment`, and Sillage has no use for it.
 - New ACP sessions honor `customAgents.defaultLocalOnly`.
+
+## 1.0.119
+
+Compared with 1.0.118 on the scripted provider (3 Dec 2026), with a fresh
+`COPILOT_HOME`; no signed-in turn. The `initialize` answer, the `session/new` answer, the
+command list, the frames of a turn with a shell call, `copilot --help` and
+`copilot help acp | environment | config | permissions` are identical. What differs:
+
+- **Option state while a session opens.** On `session/new` the `config_option_update`
+  now follows the answer instead of preceding it, and carries the real state (mode
+  `#agent`, not empty). On `session/load` the empty-mode update before the replay is
+  gone: a `current_mode_update` opens it and one `config_option_update` with the saved
+  state follows the answer. The release notes: "In ACP mode, Copilot CLI reports the
+  current session mode before sending control updates when a session starts or resumes."
+  Sillage still drops option updates that arrive while the session opens; the answer
+  already holds the same state, so nothing is lost. Checked through the runner on both
+  versions: a new session and its resume keep Plan mode and allow-all set by Sillage.
+- **`--max-ai-credits` now applies in ACP**: Copilot stops sending model requests once
+  the session reaches the cap. Not exposed yet (card #149); a scripted provider bills no
+  credits, so the cap could not be probed.
+- A session waiting on a background agent resumes on its own when that agent fails.
+  Sillage opens a turn for any unprompted main-thread reply (`wakeUp`), so it should
+  show it; not probed.
+- `sessionDirectoryTool` (`change_session_directory`, off by default) already existed in
+  1.0.118's help. Sillage does not turn it on.
 
 ## Sources
 
