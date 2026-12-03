@@ -1,0 +1,326 @@
+/* Mockup of the "what's new" window. Colours come from the app's tokens; nothing here ships. */
+
+:root { color-scheme: dark; }
+:root[data-theme='light'] { color-scheme: light; }
+
+body {
+  margin: 0;
+  background: var(--sg-canvas);
+  color: var(--sg-ink);
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The app's preflight already resets buttons; an unlayered border reset here would beat the
+   primary button's rim, which lives in a layer. */
+button { cursor: pointer; }
+h1, h2, h3, p, ul, figure { margin: 0; }
+
+/* Study bar: the controls of the study, not part of the window. */
+#study {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.5rem 0.875rem;
+  background: var(--sg-surface);
+  border-bottom: 1px solid var(--sg-line);
+  font-size: 0.75rem;
+}
+.st-title { font-size: 0.8125rem; font-weight: 600; margin-right: 0.25rem; }
+.st-group { display: flex; align-items: center; gap: 0.5rem; min-width: 0; max-width: 100%; }
+.st-label { color: var(--sg-ink-faint); }
+.st-seg { display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; border: 1px solid var(--sg-line); border-radius: 6px; }
+.st-seg button { padding: 0.3rem 0.6rem; color: var(--sg-ink-soft); white-space: nowrap; }
+.st-seg button + button { border-left: 1px solid var(--sg-line); }
+.st-seg button[aria-pressed='true'] { background: var(--sg-accent-wash); color: var(--sg-ink); }
+.st-seg small { margin-left: 0.35rem; color: var(--sg-ink-faint); font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.6875rem; }
+.st-replay { margin-left: auto; padding: 0.3rem 0.7rem; border: 1px solid var(--sg-line); border-radius: 6px; color: var(--sg-ink-soft); }
+.st-replay:hover { color: var(--sg-ink); border-color: var(--sg-line-strong); }
+
+#stage { position: relative; height: calc(100dvh - var(--study-h, 3rem)); overflow: hidden; }
+
+/* The app behind the window: a real capture, dimmed by the dialog overlay. */
+.wn-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--sg-canvas);
+  background-size: cover;
+  background-position: top left;
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+}
+
+.wn-overlay { position: absolute; inset: 0; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(2px); }
+
+.wn-dialog {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(40rem, 94%);
+  height: min(39rem, 92%);
+  display: flex;
+  flex-direction: column;
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-line);
+  border-radius: 0.75rem;
+  box-shadow: var(--sg-shadow-lg);
+  overflow: hidden;
+  animation: wn-in 0.18s ease-out;
+}
+.wn-dialog.wn-layout-side { width: min(56rem, 94%); height: min(31rem, 92%); }
+.wn-dialog.wn-notes-only { width: min(38rem, 94%); height: auto; max-height: min(40rem, 90%); }
+
+@keyframes wn-in { from { opacity: 0; scale: 0.97; } }
+
+.wn-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.625rem + var(--safe-top)) 0.625rem 0.625rem 1rem;
+  border-bottom: 1px solid var(--sg-line);
+}
+.wn-logo { display: inline-flex; width: 18px; height: 18px; color: var(--sg-accent); }
+.wn-logo svg { width: 100%; height: 100%; }
+.wn-head h1 { font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.01em; }
+.wn-range { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.75rem; color: var(--sg-ink-faint); }
+
+.wn-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  margin-left: auto;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.375rem;
+  color: var(--sg-ink-soft);
+}
+.wn-icon-btn:hover { background: var(--sg-surface-high); color: var(--sg-ink); }
+
+/* Slides scroll-snap sideways: a swipe on touch, the buttons or the arrow keys elsewhere. */
+.wn-track {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.wn-track::-webkit-scrollbar { display: none; }
+
+.wn-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column; }
+.wn-layout-side .wn-slide:not(.wn-notes-slide) { flex-direction: row; }
+
+/* The capture sits on a lit, sunken stage rather than bleeding to the edges. */
+.wn-stage {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(110% 85% at 50% 0%, color-mix(in oklch, var(--sg-accent) 18%, transparent), transparent 70%),
+    var(--sg-sunken);
+  border-bottom: 1px solid var(--sg-line);
+  overflow: hidden;
+}
+.wn-layout-side .wn-stage { flex: 0 0 58%; border-bottom: 0; border-right: 1px solid var(--sg-line); }
+
+.wn-shot-img {
+  max-width: calc(100cqw - 3rem);
+  max-height: calc(100cqh - 2.5rem);
+  border-radius: 8px;
+  border: 1px solid var(--sg-line);
+  box-shadow: var(--sg-shadow-lg);
+}
+
+.wn-shot-ext { position: relative; height: min(74cqh, calc(74cqw / 1.732)); aspect-ratio: 1200 / 693; translate: -9% 0; }
+.wn-shot-page { width: 100%; height: 100%; border-radius: 8px; border: 1px solid var(--sg-line); box-shadow: var(--sg-shadow-lg); }
+.wn-shot-popup {
+  position: absolute;
+  right: -20%;
+  top: 7%;
+  width: 42%;
+  border-radius: 10px;
+  border: 1px solid var(--sg-line-strong);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.45);
+}
+
+.wn-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 0.375rem; padding: 1.125rem 1.25rem 1.125rem; }
+.wn-layout-side .wn-copy { flex: 1; justify-content: center; padding: 2rem 1.75rem; }
+.wn-kicker { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sg-accent); }
+.wn-copy h2 { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+.wn-body { max-width: 34rem; font-size: 0.875rem; line-height: 1.55; color: var(--sg-ink-soft); text-wrap: pretty; }
+.wn-try { margin-top: 0.5rem; }
+
+.wn-foot { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem calc(0.75rem + var(--safe-bottom)); border-top: 1px solid var(--sg-line); }
+.wn-dots { display: flex; }
+.wn-dot { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; }
+.wn-dot::before { content: ''; width: 0.4375rem; height: 0.4375rem; border-radius: 999px; background: var(--sg-line-strong); transition: width 0.2s ease, background 0.2s ease; }
+.wn-dot[aria-current='true'] { width: 2rem; }
+.wn-dot[aria-current='true']::before { width: 1.25rem; background: var(--sg-accent); }
+.wn-nav { display: flex; gap: 0.5rem; margin-left: auto; }
+
+.wn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding: 0 1rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.wn-btn.sg-primary { min-width: 7rem; }
+.wn-ghost { color: var(--sg-ink-soft); }
+.wn-ghost:hover { background: var(--sg-surface-high); color: var(--sg-ink); }
+.wn-secondary { background: var(--sg-surface); border: 1px solid var(--sg-line); color: var(--sg-ink); }
+.wn-secondary:hover { border-color: var(--sg-line-strong); }
+.wn-sm { height: 2rem; padding: 0 0.75rem; font-size: 0.8125rem; }
+
+.wn-link { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8125rem; color: var(--sg-ink-soft); text-decoration: none; }
+.wn-link:hover { color: var(--sg-accent); }
+
+/* Release notes: ruled rows, the newest open, older ones folded to their first sentence. */
+.wn-notes-slide { overflow-y: auto; padding: 1.125rem 1.25rem 1.25rem; }
+.wn-notes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+.wn-notes-head h2 { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.015em; }
+.wn-notes-scroll { overflow-y: auto; padding: 0.25rem 1.25rem 0.75rem; }
+.wn-notes-only .wn-foot .wn-link { margin-right: auto; }
+
+.wn-release + .wn-release { border-top: 1px solid var(--sg-line); }
+.wn-release-row { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.75rem 0 0.5rem; text-align: left; }
+.wn-release.is-foldable:not(.is-open) .wn-release-row { padding-bottom: 0.25rem; }
+button.wn-release-row:hover .wn-release-name { color: var(--sg-accent); }
+.wn-chevron { display: inline-flex; color: var(--sg-ink-faint); transition: rotate 0.15s ease; }
+.wn-release.is-open .wn-chevron { rotate: 90deg; }
+.wn-release-name { font-size: 0.875rem; font-weight: 600; }
+.wn-release-date { font-size: 0.75rem; color: var(--sg-ink-faint); }
+.wn-badge { margin-left: auto; padding: 0.125rem 0.5rem; border-radius: 999px; background: var(--sg-accent-wash); color: var(--sg-ink); font-size: 0.6875rem; font-weight: 500; }
+
+.wn-release-body { padding-bottom: 0.875rem; font-size: 0.8125rem; line-height: 1.55; color: var(--sg-ink-soft); }
+.wn-release.is-foldable .wn-release-body { padding-left: 1.375rem; }
+.wn-release-body .wn-lead { margin-bottom: 0.25rem; font-size: 0.875rem; color: var(--sg-ink); text-wrap: pretty; }
+.wn-release-body h3 { margin: 0.75rem 0 0.25rem; font-size: 0.75rem; font-weight: 600; color: var(--sg-ink); }
+.wn-release-body ul { padding-left: 1.05rem; list-style: disc; }
+.wn-release-body li { margin: 0.2rem 0; text-wrap: pretty; }
+.wn-release-body li::marker { color: var(--sg-ink-faint); }
+.wn-release-body strong { color: var(--sg-ink); font-weight: 600; }
+.wn-release-body code { padding: 0.05em 0.3em; border-radius: 4px; background: var(--sg-surface-high); font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.92em; }
+.wn-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Patch releases: a toast where the app's toasts appear, bottom right (top on phones). */
+.wn-toaster { position: absolute; right: 1rem; bottom: 1rem; width: min(24rem, calc(100% - 1.5rem)); }
+.wn-toast {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.875rem;
+  background: var(--sg-surface);
+  border: 1px solid color-mix(in oklch, var(--sg-accent) 40%, transparent);
+  border-radius: 0.75rem;
+  box-shadow: var(--sg-shadow-lg);
+  animation: wn-toast-in 0.25s ease-out;
+}
+@keyframes wn-toast-in { from { opacity: 0; translate: 0 0.5rem; } }
+.wn-toast-icon { flex: none; width: 18px; height: 18px; margin-top: 0.125rem; color: var(--sg-accent); }
+.wn-toast-main { flex: 1; min-width: 0; }
+.wn-toast-label { font-size: 0.75rem; font-weight: 500; color: var(--sg-accent); }
+.wn-toast-title { margin-top: 0.125rem; font-size: 0.875rem; font-weight: 500; }
+.wn-toast-text { margin-top: 0.125rem; font-size: 0.75rem; color: var(--sg-ink-faint); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wn-toast-actions { margin-top: 0.625rem; display: flex; gap: 0.5rem; }
+.wn-toast-close { margin: -0.375rem -0.375rem 0 0; }
+
+/* What happened after closing: a study note, not part of the app. */
+.wn-closed {
+  position: absolute;
+  left: 50%;
+  bottom: 2rem;
+  translate: -50% 0;
+  width: min(30rem, calc(100% - 2rem));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  padding: 0.875rem 1rem;
+  background: var(--sg-surface);
+  border: 1px dashed var(--sg-line-strong);
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--sg-ink-soft);
+  box-shadow: var(--sg-shadow-md);
+}
+.wn-closed button { margin-top: 0.25rem; }
+
+/* Phones: the window takes the whole screen, slides swipe, Précédent gives way to the swipe. */
+.wn-device-wrap { position: absolute; inset: 0; display: flex; justify-content: center; padding-top: 1rem; }
+.wn-device {
+  flex: none;
+  width: 390px;
+  height: 844px;
+  padding: 10px;
+  border-radius: 54px;
+  background: #0d0d10;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 30px 80px rgb(0 0 0 / 0.35);
+  scale: var(--s, 1);
+  transform-origin: top center;
+  box-sizing: content-box;
+}
+.wn-device .wn-screen { position: relative; width: 100%; height: 100%; border-radius: 44px; --safe-top: 2.25rem; --safe-bottom: 1rem; }
+.wn-device .wn-screen::before {
+  content: '';
+  position: absolute;
+  z-index: 10;
+  top: 0.6rem;
+  left: 50%;
+  translate: -50% 0;
+  width: 6.5rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: #000;
+}
+#stage > .wn-phone { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
+
+.wn-phone .wn-overlay { background: rgb(0 0 0 / 0.35); }
+.wn-phone .wn-dialog,
+.wn-phone .wn-dialog.wn-layout-side,
+.wn-phone .wn-dialog.wn-notes-only {
+  inset: 0;
+  top: 0;
+  left: 0;
+  translate: none;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  animation-name: wn-sheet-in;
+}
+@keyframes wn-sheet-in { from { translate: 0 1.5rem; opacity: 0; } }
+.wn-phone .wn-layout-side .wn-slide:not(.wn-notes-slide) { flex-direction: column; }
+.wn-phone .wn-layout-side .wn-stage { flex: 1; border-right: 0; border-bottom: 1px solid var(--sg-line); }
+.wn-phone .wn-layout-side .wn-copy { flex: none; padding: 1.125rem 1.25rem; }
+.wn-phone .wn-stage { flex: 0 0 52%; }
+.wn-phone .wn-copy { padding: 1.25rem 1.25rem 0.5rem; gap: 0.5rem; }
+.wn-phone .wn-copy h2 { font-size: 1.3125rem; }
+.wn-phone .wn-body { font-size: 0.9375rem; }
+.wn-phone .wn-btn { height: 2.75rem; }
+.wn-phone .wn-sm { height: 2.5rem; }
+.wn-phone .wn-icon-btn { width: 2.75rem; height: 2.75rem; }
+.wn-phone [data-prev] { display: none; }
+.wn-phone .wn-notes-only .wn-notes-scroll { flex: 1; }
+.wn-phone .wn-notes-only .wn-foot { flex-wrap: wrap; }
+.wn-phone .wn-shot-ext { height: min(70cqh, calc(78cqw / 1.732)); }
+.wn-phone .wn-toaster { top: calc(0.75rem + var(--safe-top)); bottom: auto; left: 0.75rem; right: 0.75rem; width: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wn-dialog, .wn-toast { animation: none; }
+  .wn-dot::before, .wn-chevron { transition: none; }
+}
