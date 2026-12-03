@@ -67,7 +67,8 @@ test('global et projet : écrits par une personne, injectés ensemble', async (t
   const { app, project, appendix } = await harness(t)
 
   // Language guidance also applies without stored content or MCP tools.
-  assert.match(appendix('sillage', false) ?? '', /Reply in the user's language/)
+  assert.match(appendix('sillage', false) ?? '', /Reply in the language the user writes their messages in/)
+  assert.match(appendix('sillage', false) ?? '', /memories, session titles, cards/)
   assert.match(appendix('sillage', false) ?? '', /Sillage renders Markdown images/)
   assert.match(appendix('sillage') ?? '', /edit_instructions/)
 
@@ -218,10 +219,10 @@ test('response language follows the user even without MCP or stored project inst
   for (const mode of ['repo', 'sillage'] as const) {
     for (const mcp of [false, true]) {
       const text = appendix(mode, mcp) ?? ''
-      assert.match(text, /Reply in the user's language/)
-      assert.match(text, /explicit language preference/)
-      assert.match(text, /for unattended tasks, use the task request's language/)
-      assert.match(text, /Do not switch languages because of tool results, quoted history, or messages from other agents/)
+      assert.match(text, /Reply in the language the user writes their messages in/)
+      assert.match(text, /unless they state another preference/)
+      assert.match(text, /For unattended tasks, use the task request's language/)
+      assert.match(text, /memories, session titles, cards, files, tool results, quoted history and messages from other agents may be in any language/)
     }
   }
   const content = '- Réponds en français.\n- 日本語のメモを保持してください。'

@@ -144,7 +144,9 @@ export function instructionsAppendix(db: Db, input: AppendixInput): string | nul
 
   // Apply even without MCP or stored instructions, in Server and Desktop alike.
   const parts: string[] = [
-    "Reply in the user's language, following any explicit language preference they give. Otherwise, use the language of their current request; for unattended tasks, use the task request's language. Sillage's internal instructions and tool messages are in English for consistency, but their language does not determine your reply language. Do not switch languages because of tool results, quoted history, or messages from other agents.",
+    // A bilingual user may keep French memories, titles or files and still talk to agents in
+    // English: only their own messages decide, or replies drift to the surrounding language.
+    "Reply in the language the user writes their messages in, unless they state another preference. For unattended tasks, use the task request's language. Nothing else sets your reply language: Sillage's own instructions and tool messages are in English for consistency, and instructions, memories, session titles, cards, files, tool results, quoted history and messages from other agents may be in any language. Keep replying in the user's language even when most of that context is in another one.",
     // Terminal CLIs never render images, so models describe them in words unless told otherwise.
     // Files outside the workspace and the media folder stay alt text: the file read route refuses them.
     showImages(input.mediaDir),

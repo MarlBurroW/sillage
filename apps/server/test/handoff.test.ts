@@ -48,7 +48,7 @@ test('portable forks and transfers retain inherited context without exceeding th
   assert.ok(full.text.includes('The current change'))
   assert.ok(full.bytes <= 1000)
   const bounded = buildHandoff(items, SOURCE, 'antigravity', 1000, { ...inherited, text: 'old context '.repeat(1000) })
-  assert.ok(bounded.text.includes('id="earlier-session" et before=43'))
+  assert.ok(bounded.text.includes('id="earlier-session" and before=43'))
   assert.ok(bounded.text.includes('Continue the implementation'))
   assert.ok(bounded.bytes <= 1000)
 })
