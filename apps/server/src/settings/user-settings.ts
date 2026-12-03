@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm'
 import { userSettings, type Db } from '@sillage/db'
 import {
   DEFAULT_ONBOARDING,
+  DEFAULT_WHATS_NEW,
+  releaseVersion,
   storedUserSettingsSchema,
   type AgentConfig,
   type AgentKind,
@@ -17,8 +19,10 @@ import {
   type SessionView,
   type StatusBarItem,
   type UsageLimitResumePrefs,
+  type WhatsNewState,
 } from '@sillage/protocol'
 import { looksLikeProject } from '../projects/folder-path.js'
+import { CURRENT_VERSION } from '../update/version.js'
 
 export type UserSettings = UserSettingsDto
 
@@ -107,6 +111,17 @@ export function writeOnboarding(db: Db, userId: string, onboarding: OnboardingSt
     .run()
 }
 
+/** Replaces the post-update window's state: the last version shown and whether to show it at all. */
+export function writeWhatsNew(db: Db, userId: string, whatsNew: WhatsNewState): void {
+  const current = readUserSettings(db, userId)
+  const data = JSON.stringify({ ...current, whatsNew })
+
+  db.insert(userSettings)
+    .values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } })
+    .run()
+}
+
 /** Replaces all defaults for future projects. */
 export function writeProjectDefaults(db: Db, userId: string, projectDefaults: ProjectDefaults): void {
   const current = readUserSettings(db, userId)
@@ -140,9 +155,14 @@ export function writeSessionViews(db: Db, userId: string, sessionViews: SessionV
     .run()
 }
 
-/** Initial due tour state at its first step, assigned to new accounts. */
+/**
+ * Initial due tour state at its first step, assigned to new accounts. They also start at the
+ * installed release: the window shown after an update tells what changed since one used Sillage,
+ * and a first-run tour skipped on Desktop must not lead straight into it.
+ */
 export function armOnboarding(db: Db, userId: string): void {
   writeOnboarding(db, userId, { ...DEFAULT_ONBOARDING, pending: true })
+  writeWhatsNew(db, userId, { ...DEFAULT_WHATS_NEW, lastSeenVersion: releaseVersion(CURRENT_VERSION) })
 }
 
 /**

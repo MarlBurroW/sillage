@@ -124,6 +124,7 @@
     "test:resources-ui": "node scripts/resources-ui-check.mjs",
     "test:storage-ui": "node scripts/storage-ui-check.mjs",
     "test:release-notes-ui": "node scripts/release-notes-ui-check.mjs",
+    "test:whats-new-ui": "node scripts/whats-new-ui-check.mjs",
     "test:user-browser": "cd apps/server && node --import tsx ../../scripts/user-browser-check.mjs",
     "test:user-browser-ui": "node scripts/user-browser-ui-check.mjs",
     "test:user-browser-desktop": "node scripts/user-browser-desktop-check.mjs",

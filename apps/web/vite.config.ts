@@ -1,7 +1,10 @@
 import { execSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const SERVER_PORT = process.env.SILLAGE_PORT ?? '7317'
@@ -22,10 +25,51 @@ function resolveVersion(): string {
 const APP_VERSION = resolveVersion()
 const BUILD_TIME = new Date().toISOString()
 
+const RELEASE_NOTES_MODULE = 'virtual:sillage-release-notes'
+/** Covers an account that skipped several releases; older notes stay in Settings › Release notes. */
+const BUNDLED_RELEASES = 12
+
+/**
+ * The release notes written in the repository (`scripts/site-changelog/<lang>/v<X.Y.Z>.md`, the
+ * site's changelog sources), for the window shown after an update: bundled rather than fetched,
+ * so it works offline and in French. Only the lazy window imports the module.
+ */
+function releaseNotes(): Plugin {
+  const root = fileURLToPath(new URL('../../scripts/site-changelog/', import.meta.url))
+  const resolved = `\0${RELEASE_NOTES_MODULE}`
+  return {
+    name: 'sillage-release-notes',
+    resolveId: (id) => (id === RELEASE_NOTES_MODULE ? resolved : undefined),
+    load(id) {
+      if (id !== resolved) return undefined
+      const notes = new Map<string, { version: string; en?: string; fr?: string }>()
+      for (const language of ['en', 'fr'] as const) {
+        const folder = join(root, language)
+        if (!existsSync(folder)) continue
+        this.addWatchFile(folder)
+        for (const file of readdirSync(folder)) {
+          const version = /^v(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1]
+          if (!version) continue
+          const entry = notes.get(version) ?? { version }
+          entry[language] = readFileSync(join(folder, file), 'utf8').trim()
+          notes.set(version, entry)
+        }
+      }
+      // Numeric order, newest first; the config cannot import @sillage/protocol's comparison.
+      const key = (version: string) => version.split('.').reduce((total, part) => total * 10_000 + Number(part), 0)
+      const newest = [...notes.values()]
+        .sort((a, b) => key(b.version) - key(a.version))
+        .slice(0, BUNDLED_RELEASES)
+      return `export default ${JSON.stringify(newest)}`
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    releaseNotes(),
     {
       /*
        * Lets a page still running the previous build name the version it is about to load: the

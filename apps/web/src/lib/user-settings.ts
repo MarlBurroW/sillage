@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { DEFAULT_PROJECT_DEFAULTS, type AgentConfig, type AgentKind, type BoardOrder, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type UsageLimitResumePrefs, type UserSettingsDto } from '@sillage/protocol'
+import { DEFAULT_PROJECT_DEFAULTS, type AgentConfig, type AgentKind, type BoardOrder, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type UsageLimitResumePrefs, type UserSettingsDto, type WhatsNewState } from '@sillage/protocol'
 import { api } from './api'
 
 export const USER_SETTINGS_KEY = ['user-settings']
@@ -96,6 +96,27 @@ export function useUpdateOnboarding() {
       await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
       const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
       if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, onboarding })
+      return { previous }
+    },
+    onError: (_error, _state, context) => {
+      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+    },
+    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+  })
+}
+
+/**
+ * Replace the post-update window's state, applied at once: the window must not come back while the
+ * request is on its way.
+ */
+export function useUpdateWhatsNew() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (whatsNew: WhatsNewState) => api.patch<UserSettingsDto>('/api/me/settings', { whatsNew }),
+    onMutate: async (whatsNew) => {
+      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
+      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
+      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, whatsNew })
       return { previous }
     },
     onError: (_error, _state, context) => {

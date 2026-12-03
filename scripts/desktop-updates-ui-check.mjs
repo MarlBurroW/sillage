@@ -86,6 +86,8 @@ try {
       }
       let info = { version: '0.24.2', channel: profile === 'desktop' ? 'desktop' : 'installer', latest: '0.25.0',
         updateAvailable: true, releases: [], checkedAt: null, checkError: null }
+      // The installed version is a fixture: keep the window shown after an update out of the way.
+      assert.ok((await context.request.patch(`${base}/api/me/settings`, { data: { whatsNew: { lastSeenVersion: null, showAfterUpdate: false } } })).ok())
       await context.route('**/api/system/version*', (route) => route.fulfill({ json: info }))
       const page = await context.newPage()
       page.setDefaultTimeout(15000)

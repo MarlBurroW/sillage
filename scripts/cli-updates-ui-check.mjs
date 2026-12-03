@@ -88,6 +88,8 @@ try {
       const codex = entries[1]
       let installs = 0, refreshes = 0, catalogs = 0
       let rejectInstall = true
+      // The installed version is a fixture: keep the window shown after an update out of the way.
+      assert.ok((await context.request.patch(`${base}/api/me/settings`, { data: { whatsNew: { lastSeenVersion: null, showAfterUpdate: false } } })).ok())
       await context.route('**/api/system/version*', (route) => route.fulfill({ json: { version: '0.27.0', channel: profile, latest: '0.27.0', updateAvailable: false, releases: [], checkedAt: 1, checkError: null } }))
       await context.route('**/api/agents**', async (route) => {
         const url = new URL(route.request().url())

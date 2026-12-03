@@ -99,6 +99,8 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: phone, hasTouch: phone, locale: 'fr-FR', serviceWorkers: 'block' })
     await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
     assert.ok((await context.request.post(`${origin}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
+    // The installed version is a fixture: keep the window shown after an update out of the way.
+    assert.ok((await context.request.patch(`${origin}/api/me/settings`, { data: { whatsNew: { lastSeenVersion: null, showAfterUpdate: false } } })).ok())
     await stub(context, 'v0.42.0')
     const page = await context.newPage()
     const errors = []

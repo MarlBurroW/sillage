@@ -10,6 +10,38 @@
  */
 export type UpdateChannel = 'installer' | 'docker' | 'desktop' | 'none'
 
+/**
+ * Local version comparison rather than a semver dependency, because only our `vX.Y.Z` tags
+ * matter. Unparseable versions (`dev`, suffixed git describe) sort before parseable ones: update
+ * checkers must never offer an update when the installed version cannot be read.
+ */
+export function compareVersions(a: string, b: string): number {
+  const pa = parseVersion(a)
+  const pb = parseVersion(b)
+  if (!pa && !pb) return 0
+  if (!pa) return -1
+  if (!pb) return 1
+  if (pa[0] !== pb[0]) return pa[0] - pb[0]
+  if (pa[1] !== pb[1]) return pa[1] - pb[1]
+  return pa[2] - pb[2]
+}
+
+export function parseVersion(version: string): [number, number, number] | null {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version.trim())
+  if (!match) return null
+  return [Number(match[1]), Number(match[2]), Number(match[3])]
+}
+
+/**
+ * The release a build is made of, as `X.Y.Z`: the tag itself, or the tag a `git describe` build
+ * (`v0.51.0-21-gabc1234-dirty`) sits on, since such a build carries that release's notes and
+ * nothing newer has been published. Null for `dev` and anything else.
+ */
+export function releaseVersion(version: string): string | null {
+  const match = /^v?(\d+\.\d+\.\d+)(?:-\d+-g[0-9a-f]+)?(?:-dirty)?$/.exec(version.trim())
+  return match?.[1] ?? null
+}
+
 export interface ReleaseNote {
   tag: string
   name: string

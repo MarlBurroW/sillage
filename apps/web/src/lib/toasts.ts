@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { InAppNotification } from '@sillage/protocol'
+import type { WhatsNewRange } from './whats-new'
 
 /**
  * App toasts for decisions or CLIs awaiting input elsewhere. The server sends only to visible tabs;
@@ -29,7 +30,13 @@ export interface CardLaunchNotice {
   sessions: { conversationId: string; number: number; title: string }[]
 }
 
-export type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice
+/** This tab found Sillage updated to a patch release: its notes are one click away. */
+export interface AppUpdatedNotice {
+  kind: 'appUpdated'
+  range: WhatsNewRange
+}
+
+export type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice
 
 export interface Toast {
   id: string
@@ -48,6 +55,7 @@ function emit(): void {
 function keyOf(notification: ToastNotice): string {
   if (notification.kind === 'actionRun') return `action:${notification.actionId}`
   if (notification.kind === 'cardLaunch') return `launch:${notification.id}`
+  if (notification.kind === 'appUpdated') return `updated:${notification.range.to}`
   if (notification.kind === 'decision') return `decision:${notification.decisionId}`
   if (notification.kind === 'usageLimit') return `limit:${notification.conversationId}`
   if (notification.kind === 'credentialExpiry') return `expiry:${notification.agent}`
