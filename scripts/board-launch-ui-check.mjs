@@ -130,7 +130,7 @@ try {
   assert.equal(one.agent, 'claude')
   assert.equal(one.config.agent, 'claude')
   assert.equal(one.title, first.title)
-  assert.match(one.firstMessage.text, new RegExp(`#${first.number}\\b`))
+  assert.match(one.firstMessage.text, new RegExp(`card:${first.number}\\b`))
   assert.match(one.firstMessage.text, /Fusionne et pousse quand tu as fini\.$/)
   const worktrees = await (await context.request.get(`${base}/api/projects/${project.id}/worktrees`)).json()
   const tree = worktrees.find((entry) => entry.name === branchName(first.number, first.title))
