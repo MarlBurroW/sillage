@@ -24,6 +24,7 @@ import { registerWebSocketHub } from '../ws/hub.js'
 import { BENCHMARK_PREVIEW_PREFIX, MAX_ATTACHMENT_BYTES } from '@sillage/protocol'
 import type { AppContext } from './context.js'
 import { HttpError, registerErrorHandler, unauthorized } from './errors.js'
+import { serializeRequest } from './redact.js'
 import { registerIdentityHook } from './identity.js'
 import { registerLocalOriginGuard } from './local-origin.js'
 import { registerServerOriginGuard } from './server-origin.js'
@@ -203,6 +204,8 @@ export async function buildApp(
   const app = Fastify({
     logger: {
       level: process.env.SILLAGE_LOG_LEVEL ?? 'info',
+      // Fastify keeps its own `res` and `err` serializers alongside this one.
+      serializers: { req: serializeRequest },
       transport:
         process.env.NODE_ENV === 'production'
           ? undefined

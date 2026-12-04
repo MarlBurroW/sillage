@@ -1,5 +1,6 @@
 import type { FastifyError, FastifyInstance } from 'fastify'
 import { ZodError } from 'zod'
+import { redactIssues, redactSensitive } from './redact.js'
 
 /**
  * Client-facing error shaped as `{ code, params?, message }`.
@@ -47,15 +48,6 @@ export const conflict = (code: string, message: string, params?: Params) =>
 /**
  * All errors use { error: { code, message } } so the UI needs only one display path.
  */
-/** Routes whose request bodies must never appear in logs. */
-const SENSITIVE_ROUTES = ['/api/auth/login', '/api/exports/']
-
-function redactBody(url: string, body: unknown): unknown {
-  const path = url.split('?')[0] ?? url
-  if (SENSITIVE_ROUTES.some((route) => path.startsWith(route))) return '[masqué]'
-  return body
-}
-
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler((err: FastifyError, request, reply) => {
     if (err instanceof HttpError) {
@@ -82,9 +74,10 @@ export function registerErrorHandler(app: FastifyInstance): void {
 
       // The client response identifies the offending field, never the received value.
       // Without the rejected body in server logs, validation failures cannot be
-      // diagnosed: the client's actual input would be unknown.
+      // diagnosed: the client's actual input would be unknown. Passwords, tokens and
+      // secret values are masked by field name, whatever the route (see redact.ts).
       request.log.warn(
-        { issues: err.issues, body: redactBody(request.url, request.body) },
+        { issues: redactIssues(err.issues), body: redactSensitive(request.body), query: redactSensitive(request.query) },
         'requête rejetée par la validation',
       )
 
