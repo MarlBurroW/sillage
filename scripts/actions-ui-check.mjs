@@ -274,6 +274,22 @@ try {
     assert.equal(await page.getByRole('status').filter({ hasText: 'Serveur statique' }).count(), 0, 'a requested stop is not reported')
   }
 
+  // A fixed address is known from the launch, before the server listens: a service that crashes
+  // instead is never announced as started, and its failure is reported (after systemd's retries).
+  const crashing = await context.request.post(`${base}/api/projects/${project.id}/actions`, {
+    data: { label: 'Plante au démarrage', kind: 'service', command: 'sleep 2; exit 1', url: 'http://127.0.0.1:9/' },
+  })
+  assert.equal(crashing.status(), 201)
+  await panel.getByRole('button', { name: 'Lancer : Plante au démarrage' }).click()
+  const crashNotice = page.getByRole('status').filter({ hasText: 'Plante au démarrage' })
+  const crashFailed = crashNotice.getByText('Service arrêté sur une erreur')
+  for (let i = 0; i < 450 && (await crashFailed.count()) === 0; i++) {
+    assert.equal(await crashNotice.getByText('Service démarré').count(), 0, 'a service that never listened is not announced')
+    await delay(100)
+  }
+  await crashFailed.waitFor({ timeout: 1000 })
+  await crashNotice.getByRole('button', { name: 'Fermer' }).click()
+
   // An agent's proposal shows beneath its call in the thread, reviewed there, then launched from its strip.
   const lint = await mcp(env, conversation.id, project.id, 'register_action', { label: 'Lint', kind: 'task', command: 'echo lint-ok' })
   assert.ok(!lint.isError, lint.content[0].text)
@@ -330,6 +346,16 @@ try {
     if (action.projectId !== project.id) continue
     const removed = await context.request.delete(`${base}/api/actions/${action.id}`)
     assert.equal(removed.status(), 204)
+    if (linuxServices) {
+      // Failed ones included: they would stay listed in Services.
+      const unit = `sillage-app-action-${action.id.slice(0, 8)}.service`
+      let listed = 'pending'
+      for (let i = 0; i < 50 && listed; i++) {
+        listed = execFileSync('systemctl', ['--user', 'list-units', unit, '--all', '--no-legend'], { encoding: 'utf8' }).trim()
+        if (listed) await delay(100)
+      }
+      assert.equal(listed, '', `${unit} removed with its action`)
+    }
   }
   assert.deepEqual(errors, [])
   console.log(`actions-ui-check: ok — captures dans ${shots}`)

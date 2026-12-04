@@ -86,6 +86,25 @@ export function listeningSockets(table: string): Map<string, number> {
   return sockets
 }
 
+/** Listening TCP sockets (v4 and v6) of this network namespace, port by socket inode. */
+export async function readListeningSockets(): Promise<Map<string, number>> {
+  const [tcp, tcp6] = await Promise.all([
+    readFile('/proc/net/tcp', 'utf8').catch(() => ''),
+    readFile('/proc/net/tcp6', 'utf8').catch(() => ''),
+  ])
+  return new Map([...listeningSockets(tcp), ...listeningSockets(tcp6)])
+}
+
+/** Adds the ports a process listens on: its descriptors that point at one of these sockets. */
+export async function addProcessPorts(pid: number | string, sockets: ReadonlyMap<string, number>, ports: Set<number>): Promise<void> {
+  for (const fd of await readdir(`/proc/${pid}/fd`).catch(() => [] as string[])) {
+    const target = await readlink(`/proc/${pid}/fd/${fd}`).catch(() => '')
+    const inode = /^socket:\[(\d+)\]$/.exec(target)?.[1]
+    const port = inode && sockets.get(inode)
+    if (port) ports.add(port)
+  }
+}
+
 let clockTicks: Promise<number> | undefined
 function ticks(): Promise<number> {
   return clockTicks ??= promisify(execFile)('getconf', ['CLK_TCK'])
@@ -147,14 +166,12 @@ function summarize(names: string[]): ServiceProcessSummary[] {
 
 /** Origins name projects; they never establish process dependency on Sillage. */
 export async function scanServiceProcesses(origins: ProcessOrigins): Promise<ServiceProcess[]> {
-  const [tcp, tcp6, uptime, bootId, hz, entries, host] = await Promise.all([
-    readFile('/proc/net/tcp', 'utf8').catch(() => ''),
-    readFile('/proc/net/tcp6', 'utf8').catch(() => ''),
+  const [sockets, uptime, bootId, hz, entries, host] = await Promise.all([
+    readListeningSockets(),
     readFile('/proc/uptime', 'utf8'),
     readFile('/proc/sys/kernel/random/boot_id', 'utf8'),
     ticks(), readdir('/proc'), readProcessHost(),
   ])
-  const sockets = new Map([...listeningSockets(tcp), ...listeningSockets(tcp6)])
   const bootTime = Date.now() - Number(uptime.split(' ')[0]) * 1000
   const pids = entries.filter((entry) => /^\d+$/.test(entry))
   const nodes = new Map<number, ObservedProcess>()
@@ -201,12 +218,7 @@ export async function scanServiceProcesses(origins: ProcessOrigins): Promise<Ser
           members.push({ pid: member, start: current.start })
           memoryBytes += Number(/^VmRSS:\s+(\d+)/m.exec(current.status)?.[1] ?? 0) * 1024
           cpuTicks += current.cpuTicks
-          for (const fd of await readdir(`/proc/${member}/fd`).catch(() => [] as string[])) {
-            const target = await readlink(`/proc/${member}/fd/${fd}`).catch(() => '')
-            const inode = /^socket:\[(\d+)\]$/.exec(target)?.[1]
-            const port = inode && sockets.get(inode)
-            if (port) ports.add(port)
-          }
+          await addProcessPorts(member, sockets, ports)
         }
         const cwd = await readlink(`${root}/cwd`).catch(() => null)
         // Only an agent's own commands can be its CLI's background tasks.

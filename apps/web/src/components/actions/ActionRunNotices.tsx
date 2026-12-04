@@ -1,7 +1,7 @@
 import { CircleCheck, CircleSlash, CircleX, ExternalLink, ScrollText, SquareTerminal, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
-import { actionView, unwatchRun, useActions, useRunAction, useWatchedRuns } from '../../lib/actions'
+import { actionView, markRunAnnounced, unwatchRun, useActions, useRunAction, useWatchedRuns } from '../../lib/actions'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { showTerminal } from '../../lib/panel'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
@@ -39,13 +39,14 @@ export function ActionRunNotices() {
         continue
       }
       const base = { kind: 'actionRun', actionId: action.id, projectId: action.projectId, label: action.label, durationMs: now - run.startedAt } as const
-      // The address appears once the service listens (a `{port}` needs its port): offering it then
-      // saves a trip to the Actions menu, and ends the watch since the start went as intended.
-      const href = action.kind === 'service' ? actionView(action).href : null
-      if (href) {
-        unwatchRun(run.actionId)
+      // A service has started once it listens: its address is then worth offering, saving a trip to
+      // the Actions menu. A fixed address is known from the launch, before the server answers or
+      // fails, so only a found port counts. The watch goes on: a crash in the first minute replaces
+      // this notice with its failure.
+      const href = action.kind === 'service' && !run.announced ? actionView(action).href : null
+      if (href && (action.service?.ports ?? action.lastRun?.ports ?? []).length > 0) {
+        markRunAnnounced(run.actionId)
         pushToast({ ...base, outcome: 'serviceStarted', href, exitCode: null, terminalId: run.terminalId ?? action.lastRun?.terminalId ?? null }, { ttlMs: STARTED_TTL_MS })
-        continue
       }
 
       if (run.terminalId) {

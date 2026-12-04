@@ -24,7 +24,7 @@ import {
   startServiceApp,
 } from '../services/apps.js'
 import { processOrigins } from '../services/origins.js'
-import { treeListeningPorts } from '../platform/listening-ports.js'
+import { treesListeningPorts } from '../platform/listening-ports.js'
 import { screenText, tailLines } from '../terminals/screen-text.js'
 import { TerminalError, type TerminalManager } from '../terminals/terminal-manager.js'
 
@@ -230,23 +230,27 @@ export class ActionRunner {
             .map((entry) => [entry.id, entry.title]),
     )
     const terminals = rows.map((row) => this.terminals.latestForAction(row.projectId, row.id))
-    const ports = await Promise.all(rows.map((row, index) => this.terminalPorts(row, terminals[index] ?? null)))
+    const pids = rows.map((row, index) => this.servicePid(row, terminals[index] ?? null))
+    // One listing for every running service, rather than one each.
+    const ports = await treesListeningPorts(pids.filter((pid) => pid !== null))
     return rows.map((row, index) =>
       toDto(
         row,
         states.get(row.id) ?? null,
         terminals[index] ?? null,
-        ports[index]!,
+        ports.get(pids[index] ?? -1) ?? [],
         row.agentConversationId ? (titles.get(row.agentConversationId) ?? null) : null,
       ),
     )
   }
 
-  /** Only running services need them: their address may wait for the port they chose. */
-  private async terminalPorts(row: ProjectActionRow, terminal: TerminalDto | null): Promise<number[]> {
-    if (row.kind !== 'service' || !terminal?.alive) return []
-    const pid = this.terminals.pidOf(terminal.id)
-    return pid === null ? [] : treeListeningPorts(pid)
+  /**
+   * Process of a service running in a terminal, whose tree holds its ports. Only running services
+   * need them: their address may wait for the port they chose.
+   */
+  private servicePid(row: ProjectActionRow, terminal: TerminalDto | null): number | null {
+    if (row.kind !== 'service' || !terminal?.alive) return null
+    return this.terminals.pidOf(terminal.id)
   }
 
   async toDto(row: ProjectActionRow): Promise<ProjectActionDto> {
@@ -381,11 +385,15 @@ export class ActionRunner {
       exitCode: terminal.exitCode,
       startedAt: terminal.createdAt,
       cwd: terminal.cwd,
-      ports: await this.terminalPorts(row, terminal),
+      ports: await this.portsOf(this.servicePid(row, terminal)),
       text,
       omitted,
       bufferTruncated: screen.truncated,
     }
+  }
+
+  private async portsOf(pid: number | null): Promise<number[]> {
+    return pid === null ? [] : ((await treesListeningPorts([pid])).get(pid) ?? [])
   }
 
   /** Null when the terminal was closed between finding and reading it. */
@@ -402,6 +410,8 @@ export class ActionRunner {
   async forget(row: ProjectActionRow): Promise<void> {
     if (row.kind === 'service' && (await serviceAppsAvailable())) {
       await controlServiceApp(actionUnit(row.id), 'stop').catch(() => undefined)
+      // A failed unit has nothing to stop and would stay listed in Services without its action.
+      await controlServiceApp(actionUnit(row.id), 'reset').catch(() => undefined)
     }
   }
 }

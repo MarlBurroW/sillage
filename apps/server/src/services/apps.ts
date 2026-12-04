@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process'
-import { readdir, readFile, readlink } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { promisify } from 'node:util'
 import type { ServiceAppAction } from '@sillage/protocol'
 import { summarizeCommand } from './command-line.js'
 import type { ProcessOrigins } from './origins.js'
-import { listeningSockets } from './processes.js'
+import { addProcessPorts, readListeningSockets } from './processes.js'
 
 /** Persistent apps are `sillage-app-*` user systemd units. Agent background commands are temporary (Claude Code stops them on timeout and they die with sessions). Persistent services use this prefix as global SILLAGE.md requires. They intentionally live outside Sillage's service to survive it, so the process view cannot see them and needs this separate list. The prefix permits Sillage to display and stop units; project attribution uses inherited `SILLAGE_PROCESS_ORIGIN` (`--setenv=SILLAGE_PROCESS_ORIGIN`), never directories. */
 
@@ -92,14 +92,7 @@ async function cgroupPorts(controlGroup: string, sockets: Map<string, number>): 
   if (!controlGroup) return []
   const procs = await readFile(`/sys/fs/cgroup${controlGroup}/cgroup.procs`, 'utf8').catch(() => '')
   const ports = new Set<number>()
-  for (const pid of procs.split('\n').filter(Boolean)) {
-    for (const fd of await readdir(`/proc/${pid}/fd`).catch(() => [] as string[])) {
-      const target = await readlink(`/proc/${pid}/fd/${fd}`).catch(() => '')
-      const inode = /^socket:\[(\d+)\]$/.exec(target)?.[1]
-      const port = inode && sockets.get(inode)
-      if (port) ports.add(port)
-    }
-  }
+  for (const pid of procs.split('\n').filter(Boolean)) await addProcessPorts(pid, sockets, ports)
   return [...ports].sort((a, b) => a - b)
 }
 
@@ -112,13 +105,11 @@ export async function scanServiceApps(origins: ProcessOrigins): Promise<ServiceA
   } catch { return [] }
   if (names.length === 0) return []
 
-  const [{ stdout }, tcp, tcp6, uptime] = await Promise.all([
+  const [{ stdout }, sockets, uptime] = await Promise.all([
     systemctl(['show', ...names, '--property=Id,Description,LoadState,ActiveState,SubState,Result,MainPID,ControlGroup,WorkingDirectory,MemoryCurrent,ActiveEnterTimestampMonotonic,UnitFileState,Transient,InvocationID,Environment,ExecStart']),
-    readFile('/proc/net/tcp', 'utf8').catch(() => ''),
-    readFile('/proc/net/tcp6', 'utf8').catch(() => ''),
+    readListeningSockets(),
     readFile('/proc/uptime', 'utf8'),
   ])
-  const sockets = new Map([...listeningSockets(tcp), ...listeningSockets(tcp6)])
   const bootTime = Date.now() - Number(uptime.split(' ')[0]) * 1000
 
   const apps: ServiceApp[] = []
