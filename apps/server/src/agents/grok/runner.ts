@@ -14,6 +14,7 @@ import type {
 import {
   CLI_DEFAULT,
   grokPermissionModeSchema,
+  hostAuthFailureCode,
   toolPresentation,
   type ToolPresentation,
   parseElicitationFields,
@@ -63,6 +64,10 @@ import {
   type AcpDiff,
 } from './tools.js'
 import { detach } from '../../detach.js'
+import { AgentSignInError } from '../sign-in-error.js'
+
+/** Grok's words for a sign-in it cannot use mid-session; an expired one was not reproducible without real credentials. */
+const GROK_AUTH_FAILURE = /authentication required|unauthorized|\b401\b|grok login|sign in again/i
 
 /** Grok Build adapter (invariant I3) normalizing `grok agent stdio` ACP. One process per conversation like Codex; turns are `session/prompt` requests responding only at completion with stop reasons and usage. Model, effort and permission mode change live; web tools, skills and MCP servers are launch-time settings. Grok extends ACP with `_x.ai/…` notifications and requests (`_x.ai/ask_user_question`, `_x.ai/exit_plan_mode`, `_x.ai/mcp/elicit`). Read only extensions adding otherwise unavailable state; ignore interface noise such as tips and TUI queues. All claims probed on Grok Build 1.0.62 and checked in public xai-org/grok-build Apache-2.0 sources. */
 
@@ -266,7 +271,7 @@ export class GrokRunner implements AgentRunner {
         cwd: this.ctx.cwd,
         mcpServers,
         _meta: meta,
-      })
+      }).catch((error: unknown) => { throw this.explainSignIn(error) })
       sessionId = this.ctx.resumeSessionId
     } else {
       // Project instructions (SILLAGE.md, memory, handoff) go through `rules`, appended
@@ -282,7 +287,7 @@ export class GrokRunner implements AgentRunner {
           ...(rules ? { rules } : {}),
           ...(this.config.model ? { modelId: this.config.model } : {}),
         },
-      })
+      }).catch((error: unknown) => { throw this.explainSignIn(error) })
       session = created
       sessionId = created.sessionId
     }
@@ -887,6 +892,22 @@ export class GrokRunner implements AgentRunner {
   }
 
   /** `token` binds the answer to its own turn: a cancelled prompt answering late must not close the next one. */
+  /** The process runs on the machine's own sign-in rather than an extra account's `GROK_HOME`. */
+  private onHostSignIn(): boolean {
+    return !this.ctx.processEnv?.GROK_HOME
+  }
+
+  /**
+   * Grok answers a session opened without a sign-in with only "Authentication required" (probed
+   * on 1.0.62): say what to do, with the code the thread turns into the fix on the host sign-in.
+   */
+  private explainSignIn(error: unknown): unknown {
+    if (!(error instanceof Error && /authentication required/i.test(error.message))) return error
+    return this.onHostSignIn()
+      ? new AgentSignInError(hostAuthFailureCode('grok'), 'Grok is not signed in on this machine. Sign it in again in Settings › Grok accounts, or run `grok login` there.')
+      : new Error('The Grok account chosen for this conversation is no longer signed in. Sign it in again in Settings › Grok accounts.')
+  }
+
   private async runPrompt(prompt: AcpContentBlock[], token: number): Promise<void> {
     const client = this.client
     if (!client) return
@@ -898,10 +919,11 @@ export class GrokRunner implements AgentRunner {
       this.promptsInFlight--
       // Process death is reported through onProcessExit.
       if (!this.client) return
+      const message = error instanceof Error ? error.message : String(error)
       this.ctx.emit({
         type: 'error',
-        code: 'turn_failed',
-        message: error instanceof Error ? error.message : String(error),
+        code: this.onHostSignIn() && GROK_AUTH_FAILURE.test(message) ? hostAuthFailureCode('grok') : 'turn_failed',
+        message,
         recoverable: true,
       })
       this.closeTurn('failed', await this.consumedSinceLastReading(), undefined, null, token)

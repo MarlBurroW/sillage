@@ -21,6 +21,8 @@ import { ToolCall, ToolCallGroup } from './ToolCall'
 import { TurnChanges } from './TurnChanges'
 import { ErrorBoundary, ItemCrash } from '../ErrorBoundary'
 import { HostSignInFix } from '../ClaudeGuidedLogin'
+import { HostLoginFix } from '../HostCliLogin'
+import { hostAuthFailureAgent } from '@sillage/protocol'
 
 /**
  * Additional content beneath translated Sillage error titles. Full messages serve log readers
@@ -44,6 +46,13 @@ const LIVE_CHANGE_REFUSED = new Set(['the CLI cannot apply this change live', 'l
  * rendering implementations. Page additions (turn anchors, highlighting, forks) are optional
  * because panels offer no rail or fork button.
  */
+/** Under a turn refused for the host sign-in, the way to renew it. */
+function hostFix(code: string) {
+  const agent = hostAuthFailureAgent(code)
+  if (agent === 'claude') return <HostSignInFix />
+  return agent ? <HostLoginFix agent={agent} /> : null
+}
+
 export function ChatThread({
   rows,
   conversationId,
@@ -237,7 +246,7 @@ export function ChatThread({
                 {title ? <span className="font-medium">{title}</span> : null}
                 {title && message ? <br /> : null}
                 {message ? <span className="whitespace-pre-wrap break-words">{message}</span> : null}
-                {item.code === 'claude_host_auth_failed' ? <HostSignInFix /> : null}
+                {hostFix(item.code)}
               </Banner>
             )
           }

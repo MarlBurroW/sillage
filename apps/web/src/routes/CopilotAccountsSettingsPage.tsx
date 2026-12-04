@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { CopilotAccount } from '@sillage/protocol'
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, cx } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { HostLoginGroup } from '../components/HostCliLogin'
 import { ApiRequestError } from '../lib/api'
 import { locale, useTranslate } from '../lib/i18n'
 import {
@@ -52,6 +53,8 @@ export function CopilotAccountsSettingsPage() {
         hint={t('copilotAccounts.banner')}
         action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('copilotAccounts.create.open')}</Button>}
       />
+
+      <HostLoginGroup agent="copilot" />
 
       {accounts.length === 0 ? (
         <EmptyState icon={<IdCard size={22} />} title={t('copilotAccounts.empty.title')} description={t('copilotAccounts.empty.description')} />

@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { CodexAccount } from '@sillage/protocol'
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, cx } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { HostLoginGroup } from '../components/HostCliLogin'
 import { ApiRequestError } from '../lib/api'
 import { locale, useTranslate } from '../lib/i18n'
 import {
@@ -52,6 +53,8 @@ export function CodexAccountsSettingsPage() {
         hint={t('codexAccounts.banner')}
         action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('codexAccounts.create.open')}</Button>}
       />
+
+      <HostLoginGroup agent="codex" />
 
       {accounts.length === 0 ? (
         <EmptyState icon={<IdCard size={22} />} title={t('codexAccounts.empty.title')} description={t('codexAccounts.empty.description')} />

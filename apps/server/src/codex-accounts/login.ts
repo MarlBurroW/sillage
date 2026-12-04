@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import type { CodexLoginStatusDto } from '@sillage/protocol'
 import type {
@@ -9,7 +10,8 @@ import type {
 import { CodexAppServerClient } from '../agents/codex/app-server-client.js'
 import { CLIENT_INFO } from '../agents/codex/client-info.js'
 import { agentProcessEnv } from '../agents/process-env.js'
-import type { CodexAccountHomes } from './homes.js'
+import { userCodexHome, type CodexAccountHomes } from './homes.js'
+import { HOST_LOGIN_KEY, HostSignInListeners, type HostLoginProvider } from '../host-logins.js'
 import type { CodexAccountIdentity, CodexAccountStore } from './store.js'
 import { detach } from '../detach.js'
 
@@ -27,9 +29,15 @@ interface PendingLogin {
 
 type LoginOutcome = { state: 'done' } | { state: 'failed'; error: string }
 
-export class CodexLoginService {
+/**
+ * The host sign-in (`HOST_LOGIN_KEY`) runs the same device-code flow in the CLI's own home, the
+ * one conversations without an account use: Codex rewrites its `auth.json` there only once the
+ * code is confirmed, so an abandoned attempt leaves the current sign-in as it was.
+ */
+export class CodexLoginService implements HostLoginProvider {
   private readonly pending = new Map<string, PendingLogin>()
   private readonly outcomes = new Map<string, LoginOutcome>()
+  private readonly hostSignedIn = new HostSignInListeners()
 
   constructor(
     private readonly homes: CodexAccountHomes,
@@ -46,6 +54,25 @@ export class CodexLoginService {
     if (outcome?.state === 'failed') return { state: 'failed', verificationUrl: null, userCode: null, error: outcome.error }
     if (outcome?.state === 'done') return { state: 'done', verificationUrl: null, userCode: null, error: null }
     return { state: 'idle', verificationUrl: null, userCode: null, error: null }
+  }
+
+  onHostSignedIn(listener: () => void | Promise<void>): void {
+    this.hostSignedIn.add(listener)
+  }
+
+  startHostLogin(): Promise<CodexLoginStatusDto> {
+    return this.startDeviceCode(HOST_LOGIN_KEY)
+  }
+
+  /** What the host home holds, from `account/read` without refreshing: no token is rotated to look. */
+  async hostState(): Promise<{ state: 'connected' | 'disconnected'; identity: string | null }> {
+    const client = await this.open(HOST_LOGIN_KEY, () => {})
+    try {
+      const identity = await this.readIdentity(client)
+      return { state: identity.authMode ? 'connected' : 'disconnected', identity: identity.email }
+    } finally {
+      client.close()
+    }
   }
 
   /** Device-code login: returns user instructions and keeps the app-server open until Codex reports completion. Reuse existing in-progress logins for this account rather than duplicate them. */
@@ -148,7 +175,10 @@ export class CodexLoginService {
     this.pending.delete(accountId)
     clearTimeout(pending.timer)
     try {
-      if (error === null) {
+      if (error === null && accountId === HOST_LOGIN_KEY) {
+        this.outcomes.set(accountId, { state: 'done' })
+        await this.hostSignedIn.fire()
+      } else if (error === null) {
         this.store.setIdentity(accountId, await this.readIdentity(pending.client))
         this.outcomes.set(accountId, { state: 'done' })
       } else {
@@ -165,7 +195,9 @@ export class CodexLoginService {
     accountId: string,
     onNotification: (method: string, params: unknown) => void,
   ): Promise<CodexAppServerClient> {
-    const home = this.homes.ensure(accountId)
+    // The host home may not exist yet on a machine where Codex never ran: it is the cwd.
+    const home = accountId === HOST_LOGIN_KEY ? userCodexHome() : this.homes.ensure(accountId)
+    mkdirSync(home, { recursive: true })
     const client = new CodexAppServerClient({
       binary: await this.binary(),
       cwd: home,

@@ -1,5 +1,5 @@
 import type { CodexErrorInfo, TurnError } from '@sillage/codex-bindings/v2'
-import type { SillageEvent } from '@sillage/protocol'
+import { hostAuthFailureCode, type SillageEvent } from '@sillage/protocol'
 
 type ErrorEvent = Extract<SillageEvent, { type: 'error' }>
 
@@ -26,17 +26,36 @@ const RENAMED: Record<string, string> = {
 }
 
 /**
- * Turn-failure error event. Always recoverable because threads survive turns and the next message
+ * Codex's words for a sign-in it cannot use (0.172.0): its refresh failures all end "sign in
+ * again", and a missing or refused token comes back as a 401 from the Responses API.
+ */
+const AUTH_FAILURE = /sign in again|log in again|401 Unauthorized|Missing bearer/i
+
+function refusedSignIn(error: TurnError): boolean {
+  const info = error.codexErrorInfo
+  if (info === 'unauthorized') return true
+  if (info && typeof info === 'object') {
+    const variant = Object.values(info)[0] as { httpStatusCode?: number | null } | undefined
+    if (variant?.httpStatusCode === 401) return true
+  }
+  return AUTH_FAILURE.test(`${error.message}\n${error.additionalDetails ?? ''}`)
+}
+
+/**
+ * Turn-failure error event. `hostLogin`: the process ran on the CLI's own sign-in, not an extra
+ * account's home. Always recoverable because threads survive turns and the next message
  * starts another. Exhausted quota and overloaded servers warrant explaining silence rather than
  * closing conversations.
  */
-export function describeTurnError(error: TurnError): ErrorEvent {
+export function describeTurnError(error: TurnError, hostLogin = false): ErrorEvent {
   const message = error.additionalDetails
     ? `${error.message}\n${error.additionalDetails}`
     : error.message
   return {
     type: 'error',
-    code: codexErrorCode(error.codexErrorInfo),
+    // On the host sign-in the thread offers to renew it (`codex_host_auth_failed`); an extra
+    // account keeps the generic code, its fix being in its own settings row.
+    code: hostLogin && refusedSignIn(error) ? hostAuthFailureCode('codex') : codexErrorCode(error.codexErrorInfo),
     message,
     recoverable: true,
   }

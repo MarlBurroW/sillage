@@ -1,7 +1,8 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import type { CopilotConfig, McpServer } from '@sillage/protocol'
+import { hostAuthFailureCode, type CopilotConfig, type McpServer } from '@sillage/protocol'
 import { agentProcessEnv } from '../process-env.js'
+import { AgentSignInError } from '../sign-in-error.js'
 
 /** How Sillage launches `copilot --acp` and its environment. All claims probed on GitHub Copilot CLI 1.0.116. */
 
@@ -18,7 +19,7 @@ export const COPILOT_ISOLATION_ENV: Record<string, string> = {
 }
 
 /** Tokens Copilot takes ahead of any stored sign-in, in this order (`copilot help environment`). */
-const TOKEN_VARIABLES = ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN']
+export const TOKEN_VARIABLES = ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN']
 
 /**
  * Environment of a Copilot process. `COPILOT_HOME` among the overrides is an extra account's
@@ -108,14 +109,15 @@ export const COPILOT_CLIENT_CAPABILITIES: Record<string, unknown> = {
 
 /**
  * Copilot refuses to open a session without a sign-in and only answers "Authentication
- * required": say what to do instead. Any other failure passes through. `account`: the process ran
+ * required": say what to do instead, with a code the thread turns into the fix (the host sign-in
+ * from Sillage for administrators). Any other failure passes through. `account`: the process ran
  * on an extra account's home rather than the machine's sign-in.
  */
 export function explainSignIn(error: unknown, account = false): unknown {
   if (!(error instanceof Error && /authentication required/i.test(error.message))) return error
-  return new Error(account
-    ? 'The GitHub Copilot account chosen for this conversation is no longer signed in. Sign it in again in Settings › Copilot accounts.'
-    : 'GitHub Copilot is not signed in on this machine. Run `copilot login` in a terminal there, or give the server a token in COPILOT_GITHUB_TOKEN.')
+  return account
+    ? new Error('The GitHub Copilot account chosen for this conversation is no longer signed in. Sign it in again in Settings › Copilot accounts.')
+    : new AgentSignInError(hostAuthFailureCode('copilot'), 'GitHub Copilot is not signed in on this machine. Sign it in again in Settings › Copilot accounts, or run `copilot login` there.')
 }
 
 /** Routing profiles documented by `copilot help config` for `autoTier`; the server may advertise others. */

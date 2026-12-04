@@ -1,4 +1,5 @@
 import type { ConversationRow } from '@sillage/db'
+import { AgentSignInError } from '../agents/sign-in-error.js'
 import type { ConversationStatus } from '@sillage/protocol'
 import { describeOutgoingMessage } from '../agents/outgoing.js'
 import type { OutgoingAttachment, OutgoingMention } from '../agents/types.js'
@@ -113,12 +114,15 @@ export class MessageDelivery {
       // journaling must not throw past the status reset below, or the thread stays busy.
       try {
         this.queue.fail(conversationId, queueId)
-        this.log.append(conversationId, {
-          type: 'error',
-          code: 'send_failed',
-          message: `The message could not be handed to the CLI: ${err instanceof Error ? err.message : String(err)}`,
-          recoverable: true,
-        })
+        // A CLI refusing its sign-in says so with its own code, which the thread turns into the fix.
+        this.log.append(conversationId, err instanceof AgentSignInError
+          ? { type: 'error', code: err.code, message: err.message, recoverable: true }
+          : {
+              type: 'error',
+              code: 'send_failed',
+              message: `The message could not be handed to the CLI: ${err instanceof Error ? err.message : String(err)}`,
+              recoverable: true,
+            })
       } catch (journalErr) {
         console.error('sillage: send failure not journaled', journalErr)
       }

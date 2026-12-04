@@ -8,6 +8,7 @@ import { test, type TestContext } from 'node:test'
 import { AGENT_CAPABILITIES, DEFAULT_COPILOT_CONFIG, isPermissiveConfig, sillageEventSchema, type CopilotConfig, type McpServer, type SillageEvent } from '@sillage/protocol'
 import { describeEdit } from '../src/agents/acp/content.js'
 import { CopilotAdapter } from '../src/agents/copilot/adapter.js'
+import { AgentSignInError } from '../src/agents/sign-in-error.js'
 import { CopilotCatalog, forgetProbeSession } from '../src/agents/copilot/catalog.js'
 import { COPILOT_SESSION_EVENTS, copilotLaunch, modeOf, scheduleInterval, skillDirs } from '../src/agents/copilot/launch.js'
 import { askUserQuestions } from '../src/agents/copilot/questions.js'
@@ -622,7 +623,13 @@ test('Copilot compacts through its slash command, outside any turn', async (t) =
 
 test('Copilot says how to sign in when the machine has no Copilot login', async (t) => {
   const f = await fixture(t, { processEnv: { COPILOT_FIXTURE_SIGNED_OUT: '1' } }, {}, { start: false })
-  await assert.rejects(f.runner.start(), /not signed in on this machine\. Run `copilot login`/)
+  await assert.rejects(f.runner.start(), (error: unknown) => {
+    // The code is what the thread turns into "Sign in again".
+    assert.ok(error instanceof AgentSignInError)
+    assert.equal(error.code, 'copilot_host_auth_failed')
+    assert.match(error.message, /not signed in on this machine\. Sign it in again in Settings › Copilot accounts, or run `copilot login`/)
+    return true
+  })
   // The model list of a draft fails the same way, with the same advice.
   process.env.COPILOT_FIXTURE_SIGNED_OUT = '1'
   t.after(() => { delete process.env.COPILOT_FIXTURE_SIGNED_OUT })

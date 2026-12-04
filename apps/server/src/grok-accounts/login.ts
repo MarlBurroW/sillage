@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { launchOf } from '../agents/launch.js'
+import { existsSync, mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { GrokLoginStatusDto } from '@sillage/protocol'
@@ -8,7 +9,8 @@ import { CLIENT_INFO } from '../agents/codex/client-info.js'
 import { readGrokBilling } from '../agents/grok/billing.js'
 import { GROK_ISOLATION_ENV } from '../agents/grok/launch.js'
 import { agentProcessEnv } from '../agents/process-env.js'
-import type { GrokAccountHomes } from './homes.js'
+import { userGrokHome, type GrokAccountHomes } from './homes.js'
+import { HOST_LOGIN_KEY, HostSignInListeners, type HostLoginProvider } from '../host-logins.js'
 import type { GrokAccountStore } from './store.js'
 import { detach } from '../detach.js'
 
@@ -34,9 +36,15 @@ function plain(text: string): string {
   return text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
 }
 
-export class GrokLoginService {
+/**
+ * The host sign-in (`HOST_LOGIN_KEY`) runs the same `grok login --device-auth` in the CLI's own
+ * `GROK_HOME`, the one conversations without an account use. Grok writes `auth.json` only once the
+ * code is confirmed (probed on 1.0.62), so an abandoned attempt leaves the current sign-in alone.
+ */
+export class GrokLoginService implements HostLoginProvider {
   private readonly pending = new Map<string, PendingLogin>()
   private readonly outcomes = new Map<string, LoginOutcome>()
+  private readonly hostSignedIn = new HostSignInListeners()
 
   constructor(
     private readonly homes: GrokAccountHomes,
@@ -55,6 +63,27 @@ export class GrokLoginService {
     return { state: 'idle', verificationUrl: null, userCode: null, error: null }
   }
 
+  onHostSignedIn(listener: () => void | Promise<void>): void {
+    this.hostSignedIn.add(listener)
+  }
+
+  startHostLogin(): Promise<GrokLoginStatusDto> {
+    return this.startDeviceCode(HOST_LOGIN_KEY)
+  }
+
+  /** Grok names the account only while signing in: the state is whether the home holds `auth.json`. */
+  async hostState(): Promise<{ state: 'connected' | 'disconnected'; identity: string | null }> {
+    return { state: existsSync(join(userGrokHome(), 'auth.json')) ? 'connected' : 'disconnected', identity: null }
+  }
+
+  /** Home of an account, or the CLI's own for the host sign-in, created if missing: it is the cwd. */
+  private homeOf(key: string): string {
+    if (key !== HOST_LOGIN_KEY) return this.homes.ensure(key)
+    const home = userGrokHome()
+    mkdirSync(home, { recursive: true })
+    return home
+  }
+
   private env(home: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
     return agentProcessEnv({ ...GROK_ISOLATION_ENV, GROK_HOME: home, ...extra })
   }
@@ -63,7 +92,7 @@ export class GrokLoginService {
   async startDeviceCode(accountId: string): Promise<GrokLoginStatusDto> {
     if (this.pending.has(accountId)) return this.status(accountId)
     this.outcomes.delete(accountId)
-    const home = this.homes.ensure(accountId)
+    const home = this.homeOf(accountId)
     const launch = launchOf(await this.binary())
     const child = spawn(launch.command, [...launch.args, 'login', '--device-auth'], {
       cwd: home,
@@ -104,7 +133,7 @@ export class GrokLoginService {
           reject(new Error(output.trim().split('\n').slice(-2).join(' ') || `grok login a rendu ${code}.`))
           return
         }
-        if (code === 0 && this.homes.connected(accountId)) {
+        if (code === 0 && existsSync(join(home, 'auth.json'))) {
           const email = /Signed in as (\S+)/.exec(output)?.[1] ?? null
           detach(this.finish(accountId, email), 'Grok login completion')
         } else {
@@ -197,6 +226,11 @@ export class GrokLoginService {
     if (!pending) return
     this.pending.delete(accountId)
     clearTimeout(pending.timer)
+    if (accountId === HOST_LOGIN_KEY) {
+      this.outcomes.set(accountId, { state: 'done' })
+      await this.hostSignedIn.fire()
+      return
+    }
     this.store.setIdentity(accountId, { authMode: 'grok', email, plan: null })
     this.outcomes.set(accountId, { state: 'done' })
     // Read plans afterward: failures must not undo successful logins.

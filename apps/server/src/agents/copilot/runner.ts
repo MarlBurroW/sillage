@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ContentBlock as AcpContent, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
-import { parseElicitationFields, parseSlashCommand, type AgentConfig, type ContentBlock, type CopilotConfig, type Loop, type McpServer, type McpServerStatus } from '@sillage/protocol'
+import { hostAuthFailureCode, parseElicitationFields, parseSlashCommand, type AgentConfig, type ContentBlock, type CopilotConfig, type Loop, type McpServer, type McpServerStatus } from '@sillage/protocol'
 import { AcpClient, AcpRpcError } from '../acp/client.js'
 import { diffsOf, fields, type AcpDiff } from '../acp/content.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
@@ -566,7 +566,9 @@ export class CopilotRunner implements AgentRunner {
       this.failed = true
       const kind = text(data.errorType) ?? ''
       // The conversation survives: the next message starts another turn.
-      this.ctx.emit({ type: 'error', code: ERROR_CODES[kind] ?? 'turn_failed', message, recoverable: true }, raw)
+      // Refused on the machine's own sign-in: the thread offers to renew it.
+      const hostRefused = kind === 'authentication' && !this.ctx.processEnv?.COPILOT_HOME
+      this.ctx.emit({ type: 'error', code: hostRefused ? hostAuthFailureCode('copilot') : ERROR_CODES[kind] ?? 'turn_failed', message, recoverable: true }, raw)
       if (kind === 'quota' || kind === 'rate_limit') this.ctx.emit({ type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, context: null, rateLimit: refusedLimit(kind, this.limit) })
     } else if (type === 'session.warning') {
       this.ctx.emit({ type: 'agent.notice', code: `copilot_warning_${text(data.warningType) ?? 'other'}`, message, level: 'warning', details: data }, raw)

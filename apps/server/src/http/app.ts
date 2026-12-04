@@ -88,6 +88,8 @@ import type { CopilotAccountHomes } from '../copilot-accounts/homes.js'
 import type { CopilotLoginService } from '../copilot-accounts/login.js'
 import type { CopilotAccountStore } from '../copilot-accounts/store.js'
 import { registerCopilotAccountRoutes } from './routes/copilot-accounts.js'
+import { registerHostLoginRoutes } from './routes/host-logins.js'
+import { HostLogins } from '../host-logins.js'
 import { registerOpencodeProviderRoutes } from './routes/opencode-providers.js'
 import type { AntigravityAccountStore } from '../antigravity-accounts/store.js'
 import { registerAttachmentRoutes } from './routes/attachments.js'
@@ -355,6 +357,7 @@ export async function buildApp(
   registerGrokAccountRoutes(app, grokAccounts.store, grokLogin)
   registerAntigravityAccountRoutes(app, antigravityAccounts.store, antigravityLogin)
   registerCopilotAccountRoutes(app, copilotAccounts.store, copilotLogin)
+  registerHostLoginRoutes(app, new HostLogins({ codex: codexLogin, grok: grokLogin, copilot: copilotLogin }))
   registerOpencodeProviderRoutes(app, (registry.adapter('opencode') as OpencodeAdapter).providers)
   registerWorktreeRoutes(app, ctx, worktreeStatus, worktreeCleanup)
   registerCardRoutes(app, ctx, attachments, board)

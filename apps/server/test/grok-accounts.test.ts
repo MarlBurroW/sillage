@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { HOST_LOGIN_KEY } from '../src/host-logins.js'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -158,4 +159,29 @@ test('routes des comptes Grok : par utilisateur, libellés uniques, aucune clé 
   assert.equal((await app.inject({ method: 'DELETE', url: `/api/grok-accounts/${account.id}`, headers: { 'x-user': 'other' } })).statusCode, 404)
   assert.equal((await app.inject({ method: 'DELETE', url: `/api/grok-accounts/${account.id}` })).statusCode, 204)
   assert.equal(store.list('owner').length, 0)
+})
+
+test('Grok host sign-in runs grok login in the machine home without touching accounts', async (t) => {
+  const { userHome, store, login } = await harness(t)
+  rmSync(join(userHome, 'auth.json'))
+  assert.equal((await login.hostState()).state, 'disconnected')
+  let signedIn = 0
+  login.onHostSignedIn(() => { signedIn++ })
+  const started = await login.startHostLogin()
+  assert.equal(started.userCode, 'W68V-VRXD')
+  await until(() => login.status(HOST_LOGIN_KEY).state === 'done', 'host sign-in')
+  assert.ok(existsSync(join(userHome, 'auth.json')))
+  assert.equal((await login.hostState()).state, 'connected')
+  assert.deepEqual(store.list('owner'), [])
+  assert.equal(signedIn, 1)
+})
+
+test('Grok host sign-in refused keeps the current sign-in and the reason', async (t) => {
+  const { userHome, login } = await harness(t)
+  process.env.FIXTURE_LOGIN = 'fail'
+  t.after(() => { delete process.env.FIXTURE_LOGIN })
+  await login.startHostLogin()
+  await until(() => login.status(HOST_LOGIN_KEY).state === 'failed', 'failure')
+  assert.match(login.status(HOST_LOGIN_KEY).error ?? '', /authorization denied/)
+  assert.equal(readFileSync(join(userHome, 'auth.json'), 'utf8'), '{"user":true}')
 })

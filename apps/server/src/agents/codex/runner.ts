@@ -914,7 +914,7 @@ export class CodexRunner implements AgentRunner {
           return
         }
         this.reportedErrorTurn = p.turnId
-        this.ctx.emit(describeTurnError(p.error), p)
+        this.ctx.emit(describeTurnError(p.error, !this.ctx.processEnv?.CODEX_HOME), p)
         return
       }
 
@@ -928,7 +928,7 @@ export class CodexRunner implements AgentRunner {
         // silently because turn.completed alone says no more
         // than a successful completion.
         if (p.turn.status === 'failed' && p.turn.error && this.reportedErrorTurn !== p.turn.id) {
-          this.ctx.emit(describeTurnError(p.turn.error), p)
+          this.ctx.emit(describeTurnError(p.turn.error, !this.ctx.processEnv?.CODEX_HOME), p)
         }
         this.reportedErrorTurn = null
         // Once turns finish nobody awaits answers: remaining prompts died with them.

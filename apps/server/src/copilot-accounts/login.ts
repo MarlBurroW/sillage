@@ -1,11 +1,14 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { CopilotLoginStatusDto } from '@sillage/protocol'
 import { launchOf } from '../agents/launch.js'
-import { COPILOT_ISOLATION_ENV, copilotProcessEnv } from '../agents/copilot/launch.js'
-import { copilotIdentity, type CopilotAccountHomes } from './homes.js'
+import { COPILOT_ISOLATION_ENV, TOKEN_VARIABLES, copilotProcessEnv } from '../agents/copilot/launch.js'
+import { copilotIdentity, userCopilotHome, type CopilotAccountHomes } from './homes.js'
+import { HOST_LOGIN_KEY, HostSignInListeners, type HostLoginProvider } from '../host-logins.js'
 import type { CopilotAccountStore } from './store.js'
+import { detach } from '../detach.js'
 
 /**
  * Additional Copilot account sign-in through `copilot login --device-code` run in the account's
@@ -42,9 +45,16 @@ function tail(output: string): string {
   return output.trim().split('\n').filter((line) => !/^(Failed to open browser|Failed to copy to clipboard|Waiting for authorization)/.test(line.trim())).slice(-2).join(' ')
 }
 
-export class CopilotLoginService {
+/**
+ * The host sign-in (`HOST_LOGIN_KEY`) runs the same command on the machine's own home, without
+ * `COPILOT_HOME`, as host conversations do. Sillage does not grant the plain-text consent there:
+ * that home's settings are the user's, and without a keychain or that consent Copilot says the
+ * token was not saved, which the screen shows as it comes.
+ */
+export class CopilotLoginService implements HostLoginProvider {
   private readonly pending = new Map<string, PendingLogin>()
   private readonly outcomes = new Map<string, LoginOutcome>()
+  private readonly hostSignedIn = new HostSignInListeners()
 
   constructor(
     private readonly homes: CopilotAccountHomes,
@@ -63,16 +73,34 @@ export class CopilotLoginService {
     return { state: 'idle', verificationUrl: null, userCode: null, error: null }
   }
 
+  onHostSignedIn(listener: () => void | Promise<void>): void {
+    this.hostSignedIn.add(listener)
+  }
+
+  startHostLogin(): Promise<CopilotLoginStatusDto> {
+    return this.startDeviceCode(HOST_LOGIN_KEY)
+  }
+
+  /** A token variable given to the server answers ahead of the home, so it is reported as such. */
+  async hostState(): Promise<{ state: 'connected' | 'disconnected' | 'env'; identity: string | null }> {
+    const variable = TOKEN_VARIABLES.find((name) => process.env[name])
+    if (variable) return { state: 'env', identity: variable }
+    const identity = copilotIdentity(userCopilotHome())
+    return identity ? { state: 'connected', identity: identity.login } : { state: 'disconnected', identity: null }
+  }
+
   /** Returns the URL and code as soon as Copilot prints them, keeping the process until the user confirms. Reuses a login in progress for the same account. */
   async startDeviceCode(accountId: string): Promise<CopilotLoginStatusDto> {
     if (this.pending.has(accountId)) return this.status(accountId)
     this.outcomes.delete(accountId)
-    const home = this.homes.ensure(accountId)
+    const host = accountId === HOST_LOGIN_KEY
+    const home = host ? userCopilotHome() : this.homes.ensure(accountId)
+    if (host) mkdirSync(home, { recursive: true })
     const launch = launchOf(await this.binary())
     const child = spawn(launch.command, [...launch.args, 'login', '--device-code'], {
       cwd: home,
       // `BROWSER=true`: Copilot would otherwise try to open a browser on the server.
-      env: copilotProcessEnv({ ...COPILOT_ISOLATION_ENV, COPILOT_HOME: home, BROWSER: 'true' }),
+      env: copilotProcessEnv({ ...COPILOT_ISOLATION_ENV, ...(host ? {} : { COPILOT_HOME: home }), BROWSER: 'true' }),
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     })
@@ -157,7 +185,11 @@ export class CopilotLoginService {
     if (!pending) return
     this.pending.delete(accountId)
     clearTimeout(pending.timer)
-    this.store.setIdentity(accountId, identity)
     this.outcomes.set(accountId, { state: 'done' })
+    if (accountId === HOST_LOGIN_KEY) {
+      detach(this.hostSignedIn.fire(), 'Copilot host sign-in listeners')
+      return
+    }
+    this.store.setIdentity(accountId, identity)
   }
 }

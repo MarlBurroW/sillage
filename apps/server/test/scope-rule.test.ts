@@ -31,6 +31,8 @@ import type { CloneJobs } from '../src/clone-jobs.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
 import { registerSecretRoutes } from '../src/http/routes/secrets.js'
 import { registerClaudeAccountRoutes } from '../src/http/routes/claude-accounts.js'
+import { registerHostLoginRoutes } from '../src/http/routes/host-logins.js'
+import { HostLogins } from '../src/host-logins.js'
 import { registerOpencodeProviderRoutes } from '../src/http/routes/opencode-providers.js'
 import { registerConsumptionRoutes } from '../src/http/routes/consumption.js'
 import { TurnUsageRecorder } from '../src/consumption/recorder.js'
@@ -95,6 +97,10 @@ async function harness(t: TestContext) {
     read: async () => ({ state: 'connected', loginExpiresAt: '2026-12-11T20:53:03.641Z', email: null, checkedAt: 1 }),
     check: async () => {},
   })
+  // Neither do the other CLIs' host sign-ins.
+  const device = { state: 'idle', verificationUrl: null, userCode: null, error: null } as const
+  const provider = { hostState: async () => ({ state: 'connected' as const, identity: null }), startHostLogin: async () => device, status: () => device, cancel: async () => {} }
+  registerHostLoginRoutes(app, new HostLogins({ codex: provider, grok: provider, copilot: provider }))
   // OpenCode is never started: what is checked is who may reach it.
   registerOpencodeProviderRoutes(app, { list: async () => [], connectKey: async () => {}, disconnect: async () => {} })
   // Prices never leave the test: what is checked is who may ask for them.
@@ -130,6 +136,16 @@ test('shared host sign-in status and renewal belong to administrators, not proje
     assert.equal((await call(user, 'POST', '/api/claude-accounts/host-login', {})).code, 'admin_only')
   }
   assert.equal((await call('admin', 'POST', '/api/claude-accounts/host-login', {})).status, 201)
+  for (const agent of ['codex', 'grok', 'copilot']) {
+    for (const user of ['owner', 'member']) {
+      for (const method of ['GET', 'POST', 'DELETE'] as const) {
+        assert.equal((await call(user, method, `/api/host-logins/${agent}`, method === 'POST' ? {} : undefined)).code, 'admin_only')
+      }
+    }
+    assert.equal((await call('admin', 'GET', `/api/host-logins/${agent}`)).status, 200)
+    assert.equal((await call('admin', 'POST', `/api/host-logins/${agent}`, {})).status, 201)
+    assert.equal((await call('admin', 'DELETE', `/api/host-logins/${agent}`)).status, 204)
+  }
 })
 
 test('consumption is read by every account; the instance price list is refreshed by administrators', async (t) => {

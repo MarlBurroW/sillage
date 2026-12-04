@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { openDatabase, runMigrations, users } from '@sillage/db'
-import type { CopilotAccount, CopilotLoginStatusDto } from '@sillage/protocol'
+import type { CopilotAccount, CopilotLoginStatusDto, HostLoginDto } from '@sillage/protocol'
 import { CopilotCatalog } from '../src/agents/copilot/catalog.js'
 import { copilotProcessEnv } from '../src/agents/copilot/launch.js'
 import { CopilotAccountHomes, copilotIdentity } from '../src/copilot-accounts/homes.js'
@@ -16,6 +16,8 @@ import { CopilotLoginService } from '../src/copilot-accounts/login.js'
 import { CopilotAccountStore } from '../src/copilot-accounts/store.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerCopilotAccountRoutes } from '../src/http/routes/copilot-accounts.js'
+import { registerHostLoginRoutes } from '../src/http/routes/host-logins.js'
+import { HOST_LOGIN_KEY, HostLogins } from '../src/host-logins.js'
 
 async function harness(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-copilot-accounts-'))
@@ -168,4 +170,40 @@ test('Copilot account routes: per user, unique labels, sign-in and sign-out', as
   assert.equal((await app.inject({ method: 'DELETE', url: `/api/copilot-accounts/${account.id}`, headers: { 'x-user': 'other' } })).statusCode, 404)
   assert.equal((await app.inject({ method: 'DELETE', url: `/api/copilot-accounts/${account.id}` })).statusCode, 204)
   assert.deepEqual((await app.inject('/api/copilot-accounts')).json(), { accounts: [] })
+})
+
+test('Copilot host sign-in runs in the machine home, leaves accounts alone, and is for admins only', async (t) => {
+  const { db, userHome, store, login } = await harness(t)
+  db.update(users).set({ isAdmin: true }).where(eq(users.id, 'owner')).run()
+  rmSync(join(userHome, 'config.json'))
+  let signedIn = 0
+  login.onHostSignedIn(() => { signedIn++ })
+  const logins = new HostLogins({ codex: login, grok: login, copilot: login })
+  const app = Fastify()
+  app.addHook('preHandler', async (request) => {
+    request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
+  })
+  registerErrorHandler(app)
+  registerHostLoginRoutes(app, logins)
+
+  assert.equal((await app.inject({ url: '/api/host-logins/copilot', headers: { 'x-user': 'other' } })).statusCode, 403)
+  assert.equal((await app.inject({ method: 'POST', url: '/api/host-logins/copilot', headers: { 'x-user': 'other' } })).statusCode, 403)
+  assert.equal((await app.inject('/api/host-logins/antigravity')).statusCode, 404)
+  assert.equal((await app.inject('/api/host-logins/copilot')).json<HostLoginDto>().state, 'disconnected')
+
+  const started = await app.inject({ method: 'POST', url: '/api/host-logins/copilot' })
+  assert.equal(started.statusCode, 201)
+  assert.equal(started.json<HostLoginDto>().login.userCode, 'B2E9-F9F7')
+  await until(() => login.status(HOST_LOGIN_KEY).state === 'done', 'host sign-in')
+  const after = (await app.inject('/api/host-logins/copilot')).json<HostLoginDto>()
+  assert.deepEqual([after.state, after.identity, after.login.state], ['connected', 'octo-fixture', 'done'])
+  assert.equal(copilotIdentity(userHome)?.login, 'octo-fixture', 'written where host conversations read it')
+  assert.deepEqual(readdirSync(join(userHome, '..')).filter((name) => name === 'copilot-accounts'), [], 'no account home created')
+  assert.deepEqual(store.list('owner'), [])
+  await until(() => signedIn === 1, 'listeners')
+
+  // A token variable answers ahead of the home: say so rather than "signed in".
+  process.env.GH_TOKEN = 'from-env'
+  t.after(() => { delete process.env.GH_TOKEN })
+  assert.deepEqual((await logins.read('copilot')).state, 'env')
 })

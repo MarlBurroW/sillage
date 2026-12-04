@@ -9,7 +9,7 @@ import { CodexAsyncQuestions } from '../src/agents/codex/async-questions.js'
 import { CodexTurnUsage } from '../src/agents/codex/turn-usage.js'
 import { startedItem, completedItem } from '../src/agents/codex/item-events.js'
 import { EventLog } from '../src/events/event-log.js'
-import { codexErrorCode } from '../src/agents/codex/errors.js'
+import { codexErrorCode, describeTurnError } from '../src/agents/codex/errors.js'
 import { asyncMessage, context, done, itemEvent, runnerFixture } from './codex-support.js'
 
 test('échec de transmission : garder la question répondable, sans résolution optimiste', async () => {
@@ -138,4 +138,16 @@ test('retrouver les questions asynchrones ouvertes, y compris sur les conversati
     insert.run('resolved', 2, 'question.resolved', JSON.stringify({ requestId: 'same-id' }))
     assert.deepEqual(new EventLog(db).openAsyncQuestionConversationIds(), ['open'])
   } finally { sqlite.close() }
+})
+
+test('Codex turns refused for the host sign-in get the code the thread turns into "Sign in again"', () => {
+  // As 0.172.0 ends a turn on an empty CODEX_HOME.
+  const missing = { message: 'unexpected status 401 Unauthorized: Missing bearer or basic authentication in header', codexErrorInfo: { httpConnectionFailed: { httpStatusCode: 401 } }, additionalDetails: null } as never
+  assert.equal(describeTurnError(missing, true).code, 'codex_host_auth_failed')
+  // An extra account's home keeps the generic code: its fix is in its own row.
+  assert.equal(describeTurnError(missing, false).code, 'http_connection_failed')
+  const refresh = { message: 'Your access token could not be refreshed because your refresh token has expired. Please log out and sign in again.', codexErrorInfo: 'other', additionalDetails: null } as never
+  assert.equal(describeTurnError(refresh, true).code, 'codex_host_auth_failed')
+  const quota = { message: 'You hit your usage limit.', codexErrorInfo: 'usageLimitExceeded', additionalDetails: null } as never
+  assert.equal(describeTurnError(quota, true).code, 'usage_limit_exceeded')
 })

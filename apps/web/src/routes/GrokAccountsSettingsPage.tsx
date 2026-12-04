@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { GrokAccount } from '@sillage/protocol'
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, cx } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { HostLoginGroup } from '../components/HostCliLogin'
 import { ApiRequestError } from '../lib/api'
 import { locale, useTranslate } from '../lib/i18n'
 import {
@@ -52,6 +53,8 @@ export function GrokAccountsSettingsPage() {
         hint={t('grokAccounts.banner')}
         action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('grokAccounts.create.open')}</Button>}
       />
+
+      <HostLoginGroup agent="grok" />
 
       {accounts.length === 0 ? (
         <EmptyState icon={<IdCard size={22} />} title={t('grokAccounts.empty.title')} description={t('grokAccounts.empty.description')} />
