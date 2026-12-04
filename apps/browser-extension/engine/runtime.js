@@ -1,9 +1,9 @@
-// In-page engine of the user's browser. Sillage sends this file with Playwright's injected script
-// and the extension runs both in its user-script world (`chrome.userScripts.execute`), so fixing
-// the engine never needs an extension update. It reads pages through Playwright's aria snapshots,
-// whose references match the agent browser's, and acts with DOM events: no debugger, so no Chrome
+// In-page engine of the user's browser. The extension carries it with Playwright's injected script
+// and runs both in its isolated world (`chrome.scripting.executeScript`): the Chrome Web Store
+// forbids running code a server sends. It reads pages through Playwright's aria snapshots, whose
+// references match the agent browser's, and acts with DOM events: no debugger, so no Chrome
 // banner, and it works in hidden tabs, at the cost of untrusted events (`isTrusted` false).
-// `engine.ts` composes it; it expects `injected` and defines `createEngine`.
+// `scripts/engine.mjs` composes it; it expects `injected` and defines `createEngine`.
 
 function createEngine(injected, version) {
   const message = (err) => (err && err.message) || String(err)
@@ -170,18 +170,6 @@ function createEngine(injected, version) {
     target.dispatchEvent(new KeyboardEvent('keyup', init))
   }
 
-  /** Results travel back as JSON: elements and cycles become descriptions. */
-  function serializable(value) {
-    if (value === undefined) return 'undefined'
-    if (value instanceof Element) return `<${value.tagName.toLowerCase()}${value.id ? `#${value.id}` : ''}> ${(value.textContent || '').trim().slice(0, 200)}`
-    try {
-      const json = JSON.stringify(value)
-      return json === undefined ? String(value) : JSON.parse(json)
-    } catch {
-      return String(value)
-    }
-  }
-
   const actions = {
     ready: () => document.readyState,
 
@@ -264,15 +252,18 @@ function createEngine(injected, version) {
 
     hasText: ({ text }) => ((document.body && document.body.innerText) || '').includes(String(text)),
 
-    evaluate: async ({ function: source, target }) => {
-      // Runs in the user-script world: the page's DOM, not its JavaScript globals.
-      const fn = (0, eval)(`(${source})`)
-      return serializable(await (target ? fn(resolve(target)) : fn()))
+    // `browser_evaluate` runs the agent's function through the debugger, which cannot read snapshot
+    // references: the element gets an attribute for that function to find, and it removes it.
+    mark: ({ target, name, value }) => {
+      resolve(target).setAttribute(String(name), String(value))
+      return true
     },
   }
 
   return {
     version,
+    /** What this engine can do; the build reads it, and the extension announces it to Sillage. */
+    actions: Object.keys(actions),
     call(name, args) {
       const action = actions[name]
       if (!action) return { error: `Unknown action ${name}.` }

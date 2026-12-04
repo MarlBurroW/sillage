@@ -92,17 +92,8 @@ async function launchChrome(display, folder, profile) {
     await browser.send('Target.detachFromTarget', { sessionId }).catch(() => {})
     return result.value
   }
-  /** The user's two gestures: “Allow User Scripts” on the extension's page, then the popup switch. */
+  /** The user's one gesture: the popup switch. */
   const allow = async () => {
-    const page = (await browser.send('Target.createTarget', { url: `chrome://extensions/?id=${EXTENSION_ID}` })).targetId
-    const { sessionId } = await browser.send('Target.attachToTarget', { targetId: page, flatten: true })
-    await delay(1500)
-    await browser.send('Runtime.evaluate', { expression: `(() => {
-      const all = []; const walk = (root) => { for (const el of root.querySelectorAll('*')) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot) } }; walk(document)
-      const row = all.find((el) => el.id === 'allow-user-scripts'); (row.shadowRoot?.querySelector('cr-toggle') || row).click()
-    })()` }, sessionId)
-    await browser.send('Target.closeTarget', { targetId: page })
-    await until('user scripts', async () => (await inWorker('typeof chrome.userScripts')) === 'object')
     await inWorker('chrome.storage.local.set({ enabled: true })')
   }
   /** The popup, opened as a page: the name its header shows, and a capture of it. */
@@ -117,7 +108,7 @@ async function launchChrome(display, folder, profile) {
     await browser.send('Target.closeTarget', { targetId })
     return name
   }
-  return { chrome, inWorker, allow, popup }
+  return { chrome, browser, inWorker, allow, popup }
 }
 
 function stdioMcp(args, env) {
@@ -216,9 +207,9 @@ try {
   const display = `:${await until('Xvfb display', async () => /\n/.test(announced) && announced.trim(), 10_000)}`
   const first = await launchChrome(display, await download(join(data, 'first')), join(data, 'profile-first'))
   const linked = await until('first browser linked', async () => (await call('GET', '/api/user-browser/devices')).body.devices.find((device) => device.online))
-  log('linked:', linked.label, linked.version, 'user scripts', linked.userScripts)
+  log('linked:', linked.label, linked.version)
   await first.allow()
-  await until('switch reported on', async () => (await call('GET', '/api/user-browser/devices')).body.devices.find((device) => device.enabled && device.userScripts))
+  await until('switch reported on', async () => (await call('GET', '/api/user-browser/devices')).body.devices.find((device) => device.enabled))
 
   // The account's look reaches the linked extension as soon as it changes in Sillage, and its worker
   // can draw the toolbar icon in that hue.
@@ -379,12 +370,62 @@ try {
   }
 
   const devices = (await call('GET', '/api/user-browser/devices')).body.devices
-  const secondDevice = devices.find((device) => !device.userScripts)
+  const secondDevice = devices.find((device) => device.id !== linked.id)
   assert.ok(secondDevice, JSON.stringify(devices))
   assert.equal((await call('DELETE', `/api/user-browser/devices/${secondDevice.id}`)).status, 204)
   await until('unlinked browser refused', async () => (await second.inWorker('chrome.storage.session.get("status").then((s) => s.status)')) === 'refused')
   assert.equal((await call('GET', '/api/user-browser/devices')).body.devices.length, 1)
   log('unlinked: the extension now reports its link refused')
+
+  // An extension with nothing stamped in it, as the Chrome Web Store installs it: its popup takes
+  // the Sillage address (B), whose link dialog finds the extension and opens its link page (A).
+  const store = await launchChrome(display, join(root, 'apps/browser-extension/dist'), join(data, 'profile-store'))
+  const storeStatus = () => store.inWorker('chrome.storage.session.get("status").then((s) => s.status)')
+  await until('store install unlinked', async () => (await storeStatus()) === 'unlinked')
+  // Signed in to Sillage in that browser, as its user would be.
+  await store.browser.send('Storage.setCookies', { cookies: cookie.split('; ').map((pair) => ({ name: pair.slice(0, pair.indexOf('=')), value: pair.slice(pair.indexOf('=') + 1), domain: '127.0.0.1', path: '/' })) })
+  const tabAt = async (prefix, type = 'page') => {
+    const target = await until(`${type} ${prefix}`, async () => (await store.browser.send('Target.getTargets')).targetInfos.find((info) => info.type === type && info.url.startsWith(prefix)), 30_000)
+    const { sessionId } = await store.browser.send('Target.attachToTarget', { targetId: target.targetId, flatten: true })
+    const evaluate = async (expression, userGesture = false) => (await store.browser.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture }, sessionId)).result.value
+    const shot = async (file, clip) => {
+      const { data: png } = await store.browser.send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 2 } } : {}) }, sessionId)
+      await writeFile(join(shots, file), Buffer.from(png, 'base64'))
+    }
+    return { evaluate, shot }
+  }
+  const popupPage = `chrome-extension://${EXTENSION_ID}/popup.html`
+  await store.browser.send('Target.createTarget', { url: popupPage })
+  const popupTab = await tabAt(popupPage)
+  await until('address form', async () => popupTab.evaluate('!document.getElementById("find").hidden'))
+  await popupTab.shot('store-popup-unlinked.png', { x: 0, y: 0, width: 320, height: Math.ceil(await popupTab.evaluate('document.body.getBoundingClientRect().height')) })
+  await popupTab.evaluate(`document.getElementById('address').value = ${JSON.stringify(base)}; document.getElementById('find').requestSubmit(); true`)
+  const sillageTab = await tabAt(`${base}/settings/navigateur`)
+  await until('the dialog finds the extension', async () => sillageTab.evaluate('Boolean(document.querySelector("[data-user-browser-link-here]"))'), 30_000)
+  await sillageTab.shot('store-dialog.png')
+  await sillageTab.evaluate('document.querySelector("[data-user-browser-link-here]").click(); true', true)
+  const linkPage = `chrome-extension://${EXTENSION_ID}/link.html`
+  const linkTab = await tabAt(linkPage)
+  const host = await until('the link page asks', async () => linkTab.evaluate('!document.getElementById("confirm-view").hidden && document.getElementById("host").textContent'))
+  assert.equal(host, new URL(base).host, 'the link page names the Sillage it links to')
+  assert.equal(await linkTab.evaluate('location.hash'), '', 'the ticket leaves the address bar')
+  await linkTab.shot('store-link-page.png')
+  await linkTab.evaluate('document.getElementById("confirm").click(); true', true)
+  await until('the link page reports the link', async () => linkTab.evaluate('!document.getElementById("done-view").hidden'))
+  await linkTab.shot('store-link-done.png').catch(() => log('the link page closed before its capture'))
+  // It closes by itself, and Chrome comes back to the Sillage tab, whose dialog names the browser.
+  await until('the link page closes', async () => !(await store.browser.send('Target.getTargets')).targetInfos.some((info) => info.type === 'page' && info.url.startsWith(linkPage)))
+  assert.equal(await sillageTab.evaluate('document.visibilityState'), 'visible', 'back on the Sillage tab')
+  await until('the dialog names the new browser', async () => sillageTab.evaluate('Boolean(document.querySelector("[data-user-browser-install-name]"))'), 30_000)
+  await sillageTab.shot('store-dialog-linked.png')
+  await until('store install connected', async () => (await storeStatus()) === 'connected')
+  assert.equal((await call('GET', '/api/user-browser/devices')).body.devices.length, 2)
+  // Inside a frame, where a site could lure the click, the link page shows nothing at all.
+  await sillageTab.evaluate(`(() => { const frame = document.createElement('iframe'); frame.src = ${JSON.stringify(`${linkPage}#instance=http://evil.test&ticket=${'a'.repeat(32)}`)}; document.body.append(frame); return true })()`)
+  const framed = await tabAt(linkPage, 'iframe')
+  await until('framed link page loaded', async () => framed.evaluate('document.readyState === "complete"'))
+  assert.equal(await framed.evaluate('document.body.hidden && document.getElementById("confirm-view").hidden'), true, 'nothing to click in a frame')
+  log('store install: the popup opens Sillage, whose dialog links the browser through the extension page')
   await ui.close()
   db.close()
   console.log(`ok — captures in ${shots}`)

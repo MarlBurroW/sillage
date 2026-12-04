@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UserBrowserDevicesDto, UserBrowserExtensionFolderDto } from '@sillage/protocol'
+import { USER_BROWSER_LINK_PAGE, type UserBrowserDevicesDto, type UserBrowserExtensionFolderDto, type UserBrowserLinkTicketDto } from '@sillage/protocol'
 import { api, ApiRequestError } from './api'
 
 /**
@@ -22,6 +22,49 @@ export const desktopExtension = typeof window === 'undefined' ? undefined : wind
 export function usePrepareExtensionFolder() {
   return useMutation({
     mutationFn: () => api.post<UserBrowserExtensionFolderDto>('/api/user-browser/extension-folder'),
+  })
+}
+
+/**
+ * Whether the browser showing Sillage has the extension, found through its link page, which web
+ * pages may load: then Sillage links it in place instead of offering the download. Never in the
+ * Desktop app's window, which is not Chrome.
+ */
+export function useExtensionHere(enabled: boolean) {
+  return useQuery({
+    queryKey: ['user-browser-extension-here'],
+    enabled: enabled && !desktopExtension,
+    queryFn: async () => {
+      try {
+        await fetch(USER_BROWSER_LINK_PAGE, { mode: 'no-cors', cache: 'no-store' })
+        return true
+      } catch {
+        return false
+      }
+    },
+    staleTime: 0,
+    retry: false,
+  })
+}
+
+/**
+ * Links this browser through the extension's link page with a fresh ticket. The tab opens before
+ * the ticket arrives, while the click still allows opening one.
+ */
+export function useLinkThisBrowser() {
+  return useMutation({
+    mutationFn: async () => {
+      const tab = window.open('', '_blank')
+      try {
+        const { instance, ticket } = await api.post<UserBrowserLinkTicketDto>('/api/user-browser/link-ticket')
+        const url = `${USER_BROWSER_LINK_PAGE}#${new URLSearchParams({ instance, ticket })}`
+        if (tab) tab.location.href = url
+        else window.open(url, '_blank')
+      } catch (err) {
+        tab?.close()
+        throw err
+      }
+    },
   })
 }
 

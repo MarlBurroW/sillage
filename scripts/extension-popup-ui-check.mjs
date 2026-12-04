@@ -10,9 +10,9 @@ import { popupChromeStub } from './extension-popup-stub.mjs'
 
 // The extension's popup in each state it can show, light and dark, rendered from the built files
 // with a stand-in for the `chrome` API: linked and available with tabs in use, switched off while a
-// session asks for the browser, “Allow User Scripts” off, unlinked, refused, Sillage unreachable,
-// a newer extension available, one too old for the instance, and an account whose own theme
-// overrides the system's. Captures go to SILLAGE_CHECK_SHOTS for review; the asserts catch overflow and
+// session asks for the browser, unlinked, refused, Sillage unreachable, a newer extension
+// available, one too old for the instance, an instance too old for it, and an account whose own
+// theme overrides the system's. Captures go to SILLAGE_CHECK_SHOTS for review; the asserts catch overflow and
 // rows that do not match the state.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dist = join(root, 'apps/browser-extension/dist')
@@ -31,18 +31,19 @@ const held = [
   { tabId: 12, windowId: 1, owner: { conversationId: 'c2', title: 'Revue de la PR du tour', agent: 'codex' }, openedByAgent: false, mode: 'page', groupId: 4, previousGroupId: null },
 ]
 const STATES = {
-  working: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', userScripts: true, held }, userScripts: true },
-  off: { local: { link, enabled: false, label: 'PC fixe' }, session: { status: 'connected', userScripts: true, rings: [{ conversationId: 'c3', title: 'Comparer les offres de mutuelle', agent: 'claude' }] }, userScripts: true },
-  scripts: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', userScripts: false }, userScripts: false },
-  unlinked: { local: {}, session: {}, userScripts: true },
-  refused: { local: { link, enabled: false, label: 'Ancien poste' }, session: { status: 'refused', userScripts: true }, userScripts: true },
-  offline: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'offline', userScripts: true }, userScripts: true },
+  working: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', held } },
+  off: { local: { link, enabled: false, label: 'PC fixe' }, session: { status: 'connected', rings: [{ conversationId: 'c3', title: 'Comparer les offres de mutuelle', agent: 'claude' }] } },
+  unlinked: { local: {}, session: {} },
+  refused: { local: { link, enabled: false, label: 'Ancien poste' }, session: { status: 'refused' } },
+  offline: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'offline' } },
   // Sillage hands out a newer extension: a notice offers the download.
-  update: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', userScripts: true, latest: '9.0.0' }, userScripts: true },
+  update: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', latest: '9.0.0' } },
   // This Sillage refuses the extension's protocol: only a new download helps.
-  outdated: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'outdated', userScripts: true }, userScripts: true },
+  outdated: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'outdated' } },
+  // The extension updated itself past this Sillage: the instance needs updating, not the extension.
+  sillageOutdated: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'sillageOutdated' } },
   // An account that chose a dark theme in blue with more colour: it wins over the system's light.
-  themed: { local: { link, enabled: true, label: 'MacBook Pro', theme: { mode: 'dark', hue: 230, tint: 0.8 } }, session: { status: 'connected', userScripts: true, held }, userScripts: true },
+  themed: { local: { link, enabled: true, label: 'MacBook Pro', theme: { mode: 'dark', hue: 230, tint: 0.8 } }, session: { status: 'connected', held } },
 }
 
 execFileSync(process.execPath, [join(root, 'apps/browser-extension/scripts/build.mjs')], { stdio: 'inherit' })
@@ -82,11 +83,23 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 320), `${name}: overflows sideways`)
       const height = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height))
       await page.screenshot({ path: join(shots, `${scheme}-${name}.png`), clip: { x: 0, y: 0, width: 320, height } })
-      const linked = Boolean(state.local.link) && !['refused', 'outdated'].includes(state.session.status)
+      const linked = Boolean(state.local.link) && !['refused', 'outdated', 'sillageOutdated'].includes(state.session.status)
       assert.equal(await page.locator('#update').isVisible(), name === 'update', `${name}: update notice only when Sillage offers newer`)
       assert.equal(await page.locator('#away-update').isVisible(), name === 'outdated', `${name}: update button when the protocol is refused`)
       assert.equal(await page.locator('#linked').isVisible(), linked, `${name}: switch shown only when linked`)
-      assert.equal(await page.locator('#scripts').isVisible(), linked && !state.userScripts, `${name}: user scripts notice`)
+      if (name === 'sillageOutdated') assert.equal(await page.locator('#away-title').textContent(), messages.sillageOutdatedTitle.message)
+      // Not linked, or no longer: the Sillage address opens its link dialog.
+      assert.equal(await page.locator('#find').isVisible(), ['unlinked', 'refused'].includes(name), `${name}: address form`)
+      if (name === 'refused') assert.equal(await page.locator('#address').inputValue(), link.instance, 'refused: the previous address is offered')
+      if (name === 'unlinked' && scheme === 'light') {
+        await page.locator('#address').fill('sillage.exemple.fr')
+        await page.locator('#find button').click()
+        await page.waitForFunction(() => window.__created?.length === 1)
+        assert.equal(await page.evaluate(() => window.__created[0]), 'https://sillage.exemple.fr/settings/navigateur?link=1')
+        await page.locator('#address').fill('ftp://nope')
+        await page.locator('#find button').click()
+        assert.ok(await page.locator('#address-error').isVisible(), 'unlinked: a non-web address is refused')
+      }
       assert.equal(await page.locator('#tab-list li').count(), linked ? (state.session.held ?? []).length : 0, `${name}: one row per held tab`)
       if (name === 'themed') {
         // The account's dark blue, whatever the system says.

@@ -1,5 +1,5 @@
 // Copies Playwright's injected script (its in-page engine: aria snapshots with references,
-// selectors, element states) out of a playwright-core install into the user-browser engine.
+// selectors, element states) out of a playwright-core install into the extension's page engine.
 // Run when bumping PLAYWRIGHT_MCP_VERSION, against the playwright-core it installs:
 //   node apps/server/scripts/vendor-playwright-injected.mjs <path to playwright-core>
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -23,6 +23,6 @@ const header = `// Playwright's injected script, extracted from playwright-core 
 // Copyright (c) Microsoft Corporation. Licensed under the Apache License, Version 2.0
 // (http://www.apache.org/licenses/LICENSE-2.0).
 `
-const out = fileURLToPath(new URL('../src/user-browser/engine/playwright-injected.js', import.meta.url))
+const out = fileURLToPath(new URL('../../browser-extension/engine/playwright-injected.js', import.meta.url))
 writeFileSync(out, header + source)
 console.log(`${out}: playwright-core ${version}, ${Buffer.byteLength(source)} bytes`)

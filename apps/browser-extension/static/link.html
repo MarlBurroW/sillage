@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="link.css">
+</head>
+<!-- Hidden until the script checks it is not inside a frame. -->
+<body hidden>
+  <main class="sheet">
+    <header>
+      <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="wake" x1="0" y1="1" x2="1" y2="0">
+            <stop class="from" offset="0"/>
+            <stop class="to" offset="1"/>
+          </linearGradient>
+        </defs>
+        <path class="wave" d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/>
+        <path class="wave" d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/>
+        <path class="wave" d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/>
+      </svg>
+      <strong data-i18n="extName"></strong>
+    </header>
+
+    <section id="confirm-view" hidden>
+      <h1 data-i18n="linkTitle"></h1>
+      <p class="host" id="host"></p>
+      <p class="hint" data-i18n="linkHint"></p>
+      <p id="replaces" class="notice caution" hidden></p>
+      <div class="actions">
+        <button id="cancel" type="button" class="quiet" data-i18n="linkCancel"></button>
+        <button id="confirm" type="button" class="primary" data-i18n="linkConfirm" data-link-confirm></button>
+      </div>
+    </section>
+
+    <section id="done-view" hidden data-link-done>
+      <h1 data-i18n="linkDoneTitle"></h1>
+      <p class="hint" data-i18n="linkDoneHint"></p>
+    </section>
+
+    <section id="failed-view" hidden data-link-failed>
+      <h1 id="failed-title"></h1>
+      <p class="hint" id="failed-hint"></p>
+    </section>
+  </main>
+  <script type="module" src="link.js"></script>
+</body>
+</html>

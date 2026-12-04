@@ -18,8 +18,8 @@ export interface PackagedConfig {
   secret?: string
 }
 
-/** `outdated`: this Sillage refuses the extension's protocol, so only a new download helps. */
-export type Status = 'unlinked' | 'connecting' | 'connected' | 'offline' | 'refused' | 'outdated'
+/** `outdated`: Sillage needs a newer extension. `sillageOutdated`: this extension needs a newer Sillage. */
+export type Status = 'unlinked' | 'connecting' | 'connected' | 'offline' | 'refused' | 'outdated' | 'sillageOutdated'
 
 /** A tab under an agent's control. Kept in session storage: the worker may restart meanwhile. */
 export interface HeldTab {
@@ -48,12 +48,12 @@ interface LocalArea {
   label?: string
   /** The account's look in Sillage, which the popup, icon and page frame follow. */
   theme?: Theme
+  /** The Sillage address last typed in the popup to link this browser, offered again next time. */
+  lastInstance?: string
 }
 
 interface SessionArea {
   status?: Status
-  /** Whether Chrome's “Allow User Scripts” switch is on, for the popup's notice. */
-  userScripts?: boolean
   held?: HeldTab[]
   /** Sessions that asked for the browser while it was off. */
   rings?: Owner[]
@@ -62,7 +62,7 @@ interface SessionArea {
 }
 
 export async function readLocal(): Promise<LocalArea> {
-  return (await chrome.storage.local.get(['link', 'enabled', 'spentTicket', 'label', 'theme'])) as LocalArea
+  return (await chrome.storage.local.get(['link', 'enabled', 'spentTicket', 'label', 'theme', 'lastInstance'])) as LocalArea
 }
 
 export async function writeLocal(values: LocalArea): Promise<void> {
@@ -70,7 +70,7 @@ export async function writeLocal(values: LocalArea): Promise<void> {
 }
 
 export async function readSession(): Promise<SessionArea> {
-  return (await chrome.storage.session.get(['status', 'held', 'rings', 'userScripts', 'latest'])) as SessionArea
+  return (await chrome.storage.session.get(['status', 'held', 'rings', 'latest'])) as SessionArea
 }
 
 export async function writeSession(values: SessionArea): Promise<void> {

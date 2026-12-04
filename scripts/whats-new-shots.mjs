@@ -125,7 +125,7 @@ const SCENES = {
       { tabId: 11, windowId: 1, owner: { conversationId: 'c1', title: copy.session, agent: 'claude' }, openedByAgent: true, mode: 'page', groupId: 3, previousGroupId: null },
       { tabId: 12, windowId: 1, owner: { conversationId: 'c2', title: copy.review, agent: 'codex' }, openedByAgent: false, mode: 'page', groupId: 4, previousGroupId: null },
     ]
-    const state = { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', userScripts: true, held }, userScripts: true }
+    const state = { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', held } }
     const popup = await browser.newPage({ viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, colorScheme: theme })
     await popup.addInitScript(popupChromeStub, { state, messages, tabs })
     // Chrome styles extension pages' body with its own font: the popup must win over it, as in Chrome.

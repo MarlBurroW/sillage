@@ -117,6 +117,13 @@ li[data-group="orange"] { --group: light-dark(#fa903e, #fcad70); }
 .away strong { display: block; font-size: 14px; font-weight: 620; font-stretch: 106%; }
 .away p { margin: 4px 0 0; font-size: 12.5px; color: var(--soft); }
 .away button { margin-top: 12px; }
+.find { margin-top: 14px; }
+.find label { display: block; font-size: 12px; font-weight: 600; color: var(--soft); }
+.find-row { display: flex; gap: 8px; margin-top: 6px; }
+.find input { flex: 1; min-width: 0; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; }
+.find input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.find .find-row button { margin-top: 0; }
+.find-error { margin: 6px 0 0; font-size: 12px; color: var(--critical); }
 
 footer { border-top: 1px solid var(--line); }
 .open { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 11px 16px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 560; cursor: pointer; }

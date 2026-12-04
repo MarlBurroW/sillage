@@ -283,20 +283,9 @@ try {
   })
   assert.equal(foreign, 4403, 'a socket without the extension origin is refused')
 
-  // The in-page engine runs in the user-script world, behind Chrome's per-extension switch.
+  // The page engine ships inside the extension: no Chrome switch to turn on first.
   assert.equal(await inWorker('typeof chrome.userScripts'), 'undefined')
-  const detailsPage = (await browser.send('Target.createTarget', { url: `chrome://extensions/?id=${EXTENSION_ID}` })).targetId
-  const detailsSession = (await browser.send('Target.attachToTarget', { targetId: detailsPage, flatten: true })).sessionId
-  await delay(1500)
-  const toggled = (await browser.send('Runtime.evaluate', { returnByValue: true, expression: `(() => {
-    const all = []; const walk = (root) => { for (const el of root.querySelectorAll('*')) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot) } }; walk(document)
-    const row = all.find((el) => el.id === 'allow-user-scripts'); if (!row) return false
-    ;(row.shadowRoot?.querySelector('cr-toggle') || row).click(); return true
-  })()` }, detailsSession)).result.value
-  assert.ok(toggled, 'the “Allow User Scripts” switch was not found')
-  await browser.send('Target.closeTarget', { targetId: detailsPage })
-  await timed('user scripts switched on', () => until('user scripts API', async () => (await inWorker('typeof chrome.userScripts').catch(() => null)) === 'object', 15_000))
-  await until('link after the switch', () => linked(hub, 'alex'))
+  assert.match(await inWorker('fetch(chrome.runtime.getURL("engine.js")).then((r) => r.text()).then((t) => t.slice(0, 120))'), /__sillageEngine/)
 
   // 5. Agent side: Playwright MCP, exactly as a CLI would launch it, on the relay.
   const endpoint = `${base.replace('http', 'ws')}/api/user-browser/cdp/conv-fix-login?token=${hub.tokenFor('conv-fix-login')}`
@@ -486,6 +475,13 @@ image.save('${join(shots, 'overlay.png')}')`])
   assert.match(toolsList.text, /### Your tabs\n- 0: \(current\)/, toolsList.text)
   const evaluated = await timed('tools: evaluate', () => ub.call('browser_evaluate', { function: '() => document.title' }))
   assert.match(evaluated.text, /Form/, evaluated.text)
+  // The agent's own function runs through the debugger, for the call only, and gets the element a
+  // snapshot reference names; the page's globals are within reach, as in the agent browser.
+  const onElement = await timed('tools: evaluate on an element', () => ub.call('browser_evaluate', { function: '(element) => element.value + " " + typeof window.__events', element: 'Name', target: nameRef }))
+  assert.match(onElement.text, /Outils object/, onElement.text)
+  assert.equal(await inWorker(`chrome.debugger.getTargets().then((list) => list.some((target) => target.tabId === ${toolsTabId} && target.attached))`), false, 'the debugger leaves after the call')
+  const thrown = await ub.call('browser_evaluate', { function: '() => { throw new Error("from the page") }' })
+  assert.match(thrown.text, /from the page/, thrown.text)
   const hiddenShot = await ub.call('browser_take_screenshot', {})
   assert.ok(hiddenShot.isError, 'a hidden tab cannot be captured')
   log('screenshot of a hidden tab:', hiddenShot.text.split('\n').at(-1))

@@ -21,7 +21,7 @@ import {
 import type { Config } from '../src/config.js'
 import { DbDeviceStore, EnrollmentTickets, MemoryDeviceStore, TICKET_TTL_MS } from '../src/user-browser/devices.js'
 import { createUserBrowserHub, userBrowserMcpServer, userBrowserNote } from '../src/user-browser/service.js'
-import { pageEngine } from '../src/user-browser/engine.js'
+import { composeEngine } from '../../browser-extension/scripts/engine.mjs'
 import { CLOSE, UserBrowserHub } from '../src/user-browser/hub.js'
 import { writeExtensionFolder } from '../src/user-browser/package.js'
 import { userBrowserTheme } from '../src/user-browser/theme.js'
@@ -81,12 +81,15 @@ function setup() {
 
 const sign = (secret: string, message: string) => createHmac('sha256', Buffer.from(secret, 'hex')).update(message).digest('hex')
 
+/** What a current extension announces: its engine's actions, and `evaluate` through the debugger. */
+const ACTIONS = [...composeEngine().actions, 'evaluate']
+
 type Answers = Record<string, (params: Record<string, unknown>) => unknown>
 /** An answer that makes the fake extension refuse, as it does with the switch off. */
 const refuse = (code: string) => ({ refuse: code })
 
 /** A linked extension that completes the handshake and answers the daemon's requests from `answers`. */
-function connectBrowser(hub: UserBrowserHub, device: { id: string; secret: string }, answers: Answers, enabled = true, version = '0.4.0'): FakeSocket {
+function connectBrowser(hub: UserBrowserHub, device: { id: string; secret: string }, answers: Answers, enabled = true, version = '0.4.0', actions = ACTIONS): FakeSocket {
   const socket = new FakeSocket()
   const record = socket.send.bind(socket)
   socket.send = (text: string) => {
@@ -103,7 +106,7 @@ function connectBrowser(hub: UserBrowserHub, device: { id: string; secret: strin
   const { nonce } = (socket.sent[0] as { params: { nonce: string } }).params
   socket.receive({
     event: 'hello',
-    params: { protocol: USER_BROWSER_PROTOCOL_VERSION, deviceId: device.id, nonce: 'n'.repeat(32), proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.extension + nonce), version, enabled, userAgent: '', userScripts: true },
+    params: { protocol: USER_BROWSER_PROTOCOL_VERSION, deviceId: device.id, nonce: 'n'.repeat(32), proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.extension + nonce), version, enabled, userAgent: '', actions },
   })
   return socket
 }
@@ -142,7 +145,7 @@ test('a ticket enrolls a device, which then completes the mutual proof', () => {
   assert.throws(() => hub.browserFor('theirs'), /not connected/)
 })
 
-test('a wrong proof, a spent ticket or an old protocol is refused', () => {
+test('a wrong proof, a spent ticket or another protocol is refused', () => {
   const { devices, tickets, hub } = setup()
   const device = devices.create('alex', 'Chrome')
   const wrong = new FakeSocket()
@@ -157,10 +160,12 @@ test('a wrong proof, a spent ticket or an old protocol is refused', () => {
   spent.receive({ event: 'enroll', params: { protocol: USER_BROWSER_PROTOCOL_VERSION, ticket, label: 'x', userAgent: '', version: '0', enabled: false } })
   assert.equal(spent.closed?.code, CLOSE.unauthorized)
 
-  const old = new FakeSocket()
-  hub.acceptExtension(old as never)
-  old.receive({ event: 'hello', params: { protocol: USER_BROWSER_PROTOCOL_VERSION + 1, deviceId: device.id, nonce: 'n'.repeat(32), proof: 'f'.repeat(64), version: '9', enabled: true, userAgent: '' } })
-  assert.equal(old.closed?.code, CLOSE.outdated)
+  // The proof comes first: only a known extension learns that it speaks another protocol.
+  const other = new FakeSocket()
+  hub.acceptExtension(other as never)
+  const { nonce } = (other.sent[0] as { params: { nonce: string } }).params
+  other.receive({ event: 'hello', params: { protocol: USER_BROWSER_PROTOCOL_VERSION + 1, deviceId: device.id, nonce: 'n'.repeat(32), proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.extension + nonce), version: '9', enabled: true, userAgent: '' } })
+  assert.equal(other.closed?.code, CLOSE.outdated)
 })
 
 test('new tabs go to the browser whose switch was turned on last', async () => {
@@ -274,12 +279,63 @@ test('agents see each browser by name and act in the one they name', async () =>
   assert.match((await text({ action: 'list' })).text, /- 0: \(current\) \[mail\]\(https:\/\/mail\.test\/\) \(taken from the user\) in "MacBook"/)
 })
 
-test('the page engine wraps Playwright\'s injected script under a stable version', () => {
-  const engine = pageEngine()
+test('the extension carries the page engine, Playwright\'s injected script under a stable version', () => {
+  const engine = composeEngine()
   assert.match(engine.version, /^[0-9a-f]{16}$/)
-  assert.equal(pageEngine().version, engine.version)
+  assert.equal(composeEngine().version, engine.version)
   assert.ok(engine.code.includes('module.exports.InjectedScript()'))
   assert.ok(engine.code.includes('createEngine(__sillageInjected'))
+  // Read from the engine itself; the agent's own code runs through the debugger, not the engine.
+  for (const action of ['snapshot', 'click', 'type', 'press', 'mark']) assert.ok(engine.actions.includes(action), action)
+  assert.equal(engine.actions.includes('evaluate'), false)
+  assert.doesNotMatch(engine.code, /(window|global|globalThis)\.eval\(|\(0, ?eval\)|new Function\(/, 'nothing in the engine compiles code from a string')
+})
+
+test('the daemon states its protocol, so a newer extension can ask for a newer Sillage', () => {
+  const { hub } = setup()
+  const socket = new FakeSocket()
+  hub.acceptExtension(socket as never)
+  assert.deepEqual(socket.sent[0], { event: 'challenge', params: { nonce: (socket.sent[0] as { params: { nonce: string } }).params.nonce, protocol: USER_BROWSER_PROTOCOL_VERSION } })
+})
+
+test('a known extension of the previous protocol is told to update, and the settings and tools say so', async () => {
+  const { devices, hub } = setup()
+  const mac = devices.create('alex', 'MacBook')
+  const socket = new FakeSocket()
+  hub.acceptExtension(socket as never)
+  const { nonce } = (socket.sent[0] as { params: { nonce: string } }).params
+  socket.receive({ event: 'hello', params: { protocol: 1, deviceId: mac.id, nonce: 'n'.repeat(32), proof: sign(mac.secret, USER_BROWSER_PROOF_LABELS.extension + nonce), version: '0.6.0', enabled: true, userAgent: '', userScripts: true } })
+  assert.equal(socket.closed?.code, CLOSE.outdated)
+  assert.deepEqual(hub.devicesOf('alex').map(({ online, outdated, version }) => ({ online, outdated, version })), [{ online: false, outdated: true, version: '0.6.0' }])
+  // A stranger gets no such courtesy: its proof fails first.
+  const stranger = new FakeSocket()
+  hub.acceptExtension(stranger as never)
+  stranger.receive({ event: 'hello', params: { protocol: 1, deviceId: mac.id, nonce: 'n'.repeat(32), proof: 'f'.repeat(64), version: '0.6.0', enabled: true, userAgent: '' } })
+  assert.equal(stranger.closed?.code, CLOSE.unauthorized)
+
+  const pc = devices.create('alex', 'PC')
+  connectBrowser(hub, pc, { 'tabs.list': () => ({ tabs: [] }) })
+  const list = await callUserBrowserTool(hub, 'conv', 'browser_tabs', { action: 'list' })
+  assert.match(list.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n'), /"MacBook": its Sillage extension is too old to connect/)
+  // Once updated, it connects as any other.
+  connectBrowser(hub, mac, {}, true, '0.7.0')
+  assert.equal(hub.devicesOf('alex').find((device) => device.label === 'MacBook')?.outdated, false)
+})
+
+test('a tool needing an action the extension lacks is refused with an explanation, before reaching it', async () => {
+  const { devices, hub } = setup()
+  const mac = devices.create('alex', 'MacBook')
+  const socket = connectBrowser(hub, mac, {
+    'tabs.list': () => ({ tabs: [tab(7, 'mail', hub.held('conv').length ? 'conv' : null)] }),
+    'tabs.take': () => ({ tabId: 7, targetInfo: null }),
+    'engine.call': (params) => (params.name === 'snapshot' ? { value: { url: 'https://mail.test/', title: 'mail', yaml: '- button "Send" [ref=e1]' } } : { value: true }),
+  }, true, '0.7.0', ACTIONS.filter((action) => action !== 'hover'))
+  const taken = await callUserBrowserTool(hub, 'conv', 'browser_tabs', { action: 'take', tabId: 7 })
+  assert.equal(taken.isError, undefined, JSON.stringify(taken))
+  const hovered = await callUserBrowserTool(hub, 'conv', 'browser_hover', { element: 'Send', target: 'e1' })
+  assert.equal(hovered.isError, true)
+  assert.match(hovered.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n'), /"MacBook" \(0\.7\.0\) cannot do this yet/)
+  assert.equal(socket.sent.some((message) => message.method === 'engine.call' && (message.params as { name?: string }).name === 'hover'), false)
 })
 
 test('the extension falls back to the same default look as the protocol', async () => {

@@ -2,7 +2,7 @@ import { AppWindow, ArrowUpCircle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { UserBrowserDeviceDto } from '@sillage/protocol'
-import { Badge, Button, ConfirmDialog, EmptyState, IconButton, InfoHint } from '../components/ui'
+import { Badge, Button, ConfirmDialog, EmptyState, IconButton } from '../components/ui'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { InstallBrowserDialog } from '../components/user-browser/InstallBrowserDialog'
 import { RenameBrowserDialog } from '../components/user-browser/RenameBrowserDialog'
@@ -51,13 +51,15 @@ export function UserBrowserSettingsPage() {
                 title={<><span className="truncate">{device.label}</span><DeviceState device={device} /></>}
                 detail={device.online && device.outdated && latest
                   ? t('userBrowser.settings.onlineOutdated', { version: device.version ?? '', latest })
+                  : device.outdated
+                  ? t('userBrowser.settings.tooOld', { version: device.version ?? '' })
                   : device.online
                   ? t('userBrowser.settings.online', { version: device.version ?? '' })
                   : device.lastSeenAt
                     ? t('userBrowser.settings.seen', { when: relativeDate(device.lastSeenAt) })
                     : t('userBrowser.settings.neverSeen')}
               >
-                {device.online && device.outdated ? (
+                {device.outdated ? (
                   <Button size="sm" variant="secondary" icon={<ArrowUpCircle size={14} />} onClick={() => setAdding(true)} data-user-browser-update>
                     {t('userBrowser.settings.update')}
                   </Button>
@@ -96,15 +98,9 @@ export function UserBrowserSettingsPage() {
 /** One state per row: what agents can do with this browser right now. */
 function DeviceState({ device }: { device: UserBrowserDeviceDto }) {
   const t = useTranslate()
+  // Turned away for speaking an older protocol: it would connect again once updated.
+  if (!device.online && device.outdated) return <Badge tone="caution">{t('userBrowser.state.tooOld')}</Badge>
   if (!device.online) return <Badge tone="neutral">{t('userBrowser.state.offline')}</Badge>
-  if (!device.userScripts) {
-    return (
-      <span className="flex items-center">
-        <Badge tone="caution">{t('userBrowser.state.scriptsOff')}</Badge>
-        <InfoHint label={t('userBrowser.state.scriptsOff')}>{t('userBrowser.state.scriptsOffText')}</InfoHint>
-      </span>
-    )
-  }
   if (!device.enabled) return <Badge tone="neutral">{t('userBrowser.state.off')}</Badge>
   return (
     <Badge tone="positive">

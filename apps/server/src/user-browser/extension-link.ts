@@ -37,8 +37,8 @@ export class ExtensionLink {
     readonly userAgent: string,
     readonly version: string,
     enabled: boolean,
-    /** Chrome's “Allow User Scripts” switch, which the in-page engine needs; follows state events. */
-    public userScripts: boolean,
+    /** The page engine's actions the extension announced in its hello. */
+    readonly actions: readonly string[],
   ) {
     this.enabled = enabled
     this.enabledAt = enabled ? Date.now() : 0
@@ -101,7 +101,6 @@ export class ExtensionLink {
     if (parsed.data.event === 'state') {
       if (parsed.data.params.enabled && !this.enabled) this.enabledAt = Date.now()
       this.enabled = parsed.data.params.enabled
-      if (parsed.data.params.userScripts !== undefined) this.userScripts = parsed.data.params.userScripts
     }
     for (const listener of this.listeners) listener(parsed.data)
   }

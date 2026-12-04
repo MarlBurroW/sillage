@@ -15,7 +15,6 @@ import {
   type UserBrowserTheme,
 } from '@sillage/protocol'
 import type { DeviceStore, EnrollmentTickets } from './devices.js'
-import { pageEngine } from './engine.js'
 import { ExtensionLink, UserBrowserError } from './extension-link.js'
 import { CdpRelay, type Lease, type RelayHost } from './relay.js'
 
@@ -42,9 +41,7 @@ export interface BrowserView {
   state: 'on' | 'off' | 'offline'
   /** Where new tabs open when the agent names no browser. */
   isDefault: boolean
-  /** Chrome's “Allow User Scripts” switch, without which pages cannot be driven. */
-  userScripts: boolean
-  /** Its extension is older than the one this Sillage hands out. */
+  /** Its extension is older than the one this Sillage hands out, or too old to connect. */
   outdated: boolean
   tabs: UserBrowserTab[]
 }
@@ -66,7 +63,7 @@ export interface ConversationInfo {
 
 /**
  * Close codes the extension acts on: 4401 and 4403 stop its retries until it is linked again,
- * 4426 asks for a newer extension.
+ * 4426 asks for a newer extension (protocol 1 extensions show “update required” for it).
  */
 export const CLOSE = { unauthorized: 4401, forbidden: 4403, outdated: 4426, replaced: 4409 } as const
 
@@ -82,6 +79,11 @@ export class UserBrowserHub implements RelayHost {
   private readonly relays = new Map<string, Set<CdpRelay>>()
   /** The tab each conversation's browser tools act on, among those it holds. */
   private readonly current = new Map<string, number>()
+  /**
+   * Devices whose extension proved itself but speaks an older protocol, with its version: the
+   * settings page asks for an update rather than showing a browser that merely seems offline.
+   */
+  private readonly tooOld = new Map<string, string>()
 
   constructor(
     private readonly devices: DeviceStore,
@@ -132,21 +134,25 @@ export class UserBrowserHub implements RelayHost {
         return
       }
       const params = hello.data.params
-      if (params.protocol !== USER_BROWSER_PROTOCOL_VERSION) {
-        socket.close(CLOSE.outdated, 'protocol')
-        return
-      }
       const device = this.devices.get(params.deviceId)
       if (!device || !sameHex(sign(device.secret, USER_BROWSER_PROOF_LABELS.extension + nonce), params.proof)) {
         socket.close(CLOSE.unauthorized, 'unknown_device')
         return
       }
+      if (params.protocol !== USER_BROWSER_PROTOCOL_VERSION) {
+        // Known and proven, so worth naming in the settings: it needs a newer extension.
+        if (params.protocol < USER_BROWSER_PROTOCOL_VERSION) this.tooOld.set(device.id, params.version)
+        socket.close(CLOSE.outdated, 'protocol')
+        return
+      }
+      this.tooOld.delete(device.id)
       // Name, look and latest version ride along for the popup; older extensions ignore what they do not know.
       socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce), label: device.label, theme: this.themeOf(device.userId), latest: this.latestExtension() } }))
       this.devices.touch(device.id, Date.now())
-      this.register(new ExtensionLink(socket, device.id, device.userId, device.label, params.userAgent, params.version, params.enabled, params.userScripts ?? false))
+      this.register(new ExtensionLink(socket, device.id, device.userId, device.label, params.userAgent, params.version, params.enabled, params.actions ?? []))
     })
-    socket.send(JSON.stringify({ event: 'challenge', params: { nonce } }))
+    // The protocol lets an extension newer than this Sillage say so instead of looking broken.
+    socket.send(JSON.stringify({ event: 'challenge', params: { nonce, protocol: USER_BROWSER_PROTOCOL_VERSION } }))
   }
 
   /** Account that issued the ticket gets a new device; the extension reconnects with it. */
@@ -170,8 +176,6 @@ export class UserBrowserHub implements RelayHost {
   private register(link: ExtensionLink): void {
     this.links.get(link.deviceId)?.close(CLOSE.replaced, 'replaced')
     this.links.set(link.deviceId, link)
-    // The in-page engine travels with each connection, so it always matches this daemon.
-    link.send('engine.set', pageEngine()).catch(() => {})
     link.onEvent((event) => this.onExtensionEvent(link, event))
     link.onClose(() => {
       if (this.links.get(link.deviceId) === link) this.links.delete(link.deviceId)
@@ -218,9 +222,8 @@ export class UserBrowserHub implements RelayHost {
         lastSeenAt: link ? Date.now() : device.lastSeenAt,
         online: Boolean(link),
         enabled: link?.enabled ?? false,
-        userScripts: link?.userScripts ?? false,
-        version: link?.version ?? null,
-        outdated: link ? this.outdated(link) : false,
+        version: link?.version ?? this.tooOld.get(device.id) ?? null,
+        outdated: link ? this.outdated(link) : this.tooOld.has(device.id),
         heldTabs: this.leasesOf(device.id).length,
       }
     })
@@ -290,9 +293,9 @@ export class UserBrowserHub implements RelayHost {
     const fallback = this.defaultBrowser(info.userId)
     return Promise.all(this.devices.list(info.userId).map(async (device): Promise<BrowserView> => {
       const link = this.links.get(device.id)
-      if (!link) return { deviceId: device.id, label: device.label, state: 'offline', isDefault: false, userScripts: false, outdated: false, tabs: [] }
+      if (!link) return { deviceId: device.id, label: device.label, state: 'offline', isDefault: false, outdated: this.tooOld.has(device.id), tabs: [] }
       const tabs = link.enabled ? await link.send('tabs.list', {}).then((result) => result.tabs, () => null) : null
-      return { deviceId: device.id, label: link.label, state: tabs ? 'on' : 'off', isDefault: link === fallback, userScripts: link.userScripts, outdated: this.outdated(link), tabs: tabs ?? [] }
+      return { deviceId: device.id, label: link.label, state: tabs ? 'on' : 'off', isDefault: link === fallback, outdated: this.outdated(link), tabs: tabs ?? [] }
     }))
   }
 
@@ -333,10 +336,15 @@ export class UserBrowserHub implements RelayHost {
     return this.onTab(conversationId, tabId, (link) => link.send('tabs.capture', { tabId }))
   }
 
-  /** One action of the in-page engine; `{ error }` is a page-level refusal the agent can act on. */
+  /** One action of the extension's page engine; `{ error }` is a page-level refusal the agent can act on. */
   engineCall(conversationId: string, tabId: number, name: string, args: Record<string, unknown> = {}): Promise<{ value?: unknown; error?: string }> {
-    const { version } = pageEngine()
-    return this.onTab(conversationId, tabId, (link) => link.send('engine.call', { tabId, version, name, args }))
+    return this.onTab(conversationId, tabId, (link) => {
+      // The store updates extensions on its own schedule: one may predate an action this Sillage uses.
+      if (!link.actions.includes(name)) {
+        throw new UserBrowserError('extension_outdated', `The Sillage extension in "${link.label}" (${link.version}) cannot do this yet: it needs a newer version. Chrome updates it from the Chrome Web Store on its own; the user can also update it from chrome://extensions.`)
+      }
+      return link.send('engine.call', { tabId, name, args })
+    })
   }
 
   /** `background`: a hidden tab driven from inside the page (no banner, untrusted events). */

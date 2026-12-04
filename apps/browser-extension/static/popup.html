@@ -37,10 +37,6 @@
       <button id="update-open" type="button" class="quiet" data-i18n="updateOpen"></button>
     </section>
     <section id="rings" class="notice caution" hidden></section>
-    <section id="scripts" class="notice" hidden>
-      <p><strong data-i18n="userScriptsTitle"></strong><span data-i18n="userScriptsHint"></span></p>
-      <button id="scripts-open" type="button" class="quiet" data-i18n="userScriptsOpen"></button>
-    </section>
     <section class="tabs">
       <h2 data-i18n="heldTabs"></h2>
       <ul id="tab-list"></ul>
@@ -52,6 +48,15 @@
     <strong id="away-title"></strong>
     <p id="away-hint"></p>
     <button id="away-update" type="button" class="quiet" data-i18n="updateOpen" hidden></button>
+    <!-- Not linked, or no longer: Sillage's address opens its “Link a browser” window. -->
+    <form id="find" class="find" novalidate hidden>
+      <label for="address" data-i18n="addressLabel"></label>
+      <div class="find-row">
+        <input id="address" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://">
+        <button type="submit" class="quiet" data-i18n="addressOpen"></button>
+      </div>
+      <p id="address-error" class="find-error" data-i18n="addressInvalid" hidden></p>
+    </form>
   </section>
 
   <footer id="footer" hidden>

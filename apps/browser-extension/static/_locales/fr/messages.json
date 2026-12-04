@@ -58,15 +58,6 @@
   "untitledSession": {
     "message": "Session Sillage"
   },
-  "userScriptsTitle": {
-    "message": "Autoriser les scripts utilisateur"
-  },
-  "userScriptsHint": {
-    "message": "Les agents ont besoin de ce réglage de Chrome pour agir dans les pages, même cachées."
-  },
-  "userScriptsOpen": {
-    "message": "Ouvrir le réglage"
-  },
   "browserNameHint": {
     "message": "Nom de ce navigateur dans Sillage"
   },
@@ -74,13 +65,13 @@
     "message": "Ce navigateur n’est pas lié"
   },
   "unlinkedHint": {
-    "message": "Dans Sillage, ouvre Réglages › Navigateur et choisis « Lier un navigateur »."
+    "message": "Entre l’adresse de ton Sillage : la liaison s’y ouvre."
   },
   "refusedTitle": {
     "message": "Sillage ne reconnaît plus ce navigateur"
   },
   "refusedHint": {
-    "message": "Lie-le à nouveau depuis Réglages › Navigateur dans Sillage."
+    "message": "Lie-le à nouveau depuis ton Sillage : entre son adresse."
   },
   "statusOutdated": {
     "message": "Mise à jour requise"
@@ -107,5 +98,113 @@
   },
   "updateOpen": {
     "message": "Mettre à jour"
+  },
+  "statusSillageOutdated": {
+    "message": "Mise à jour de Sillage requise"
+  },
+  "sillageOutdatedTitle": {
+    "message": "Ton Sillage est trop ancien pour cette extension"
+  },
+  "sillageOutdatedHint": {
+    "message": "Mets ton instance Sillage à jour : l’extension se reconnecte toute seule ensuite."
+  },
+  "linkTitle": {
+    "message": "Lier ce navigateur à Sillage"
+  },
+  "linkHint": {
+    "message": "Les agents de ce Sillage pourront utiliser les onglets de ce navigateur quand tu l’autorises dans l’extension. Ne le lie qu’à ton propre Sillage."
+  },
+  "linkReplaces": {
+    "message": "Il est lié aujourd’hui à $HOST$ : ce lien le remplace.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkCancel": {
+    "message": "Annuler"
+  },
+  "linkConfirm": {
+    "message": "Lier"
+  },
+  "linkWorking": {
+    "message": "Liaison…"
+  },
+  "linkDoneTitle": {
+    "message": "Ce navigateur est lié"
+  },
+  "linkDoneHint": {
+    "message": "Sillage prend le relais pour le nommer. Active l’interrupteur dans l’extension quand tu veux que tes agents s’en servent."
+  },
+  "linkInvalidTitle": {
+    "message": "Ce lien de liaison est incomplet"
+  },
+  "linkInvalidHint": {
+    "message": "Recommence depuis Réglages › Navigateur dans Sillage, avec « Lier un navigateur »."
+  },
+  "linkFailed_expired": {
+    "message": "Ce lien a expiré"
+  },
+  "linkFailedHint_expired": {
+    "message": "Il ne sert qu’une fois, dans les 30 minutes. Recommence depuis $HOST$ avec « Lier un navigateur ».",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkFailed_refused": {
+    "message": "Ce Sillage refuse l’extension"
+  },
+  "linkFailedHint_refused": {
+    "message": "$HOST$ n’accepte pas cette version de l’extension : mets Sillage à jour, ou télécharge l’extension depuis ses Réglages › Navigateur.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkFailed_unreachable": {
+    "message": "Sillage ne répond pas"
+  },
+  "linkFailedHint_unreachable": {
+    "message": "$HOST$ est injoignable depuis ce navigateur. Vérifie l’adresse, puis recommence.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkFailed_outdated": {
+    "message": "Cette extension est trop ancienne pour ce Sillage"
+  },
+  "linkFailedHint_outdated": {
+    "message": "Mets-la à jour depuis chrome://extensions, puis recommence depuis $HOST$.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkFailed_sillageOutdated": {
+    "message": "Ce Sillage est trop ancien pour l’extension"
+  },
+  "linkFailedHint_sillageOutdated": {
+    "message": "Mets $HOST$ à jour, puis recommence.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "addressLabel": {
+    "message": "Adresse de ton Sillage"
+  },
+  "addressOpen": {
+    "message": "Ouvrir"
+  },
+  "addressInvalid": {
+    "message": "Entre une adresse comme https://sillage.exemple.fr"
   }
 }

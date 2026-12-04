@@ -21,8 +21,7 @@ export function popupChromeStub({ state, messages, tabs }) {
       },
     },
     storage: { local: area('local'), session: area('session'), onChanged: { addListener: (listener) => listeners.push(listener) } },
-    tabs: { get: async (id) => tabs[id] ?? Promise.reject(new Error('gone')), create: async () => ({}) },
+    tabs: { get: async (id) => tabs[id] ?? Promise.reject(new Error('gone')), create: async ({ url }) => { (window.__created ??= []).push(url); return {} } },
     runtime: { id: 'ceikhhddhfbfekbdpckfjbckjmpennff', sendMessage: async (message) => { window.__sent.push(message) }, getURL: (path) => path, getManifest: () => ({ version: '0.4.0' }) },
-    ...(state.userScripts ? { userScripts: {} } : {}),
   }
 }

@@ -1,5 +1,7 @@
 import { renderBadge } from './badge.js'
 import { Connection, type Credentials, type Identity } from './connection.js'
+import { ENGINE } from './engine-info.js'
+import { browserIdentity } from './identity.js'
 import { RequestError, type Owner, type Request } from './protocol.js'
 import { readLocal, readPackagedConfig, readSession, writeLocal, writeSession, type Link, type Status } from './storage.js'
 import { TabController } from './tabs.js'
@@ -14,8 +16,6 @@ let enabled = false
 let rings: Owner[] = []
 /** The account's look, for the icon and the frame drawn in held tabs. */
 let theme = DEFAULT_THEME
-/** Last “Allow User Scripts” state the daemon heard: the user turns it on after linking. */
-let reportedScripts: boolean | null = null
 /** Held tabs are reloaded once per worker life; later wake-ups only reconnect. */
 let restored: Promise<void> | null = null
 
@@ -94,12 +94,9 @@ async function boot(): Promise<void> {
   await refreshBadge()
 }
 
-/** The switch and user scripts, sent whenever either may have changed (switch, wake-up). */
+/** The switch, sent whenever it may have changed (switch, wake-up). */
 function reportState(): void {
-  const userScripts = typeof chrome.userScripts !== 'undefined'
-  if (userScripts !== reportedScripts) void writeSession({ userScripts })
-  reportedScripts = userScripts
-  connection.emit('state', { enabled, userScripts })
+  connection.emit('state', { enabled })
 }
 
 /** The stored link, else what the download carried: credentials, or a ticket not yet spent. */
@@ -142,11 +139,8 @@ async function handle(request: Request): Promise<unknown> {
       return tabs.back(request.params.tabId)
     case 'tabs.capture':
       return tabs.capture(request.params.tabId)
-    case 'engine.set':
-      tabs.setEngine({ version: request.params.version, code: request.params.code })
-      return {}
     case 'engine.call':
-      return tabs.engineCall(request.params.tabId, request.params.version, request.params.name, request.params.args)
+      return tabs.engineCall(request.params.tabId, request.params.name, request.params.args)
     case 'tabs.release':
       await tabs.release(request.params.tabId, null)
       return {}
@@ -201,23 +195,6 @@ async function refreshBadge(): Promise<void> {
 }
 
 async function identity(): Promise<Identity> {
-  // `chrome.userScripts` only exists while Chrome's “Allow User Scripts” switch is on for us.
-  const userScripts = typeof chrome.userScripts !== 'undefined'
-  await writeSession({ userScripts })
-  return {
-    enabled,
-    userAgent: navigator.userAgent,
-    version: chrome.runtime.getManifest().version,
-    label: browserLabel(),
-    userScripts,
-  }
-}
-
-/** “Chrome · macOS”, shown in Sillage's list of linked browsers. */
-function browserLabel(): string {
-  const data = (navigator as Navigator & { userAgentData?: { brands?: { brand: string }[]; platform?: string } }).userAgentData
-  const known = ['Microsoft Edge', 'Brave', 'Opera', 'Vivaldi', 'Google Chrome', 'Chromium']
-  const brand = known.find((name) => data?.brands?.some((entry) => entry.brand === name)) ?? 'Chromium'
-  const name = brand.replace(/^(Google|Microsoft) /, '')
-  return data?.platform ? `${name} · ${data.platform}` : name
+  // The engine's own actions, and `evaluate`, which this worker runs through the debugger.
+  return { ...browserIdentity(enabled), actions: [...ENGINE.actions, 'evaluate'] }
 }

@@ -1,0 +1,18 @@
+/* The link page reuses the popup's tokens and type (`popup.css`) in a tab: one centred sheet. */
+html, body { width: auto; min-height: 100vh; }
+body { display: grid; place-items: start center; padding: 12vh 20px 40px; box-sizing: border-box; }
+.sheet { width: min(440px, 100%); padding: 22px 24px 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.sheet header { padding: 0 0 18px; gap: 10px; }
+.sheet header .mark { width: 24px; height: 24px; }
+.sheet header .mark .wave { fill: url(#wake); }
+.sheet header strong { font-size: 15px; font-weight: 650; font-stretch: 112%; }
+h1 { margin: 0; font-size: 19px; font-weight: 650; font-stretch: 106%; letter-spacing: -.01em; }
+/* The address is what the user confirms: it gets the room. */
+.host { margin: 12px 0 0; padding: 10px 12px; font-size: 16px; font-weight: 620; background: var(--sunken); overflow-wrap: anywhere; }
+.sheet .hint { margin: 12px 0 0; font-size: 13.5px; color: var(--soft); }
+.sheet .notice { margin: 14px 0 0; }
+.actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+button.primary { padding: 7px 16px; border: 0; border-radius: 8px; background: linear-gradient(115deg, var(--wake-from), var(--wake-to)); color: #fff; font: inherit; font-size: 13px; font-weight: 620; cursor: pointer; }
+button.primary:disabled { opacity: .7; cursor: progress; }
+button.primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.actions button.quiet { font-size: 13px; padding: 7px 14px; }

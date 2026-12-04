@@ -1,18 +1,19 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Check, Copy, Download, FolderOpen, Loader2, X } from 'lucide-react'
+import { Check, Copy, Download, FolderOpen, Link2, Loader2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { USER_BROWSER_LABEL_MAX, type UserBrowserDeviceDto } from '@sillage/protocol'
 import { useCopy } from '../../lib/clipboard'
 import { useTranslate } from '../../lib/i18n'
-import { desktopExtension, downloadExtension, renameFailure, usePrepareExtensionFolder, useRenameUserBrowser, useUserBrowsers } from '../../lib/user-browser'
+import { desktopExtension, downloadExtension, renameFailure, useExtensionHere, useLinkThisBrowser, usePrepareExtensionFolder, useRenameUserBrowser, useUserBrowsers } from '../../lib/user-browser'
 import { Button, Field, IconButton, InfoHint } from '../ui'
 
 const EXTENSIONS_PAGE = 'chrome://extensions'
 
 /**
- * Links a new browser: the download carries this address and a single-use ticket, so loading it
- * is all it takes. Watches the account's browsers while open, to say as soon as one links.
- * Shared by Settings › Browser and the agent's offer card.
+ * Links a new browser. When the browser showing Sillage already has the extension (installed from
+ * the Chrome Web Store), its link page takes the address and a single-use ticket; otherwise the
+ * download carries both, so loading it is all it takes. Watches the account's browsers while open,
+ * to say as soon as one links. Shared by Settings › Browser and the agent's offer card.
  */
 export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslate()
@@ -25,6 +26,8 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
     else if (devices && known === null) setKnown(new Set(devices.map((device) => device.id)))
   }, [open, devices, known])
   const linked = known ? devices?.find((device) => !known.has(device.id)) : undefined
+  const here = useExtensionHere(open)
+  const linkHere = useLinkThisBrowser()
 
   // The Desktop app writes the folder itself: nothing to download or unzip.
   const fetchSteps = desktopExtension ? [<ExtensionFolderStep reveal={desktopExtension.reveal} />] : [
@@ -36,7 +39,17 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
     </>,
     <span>{t('userBrowser.install.unzip')}</span>,
   ]
-  const steps = [
+  const steps = here.data ? [
+    <>
+      <span>{t('userBrowser.install.found')}</span>
+      <Button size="sm" icon={<Link2 size={14} />} busy={linkHere.isPending} onClick={() => linkHere.mutate()} data-user-browser-link-here>
+        {t('userBrowser.install.linkHere')}
+      </Button>
+      {linkHere.isError ? <span className="w-full text-xs text-critical">{t('userBrowser.install.linkHereFailed')}</span> : null}
+    </>,
+    <span>{t('userBrowser.install.confirmThere')}</span>,
+    <span>{t('userBrowser.install.enable')}</span>,
+  ] : [
     ...fetchSteps,
     <>
       <span>{t('userBrowser.install.load')}</span>
@@ -46,6 +59,8 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
     </>,
     <span>{t('userBrowser.install.enable')}</span>,
   ]
+  // A moment while the browser answers whether it has the extension: no download steps flashing by.
+  const probing = here.fetchStatus === 'fetching' && here.data === undefined
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -58,12 +73,14 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
               <Dialog.Title className="text-[0.9375rem] font-semibold tracking-tight">{t('userBrowser.install.title')}</Dialog.Title>
               {desktopExtension
                 ? <InfoHint label={t('userBrowser.install.aboutFolder')}>{t('userBrowser.install.aboutFolderText')}</InfoHint>
-                : <InfoHint label={t('userBrowser.install.about')}>{t('userBrowser.install.aboutText')}</InfoHint>}
+                : here.data
+                  ? <InfoHint label={t('userBrowser.install.aboutHere')}>{t('userBrowser.install.aboutHereText')}</InfoHint>
+                  : <InfoHint label={t('userBrowser.install.about')}>{t('userBrowser.install.aboutText')}</InfoHint>}
             </div>
             <Dialog.Close asChild><IconButton size="sm" label={t('common.close')}><X size={16} /></IconButton></Dialog.Close>
           </div>
-          <ol className="flex flex-col gap-3">
-            {steps.map((step, index) => (
+          <ol className="flex flex-col gap-3" aria-busy={probing}>
+            {(probing ? [] : steps).map((step, index) => (
               <li key={index} className="flex items-start gap-3 text-sm">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line text-xs text-ink-soft">{index + 1}</span>
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pt-0.5">{step}</div>

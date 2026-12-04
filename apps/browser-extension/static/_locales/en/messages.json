@@ -58,15 +58,6 @@
   "untitledSession": {
     "message": "Sillage session"
   },
-  "userScriptsTitle": {
-    "message": "Allow user scripts"
-  },
-  "userScriptsHint": {
-    "message": "Agents need this Chrome setting to act in pages, hidden ones included."
-  },
-  "userScriptsOpen": {
-    "message": "Open the setting"
-  },
   "browserNameHint": {
     "message": "This browser's name in Sillage"
   },
@@ -74,13 +65,13 @@
     "message": "This browser is not linked"
   },
   "unlinkedHint": {
-    "message": "In Sillage, open Settings › Browser and choose “Link a browser”."
+    "message": "Enter the address of your Sillage: it opens “Link a browser” there."
   },
   "refusedTitle": {
     "message": "Sillage no longer knows this browser"
   },
   "refusedHint": {
-    "message": "Link it again from Settings › Browser in Sillage."
+    "message": "Link it again from your Sillage: enter its address."
   },
   "statusOutdated": {
     "message": "Update required"
@@ -107,5 +98,116 @@
   },
   "updateOpen": {
     "message": "Update"
+  },
+  "statusSillageOutdated": {
+    "message": "Sillage update required",
+    "description": "Popup status when the linked Sillage is older than this extension."
+  },
+  "sillageOutdatedTitle": {
+    "message": "Your Sillage is too old for this extension",
+    "description": "Popup title when the linked Sillage speaks an older protocol."
+  },
+  "sillageOutdatedHint": {
+    "message": "Update your Sillage instance: this extension reconnects on its own once it is done.",
+    "description": "Popup hint when the linked Sillage speaks an older protocol."
+  },
+  "linkTitle": {
+    "message": "Link this browser to Sillage"
+  },
+  "linkHint": {
+    "message": "Agents of this Sillage will be able to use tabs of this browser whenever you allow it in the extension. Link it only to your own Sillage."
+  },
+  "linkReplaces": {
+    "message": "It is linked to $HOST$ today: this link replaces it.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkCancel": {
+    "message": "Cancel"
+  },
+  "linkConfirm": {
+    "message": "Link"
+  },
+  "linkWorking": {
+    "message": "Linking…"
+  },
+  "linkDoneTitle": {
+    "message": "This browser is linked"
+  },
+  "linkDoneHint": {
+    "message": "Sillage takes over to name it. Turn the switch on in the extension whenever you want your agents to use it."
+  },
+  "linkInvalidTitle": {
+    "message": "This link is incomplete"
+  },
+  "linkInvalidHint": {
+    "message": "Start again from Settings › Browser in Sillage, with “Link a browser”."
+  },
+  "linkFailed_expired": {
+    "message": "This link has expired"
+  },
+  "linkFailedHint_expired": {
+    "message": "It works once, within 30 minutes. Start again from $HOST$ with “Link a browser”.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkFailed_refused": {
+    "message": "This Sillage refuses the extension"
+  },
+  "linkFailedHint_refused": {
+    "message": "$HOST$ does not accept this version of the extension: update Sillage, or download the extension from its Settings › Browser.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkFailed_unreachable": {
+    "message": "Sillage did not answer"
+  },
+  "linkFailedHint_unreachable": {
+    "message": "$HOST$ could not be reached from this browser. Check the address, then start again.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkFailed_outdated": {
+    "message": "This extension is too old for this Sillage"
+  },
+  "linkFailedHint_outdated": {
+    "message": "Update it from chrome://extensions, then start again from $HOST$.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "linkFailed_sillageOutdated": {
+    "message": "This Sillage is too old for the extension"
+  },
+  "linkFailedHint_sillageOutdated": {
+    "message": "Update $HOST$, then start again.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "addressLabel": {
+    "message": "Address of your Sillage"
+  },
+  "addressOpen": {
+    "message": "Open"
+  },
+  "addressInvalid": {
+    "message": "Enter an address like https://sillage.example.com"
   }
 }

@@ -84,7 +84,7 @@ const TOOLS = [
   },
   {
     name: 'browser_evaluate',
-    description: 'Run a JavaScript function in the page, `() => …` or `(element) => …` with a target. It sees the DOM, not the page\'s own JavaScript variables.',
+    description: 'Run a JavaScript function in the page, `() => …` or `(element) => …` with a target, and get its result. Chrome shows its debugging banner to the user while it runs: prefer browser_snapshot to read a page.',
     inputSchema: { type: 'object', properties: { function: { type: 'string' }, element, target }, required: ['function'] },
   },
   {

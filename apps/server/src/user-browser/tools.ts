@@ -19,7 +19,7 @@ const SETTLE_MS = 400
 /** How long the page an action loads may take to arrive; past this, the tools read what is there. */
 const NAVIGATION_TIMEOUT_MS = 15_000
 /** Refusals that waiting would not change. */
-const LASTING = new Set(['not_held', 'offline', 'switched_off', 'user_scripts_off', 'no_conversation'])
+const LASTING = new Set(['not_held', 'offline', 'switched_off', 'extension_outdated', 'no_conversation'])
 /** Agents read snapshots whole; past this, the rest of the page is cut with a note. */
 const MAX_SNAPSHOT_CHARS = 60_000
 
@@ -228,7 +228,7 @@ class Tools {
       const tabs = (browser?.tabs ?? []).filter((tab) => tab.heldBy === null)
       return tabs.length ? tabs.map((tab) => `- tabId ${tab.tabId}: [${tab.title}](${tab.url})`) : ['(none)']
     }
-    const stale = browsers.filter((browser) => browser.outdated).map((browser) => `"${browser.label}"`)
+    const stale = browsers.filter((browser) => browser.outdated && browser.state !== 'offline').map((browser) => `"${browser.label}"`)
     const update = stale.length ? [`The Sillage extension in ${stale.join(', ')} is older than this Sillage's: if something fails there, suggest the user download it again from Settings › Browser.`] : []
     if (!several) {
       lines.push('### Other tabs of the user\'s browser (action "take" with their tabId)', ...free(browsers[0]), ...update)
@@ -237,13 +237,14 @@ class Tools {
     for (const browser of browsers.filter((entry) => entry.state === 'on')) {
       const how = browser.isDefault ? 'default browser: new tabs open here; action "take" with a tabId' : `action "new" or "take" with browser "${browser.label}"`
       lines.push(`### Tabs in "${browser.label}" (${how})`, ...free(browser))
-      if (!browser.userScripts) lines.push('Chrome\'s “Allow User Scripts” is off in this browser: its pages cannot be driven until the user turns it on.')
     }
     const away = browsers.filter((entry) => entry.state !== 'on')
     if (away.length) {
       lines.push('### Unavailable browsers', ...away.map((browser) => browser.state === 'off'
         ? `- "${browser.label}": its switch is off; if you need it, ask the user to turn it on there`
-        : `- "${browser.label}": not connected (closed, or the Sillage extension is not running there)`))
+        : browser.outdated
+          ? `- "${browser.label}": its Sillage extension is too old to connect; the user can update it from Settings › Browser`
+          : `- "${browser.label}": not connected (closed, or the Sillage extension is not running there)`))
     }
     return [...lines, ...update]
   }

@@ -3,7 +3,7 @@
  * without a bundler, so it cannot import that package at runtime;
  * `apps/server/test/user-browser.test.ts` checks that the constants agree.
  */
-export const PROTOCOL_VERSION = 1
+export const PROTOCOL_VERSION = 2
 export const EXTENSION_PATH = '/api/user-browser/extension'
 export const PROOF_LABELS = { extension: 'extension:', daemon: 'daemon:' } as const
 
@@ -39,8 +39,7 @@ export type Request =
   | { id: number; method: 'tabs.navigate'; params: { tabId: number; url: string } }
   | { id: number; method: 'tabs.back'; params: { tabId: number } }
   | { id: number; method: 'tabs.capture'; params: { tabId: number } }
-  | { id: number; method: 'engine.set'; params: { version: string; code: string } }
-  | { id: number; method: 'engine.call'; params: { tabId: number; version: string; name: string; args?: Record<string, unknown> } }
+  | { id: number; method: 'engine.call'; params: { tabId: number; name: string; args?: Record<string, unknown> } }
   | { id: number; method: 'tabs.release'; params: { tabId: number } }
   | { id: number; method: 'tabs.show'; params: { tabId: number } }
   | { id: number; method: 'tabs.close'; params: { tabId: number } }
@@ -49,6 +48,16 @@ export type Request =
   | { id: number; method: 'device.label'; params: { label: string } }
   | { id: number; method: 'device.theme'; params: Theme }
   | { id: number; method: 'page.run'; params: { tabId: number; action: 'ready' | 'type' | 'click' | 'text'; selector?: string; text?: string } }
+
+/**
+ * What the daemon's challenge says about its protocol (absent before 2): `outdated` when it needs a
+ * newer extension, `sillageOutdated` when this extension, updated from the store, is ahead of it.
+ */
+export function protocolMismatch(challenge: Record<string, unknown> | undefined): 'outdated' | 'sillageOutdated' | null {
+  const theirs = typeof challenge?.protocol === 'number' ? challenge.protocol : 1
+  if (theirs === PROTOCOL_VERSION) return null
+  return theirs < PROTOCOL_VERSION ? 'sillageOutdated' : 'outdated'
+}
 
 /** Failure with a stable code the daemon turns into an explanation for the agent. */
 export class RequestError extends Error {

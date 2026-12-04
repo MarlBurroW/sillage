@@ -1,4 +1,4 @@
-import { EXTENSION_PATH, PROOF_LABELS, PROTOCOL_VERSION, type Request, type Theme } from './protocol.js'
+import { EXTENSION_PATH, PROOF_LABELS, PROTOCOL_VERSION, protocolMismatch, type Request, type Theme } from './protocol.js'
 import type { Link, Status } from './storage.js'
 
 /**
@@ -13,7 +13,8 @@ export interface Identity {
   userAgent: string
   version: string
   label: string
-  userScripts: boolean
+  /** The page engine's actions, so Sillage knows what this version can do. */
+  actions: string[]
 }
 
 /** How to reach the instance: a link once enrolled, or a ticket to enroll with. */
@@ -111,6 +112,13 @@ export class Connection {
       }
       if (!this.ready) {
         if (message.event === 'challenge' && typeof message.params?.nonce === 'string') {
+          // An extension updated from the store may be ahead of a self-hosted Sillage: the user then
+          // needs to update Sillage instead.
+          const mismatch = protocolMismatch(message.params)
+          if (mismatch) {
+            this.mismatch(socket, credentials, mismatch)
+            return
+          }
           const identity = await this.callbacks.identity()
           if (credentials.kind === 'ticket') {
             socket.send(JSON.stringify({ event: 'enroll', params: { protocol: PROTOCOL_VERSION, ticket: credentials.ticket, ...identity } }))
@@ -173,6 +181,26 @@ export class Connection {
       this.callbacks.status('offline')
       this.scheduleRetry()
     }
+  }
+
+  /**
+   * The two sides speak different protocols. A newer Sillage needs a newer extension: refused,
+   * like a 4426. An older Sillage may be updated any time: retried at the usual pace.
+   */
+  private mismatch(socket: WebSocket, credentials: Credentials, status: 'outdated' | 'sillageOutdated'): void {
+    this.socket = null
+    this.stopKeepalive()
+    socket.onclose = null
+    socket.close(1000, 'protocol')
+    if (status === 'outdated') {
+      this.refused = JSON.stringify(credentials)
+      this.refusedStatus = 'outdated'
+      this.callbacks.status('outdated')
+      return
+    }
+    this.callbacks.status('sillageOutdated')
+    this.backoff = MAX_BACKOFF_MS
+    this.scheduleRetry()
   }
 
   private reply(message: object): void {

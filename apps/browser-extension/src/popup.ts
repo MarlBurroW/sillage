@@ -16,6 +16,7 @@ const STATUS_TEXT: Record<Status, string> = {
   unlinked: 'statusUnlinked',
   refused: 'statusRefused',
   outdated: 'statusOutdated',
+  sillageOutdated: 'statusSillageOutdated',
 }
 
 for (const element of document.querySelectorAll<HTMLElement>('[data-i18n]')) element.textContent = t(element.dataset.i18n!)
@@ -37,10 +38,18 @@ const openUpdate = () => {
 }
 $('update-open').addEventListener('click', openUpdate)
 $('away-update').addEventListener('click', openUpdate)
-$('scripts-open').addEventListener('click', () => {
-  void chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` })
-})
 $('mark').addEventListener('animationend', () => $('mark').classList.remove('echo'))
+$('find').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const typed = $<HTMLInputElement>('address').value.trim()
+  const origin = sillageOrigin(typed)
+  $('address-error').hidden = origin !== null
+  if (!origin) return
+  // Its “Link a browser” window spots this extension and offers to link it.
+  void chrome.storage.local.set({ lastInstance: origin })
+  void chrome.tabs.create({ url: new URL('/settings/navigateur?link=1', origin).href })
+  window.close()
+})
 chrome.storage.onChanged.addListener(() => void render())
 void render()
 
@@ -51,8 +60,8 @@ async function render(): Promise<void> {
   instance = local.link?.instance ?? null
   const status = local.link ? session.status ?? 'connecting' : 'unlinked'
   // A refused link is as good as none: the switch and the tabs mean nothing until it is redone, or
-  // until a new download replaces an extension this Sillage no longer accepts.
-  const linked = Boolean(local.link) && status !== 'refused' && status !== 'outdated'
+  // until one side updates to the protocol the other speaks.
+  const linked = Boolean(local.link) && status !== 'refused' && status !== 'outdated' && status !== 'sillageOutdated'
 
   // The look of the Sillage this browser is linked to; Sillage's own until then.
   const theme = linked ? readTheme(local.theme) : DEFAULT_THEME
@@ -81,10 +90,18 @@ async function render(): Promise<void> {
   $('away').hidden = linked
   $('footer').hidden = !instance || !linked
   if (!linked) {
-    const away = status === 'outdated' ? 'outdated' : status === 'refused' ? 'refused' : 'unlinked'
+    const away = status === 'outdated' || status === 'sillageOutdated' || status === 'refused' ? status : 'unlinked'
     $('away-title').textContent = t(`${away}Title`)
     $('away-hint').textContent = t(`${away}Hint`)
     $('away-update').hidden = away !== 'outdated' || !instance
+    const find = away === 'unlinked' || away === 'refused'
+    $('find').hidden = !find
+    const address = $<HTMLInputElement>('address')
+    // Filled once per opening, so a storage change does not erase what the user is typing.
+    if (find && !address.value && !address.dataset.filled) {
+      address.value = local.lastInstance ?? instance ?? ''
+      address.dataset.filled = 'true'
+    }
     return
   }
 
@@ -97,8 +114,6 @@ async function render(): Promise<void> {
   $('switch').setAttribute('aria-checked', String(enabled))
   $('panel').toggleAttribute('data-on', enabled)
   $('switch-hint').textContent = t(enabled ? 'availableOn' : 'availableOff')
-  // The API only exists while Chrome's switch is on; the popup's own context sees the current state.
-  $('scripts').hidden = typeof chrome.userScripts !== 'undefined'
   renderRings(enabled ? [] : session.rings ?? [])
   await renderTabs(session.held ?? [])
 }
@@ -142,6 +157,17 @@ async function renderTabs(held: HeldTab[]): Promise<void> {
   }))
   $('tab-list').replaceChildren(...items)
   $('no-tabs').hidden = items.length > 0
+}
+
+/** The origin of what the user typed: `sillage.example.com` gets https, anything but http(s) is refused. */
+function sillageOrigin(typed: string): string | null {
+  if (!typed) return null
+  try {
+    const url = new URL(/^[a-z][\w+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`)
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname ? url.origin : null
+  } catch {
+    return null
+  }
 }
 
 /** The site's icon when the page has a loadable one, else its first letter. */

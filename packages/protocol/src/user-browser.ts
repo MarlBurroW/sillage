@@ -3,19 +3,24 @@ import { z } from 'zod'
 /**
  * The user's own browser, driven through the Sillage extension (`apps/browser-extension`).
  *
- * The extension stays a thin relay: it opens a WebSocket to the instance, attaches
- * `chrome.debugger` to the tabs an agent holds, and forwards DevTools protocol (CDP) traffic.
- * Everything else lives in the daemon, because an unpacked extension is updated by hand: the less
- * it knows, the less often people have to reinstall it. Agents drive the tabs with the same
- * Playwright MCP tools as the agent browser, connected to a daemon relay that shows each
- * conversation only the tabs it holds.
+ * The extension opens a WebSocket to the instance and acts in the tabs an agent holds with the
+ * page engine it carries (`apps/browser-extension/engine/`): Playwright's aria snapshots and DOM
+ * events, run in its isolated world, so no debugger banner and hidden tabs work. The Chrome Web
+ * Store forbids code sent by a server, hence an engine inside the extension; only
+ * `browser_evaluate`, the agent's own code, goes through `chrome.debugger`, for the length of the
+ * call. Agents use the same Playwright MCP tool names as with the agent browser.
  *
  * The extension enforces the user's switch itself: while it is off, it refuses every tab command
  * whatever the daemon asks, so availability never depends on the server behaving.
  */
 
-/** Bumped when either side needs something the other may lack; both refuse a different major. */
-export const USER_BROWSER_PROTOCOL_VERSION = 1
+/**
+ * Bumped when either side needs something the other may lack; both refuse a different one. The
+ * daemon states its own in the challenge, so an extension that updated itself from the store can
+ * tell the user that Sillage, not the extension, needs updating. 2: the engine ships inside the
+ * extension (1 received it from Sillage).
+ */
+export const USER_BROWSER_PROTOCOL_VERSION = 2
 
 /**
  * Fixed by the public `key` in the extension manifest, so every instance and every Chromium
@@ -117,10 +122,11 @@ export interface UserBrowserRequests {
   'tabs.back': { params: { tabId: number }; result: { url: string; title: string } }
   /** PNG of the tab, only while it is the visible tab of a window that is not minimized. */
   'tabs.capture': { params: { tabId: number }; result: { data: string } }
-  /** The in-page engine (`user-browser/engine.ts`), sent once per connection and kept in memory. */
-  'engine.set': { params: { version: string; code: string }; result: Record<string, never> }
-  /** One engine action in a held tab, installing the engine in the document first if needed. */
-  'engine.call': { params: { tabId: number; version: string; name: string; args?: Record<string, unknown> }; result: { value?: unknown; error?: string } }
+  /**
+   * One action of the extension's page engine in a held tab, installing the engine in the document
+   * first if needed. `evaluate` runs the agent's function through the debugger instead.
+   */
+  'engine.call': { params: { tabId: number; name: string; args?: Record<string, unknown> }; result: { value?: unknown; error?: string } }
   /** Detaches and leaves the tab to the user, still open. */
   'tabs.release': { params: { tabId: number }; result: Record<string, never> }
   /** Makes a tab an agent opened the active one of its window, without focusing the window. */
@@ -178,14 +184,18 @@ export const userBrowserHelloSchema = z.object({
     enabled: z.boolean(),
     /** Browser user agent, so Playwright sees a real headful Chrome version. */
     userAgent: z.string().max(500),
-    /** Chrome's per-extension “Allow User Scripts” switch: the in-page engine needs it. */
-    userScripts: z.boolean().optional(),
+    /**
+     * The page engine's actions this extension carries. A store update and a self-hosted Sillage
+     * move apart: a tool needing an action the extension lacks is refused with an explanation.
+     * Absent from protocol 1, which only matters to tell such an extension to update.
+     */
+    actions: z.array(z.string().max(60)).max(100).optional(),
   }),
 })
 
 /** Events the extension sends after the handshake. */
 export const userBrowserEventSchema = z.discriminatedUnion('event', [
-  z.object({ event: z.literal('state'), params: z.object({ enabled: z.boolean(), userScripts: z.boolean().optional() }) }),
+  z.object({ event: z.literal('state'), params: z.object({ enabled: z.boolean() }) }),
   z.object({
     event: z.literal('cdp.event'),
     params: z.object({
@@ -213,11 +223,12 @@ export interface UserBrowserDeviceDto {
   online: boolean
   /** The user's switch in the extension popup; false while offline. */
   enabled: boolean
-  /** Chrome's “Allow User Scripts” switch for the extension; false while offline. */
-  userScripts: boolean
-  /** Extension version while connected. */
+  /** Extension version while connected, or the one Sillage last turned away as too old. */
   version: string | null
-  /** Connected with an older extension than this Sillage hands out: worth downloading again. */
+  /**
+   * An older extension than this Sillage hands out: worth updating. Also set, while offline, for
+   * an extension Sillage turned away because it no longer speaks its protocol.
+   */
   outdated: boolean
   heldTabs: number
 }
@@ -232,3 +243,16 @@ export interface UserBrowserDevicesDto {
 export interface UserBrowserExtensionFolderDto {
   path: string
 }
+
+/**
+ * What the extension's link page needs to link the browser it runs in: the address that browser
+ * reaches Sillage at, and a single-use ticket. Sillage opens that page when it finds the extension
+ * installed, from the Chrome Web Store for instance, with nothing stamped in it.
+ */
+export interface UserBrowserLinkTicketDto {
+  instance: string
+  ticket: string
+}
+
+/** The page of the extension that links the browser it runs in; web pages may open it. */
+export const USER_BROWSER_LINK_PAGE = `${USER_BROWSER_EXTENSION_ORIGIN}/link.html`

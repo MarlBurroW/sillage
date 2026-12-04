@@ -1,10 +1,14 @@
 import { oklchHex } from './color.js'
+import { ENGINE } from './engine-info.js'
 import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from './groups.js'
 import { actInPage, overlayInPage, type PageAction, type PageResult } from './page.js'
 import { RequestError, type Owner, type ReleaseReason, type TabInfo, type Theme } from './protocol.js'
 import { readSession, writeSession, type HeldTab } from './storage.js'
 
 const DEBUGGER_VERSION = '1.3'
+
+/** Points the debugger's evaluation at the element a snapshot reference names (see `evaluate`). */
+const EVALUATE_MARK = 'data-sillage-evaluate'
 
 /** Tab group labels stay short in the tab strip. */
 const GROUP_TITLE_MAX = 28
@@ -29,9 +33,6 @@ export class TabController {
   /** Group operations in flight: their own `groupId` change events are not the user's doing. */
   private readonly grouping = new Set<number>()
   private lastForward = 0
-  /** In-page engine sent by Sillage on connection; never stored, so it always matches the daemon. */
-  private engine: { version: string; code: string } | null = null
-  private worldReady = false
 
   constructor(private readonly isEnabled: () => boolean, private readonly events: Events, private readonly look: () => Theme) {}
 
@@ -207,34 +208,60 @@ export class TabController {
     return chrome.debugger.sendCommand(target, method, params)
   }
 
-  setEngine(engine: { version: string; code: string }): void {
-    this.engine = engine
+  /**
+   * One action of the page engine this extension carries, in its isolated world. A new document
+   * has no engine yet: it is installed from the packaged file, then the call is replayed.
+   * `evaluate`, the agent's own function, goes through the debugger instead.
+   */
+  async engineCall(tabId: number, name: string, args: Record<string, unknown> | undefined): Promise<unknown> {
+    this.assertEnabled()
+    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    return name === 'evaluate' ? this.evaluate(tabId, args ?? {}) : this.inPage(tabId, name, args ?? {})
+  }
+
+  private async inPage(tabId: number, name: string, args: Record<string, unknown>): Promise<unknown> {
+    const call = async (): Promise<unknown> => (await chrome.scripting.executeScript({ target: { tabId }, func: callEngine, args: [ENGINE.version, name, args], injectImmediately: true }))[0]?.result
+    let result = await call()
+    if (result && typeof result === 'object' && 'needsEngine' in result) {
+      await chrome.scripting.executeScript({ target: { tabId }, files: ['engine.js'], injectImmediately: true })
+      result = await call()
+    }
+    return result ?? { error: 'The page did not answer: it may still be loading, or Chrome protects it.' }
   }
 
   /**
-   * One action of the in-page engine, in the extension's user-script world. A new document has no
-   * engine yet: it is installed from the copy Sillage sent, then the call is replayed.
+   * The agent's own function, in the page's main world through the debugger: the Chrome Web Store
+   * only lets an extension run code it did not ship that way. Chrome shows its debugging banner
+   * for the length of the call. A snapshot reference reaches the function as its argument through
+   * an attribute the engine sets and the evaluation removes.
    */
-  async engineCall(tabId: number, version: string, name: string, args: Record<string, unknown> | undefined): Promise<unknown> {
-    this.assertEnabled()
-    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
-    const api = chrome.userScripts
-    if (!api) throw new RequestError('user_scripts_off', 'Chrome\'s “Allow User Scripts” switch is off for the Sillage extension, so it cannot act in pages. The extension popup shows the user where to turn it on.')
-    if (!this.worldReady) {
-      // `browser_evaluate` compiles the agent's function: allowed in this world only.
-      await api.configureWorld({ worldId: WORLD, csp: "script-src 'self' 'unsafe-eval'", messaging: false }).catch(() => {})
-      this.worldReady = true
+  private async evaluate(tabId: number, args: Record<string, unknown>): Promise<unknown> {
+    const source = typeof args.function === 'string' ? args.function.trim() : ''
+    if (!source) return { error: 'A `function` to evaluate is required.' }
+    let mark: string | null = null
+    if (typeof args.target === 'string' && args.target) {
+      mark = crypto.randomUUID()
+      const marked = (await this.inPage(tabId, 'mark', { target: args.target, name: EVALUATE_MARK, value: mark })) as { error?: string } | null
+      if (marked?.error) return marked
     }
-    const tag = JSON.stringify(version)
-    const call = `(globalThis.__sillageEngine && globalThis.__sillageEngine.version === ${tag}) ? globalThis.__sillageEngine.call(${JSON.stringify(name)}, ${JSON.stringify(args ?? {})}) : { needsEngine: true }`
-    const run = async (code: string): Promise<unknown> => (await api.execute({ target: { tabId }, js: [{ code }], worldId: WORLD, injectImmediately: true }))[0]?.result
-    let result = await run(call)
-    if (result && typeof result === 'object' && 'needsEngine' in result) {
-      if (!this.engine || this.engine.version !== version) throw new RequestError('no_engine', 'The page engine has not arrived from Sillage yet: try again in a moment.')
-      await run(this.engine.code)
-      result = await run(call)
+    // A tab held through the debugger already has it; any other gets it for this call only.
+    const attached = this.held.get(tabId)?.mode === 'debugger'
+    if (!attached) {
+      try {
+        await chrome.debugger.attach({ tabId }, DEBUGGER_VERSION)
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        return { error: /already attached/i.test(message) ? 'Another debugger (DevTools or another extension) controls this tab, so the function cannot run there now.' : message }
+      }
     }
-    return result ?? { error: 'The page did not answer: it may still be loading, or Chrome protects it.' }
+    try {
+      const reply = (await chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', { expression: evaluation(source, mark), awaitPromise: true, returnByValue: true })) as
+        { result?: { value?: unknown }; exceptionDetails?: { text?: string; exception?: { description?: string } } } | undefined
+      if (reply?.exceptionDetails) return { error: reply.exceptionDetails.exception?.description ?? reply.exceptionDetails.text ?? 'The function threw.' }
+      return { value: reply?.result?.value }
+    } finally {
+      if (!attached) await chrome.debugger.detach({ tabId }).catch(() => {})
+    }
   }
 
   /** Loads a URL in a held tab and returns once it finished loading (or after 30 s). */
@@ -302,7 +329,8 @@ export class TabController {
   }
 
   onDebuggerDetach(source: chrome.debugger.Debuggee): void {
-    if (source.tabId === undefined || !this.held.has(source.tabId)) return
+    // A tab driven from the page only had the debugger for an evaluation: it stays held.
+    if (source.tabId === undefined || this.held.get(source.tabId)?.mode !== 'debugger') return
     void this.release(source.tabId, 'debugger_detached')
   }
 
@@ -403,8 +431,34 @@ export class TabController {
   }
 }
 
-/** User-script world of the engine, apart from any other user script. */
-const WORLD = 'sillage'
+/**
+ * Runs in the page's isolated world, where `engine.js` installed the engine: Chrome serializes this
+ * function, so it must stand alone. A missing or older engine asks for the packaged one.
+ */
+function callEngine(version: string, name: string, args: Record<string, unknown>): unknown {
+  const engine = (globalThis as { __sillageEngine?: { version: string; call(name: string, args: Record<string, unknown>): unknown } }).__sillageEngine
+  return engine && engine.version === version ? engine.call(name, args) : { needsEngine: true }
+}
+
+/** The expression the debugger evaluates: the agent's function, its element if any, a JSON-safe result. */
+function evaluation(source: string, mark: string | null): string {
+  const element = mark
+    ? `(() => { const node = document.querySelector('[${EVALUATE_MARK}="${mark}"]'); node?.removeAttribute('${EVALUATE_MARK}'); return node })()`
+    : 'null'
+  return `(async () => { const fn = (${source}); const element = ${element}; return (${serializable.toString()})(await (element ? fn(element) : fn())) })()`
+}
+
+/** Results travel back as JSON: elements and cycles become descriptions. Sent as source: standalone. */
+function serializable(value: unknown): unknown {
+  if (value === undefined) return 'undefined'
+  if (value instanceof Element) return `<${value.tagName.toLowerCase()}${value.id ? `#${value.id}` : ''}> ${(value.textContent || '').trim().slice(0, 200)}`
+  try {
+    const json = JSON.stringify(value)
+    return json === undefined ? String(value) : JSON.parse(json)
+  } catch {
+    return String(value)
+  }
+}
 
 /**
  * Resolves when the tab finished loading the navigation started after this call, after 30 s, or

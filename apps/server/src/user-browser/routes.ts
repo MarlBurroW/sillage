@@ -10,6 +10,7 @@ import {
   userBrowserRenameSchema,
   type UserBrowserDevicesDto,
   type UserBrowserExtensionFolderDto,
+  type UserBrowserLinkTicketDto,
 } from '@sillage/protocol'
 import { eq } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
@@ -120,6 +121,16 @@ export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: App
     const path = join(ctx.config.paths.data, USER_BROWSER_EXTENSION_FOLDER)
     writeExtensionFolder(dist, path, { instance: requestOrigin(request), ticket: hub.issueTicket(user.id) })
     return { path }
+  })
+
+  /**
+   * For the extension's link page, which Sillage opens in this browser once it finds the extension
+   * installed with nothing stamped in it (from the Chrome Web Store). The page shows this address
+   * for the user to confirm, then spends the ticket as a download would.
+   */
+  app.post('/api/user-browser/link-ticket', async (request): Promise<UserBrowserLinkTicketDto> => {
+    const user = requireUser(request)
+    return { instance: requestOrigin(request), ticket: hub.issueTicket(user.id) }
   })
 }
 
