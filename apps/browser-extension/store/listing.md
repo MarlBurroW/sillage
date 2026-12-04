@@ -3,7 +3,19 @@
 What the developer dashboard asks for, field by field, for item `jlbaifpkndkgaefdmfojadbonjdlmpjd`.
 The package comes from `pnpm --filter @sillage/browser-extension package:store`. The store shows the
 name and the summary from the manifest (`_locales/*/messages.json`, `extName` and `extDescription`).
-The images are in `store/images/`.
+The images are on the website, in `site/extension/` (https://usesillage.dev/extension/).
+
+## Filling the dashboard
+
+The dashboard has no API for these pages, and Chrome lets no extension act on them. Two scripts, generated
+from this file, fill them from the page's own console (F12):
+
+- `node apps/browser-extension/scripts/store-fill.mjs --listing` for the Store listing page. It fills
+  the description of the language being edited, the category and the links, and uploads the images from
+  https://usesillage.dev/extension/, skipping those already there. Run it once per language.
+- `node apps/browser-extension/scripts/store-fill.mjs --privacy` for the Privacy practices page.
+
+Neither saves anything: they print what they filled, and the page is saved by hand.
 
 ## Store listing
 
@@ -22,7 +34,7 @@ You stay in control:
 • The extension talks only to the Sillage address you link it to. It sends nothing anywhere else: no analytics, no third party.
 • Agents read pages through their accessibility tree and act with ordinary page events, in the background. Only when an agent runs JavaScript of its own does Chrome show its debugging banner, for the length of that call.
 
-You need a Sillage instance: https://marlburrow.github.io/sillage/
+You need a Sillage instance: https://usesillage.dev/
 In Sillage, open Settings › Browser and choose “Link a browser”: Sillage finds the extension and links it after you confirm its address.
 ```
 
@@ -37,7 +49,7 @@ Tu gardes la main :
 • L’extension ne parle qu’à l’adresse Sillage à laquelle tu la lies. Elle n’envoie rien ailleurs : ni statistiques, ni tiers.
 • Les agents lisent les pages par leur arbre d’accessibilité et agissent par des événements de page ordinaires, en arrière-plan. Le bandeau de débogage de Chrome n’apparaît que lorsqu’un agent exécute son propre JavaScript, le temps de cet appel.
 
-Il te faut une instance Sillage : https://marlburrow.github.io/sillage/fr/
+Il te faut une instance Sillage : https://usesillage.dev/fr/
 Dans Sillage, ouvre Réglages › Navigateur et choisis « Lier un navigateur » : Sillage trouve l’extension et la lie après que tu as confirmé son adresse.
 ```
 
@@ -45,9 +57,9 @@ Dans Sillage, ouvre Réglages › Navigateur et choisis « Lier un navigateur »
 
 | Field | File |
 |---|---|
-| Store icon, 128 × 128 | `images/icon-128.png` |
-| Screenshots, 1280 × 800, in this order | `images/screenshot-1-agent-tab.png`, `images/screenshot-2-link.png`, `images/screenshot-3-settings.png` |
-| Small promo tile, 440 × 280 | `images/promo-small-440x280.png` |
+| Store icon, 128 × 128 | `icon-128.png` |
+| Screenshots, 1280 × 800, in this order | `screenshot-1-agent-tab.png`, `screenshot-2-link.png`, `screenshot-3-settings.png` |
+| Small promo tile, 440 × 280 | `promo-small-440x280.png` |
 
 `node scripts/store-images.mjs` (after `build.mjs`) renders all of them but the Settings screenshot,
 which is `settings-desktop.png` from `scripts/user-browser-ui-check.mjs`, scaled to 1280 × 800.
@@ -85,7 +97,7 @@ When an agent asks to evaluate JavaScript in a page (its browser_evaluate tool),
 - Certify: not sold or transferred to third parties; not used or transferred for purposes unrelated to
   the single purpose; not used to determine creditworthiness or for lending.
 
-**Privacy policy:** https://marlburrow.github.io/sillage/extension-privacy.html
+**Privacy policy:** https://usesillage.dev/extension-privacy.html
 
 ## Distribution
 

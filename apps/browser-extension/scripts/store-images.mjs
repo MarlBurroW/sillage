@@ -2,7 +2,8 @@
 // the store asks), the small promo tile, which the store cannot localize, and two 1280 × 800
 // screenshots of the built extension's own pages (the frame on a tab an agent holds, the link
 // page) with a stand-in for the `chrome` API. The Settings screenshot comes from
-// `scripts/user-browser-ui-check.mjs`. Run after `build.mjs`; writes to `store/images/`.
+// `scripts/user-browser-ui-check.mjs`. Run after `build.mjs`; writes to the website's `extension/`
+// folder, where the listing's fill script fetches them from (`store/listing.md`).
 import { once } from 'node:events'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -13,7 +14,7 @@ import { chromium } from 'playwright'
 import { popupChromeStub } from '../../../scripts/extension-popup-stub.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const out = join(root, 'store/images')
+const out = join(root, '../../site/extension')
 const font = pathToFileURL(join(root, 'static/fonts/archivo-latin.woff2')).href
 const MARK = `<path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/>
 <path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/>
