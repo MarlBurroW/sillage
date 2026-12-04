@@ -24,6 +24,8 @@ export interface WatchedRun {
   /** Terminal of a task, or of a service without systemd; null for a systemd unit. */
   terminalId: string | null
   startedAt: number
+  /** A service whose start was announced: still followed, so a failure soon after is reported. */
+  announced?: boolean
 }
 
 let watched: WatchedRun[] = []
@@ -32,6 +34,10 @@ const watchListeners = new Set<() => void>()
 function setWatched(next: WatchedRun[]): void {
   watched = next
   for (const listener of watchListeners) listener()
+}
+
+export function markRunAnnounced(actionId: string): void {
+  setWatched(watched.map((run) => (run.actionId === actionId ? { ...run, announced: true } : run)))
 }
 
 export function unwatchRun(actionId: string): void {
