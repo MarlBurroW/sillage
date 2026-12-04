@@ -168,16 +168,34 @@ jobs:
           path: desktop
       # Publish channel metadata after packages so updaters never discover
       # an incomplete release.
+      # A rerun (a platform whose runner never came, rebuilt later) finds the
+      # other platforms already attached: send only what the release lacks.
+      # Skipping rather than --clobber keeps published files in place, so an
+      # updater never sees one missing between delete and upload.
       - name: Attach the desktop app to the release
         run: |
           shopt -s nullglob
-          packages=(desktop/Sillage-*)
-          channels=(desktop/latest*.yml)
-          if [ ${#packages[@]} -eq 0 ]; then
-            echo "::warning::aucun paquet de bureau à publier"
+          mapfile -t published < <(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          missing() {
+            local file name
+            for file in "$@"; do
+              name=$(basename "$file")
+              if printf '%s\n' "${published[@]}" | grep -Fxq -- "$name"; then
+                echo "déjà publié : $name" >&2
+              else
+                printf '%s\n' "$file"
+              fi
+            done
+          }
+          mapfile -t packages < <(missing desktop/Sillage-*)
+          mapfile -t channels < <(missing desktop/latest*.yml)
+          if [ ${#packages[@]} -eq 0 ] && [ ${#channels[@]} -eq 0 ]; then
+            echo "::warning::aucun fichier de bureau à publier"
             exit 0
           fi
-          gh release upload "$GITHUB_REF_NAME" "${packages[@]}" --repo "$GITHUB_REPOSITORY"
+          if [ ${#packages[@]} -gt 0 ]; then
+            gh release upload "$GITHUB_REF_NAME" "${packages[@]}" --repo "$GITHUB_REPOSITORY"
+          fi
           if [ ${#channels[@]} -gt 0 ]; then
             gh release upload "$GITHUB_REF_NAME" "${channels[@]}" --repo "$GITHUB_REPOSITORY"
           fi
