@@ -21,3 +21,5 @@ data/
 
 # Playwright MCP snapshots, written to the working directory when no --output-dir is given
 .playwright-mcp/
+# Chrome Web Store packages (apps/browser-extension/scripts/package-store.mjs)
+apps/browser-extension/out/

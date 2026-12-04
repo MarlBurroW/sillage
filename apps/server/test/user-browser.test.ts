@@ -13,6 +13,7 @@ import {
   USER_BROWSER_EXTENSION_FOLDER,
   USER_BROWSER_MCP_SERVER_NAME,
   USER_BROWSER_EXTENSION_ID,
+  USER_BROWSER_LEGACY_EXTENSION_ID,
   USER_BROWSER_EXTENSION_PATH,
   USER_BROWSER_PROOF_LABELS,
   USER_BROWSER_PROTOCOL_VERSION,
@@ -23,6 +24,7 @@ import { DbDeviceStore, EnrollmentTickets, MemoryDeviceStore, TICKET_TTL_MS } fr
 import { createUserBrowserHub, userBrowserMcpServer, userBrowserNote } from '../src/user-browser/service.js'
 import { composeEngine } from '../../browser-extension/scripts/engine.mjs'
 import { CLOSE, UserBrowserHub } from '../src/user-browser/hub.js'
+import { isExtensionHandshake } from '../src/http/extension-origin.js'
 import { writeExtensionFolder } from '../src/user-browser/package.js'
 import { userBrowserTheme } from '../src/user-browser/theme.js'
 import { callUserBrowserTool } from '../src/user-browser/tools.js'
@@ -34,6 +36,15 @@ test('the manifest key pins the extension ID the daemon accepts', async () => {
   const digest = createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex').slice(0, 32)
   const id = [...digest].map((char) => String.fromCharCode(97 + parseInt(char, 16))).join('')
   assert.equal(id, USER_BROWSER_EXTENSION_ID)
+})
+
+test('the socket lets in the store extension, and the one before it so it hears it is too old', () => {
+  const upgrade = (origin?: string) => ({ method: 'GET', url: `${USER_BROWSER_EXTENSION_PATH}?attempt=1`, headers: origin ? { origin } : {} }) as never
+  assert.equal(isExtensionHandshake(upgrade(`chrome-extension://${USER_BROWSER_EXTENSION_ID}`)), true)
+  assert.equal(isExtensionHandshake(upgrade(`chrome-extension://${USER_BROWSER_LEGACY_EXTENSION_ID}`)), true)
+  assert.equal(isExtensionHandshake(upgrade(`chrome-extension://${'a'.repeat(32)}`)), false)
+  assert.equal(isExtensionHandshake(upgrade('https://site.example')), false)
+  assert.equal(isExtensionHandshake(upgrade()), false)
 })
 
 test('the extension copy of the wire contract agrees with the protocol package', async () => {

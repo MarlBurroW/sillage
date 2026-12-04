@@ -5,7 +5,7 @@
   "version": "0.7.0",
   "default_locale": "en",
   "minimum_chrome_version": "125",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqvnXwM0Fs2KpggMzaPR835/JEoH04Z3mi4kSlqk+0ZErhUn2Nj6X38X9IJNL8pqufOlkOV4ABA7A2zfUAJSWMZH0HT+wlKpep6vM8TXpoYD+jC+V/k4inAPi8QnEz0Lr4rv/nF/fu3yYw2i9l9kYPnH1G/UNbv7Z5dhKSh+WtRd2bNLkU2NjGtGMQdicNnPIR623V6ptyrJ9FUfQDUS5k7npZrFPSjcYww3cuhvG0mtCa0xY7SMzSWJRobtxprS8Hs8z4dytzJbVYpSvDJTKgqQpremxK6/mqUBjghAs8p5E1QsIf6siAgrshRmTEh9YY2U72XqK4F4RfVgoUx1rWQIDAQAB",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjkdM8pyXQh+2/VwrTdSXQPI061Pwu2I4VdUH8IqhwOkTafwGsGALBod4idvwe+GYKA4MGeF4TAIQ5yySnDHPUCecdXXhVU0quqZydsDLASjMIPCPj7xykIDy3Uadb8jp9jlmv0a7X6DI/qqzaTz/XgbvJ7rCKymon4tqjv6I9cAgRPsuNuapPu247aNOpYOvXAMkXsARwqqKo/JBpITdgDTucrjG71JBPFS6+M74yRmcOI6sITfIea3L+1PyHU0x/hk4rW+e3iRdqKBJC9bCTSCIopg0uOzVlTfv+soYZ114KcoZiUE1HoievV/c1KFsHm3KyiLAe41RvDdRwcaGuwIDAQAB",
   "permissions": ["debugger", "scripting", "tabs", "tabGroups", "storage", "alarms"],
   "host_permissions": ["<all_urls>"],
   "web_accessible_resources": [{ "resources": ["link.html"], "matches": ["<all_urls>"] }],

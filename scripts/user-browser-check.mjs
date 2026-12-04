@@ -243,7 +243,7 @@ try {
   log('chrome', (await browser.send('Browser.getVersion')).product)
 
   // The extension's worker, for the harness to flip the switch as the popup does.
-  const EXTENSION_ID = 'ceikhhddhfbfekbdpckfjbckjmpennff'
+  const EXTENSION_ID = 'jlbaifpkndkgaefdmfojadbonjdlmpjd'
   const worker = await until('extension worker', async () => {
     const targets = (await browser.send('Target.getTargets')).targetInfos
     const found = targets.find((target) => target.type === 'service_worker' && target.url === `chrome-extension://${EXTENSION_ID}/background.js`)

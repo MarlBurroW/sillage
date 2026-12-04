@@ -23,12 +23,19 @@ import { z } from 'zod'
 export const USER_BROWSER_PROTOCOL_VERSION = 2
 
 /**
- * Fixed by the public `key` in the extension manifest, so every instance and every Chromium
- * browser (Chrome, Edge, Brave) sees the same ID. The daemon accepts WebSocket upgrades from this
- * origin only. Must match `apps/browser-extension/static/manifest.json`.
+ * The Chrome Web Store item's ID. Its public `key` sits in the extension manifest, so the store
+ * install, the download and the Desktop app's folder share it, in every Chromium browser (Chrome,
+ * Edge, Brave). Must match `apps/browser-extension/static/manifest.json`.
  */
-export const USER_BROWSER_EXTENSION_ID = 'ceikhhddhfbfekbdpckfjbckjmpennff'
+export const USER_BROWSER_EXTENSION_ID = 'jlbaifpkndkgaefdmfojadbonjdlmpjd'
 export const USER_BROWSER_EXTENSION_ORIGIN = `chrome-extension://${USER_BROWSER_EXTENSION_ID}`
+/**
+ * The ID of extensions before 0.7.0, made with a key of our own. Still let in, so they hear that
+ * they are too old (4426) instead of being turned away at the door.
+ */
+export const USER_BROWSER_LEGACY_EXTENSION_ID = 'ceikhhddhfbfekbdpckfjbckjmpennff'
+/** The only origins the daemon accepts the extension's WebSocket from: a web page cannot claim one. */
+export const USER_BROWSER_EXTENSION_ORIGINS: readonly string[] = [USER_BROWSER_EXTENSION_ORIGIN, `chrome-extension://${USER_BROWSER_LEGACY_EXTENSION_ID}`]
 
 /** MCP server name of the tools that drive the user's browser (`mcp/user-browser-mcp.mjs`). */
 export const USER_BROWSER_MCP_SERVER_NAME = 'user-browser'

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "package:store": "node scripts/build.mjs && node scripts/package-store.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.9"

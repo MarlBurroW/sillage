@@ -1,0 +1,91 @@
+# Chrome Web Store listing
+
+What the developer dashboard asks for, field by field, for item `jlbaifpkndkgaefdmfojadbonjdlmpjd`.
+The package comes from `pnpm --filter @sillage/browser-extension package:store`. The store shows the
+name and the summary from the manifest (`_locales/*/messages.json`, `extName` and `extDescription`).
+The images are in `store/images/`.
+
+## Store listing
+
+**Category:** Developer Tools.
+**Languages:** English (default) and French. Add French with the language menu at the top of the
+Store listing tab.
+
+### Description (English)
+
+```text
+Sillage is a self-hosted workspace for coding agents such as Claude Code, Codex and GitHub Copilot. This extension lets the agents of your own Sillage use this browser: open a page, read it, click, type, fill in a form, with the accounts you are signed in to.
+
+You stay in control:
+• Nothing happens until you turn the switch on in the extension. Turning it off hands every tab back at once.
+• Agents work in tab groups named after their session, and a frame marks each tab they use, with a button to take it back.
+• The extension talks only to the Sillage address you link it to. It sends nothing anywhere else: no analytics, no third party.
+• Agents read pages through their accessibility tree and act with ordinary page events, in the background. Only when an agent runs JavaScript of its own does Chrome show its debugging banner, for the length of that call.
+
+You need a Sillage instance: https://marlburrow.github.io/sillage/
+In Sillage, open Settings › Browser and choose “Link a browser”: Sillage finds the extension and links it after you confirm its address.
+```
+
+### Description (French)
+
+```text
+Sillage est un espace de travail auto-hébergé pour les agents de code comme Claude Code, Codex ou GitHub Copilot. Cette extension permet aux agents de ton propre Sillage d’utiliser ce navigateur : ouvrir une page, la lire, cliquer, taper, remplir un formulaire, avec les comptes auxquels tu es connecté.
+
+Tu gardes la main :
+• Rien ne se passe tant que tu n’as pas activé l’interrupteur dans l’extension. L’éteindre te rend tous les onglets d’un coup.
+• Les agents travaillent dans des groupes d’onglets au nom de leur session, et un cadre marque chaque onglet qu’ils utilisent, avec un bouton pour le reprendre.
+• L’extension ne parle qu’à l’adresse Sillage à laquelle tu la lies. Elle n’envoie rien ailleurs : ni statistiques, ni tiers.
+• Les agents lisent les pages par leur arbre d’accessibilité et agissent par des événements de page ordinaires, en arrière-plan. Le bandeau de débogage de Chrome n’apparaît que lorsqu’un agent exécute son propre JavaScript, le temps de cet appel.
+
+Il te faut une instance Sillage : https://marlburrow.github.io/sillage/fr/
+Dans Sillage, ouvre Réglages › Navigateur et choisis « Lier un navigateur » : Sillage trouve l’extension et la lie après que tu as confirmé son adresse.
+```
+
+### Images
+
+| Field | File |
+|---|---|
+| Store icon, 128 × 128 | `images/icon-128.png` |
+| Screenshots, 1280 × 800 | `images/screenshot-*.png` |
+| Small promo tile, 440 × 280 | `images/promo-small-440x280.png` |
+
+## Privacy practices
+
+**Single purpose**
+
+```text
+Let the coding agents of the user's own self-hosted Sillage use tabs of this browser, while the user's switch in the extension is on: open, read and act in pages for them.
+```
+
+**Permission justifications**
+
+| Permission | Justification |
+|---|---|
+| `debugger` | Runs the JavaScript an agent asks to evaluate in a tab it holds (`Runtime.evaluate`), attached for the length of that call only; Chrome shows its debugging banner meanwhile. Nothing else uses it. |
+| `scripting` | Injects the page engine packaged in the extension into the tabs an agent holds, to read the page's accessibility tree and act with page events, and draws the frame that marks those tabs. |
+| `tabs` | Lists the user's tabs for their agent (title and address), opens tabs for it in the background, and follows their loading. |
+| `tabGroups` | Groups the tabs each agent session holds under its name and colour, so the user sees at a glance which tabs an agent uses. |
+| `storage` | Keeps, in this browser only, the link to the user's Sillage, the switch, the browser's name and colours, and the tabs agents hold. |
+| `alarms` | Wakes the extension periodically to reconnect to the user's Sillage after it restarts or the network drops. |
+| Host permission `<all_urls>` | Agents act on whatever site the user asks them to, with the user's accounts. The extension only touches the tabs an agent opened or the user handed over, and only while the switch is on. |
+
+**Remote code:** Yes.
+
+```text
+When an agent asks to evaluate JavaScript in a page (its browser_evaluate tool), the code runs through the chrome.debugger API (Runtime.evaluate), in a tab the agent holds while the user's switch is on, with Chrome's debugging banner shown during the call. Everything else uses the page engine packaged in the extension: the user's Sillage only sends the name of an action from a fixed list (open, read, click, hover, type, select, press a key, upload a file) and its arguments.
+```
+
+**Data usage**
+
+- Website content: the text and structure of the pages an agent reads, sent to the user's own Sillage.
+- Web history: the titles and addresses of the browser's tabs, listed for the user's agent.
+- Certify: not sold or transferred to third parties; not used or transferred for purposes unrelated to
+  the single purpose; not used to determine creditworthiness or for lending.
+
+**Privacy policy:** https://marlburrow.github.io/sillage/extension-privacy.html
+
+## Distribution
+
+**Visibility:** Unlisted for the first version (decision pending with the user): Sillage's link dialog
+holds the store link, and people without a Sillage instance do not come across it.
+**Regions:** All regions.

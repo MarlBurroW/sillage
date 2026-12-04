@@ -4,7 +4,7 @@ import type { WebSocket as ServerSocket } from 'ws'
 import {
   USER_BROWSER_AGENT_PREFIX,
   USER_BROWSER_CDP_PREFIX,
-  USER_BROWSER_EXTENSION_ORIGIN,
+  USER_BROWSER_EXTENSION_ORIGINS,
   USER_BROWSER_EXTENSION_FOLDER,
   USER_BROWSER_EXTENSION_PATH,
   userBrowserRenameSchema,
@@ -33,7 +33,7 @@ export function registerUserBrowserRoutes(app: FastifyInstance, hub: UserBrowser
   app.get(USER_BROWSER_EXTENSION_PATH, { websocket: true }, (socket: ServerSocket, request) => {
     // Only the Sillage extension: a web page cannot fake this origin, so a site the user visits
     // cannot open this socket from their browser.
-    if (request.headers.origin !== USER_BROWSER_EXTENSION_ORIGIN) {
+    if (!USER_BROWSER_EXTENSION_ORIGINS.includes(request.headers.origin ?? '')) {
       socket.close(CLOSE.forbidden, 'origin')
       return
     }
