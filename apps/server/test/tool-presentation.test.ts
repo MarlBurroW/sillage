@@ -102,8 +102,21 @@ test('MCP origins and text blocks survive all adapter encodings without misclass
     assert.equal(toolSummary(tool(name, { element: 'Submit button', ref: 'e12' }))?.text, 'Submit button')
   }
   assert.equal(toolLabel('mcp__sillage-browser__browser_future_tool'), 'browser future tool')
-  assert.equal(toolIntent(tool('mcp__sillage-browser__browser_snapshot', {})), 'inspect')
-  assert.equal(toolIntent(tool('mcp__sillage-browser__browser_click', {})), 'other')
+  // Reading a page and acting on it alternate: one kind of work, so one section.
+  assert.equal(toolIntent(tool('mcp__sillage-browser__browser_snapshot', {})), 'browse')
+  assert.equal(toolIntent(tool('mcp__sillage-browser__browser_click', {})), 'browse')
+  // The user's own browser is Sillage's too, whatever each adapter makes of its name.
+  for (const item of [
+    tool('mcp__user-browser__browser_click', {}),
+    tool('mcp__user_browser__browser_click', {}),
+    tool('user-browser/browser_click', {}),
+    tool(...Object.values(opencodeTool('user-browser_browser_click', {}, ['user-browser'])) as [string, unknown]),
+    tool(...Object.values(grokTool('use_tool', { tool_name: 'user-browser__browser_click', tool_input: {} })) as [string, unknown]),
+  ]) {
+    assert.equal(toolOrigin(item.name).kind, 'sillage', item.name)
+    assert.equal(toolOrigin(item.name).name, 'browser_click', item.name)
+    assert.equal(toolLabel(item.name), 'Click')
+  }
   assert.equal(toolSummary(tool('mcp__sillage-browser__browser_navigate', { url: 'https://example.com' }))?.text, 'https://example.com')
   assert.equal(toolOrigin('Collaboration/spawnAgent').kind, 'native')
   assert.equal(toolOrigin('Codex/futureTool').kind, 'native')

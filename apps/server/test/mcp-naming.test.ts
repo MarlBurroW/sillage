@@ -51,6 +51,11 @@ test('Codex keeps user HTTP servers separate from its built-in transport and inv
   assert.equal(overrides.sillage_builtin!.url, undefined)
   assert.equal(overrides.sillage_builtin!.command, process.execPath)
   assert.equal(isReservedMcpServerName('SILLAGE_BUILTIN'), true)
+  // Both browsers too, whichever separator: the interface shows every spelling as Sillage's own.
+  assert.equal(isReservedMcpServerName('user_browser'), true)
+  assert.equal(isReservedMcpServerName('Sillage-Browser'), true)
+  assert.equal(isReservedMcpServerName('sillage-builtin'), true)
+  assert.equal(isReservedMcpServerName('github'), false)
   const statuses = fromCodexMcpStatus([
     codexStatus('sillage_builtin'),
     codexStatus('sillage'),
