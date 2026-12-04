@@ -28,6 +28,7 @@ import { serializeRequest } from './redact.js'
 import { registerIdentityHook } from './identity.js'
 import { registerLocalOriginGuard } from './local-origin.js'
 import { registerServerOriginGuard } from './server-origin.js'
+import { registerSecurityHeaders } from './security-headers.js'
 import { publicUrlOf } from '../settings/app-settings.js'
 import { INSTANCE_PROFILE } from '../instance/profile.js'
 import { RemoteAccessService } from '../remote-access/service.js'
@@ -236,6 +237,7 @@ export async function buildApp(
     limits: { files: 1, fileSize: MAX_ATTACHMENT_BYTES },
   })
 
+  registerSecurityHeaders(app)
   registerIdentityHook(app, ctx)
   if (!remoteAccess) registerServerOriginGuard(app, () => publicUrlOf(ctx.db, ctx.config))
 
@@ -409,7 +411,7 @@ export async function buildApp(
  * Node server. During development, Vite serves the UI and proxies /api, so dist/
  * is absent and we simply return JSON.
  */
-async function registerWebClient(app: FastifyInstance, ctx: AppContext): Promise<void> {
+export async function registerWebClient(app: FastifyInstance, ctx: Pick<AppContext, 'config'>): Promise<void> {
   const indexPath = join(ctx.config.paths.webRoot, 'index.html')
   const hasBuild = existsSync(indexPath)
 
