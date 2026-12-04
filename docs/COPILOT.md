@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.119**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.120**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,9 +8,9 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117**, **1.0.118** and **1.0.119** were then compared with
-it on the scripted provider only (see [1.0.117](#10117), [1.0.118](#10118) and
-[1.0.119](#10119)):
+cover the same ground; **1.0.117**, **1.0.118**, **1.0.119** and **1.0.120** were then
+compared with it on the scripted provider only (see [1.0.117](#10117),
+[1.0.118](#10118), [1.0.119](#10119) and [1.0.120](#10120)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -369,6 +369,26 @@ command list, the frames of a turn with a shell call, `copilot --help` and
   show it; not probed.
 - `sessionDirectoryTool` (`change_session_directory`, off by default) already existed in
   1.0.118's help. Sillage does not turn it on.
+
+## 1.0.120
+
+Compared with 1.0.119 on the scripted provider (4 Dec 2026), with a fresh
+`COPILOT_HOME`; no signed-in turn. The `initialize` answer, the `session/new` answer
+(models, modes, the three session options), the command list, the frames of a turn with a
+shell call in Plan mode, and a `session/load` followed by a turn are identical; only the
+system prompt grew by a few tokens. A session written by 1.0.119 resumes under 1.0.120
+with its Plan mode, so accounts keep their history across the upgrade. What differs:
+
+- `copilot --help` gains `--blind` (hide the model during blind evaluations) and the
+  repeatable `--extension-preload <file>`, and `copilot help` lists an `agents` topic.
+  Neither concerns an ACP client.
+- `session-events.schema.json` adds only optional fields: `routedAutoTier` on usage
+  (marked internal), `rememberedConsent` on extension events, `choiceRevision` on session
+  options and an experimental `sensitivityLabel` on tool results. Sillage reads none of
+  them; the routed model it bills comes from `assistant.usage`, unchanged.
+- The release notes say Copilot now recovers by itself from authorization errors caused
+  by a plan change, which should spare a re-sign-in in Sillage after a plan switch; not
+  probed (it needs a signed-in account changing plans).
 
 ## Sources
 
