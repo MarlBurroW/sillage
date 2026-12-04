@@ -666,3 +666,28 @@ no longer refresh before every request; MCP forms can be accepted again after an
 field was filled and emptied; starting several worktree-isolated agents at once no longer
 fails with "failed to read commondir"; `~/.claude.json` is no longer reset to defaults when
 the drive errors at startup.
+
+## December 4, 2026 addendum: target 2.1.336
+
+Card #195 bumps the target to 2.1.336 and the SDK to `^0.3.336`. The host's native binary
+is **2.1.334**; Sillage's managed prefix is still 2.1.332. Probe: the downloaded 2.1.336
+binary under `/var/tmp`, SDK 0.3.336, empty `CLAUDE_CONFIG_DIR`: initialize answers with
+the same commands and model aliases. `mcpServersDelivery` is unchanged, so the MCP delivery
+floor stays 2.1.326.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| `startup_failure_reason: 'org_signin_ended'`: the organization sign-in ended and the CLI removed it; the fix is a new sign-in, and the host must not log out first | Coded `claude_host_auth_failed` / `claude_account_auth_failed`, so the thread offers the existing sign-in fix. Sillage never runs `claude auth logout` | Unit test |
+| `PermissionDecisionClassification` gains `config` for answers the host decided by itself | Not set: every Sillage answer comes from a person, so the CLI's default inference stays right | Read of `requestPermission` |
+| `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS` lengthens the default limit of background shell commands in SDK sessions, leaving foreground timeouts alone | Policy decision added to card #12 (it removes the side effect of option 2 there) | Changelog |
+| Status line `used_percentage` now counts against the auto-compact window, like `/context` | Added to card #184 (threshold on the context gauge) | Changelog |
+| Artifact tool list gains `lastViewedAt` | Not rendered | Type diff |
+
+Fixes that explain behaviour seen in Sillage: a session that stopped answering prompts
+without an error (regression in 2.1.335); a message stopped right after sending lost from
+SDK sessions; a command still running in the background after being reported stopped when
+Stop came right after Send now; a finished tool call running again when its permission
+answer was repeated in a transcript over 5 MB; typed `/mcp__server__prompt` commands sent
+as plain text while the server was still connecting; HTTP MCP servers whose change stream is
+never acknowledged no longer delay their tools by up to 25 seconds; lower memory use in
+long SDK sessions.
