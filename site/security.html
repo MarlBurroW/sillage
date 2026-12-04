@@ -53,7 +53,7 @@
     <section class="page-intro wrap" aria-labelledby="security-title">
       <h1 id="security-title">Security and privacy</h1>
       <p class="lede">Sillage runs coding agents that read and change files on a machine you own. Here is what it keeps, what it sends, who can reach it, and where its protection stops.</p>
-      <p class="security-checked">Checked against the code of <a href="changelog.html#v0.45.0">v0.45.0</a> on <time datetime="2026-11-27">27 November 2026</time>.</p>
+      <p class="security-checked">Checked against the code of <a href="changelog.html#v0.53.0">v0.53.0</a> on <time datetime="2026-12-04">4 December 2026</time>.</p>
       <nav class="page-intro-meta" aria-label="On this page">
         <a class="link" href="#stays">What stays</a>
         <a class="link" href="#leaves">What leaves</a>
@@ -79,10 +79,11 @@
           <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#back-up-and-restore">Back up and restore</a>
         </div>
         <div class="facts">
-            <div><h3>Your workspace</h3><p>Projects, conversations, the board, memory and settings live in a SQLite database, next to attachments, worktrees and logs. There is no built-in backup: copy the data folder as the guide explains.</p></div>
+            <div><h3>Your workspace</h3><p>Projects, conversations, the board, memory and settings live in a SQLite database, next to attachments, images, worktrees and logs. There is no built-in backup: copy the data folder as the guide explains.</p></div>
             <div><h3>Agent sign-ins</h3><p>Each CLI keeps its own sign-in in its own folder, as it does in a terminal. Extra accounts get a folder of their own inside the data folder, except extra Claude sign-ins, which are encrypted in the database.</p></div>
-            <div><h3>Secrets</h3><p>MCP server secrets, Git credentials and extra Claude sign-ins are encrypted with AES-256-GCM, and saved secrets are never sent back to the browser. The key sits in the data folder, readable only by your user: this protects a copied database, not a machine whose disk someone can read.</p></div>
-            <div><h3>MCP servers</h3><p>Secrets reach an agent when its session starts. Recent Claude Code versions and the other CLIs receive their MCP servers over a private channel, not on a command line that other users of the machine could read with <code>ps</code>.</p></div>
+            <div><h3>Secrets</h3><p>MCP server secrets, the tokens of the MCP servers you sign in to, Git credentials and extra Claude sign-ins are encrypted with AES-256-GCM, and saved secrets are never sent back to the browser. The key sits in the data folder, readable only by your user: this protects a copied database, not a machine whose disk someone can read.</p></div>
+            <div><h3>MCP servers</h3><p>Secrets reach an agent when its session starts. Recent Claude Code versions and the other CLIs receive their MCP servers over a private channel, not on a command line that other users of the machine could read with <code>ps</code>. A server you sign in to with OAuth is reached through a relay inside Sillage that adds your token: the CLI never holds it.</p></div>
+            <div><h3>Logs</h3><p>The server log names the route and the field of a refused request, and masks passwords, tokens, API keys and secrets in it. Request lines drop sensitive query parameters.</p></div>
             <div><h3>Agent transcripts</h3><p>The CLIs also keep their own transcripts in their own folders. Deleting a conversation in Sillage leaves those files alone.</p></div>
         </div>
       </div>
@@ -101,10 +102,11 @@
             <tbody>
               <tr><th scope="row">GitHub releases API</th><td>When an administrator opens Sillage, at most once an hour. Desktop: at launch, then every four hours.</td><td>Update checks</td></tr>
               <tr><th scope="row">Public price lists (LiteLLM on GitHub, models.dev)</th><td>At startup, then once a day</td><td>Prices for the consumption dashboard</td></tr>
-              <tr><th scope="row">clau.de</th><td>Every 30 minutes; the player itself loads only once you switch the radio on</td><td>The address of the Claude FM radio stream</td></tr>
+              <tr><th scope="row">clau.de, YouTube</th><td>Every 30 minutes at most; the player itself loads only once you switch the radio on</td><td>The address of the Claude FM radio stream, or the title of the video you chose instead</td></tr>
               <tr><th scope="row">npm registry, dl.google.com</th><td>When an administrator installs or updates a CLI</td><td>Agent CLIs (Antigravity’s archive is checked against a pinned checksum)</td></tr>
               <tr><th scope="row">Your Git remotes, GitHub</th><td>Every two minutes, for projects with a remote or a board linked to GitHub</td><td>Branch, pull request and issue status</td></tr>
-              <tr><th scope="row">Skill sources, skills.sh</th><td>When an administrator refreshes or searches the skill library</td><td>Skills</td></tr>
+              <tr><th scope="row">Skill sources, skills.sh</th><td>When an administrator refreshes or searches the skill library, or an agent looks for a skill</td><td>Skills</td></tr>
+              <tr><th scope="row">MCP servers with OAuth sign-in</th><td>When you sign in, then when an agent’s request needs a fresh token</td><td>Sign-in, token renewal and the agents’ requests to that server</td></tr>
               <tr><th scope="row">Feeds you add</th><td>Hourly, once news is switched on (off by default)</td><td>Headlines while agents work</td></tr>
               <tr><th scope="row">Browser push services</th><td>When a session needs you, on Server, if you turned notifications on</td><td>Notifications</td></tr>
               <tr><th scope="row">Addresses you configure</th><td>Webhook calls and dictation, when you set them up</td><td>Automations, speech to text</td></tr>
@@ -127,7 +129,7 @@
         </div>
         <div class="facts">
             <div><h3>Accounts on Server</h3><p>Passwords are hashed with Argon2id. A session is a random token, stored hashed, in an HttpOnly cookie that is Secure over HTTPS, valid 30 days. Changing a password signs out the account’s other sessions. There is no two-factor authentication yet.</p></div>
-            <div><h3>Requests</h3><p>Five sign-in attempts per minute per address, then a pause. A request that changes something, or opens a live connection, must come from Sillage’s own origin.</p></div>
+            <div><h3>Requests</h3><p>Five sign-in attempts per minute per address, then a pause. A request that changes something, or opens a live connection, must come from Sillage’s own origin. Responses tell the browser not to guess content types, to keep the referrer inside Sillage, and to refuse being framed by another site.</p></div>
             <div><h3>API keys</h3><p>Scoped to projects, tasks, autonomous tasks or MCP. A key can also be limited to some projects, models or a budget, and given an expiry date. Shown once, stored hashed, revocable. A key cannot create another key.</p></div>
             <div><h3>Desktop</h3><p>Listens on <code>127.0.0.1</code> only and opens its window with a session handed over at launch: no password exists. Remote access is off by default; through Tailscale, it admits only the devices of the account that owns the machine.</p></div>
             <div><h3>Who decides</h3><p>Administrators own the instance-wide configuration, a project’s owner owns that project’s, and members work in a shared project without changing it.</p></div>
@@ -145,6 +147,8 @@
             <div><h3>Asking first</h3><p>No CLI starts with approvals off. Each begins in a mode that asks before acting, or, for Codex, works inside the workspace and asks before going beyond it. Modes that allow everything are a choice the conversation’s owner makes, or a project’s owner for its presets.</p></div>
             <div><h3>Agents starting agents</h3><p>A session that starts another one cannot give it wider permissions, and an API key needs the autonomous tasks scope to run without approvals.</p></div>
             <div><h3>Containing a task</h3><p>Give a task its own worktree so it works on its own branch, and turn on checkpoints to put files back as they were before a turn.</p></div>
+            <div><h3>Your GitHub access</h3><p>The GitHub token you connect in Sillage reaches the <code>git</code> and <code>gh</code> commands of your own sessions, after any sign-in the machine already has. Copilot sessions never receive it.</p></div>
+            <div><h3>Your own browser</h3><p>With the Sillage extension, agents act in your Chrome, signed in to your accounts. That is off until you link a browser yourself, and it lasts only while the extension’s switch is on, for your own conversations. The tabs an agent uses are framed in Sillage’s colours, and you can take one back at any time.</p></div>
             <div><h3>Shared servers</h3><p>Server accounts are meant for people you trust. Every agent runs under the same system account, so accounts separate projects and settings, not files. Do not host people you would not give a shell to.</p></div>
         </div>
       </div>
@@ -203,7 +207,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.45.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.45.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-11-27">27 November 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.53.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.53.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-04">4 December 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>

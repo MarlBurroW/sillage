@@ -149,6 +149,14 @@ The periodic cleanup removes expired, revoked and orphaned files.
   Appearance settings. Optionally add RSS or Atom feeds in News to read headlines
   while an agent works; the feed is off until you enable it.
 - **Full-text search** across every conversation in every project.
+- **Keyboard shortcuts.** Cmd/Ctrl+Shift+O starts a conversation, Alt+↑ and Alt+↓ step
+  through the sessions, Cmd/Ctrl+. opens or closes the panel, Cmd/Ctrl+B folds the
+  column and `/` puts the cursor in the composer. `?` lists them, as does "Keyboard
+  shortcuts" in the palette. Terminals and the editor keep these keys.
+- **Knowing a session needs you.** The tab title counts what waits on you and the
+  favicon carries a dot. **Settings › Sounds** adds optional sounds for a finished turn,
+  a request and a problem, chosen per device and off by default, with built-in sounds
+  or your own file.
 - **Command palette** (Cmd/Ctrl+K). Inside a project it searches that project, named
   by a token before the input; remove the token, or press the shortcut again, to
   search everywhere. It lists what waits on you first, runs the open session's
@@ -173,6 +181,16 @@ The periodic cleanup removes expired, revoked and orphaned files.
   tab in the panel. Optional maintenance starts a session for a new
   issue and brings subsequent comments into that issue's session, using your
   instructions, CLI and worktree choice.
+- **Sessions started from the board.** A Play button on each card opens a launch panel:
+  CLI, model, effort, working directory and an optional instruction. The board stays on
+  screen, and each card works in its own worktree by default. The panel reopens on your
+  last launch's settings; several selected cards start together. Cards show the state of
+  the worktrees their sessions work in.
+- **Topics.** A topic groups a project's sessions and cards under a name and a colour.
+  Sessions without a topic stay at the top; drag a session under a topic or use **Move
+  to**, and fold a topic to shorten the list. The board filters on a topic and shows it
+  on its cards, and a session launched from a card starts under the card's topic. Anyone
+  working in the project creates topics; agents file their own session with `set_topic`.
 - **Sessions that coordinate.** Through the same server, a session can message
   another, ask to be notified when it finishes, or start a new one when you ask:
   "start a Codex session at max effort to fix this" opens a conversation that you
@@ -263,6 +281,18 @@ The periodic cleanup removes expired, revoked and orphaned files.
   the project page. An agent can propose a server in the conversation: nothing is
   written until you confirm the form and type its secrets yourself, and they never
   reach the journal or the model.
+- **OAuth sign-in for MCP servers.** A remote HTTP server can use OAuth (Linear, Notion,
+  Sentry, Cloudflare, Atlassian…): choose it under Authentication. Each account signs in
+  with its own provider account, even on a global or project server. Tokens stay in
+  Sillage, encrypted; agents reach the server through a local relay that adds a fresh
+  token and renews it on expiry. On Server, the provider sends the browser back to the
+  instance's public address, which some providers have to allow first.
+- **Your own browser, through the Sillage extension.** Agents open tabs in your own
+  Chrome, signed in to your accounts, while the switch in the extension's popup allows
+  it; **Take back** returns a tab to you. **Link a browser** in **Settings › Browser**
+  downloads the extension already linked to your Sillage (Desktop writes it to a folder),
+  to load in Chrome as an unpacked extension. Each linked browser has a name agents use
+  to pick one, and an agent that needs a browser can offer the extension in the thread.
 - **Benchmarks.** Under **Discussions**, run one prompt across models, effort levels
   and CLIs, with optional starting files and a check script. Runs start without
   personal memory or platform prompt, so every variant receives the same text.
@@ -314,9 +344,21 @@ The periodic cleanup removes expired, revoked and orphaned files.
   the page is read, so a corrected price also corrects the past. The figure is an
   equivalent, not an invoice: standard list rates, without long-context tiers, priority
   processing or per-request tools. Every account sees the whole instance.
+- **Resources.** The **Resources** entry of the rail shows processor, memory, disk and
+  network with two minutes of history. On Linux it also says who uses what: each session
+  counts its CLI and everything it started, next to apps, Sillage itself and, for
+  administrators, the services outside Sillage and the folders that fill the disk.
+- **Storage.** **Settings › Storage** shows administrators the database's size, what
+  fills it and its heaviest sessions. Images are kept as files, once each. Optional rules
+  lighten archived sessions or delete them after a delay, both off by default, and
+  administrators are notified when the database or the disk crosses its limit.
 - **A shared skill library** for Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI, with global and
   project skills managed from the interface, with visible progress while searching,
   installing or updating. [Skill library](skill-library.md).
+- **Skills proposed by agents.** An agent can search the installed skills, your
+  sources' catalogs and skills.sh (`search_skills`), then propose one (`install_skill`):
+  you read it and confirm in the thread. Global skills are for administrators, a
+  project's for its owner.
 - **Extra accounts.** Register other Claude subscriptions or API keys, other Codex
   subscriptions or API keys, other Grok subscriptions or xAI API keys, and other
   GitHub Copilot accounts from the interface, then pick one when creating
@@ -324,6 +366,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   extra Claude subscriptions need a separate guided sign-in to enable their gauge.
   Added accounts belong to the Sillage user who registered them.
   [Extra accounts](accounts.md).
+- **Renewing a host sign-in.** When the host's Claude Code, Codex, Grok Build or Copilot
+  sign-in expires, an administrator renews it with **Sign in again**, from the agent's
+  account settings or under the turn that failed, in Desktop too. Idle conversations
+  pick up the new sign-in at their next turn. Antigravity and OpenCode are not covered.
 - **Google Gemini through Antigravity.** Native commands, model-specific thinking levels,
   permissions, skills, MCP, account selection and history import. Google ACP has no
   native fork: Sillage starts a new session with portable context through the selected

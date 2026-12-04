@@ -74,8 +74,8 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Accounts</h3><p>Use the CLI’s sign-in, connect another Claude subscription or add an Anthropic API key.</p></div>
-            <div><h3>Controls</h3><p>Choose among the available models, effort levels and permission modes. Answer Claude’s questions and permission requests in the conversation. Sub-agents, workflow agents and advisor consultations each show in their own thread or row.</p></div>
+            <div><h3>Accounts</h3><p>Use the CLI’s sign-in, connect another Claude subscription or add an Anthropic API key. When the host’s sign-in expires, an administrator renews it from Sillage.</p></div>
+            <div><h3>Controls</h3><p>Choose among the available models, effort levels and permission modes. Answer Claude’s questions and permission requests in the conversation. Sub-agents, workflow agents and advisor consultations each show in their own thread or row. A conversation can run Claude’s shell commands in the CLI’s own sandbox.</p></div>
             <div><h3>Shared context</h3><p>Sillage supplies shared instructions, project memory, skills and MCP tools alongside Claude’s native capabilities.</p></div>
           </div>
           <p class="facts-note">Model availability and subscription limits come from your Claude account. When a CLI update moves an alias such as haiku to another model, the thread tells you.</p>
@@ -91,8 +91,8 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Accounts</h3><p>Connect a ChatGPT subscription through device-code sign-in or configure an API key. Pick the account for each conversation.</p></div>
-            <div><h3>Controls</h3><p>Model catalogs follow the selected account. Effort levels and permission controls stay in the composer. Reasoning summaries appear in the thread, and sub-agents with the model and effort they run on.</p></div>
+            <div><h3>Accounts</h3><p>Connect a ChatGPT subscription through device-code sign-in or configure an API key. Pick the account for each conversation. When the host’s sign-in expires, an administrator renews it from Sillage.</p></div>
+            <div><h3>Controls</h3><p>Model catalogs follow the selected account. Effort levels and permission controls stay in the composer. Speed tiers and the sandbox’s network access are composer settings too. Reasoning summaries appear in the thread, and sub-agents with the model and effort they run on. /review runs Codex’s native code review, and the thread goal shows as one line you can pause.</p></div>
             <div><h3>Shared context</h3><p>Use your Sillage project instructions, memory, skills and MCP servers. Continue a conversation with another agent when the next step calls for it.</p></div>
           </div>
           <p class="facts-note">Model access and supported controls depend on the installed CLI and the selected account.</p>
@@ -108,8 +108,8 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Providers</h3><p>Use the providers configured in OpenCode, including local models when the provider supports them.</p></div>
-            <div><h3>Controls</h3><p>Read streamed responses and tool activity, manage permissions and keep project files beside the thread.</p></div>
+            <div><h3>Providers</h3><p>Use the providers configured in OpenCode, or let an administrator connect one with an API key from Sillage’s settings. Local models work when the provider supports them.</p></div>
+            <div><h3>Controls</h3><p>Read streamed responses and tool activity, manage permissions and keep project files beside the thread. Models are listed by provider, and OpenCode’s sub-agents are offered under @.</p></div>
             <div><h3>Shared context</h3><p>Instructions and the memory index accompany each message. Skills, MCP tools and conversation handoffs connect the rest of your workflow.</p></div>
           </div>
           <p class="facts-note">Available models and media support are determined by your OpenCode provider configuration.</p>
@@ -125,8 +125,8 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Accounts</h3><p>Use a Grok subscription or an xAI API key and choose the account for the conversation.</p></div>
-            <div><h3>Controls</h3><p>Follow tools and responses in the same conversation view, with the options the native agent exposes.</p></div>
+            <div><h3>Accounts</h3><p>Use a Grok subscription or an xAI API key and choose the account for the conversation. When the host’s sign-in expires, an administrator renews it from Sillage.</p></div>
+            <div><h3>Controls</h3><p>Follow tools and responses in the same conversation view, with the options the native agent exposes. Background work and each sub-agent’s thread show in the Agents pane.</p></div>
             <div><h3>Shared context</h3><p>Project instructions and memory enter the session when it is created. The same board, worktrees, skills and MCP tools remain close by.</p></div>
           </div>
           <p class="facts-note">Grok receives shared instructions at session creation; an existing session keeps the context it started with.</p>
@@ -159,7 +159,7 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Accounts</h3><p>Use the machine’s own Copilot sign-in, or add accounts signed in by device code from Settings. The gauge shows the plan’s AI credits or premium requests.</p></div>
+            <div><h3>Accounts</h3><p>Use the machine’s own Copilot sign-in, or add accounts signed in by device code from Settings. The gauge shows the plan’s AI credits or premium requests. An administrator renews an expired host sign-in from Sillage.</p></div>
             <div><h3>Controls</h3><p>Choose a model, or Auto with its routing profile, plus a mode and a permission level. With Auto, a notice names the model that answered. Questions and permission requests come to the conversation.</p></div>
             <div><h3>Shared context</h3><p>Project instructions, memory, skills and MCP servers reach Copilot. Transfer conversations in both directions with the other agents.</p></div>
           </div>
@@ -196,7 +196,7 @@
           <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/cli-handoff.md">Handoff guide</a>
         </div>
         <div class="handoff-detail">
-          <figure class="split-figure"><button class="shot crop" style="--a:0.6250;--ratio:444/742;--w:0.2775;--x:0.3613;--y:0.129" type="button" data-zoom disabled aria-label="Enlarge: The Continue in another CLI dialog: Codex selected among four agents, a model and a 16k-token context budget"><picture><source srcset="screenshots/handoff-dark.webp 1600w, screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="screenshots/handoff-light.webp" srcset="screenshots/handoff-light.webp 1600w, screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="The Continue in another CLI dialog: Codex selected among four agents, a model and a 16k-token context budget" loading="lazy" decoding="async"></picture></button><figcaption class="caption">The dialog, opened from a Claude Code conversation.</figcaption></figure>
+          <figure class="split-figure"><button class="shot crop" style="--a:0.6250;--ratio:444/805;--w:0.2775;--x:0.3613;--y:0.098" type="button" data-zoom disabled aria-label="Enlarge: The Continue in another CLI dialog: Codex selected among five agents, a model and a 16k-token context budget"><picture><source srcset="screenshots/handoff-dark.webp 1600w, screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="screenshots/handoff-light.webp" srcset="screenshots/handoff-light.webp 1600w, screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="The Continue in another CLI dialog: Codex selected among five agents, a model and a 16k-token context budget" loading="lazy" decoding="async"></picture></button><figcaption class="caption">The dialog, opened from a Claude Code conversation.</figcaption></figure>
           <div>
           <div class="facts">
             <div><h3>The original request</h3><p>Your first message gives the next agent the starting point for the work.</p></div>
@@ -223,7 +223,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.45.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.45.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-11-27">27 November 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.53.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.53.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-04">4 December 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>

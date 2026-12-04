@@ -68,8 +68,8 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Comptes</h3><p>Utilise la connexion du CLI, connecte un autre abonnement Claude ou ajoute une clé API Anthropic.</p></div>
-            <div><h3>Pilotage</h3><p>Choisis parmi les modèles, niveaux d’effort et modes de permission disponibles. Réponds dans la conversation aux questions et aux demandes de permission de Claude. Les sous-agents, les agents de workflow et les consultations du conseiller ont chacun leur propre fil ou leur propre ligne.</p></div>
+            <div><h3>Comptes</h3><p>Utilise la connexion du CLI, connecte un autre abonnement Claude ou ajoute une clé API Anthropic. Quand la connexion de l’hôte expire, un administrateur la renouvelle depuis Sillage.</p></div>
+            <div><h3>Pilotage</h3><p>Choisis parmi les modèles, niveaux d’effort et modes de permission disponibles. Réponds dans la conversation aux questions et aux demandes de permission de Claude. Les sous-agents, les agents de workflow et les consultations du conseiller ont chacun leur propre fil ou leur propre ligne. Une conversation peut exécuter les commandes shell de Claude dans le bac à sable du CLI.</p></div>
             <div><h3>Contexte partagé</h3><p>Sillage fournit les consignes partagées, la mémoire du projet, les skills et les outils MCP, à côté des capacités natives de Claude.</p></div>
           </div>
           <p class="facts-note">La disponibilité des modèles et les limites d’abonnement viennent de ton compte Claude. Quand, après une mise à jour du CLI, un alias comme haiku désigne un autre modèle, le fil te le signale.</p>
@@ -85,8 +85,8 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Comptes</h3><p>Connecte un abonnement ChatGPT par code d’appareil, ou configure une clé API. Choisis le compte de chaque conversation.</p></div>
-            <div><h3>Pilotage</h3><p>Les catalogues de modèles suivent le compte choisi. Les niveaux d’effort et les réglages de permission restent dans le composeur. Les résumés de raisonnement apparaissent dans le fil, et les sous-agents avec le modèle et l’effort qu’ils utilisent.</p></div>
+            <div><h3>Comptes</h3><p>Connecte un abonnement ChatGPT par code d’appareil, ou configure une clé API. Choisis le compte de chaque conversation. Quand la connexion de l’hôte expire, un administrateur la renouvelle depuis Sillage.</p></div>
+            <div><h3>Pilotage</h3><p>Les catalogues de modèles suivent le compte choisi. Les niveaux d’effort et les réglages de permission restent dans le composeur, comme les paliers de vitesse et l’accès réseau du bac à sable. Les résumés de raisonnement apparaissent dans le fil, et les sous-agents avec le modèle et l’effort qu’ils utilisent. /review lance la revue de code native de Codex, et l’objectif du fil tient sur une ligne que tu peux mettre en pause.</p></div>
             <div><h3>Contexte partagé</h3><p>Utilise les consignes, la mémoire, les skills et les serveurs MCP de ton projet Sillage. Continue une conversation avec un autre agent quand l’étape suivante le demande.</p></div>
           </div>
           <p class="facts-note">L’accès aux modèles et les réglages pris en charge dépendent du CLI installé et du compte choisi.</p>
@@ -102,8 +102,8 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Fournisseurs</h3><p>Utilise les fournisseurs configurés dans OpenCode, modèles locaux compris quand le fournisseur les prend en charge.</p></div>
-            <div><h3>Pilotage</h3><p>Suis en direct les réponses et l’activité des outils, gère les permissions et garde les fichiers du projet à côté du fil.</p></div>
+            <div><h3>Fournisseurs</h3><p>Utilise les fournisseurs configurés dans OpenCode, ou laisse un administrateur en connecter un par clé API depuis les réglages de Sillage. Les modèles locaux fonctionnent quand le fournisseur les prend en charge.</p></div>
+            <div><h3>Pilotage</h3><p>Suis en direct les réponses et l’activité des outils, gère les permissions et garde les fichiers du projet à côté du fil. Les modèles sont classés par fournisseur, et les sous-agents d’OpenCode sont proposés sous @.</p></div>
             <div><h3>Contexte partagé</h3><p>Les consignes et l’index de la mémoire accompagnent chaque message. Les skills, les outils MCP et les transferts de conversation font le lien avec le reste de ton flux de travail.</p></div>
           </div>
           <p class="facts-note">Les modèles disponibles et la prise en charge des médias dépendent de la configuration de tes fournisseurs OpenCode.</p>
@@ -119,8 +119,8 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Comptes</h3><p>Utilise un abonnement Grok ou une clé API xAI, et choisis le compte de la conversation.</p></div>
-            <div><h3>Pilotage</h3><p>Suis les outils et les réponses dans la même vue de conversation, avec les options que propose l’agent natif.</p></div>
+            <div><h3>Comptes</h3><p>Utilise un abonnement Grok ou une clé API xAI, et choisis le compte de la conversation. Quand la connexion de l’hôte expire, un administrateur la renouvelle depuis Sillage.</p></div>
+            <div><h3>Pilotage</h3><p>Suis les outils et les réponses dans la même vue de conversation, avec les options que propose l’agent natif. Le travail de fond et le fil de chaque sous-agent s’affichent dans l’onglet Sous-agents.</p></div>
             <div><h3>Contexte partagé</h3><p>Les consignes et la mémoire du projet entrent dans la session à sa création. Le même board, les mêmes worktrees, skills et outils MCP restent à portée de main.</p></div>
           </div>
           <p class="facts-note">Grok reçoit les consignes partagées à la création de la session ; une session existante garde le contexte avec lequel elle a démarré.</p>
@@ -153,7 +153,7 @@
         </div>
         <div>
           <div class="facts">
-            <div><h3>Comptes</h3><p>Utilise la connexion Copilot de la machine, ou ajoute depuis Réglages des comptes connectés par code d’appareil. La jauge affiche les crédits IA ou les requêtes premium du forfait.</p></div>
+            <div><h3>Comptes</h3><p>Utilise la connexion Copilot de la machine, ou ajoute depuis Réglages des comptes connectés par code d’appareil. La jauge affiche les crédits IA ou les requêtes premium du forfait. Un administrateur renouvelle depuis Sillage une connexion de l’hôte expirée.</p></div>
             <div><h3>Pilotage</h3><p>Choisis un modèle, ou Auto avec son profil de routage, ainsi qu’un mode et un niveau de permission. Avec Auto, un avis indique le modèle qui a répondu. Les questions et les demandes de permission arrivent dans la conversation.</p></div>
             <div><h3>Contexte partagé</h3><p>Les consignes du projet, la mémoire, les skills et les serveurs MCP parviennent à Copilot. Transfère des conversations dans les deux sens avec les autres agents.</p></div>
           </div>
@@ -190,7 +190,7 @@
           <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/cli-handoff.md">Guide du transfert de conversation</a>
         </div>
         <div class="handoff-detail">
-          <figure class="split-figure"><button class="shot crop" style="--a:0.6250;--ratio:444/742;--w:0.2775;--x:0.3613;--y:0.129" type="button" data-zoom disabled aria-label="Agrandir : la boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi quatre agents, un modèle et un budget de contexte de 16k tokens"><picture><source srcset="../screenshots/handoff-dark.webp 1600w, ../screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="../screenshots/handoff-light.webp" srcset="../screenshots/handoff-light.webp 1600w, ../screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="La boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi quatre agents, un modèle et un budget de contexte de 16k tokens" loading="lazy" decoding="async"></picture></button><figcaption class="caption">La boîte de dialogue, ouverte depuis une conversation Claude Code.</figcaption></figure>
+          <figure class="split-figure"><button class="shot crop" style="--a:0.6250;--ratio:444/805;--w:0.2775;--x:0.3613;--y:0.098" type="button" data-zoom disabled aria-label="Agrandir : la boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi cinq agents, un modèle et un budget de contexte de 16k tokens"><picture><source srcset="../screenshots/handoff-dark.webp 1600w, ../screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="../screenshots/handoff-light.webp" srcset="../screenshots/handoff-light.webp 1600w, ../screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="La boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi cinq agents, un modèle et un budget de contexte de 16k tokens" loading="lazy" decoding="async"></picture></button><figcaption class="caption">La boîte de dialogue, ouverte depuis une conversation Claude Code.</figcaption></figure>
           <div>
           <div class="facts">
             <div><h3>La demande d’origine</h3><p>Ton premier message donne au prochain agent le point de départ du travail.</p></div>
@@ -217,7 +217,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.45.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.45.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-11-27">27 novembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.53.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.53.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-04">4 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

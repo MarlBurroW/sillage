@@ -181,17 +181,17 @@ share the results as a page or present them as a slideshow.
 
 ### And the rest
 
-The website lists 69 features, each one written down, with what works in Desktop,
+The website lists 80 features, each one written down, with what works in Desktop,
 in Server or in both.
 
 | Chapter | What it covers |
 |---|---|
-| [Conversations](https://marlburrow.github.io/sillage/features.html#conversations) | Queue and steer, references, command palette, status line, sub-agents |
-| [Code and worktrees](https://marlburrow.github.io/sillage/features.html#code) | Explorer, editor, Git, checkpoints, terminals, dev-server previews |
-| [Projects and planning](https://marlburrow.github.io/sillage/features.html#projects) | Boards, GitHub issues, linked cards and sessions, work across projects |
-| [Context and tools](https://marlburrow.github.io/sillage/features.html#context) | Shared instructions, memory, skills, MCP servers, agent tools and browser |
+| [Conversations](https://marlburrow.github.io/sillage/features.html#conversations) | Queue and steer, references, command palette, keyboard shortcuts, status line, sub-agents |
+| [Code and worktrees](https://marlburrow.github.io/sillage/features.html#code) | Explorer, editor, Git, checkpoints, terminals, dev-server previews, GitHub access for agents |
+| [Projects and planning](https://marlburrow.github.io/sillage/features.html#projects) | Boards, GitHub issues, sessions started from a card, topics, work across projects |
+| [Context and tools](https://marlburrow.github.io/sillage/features.html#context) | Shared instructions, memory, skills, MCP servers with OAuth sign-in, agent tools, the agents' browser and your own |
 | [Automation](https://marlburrow.github.io/sillage/features.html#automation) | Schedules, webhooks, decisions, an API for tasks |
-| [Activity and insights](https://marlburrow.github.io/sillage/features.html#insights) | Activity wall, token consumption, session cost, model benchmarks |
+| [Activity and insights](https://marlburrow.github.io/sillage/features.html#insights) | Activity wall, token consumption, session cost, model benchmarks, machine resources, storage |
 | [Export and sharing](https://marlburrow.github.io/sillage/features.html#sharing) | Offline exports, masked secrets, public links, demo links, slideshows |
 | [Editions and access](https://marlburrow.github.io/sillage/features.html#editions) | Desktop, Server, remote access, notifications, tours, release notes |
 
