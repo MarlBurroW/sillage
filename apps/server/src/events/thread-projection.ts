@@ -215,7 +215,7 @@ function describeRow(category: Row['category'], value: unknown): { key: string; 
     return { key: item.id, kind: item.kind === 'message' ? item.role : item.kind,
       related: 'parentToolCallId' in item ? item.parentToolCallId : null,
       live: Number(('status' in item && (item.status === 'pending' || item.status === 'running')) ||
-        (item.kind === 'message' && !!(item.streamingText || item.streamingThinking))) }
+        (item.kind === 'message' && !!(item.streamingText || item.streamingThinking || item.thinkingPending))) }
   }
   if (category === 'task') {
     const task = value as ChatState['tasks'] extends Map<string, infer T> ? T : never

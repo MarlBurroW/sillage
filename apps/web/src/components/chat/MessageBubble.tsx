@@ -122,9 +122,11 @@ export const MessageBubble = memo(function MessageBubble({
   const shown = text || liveText
   // Hidden reasoning leaves no trace in the thread: the activity line already says the agent thinks.
   const reasoning = thinkingDisplay === 'hidden' ? '' : thinking || liveThinking
+  // Reasoning that has started without text yet (Codex sends it whole at the end) still shows its line.
+  const reasoningShown = thinkingDisplay !== 'hidden' && (!!reasoning || !!message.thinkingPending)
 
   const hasAttachments = images.length > 0 || files.length > 0
-  if (!shown && !reasoning && !hasAttachments) return null
+  if (!shown && !reasoningShown && !hasAttachments) return null
 
   // Other-session messages use the CLI's user-message channel; specialized rendering prevents
   // mistaking them for typed instructions.
@@ -161,7 +163,7 @@ export const MessageBubble = memo(function MessageBubble({
 
   return (
     <div className="group flex flex-col gap-2">
-      {reasoning && thinkingDisplay !== 'hidden' ? (
+      {reasoningShown ? (
         <ThinkingBlock
           text={reasoning}
           live={!thinking && !liveText}
@@ -313,7 +315,8 @@ function ThinkingBlock({ text, live, display, reveal, durationMs }: {
 }) {
   // null follows the display; a click pins the reader's choice for this message.
   const [chosen, setChosen] = useState<boolean | null>(null)
-  const open = reveal || (chosen ?? (display === 'live' && live))
+  // Nothing to unfold before the first words: the pulsing label alone says reasoning is under way.
+  const open = !!text && (reveal || (chosen ?? (display === 'live' && live)))
   const t = useTranslate()
   const preview = display === 'live' ? thinkingPreview(text) : ''
   const duration = durationMs === null ? null : thinkingDuration(durationMs)
@@ -330,13 +333,14 @@ function ThinkingBlock({ text, live, display, reveal, durationMs }: {
       <button
         type="button"
         onClick={() => setChosen(!open)}
-        aria-expanded={open}
+        disabled={!text}
+        aria-expanded={text ? open : undefined}
         className="sg-thinking-heading"
       >
         <span className="sg-thinking-label">{t('message.thinking.label')}</span>
         {duration ? <span className="sg-thinking-duration">{duration}</span> : null}
         {!open && preview ? <span className="sg-thinking-preview">{preview}</span> : null}
-        <ChevronRight size={12} className={cx('shrink-0 transition-transform', open && 'rotate-90')} />
+        {text ? <ChevronRight size={12} className={cx('shrink-0 transition-transform', open && 'rotate-90')} /> : null}
       </button>
       {open ? (
         <div ref={body} className={cx('sg-thinking-body', clipped && 'sg-thinking-clipped')}>
