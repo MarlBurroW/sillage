@@ -145,6 +145,8 @@ export interface ProjectActionLastRun {
   /** Null while running, or if a daemon restart interrupted it. */
   exitCode: number | null
   startedAt: number
+  /** Ports a running service listens on, found from its process tree where systemd is absent. */
+  ports: number[]
 }
 
 /** Execution result: the opened terminal or started unit. */

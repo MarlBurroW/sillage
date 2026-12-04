@@ -1,7 +1,7 @@
-import { CircleCheck, CircleSlash, CircleX, ScrollText, SquareTerminal, X } from 'lucide-react'
+import { CircleCheck, CircleSlash, CircleX, ExternalLink, ScrollText, SquareTerminal, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
-import { unwatchRun, useActions, useRunAction, useWatchedRuns } from '../../lib/actions'
+import { actionView, markRunAnnounced, unwatchRun, useActions, useRunAction, useWatchedRuns } from '../../lib/actions'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { showTerminal } from '../../lib/panel'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
@@ -11,6 +11,8 @@ import { formatDuration } from '../chat/ToolCall'
 
 /** A service still up after this long started as intended: stop following it. */
 const SERVICE_WATCH_MS = 60_000
+/** Long enough to reach for the link, short enough not to linger over the page it opened. */
+const STARTED_TTL_MS = 15_000
 /** A success needs nothing from the reader. */
 const SUCCESS_TTL_MS = 6_000
 /** Durations come from polling, a couple of seconds off: below this they would mislead. */
@@ -37,6 +39,15 @@ export function ActionRunNotices() {
         continue
       }
       const base = { kind: 'actionRun', actionId: action.id, projectId: action.projectId, label: action.label, durationMs: now - run.startedAt } as const
+      // A service has started once it listens: its address is then worth offering, saving a trip to
+      // the Actions menu. A fixed address is known from the launch, before the server answers or
+      // fails, so only a found port counts. The watch goes on: a crash in the first minute replaces
+      // this notice with its failure.
+      const href = action.kind === 'service' && !run.announced ? actionView(action).href : null
+      if (href && (action.service?.ports ?? action.lastRun?.ports ?? []).length > 0) {
+        markRunAnnounced(run.actionId)
+        pushToast({ ...base, outcome: 'serviceStarted', href, exitCode: null, terminalId: run.terminalId ?? action.lastRun?.terminalId ?? null }, { ttlMs: STARTED_TTL_MS })
+      }
 
       if (run.terminalId) {
         const last = action.lastRun
@@ -79,6 +90,7 @@ const TITLES: Record<ActionRunNotice['outcome'], MessageKey> = {
   interrupted: 'actions.notice.interrupted',
   serviceFailed: 'actions.notice.serviceFailed',
   serviceStopped: 'actions.notice.serviceStopped',
+  serviceStarted: 'actions.notice.serviceStarted',
 }
 
 /** Toast for an action run's end, in the shape of the other toasts. */
@@ -88,7 +100,7 @@ export function ActionRunToast({ id, notice }: { id: string; notice: ActionRunNo
   const projectRoute = useMatch('/p/:projectId/*')
   const { data: actions } = useActions()
   const { mutate: run } = useRunAction()
-  const ok = notice.outcome === 'succeeded'
+  const ok = notice.outcome === 'succeeded' || notice.outcome === 'serviceStarted'
   const stopped = notice.outcome === 'interrupted' || notice.outcome === 'serviceStopped'
   const tone = ok ? 'text-positive' : stopped ? 'text-ink-faint' : 'text-critical'
 
@@ -128,9 +140,21 @@ export function ActionRunToast({ id, notice }: { id: string; notice: ActionRunNo
           </p>
         ) : null}
         <div className="mt-2.5 flex gap-2">
+          {notice.href ? (
+            <a
+              href={notice.href}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => dismissToast(id)}
+              className="sg-primary inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap md:h-9 pointer-coarse:h-11"
+            >
+              <ExternalLink size={14} className="shrink-0" />
+              <span className="truncate">{t('actions.notice.openApp')}</span>
+            </a>
+          ) : null}
           <Button
             size="sm"
-            variant={ok ? 'ghost' : 'primary'}
+            variant={ok || notice.href ? 'ghost' : 'primary'}
             icon={notice.terminalId ? <SquareTerminal size={14} /> : <ScrollText size={14} />}
             onClick={open}
           >

@@ -1251,6 +1251,8 @@ export const en = {
   'actions.notice.interrupted': 'Interrupted',
   'actions.notice.serviceFailed': 'Service stopped on an error',
   'actions.notice.serviceStopped': 'Service stopped',
+  'actions.notice.serviceStarted': 'Service started',
+  'actions.notice.openApp': 'Open app',
   'actions.notice.after': 'After {duration}',
   'actions.notice.output': 'Show the output',
   'actions.notice.logs': 'Show the log',

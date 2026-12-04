@@ -15,7 +15,9 @@ export interface ActionRunNotice {
   actionId: string
   projectId: string
   label: string
-  outcome: 'succeeded' | 'failed' | 'interrupted' | 'serviceFailed' | 'serviceStopped'
+  outcome: 'succeeded' | 'failed' | 'interrupted' | 'serviceFailed' | 'serviceStopped' | 'serviceStarted'
+  /** Address of the started service, for `serviceStarted`. */
+  href?: string | null
   exitCode: number | null
   /** Terminal holding the output; null for a systemd unit, whose journal opens instead. */
   terminalId: string | null

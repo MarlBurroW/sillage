@@ -97,7 +97,7 @@ try {
   const [seedCode] = await once(seed, 'exit')
   assert.equal(seedCode, 0, seed.diagnostics)
 
-  browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
+  browser = await chromium.launch({ channel: process.env.ACTIONS_BROWSER ?? 'chromium', chromiumSandbox: true })
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: 'block' })
   await context.addInitScript((origin) => {
     if (window === window.top && location.origin === origin) localStorage.setItem('sillage.locale', 'fr')
@@ -258,12 +258,37 @@ try {
     }
     assert.match(output, /“Serveur statique” \(service\): still running/)
     assert.match(output, /python3 -m http\.server/)
+    // Its port comes from the process tree: the `{port}` address resolves, in the row and in a
+    // notice offering to open the app.
+    await row.getByText(`Écoute sur :${httpPort}`).waitFor({ timeout: 20000 })
+    const open = row.getByRole('link', { name: `127.0.0.1:${httpPort}/` })
+    assert.equal(await open.getAttribute('href'), `http://127.0.0.1:${httpPort}/`)
+    const started = page.getByRole('status').filter({ hasText: 'Serveur statique' })
+    await started.getByText('Service démarré').waitFor({ timeout: 15000 })
+    assert.equal(await started.getByRole('link', { name: 'Ouvrir l’app' }).getAttribute('href'), `http://127.0.0.1:${httpPort}/`)
     await page.screenshot({ path: join(shots, 'actions-service-terminal.png') })
+    await started.getByRole('button', { name: 'Fermer' }).click()
     await row.getByRole('button', { name: 'Arrêter : Serveur statique' }).click()
     await row.getByRole('button', { name: 'Lancer : Serveur statique' }).waitFor({ timeout: 20000 })
     await delay(3000)
     assert.equal(await page.getByRole('status').filter({ hasText: 'Serveur statique' }).count(), 0, 'a requested stop is not reported')
   }
+
+  // A fixed address is known from the launch, before the server listens: a service that crashes
+  // instead is never announced as started, and its failure is reported (after systemd's retries).
+  const crashing = await context.request.post(`${base}/api/projects/${project.id}/actions`, {
+    data: { label: 'Plante au démarrage', kind: 'service', command: 'sleep 2; exit 1', url: 'http://127.0.0.1:9/' },
+  })
+  assert.equal(crashing.status(), 201)
+  await panel.getByRole('button', { name: 'Lancer : Plante au démarrage' }).click()
+  const crashNotice = page.getByRole('status').filter({ hasText: 'Plante au démarrage' })
+  const crashFailed = crashNotice.getByText('Service arrêté sur une erreur')
+  for (let i = 0; i < 450 && (await crashFailed.count()) === 0; i++) {
+    assert.equal(await crashNotice.getByText('Service démarré').count(), 0, 'a service that never listened is not announced')
+    await delay(100)
+  }
+  await crashFailed.waitFor({ timeout: 1000 })
+  await crashNotice.getByRole('button', { name: 'Fermer' }).click()
 
   // An agent's proposal shows beneath its call in the thread, reviewed there, then launched from its strip.
   const lint = await mcp(env, conversation.id, project.id, 'register_action', { label: 'Lint', kind: 'task', command: 'echo lint-ok' })
@@ -321,6 +346,16 @@ try {
     if (action.projectId !== project.id) continue
     const removed = await context.request.delete(`${base}/api/actions/${action.id}`)
     assert.equal(removed.status(), 204)
+    if (linuxServices) {
+      // Failed ones included: they would stay listed in Services.
+      const unit = `sillage-app-action-${action.id.slice(0, 8)}.service`
+      let listed = 'pending'
+      for (let i = 0; i < 50 && listed; i++) {
+        listed = execFileSync('systemctl', ['--user', 'list-units', unit, '--all', '--no-legend'], { encoding: 'utf8' }).trim()
+        if (listed) await delay(100)
+      }
+      assert.equal(listed, '', `${unit} removed with its action`)
+    }
   }
   assert.deepEqual(errors, [])
   console.log(`actions-ui-check: ok — captures dans ${shots}`)
