@@ -1241,6 +1241,8 @@ export const fr: Catalog = {
   'actions.notice.interrupted': 'Interrompue',
   'actions.notice.serviceFailed': 'Service arrêté sur une erreur',
   'actions.notice.serviceStopped': 'Service arrêté',
+  'actions.notice.serviceStarted': 'Service démarré',
+  'actions.notice.openApp': 'Ouvrir l’app',
   'actions.notice.after': 'Au bout de {duration}',
   'actions.notice.output': 'Voir la sortie',
   'actions.notice.logs': 'Voir le journal',

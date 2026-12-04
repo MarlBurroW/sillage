@@ -97,7 +97,7 @@ try {
   const [seedCode] = await once(seed, 'exit')
   assert.equal(seedCode, 0, seed.diagnostics)
 
-  browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
+  browser = await chromium.launch({ channel: process.env.ACTIONS_BROWSER ?? 'chromium', chromiumSandbox: true })
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: 'block' })
   await context.addInitScript((origin) => {
     if (window === window.top && location.origin === origin) localStorage.setItem('sillage.locale', 'fr')
@@ -258,7 +258,16 @@ try {
     }
     assert.match(output, /“Serveur statique” \(service\): still running/)
     assert.match(output, /python3 -m http\.server/)
+    // Its port comes from the process tree: the `{port}` address resolves, in the row and in a
+    // notice offering to open the app.
+    await row.getByText(`Écoute sur :${httpPort}`).waitFor({ timeout: 20000 })
+    const open = row.getByRole('link', { name: `127.0.0.1:${httpPort}/` })
+    assert.equal(await open.getAttribute('href'), `http://127.0.0.1:${httpPort}/`)
+    const started = page.getByRole('status').filter({ hasText: 'Serveur statique' })
+    await started.getByText('Service démarré').waitFor({ timeout: 15000 })
+    assert.equal(await started.getByRole('link', { name: 'Ouvrir l’app' }).getAttribute('href'), `http://127.0.0.1:${httpPort}/`)
     await page.screenshot({ path: join(shots, 'actions-service-terminal.png') })
+    await started.getByRole('button', { name: 'Fermer' }).click()
     await row.getByRole('button', { name: 'Arrêter : Serveur statique' }).click()
     await row.getByRole('button', { name: 'Lancer : Serveur statique' }).waitFor({ timeout: 20000 })
     await delay(3000)

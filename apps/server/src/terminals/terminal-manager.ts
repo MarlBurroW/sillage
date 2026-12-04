@@ -141,6 +141,12 @@ export class TerminalManager {
     return found ? toDto(found) : null
   }
 
+  /** Process behind a live terminal, whose descendants an action's ports belong to. */
+  pidOf(terminalId: string): number | null {
+    const managed = this.terminals.get(terminalId)
+    return managed && !managed.exited ? (managed.pty?.pid ?? null) : null
+  }
+
   /** Live project shells for project-list activity indicators. */
   aliveCount(projectId: string): number {
     return [...this.terminals.values()].filter(

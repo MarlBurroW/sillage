@@ -1,4 +1,4 @@
-import { Play, ShieldQuestion, Zap } from 'lucide-react'
+import { ExternalLink, Play, ShieldQuestion, Zap } from 'lucide-react'
 import type { ToolItem } from '../../lib/chat-fold'
 import { actionView, describeActionState, useActions, useRunAction } from '../../lib/actions'
 import { useConversation } from '../../lib/conversations'
@@ -46,6 +46,18 @@ export function ActionProposalStrip({ tool, conversationId }: { tool: ToolItem; 
       <span className="min-w-0 flex-1">
         {t('actions.inline.ready', { label: action.label })} · {describeActionState(action, t)}
       </span>
+      {view.href ? (
+        <a
+          href={view.href}
+          target="_blank"
+          rel="noreferrer"
+          title={t('actions.open', { url: view.href })}
+          className="flex min-w-0 items-center gap-1 text-accent hover:underline"
+        >
+          <span className="truncate">{view.href.replace(/^https?:\/\//, '')}</span>
+          <ExternalLink size={12} className="shrink-0" />
+        </a>
+      ) : null}
       {view.primary === 'run' ? (
         <Button
           size="sm"
