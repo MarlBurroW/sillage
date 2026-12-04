@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BROWSER_MCP_SERVER_NAME } from './browser.js'
 import { USER_BROWSER_MCP_SERVER_NAME } from './user-browser.js'
 
 /**
@@ -38,9 +39,13 @@ export const CODEX_BUILTIN_MCP_SERVER_NAME = 'sillage_builtin'
  * Checked on registry writes, not in `mcpServerNameSchema`: the schema also reads existing
  * rows. Entries predating the reservation must remain readable for renaming rather than making
  * the table unusable.
+ *
+ * `-` and `_` count as one: some CLIs turn one into the other in the names the model sees, and
+ * the interface shows any of these spellings as Sillage's own tools.
  */
 export function isReservedMcpServerName(name: string): boolean {
-  return [BUILTIN_MCP_SERVER_NAME, CODEX_BUILTIN_MCP_SERVER_NAME, USER_BROWSER_MCP_SERVER_NAME].includes(name.toLowerCase())
+  const key = (value: string) => value.toLowerCase().replace(/_/g, '-')
+  return [BUILTIN_MCP_SERVER_NAME, CODEX_BUILTIN_MCP_SERVER_NAME, BROWSER_MCP_SERVER_NAME, USER_BROWSER_MCP_SERVER_NAME].map(key).includes(key(name))
 }
 
 const stdioTransportSchema = z.object({

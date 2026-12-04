@@ -92,6 +92,9 @@ async function mount(page) {
       {...tool('skill-name','Skill'),input:{skill:'frontend-design'}},
       {...tool('dynamic-native','functions/custom'),input:{path:'src/a.ts'},presentation:{origin:'native'}},
       {...tool('browser-click','mcp__sillage-browser__browser_click'),input:{element:'Bouton Envoyer',ref:'e12'}},
+      // The user's own browser, through the extension: Sillage's too, named the way each CLI names it.
+      {...tool('user-browser-eval','mcp__user-browser__browser_evaluate'),input:{function:'() => document.title'}},
+      {...tool('user-browser-type','mcp__user_browser__browser_type'),input:{element:'Composer',target:'e2',text:'Bonjour',submit:true}},
       {...tool('connector-label','github/search'),input:{query:'bugs in the parser'},presentation:{origin:'mcp',label:'Rechercher des tickets'}},
       // Call settings worth seeing collapsed: a sub-agent's effort and Read's allow_large.
       {...tool('agent-effort','Agent'),input:{description:'Auditer le module de facturation et ses tests de bout en bout',prompt:'Audit',subagent_type:'general-purpose',effort:'max'}},
@@ -184,6 +187,22 @@ try {
       assert.equal(await heading('dynamic-native').locator('.sg-mcp-mark').count(),0,'Dynamic native tools are not MCP')
       assert.equal(await heading('browser-click').locator('.sg-mcp-mark').count(),0,'The agent browser is a Sillage tool, not a third-party MCP')
       assert.match(await heading('browser-click').innerText(),/Cliquer[\s\S]*Bouton Envoyer/)
+      for (const [id,expected] of [['user-browser-eval',/Exécuter du JavaScript[\s\S]*document\.title/],['user-browser-type',/Saisir[\s\S]*Composer/]]) {
+        const row=page.locator(`#thread [data-tool-id="${id}"]`)
+        assert.equal(await row.evaluate((node)=>node.classList.contains('sg-tool-sillage')),true,id+' in Sillage colours')
+        assert.equal(await heading(id).locator('.sg-mcp-mark, .sg-tool-server').count(),0,id+' is not a third-party MCP')
+        assert.match(await heading(id).innerText(),expected)
+        assert.equal(await heading(id).locator('.sg-tool-qualifier').textContent(),'Ton navigateur')
+        assert.equal(await row.locator(':scope > button').count(),1,id+': no live view, the pages are on the user\'s screen')
+      }
+      assert.equal(await page.locator('#thread [data-tool-id="browser-click"] > button').count(),2,'The agent browser keeps its live view link')
+      if (variant === 'intent') {
+        // Both browsers' calls make one section, reads and actions alike.
+        const section = page.locator('#thread [data-tool-id="browser-click"]').locator('xpath=ancestor::div[button[contains(@class,"sg-tool-intent")]][1]')
+        assert.match(await section.locator('.sg-tool-intent').innerText(),/^Naviguer sur le web\s*3$/)
+        await section.scrollIntoViewIfNeeded()
+        await section.screenshot({path:`${output}/browser-tools-${width}.png`})
+      }
       for (const [id,expected] of [['agent-effort','Effort : Maximal'],['read-large','Fichier entier']]) {
         const pill=heading(id).locator('.sg-tool-qualifier')
         assert.equal(await pill.textContent(),expected)

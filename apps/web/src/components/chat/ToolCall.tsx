@@ -3,7 +3,7 @@ import { Logo } from '../Logo'
 import { toolEdits } from '../../lib/tool-edits'
 import { toolWebInput } from '../../lib/tool-web-input'
 import { callLook, useToolStyle, type ToolStyle } from '../../lib/tool-style'
-import { toolLabel, toolOrigin, toolPreview, toolIntent, toolSummary, toolQualifiers, sequenceIntents, INTENT_LABELS } from '../../lib/tool-presentation'
+import { toolLabel, toolOrigin, toolPreview, toolIntent, toolSummary, toolQualifiers, sequenceIntents, isAgentBrowser, INTENT_LABELS } from '../../lib/tool-presentation'
 import {
   Bot,
   ChevronRight,
@@ -25,7 +25,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BROWSER_MCP_SERVER_NAME, isSpawnTool, type ToolOutputDto } from '@sillage/protocol'
+import { isSpawnTool, type ToolOutputDto } from '@sillage/protocol'
 import type { ToolItem } from '../../lib/chat-fold'
 import { languageFromPath } from '../../lib/highlight'
 import { useTranslate } from '../../lib/i18n'
@@ -248,8 +248,9 @@ export const ToolCall = memo(function ToolCall({
         </button>
       ) : null}
 
-      {/* Browser tools act on a page only the live view shows: one click to watch it. */}
-      {origin.server === BROWSER_MCP_SERVER_NAME ? (
+      {/* The agent's browser acts on a page only the live view shows: one click to watch it.
+          The user's own browser has no live view: its pages are on their screen. */}
+      {isAgentBrowser(origin) ? (
         <button
           type="button"
           onClick={() => showBrowser()}

@@ -1,4 +1,4 @@
-import { ADVISOR_TOOL, BROWSER_MCP_SERVER_NAME, CODEX_BUILTIN_MCP_SERVER_NAME, readAdvisorOutcome, type ToolPresentation } from '@sillage/protocol'
+import { ADVISOR_TOOL, BROWSER_MCP_SERVER_NAME, CODEX_BUILTIN_MCP_SERVER_NAME, USER_BROWSER_MCP_SERVER_NAME, readAdvisorOutcome, type ToolPresentation } from '@sillage/protocol'
 import { fields, flag, text, outputText, scalar } from './tool-payload'
 import { toolWebInput } from './tool-web-input'
 import { toolEdits, type EditPresentation } from './tool-edits'
@@ -18,13 +18,20 @@ export function toolOrigin(name: string, presentation?: ToolPresentation): ToolO
   const slash = /^([^/]+)\/(.+)$/.exec(name)
   const legacy = name.startsWith('sillage_') ? ['','sillage',name.slice(8)] : null
   const match = claude ?? slash ?? legacy
-  return match ? { kind: SILLAGE_SERVERS.has(match[1]!) ? 'sillage' : 'mcp', server: match[1]!, name: match[2]! }
+  return match ? { kind: SILLAGE_SERVERS.has(serverKey(match[1]!)) ? 'sillage' : 'mcp', server: match[1]!, name: match[2]! }
     : { kind: 'native', server: '', name }
 }
-// The agent browser is Sillage's own server too, even though its tools come from Playwright MCP.
-// `server` stays as received so browser-specific affordances can still tell it apart.
-const SILLAGE_SERVERS = new Set(['sillage', CODEX_BUILTIN_MCP_SERVER_NAME, BROWSER_MCP_SERVER_NAME])
-const isBrowser = (origin: ToolOrigin) => origin.server === BROWSER_MCP_SERVER_NAME
+// Some CLIs turn `-` into `_` in the tool names they give the model (`mcp__user_browser__…`).
+const serverKey = (server: string) => server.toLowerCase().replace(/_/g, '-')
+// Both browsers are Sillage's own servers too, even though their tools carry Playwright MCP's
+// names: the agent's browser, and the user's own through the extension. `server` stays as
+// received so browser-specific affordances can still tell them apart.
+const SILLAGE_SERVERS = new Set(['sillage', CODEX_BUILTIN_MCP_SERVER_NAME, BROWSER_MCP_SERVER_NAME, USER_BROWSER_MCP_SERVER_NAME].map(serverKey))
+/** The agent's browser, the one the live view shows. */
+export const isAgentBrowser = (origin: ToolOrigin) => serverKey(origin.server) === serverKey(BROWSER_MCP_SERVER_NAME)
+/** The user's own browser, signed in to their accounts: nothing in Sillage shows its pages. */
+export const isUserBrowser = (origin: ToolOrigin) => serverKey(origin.server) === serverKey(USER_BROWSER_MCP_SERVER_NAME)
+const isBrowser = (origin: ToolOrigin) => isAgentBrowser(origin) || isUserBrowser(origin)
 // Playwright MCP's tool names, pinned with PLAYWRIGHT_MCP_VERSION; an unlisted one keeps its derived name.
 const BROWSER_LABELS: Record<string, MessageKey> = {
   browser_navigate: 'browserTool.navigate',
@@ -53,8 +60,6 @@ const BROWSER_LABELS: Record<string, MessageKey> = {
   browser_emulate_media: 'browserTool.emulate_media',
   browser_close: 'browserTool.close',
 }
-// Reading the page informs the agent; acting on it changes nothing in the repository.
-const BROWSER_INSPECT = new Set(['browser_snapshot', 'browser_take_screenshot', 'browser_find', 'browser_console_messages', 'browser_network_requests', 'browser_network_request'])
 const SILLAGE_LABELS: Record<string, MessageKey> = {
   rename_session: 'sillageTool.rename_session',
   set_topic: 'sillageTool.set_topic',
@@ -103,7 +108,8 @@ const SILLAGE_LABELS: Record<string, MessageKey> = {
   steer_session: 'sillageTool.steer_session',
   interrupt_session: 'sillageTool.interrupt_session',
   reply_session: 'sillageTool.reply_session',
-  list_projects: 'sillageTool.list_projects'
+  list_projects: 'sillageTool.list_projects',
+  offer_user_browser: 'sillageTool.offer_user_browser'
 }
 
 export function toolLabel(name: string, presentation?: ToolPresentation): string {
@@ -116,13 +122,15 @@ export function toolLabel(name: string, presentation?: ToolPresentation): string
   // Aucun sens inventé pour un serveur inconnu : on enlève seulement le préfixe et les séparateurs.
   return origin.kind === 'native' ? name : origin.name.replace(/[_-]+/g, ' ')
 }
-export type ToolIntent = 'context' | 'inspect' | 'change' | 'verify' | 'other'
+export type ToolIntent = 'context' | 'inspect' | 'change' | 'verify' | 'browse' | 'other'
 export const INTENT_LABELS: Record<ToolIntent, MessageKey> = {
-  context: 'toolStyle.context', inspect: 'toolStyle.inspect', change: 'toolStyle.change', verify: 'toolStyle.verify', other: 'toolStyle.other',
+  context: 'toolStyle.context', inspect: 'toolStyle.inspect', change: 'toolStyle.change', verify: 'toolStyle.verify', browse: 'toolStyle.browse', other: 'toolStyle.other',
 }
 export function toolIntent(tool: ToolItem): ToolIntent {
   const origin = toolOrigin(tool.name, tool.presentation)
-  if (isBrowser(origin)) return BROWSER_INSPECT.has(origin.name) ? 'inspect' : 'other'
+  // Opening, reading and clicking alternate on a page: one section rather than a cut at each read.
+  // Acting there changes nothing in the repository either.
+  if (isBrowser(origin)) return 'browse'
   if (origin.kind === 'sillage') {
     if (/^(read|list|search|find|count)_/.test(origin.name)) return 'context'
     return 'change'
@@ -152,7 +160,7 @@ export function sequenceIntents(tools: ToolItem[]): string {
 
 const ACTIVITY_LABELS: Record<ToolIntent, MessageKey> = {
   context: 'toolStyle.activity.context', inspect: 'toolStyle.activity.inspect', change: 'toolStyle.activity.change',
-  verify: 'toolStyle.activity.verify', other: 'toolStyle.activity.other',
+  verify: 'toolStyle.activity.verify', browse: 'toolStyle.activity.browse', other: 'toolStyle.activity.other',
 }
 
 /**
@@ -209,7 +217,7 @@ export function toolSummary(tool: ToolItem, edits: EditPresentation | null = too
     : tool.name === 'WebFetch' ? ['url', 'query']
     : tool.name === 'WebSearch' ? ['query', 'pattern', 'url']
     // Playwright MCP's `element` is the human description of what it clicks or types into.
-    : isBrowser(toolOrigin(tool.name, tool.presentation)) ? ['url', 'element', 'key', 'text', 'filename']
+    : isBrowser(toolOrigin(tool.name, tool.presentation)) ? ['url', 'element', 'key', 'text', 'filename', 'function']
     : ['file_path', 'path', 'notebook_path', 'file', 'title', 'subject', 'query', 'pattern', 'skill', 'url', 'uri', 'command', 'prompt', 'card_number', 'number', 'issue_number', 'conversation_id', 'name']
   for (const key of keys) {
     const numericId = ['card_number', 'number', 'issue_number', 'taskId', 'task_id', 'id'].includes(key)
@@ -226,6 +234,7 @@ export type ToolQualifier = { text: string; hint: string }
 
 /**
  * Call settings that explain an unusual cost or duration, shown as pills beside the summary.
+ * A call in the user's own browser says so: both browsers' tools have the same names.
  * An advisor consultation shows the tokens its model spent, and a refusal.
  * Claude Code's Agent `effort` (2.1.292) runs the sub-agent at another level, so a `max` one is
  * slow and costly; Read's `allow_large` (2.1.296) lifts the usual size limit for one call. Both
@@ -233,6 +242,11 @@ export type ToolQualifier = { text: string; hint: string }
  */
 export function toolQualifiers(tool: ToolItem): ToolQualifier[] {
   const input = fields(tool.input)
+  if (isUserBrowser(toolOrigin(tool.name, tool.presentation))) {
+    // With several browsers linked, the agent may name the one it opens a tab in.
+    const name = text(input, 'browser')?.trim()
+    return [{ text: translate('tool.qualifier.userBrowser'), hint: name ? translate('tool.qualifier.userBrowserNamedHint', { name }) : translate('tool.qualifier.userBrowserHint') }]
+  }
   // Each consultation rereads the whole conversation with another model: its tokens are the cost.
   if (tool.name === ADVISOR_TOOL) {
     const outcome = readAdvisorOutcome(tool.output)
