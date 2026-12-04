@@ -185,8 +185,15 @@ const AUTH_FAILURE = /Failed to authenticate|OAuth (?:session expired|token (?:h
  * what the session ran on, known here and not from the conversation's settings: a deleted account
  * falls back to the host sign-in.
  */
-export function authFailureCode(assistantError: string | null, text: string, hostLogin: boolean): string | undefined {
-  if (assistantError !== 'authentication_failed' && !AUTH_FAILURE.test(text)) return undefined
+export function authFailureCode(
+  assistantError: string | null,
+  text: string,
+  hostLogin: boolean,
+  startupFailureReason?: string,
+): string | undefined {
+  // `org_signin_ended` (2.1.336): the CLI already removed the ended organization sign-in, and its
+  // fix is a new sign-in, worded in text the pattern does not know.
+  if (assistantError !== 'authentication_failed' && startupFailureReason !== 'org_signin_ended' && !AUTH_FAILURE.test(text)) return undefined
   return hostLogin ? 'claude_host_auth_failed' : 'claude_account_auth_failed'
 }
 
@@ -871,8 +878,8 @@ export class ClaudeRunner implements AgentRunner {
         this.interruptRequested = false
         const assistantError = this.assistantError
         this.assistantError = null
-        const authFailure = (text: string) =>
-          authFailureCode(assistantError, text, claudeCredentialOfEnv(this.ctx.processEnv) === undefined)
+        const authFailure = (text: string, startupFailureReason?: string) =>
+          authFailureCode(assistantError, text, claudeCredentialOfEnv(this.ctx.processEnv) === undefined, startupFailureReason)
         // Failed turns explain before closing. CLI emits either error subtype with causes or
         // `is_error` “success” containing error text, such as exhausted quota. Without forwarding
         // both ended silently.
@@ -895,7 +902,7 @@ export class ClaudeRunner implements AgentRunner {
           this.ctx.emit(
             {
               type: 'error',
-              code: titledStartupFailure(message.startup_failure_reason) ?? authFailure(text) ?? message.subtype,
+              code: titledStartupFailure(message.startup_failure_reason) ?? authFailure(text, message.startup_failure_reason) ?? message.subtype,
               message: text || `The turn stopped: ${message.subtype}.`,
               recoverable: true,
             },

@@ -82,4 +82,7 @@ test('a refused sign-in gets its own code, host or account', () => {
   assert.equal(authFailureCode(null, 'Failed to authenticate. API Error: 401', false), 'claude_account_auth_failed')
   assert.equal(authFailureCode('rate_limit', 'You have hit your limit', true), undefined)
   assert.equal(authFailureCode(null, 'The turn stopped: error_max_turns.', true), undefined)
+  // 2.1.336: an ended organization sign-in is a start-up refusal whose fix is a new sign-in.
+  assert.equal(authFailureCode(null, 'Your organization sign-in has ended.', true, 'org_signin_ended'), 'claude_host_auth_failed')
+  assert.equal(authFailureCode(null, 'Your organization sign-in has ended.', false, 'org_signin_ended'), 'claude_account_auth_failed')
 })
