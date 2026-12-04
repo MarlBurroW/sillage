@@ -9,15 +9,16 @@
  *   SILLAGE_DEMO_CATALOG=1 node scripts/screenshots.mjs   # no CLI credentials needed
  *   SILLAGE_SHOT_FORMAT=webp node scripts/screenshots.mjs # optimized website assets
  *   SILLAGE_SHOT_FORMAT=webp SILLAGE_SHOT_SCALE=2 node scripts/screenshots.mjs # `<name>-2x-<theme>.webp`
+ *   SILLAGE_SHOT_DIR=/var/tmp/shots node scripts/screenshots.mjs  # review a run before it replaces the site's files
  * Seed after server startup to preserve the demo's running/awaiting states.
  *
  * Each view produces `<name>-dark.png` and `<name>-light.png` in `site/screenshots/`.
  * WebP output is opt-in so existing README image references keep being refreshed.
- * Consumption is opt-in via SILLAGE_SHOTS=consumption and needs seeded turn_usage
- * rows with known model pricing; the standard demo seed does not provide them.
- * `context` and `sharing` are opt-in the same way: `context` needs project memory
- * notes on Nimbus (the seed writes none) and `sharing` needs a public URL on the
- * instance, otherwise the dialog shows its configuration notice instead of the link button.
+ * `consumption`, `context` and `sharing` are website-only views, captured when named in
+ * SILLAGE_SHOTS. The demo seed writes what the first two show (a month of illustrative
+ * turn_usage rows on models the price lists know, and memory notes on Nimbus). `sharing`
+ * needs a public URL on the instance (`public_url` under `[server]` in its configuration),
+ * otherwise the dialog shows its configuration notice instead of the link button.
  * Locale forced to English because the site is English.
  */
 import { chromium } from 'playwright'
@@ -28,7 +29,8 @@ import { fileURLToPath } from 'node:url'
 const BASE_URL = process.env.SILLAGE_URL ?? 'http://127.0.0.1:7517'
 const USERNAME = process.env.SILLAGE_DEMO_USER ?? 'alex'
 const PASSWORD = process.env.SILLAGE_DEMO_PASSWORD ?? 'sillage-demo'
-const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'site', 'screenshots')
+const OUT_DIR = process.env.SILLAGE_SHOT_DIR
+  ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'site', 'screenshots')
 const FORMAT = process.env.SILLAGE_SHOT_FORMAT === 'webp' ? 'webp' : 'png'
 // 2x WebP serves high-density screens; the site picks it with `srcset`.
 const HIGH_DENSITY = FORMAT === 'webp' && process.env.SILLAGE_SHOT_SCALE === '2'
@@ -41,7 +43,7 @@ const fileName = (name, theme) => `${name}${HIGH_DENSITY ? '-2x' : ''}-${theme}.
 // No image filters or retouching; the interface renders these colors itself.
 const APPEARANCE = { hue: 275, tint: 0.25, lift: 0 }
 
-/** Views needing data the standard seed does not write: captured only when named in SILLAGE_SHOTS. */
+/** Website-only views, captured only when named in SILLAGE_SHOTS. */
 const OPT_IN = ['consumption', 'context', 'sharing']
 
 const VIEWPORT = { width: 1600, height: 1000 }
@@ -336,6 +338,21 @@ async function captureTheme(browser, theme, shots) {
           defaultEffort: 'medium',
         }],
         modes: [], account: null, fetchedAt: Date.now(),
+      } })
+    })
+    // Nor does a disposable instance install the six CLIs: show them as a set-up instance has
+    // them, installed at the version Sillage targets, so no update notice dots the rail and
+    // the dialogs that list agents offer all of them.
+    await context.route(/\/api\/agents(?:\?|$)/, async (route) => {
+      const response = await route.fetch()
+      const body = await response.json()
+      return route.fulfill({ response, json: {
+        ...body,
+        agents: body.agents.map((agent) => ({
+          ...agent, installed: true, reason: null,
+          version: agent.preferredVersion ?? agent.version,
+          path: agent.path ?? `/usr/local/bin/${agent.binary}`,
+        })),
       } })
     })
   }

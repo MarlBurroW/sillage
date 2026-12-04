@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import type { SillageEvent } from '@sillage/protocol'
+import { topicKey, type SillageEvent } from '@sillage/protocol'
 import {
   openDatabase,
   users,
@@ -19,12 +19,20 @@ import {
   mcpServers,
   scheduledRuns,
   scheduledTasks,
+  topics,
+  turnUsage,
 } from '@sillage/db'
 import { hashPassword } from '../auth/passwords.js'
 import { loadConfig } from '../config.js'
 import { migrationsFolder, runPendingMigrations } from '../migrations.js'
 
-/** Seeds dedicated site-screenshot instances with one account, two projects, replayable conversations and cards, all in English. Use SILLAGE_DATA_DIR outside production: clears tables before writing. Can run before or after server startup; afterward running/waiting statuses survive until restart, exactly the screenshot window. */
+/**
+ * Seeds dedicated site-screenshot instances with one account, three projects, replayable conversations and cards, all in English. Use SILLAGE_DATA_DIR outside production: clears tables before writing. Can run before or after server startup; afterward running/waiting statuses survive until restart, exactly the screenshot window.
+ *
+ * SILLAGE_DEMO_ROOT places the demo repositories (default `<data>/demo`). Under the home of the
+ * account that runs the instance, e.g. `$HOME/projects`, the interface shows them as `~/projects/nimbus`
+ * rather than a scratch path.
+ */
 
 const DEMO_USERNAME = 'alex'
 const DEMO_PASSWORD = 'sillage-demo'
@@ -45,7 +53,21 @@ const CLAUDE_TOOLS = [
   'Write',
 ]
 
+/** Age of each demo commit in days, so the Git history reads like a project that has lived rather than three commits made the same minute. */
+const COMMIT_AGE_DAYS: Record<string, number> = {
+  'Bootstrap Nimbus weather app': 40,
+  'Bootstrap Atlas API': 32,
+  'Bootstrap the docs site': 25,
+  'Prefetch radar tiles around the viewport': 6,
+  'Cache the last forecast per city': 0.125,
+}
+
 function git(cwd: string, ...args: string[]): void {
+  const age = args[0] === 'commit' ? COMMIT_AGE_DAYS[args.at(-1) ?? ''] : undefined
+  const date = age === undefined ? {} : (() => {
+    const at = new Date(Date.now() - age * 86400e3).toISOString()
+    return { GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at }
+  })()
   execFileSync('git', args, {
     cwd,
     stdio: 'ignore',
@@ -55,6 +77,7 @@ function git(cwd: string, ...args: string[]): void {
       GIT_AUTHOR_EMAIL: 'alex@example.com',
       GIT_COMMITTER_NAME: 'Alex Demo',
       GIT_COMMITTER_EMAIL: 'alex@example.com',
+      ...date,
     },
   })
 }
@@ -447,7 +470,7 @@ async function main(): Promise<void> {
     )
   }
 
-  const demoRoot = join(dataDir, 'demo')
+  const demoRoot = process.env.SILLAGE_DEMO_ROOT || join(dataDir, 'demo')
   const nimbusRoot = join(demoRoot, 'nimbus')
   const atlasRoot = join(demoRoot, 'atlas-api')
   const docsRoot = join(demoRoot, 'nimbus-docs')
@@ -464,6 +487,7 @@ async function main(): Promise<void> {
 
   // Idempotent: recreate from scratch each run because instances are disposable.
   await db.delete(events)
+  await db.delete(turnUsage)
   await db.delete(permissionRequests)
   await db.delete(conversationReads)
   await db.delete(cardNotes)
@@ -473,6 +497,7 @@ async function main(): Promise<void> {
   await db.delete(cards)
   await db.delete(worktrees)
   await db.delete(mcpServers)
+  await db.delete(topics)
   await db.delete(projects)
   await db.delete(users)
 
@@ -522,6 +547,66 @@ async function main(): Promise<void> {
       createdAt: now - 25 * 86400e3,
     },
   ])
+
+  // Two topics on Nimbus; the other sessions and cards stay outside every topic, as most do.
+  const offlineTopicId = randomUUID()
+  const radarTopicId = randomUUID()
+  await db.insert(topics).values(
+    [
+      { id: offlineTopicId, name: 'Offline mode', color: '#5B9DF9' },
+      { id: radarTopicId, name: 'Radar map', color: '#E8894F' },
+    ].map((topic, position) => ({
+      ...topic,
+      projectId: nimbusId,
+      nameKey: topicKey(topic.name),
+      position,
+      createdBy: userId,
+      createdAt: now - 9 * 86400e3,
+    })),
+  )
+
+  // Project memory, as agents leave it: an index and one note per fact.
+  const memoryNotes = [
+    {
+      file: 'offline-cache-shape.md',
+      description: 'One localStorage record per city, age shown past 10 minutes',
+      body: 'Forecasts are cached under `nimbus.forecasts`, one record per city, written by `rememberForecast`. The interface says how old a cached forecast is once it passes 10 minutes.',
+    },
+    {
+      file: 'open-meteo-rate-limits.md',
+      description: 'Free tier allows 10,000 calls a day; batch city lookups',
+      body: 'Open-Meteo rejects past 10,000 calls a day on the free tier. Refresh the saved cities in one batched request rather than one call per card.',
+    },
+    {
+      file: 'radar-tiles.md',
+      description: 'Vector tiles only above zoom 6; prefetch the ring around the viewport',
+      body: 'Below zoom 6 the provider only serves raster tiles. Prefetching covers the ring of tiles around the viewport, never the whole next zoom level.',
+    },
+    {
+      file: 'release-checklist.md',
+      description: 'Changelog, version bump, Lighthouse pass before tagging',
+      body: 'Before a tag: update the changelog, bump the version in package.json and run Lighthouse on the production build. The PWA score must stay at 100.',
+    },
+    {
+      file: 'test-conventions.md',
+      description: 'Vitest with fake timers; never hit the network in unit tests',
+      body: 'Unit tests run under Vitest with fake timers and a stubbed `fetch`. Anything that needs the network belongs in the Playwright smoke tests.',
+    },
+  ]
+  const memoryDir = join(config.paths.memory, 'projects', nimbusId)
+  mkdirSync(memoryDir, { recursive: true })
+  // Marks the one-time import of the host's Claude memory as done: demo notes only.
+  writeFileSync(join(memoryDir, '.imported-from.json'), JSON.stringify({ dir: null, at: now }))
+  writeFileSync(
+    join(memoryDir, 'MEMORY.md'),
+    `${memoryNotes.map((note) => `- [${note.file.replace(/\.md$/, '')}](${note.file}) — ${note.description}`).join('\n')}\n`,
+  )
+  for (const note of memoryNotes) {
+    writeFileSync(
+      join(memoryDir, note.file),
+      `---\nname: ${note.file.replace(/\.md$/, '')}\ndescription: ${note.description}\nmetadata:\n  type: project\n---\n\n${note.body}\n`,
+    )
+  }
 
   const offlineWorktreeId = randomUUID()
   const radarWorktreeId = randomUUID()
@@ -590,6 +675,10 @@ async function main(): Promise<void> {
     { number: 9, title: 'Android home-screen widget', column: 'abandoned', position: 0, description: 'Superseded by the PWA shortcut work; keeping the notes for reference.' },
   ] as const
 
+  const cardTopics = new Map<number, string>([
+    [2, offlineTopicId], [10, offlineTopicId],
+    [4, radarTopicId], [6, radarTopicId], [7, radarTopicId],
+  ])
   const cardIds = new Map<number, string>()
   for (const row of cardRows) {
     const id = randomUUID()
@@ -597,6 +686,7 @@ async function main(): Promise<void> {
     await db.insert(cards).values({
       id,
       projectId: nimbusId,
+      topicId: cardTopics.get(row.number) ?? null,
       number: row.number,
       title: row.title,
       description: row.description,
@@ -636,6 +726,7 @@ async function main(): Promise<void> {
     projectId: string
     worktreeId?: string
     cardId?: string
+    topicId?: string
     title: string
     agent: 'claude' | 'codex'
     model: string
@@ -1301,39 +1392,42 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
   const watchTaskId = randomUUID()
   /** Past run date at 9 a.m. as written in titles and prompts. */
   const watchDate = (ageDays: number) => `${new Date(now - ageDays * 86400e3).toISOString().slice(0, 10)} 09:00`
+  // The task runs on Mondays: date its two runs on the last two, whatever day the seed runs.
+  const lastWatch = (new Date(now).getDay() + 6) % 7 || 7
+  const previousWatch = lastWatch + 7
 
   const seeds: ConversationSeed[] = [
     {
       projectId: nimbusId,
-      title: `CLI release watch · ${watchDate(8)}`,
+      title: `CLI release watch · ${watchDate(previousWatch)}`,
       agent: 'claude',
       model: 'claude-sonnet-5',
       config: claudeConfig,
       status: 'idle',
-      ageDays: 8,
+      ageDays: previousWatch,
       spanSec: 41,
       costUsd: 0.0412,
       inputTokens: 6,
       outputTokens: 180,
       scheduleId: watchTaskId,
-      events: watchEvents(watchDate(8), null, 'No new release. Claude Code 2.1.288 and Codex 0.157.1 are current.'),
+      events: watchEvents(watchDate(previousWatch), null, 'No new release. Claude Code 2.1.288 and Codex 0.157.1 are current.'),
     },
     {
       projectId: nimbusId,
-      title: `CLI release watch · ${watchDate(1)}`,
+      title: `CLI release watch · ${watchDate(lastWatch)}`,
       agent: 'claude',
       model: 'claude-sonnet-5',
       config: claudeConfig,
       status: 'idle',
-      ageDays: 1,
+      ageDays: lastWatch,
       spanSec: 41,
       costUsd: 0.0498,
       inputTokens: 6,
       outputTokens: 210,
       scheduleId: watchTaskId,
       events: watchEvents(
-        watchDate(1),
-        watchDate(8),
+        watchDate(lastWatch),
+        watchDate(previousWatch),
         'Claude Code moved from 2.1.288 to 2.1.291. The changelog mentions a new `/advisor` command and a fix to background task limits; nothing that touches the Nimbus build. Opened card:11 with the two items worth a look. Codex is unchanged at 0.157.1.',
       ),
     },
@@ -1341,6 +1435,7 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
       projectId: nimbusId,
       worktreeId: offlineWorktreeId,
       cardId: cardIds.get(2),
+      topicId: offlineTopicId,
       title: 'Add offline caching for forecasts',
       agent: 'claude',
       model: 'claude-sonnet-5',
@@ -1418,6 +1513,7 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
       projectId: nimbusId,
       worktreeId: radarWorktreeId,
       cardId: cardIds.get(4),
+      topicId: radarTopicId,
       title: 'Radar tile prefetching',
       agent: 'claude',
       model: 'claude-sonnet-5',
@@ -1634,9 +1730,11 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
 
   let heroConversationId: string | null = null
   let position = 0
+  const seeded: { id: string; projectId: string; agent: 'claude' | 'codex'; model: string }[] = []
   for (const seed of seeds) {
     const conversationId = randomUUID()
     if (heroConversationId === null) heroConversationId = conversationId
+    seeded.push({ id: conversationId, projectId: seed.projectId, agent: seed.agent, model: seed.model })
     const start = now - seed.ageDays * 86400e3 - seed.spanSec * 1000
     const rows = seed.events.map((entry, index) => {
       const payload = JSON.stringify(entry.event)
@@ -1658,6 +1756,7 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
       projectId: seed.projectId,
       worktreeId: seed.worktreeId ?? null,
       cardId: seed.cardId ?? null,
+      topicId: seed.topicId ?? null,
       userId,
       title: seed.title,
       titleSetByUser: true,
@@ -1688,6 +1787,59 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
       updatedAt: now,
     })
   }
+
+  // Thirty days of consumption for the Consumption page. The figures are illustrative: the
+  // seeded threads above are a few turns long, far too short to fill a month of charts. Rows
+  // sit on sequence numbers no journal reaches, and repeat from one seeding to the next.
+  let draw = 20261204
+  const random = () => {
+    draw = (draw * 1103515245 + 12345) % 2147483648
+    return draw / 2147483648
+  }
+  const usageRows: (typeof turnUsage.$inferInsert)[] = []
+  const dailyUsage = {
+    claude: { input: 400_000, output: 60_000, cacheRead: 6_000_000, cacheWrite: 400_000 },
+    codex: { input: 600_000, output: 90_000, cacheRead: 3_000_000, cacheWrite: 0 },
+  }
+  for (let day = 29; day >= 0; day--) {
+    const weekend = [0, 6].includes(new Date(now - day * 86400e3).getDay())
+    for (const agent of ['claude', 'codex'] as const) {
+      const sessions = seeded.filter((entry) => entry.agent === agent)
+      const session = sessions[(29 - day) % sessions.length]!
+      const share = (weekend ? 0.35 : 0.75) + random() * (weekend ? 0.2 : 0.75)
+      const base = dailyUsage[agent]
+      const row = {
+        conversationId: session.id,
+        seq: 1_000_000 + usageRows.length,
+        // Earlier the same day, so today's bar never lands in the future.
+        ts: now - day * 86400e3 - Math.round((1 + random() * 3) * 3600e3),
+        userId,
+        projectId: session.projectId,
+        agent,
+        reportedCostUsd: null,
+      }
+      usageRows.push({
+        ...row,
+        model: session.model,
+        inputTokens: Math.round(base.input * share),
+        outputTokens: Math.round(base.output * share),
+        cacheReadTokens: Math.round(base.cacheRead * share),
+        cacheWriteTokens: Math.round(base.cacheWrite * share),
+      })
+      // Claude Code also spends a little on its small model (titles, summaries).
+      if (agent === 'claude') {
+        usageRows.push({
+          ...row,
+          model: 'claude-haiku-5-5',
+          inputTokens: Math.round(90_000 * share),
+          outputTokens: Math.round(12_000 * share),
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+        })
+      }
+    }
+  }
+  await db.insert(turnUsage).values(usageRows)
 
   // Weekly CLI watch: task and one run per conversation grouped under it.
   const watchRuns = await db.select().from(conversations).where(eq(conversations.scheduleId, watchTaskId))
