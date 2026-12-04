@@ -4,21 +4,17 @@ import { randomUUID } from 'node:crypto'
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type { ContentBlock as AcpContent, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
-import { antigravityPermissionModeSchema, parseSlashCommand, type AgentConfig, type AntigravityConfig, type ContentBlock, type McpServerStatus } from '@sillage/protocol'
+import { antigravityPermissionModeSchema, parseSlashCommand, type AgentConfig, type AntigravityConfig, type McpServerStatus } from '@sillage/protocol'
 import { AcpClient, AcpRpcError } from '../acp/client.js'
 import { contentText, diffsOf, fields, type AcpDiff } from '../acp/content.js'
 import { toSlashCommands } from '../acp/commands.js'
 import { toAcpMcpServer } from '../acp/mcp.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
-import { PendingInteractions } from '../interactions.js'
 import { failedStatuses } from '../mcp-registry.js'
 import { describeOutgoingMessage } from '../outgoing.js'
 import { toWorkspacePath } from '../paths.js'
-import { journalDeath } from '../session-close.js'
-import { ToolDurations } from '../tool-durations.js'
-import type { AgentRunner, ElicitationAnswer, OutgoingAttachment, OutgoingMention, PermissionDecision, PlanReview, QuestionAnswer, RunnerContext } from '../types.js'
+import type { AgentRunner, OutgoingAttachment, OutgoingMention, RunnerContext } from '../types.js'
 import { antigravityEnv, antigravitySessionHome, userAntigravityHome } from '../../antigravity-accounts/homes.js'
 import { persistAntigravityArtifacts, prepareAntigravityResume, rememberAntigravityStorage } from '../../antigravity-accounts/session-storage.js'
 import { antigravityArgs } from './launch.js'
@@ -26,7 +22,8 @@ import { configOption, optionsOf } from './catalog.js'
 import { describeAntigravityTool } from './tools.js'
 import { antigravityTurnTokens } from './usage.js'
 import { AntigravitySubAgentUsage, parseTranscriptLine, transcriptPath } from './subagent-usage.js'
-import { TurnLifecycle } from '../turn-lifecycle.js'
+import { AcpSessionRunner, contextUsage, permissionAnswer, permissionSuggestions, planItems, promptAttachments, richContentBlock } from '../acp/session-runner.js'
+import { TextLanes } from '../acp/text-lanes.js'
 
 interface ToolTrack { update: Record<string, unknown>; input: string; output: string; diffs: AcpDiff[]; settle: NodeJS.Timeout | null }
 /** Frame closed during the current turn: Google may re-announce or re-close it. */
@@ -110,14 +107,9 @@ function mirrorRead(raw: unknown): string | null {
 }
 
 /** Standard ACP with Google's system-prompt and tool metadata extensions. */
-export class AntigravityRunner implements AgentRunner {
+export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> implements AgentRunner {
   readonly requiresConfirmedExit = true
-  readonly conversationId: string
-  private config: AntigravityConfig
-  private client: AcpClient | null = null
-  private sessionId: string | null
-  private readonly interactions: PendingInteractions
-  private readonly durations = new ToolDurations()
+  private readonly text = new TextLanes((event) => this.ctx.emit(event))
   private readonly tools = new Map<string, ToolTrack>()
   private readonly closed = new Map<string, ClosedTool>()
   /** Holds a claim on the workspace's materialized system skills; see system-skills.ts. */
@@ -125,15 +117,11 @@ export class AntigravityRunner implements AgentRunner {
   /** Grace before a still-open view_file is shown from disk; tests shorten it. */
   static readSettleMs = 3_000
   private early: [string, unknown][] | null = []
-  private open: { id: string; kind: 'text' | 'thinking'; text: string } | null = null
-  private readonly turn: TurnLifecycle
   private commands = new Set<string>()
-  private suggested: string | null = null
   private launchedMcp = ''
   private refreshSkills = false
   private skills: ReturnType<typeof antigravitySkills> = new Map()
   private options: unknown = {}
-  private readonly noticed = new Set<string>()
   private mcp: McpServerStatus[] = []
   private replaying = false
   private home = ''
@@ -153,14 +141,7 @@ export class AntigravityRunner implements AgentRunner {
     finally { this.replaying = false }
   }
 
-  constructor(private readonly ctx: RunnerContext) {
-    this.conversationId = ctx.conversationId
-    this.config = ctx.config as AntigravityConfig
-    this.sessionId = ctx.resumeSessionId
-    this.interactions = new PendingInteractions(ctx)
-    this.turn = new TurnLifecycle(ctx, this.interactions)
-  }
-  get appliedConfig(): AgentConfig { return this.config }
+  constructor(ctx: RunnerContext) { super(ctx) }
 
   async start(): Promise<void> {
     this.early = this.replaying ? null : []
@@ -181,12 +162,7 @@ export class AntigravityRunner implements AgentRunner {
         return Promise.reject(new AcpRpcError(`Unsupported ACP client method: ${method}`, -32601))
       },
       onExit: (code) => {
-        if (this.client !== client) return
-        this.client = null
-        this.turn.abandon()
-        this.interactions.expireAll()
-        this.ctx.setStatus('error')
-        journalDeath(this.ctx, { type: 'error', code: 'runner_failed', message: `Antigravity stopped unexpectedly (${code ?? 'unknown'}).`, recoverable: true })
+        if (this.client === client) this.processDied(`Antigravity stopped unexpectedly (${code ?? 'unknown'}).`)
       },
     })
     this.client = client
@@ -228,7 +204,7 @@ export class AntigravityRunner implements AgentRunner {
     this.mcp = [...failedStatuses(resolved.failures), ...resolved.servers.map((server) => ({ name: server.name, state: 'configured' as const, tools: [], error: null, external: false }))]
     this.ctx.emit({ type: 'mcp.updated', servers: this.mcp })
     this.ctx.emit({ type: 'skills.updated', skills: [...this.skills.values()].map(({ name, description }) => ({ name, description })) })
-    if (this.config.additionalDirectories.length && !rootsHonoured) this.notice('additional_directories_unsupported', 'This Antigravity version ignores additional workspace roots. Its native file tools remain scoped to the project.', null)
+    if (this.config.additionalDirectories.length && !rootsHonoured) this.noticeOnce('additional_directories_unsupported', 'This Antigravity version ignores additional workspace roots. Its native file tools remain scoped to the project.', null)
     const early = this.early
     this.early = null
     for (const [method, params] of early ?? []) this.notification(method, params)
@@ -249,7 +225,7 @@ export class AntigravityRunner implements AgentRunner {
       if (!value || configOption(this.options, configId!).currentValue === value) continue
       const option = configOption(this.options, configId!)
       if (restoring && configId !== 'mode' && !optionsOf(option.options).some((choice) => choice.value === value)) {
-        this.notice('antigravity_model_adjusted', 'The saved model or thinking level is unavailable for this account. Antigravity selected an available default.', { option: configId, requested: value, selected: option.currentValue })
+        this.noticeOnce('antigravity_model_adjusted', 'The saved model or thinking level is unavailable for this account. Antigravity selected an available default.', { option: configId, requested: value, selected: option.currentValue })
         continue
       }
       this.options = await this.client!.request('session/set_config_option', { sessionId: this.sessionId, configId, value })
@@ -258,7 +234,7 @@ export class AntigravityRunner implements AgentRunner {
 
   private notification(method: string, params: unknown): void {
     if (this.early) { this.early.push([method, params]); return }
-    if (method !== 'session/update') { this.notice(method, `Antigravity: ${method}`, params); return }
+    if (method !== 'session/update') { this.noticeOnce(method, `Antigravity: ${method}`, params); return }
     const notification = fields(params)
     if (notification.sessionId !== this.sessionId) return
     const update = fields(notification.update)
@@ -275,10 +251,10 @@ export class AntigravityRunner implements AgentRunner {
       this.commands = new Set(commands.map((command) => command.name))
       this.ctx.emit({ type: 'commands.updated', commands })
     } else if (kind === 'plan') {
-      this.ctx.emit({ type: 'plan.updated', items: (Array.isArray(update.entries) ? update.entries : []).map((entry) => ({ text: String(fields(entry).content), status: fields(entry).status as 'pending' | 'in_progress' | 'completed' })) })
+      this.ctx.emit({ type: 'plan.updated', items: planItems(update.entries) })
     } else if (kind === 'usage_update') {
-      const used = Number(update.used), size = Number(update.size)
-      if (Number.isFinite(used) && size > 0) this.ctx.emit({ type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, context: { usedTokens: used, maxTokens: size, ratio: Math.min(1, used / size) }, rateLimit: null }, params)
+      const context = contextUsage(update.used, update.size)
+      if (context) this.ctx.emit(context, params)
     } else if (kind === 'session_info_update') {
       if (typeof update.title === 'string') this.suggested = update.title
     } else if (kind === 'config_option_update' || kind === 'current_mode_update') {
@@ -294,30 +270,15 @@ export class AntigravityRunner implements AgentRunner {
       this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'user', blocks: [{ type: 'text', text: String(fields(update.content).text ?? '') }], parentToolCallId: null }, params)
       // Replayed history: the turn is journaled, the conversation is not working.
       this.turn.begin({ status: false })
-    } else if (kind !== 'user_message_chunk') this.notice(String(kind), `Antigravity: ${String(kind)}`, params)
+    } else if (kind !== 'user_message_chunk') this.noticeOnce(String(kind), `Antigravity: ${String(kind)}`, params)
   }
 
-  private append(kind: 'text' | 'thinking', text: string): void {
-    if (!text) return
-    if (this.open?.kind !== kind) this.closeText()
-    this.open ??= { id: randomUUID(), kind, text: '' }
-    this.open.text += text
-    this.ctx.emit({ type: kind === 'text' ? 'message.delta' : 'thinking.delta', messageId: this.open.id, text, parentToolCallId: null })
-  }
-  private closeText(): void {
-    const open = this.open
-    this.open = null
-    if (open?.text.trim()) this.ctx.emit({ type: 'message.completed', messageId: open.id, role: 'assistant', blocks: [{ type: open.kind, text: open.text }], parentToolCallId: null })
-  }
+  /** Sub-agents' text never reaches this session's updates: one lane, the main thread. */
+  private append(kind: 'text' | 'thinking', text: string): void { this.text.append(kind, text, null) }
+  private closeText(): void { this.text.close() }
   private richContent(content: Record<string, unknown>): void {
     this.closeText()
-    let block: ContentBlock | null = null
-    if (content.type === 'image' && typeof content.data === 'string' && typeof content.mimeType === 'string') block = { type: 'image', mimeType: content.mimeType, url: `data:${content.mimeType};base64,${content.data}` }
-    if (content.type === 'resource') {
-      const resource = fields(content.resource)
-      if (typeof resource.text === 'string') block = { type: 'text', text: resource.text }
-    }
-    if (content.type === 'resource_link') block = { type: 'text', text: `${String(content.name ?? '')}: ${String(content.uri ?? '')}` }
+    const block = richContentBlock(content)
     if (block) this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'assistant', blocks: [block], parentToolCallId: null })
   }
 
@@ -437,7 +398,7 @@ export class AntigravityRunner implements AgentRunner {
     this.ctx.emit({ type: 'tool.completed', toolCallId: id, output, isError, durationMs: this.durations.stop(id) }, raw)
     if (!isError) for (const diff of track.diffs) this.ctx.emit({ type: 'file.edited', toolCallId: id, path: toWorkspacePath(this.ctx.cwd, diff.path), action: diff.oldText === null ? 'created' : 'modified' })
     if (isError && typeof output === 'string' && output.includes('connecting to sandbox server')) {
-      this.notice('antigravity_sandbox_unavailable', process.platform === 'linux'
+      this.noticeOnce('antigravity_sandbox_unavailable', process.platform === 'linux'
         ? 'Antigravity\'s command sandbox could not start: tool calls fail with "connecting to sandbox server". Ubuntu restricts unprivileged user namespaces; grant `userns` to localharness_external with an AppArmor profile (see docs/antigravity-integration.md).'
         : 'Antigravity\'s command sandbox could not start: tool calls fail with "connecting to sandbox server".', { output }, 'warning')
     }
@@ -489,13 +450,7 @@ export class AntigravityRunner implements AgentRunner {
       } else {
         const described = describeAntigravityTool(call as unknown as Record<string, unknown>)
         const warnings = request.options.map((option) => fields(fields(option._meta)['agy.security.warning']).message).filter((value): value is string => typeof value === 'string')
-        this.interactions.requestPermission({ toolName: described.name, input: described.input, title: described.title ?? call.title, description: [...new Set(warnings)].join('\n') || null, suggestions: request.options.map((option) => ({ id: option.optionId, label: option.name, scope: option.kind.endsWith('always') ? 'session' as const : 'once' as const, behavior: option.kind.startsWith('allow') ? 'allow' as const : 'deny' as const })) }, (decision) => {
-          if (!decision) { cancel(); return }
-          const wanted = decision.decision === 'denied' ? ['reject_once', 'reject_always'] : decision.scope === 'once' ? ['allow_once'] : ['allow_always', 'allow_once']
-          const option = wanted.map((kind) => request.options.find((entry) => entry.kind === kind)).find(Boolean)
-          if (option) resolve({ outcome: { outcome: 'selected', optionId: option.optionId } })
-          else cancel()
-        })
+        this.interactions.requestPermission({ toolName: described.name, input: described.input, title: described.title ?? call.title, description: [...new Set(warnings)].join('\n') || null, suggestions: permissionSuggestions(request.options) }, (decision) => resolve(permissionAnswer(request.options, decision)))
       }
     })
   }
@@ -519,16 +474,8 @@ export class AntigravityRunner implements AgentRunner {
     const command = parseSlashCommand(text)
     const prompt: AcpContent[] = [{ type: 'text', text: command && this.commands.has(command.name) ? text : promptText }]
     if (!command || !this.commands.has(command.name)) {
-      for (const name of skills) {
-        const skill = this.skills.get(name)
-        if (skill) prompt.push({ type: 'resource', resource: { uri: pathToFileURL(skill.path).href, mimeType: 'text/markdown', text: readFileSync(skill.path, 'utf8') } })
-      }
-      for (const mention of mentions) prompt.push({ type: 'resource_link', name: mention.relativePath, uri: pathToFileURL(mention.path).href })
-      for (const attachment of nativeAttachments) {
-        if (attachment.inlineImage) prompt.push({ type: 'image', mimeType: attachment.mimeType, data: readFileSync(attachment.path).toString('base64') })
-        else if (attachment.mimeType.startsWith('audio/')) prompt.push({ type: 'audio', mimeType: attachment.mimeType, data: readFileSync(attachment.path).toString('base64') })
-        else prompt.push({ type: 'resource_link', name: attachment.filename, uri: pathToFileURL(attachment.path).href, mimeType: attachment.mimeType })
-      }
+      const skillPaths = skills.flatMap((name) => this.skills.get(name)?.path ?? [])
+      prompt.push(...promptAttachments({ skills: skillPaths, mentions, attachments: nativeAttachments, audio: true }))
     }
     // The manager journaled the message before starting this runner.
     const token = this.turn.begin()
@@ -538,7 +485,7 @@ export class AntigravityRunner implements AgentRunner {
         if (this.client !== client) return
         if (command?.name === 'logout') {
           await this.ctx.accountSignedOut?.()
-          this.notice('antigravity_account_signed_out', 'The Google account is signed out. Choose a connected account to continue.', null)
+          this.noticeOnce('antigravity_account_signed_out', 'The Google account is signed out. Choose a connected account to continue.', null)
           await this.closeClient()
           await this.persistArtifacts()
         }
@@ -599,10 +546,7 @@ export class AntigravityRunner implements AgentRunner {
     }, token)
   }
   async interrupt(): Promise<void> {
-    if (!this.turn.open) { this.turn.settleWithoutTurn(); return }
-    this.interactions.expireAll()
-    this.client?.notify('session/cancel', { sessionId: this.sessionId })
-    this.turn.armWatchdog(15_000, (token) => {
+    this.cancelTurn((token) => {
       const client = this.client; this.client = null; client?.close()
       this.endTurn({ stopReason: 'cancelled' }, null, token)
     })
@@ -616,24 +560,6 @@ export class AntigravityRunner implements AgentRunner {
     return true
   }
   async reloadSkillLibrary(): Promise<void> { this.refreshSkills = true }
-  async reconnectMcpServer(): Promise<boolean> { return false }
-  async suggestedTitle(): Promise<string | null> { return this.suggested }
-  resolvePermission(id: string, decision: PermissionDecision): boolean { return this.interactions.resolvePermission(id, decision) }
-  answerQuestion(id: string, answer: QuestionAnswer): boolean { return this.interactions.resolveQuestion(id, answer) }
-  resolveElicitation(id: string, answer: ElicitationAnswer): boolean { return this.interactions.resolveElicitation(id, answer) }
-  reviewPlan(id: string, review: PlanReview): boolean { return this.interactions.resolvePlanReview(id, review) }
-  async steer(): Promise<boolean> { return false }
-  async compact(): Promise<boolean> { return false }
-  async stopBackgroundTask(): Promise<boolean> { return false }
-  private async closeClient(): Promise<void> {
-    const client = this.client
-    this.client = null
-    try { await client?.closeAndWait() }
-    catch (error) {
-      this.client = client
-      throw error
-    }
-  }
 
   async stop(): Promise<void> {
     this.turn.dispose()
@@ -646,10 +572,5 @@ export class AntigravityRunner implements AgentRunner {
   private async persistArtifacts(): Promise<void> {
     const root = this.ctx.processEnv?.SILLAGE_ANTIGRAVITY_SESSION_ROOT
     if (root && this.home && this.sessionId) await persistAntigravityArtifacts(this.home, root, this.sessionId)
-  }
-  private notice(code: string, message: string, details: unknown, level: 'info' | 'warning' = 'info'): void {
-    if (this.noticed.has(code)) return
-    this.noticed.add(code)
-    this.ctx.emit({ type: 'agent.notice', code, message, level, details }, details)
   }
 }

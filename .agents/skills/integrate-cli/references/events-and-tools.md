@@ -20,6 +20,13 @@ checkpoints, the edits panel and the activity line all work without UI changes.
 
 ## Runner contract (`apps/server/src/agents/types.ts`)
 
+**Start from the shared pieces, not from a copy of another runner.** Every runner opens and
+closes its turns through `TurnLifecycle` (`agents/turn-lifecycle.ts`). An ACP CLI extends
+`AcpSessionRunner` (`agents/acp/session-runner.ts`): it provides the process death, the
+interrupt watchdog, notices, permission option choice, prompt attachments and the
+interaction methods. Streamed text goes through `TextLanes` (`agents/acp/text-lanes.ts`).
+Grok, Antigravity and Copilot are built on these.
+
 **Calls the runner must answer.** Each method may return `false` when the CLI cannot do it.
 Keep each answer consistent with the capability row.
 

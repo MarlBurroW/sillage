@@ -18,7 +18,6 @@ import {
   type SlashCommand,
 } from '@anthropic-ai/claude-agent-sdk'
 import {
-  ADVISOR_TOOL,
   claudePermissionModeSchema,
   parseElicitationFields,
   type AgentConfig,
@@ -41,7 +40,8 @@ import { journalDeath } from '../session-close.js'
 import { toWorkspacePath } from '../paths.js'
 import { ToolDurations } from '../tool-durations.js'
 import { parseWorkflowProgress } from './workflow-progress.js'
-import { advisorCallId, advisorIterations, advisorResult } from './advisor.js'
+import { advisorIterations } from './advisor.js'
+import { assistantPart, compactTrigger, toolResult } from './translate.js'
 import { mcpServersDelivery, type McpServersDelivery } from './mcp-delivery.js'
 import type {
   AgentRunner,
@@ -566,7 +566,7 @@ export class ClaudeRunner implements AgentRunner {
           this.ctx.emit(
             {
               type: 'context.compacted',
-              trigger: ['manual', 'auto', 'idle'].includes(meta.trigger) ? meta.trigger as 'manual' | 'auto' | 'idle' : 'unknown',
+              trigger: compactTrigger(meta.trigger),
               preTokens: meta.pre_tokens,
               postTokens: meta.post_tokens ?? null,
             },
@@ -768,48 +768,17 @@ export class ClaudeRunner implements AgentRunner {
 
         for (const block of message.message.content) {
           // Advisor blocks are missing from the SDK's content types.
-          const native = block as unknown as Record<string, unknown>
-          const advisorCall = advisorCallId(native)
-          const advice = advisorResult(native)
-          if (block.type === 'text') {
-            blocks.push({ type: 'text', text: block.text })
-          } else if (block.type === 'thinking') {
-            blocks.push({ type: 'thinking', text: block.thinking })
-          } else if (advisorCall) {
-            // Run by the API, not the CLI: no permission and no `tool_result` comes for it.
-            this.durations.start(advisorCall)
-            blocks.push({ type: 'tool_use', toolCallId: advisorCall, name: ADVISOR_TOOL, input: native.input ?? {} })
-            this.ctx.emit(
-              {
-                type: 'tool.started',
-                toolCallId: advisorCall,
-                name: ADVISOR_TOOL,
-                input: native.input ?? {},
-                parentToolCallId,
-              },
-              block,
-            )
-          } else if (advice) {
-            this.pendingAdvice.push({ messageId: message.message.id, ...advice, durationMs: this.durations.stop(advice.toolCallId) })
-          } else if (block.type === 'tool_use') {
-            this.durations.start(block.id)
-            this.trackEdit(block.id, block.name, block.input)
-            blocks.push({
-              type: 'tool_use',
-              toolCallId: block.id,
-              name: block.name,
-              input: block.input,
-            })
-            this.ctx.emit(
-              {
-                type: 'tool.started',
-                toolCallId: block.id,
-                name: block.name,
-                input: block.input,
-                parentToolCallId,
-              },
-              block,
-            )
+          const part = assistantPart(block as unknown as Record<string, unknown>)
+          if (!part) continue
+          if (part.kind === 'content') {
+            blocks.push(part.block)
+          } else if (part.kind === 'advice') {
+            this.pendingAdvice.push({ messageId: message.message.id, toolCallId: part.toolCallId, outcome: part.outcome, durationMs: this.durations.stop(part.toolCallId) })
+          } else {
+            this.durations.start(part.toolCallId)
+            if (part.kind === 'tool') this.trackEdit(part.toolCallId, part.name, part.input)
+            blocks.push({ type: 'tool_use', toolCallId: part.toolCallId, name: part.name, input: part.input })
+            this.ctx.emit({ type: 'tool.started', toolCallId: part.toolCallId, name: part.name, input: part.input, parentToolCallId }, block)
           }
         }
 
@@ -840,26 +809,18 @@ export class ClaudeRunner implements AgentRunner {
         }
 
         for (const block of content) {
-          if (block.type !== 'tool_result') continue
+          const result = toolResult(block as unknown as Record<string, unknown>)
+          if (!result) continue
 
-          this.ctx.emit(
-            {
-              type: 'tool.completed',
-              toolCallId: block.tool_use_id,
-              output: block.content ?? null,
-              isError: block.is_error === true,
-              durationMs: this.durations.stop(block.tool_use_id),
-            },
-            block,
-          )
+          this.ctx.emit({ type: 'tool.completed', ...result, durationMs: this.durations.stop(result.toolCallId) }, block)
 
-          const edit = this.pendingEdits.get(block.tool_use_id)
-          this.pendingEdits.delete(block.tool_use_id)
+          const edit = this.pendingEdits.get(result.toolCallId)
+          this.pendingEdits.delete(result.toolCallId)
           // Failed calls wrote nothing: journaling edits would show nonexistent disk changes.
-          if (edit && block.is_error !== true) {
+          if (edit && !result.isError) {
             this.ctx.emit({
               type: 'file.edited',
-              toolCallId: block.tool_use_id,
+              toolCallId: result.toolCallId,
               path: toWorkspacePath(this.ctx.cwd, edit.path),
               action: edit.existed ? 'modified' : 'created',
             })

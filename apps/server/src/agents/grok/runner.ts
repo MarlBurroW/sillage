@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import type {
   ContentBlock as AcpContentBlock,
   NewSessionResponse,
@@ -28,27 +26,15 @@ import {
   type PlanFollowUpOption,
   type SillageEvent,
 } from '@sillage/protocol'
-import { TurnLifecycle } from '../turn-lifecycle.js'
 import { TextLanes } from '../acp/text-lanes.js'
 import { AcpClient, AcpRpcError } from '../acp/client.js'
+import { AcpSessionRunner, permissionAnswer, promptAttachments } from '../acp/session-runner.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
-import { PendingInteractions } from '../interactions.js'
 import { failedStatuses } from '../mcp-registry.js'
 import { describeOutgoingMessage } from '../outgoing.js'
 import { toWorkspacePath } from '../paths.js'
 import { agentProcessEnv } from '../process-env.js'
-import { journalDeath } from '../session-close.js'
-import { ToolDurations } from '../tool-durations.js'
-import type {
-  AgentRunner,
-  ElicitationAnswer,
-  OutgoingAttachment,
-  OutgoingMention,
-  PermissionDecision,
-  PlanReview,
-  QuestionAnswer,
-  RunnerContext,
-} from '../types.js'
+import type { AgentRunner, OutgoingAttachment, OutgoingMention, RunnerContext } from '../types.js'
 import { builtInModels, MODELS_UPDATE_WAIT_MS, toSlashCommands } from './catalog.js'
 import { grokHome, outputFiles, readOutputTail, runningTasks, type GrokBackgroundTask } from './background.js'
 import { consumedAnything, parseSessionUsage, toTurnUsage, usageSince, type SessionUsage } from './session-usage.js'
@@ -91,9 +77,6 @@ const NOTIFICATION_NOISE = new Set([
 /** `_x.ai/session/usage` answers at once; a CLI ignoring it must not hold a turn's end for long. */
 const USAGE_READ_TIMEOUT_MS = 5_000
 
-/** Grace period for Grok to close canceled turns before forced completion. */
-const CANCEL_GRACE_MS = 15_000
-
 /** Plan-approval follow-up choices. Grok returns to `default` itself; 'let agent decide' subsequently switches to `auto`. */
 const PLAN_FOLLOW_UP_OPTIONS: PlanFollowUpOption[] = [
   { id: 'default', label: 'Valider et demander', hint: 'Chaque écriture et chaque commande restent soumises à ton accord' },
@@ -135,17 +118,10 @@ function permissionFlags(mode: GrokPermissionMode): { yoloMode: boolean; autoMod
   }
 }
 
-export class GrokRunner implements AgentRunner {
-  readonly conversationId: string
-
-  private client: AcpClient | null = null
-  private sessionId: string | null = null
-  private config: GrokConfig
+export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRunner {
   private launched: GrokLaunch | null = null
   /** MCP servers used when opening sessions. */
   private launchedMcp = ''
-  private readonly interactions: PendingInteractions
-  private readonly durations = new ToolDurations()
 
   private readonly text = new TextLanes((event) => this.ctx.emit(event))
   /** Sub-agent sessions (`child_session_id`): their updates join the thread of the call that spawned them. */
@@ -172,9 +148,7 @@ export class GrokRunner implements AgentRunner {
   /** Latest published snapshots. Grok repeats commands at every model step and context sizes on every update including text fragments; journal only changes. */
   private lastCommands = ''
   private lastContext = 0
-  private readonly noticed = new Set<string>()
 
-  private readonly turn: TurnLifecycle
   /** Sillage-requested compaction in progress. */
   private compacting: 'manual' | 'auto' | null = null
   /** Per-model context windows from session catalogs. */
@@ -186,7 +160,6 @@ export class GrokRunner implements AgentRunner {
   private currentModel: string | null = null
   private currentEffort: string | null = null
   private sessionMode = 'default'
-  private suggested: string | null = null
   /** Notifications arriving before session IDs are known. Grok publishes commands and MCP states before `session/new` responds (probed); replay after responses rather than lose them. */
   private early: [string, unknown][] | null = []
   /** Last `_x.ai/session/usage` totals of this process; null when the CLI gives none, leaving prompt responses as the only source. */
@@ -200,15 +173,10 @@ export class GrokRunner implements AgentRunner {
   /** A prompt answered and its turn closing, once its usage is read. */
   private closing: Promise<void> | null = null
 
-  get appliedConfig(): AgentConfig {
-    return this.config
-  }
-
-  constructor(private readonly ctx: RunnerContext) {
-    this.conversationId = ctx.conversationId
-    this.config = ctx.config as GrokConfig
-    this.interactions = new PendingInteractions(ctx)
-    this.turn = new TurnLifecycle(ctx, this.interactions)
+  constructor(ctx: RunnerContext) {
+    super(ctx)
+    // Known once the session opens: `onProcessExit` tells a failed start from a death by it.
+    this.sessionId = null
   }
 
   private launchFor(config: GrokConfig): GrokLaunch {
@@ -415,22 +383,15 @@ export class GrokRunner implements AgentRunner {
   }
 
   private onProcessExit(code: number | null, stderr: string): void {
-    this.client = null
-    const wasStarted = this.sessionId !== null
-    this.turn.abandon()
     this.wake = null
     // Death during startup makes `start()` fail; managers report it.
-    if (!wasStarted) return
-
-    this.interactions.expireAll()
-    this.ctx.setStatus('error')
+    if (this.sessionId === null) {
+      this.client = null
+      this.turn.abandon()
+      return
+    }
     const tail = stderr.trim().split('\n').slice(-3).join('\n')
-    journalDeath(this.ctx, {
-      type: 'error',
-      code: 'runner_failed',
-      message: `grok agent s'est arrêté de façon inattendue (code ${code ?? 'inconnu'})${tail ? ` : ${tail}` : '.'}`,
-      recoverable: true,
-    })
+    this.processDied(`grok agent s'est arrêté de façon inattendue (code ${code ?? 'inconnu'})${tail ? ` : ${tail}` : '.'}`)
   }
 
   // ─── Incoming stream ────────────────────────────────────────────────────────────
@@ -499,7 +460,7 @@ export class GrokRunner implements AgentRunner {
       return
     }
     if (NOISE.has(method)) return
-    this.noticeOnce(method, `Notification Grok : ${method}`, params)
+    this.unknownOnce(method, `Notification Grok : ${method}`, params)
   }
 
   /** `parent` is the spawning call of the sub-agent publishing it, null for the main session. */
@@ -570,7 +531,7 @@ export class GrokRunner implements AgentRunner {
         if (update.size > 0) this.emitContext(update.used, update.size)
         return
       default:
-        this.noticeOnce(`update:${update.sessionUpdate}`, `Mise à jour Grok : ${update.sessionUpdate}`, update)
+        this.unknownOnce(`update:${update.sessionUpdate}`, `Mise à jour Grok : ${update.sessionUpdate}`, update)
     }
   }
 
@@ -602,7 +563,7 @@ export class GrokRunner implements AgentRunner {
         return
       default:
         if (NOTIFICATION_NOISE.has(kind)) return
-        this.noticeOnce(`x:${kind}`, `Événement Grok : ${kind}`, update)
+        this.unknownOnce(`x:${kind}`, `Événement Grok : ${kind}`, update)
     }
   }
 
@@ -760,17 +721,7 @@ export class GrokRunner implements AgentRunner {
     return new Promise((resolve) => {
       this.interactions.requestPermission(
         { toolName: described.name, input: described.input, title: typeof call.title === 'string' ? call.title : null },
-        (decision) => {
-          if (!decision) {
-            resolve({ outcome: { outcome: 'cancelled' } })
-            return
-          }
-          const kinds = decision.decision === 'allowed'
-            ? decision.scope === 'once' ? ['allow_once', 'allow_always'] : ['allow_always', 'allow_once']
-            : ['reject_once', 'reject_always']
-          const option = kinds.map((kind) => request.options.find((entry) => entry.kind === kind)).find(Boolean)
-          resolve(option ? { outcome: { outcome: 'selected', optionId: option.optionId } } : { outcome: { outcome: 'cancelled' } })
-        },
+        (decision) => resolve(permissionAnswer(request.options, decision)),
       )
     })
   }
@@ -846,15 +797,9 @@ export class GrokRunner implements AgentRunner {
     })
   }
 
-  private notice(code: string, message: string, level: 'info' | 'warning', details?: unknown, id?: string): void {
-    this.ctx.emit({ type: 'agent.notice', id, code, message, level, details }, details)
-  }
-
   /** Future-version events remain visible once. */
-  private noticeOnce(key: string, message: string, details: unknown): void {
-    if (this.noticed.has(key)) return
-    this.noticed.add(key)
-    this.notice(key, message, 'info', details, `grok-notice:${key}`)
+  private unknownOnce(key: string, message: string, details: unknown): void {
+    this.noticeOnce(key, message, details, 'info', `grok-notice:${key}`)
   }
 
   // ─── Turns ───────────────────────────────────────────────────────────────────
@@ -862,20 +807,7 @@ export class GrokRunner implements AgentRunner {
   /** Turn body. Image blocks go inline: 1.0.94 announces `image: true` (1.0.62 announced false yet read them, as its TUI sends them). Mentioned files become `file://` links expanded like `@path`; other attachments remain textual paths. */
   private promptBlocks(text: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[]): AcpContentBlock[] {
     const { promptText } = describeOutgoingMessage(text, attachments, this.ctx.sessionReferenceContext?.(text, this.appliedConfig))
-    const blocks: AcpContentBlock[] = []
-    if (promptText) blocks.push({ type: 'text', text: promptText })
-    for (const mention of mentions) {
-      blocks.push({ type: 'resource_link', name: mention.relativePath, uri: pathToFileURL(mention.path).href })
-    }
-    for (const attachment of attachments) {
-      if (!attachment.inlineImage) continue
-      try {
-        blocks.push({ type: 'image', mimeType: attachment.mimeType, data: readFileSync(attachment.path).toString('base64') })
-      } catch {
-        blocks.push({ type: 'text', text: `Image jointe : ${attachment.path}` })
-      }
-    }
-    return blocks
+    return [...(promptText ? [{ type: 'text' as const, text: promptText }] : []), ...promptAttachments({ mentions, attachments, links: false })]
   }
 
   async send(text: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[]): Promise<void> {
@@ -1136,21 +1068,12 @@ export class GrokRunner implements AgentRunner {
   }
 
   async interrupt(): Promise<void> {
-    if (!this.client || !this.sessionId || !this.turn.open) {
-      this.turn.settleWithoutTurn()
-      return
-    }
-    // Pending requests block turns. Grok drops them on cancellation,
-    // so canceled responses here no longer affect anything.
-    this.interactions.expireAll()
-    this.client.notify('session/cancel', { sessionId: this.sessionId })
-    // `session/prompt` canceled responses end turns;
-    // safeguards cover responses that never arrive.
-    this.turn.armWatchdog(CANCEL_GRACE_MS, (token) => this.endTurn('cancelled', undefined, null, token))
+    // The cancelled `session/prompt` answer ends the turn; the watchdog covers one that never comes.
+    this.cancelTurn((token) => this.endTurn('cancelled', undefined, null, token))
   }
 
   /** Steers through `_x.ai/interject`, injecting text at the next safe point (probed). Another `session/prompt` would queue until completion. Attachments use paths. */
-  async steer(text: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[] = [], skills: string[] = []): Promise<boolean> {
+  override async steer(text: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[] = [], skills: string[] = []): Promise<boolean> {
     if (!this.client || !this.sessionId || !this.turn.open) return false
     const { blocks, promptText } = describeOutgoingMessage(text, attachments.map((attachment) => ({ ...attachment, inlineImage: false })), this.ctx.sessionReferenceContext?.(text, this.appliedConfig), { mentions, skills })
     await this.client.request('_x.ai/interject', { sessionId: this.sessionId, text: promptText })
@@ -1159,7 +1082,7 @@ export class GrokRunner implements AgentRunner {
   }
 
   /** Compacts through `_x.ai/compact_conversation`, responding after summary persistence. `auto_compact_completed` reports before/after sizes. */
-  async compact(): Promise<boolean> {
+  override async compact(): Promise<boolean> {
     const client = this.client
     if (!client || !this.sessionId || this.turn.open) return false
     this.compacting = 'manual'
@@ -1177,27 +1100,6 @@ export class GrokRunner implements AgentRunner {
       },
     )
     return true
-  }
-
-  resolvePermission(requestId: string, decision: PermissionDecision): boolean {
-    return this.interactions.resolvePermission(requestId, decision)
-  }
-
-  answerQuestion(requestId: string, answer: QuestionAnswer): boolean {
-    return this.interactions.resolveQuestion(requestId, answer)
-  }
-
-  resolveElicitation(requestId: string, answer: ElicitationAnswer): boolean {
-    return this.interactions.resolveElicitation(requestId, answer)
-  }
-
-  reviewPlan(requestId: string, review: PlanReview): boolean {
-    return this.interactions.resolvePlanReview(requestId, review)
-  }
-
-  /** Grok stops background work through model tools (`kill_command_or_subagent`), not client requests. */
-  async stopBackgroundTask(): Promise<boolean> {
-    return false
   }
 
   /** Tail of the file Grok writes a background task's output to, without asking the CLI. */
@@ -1224,21 +1126,12 @@ export class GrokRunner implements AgentRunner {
     return true
   }
 
-  /** MCP servers are launch-time settings; the ACP extension reports status but offers no reconnect. */
-  async reconnectMcpServer(): Promise<boolean> {
-    return false
-  }
-
   /** Libraries arrive through `--plugin-dir`; `_x.ai/plugins/reload` reloads without session restarts. Failures preserve old skills and go to logs rather than conversations. */
   async reloadSkillLibrary(): Promise<void> {
     if (!this.client) return
     await this.client.request('_x.ai/plugins/reload', { sessionId: this.sessionId }).catch((err: unknown) => {
       process.stderr.write(`[grok ${this.conversationId}] relecture des skills impossible : ${err instanceof Error ? err.message : String(err)}\n`)
     })
-  }
-
-  async suggestedTitle(): Promise<string | null> {
-    return this.suggested
   }
 
   async stop(): Promise<void> {

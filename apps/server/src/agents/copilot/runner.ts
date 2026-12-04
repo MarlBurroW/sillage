@@ -1,21 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type { ContentBlock as AcpContent, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
-import { hostAuthFailureCode, parseElicitationFields, parseSlashCommand, type AgentConfig, type ContentBlock, type CopilotConfig, type Loop, type McpServer, type McpServerStatus } from '@sillage/protocol'
+import { hostAuthFailureCode, parseElicitationFields, parseSlashCommand, type AgentConfig, type CopilotConfig, type Loop, type McpServer, type McpServerStatus } from '@sillage/protocol'
 import { AcpClient, AcpRpcError } from '../acp/client.js'
 import { diffsOf, fields, type AcpDiff } from '../acp/content.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
-import { PendingInteractions } from '../interactions.js'
 import { failedStatuses } from '../mcp-registry.js'
 import { describeOutgoingMessage } from '../outgoing.js'
 import { toWorkspacePath } from '../paths.js'
-import { journalDeath } from '../session-close.js'
 import { parseSkillMarkdown } from '../../skill-library/frontmatter.js'
-import { ToolDurations } from '../tool-durations.js'
-import { TurnLifecycle, type TurnUsage } from '../turn-lifecycle.js'
-import type { AgentRunner, ElicitationAnswer, OutgoingAttachment, OutgoingMention, PermissionDecision, PlanReview, QuestionAnswer, RunnerContext } from '../types.js'
+import type { TurnUsage } from '../turn-lifecycle.js'
+import type { AgentRunner, OutgoingAttachment, OutgoingMention, RunnerContext } from '../types.js'
+import { AcpSessionRunner, contextUsage, permissionAnswer, permissionSuggestions, planItems, promptAttachments, richContentBlock } from '../acp/session-runner.js'
+import { TextLanes } from '../acp/text-lanes.js'
 import { configOption, copilotCommands, effortOption } from './catalog.js'
 import { COPILOT_CLIENT_CAPABILITIES, COPILOT_EVENT_METHOD, COPILOT_META, copilotLaunch, copilotMcpConfig, copilotProcessEnv, explainSignIn, instructionsFile, modeOf, modeValue, sameLaunch, scheduleInterval, skillDirs, type CopilotLaunch } from './launch.js'
 import { askUserQuestions } from './questions.js'
@@ -24,7 +22,6 @@ import { quotaLimit, refusedLimit, type CopilotLimit, type CopilotQuota } from '
 
 type Fields = Record<string, unknown>
 interface ToolTrack { update: Fields; name: string; input: string; output: string; diffs: AcpDiff[]; parent: string | null }
-interface OpenText { id: string; kind: 'text' | 'thinking'; text: string; native: string | null }
 interface Tokens { input: number; output: number; cacheRead: number; cacheWrite: number }
 /** What one model consumed during a turn; `nanoAiu` is null when Copilot billed no AI credits for it. */
 interface ModelSpend { tokens: Tokens; nanoAiu: number | null }
@@ -93,15 +90,8 @@ export interface CopilotRunnerOptions {
  * Copilot has finished acting on it, background work it is attached to included. Plain ACP is
  * completed by the session events subscribed at `initialize`; see `launch.ts`.
  */
-export class CopilotRunner implements AgentRunner {
+export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements AgentRunner {
   readonly requiresConfirmedExit = true
-  readonly conversationId: string
-  private config: CopilotConfig
-  private client: AcpClient | null = null
-  private sessionId: string | null
-  private readonly interactions: PendingInteractions
-  private readonly turn: TurnLifecycle
-  private readonly durations = new ToolDurations()
   private readonly tools = new Map<string, ToolTrack>()
   /** Native names announced by `assistant.message` for calls whose frame has not closed. */
   private readonly natives = new Map<string, NativeToolRequest>()
@@ -112,8 +102,8 @@ export class CopilotRunner implements AgentRunner {
   /** Hook types already announced: once per process is enough to say they run. */
   private readonly hooksSeen = new Set<string>()
   private lastSpawn: string | null = null
-  /** Text being streamed, per thread: the main one (`''`) and one per spawning call. */
-  private readonly streams = new Map<string, OpenText>()
+  /** Text being streamed, per thread: the main one and one per spawning call. */
+  private readonly text = new TextLanes((event) => this.ctx.emit(event))
   /**
    * Prompts scheduled with `/every` and `/after`, by Copilot's schedule ID. They live in the
    * process only: a resumed session neither announces nor fires them (1.0.117). Published as
@@ -137,12 +127,10 @@ export class CopilotRunner implements AgentRunner {
   private commands = new Set<string>()
   private listed = ''
   private skills = new Map<string, { path: string; description: string }>()
-  private suggested: string | null = null
   private launched: CopilotLaunch | null = null
   private launchedMcp = ''
   private refresh = false
   private mcp: McpServerStatus[] = []
-  private readonly noticed = new Set<string>()
   /** Session events arrived: `session.idle` can then be trusted to close a turn Copilot opened. */
   private events = false
   /** Token of a turn Copilot started by itself, when background work reported back. */
@@ -164,15 +152,7 @@ export class CopilotRunner implements AgentRunner {
   private compaction: { started: boolean; done: boolean } | null = null
   private compactionTrigger: unknown = undefined
 
-  constructor(private readonly ctx: RunnerContext, private readonly runnerOptions: CopilotRunnerOptions) {
-    this.conversationId = ctx.conversationId
-    this.config = ctx.config as CopilotConfig
-    this.sessionId = ctx.resumeSessionId
-    this.interactions = new PendingInteractions(ctx)
-    this.turn = new TurnLifecycle(ctx, this.interactions)
-  }
-
-  get appliedConfig(): AgentConfig { return this.config }
+  constructor(ctx: RunnerContext, private readonly runnerOptions: CopilotRunnerOptions) { super(ctx) }
 
   /**
    * Private per-conversation folder Copilot reads instructions from
@@ -256,12 +236,7 @@ export class CopilotRunner implements AgentRunner {
         return Promise.reject(new AcpRpcError(`Unsupported ACP client method: ${method}`, -32601))
       },
       onExit: (code) => {
-        if (this.client !== client) return
-        this.client = null
-        this.turn.abandon()
-        this.interactions.expireAll()
-        this.ctx.setStatus('error')
-        journalDeath(this.ctx, { type: 'error', code: 'runner_failed', message: `GitHub Copilot stopped unexpectedly (${code ?? 'unknown'}).`, recoverable: true })
+        if (this.client === client) this.processDied(`GitHub Copilot stopped unexpectedly (${code ?? 'unknown'}).`)
       },
     })
     this.client = client
@@ -337,7 +312,7 @@ export class CopilotRunner implements AgentRunner {
       } catch (error) {
         if (!(error instanceof AcpRpcError)) throw error
         // A plan change can remove a saved model: Copilot keeps its own choice, and says so.
-        this.notice('copilot_model_adjusted', 'The saved model or effort is not available for this GitHub Copilot account. Copilot kept an available one.', { option: configId, requested: value, selected: option.currentValue, restoring })
+        this.noticeOnce('copilot_model_adjusted', 'The saved model or effort is not available for this GitHub Copilot account. Copilot kept an available one.', { option: configId, requested: value, selected: option.currentValue, restoring })
       }
     }
   }
@@ -348,7 +323,7 @@ export class CopilotRunner implements AgentRunner {
     if (this.loading && method === 'session/update' && !STATE_UPDATES.has(String(fields(fields(params).update).sessionUpdate))) return
     if (this.early) { this.early.push([method, params]); return }
     if (method === COPILOT_EVENT_METHOD) { this.sessionEvent(fields(params)); return }
-    if (method !== 'session/update') { this.notice(method, `GitHub Copilot: ${method}`, params); return }
+    if (method !== 'session/update') { this.noticeOnce(method, `GitHub Copilot: ${method}`, params); return }
     const notification = fields(params)
     if (notification.sessionId !== this.sessionId) return
     const update = fields(notification.update)
@@ -387,16 +362,16 @@ export class CopilotRunner implements AgentRunner {
     } else if (kind === 'tool_call' || kind === 'tool_call_update') {
       this.tool(update, params)
     } else if (kind === 'plan') {
-      this.ctx.emit({ type: 'plan.updated', items: (Array.isArray(update.entries) ? update.entries : []).map((entry) => ({ text: String(fields(entry).content), status: fields(entry).status as 'pending' | 'in_progress' | 'completed' })) })
+      this.ctx.emit({ type: 'plan.updated', items: planItems(update.entries) })
     } else if (kind === 'usage_update') {
-      const used = Number(update.used), size = Number(update.size)
-      if (Number.isFinite(used) && size > 0) this.ctx.emit({ type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, context: { usedTokens: used, maxTokens: size, ratio: Math.min(1, used / size) }, rateLimit: null }, params)
+      const context = contextUsage(update.used, update.size)
+      if (context) this.ctx.emit(context, params)
     } else if (kind === 'session_info_update') {
       if (typeof update.title === 'string') this.suggested = update.title
     } else if (kind === 'user_message_chunk') {
       if (this.replaying) this.replayedPrompt(fields(update.content), params)
     } else {
-      this.notice(String(kind), `GitHub Copilot: ${String(kind)}`, params)
+      this.noticeOnce(String(kind), `GitHub Copilot: ${String(kind)}`, params)
     }
   }
 
@@ -666,30 +641,15 @@ export class CopilotRunner implements AgentRunner {
   }
 
   private append(kind: 'text' | 'thinking', chunk: string, parent: string | null, native: string | null): void {
-    if (!chunk) return
-    const lane = parent ?? ''
-    let open = this.streams.get(lane)
-    if (open && (open.kind !== kind || (native !== null && open.native !== null && native !== open.native))) { this.closeText(parent); open = undefined }
-    if (!open) { open = { id: randomUUID(), kind, text: '', native }; this.streams.set(lane, open) }
-    open.text += chunk
-    this.ctx.emit({ type: kind === 'text' ? 'message.delta' : 'thinking.delta', messageId: open.id, text: chunk, parentToolCallId: parent })
+    this.text.append(kind, chunk, parent, native)
   }
 
   /** Completes the text streamed on one thread, or on all of them. */
-  private closeText(parent?: string | null): void {
-    for (const lane of parent === undefined ? [...this.streams.keys()] : [parent ?? '']) {
-      const open = this.streams.get(lane)
-      this.streams.delete(lane)
-      if (open?.text.trim()) this.ctx.emit({ type: 'message.completed', messageId: open.id, role: 'assistant', blocks: [{ type: open.kind, text: open.text }], parentToolCallId: lane || null })
-    }
-  }
+  private closeText(parent?: string | null): void { this.text.close(parent) }
 
   private richContent(content: Fields, parent: string | null): void {
     this.closeText(parent)
-    let block: ContentBlock | null = null
-    if (content.type === 'image' && typeof content.data === 'string' && typeof content.mimeType === 'string') block = { type: 'image', mimeType: content.mimeType, url: `data:${content.mimeType};base64,${content.data}` }
-    if (content.type === 'resource' && typeof fields(content.resource).text === 'string') block = { type: 'text', text: String(fields(content.resource).text) }
-    if (content.type === 'resource_link') block = { type: 'text', text: `${String(content.name ?? '')}: ${String(content.uri ?? '')}` }
+    const block = richContentBlock(content)
     if (block) this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'assistant', blocks: [block], parentToolCallId: parent })
   }
 
@@ -791,14 +751,11 @@ export class CopilotRunner implements AgentRunner {
       this.interactions.requestPermission({
         toolName: described.name, input: described.input, title: described.title ?? (track ? null : reason),
         description: track && reason && reason !== text(track.update.title) && reason !== native?.mcpTool && !PLAIN_REASONS.has(reason) ? reason : null,
-        suggestions: request.options.map((option) => ({ id: option.optionId, label: option.name, scope: option.kind.endsWith('always') ? 'session' as const : 'once' as const, behavior: option.kind.startsWith('allow') ? 'allow' as const : 'deny' as const })),
+        suggestions: permissionSuggestions(request.options),
       }, (decision) => {
-        if (!decision) { resolve({ outcome: { outcome: 'cancelled' } }); return }
         // Copilot ends the whole turn on a refusal: the turn then closes as denied, not completed.
-        if (decision.decision === 'denied') this.denied = true
-        const wanted = decision.decision === 'denied' ? ['reject_once', 'reject_always'] : decision.scope === 'once' ? ['allow_once'] : ['allow_always', 'allow_once']
-        const option = wanted.map((kind) => request.options.find((entry) => entry.kind === kind)).find(Boolean)
-        resolve(option ? { outcome: { outcome: 'selected', optionId: option.optionId } } : { outcome: { outcome: 'cancelled' } })
+        if (decision?.decision === 'denied') this.denied = true
+        resolve(permissionAnswer(request.options, decision))
       })
     })
   }
@@ -839,17 +796,7 @@ export class CopilotRunner implements AgentRunner {
     const command = parseSlashCommand(message)
     const native = command !== null && this.commands.has(command.name)
     const prompt: AcpContent[] = [{ type: 'text', text: native ? message : promptText }]
-    if (!native) {
-      for (const name of skills) {
-        const path = this.skills.get(name)?.path
-        if (path) prompt.push({ type: 'resource', resource: { uri: pathToFileURL(path).href, mimeType: 'text/markdown', text: readFileSync(path, 'utf8') } })
-      }
-      for (const mention of mentions) prompt.push({ type: 'resource_link', name: mention.relativePath, uri: pathToFileURL(mention.path).href })
-      for (const attachment of attachments) {
-        if (attachment.inlineImage) prompt.push({ type: 'image', mimeType: attachment.mimeType, data: readFileSync(attachment.path).toString('base64') })
-        else prompt.push({ type: 'resource_link', name: attachment.filename, uri: pathToFileURL(attachment.path).href, mimeType: attachment.mimeType })
-      }
-    }
+    if (!native) prompt.push(...promptAttachments({ skills: skills.flatMap((name) => this.skills.get(name)?.path ?? []), mentions, attachments }))
     const token = this.turn.begin()
     this.wake = null
     this.spent = NO_TOKENS
@@ -906,10 +853,7 @@ export class CopilotRunner implements AgentRunner {
   }
 
   async interrupt(): Promise<void> {
-    if (!this.turn.open) { this.turn.settleWithoutTurn(); return }
-    this.interactions.expireAll()
-    this.client?.notify('session/cancel', { sessionId: this.sessionId })
-    this.turn.armWatchdog(15_000, (token) => {
+    this.cancelTurn((token) => {
       const client = this.client; this.client = null; client?.close()
       this.endTurn({ stopReason: 'cancelled' }, null, token)
     })
@@ -933,7 +877,7 @@ export class CopilotRunner implements AgentRunner {
    * `/compact` is a slash command Copilot runs as a prompt: no RPC, but no model turn either, so
    * it is not journaled as one. Its events say when it starts and what it saved.
    */
-  async compact(): Promise<boolean> {
+  override async compact(): Promise<boolean> {
     const client = this.client
     if (!client || this.turn.open || this.compacting || !this.commands.has('compact')) return false
     const compaction = { started: false, done: false }
@@ -959,24 +903,6 @@ export class CopilotRunner implements AgentRunner {
   }
 
   async reloadSkillLibrary(): Promise<void> { this.refresh = true }
-  async reconnectMcpServer(): Promise<boolean> { return false }
-  async suggestedTitle(): Promise<string | null> { return this.suggested }
-  resolvePermission(id: string, decision: PermissionDecision): boolean { return this.interactions.resolvePermission(id, decision) }
-  answerQuestion(id: string, answer: QuestionAnswer): boolean { return this.interactions.resolveQuestion(id, answer) }
-  resolveElicitation(id: string, answer: ElicitationAnswer): boolean { return this.interactions.resolveElicitation(id, answer) }
-  reviewPlan(id: string, review: PlanReview): boolean { return this.interactions.resolvePlanReview(id, review) }
-  async steer(): Promise<boolean> { return false }
-  async stopBackgroundTask(): Promise<boolean> { return false }
-
-  private async closeClient(): Promise<void> {
-    const client = this.client
-    this.client = null
-    try { await client?.closeAndWait() }
-    catch (error) {
-      this.client = client
-      throw error
-    }
-  }
 
   async stop(): Promise<void> {
     this.turn.dispose()
@@ -984,11 +910,5 @@ export class CopilotRunner implements AgentRunner {
     await this.closeClient()
     rmSync(this.instructionsRoot, { recursive: true, force: true })
     rmSync(this.mcpConfigFile, { force: true })
-  }
-
-  private notice(code: string, message: string, details: unknown, level: 'info' | 'warning' = 'info'): void {
-    if (this.noticed.has(code)) return
-    this.noticed.add(code)
-    this.ctx.emit({ type: 'agent.notice', code, message, level, details }, details)
   }
 }

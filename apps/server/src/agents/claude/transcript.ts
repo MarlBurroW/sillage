@@ -1,9 +1,10 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { ADVISOR_TOOL, type ContentBlock, type SillageEvent } from '@sillage/protocol'
+import { type ContentBlock, type SillageEvent } from '@sillage/protocol'
 import { toWorkspacePath } from '../paths.js'
 import { editedPath } from './file-edits.js'
-import { advisorCallId, advisorIterations, advisorResult } from './advisor.js'
+import { advisorIterations } from './advisor.js'
+import { assistantPart, compactTrigger, toolResult } from './translate.js'
 import { TranscriptReader } from './transcript-reader.js'
 
 /**
@@ -223,51 +224,34 @@ export function transcriptTranslator(cwd: string, thread: string | null, saved?:
 
       const blocks: ContentBlock[] = []
       for (const block of message.content as Record<string, unknown>[]) {
-        const advisorCall = advisorCallId(block)
-        const answer = advisorResult(block)
-        if (advisorCall) {
-          pendingTools.set(advisorCall, { path: null, startedAt: ts })
-          blocks.push({ type: 'tool_use', toolCallId: advisorCall, name: ADVISOR_TOOL, input: block.input ?? {} })
-          events.push({
-            ts,
-            event: { type: 'tool.started', toolCallId: advisorCall, name: ADVISOR_TOOL, input: block.input ?? {}, parentToolCallId: thread },
-            raw: block,
-          })
-        } else if (answer) {
+        const part = assistantPart(block)
+        if (!part) continue
+        if (part.kind === 'content') {
+          blocks.push(part.block)
+        } else if (part.kind === 'advice') {
           // Unlike the live stream, each saved entry already carries the message's final usage.
           const messageId = typeof message.id === 'string' ? message.id : ''
           const index = advice?.[0] === messageId ? advice[1] : 0
           advice = [messageId, index + 1]
-          const started = pendingTools.get(answer.toolCallId)
-          pendingTools.delete(answer.toolCallId)
+          const started = pendingTools.get(part.toolCallId)
+          pendingTools.delete(part.toolCallId)
           events.push({
             ts,
             event: {
               type: 'tool.completed',
-              toolCallId: answer.toolCallId,
-              output: { ...answer.outcome, ...advisorIterations(message.usage)[index] },
-              isError: answer.outcome.status === 'unavailable',
+              toolCallId: part.toolCallId,
+              output: { ...part.outcome, ...advisorIterations(message.usage)[index] },
+              isError: part.outcome.status === 'unavailable',
               durationMs: started ? Math.max(ts - started.startedAt, 0) : 0,
             },
             raw: block,
           })
-        } else if (block.type === 'text' && typeof block.text === 'string') {
-          blocks.push({ type: 'text', text: block.text })
-        } else if (block.type === 'thinking' && typeof block.thinking === 'string') {
-          blocks.push({ type: 'thinking', text: block.thinking })
-        } else if (block.type === 'tool_use' && typeof block.id === 'string') {
-          const name = typeof block.name === 'string' ? block.name : ''
-          pendingTools.set(block.id, { path: editedPath(name, block.input), startedAt: ts })
-          blocks.push({ type: 'tool_use', toolCallId: block.id, name, input: block.input })
+        } else {
+          pendingTools.set(part.toolCallId, { path: part.kind === 'tool' ? editedPath(part.name, part.input) : null, startedAt: ts })
+          blocks.push({ type: 'tool_use', toolCallId: part.toolCallId, name: part.name, input: part.input })
           events.push({
             ts,
-            event: {
-              type: 'tool.started',
-              toolCallId: block.id,
-              name,
-              input: block.input,
-              parentToolCallId: thread,
-            },
+            event: { type: 'tool.started', toolCallId: part.toolCallId, name: part.name, input: part.input, parentToolCallId: thread },
             raw: block,
           })
         }
@@ -296,31 +280,25 @@ export function transcriptTranslator(cwd: string, thread: string | null, saved?:
       if (Array.isArray(content)) {
         let handled = false
         for (const block of content as Record<string, unknown>[]) {
-          if (block.type !== 'tool_result' || typeof block.tool_use_id !== 'string') continue
+          const result = toolResult(block)
+          if (!result) continue
           handled = true
-          const started = pendingTools.get(block.tool_use_id)
-          pendingTools.delete(block.tool_use_id)
+          const started = pendingTools.get(result.toolCallId)
+          pendingTools.delete(result.toolCallId)
 
-          const isError = block.is_error === true
           events.push({
             ts,
-            event: {
-              type: 'tool.completed',
-              toolCallId: block.tool_use_id,
-              output: block.content ?? null,
-              isError,
-              durationMs: started ? Math.max(ts - started.startedAt, 0) : 0,
-            },
+            event: { type: 'tool.completed', ...result, durationMs: started ? Math.max(ts - started.startedAt, 0) : 0 },
             raw: block,
           })
 
-          const path = started && !isError ? started.path : null
+          const path = started && !result.isError ? started.path : null
           if (path !== null) {
             events.push({
               ts,
               event: {
                 type: 'file.edited',
-                toolCallId: block.tool_use_id,
+                toolCallId: result.toolCallId,
                 path: toWorkspacePath(cwd, path),
                 // Previous existence no longer observable: saved CLI result identifies creation.
                 action: entry.toolUseResult?.type === 'create' ? 'created' : 'modified',
@@ -386,7 +364,7 @@ export function transcriptTranslator(cwd: string, thread: string | null, saved?:
           ts,
           event: {
             type: 'context.compacted',
-            trigger: meta?.trigger === 'manual' || meta?.trigger === 'auto' ? meta.trigger : 'unknown',
+            trigger: compactTrigger(meta?.trigger),
             preTokens: typeof meta?.preTokens === 'number' ? meta.preTokens : null,
             postTokens: typeof meta?.postTokens === 'number' ? meta.postTokens : null,
           },
