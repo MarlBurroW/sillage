@@ -23,7 +23,7 @@ import { fillCurrents } from './site-currents.mjs'
 const site = new URL('../site/', import.meta.url)
 const catalogs = new URL('./site-i18n/', import.meta.url)
 const origin = 'https://usesillage.dev/'
-const PAGES = ['index.html', 'features.html', 'agents.html', 'download.html', 'docs.html', 'changelog.html', 'security.html', '404.html']
+const PAGES = ['index.html', 'features.html', 'agents.html', 'download.html', 'docs.html', 'changelog.html', 'security.html', 'extension-privacy.html', '404.html']
 const LANGUAGES = {
   fr: { locale: 'fr_FR', switchLabel: 'English version', name: 'Français' },
 }

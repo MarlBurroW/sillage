@@ -84,7 +84,7 @@
   "Your GitHub access": "Ton accès GitHub",
   "The GitHub token you connect in Sillage reaches the <0/> and <1/> commands of your own sessions, after any sign-in the machine already has. Copilot sessions never receive it.": "Le jeton GitHub que tu connectes dans Sillage arrive jusqu’aux commandes <0/> et <1/> de tes propres sessions, après toute connexion déjà présente sur la machine. Les sessions Copilot ne le reçoivent jamais.",
   "Your own browser": "Ton propre navigateur",
-  "With the Sillage extension, agents act in your Chrome, signed in to your accounts. That is off until you link a browser yourself, and it lasts only while the extension’s switch is on, for your own conversations. The tabs an agent uses are framed in Sillage’s colours, and you can take one back at any time.": "Avec l’extension Sillage, les agents agissent dans ton Chrome, connecté à tes comptes. C’est désactivé tant que tu n’as pas lié toi-même un navigateur, et cela ne dure que tant que l’interrupteur de l’extension est activé, pour tes propres conversations. Les onglets qu’utilise un agent sont encadrés aux couleurs de Sillage, et tu peux en reprendre un à tout moment.",
+  "With the Sillage extension, agents act in your Chrome, signed in to your accounts. That is off until you link a browser yourself, and it lasts only while the extension’s switch is on, for your own conversations. The tabs an agent uses are framed in Sillage’s colours, and you can take one back at any time. The extension has its own <0>privacy policy</0>.": "Avec l’extension Sillage, les agents agissent dans ton Chrome, connecté à tes comptes. C’est désactivé tant que tu n’as pas lié toi-même un navigateur, et cela ne dure que tant que l’interrupteur de l’extension est activé, pour tes propres conversations. Les onglets qu’utilise un agent sont encadrés aux couleurs de Sillage, et tu peux en reprendre un à tout moment. L’extension a sa propre <0>politique de confidentialité</0>.",
   "Shared servers": "Serveurs partagés",
   "Server accounts are meant for people you trust. Every agent runs under the same system account, so accounts separate projects and settings, not files. Do not host people you would not give a shell to.": "Les comptes de Server sont prévus pour des personnes en qui tu as confiance. Tous les agents tournent sous le même compte système, donc les comptes séparent les projets et les réglages, pas les fichiers. N’héberge personne à qui tu ne donnerais pas de shell.",
   "Previews and public links": "Aperçus et liens publics",
@@ -112,7 +112,6 @@
   "Bugs without a security impact, and questions about this page, go to GitHub issues.": "Les bugs sans impact sur la sécurité, et les questions sur cette page, vont dans les issues GitHub.",
   "What Sillage keeps on your machine, every request it makes on its own, how accounts and agents are protected, its limits, and how to report a vulnerability.": "Ce que Sillage garde sur ta machine, chaque requête qu’il fait de lui-même, comment les comptes et les agents sont protégés, ses limites, et comment signaler une vulnérabilité.",
   "Sillage security and privacy": "Sécurité et confidentialité de Sillage",
-  "On this page": "Sur cette page",
   "In short": "En bref",
   "Requests Sillage makes on its own": "Requêtes que Sillage fait de lui-même"
 }

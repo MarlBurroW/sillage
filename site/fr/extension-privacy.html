@@ -1,0 +1,182 @@
+<!doctype html>
+<!-- Built by scripts/site-i18n.mjs from ../extension-privacy.html: edit the English page and the catalog, not this file. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Politique de confidentialité de l’extension : Sillage</title>
+  <meta name="description" content="Ce que lit l’extension Sillage, où elle l’envoie, ce qu’elle garde dans ton navigateur, et comment tu gardes la main.">
+  <link rel="canonical" href="https://usesillage.dev/fr/extension-privacy.html">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/extension-privacy.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/extension-privacy.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/extension-privacy.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Politique de confidentialité de l’extension Sillage">
+  <meta property="og:description" content="Ce que lit l’extension Sillage, où elle l’envoie, ce qu’elle garde dans ton navigateur, et comment tu gardes la main.">
+  <meta property="og:url" content="https://usesillage.dev/fr/extension-privacy.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/security.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="features.html">Fonctionnalités</a> <a href="agents.html">Agents</a> <a href="docs.html">Docs</a> <a href="changelog.html">Nouveautés</a> <a href="download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../extension-privacy.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="page-intro wrap" aria-labelledby="privacy-title">
+      <h1 id="privacy-title">Politique de confidentialité de l’extension Sillage</h1>
+      <p class="lede">L’extension Sillage permet aux agents de code de ton propre Sillage d’utiliser ce navigateur quand tu l’autorises. Tout ce qu’elle lit va à ton Sillage, et à personne d’autre.</p>
+      <p class="security-checked">S’applique à l’extension Sillage à partir de la version 0.7.0. Dernière mise à jour le <time datetime="2026-12-05">5 décembre 2026</time>.</p>
+      <nav class="page-intro-meta" aria-label="Sur cette page"><a class="link" href="#does">Ce qu’elle fait</a> <a class="link" href="#reads">Ce qu’elle lit</a> <a class="link" href="#keeps">Ce qu’elle garde</a> <a class="link" href="#permissions">Permissions</a> <a class="link" href="#control">Tu gardes la main</a> <a class="link" href="#contact">Contact</a></nav>
+    </section>
+
+    <section class="section band" id="does" aria-labelledby="does-title">
+      <div class="split wrap">
+        <div class="split-text">
+          <h2 id="does-title">Ce qu’elle fait</h2>
+          <p>L’extension lie ce navigateur à un seul Sillage : l’instance auto-hébergée dont tu confirmes l’adresse au moment de la liaison, sur ton propre serveur ou ton ordinateur.</p>
+        </div>
+        <div class="facts">
+            <div><h3>Désactivée tant que tu ne l’autorises pas</h3><p>Les agents ne peuvent utiliser le navigateur que tant que l’interrupteur de l’extension est activé, et seulement dans tes propres conversations de ce Sillage.</p></div>
+            <div><h3>Dans des onglets que tu vois</h3><p>Un agent travaille dans les onglets qu’il ouvre, dans un groupe d’onglets au nom de sa session, ou dans un onglet que tu lui confies. Un cadre marque chacun d’eux, avec un bouton pour le reprendre.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="reads" aria-labelledby="reads-title">
+      <div class="split wrap">
+        <div class="split-text">
+          <h2 id="reads-title">Ce qu’elle lit, et où ça va</h2>
+          <p>Quand un agent le demande, l’extension lit la page d’un onglet qu’il tient : son texte et sa structure, son adresse et son titre. Elle peut aussi lister les titres et les adresses de tes onglets ouverts, pour que l’agent prenne celui que tu lui désignes.</p>
+        </div>
+        <div class="facts">
+            <div><h3>Envoyé à ton Sillage seulement</h3><p>Tout cela va au Sillage auquel l’extension est liée, et nulle part ailleurs. Les auteurs de Sillage ne reçoivent rien : ni statistiques, ni pistage, ni publicité, et rien n’est vendu.</p></div>
+            <div><h3>Puis à ton agent</h3><p>Ton Sillage transmet ce qu’il reçoit à l’agent de la conversation, comme Claude Code ou Codex, qui l’envoie à son fournisseur avec ton propre compte, comme tout ce que l’agent lit.</p></div>
+            <div><h3>Actions</h3><p>Les actions que demande un agent (ouvrir une page, cliquer, taper, choisir une option, envoyer un fichier) sont faites dans cet onglet. Quand un agent exécute son propre JavaScript, Chrome affiche son bandeau de débogage le temps de l’appel.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section band" id="keeps" aria-labelledby="keeps-title">
+      <div class="split wrap">
+        <div class="split-text">
+          <h2 id="keeps-title">Ce qu’elle garde dans ton navigateur</h2>
+          <p>Dans le stockage propre à l’extension, dans ce navigateur seulement : l’adresse de ton Sillage, un identifiant d’appareil et la clé secrète qui prouve la liaison, le nom et les couleurs de ce navigateur dans Sillage, l’état de l’interrupteur, et les onglets que tiennent les agents.</p>
+        </div>
+        <div class="facts">
+            <div><h3>Supprimé avec elle</h3><p>Désinstaller l’extension efface tout cela. Délier le navigateur dans Sillage révoque sa clé : la liaison cesse aussitôt de fonctionner.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="permissions" aria-labelledby="permissions-title">
+      <div class="split wrap">
+        <div class="split-text">
+          <h2 id="permissions-title">Permissions</h2>
+          <p>Chaque permission sert l’unique objectif de l’extension : permettre à tes agents d’utiliser ce navigateur quand tu l’autorises.</p>
+        </div>
+        <div class="facts">
+            <div><h3>Accès aux sites</h3><p>Les agents agissent sur les sites où tu le leur demandes. L’extension ne touche qu’aux onglets qu’un agent a ouverts ou que tu lui as confiés, et seulement tant que l’interrupteur est activé.</p></div>
+            <div><h3>Scripts</h3><p>Exécute dans ces onglets le moteur de page livré avec l’extension, pour les lire et y agir, et dessine le cadre qui les marque.</p></div>
+            <div><h3>Débogueur</h3><p>Exécute le JavaScript qu’un agent demande d’évaluer dans un onglet qu’il tient, attaché le temps de cet appel seulement, avec le bandeau de Chrome affiché.</p></div>
+            <div><h3>Onglets et groupes d’onglets</h3><p>Liste tes onglets pour ton agent, ouvre des onglets pour lui, et regroupe les onglets de chaque session sous son nom.</p></div>
+            <div><h3>Stockage et alarmes</h3><p>Gardent la liaison et l’interrupteur dans ce navigateur, et reconnectent l’extension à ton Sillage après son redémarrage.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section band" id="control" aria-labelledby="control-title">
+      <div class="split wrap">
+        <div class="split-text">
+          <h2 id="control-title">Tu gardes la main</h2>
+        </div>
+        <div class="facts">
+            <div><h3>L’interrupteur</h3><p>L’éteindre dans l’extension te rend tous les onglets d’un coup et refuse les agents jusqu’à ce que tu le rallumes.</p></div>
+            <div><h3>Un onglet à la fois</h3><p>Le bouton d’un onglet encadré, ou celui de l’extension, reprend cet onglet à son agent.</p></div>
+            <div><h3>Pour de bon</h3><p>Délie le navigateur dans Sillage, sous Réglages › Navigateur, ou désinstalle l’extension.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="contact" aria-labelledby="contact-title">
+      <div class="split wrap">
+        <div class="split-text">
+          <h2 id="contact-title">Contact</h2>
+          <p>Les questions sur cette politique vont dans les issues GitHub du projet. Les problèmes de sécurité passent par le signalement privé de vulnérabilités de GitHub, comme l’explique la <a class="link" href="security.html#report">page sécurité</a>.</p>
+          <a class="link" href="https://github.com/MarlBurroW/sillage/issues">Issues GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.53.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.53.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-04">4 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="index.html">Présentation</a></li>
+            <li><a href="features.html">Fonctionnalités</a></li>
+            <li><a href="agents.html">Agents</a></li>
+            <li><a href="download.html">Télécharger</a></li>
+            <li><a href="changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="docs.html">Documentation</a></li>
+            <li><a href="docs.html#start">Premiers pas</a></li>
+            <li><a href="security.html">Sécurité et confidentialité</a></li>
+            <li><a href="download.html#compare">Desktop ou Server</a></li>
+            <li><a href="index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../extension-privacy.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>
