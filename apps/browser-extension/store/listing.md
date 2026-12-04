@@ -46,8 +46,11 @@ Dans Sillage, ouvre Réglages › Navigateur et choisis « Lier un navigateur »
 | Field | File |
 |---|---|
 | Store icon, 128 × 128 | `images/icon-128.png` |
-| Screenshots, 1280 × 800 | `images/screenshot-*.png` |
+| Screenshots, 1280 × 800, in this order | `images/screenshot-1-agent-tab.png`, `images/screenshot-2-link.png`, `images/screenshot-3-settings.png` |
 | Small promo tile, 440 × 280 | `images/promo-small-440x280.png` |
+
+`node scripts/store-images.mjs` (after `build.mjs`) renders all of them but the Settings screenshot,
+which is `settings-desktop.png` from `scripts/user-browser-ui-check.mjs`, scaled to 1280 × 800.
 
 ## Privacy practices
 
