@@ -173,7 +173,7 @@ export function actionView(action: ProjectActionDto): ActionView {
   const runningService = action.kind === 'service' && live
   const primary =
     action.status === 'proposed' ? 'review' : runningService ? 'stop' : live ? 'output' : 'run'
-  return { live, failed, primary, href: runningService ? resolveActionUrl(action.url, service?.ports ?? []) : null }
+  return { live, failed, primary, href: runningService ? resolveActionUrl(action.url, service?.ports ?? lastRun?.ports ?? []) : null }
 }
 
 /** Action status sentence beneath its label. */
@@ -194,6 +194,10 @@ export function describeActionState(action: ProjectActionDto, t: (key: MessageKe
     return view.failed ? t('actions.state.failed') : t('actions.state.stopped')
   }
   if (!lastRun) return t('actions.state.neverRun')
+  // A service in a terminal (no systemd) shows its ports like a unit.
+  if (lastRun.alive && action.kind === 'service' && lastRun.ports.length > 0) {
+    return t('actions.state.runningPorts', { ports: lastRun.ports.map((port) => `:${port}`).join(' ') })
+  }
   if (lastRun.alive) return t('actions.state.taskRunning')
   const when = relativeDate(lastRun.startedAt)
   if (lastRun.exitCode === null) return t('actions.state.taskInterrupted', { when })

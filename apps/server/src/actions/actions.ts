@@ -24,6 +24,7 @@ import {
   startServiceApp,
 } from '../services/apps.js'
 import { processOrigins } from '../services/origins.js'
+import { treeListeningPorts } from '../platform/listening-ports.js'
 import { screenText, tailLines } from '../terminals/screen-text.js'
 import { TerminalError, type TerminalManager } from '../terminals/terminal-manager.js'
 
@@ -136,6 +137,7 @@ function toDto(
   row: ProjectActionRow,
   service: ProjectActionServiceState | null,
   terminal: TerminalDto | null,
+  ports: number[],
   agentConversationTitle: string | null,
 ): ProjectActionDto {
   return {
@@ -154,7 +156,7 @@ function toDto(
     updatedAt: row.updatedAt,
     service,
     lastRun: terminal
-      ? { terminalId: terminal.id, alive: terminal.alive, exitCode: terminal.exitCode, startedAt: terminal.createdAt }
+      ? { terminalId: terminal.id, alive: terminal.alive, exitCode: terminal.exitCode, startedAt: terminal.createdAt, ports }
       : null,
   }
 }
@@ -227,14 +229,24 @@ export class ActionRunner {
             .all()
             .map((entry) => [entry.id, entry.title]),
     )
-    return rows.map((row) =>
+    const terminals = rows.map((row) => this.terminals.latestForAction(row.projectId, row.id))
+    const ports = await Promise.all(rows.map((row, index) => this.terminalPorts(row, terminals[index] ?? null)))
+    return rows.map((row, index) =>
       toDto(
         row,
         states.get(row.id) ?? null,
-        this.terminals.latestForAction(row.projectId, row.id),
+        terminals[index] ?? null,
+        ports[index]!,
         row.agentConversationId ? (titles.get(row.agentConversationId) ?? null) : null,
       ),
     )
+  }
+
+  /** Only running services need them: their address may wait for the port they chose. */
+  private async terminalPorts(row: ProjectActionRow, terminal: TerminalDto | null): Promise<number[]> {
+    if (row.kind !== 'service' || !terminal?.alive) return []
+    const pid = this.terminals.pidOf(terminal.id)
+    return pid === null ? [] : treeListeningPorts(pid)
   }
 
   async toDto(row: ProjectActionRow): Promise<ProjectActionDto> {
@@ -369,7 +381,7 @@ export class ActionRunner {
       exitCode: terminal.exitCode,
       startedAt: terminal.createdAt,
       cwd: terminal.cwd,
-      ports: [],
+      ports: await this.terminalPorts(row, terminal),
       text,
       omitted,
       bufferTruncated: screen.truncated,
