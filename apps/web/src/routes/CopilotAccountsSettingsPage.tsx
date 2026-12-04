@@ -1,19 +1,8 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { ExternalLink, IdCard, LogOut, Pencil, Plus, Smartphone, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import type { CopilotAccount } from '@sillage/protocol'
-import {
-  Badge,
-  Banner,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  ConfirmDialog,
-  EmptyState,
-  Field,
-} from '../components/ui'
-import { ListHeading, SectionHeader } from './SettingsPage'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, cx } from '../components/ui'
+import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { locale, useTranslate } from '../lib/i18n'
 import {
@@ -40,154 +29,114 @@ const errorOf = (error: unknown): string | null =>
 export function CopilotAccountsSettingsPage() {
   const t = useTranslate()
   const { data } = useCopilotAccounts()
+  const create = useCreateCopilotAccount()
   const [adding, setAdding] = useState(false)
+  const [label, setLabel] = useState('')
+  // A new account goes straight to its sign-in: an account without one is of no use yet.
+  const [signingIn, setSigningIn] = useState<string | null>(null)
 
   const accounts = data?.accounts ?? []
-  const addButton = (
-    <Button size="sm" icon={<Plus size={15} />} disabled={adding} onClick={() => setAdding(true)}>
-      {t('copilotAccounts.create.open')}
-    </Button>
-  )
+  const signingInAccount = accounts.find((account) => account.id === signingIn) ?? null
+
+  const openForm = () => {
+    setLabel('')
+    create.reset()
+    setAdding(true)
+  }
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader
+      <SettingsHeader
         title={t('copilotAccounts.section.title')}
         description={t('copilotAccounts.section.description')}
+        hint={t('copilotAccounts.banner')}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('copilotAccounts.create.open')}</Button>}
       />
 
-      <Banner tone="info">{t('copilotAccounts.banner')}</Banner>
+      {accounts.length === 0 ? (
+        <EmptyState icon={<IdCard size={22} />} title={t('copilotAccounts.empty.title')} description={t('copilotAccounts.empty.description')} />
+      ) : (
+        <SettingsGroup title={t('copilotAccounts.existing.title')} count={accounts.length}>
+          {accounts.map((account) => <AccountRow key={account.id} account={account} onSignIn={() => setSigningIn(account.id)} />)}
+        </SettingsGroup>
+      )}
 
-      <section className="flex flex-col gap-2">
-        <ListHeading
-          title={t('copilotAccounts.existing.title')}
-          count={accounts.length}
-          action={accounts.length > 0 ? addButton : null}
-        />
+      <FormDialog
+        open={adding}
+        onOpenChange={setAdding}
+        title={t('copilotAccounts.create.title')}
+        submitLabel={create.isPending ? t('copilotAccounts.create.pending') : t('copilotAccounts.create.action')}
+        busy={create.isPending}
+        submitDisabled={!label.trim()}
+        onSubmit={() => create.mutate({ label: label.trim() }, { onSuccess: (account) => { setAdding(false); setSigningIn(account.id) } })}
+      >
+        <Field label={t('copilotAccounts.label.label')} hint={t('copilotAccounts.label.hint')} value={label}
+          onChange={(event) => setLabel(event.target.value)} maxLength={60} autoFocus required />
+        {errorOf(create.error) ? <Banner>{errorOf(create.error)}</Banner> : null}
+      </FormDialog>
 
-        <LabelDialog open={adding} onClose={() => setAdding(false)} />
-
-        {accounts.length === 0 ? (
-          <EmptyState
-            icon={<IdCard size={22} />}
-            title={t('copilotAccounts.empty.title')}
-            description={t('copilotAccounts.empty.description')}
-            action={addButton}
-          />
-        ) : (
-          accounts.map((account) => <AccountCard key={account.id} account={account} />)
-        )}
-      </section>
+      {signingInAccount ? (
+        <SignInDialog account={signingInAccount} onClose={() => setSigningIn(null)} />
+      ) : null}
     </div>
   )
 }
 
-/** Name of a new account, or of an existing one when `account` is given, in a window of its own. */
-function LabelDialog({ open, onClose, account }: { open: boolean; onClose: () => void; account?: CopilotAccount }) {
+function AccountRow({ account, onSignIn }: { account: CopilotAccount; onSignIn: () => void }) {
   const t = useTranslate()
-  const create = useCreateCopilotAccount()
   const rename = useRenameCopilotAccount()
-  const mutation = account ? rename : create
-  const [label, setLabel] = useState(account?.label ?? '')
-
-  const openChange = (next: boolean) => {
-    if (next) return
-    onClose()
-  }
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    const trimmed = label.trim()
-    if (account) rename.mutate({ id: account.id, label: trimmed }, { onSuccess: onClose })
-    else create.mutate({ label: trimmed }, { onSuccess: () => { setLabel(''); onClose() } })
-  }
-  const title = account ? t('copilotAccounts.edit.title', { label: account.label }) : t('copilotAccounts.create.title')
-
-  return (
-    <Dialog.Root open={open} onOpenChange={openChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          onOpenAutoFocus={() => { mutation.reset(); setLabel(account?.label ?? '') }}
-          className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(34rem,94vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg shadow-pop"
-        >
-          <Dialog.Title className="sr-only">{title}</Dialog.Title>
-          <Card>
-            <CardHeader title={title} icon={account ? <Pencil size={16} /> : <IdCard size={16} />} />
-            <CardBody>
-              <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field
-                  label={t('copilotAccounts.label.label')}
-                  hint={account ? undefined : t('copilotAccounts.label.hint')}
-                  value={label}
-                  onChange={(event) => setLabel(event.target.value)}
-                  maxLength={60}
-                  autoFocus
-                  required
-                />
-                {errorOf(mutation.error) ? <Banner>{errorOf(mutation.error)}</Banner> : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" disabled={mutation.isPending || (account !== undefined && label.trim() === account.label)}>
-                    {account
-                      ? mutation.isPending ? t('copilotAccounts.edit.pending') : t('copilotAccounts.edit.action')
-                      : mutation.isPending ? t('copilotAccounts.create.pending') : t('copilotAccounts.create.action')}
-                  </Button>
-                  <Button type="button" variant="ghost" onClick={onClose}>
-                    {t('common.cancel')}
-                  </Button>
-                </div>
-              </form>
-            </CardBody>
-          </Card>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  )
-}
-
-function AccountCard({ account }: { account: CopilotAccount }) {
-  const t = useTranslate()
   const remove = useDeleteCopilotAccount()
+  const logout = useStopCopilotLogin(account.id)
   const [editing, setEditing] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [label, setLabel] = useState(account.label)
+  const ready = account.status === 'ready'
+
+  const openEdit = () => {
+    setLabel(account.label)
+    rename.reset()
+    setEditing(true)
+  }
 
   return (
-    <Card>
-      <CardBody className="flex flex-col gap-3">
-        {/* On phones, buttons move below the name rather than crushing it. */}
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{account.label}</span>
-              {account.status === 'ready' ? (
-                <Badge tone="positive">{t('copilotAccounts.status.ready')}</Badge>
-              ) : (
-                <Badge>{t('copilotAccounts.status.pending')}</Badge>
-              )}
-            </span>
-            {account.status === 'ready' && account.login ? (
-              <p className="text-xs text-ink-faint">
-                {account.host && account.host !== 'https://github.com'
-                  ? t('copilotAccounts.identity.host', { login: account.login, host: account.host.replace(/^https:\/\//, '') })
-                  : t('copilotAccounts.identity', { login: account.login })}
-              </p>
-            ) : null}
-            <p className="text-xs text-ink-faint">
-              {t('copilotAccounts.updatedAt', { date: new Date(account.updatedAt).toLocaleString(locale()) })}
-            </p>
-          </div>
-          <Button size="sm" variant="ghost" icon={<Pencil size={15} />} onClick={() => setEditing(true)}>
-            {t('copilotAccounts.action.edit')}
-          </Button>
-          <Button size="sm" variant="danger" icon={<Trash2 size={15} />} onClick={() => setConfirming(true)}>
-            {t('copilotAccounts.action.delete')}
-          </Button>
-        </div>
+    <SettingsRow
+      icon={<IdCard size={16} />}
+      title={<>
+        <span className="truncate">{account.label}</span>
+        {ready ? <Badge tone="positive">{t('copilotAccounts.status.ready')}</Badge> : <Badge>{t('copilotAccounts.status.pending')}</Badge>}
+      </>}
+      detail={ready && account.login
+        ? (account.host && account.host !== 'https://github.com'
+          ? t('copilotAccounts.identity.host', { login: account.login, host: account.host.replace(/^https:\/\//, '') })
+          : t('copilotAccounts.identity', { login: account.login }))
+        : t('copilotAccounts.updatedAt', { date: new Date(account.updatedAt).toLocaleString(locale()) })}
+    >
+      {ready ? (
+        <IconButton label={t('copilotAccounts.action.logout')} disabled={logout.isPending} onClick={() => logout.mutate()}>
+          <LogOut size={15} />
+        </IconButton>
+      ) : (
+        <Button size="sm" variant="secondary" onClick={onSignIn}>{t('copilotAccounts.login.open')}</Button>
+      )}
+      <IconButton label={t('copilotAccounts.action.edit')} onClick={openEdit}><Pencil size={15} /></IconButton>
+      <IconButton label={t('copilotAccounts.action.delete')} onClick={() => setConfirming(true)} className="hover:text-critical">
+        <Trash2 size={15} />
+      </IconButton>
 
-        <LoginControls account={account} />
-      </CardBody>
+      <FormDialog
+        open={editing}
+        onOpenChange={setEditing}
+        title={t('copilotAccounts.edit.title', { label: account.label })}
+        submitLabel={rename.isPending ? t('copilotAccounts.edit.pending') : t('copilotAccounts.edit.action')}
+        busy={rename.isPending}
+        submitDisabled={!label.trim() || label.trim() === account.label}
+        onSubmit={() => rename.mutate({ id: account.id, label: label.trim() }, { onSuccess: () => setEditing(false) })}
+      >
+        <Field label={t('copilotAccounts.label.label')} value={label} onChange={(event) => setLabel(event.target.value)}
+          maxLength={60} autoFocus required />
+        {errorOf(rename.error) ? <Banner>{errorOf(rename.error)}</Banner> : null}
+      </FormDialog>
 
-      <LabelDialog open={editing} onClose={() => setEditing(false)} account={account} />
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -199,12 +148,27 @@ function AccountCard({ account }: { account: CopilotAccount }) {
       >
         {t('copilotAccounts.delete.body')}
       </ConfirmDialog>
-    </Card>
+    </SettingsRow>
   )
 }
 
-/** Sign-in beneath the account's card: the device code while signed out or waiting, sign-out once ready. */
-export function LoginControls({ account }: { account: CopilotAccount }) {
+/** The device code in a window, closed by itself once Copilot reports the account ready. */
+function SignInDialog({ account, onClose }: { account: CopilotAccount; onClose: () => void }) {
+  const t = useTranslate()
+  const ready = account.status === 'ready'
+  useEffect(() => { if (ready) onClose() }, [ready, onClose])
+  return (
+    <FormDialog open onOpenChange={(open) => { if (!open) onClose() }} title={t('copilotAccounts.login.title', { label: account.label })} footer={null}>
+      <LoginControls account={account} bare />
+    </FormDialog>
+  )
+}
+
+/**
+ * Sign-in, in its dialog or in onboarding: the device code while signed out or waiting, sign-out
+ * once ready.
+ */
+export function LoginControls({ account, bare = false }: { account: CopilotAccount; /** Inside a dialog: no rule above. */ bare?: boolean }) {
   const t = useTranslate()
   const { data: status } = useCopilotLoginStatus(account.id, account.status === 'pending')
   const start = useStartCopilotLogin(account.id)
@@ -214,7 +178,7 @@ export function LoginControls({ account }: { account: CopilotAccount }) {
 
   if (status?.state === 'pending') {
     return (
-      <div className="flex flex-col gap-3 border-t border-line pt-3">
+      <div className={cx('flex flex-col gap-3', !bare && 'border-t border-line pt-3')}>
         <p className="text-sm text-ink-soft">{t('copilotAccounts.device.instructions')}</p>
         <div className="flex flex-wrap items-center gap-3">
           <code className="rounded-md bg-sunken px-3 py-2 font-mono text-lg tracking-widest text-ink">{status.userCode}</code>
@@ -240,7 +204,7 @@ export function LoginControls({ account }: { account: CopilotAccount }) {
 
   if (account.status === 'ready') {
     return (
-      <div className="flex flex-col gap-2 border-t border-line pt-3">
+      <div className={cx('flex flex-col gap-2', !bare && 'border-t border-line pt-3')}>
         {failure ? <Banner>{failure}</Banner> : null}
         <div>
           <Button size="sm" variant="ghost" icon={<LogOut size={15} />} disabled={stop.isPending} onClick={() => stop.mutate()}>
@@ -252,7 +216,7 @@ export function LoginControls({ account }: { account: CopilotAccount }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 border-t border-line pt-3">
+    <div className={cx('flex flex-col gap-3', !bare && 'border-t border-line pt-3')}>
       {failure ? <Banner>{failure}</Banner> : null}
       <div>
         <Button size="sm" icon={<Smartphone size={15} />} disabled={start.isPending} onClick={() => start.mutate()}>

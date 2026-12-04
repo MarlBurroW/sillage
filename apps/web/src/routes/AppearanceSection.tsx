@@ -1,6 +1,6 @@
 import { ToolStyleControls } from '../components/ToolStyleControls'
 import { ThinkingDisplayControls } from '../components/ThinkingDisplayControls'
-import { Bot, Brain, Code, Contrast, Languages, Loader, Moon, Palette, Sun, TextQuote, Type, Wrench } from 'lucide-react'
+import { Bot, Code, Contrast, Languages, Loader, Moon, Palette, Sun, TextQuote, Type } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AppearanceControls } from '../components/AppearanceControls'
@@ -13,8 +13,8 @@ import { Logo } from '../components/Logo'
 import { useAppearance } from '../lib/appearance'
 import { LOCALES, LOCALE_LABELS, setLocale, useLocale, usePendingLocale, useTranslate } from '../lib/i18n'
 import { THEMES, THEME_LABELS, useTheme, type Theme } from '../lib/theme'
-import { Card, CardBody, CardHeader, InfoHint, cx } from '../components/ui'
-import { SectionHeader } from './SettingsPage'
+import { cx } from '../components/ui'
+import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 
 const THEME_ICONS: Record<Theme, ReactNode> = {
   light: <Sun size={15} />,
@@ -46,7 +46,7 @@ export function AppearanceSection() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 pb-4">
-        <SectionHeader
+        <SettingsHeader
           title={t('settings.appearance.title')}
           description={t('settings.appearance.description')}
         />
@@ -74,11 +74,8 @@ export function AppearanceSection() {
          * Language before theme: it determines readability of the rest of the screen, including
          * this page's labels.
          */}
-        <Card>
-          <CardBody className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="flex items-center gap-2 text-sm font-medium text-ink-soft">
-              <Languages size={16} />{t('settings.language.title')}
-            </h3>
+        <SettingsGroup>
+          <SettingsRow icon={<Languages size={16} />} title={t('settings.language.title')} hint={t('settings.language.description')}>
             <div role="group" aria-label={t('settings.language.title')} className="grid grid-cols-2 gap-2">
               {LOCALES.map((option) => (
                 <button
@@ -107,16 +104,10 @@ export function AppearanceSection() {
                 </button>
               ))}
             </div>
-          </CardBody>
-        </Card>
+          </SettingsRow>
+        </SettingsGroup>
 
-        <Card>
-          <CardHeader
-            title={t('settings.theme.title')}
-            description={t('settings.theme.description')}
-            icon={<Palette size={16} />}
-          />
-          <CardBody className="flex flex-col gap-5">
+        <SettingsGroup plain title={t('settings.theme.title')} hint={t('settings.theme.description')}>
             <div className="grid grid-cols-3 gap-2">
               {THEMES.map((option) => (
                 <button
@@ -150,21 +141,16 @@ export function AppearanceSection() {
                 </details>
               </>
             )}
-          </CardBody>
-        </Card>
+        </SettingsGroup>
 
         </div>
       </section>
 
       <section aria-label={t('appearance.category.reading')} hidden={category !== 'reading'}
         className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1', category !== 'reading' && 'hidden')}>
-        <Card className="@container">
-          <CardHeader
-            title={t('settings.reading.title')}
-            description={t('settings.reading.description')}
-            icon={<TextQuote size={16} />}
-          />
-          <CardBody className="grid items-start gap-5 @min-[36rem]:grid-cols-2">
+        <SettingsGroup plain title={t('settings.reading.title')} hint={t('settings.reading.description')}>
+          <div className="@container">
+          <div className="grid items-start gap-5 @min-[36rem]:grid-cols-2">
             <AppearanceControls
               appearance={appearance}
               keys={['conversationWidth', 'readingSize', 'readingLeading', 'readingSoftness', 'messageContrast']}
@@ -173,67 +159,45 @@ export function AppearanceSection() {
             <div className="@min-[36rem]:sticky @min-[36rem]:top-0">
               <ReadingPreview />
             </div>
-          </CardBody>
-        </Card>
+          </div>
+          </div>
+        </SettingsGroup>
       </section>
 
       <section aria-label={t('appearance.category.fonts')} hidden={category !== 'fonts'}
         className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain', category !== 'fonts' && 'hidden')}>
         <div className="flex flex-col gap-4 pb-1">
-          <Card>
-            <CardHeader title={t('fonts.sans.title')} description={t('fonts.sans.description')} icon={<Type size={16} />} />
-            <CardBody><FontControls slot="sans" active={category === 'fonts'} /></CardBody>
-          </Card>
-          <Card>
-            <CardHeader title={t('fonts.mono.title')} description={t('fonts.mono.description')} icon={<Code size={16} />} />
-            <CardBody><FontControls slot="mono" active={category === 'fonts'} /></CardBody>
-          </Card>
+          <SettingsGroup plain title={t('fonts.sans.title')} hint={t('fonts.sans.description')}>
+            <FontControls slot="sans" active={category === 'fonts'} />
+          </SettingsGroup>
+          <SettingsGroup plain title={t('fonts.mono.title')} hint={t('fonts.mono.description')}>
+            <FontControls slot="mono" active={category === 'fonts'} />
+          </SettingsGroup>
         </div>
       </section>
 
       <section aria-label={t('appearance.category.motion')} hidden={category !== 'motion'}
         className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1', category !== 'motion' && 'hidden')}>
-        <Card>
-          <CardHeader
-            title={t('settings.typingIndicator.title')}
-            description={t('settings.typingIndicator.description')}
-            icon={<Logo size={16} />}
-          />
-          <CardBody>
-            <TypingIndicatorControls />
-          </CardBody>
-        </Card>
+        <SettingsGroup plain title={t('settings.typingIndicator.title')} hint={t('settings.typingIndicator.description')}>
+          <TypingIndicatorControls />
+        </SettingsGroup>
       </section>
 
       <section aria-label={t('appearance.category.code')} hidden={category !== 'code'}
         className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1', category !== 'code' && 'hidden')}>
-        <Card>
-          <CardHeader
-            title={t('settings.syntax.title')}
-            description={t('settings.syntax.description')}
-            icon={<Code size={16} />}
-          />
-          <CardBody>
-            <SyntaxThemeControls />
-          </CardBody>
-        </Card>
+        <SettingsGroup plain title={t('settings.syntax.title')} hint={t('settings.syntax.description')}>
+          <SyntaxThemeControls />
+        </SettingsGroup>
       </section>
       <section aria-label={t('appearance.category.tools')} hidden={category !== 'tools'}
         className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1', category !== 'tools' && 'hidden')}>
         <div className="flex flex-col gap-4">
-          <Card>
-            <CardHeader title={t('toolStyle.title')} description={t('toolStyle.description')} icon={<Wrench size={16} />} />
-            <CardBody><ToolStyleControls /></CardBody>
-          </Card>
-          <Card>
-            <CardHeader
-              title={t('thinkingDisplay.title')}
-              description={t('thinkingDisplay.description')}
-              icon={<Brain size={16} />}
-              hint={<InfoHint label={t('thinkingDisplay.about')}>{t('thinkingDisplay.aboutText')}</InfoHint>}
-            />
-            <CardBody><ThinkingDisplayControls /></CardBody>
-          </Card>
+          <SettingsGroup plain title={t('toolStyle.title')} hint={t('toolStyle.description')}>
+            <ToolStyleControls />
+          </SettingsGroup>
+          <SettingsGroup plain title={t('thinkingDisplay.title')} hint={<>{t('thinkingDisplay.description')} {t('thinkingDisplay.aboutText')}</>}>
+            <ThinkingDisplayControls />
+          </SettingsGroup>
         </div>
       </section>
     </div>

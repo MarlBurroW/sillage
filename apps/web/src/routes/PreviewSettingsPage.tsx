@@ -1,8 +1,8 @@
-import { BookOpen, CircleCheck, MonitorPlay, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { BookOpen, CircleCheck, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { PREVIEW_HOST_PREFIX } from '@sillage/protocol'
-import { Banner, Button, Card, CardBody, CardHeader, EmptyState, Field } from '../components/ui'
-import { SectionHeader } from './SettingsPage'
+import { Banner, EmptyState, Field, IconButton } from '../components/ui'
+import { SettingsForm, SettingsGroup, SettingsHeader } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useAppSettings, useUpdateAppSettings } from '../lib/app-settings'
 import { PREVIEWS_DOCS_URL, useCheckPreviews, usePreviews } from '../lib/previews'
@@ -21,7 +21,8 @@ export function PreviewSettingsPage() {
   const update = useUpdateAppSettings()
   const check = useCheckPreviews()
   const [domain, setDomain] = useState('')
-  useEffect(() => { if (settings) setDomain(settings.previewDomain) }, [settings])
+  const reset = () => { if (settings) setDomain(settings.previewDomain) }
+  useEffect(reset, [settings])
   // Checked on opening and after each save, so the page always says whether previews work.
   const saved = settings?.previewDomain ?? ''
   useEffect(() => {
@@ -34,42 +35,44 @@ export function PreviewSettingsPage() {
   }
 
   const dirty = settings !== undefined && domain.trim().toLowerCase() !== settings.previewDomain
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (dirty) update.mutate({ previewDomain: domain.trim().toLowerCase() })
-  }
   const example = `${PREVIEW_HOST_PREFIX}3f9a1c2b7d4e.${settings?.previewDomain || domain.trim() || 'example.com'}`
   const port = previews?.listenerPort ?? 7318
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('previewSettings.title')} description={t('previewSettings.description')} />
-      <a href={PREVIEWS_DOCS_URL} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-2 hover:underline">
-        <BookOpen size={15} />{t('previewSettings.docs')}
-      </a>
-      <Card>
-        <CardHeader title={t('previewSettings.domain.title')} icon={<MonitorPlay size={16} />} />
-        <CardBody>
-          <form onSubmit={submit} className="flex flex-col gap-4">
-            <Field
-              label={t('previewSettings.domain.label')}
-              hint={t('previewSettings.domain.hint', { example })}
-              placeholder="example.com"
-              value={domain}
-              onChange={(event) => setDomain(event.target.value)}
-            />
-            {update.error instanceof ApiRequestError ? <Banner tone="critical">{update.error.message}</Banner> : null}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" disabled={!dirty || update.isPending}>{t('previewSettings.save')}</Button>
-              {update.isSuccess && !dirty ? <span className="text-xs text-positive">{t('settings.saved')}</span> : null}
-            </div>
-          </form>
-        </CardBody>
-      </Card>
+      <SettingsHeader
+        title={t('previewSettings.title')}
+        description={t('settings.section.previews.description')}
+        hint={t('previewSettings.description')}
+        // The setup guide is where this page starts: DNS, certificate and proxy all happen outside Sillage.
+        action={
+          <a href={PREVIEWS_DOCS_URL} target="_blank" rel="noreferrer" aria-label={t('previewSettings.docs')} title={t('previewSettings.docs')}
+            className="surface inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-md border border-line px-3 text-sm font-medium text-ink transition-[border-color] hover:border-line-strong md:h-9 pointer-coarse:h-11">
+            <BookOpen size={15} />{t('previewSettings.docs.short')}
+          </a>
+        }
+      />
+      <SettingsForm
+        title={t('previewSettings.domain.title')}
+        hint={t('previewSettings.domain.hint', { example })}
+        dirty={dirty}
+        busy={update.isPending}
+        onSubmit={() => update.mutate({ previewDomain: domain.trim().toLowerCase() })}
+        onReset={reset}
+        extra={update.isSuccess && !dirty ? <span className="text-xs text-positive">{t('settings.saved')}</span> : null}
+      >
+        <Field
+          label={t('previewSettings.domain.label')}
+          placeholder="example.com"
+          value={domain}
+          onChange={(event) => setDomain(event.target.value)}
+        />
+        {update.error instanceof ApiRequestError ? <Banner tone="critical">{update.error.message}</Banner> : null}
+      </SettingsForm>
       {saved ? (
-        <Card>
-          <CardHeader title={t('previewSettings.check.title')} icon={<RefreshCw size={16} />} />
-          <CardBody className="flex flex-col gap-3 text-sm">
+        <SettingsGroup plain title={t('previewSettings.check.title')}
+          action={<IconButton size="sm" label={t('previewSettings.check.run')} disabled={check.isPending} onClick={() => check.mutate()}><RefreshCw size={14} /></IconButton>}>
+          <div className="flex flex-col gap-3 text-sm">
             {check.data ? (
               <div data-preview-check={check.data.status} className={`flex items-start gap-2 ${check.data.status === 'ok' ? 'text-positive' : 'sg-notice sg-notice-caution px-3 py-2'}`}>
                 {check.data.status === 'ok' ? <CircleCheck size={16} className="mt-0.5 shrink-0" /> : <TriangleAlert size={16} className="mt-0.5 shrink-0" />}
@@ -81,13 +84,12 @@ export function PreviewSettingsPage() {
               </div>
             ) : check.isPending ? <p className="text-ink-faint">{t('previewSettings.check.running')}</p> : null}
             {check.error instanceof ApiRequestError ? <Banner tone="critical">{check.error.message}</Banner> : null}
-            <div><Button variant="ghost" icon={<RefreshCw size={14} />} disabled={check.isPending} onClick={() => check.mutate()}>{t('previewSettings.check.run')}</Button></div>
-          </CardBody>
-        </Card>
+          </div>
+        </SettingsGroup>
       ) : null}
-      <Card>
-        <CardHeader title={t('previewSettings.proxy.title')} icon={<ShieldCheck size={16} />} />
-        <CardBody className="flex flex-col gap-3 text-sm">
+      <SettingsGroup plain title={t('previewSettings.proxy.title')}
+        hint={<><p>{t('previewSettings.proxy.isolation')}</p><p className="mt-2">{t('previewSettings.proxy.more')}</p></>}>
+        <div className="flex min-w-0 flex-col gap-3 text-sm">
           <p className="text-ink-soft">{t('previewSettings.proxy.description', { port })}</p>
           <pre className="overflow-x-auto rounded-md bg-sunken p-3 font-mono text-xs">{`*.${settings?.previewDomain || 'example.com'} {
 \t@preview header_regexp Host ^${PREVIEW_HOST_PREFIX}[a-f0-9]+\\.
@@ -95,10 +97,8 @@ export function PreviewSettingsPage() {
 \t\treverse_proxy 127.0.0.1:${port}
 \t}
 }`}</pre>
-          <p className="text-xs text-ink-faint">{t('previewSettings.proxy.isolation')}</p>
-          <p className="text-xs text-ink-faint">{t('previewSettings.proxy.more')}</p>
-        </CardBody>
-      </Card>
+        </div>
+      </SettingsGroup>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { ProjectSelector } from '../components/ProjectSelector'
-import { BookOpen, Check, Copy, KeyRound, Plug, Plus, Terminal, Trash2, Unplug } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { BookOpen, Check, Copy, KeyRound, List, Pencil, Plug, Plus, Terminal, Trash2, Unplug } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import {
   DEFAULT_CONFIGS,
   DEFAULT_ANTIGRAVITY_CONFIG,
@@ -17,20 +17,20 @@ import {
   Badge,
   Banner,
   Button,
-  Card,
-  CardBody,
-  CardHeader,
   ConfirmDialog,
   EmptyState,
   Field,
+  IconButton,
+  InfoHint,
   Select,
   cx,
 } from '../components/ui'
+import { Tooltip } from '../components/ui/Tooltip'
+import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiTokenPermissionsEditor } from '../components/ApiTokenPermissionsEditor'
 import { ApiExecutionPolicyEditor, unrestrictedAgent } from '../components/ApiExecutionPolicyEditor'
 import { AccountChoice } from '../components/chat/AccountChoice'
 import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
-import { ListHeading, SectionHeader } from './SettingsPage'
 import { ApiRequestError } from '../lib/api'
 import { useAgentModels, effortLabel, effortsFor } from '../lib/agents'
 import {
@@ -140,94 +140,102 @@ export function ApiTokensSettingsPage() {
   const { data: tokens } = useApiTokens()
   const [adding, setAdding] = useState(false)
   const [created, setCreated] = useState<CreatedApiTokenDto | null>(null)
-
-  const open = () => {
-    setCreated(null)
-    setAdding(true)
-  }
+  const [guide, setGuide] = useState(false)
 
   const active = tokens?.filter((token) => token.revokedAt === null) ?? []
   const revoked = tokens?.filter((token) => token.revokedAt !== null) ?? []
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-api-settings>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <SectionHeader title={t('apiTokens.section.title')} description={t('apiTokens.section.description')} />
-        <Button icon={<Plus size={16} />} disabled={adding} onClick={open}>{t('apiTokens.new')}</Button>
-      </div>
+    <div className="flex min-w-0 flex-col gap-4" data-api-settings>
+      <SettingsHeader
+        title={t('apiTokens.section.title')}
+        description={t('apiTokens.section.description')}
+        hint={t('apiTokens.banner')}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => { setCreated(null); setAdding(true) }}>{t('apiTokens.new')}</Button>}
+      />
+      {active.length ? (
+        <SettingsGroup title={t('apiTokens.existing.title')} count={active.length}>
+          {active.map((token) => <TokenRow key={token.id} token={token} />)}
+        </SettingsGroup>
+      ) : <EmptyState icon={<KeyRound size={22} />} title={t('apiTokens.empty.title')} description={t('apiTokens.empty.description')} />}
+      {revoked.length ? (
+        <SettingsGroup title={t('apiTokens.revokedList', { count: revoked.length })}>
+          {revoked.map((token) => <TokenRow key={token.id} token={token} />)}
+        </SettingsGroup>
+      ) : null}
+      {/*
+       * Sillage's two entry points: what each exposes and its address. Addresses are copyable
+       * because they go into another tool's configuration, where a typo would cause an unhelpful
+       * error.
+       */}
+      <SettingsGroup title={t('apiTokens.connect')}>
+        <SurfaceRow icon={<Terminal size={16} />} title={t('apiTokens.surface.api.title')}
+          hint={<><p>{t('apiTokens.surface.api.description')}</p><p className="mt-2">{t('apiTokens.surface.api.scopes')}</p></>}
+          endpoint={apiEndpoint()} docs={DOCS.api} />
+        <SurfaceRow icon={<List size={16} />} title={t('apiTokens.catalog')} endpoint={`${apiEndpoint()}/tools`} />
+        <SurfaceRow icon={<Plug size={16} />} title={t('apiTokens.surface.mcp.title')}
+          hint={<><p>{t('apiTokens.surface.mcp.description')}</p><p className="mt-2">{t('apiTokens.surface.mcp.scopes')}</p></>}
+          endpoint={mcpEndpoint()} docs={DOCS.mcp}>
+          <Button size="sm" variant="secondary" onClick={() => setGuide(true)}>{t('apiTokens.mcpGuide.toggle')}</Button>
+        </SurfaceRow>
+      </SettingsGroup>
+
+      {adding ? <CreateTokenDialog onCreated={(token) => { setCreated(token); setAdding(false) }} onClose={() => setAdding(false)} /> : null}
       {created ? <SecretReveal created={created} onDismiss={() => setCreated(null)} /> : null}
-      {adding ? <CreateTokenCard onCreated={(token) => { setCreated(token); setAdding(false) }} onCancel={() => setAdding(false)} /> : null}
-      {!adding ? <section className="flex flex-col gap-3">
-        <ListHeading title={t('apiTokens.existing.title')} count={active.length} />
-        {active.length ? active.map((token) => <TokenCard key={token.id} token={token} />) :
-          <EmptyState icon={<KeyRound size={22} />} title={t('apiTokens.empty.title')} description={t('apiTokens.empty.description')} />}
-        {revoked.length ? <details className="border-t border-line pt-3"><summary className="cursor-pointer text-sm text-ink-faint">{t('apiTokens.revokedList', { count: revoked.length })}</summary>
-          <div className="mt-3 space-y-3">{revoked.map((token) => <TokenCard key={token.id} token={token} />)}</div>
-        </details> : null}
-      </section> : null}
-      <details className="group border-t border-line pt-4">
-        <summary className="cursor-pointer text-sm font-semibold text-ink">{t('apiTokens.connect')}</summary>
-        <p className="my-3 max-w-prose text-sm text-ink-soft">{t('apiTokens.banner')}</p>
-        <section className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
-          <SurfaceCard icon={<Terminal size={16} />} title={t('apiTokens.surface.api.title')} description={t('apiTokens.surface.api.description')}
-            endpoint={apiEndpoint()} scopes={t('apiTokens.surface.api.scopes')} docs={DOCS.api}>
-            <CopyableValue label={t('apiTokens.catalog')} value={`${apiEndpoint()}/tools`} />
-          </SurfaceCard>
-          <SurfaceCard icon={<Plug size={16} />} title={t('apiTokens.surface.mcp.title')} description={t('apiTokens.surface.mcp.description')}
-            endpoint={mcpEndpoint()} scopes={t('apiTokens.surface.mcp.scopes')} docs={DOCS.mcp}>
-            <details className="rounded-md border border-line px-3 py-2"><summary className="cursor-pointer text-sm font-medium text-ink-soft">{t('apiTokens.mcpGuide.toggle')}</summary>
-              <div className="pt-3"><McpConnectGuide token={null} /></div>
-            </details>
-          </SurfaceCard>
-        </section>
-      </details>
+      <FormDialog open={guide} onOpenChange={setGuide} title={t('apiTokens.mcpGuide.toggle')} footer={null}>
+        <McpConnectGuide token={null} />
+      </FormDialog>
     </div>
   )
 }
 
-/**
- * One of Sillage's two entry points: what it exposes, its address, and token creation. The
- * address is copyable because it goes into another tool's configuration, where a typo would
- * cause an unhelpful error.
- */
-function SurfaceCard({
+/** One of Sillage's entry points: its address to copy, and its documentation. */
+function SurfaceRow({
   icon,
   title,
-  description,
+  hint,
   endpoint,
-  scopes,
   docs,
   children,
 }: {
   icon: ReactNode
   title: string
-  description: string
+  hint?: ReactNode
   endpoint: string
-  scopes: string
-  docs: string
-  /** Additional requirements for using this entry point, below its address. */
+  docs?: string
+  /** Additional help for using this entry point, before the copy button. */
   children?: ReactNode
 }) {
   const t = useTranslate()
   return (
-    <Card className="flex flex-col">
-      <CardHeader title={title} description={description} icon={icon} />
-      <CardBody className="flex flex-1 flex-col gap-3">
-        <CopyableValue label={t('apiTokens.surface.endpoint')} value={endpoint} />
-        <p className="text-xs text-ink-faint">{scopes}</p>
-        {children}
-        <div className="mt-auto flex flex-wrap items-center gap-3">
+    <SettingsRow icon={icon} title={title} hint={hint} detail={<span className="font-mono">{endpoint}</span>}>
+      {children}
+      <CopyButton value={endpoint} label={t('apiTokens.surface.endpoint')} />
+      {docs ? (
+        <Tooltip label={t('apiTokens.surface.docs')}>
           <a
             href={docs}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink"
+            aria-label={t('apiTokens.surface.docs')}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-surface-high hover:text-ink"
           >
-            <BookOpen size={14} />
-            {t('apiTokens.surface.docs')}
+            <BookOpen size={15} />
           </a>
-        </div>
-      </CardBody>
-    </Card>
+        </Tooltip>
+      ) : null}
+    </SettingsRow>
+  )
+}
+
+/** Copies a value that is already on screen; the tooltip names what is copied. */
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const t = useTranslate()
+  const [copied, setCopied] = useState(false)
+  return (
+    <IconButton label={copied ? t('apiTokens.secret.copied') : `${t('apiTokens.secret.copy')} · ${label}`}
+      onClick={() => void copyText(value).then((done) => { if (done) setCopied(true) })}>
+      {copied ? <Check size={15} /> : <Copy size={15} />}
+    </IconButton>
   )
 }
 
@@ -235,8 +243,8 @@ function SurfaceCard({
  * Secrets appear only here, once.
  *
  * The token because only its hash is stored; the webhook secret because the screen has no
- * reason to reveal it again. A subtle banner would let users lose them on their first
- * navigation.
+ * reason to reveal it again. A window that holds the page until it is closed, rather than a
+ * subtle banner users could lose on their first navigation.
  */
 function SecretReveal({
   created,
@@ -248,27 +256,30 @@ function SecretReveal({
   const t = useTranslate()
 
   return (
-    <Card>
-      <CardHeader title={t('apiTokens.secret.title')} icon={<KeyRound size={16} />} />
-      <CardBody className="flex flex-col gap-3">
-        <Banner tone="caution">{t('apiTokens.secret.once')}</Banner>
-        <CopyableValue label={t('apiTokens.secret.token')} value={created.secret} />
-        {created.token.webhookUrl ? (
-          <CopyableValue
-            label={t('apiTokens.secret.webhook')}
-            value={created.webhookSecret}
-          />
-        ) : null}
-        {/*
-         * Immediately after token creation is the only time the guide can include it:
-         * afterwards it no longer exists in cleartext anywhere.
-         */}
-        {<details open><summary className="cursor-pointer text-sm font-medium">{t('apiTokens.mcpGuide.toggle')}</summary><div className="pt-3"><McpConnectGuide token={created.secret} /></div></details>}
-        <Button size="sm" variant="ghost" onClick={onDismiss} className="self-start">
-          {t('apiTokens.secret.dismiss')}
-        </Button>
-      </CardBody>
-    </Card>
+    <FormDialog
+      open
+      onOpenChange={(open) => { if (!open) onDismiss() }}
+      title={t('apiTokens.secret.title')}
+      footer={(
+        <div className="flex justify-end border-t border-line px-5 py-3">
+          <Button size="sm" onClick={onDismiss}>{t('apiTokens.secret.dismiss')}</Button>
+        </div>
+      )}
+    >
+      <Banner tone="caution">{t('apiTokens.secret.once')}</Banner>
+      <CopyableValue label={t('apiTokens.secret.token')} value={created.secret} />
+      {created.token.webhookUrl ? (
+        <CopyableValue
+          label={t('apiTokens.secret.webhook')}
+          value={created.webhookSecret}
+        />
+      ) : null}
+      {/*
+       * Immediately after token creation is the only time the guide can include it:
+       * afterwards it no longer exists in cleartext anywhere.
+       */}
+      <details open><summary className="cursor-pointer text-sm font-medium">{t('apiTokens.mcpGuide.toggle')}</summary><div className="pt-3"><McpConnectGuide token={created.secret} /></div></details>
+    </FormDialog>
   )
 }
 
@@ -369,12 +380,13 @@ function CopyableValue({
   )
 }
 
-function CreateTokenCard({
+/** Mounted only while open, so each opening starts from the defaults. */
+function CreateTokenDialog({
   onCreated,
-  onCancel,
+  onClose,
 }: {
   onCreated: (created: CreatedApiTokenDto) => void
-  onCancel: () => void
+  onClose: () => void
 }) {
   const t = useTranslate()
   const { data: projects } = useProjects()
@@ -411,9 +423,7 @@ function CreateTokenCard({
   const toggle = <T,>(list: T[], value: T): T[] =>
     list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value]
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-
+  const submit = () => {
     // Send a complete configuration built from CLI defaults: the form exposes only
     // what a caller might change; everything else retains its known value.
     // The effort field uses the CLI's native name, `effort` or `reasoningEffort`.
@@ -440,13 +450,15 @@ function CreateTokenCard({
   }
 
   return (
-    <Card>
-      <CardHeader
-        title={t('apiTokens.create.title')}
-        icon={<KeyRound size={16} />}
-      />
-      <CardBody>
-        <form onSubmit={submit} className="flex flex-col gap-4">
+    <FormDialog
+      open
+      onOpenChange={(open) => { if (!open) onClose() }}
+      title={t('apiTokens.create.title')}
+      submitLabel={createToken.isPending ? t('apiTokens.create.pending') : t('apiTokens.create.action')}
+      busy={createToken.isPending}
+      submitDisabled={scopes.length === 0 || !validPolicy || (projectMode === 'selected' && projectIds.length === 0)}
+      onSubmit={submit}
+    >
           <div className="grid items-start gap-4 sm:grid-cols-[2fr_1fr]">
           <Field
             label={t('apiTokens.label.label')}
@@ -479,7 +491,7 @@ function CreateTokenCard({
              * One row per scope, explaining access: `tasks:write` alone does not say whether
              * stopping tasks is allowed.
              */}
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2">
               {SCOPES.map((scope) => (
                 <label
                   key={scope}
@@ -508,9 +520,12 @@ function CreateTokenCard({
           <ApiExecutionPolicyEditor value={policy} onChange={changePolicy} />
           {launchesTasks(scopes) ? (
             <fieldset className="min-w-0 space-y-4 border-t border-line pt-4">
-              <legend className="pt-4 text-sm font-semibold">{t('apiTokens.defaults.title')}</legend>
-              <p className="max-w-prose text-sm text-ink-soft">{t('apiTokens.defaults.hint')}</p>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <legend className="flex items-center gap-0.5 pt-4 text-sm font-semibold">
+                {t('apiTokens.defaults.title')}
+                <InfoHint label={t('apiTokens.defaults.title')} size={13}>{t('apiTokens.defaults.hint')}</InfoHint>
+              </legend>
+              {/* Two columns at most: the window is narrower than the page the form used to fill. */}
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Select
                   label={t('apiTokens.agent.label')}
                   value={agent}
@@ -637,22 +652,11 @@ function CreateTokenCard({
           </fieldset>
 
           {errorOf(createToken.error) ? <Banner>{errorOf(createToken.error)}</Banner> : null}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={createToken.isPending || scopes.length === 0 || !validPolicy || (projectMode === 'selected' && projectIds.length === 0)}>
-              {createToken.isPending ? t('apiTokens.create.pending') : t('apiTokens.create.action')}
-            </Button>
-            <Button type="button" variant="ghost" onClick={onCancel}>
-              {t('common.cancel')}
-            </Button>
-          </div>
-        </form>
-      </CardBody>
-    </Card>
+    </FormDialog>
   )
 }
 
-function TokenCard({ token }: { token: ApiTokenDto }) {
+function TokenRow({ token }: { token: ApiTokenDto }) {
   const t = useTranslate()
   const revoke = useRevokeApiToken()
   const remove = useDeleteApiToken()
@@ -661,89 +665,68 @@ function TokenCard({ token }: { token: ApiTokenDto }) {
   const [editing, setEditing] = useState(false)
 
   return (
-    <Card>
-      <CardBody className="flex flex-wrap items-start gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{token.label}</span>
-            <code className="font-mono text-xs text-ink-faint">
-              {t('apiTokens.hint', { hint: token.hint })}
-            </code>
-            {revoked ? <Badge tone="critical">{t('apiTokens.revoked')}</Badge> : null}
-            {token.scopes.map((scope) => (
-              <Badge key={scope}>{t(SCOPE_LABEL_KEYS[scope])}</Badge>
-            ))}
-          </div>
-          <div className="my-2 flex flex-col gap-2">
-            {token.executionPolicy ? token.executionPolicy.agents.map((rule) => <div key={rule.agent} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className="inline-flex items-center gap-1.5 font-medium"><AgentIcon agent={rule.agent} size={14} />{AGENT_LABELS[rule.agent]}</span>
-              <span className="break-words text-ink-soft">{rule.models?.join(', ') ?? t('apiTokens.policy.allModels')}</span>
-              <span className="text-ink-faint">{t('apiTokens.policy.efforts')}: {rule.efforts?.join(', ') ?? t('apiTokens.policy.allEfforts')}</span>
-              {rule.maxBudgetUsd !== null ? <span className="text-ink-faint">{t('apiTokens.policy.cap', { value: rule.maxBudgetUsd })}</span> : null}
-            </div>) : <p className="text-sm text-ink-soft">{t('apiTokens.policy.legacy')}</p>}
-          </div>
-          <p className="text-xs text-ink-faint">
-            {token.projectIds.length === 0
-              ? t('apiTokens.projects.all')
-              : t('apiTokens.projects.count', { count: token.projectIds.length })}
-            {' · '}
-            {token.lastUsedAt === null
-              ? t('apiTokens.lastUsed.never')
-              : t('apiTokens.lastUsed', {
-                  date: new Date(token.lastUsedAt).toLocaleString(locale()),
-                })}
-            {token.expiresAt === null
-              ? null
-              : ` · ${t('apiTokens.expires', {
-                  date: new Date(token.expiresAt).toLocaleString(locale()),
-                })}`}
-          </p>
-        </div>
+    <SettingsRow
+      icon={<KeyRound size={16} />}
+      title={<>
+        <span className="truncate">{token.label}</span>
+        <code className="font-mono text-xs font-normal text-ink-faint">{t('apiTokens.hint', { hint: token.hint })}</code>
+        {revoked ? <Badge tone="critical">{t('apiTokens.revoked')}</Badge> : null}
+      </>}
+      hintLabel={token.label}
+      // What the key may do, behind the info icon: the row keeps to who uses it and when.
+      hint={<div className="flex flex-col gap-2">
+        <p>{token.scopes.map((scope) => t(SCOPE_LABEL_KEYS[scope])).join(', ')}</p>
+        {token.executionPolicy ? token.executionPolicy.agents.map((rule) => <p key={rule.agent}>
+          <span className="font-medium">{AGENT_LABELS[rule.agent]}</span>
+          {' · '}{rule.models?.join(', ') ?? t('apiTokens.policy.allModels')}
+          {' · '}{t('apiTokens.policy.efforts')}: {rule.efforts?.join(', ') ?? t('apiTokens.policy.allEfforts')}
+          {rule.maxBudgetUsd !== null ? <>{' · '}{t('apiTokens.policy.cap', { value: rule.maxBudgetUsd })}</> : null}
+        </p>) : <p>{t('apiTokens.policy.legacy')}</p>}
+      </div>}
+      detail={[
+        token.projectIds.length === 0 ? t('apiTokens.projects.all') : t('apiTokens.projects.count', { count: token.projectIds.length }),
+        token.lastUsedAt === null ? t('apiTokens.lastUsed.never') : t('apiTokens.lastUsed', { date: new Date(token.lastUsedAt).toLocaleString(locale()) }),
+        ...(token.expiresAt === null ? [] : [t('apiTokens.expires', { date: new Date(token.expiresAt).toLocaleString(locale()) })]),
+      ].join(' · ')}
+    >
+      {revoked ? (
+        <IconButton label={t('apiTokens.action.delete')} onClick={() => setConfirming('delete')} className="hover:text-critical">
+          <Trash2 size={15} />
+        </IconButton>
+      ) : <>
+        <IconButton label={t('apiTokens.edit.action')} onClick={() => setEditing(true)}><Pencil size={15} /></IconButton>
+        <IconButton label={t('apiTokens.action.revoke')} onClick={() => setConfirming('revoke')} className="hover:text-critical">
+          <Unplug size={15} />
+        </IconButton>
+      </>}
 
-        {!revoked && !editing ? <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>{t('apiTokens.edit.action')}</Button> : null}
-        {revoked ? (
-          <Button
-            size="sm"
-            variant="danger"
-            icon={<Trash2 size={15} />}
-            onClick={() => setConfirming('delete')}
-          >
-            {t('apiTokens.action.delete')}
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="danger"
-            icon={<Unplug size={15} />}
-            onClick={() => setConfirming('revoke')}
-          >
-            {t('apiTokens.action.revoke')}
-          </Button>
-        )}
-
-        {editing ? <ApiTokenPermissionsEditor token={token} onDone={() => setEditing(false)} /> : null}
-        <ConfirmDialog
-          open={confirming !== null}
-          onOpenChange={(open) => setConfirming(open ? confirming : null)}
-          title={
-            confirming === 'delete'
-              ? t('apiTokens.delete.title', { label: token.label })
-              : t('apiTokens.revoke.title', { label: token.label })
-          }
-          confirmLabel={
-            confirming === 'delete'
-              ? t('apiTokens.action.delete')
-              : t('apiTokens.action.revoke')
-          }
-          tone="critical"
-          busy={revoke.isPending || remove.isPending}
-          onConfirm={() =>
-            confirming === 'delete' ? remove.mutate(token.id) : revoke.mutate(token.id)
-          }
-        >
-          {confirming === 'delete' ? t('apiTokens.delete.body') : t('apiTokens.revoke.body')}
-        </ConfirmDialog>
-      </CardBody>
-    </Card>
+      {/* The editor carries its own Save; mounted only while open so it starts from the stored limits. */}
+      {editing ? (
+        <FormDialog open onOpenChange={setEditing} title={t('apiTokens.edit.action')} hint={t('apiTokens.edit.hint')} footer={null}>
+          <ApiTokenPermissionsEditor token={token} onDone={() => setEditing(false)} />
+        </FormDialog>
+      ) : null}
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(open) => setConfirming(open ? confirming : null)}
+        title={
+          confirming === 'delete'
+            ? t('apiTokens.delete.title', { label: token.label })
+            : t('apiTokens.revoke.title', { label: token.label })
+        }
+        confirmLabel={
+          confirming === 'delete'
+            ? t('apiTokens.action.delete')
+            : t('apiTokens.action.revoke')
+        }
+        tone="critical"
+        busy={revoke.isPending || remove.isPending}
+        onConfirm={() =>
+          confirming === 'delete' ? remove.mutate(token.id) : revoke.mutate(token.id)
+        }
+      >
+        {confirming === 'delete' ? t('apiTokens.delete.body') : t('apiTokens.revoke.body')}
+      </ConfirmDialog>
+    </SettingsRow>
   )
 }

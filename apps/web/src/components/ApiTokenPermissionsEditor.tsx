@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { DEFAULT_CONFIGS, EFFORT_FIELD, agentConfigSchema, type AgentConfig, type ApiExecutionPolicy, type ApiTokenDto, type AgentKind } from '@sillage/protocol'
 import { ApiExecutionPolicyEditor, unrestrictedAgent } from './ApiExecutionPolicyEditor'
 import { AGENT_LABELS } from './AgentIcon'
-import { Banner, Button, Select } from './ui'
+import { Banner, Button, InfoHint, Select } from './ui'
 import { useAgentModels, effortLabel, effortsFor, modelsAccount } from '../lib/agents'
 import { useUpdateApiTokenPermissions } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
@@ -31,16 +31,18 @@ export function ApiTokenPermissionsEditor({ token, onDone }: { token: ApiTokenDt
     if (allowed.efforts && !allowed.efforts.includes(String(record[field]))) record[field] = allowed.efforts[0] ?? ''
     return result
   }
-  return <form className="flex basis-full flex-col gap-5 border-t border-line pt-4" onSubmit={(event) => {
+  // Shown in a settings window, whose title carries the explanation of when changes apply.
+  return <form className="flex flex-col gap-5" onSubmit={(event) => {
     event.preventDefault()
     update.mutate({ id: token.id, executionPolicy: policy, agent: config.agent, config }, { onSuccess: onDone })
   }}>
-    <p className="max-w-prose text-sm text-ink-soft">{t('apiTokens.edit.hint')}</p>
     <ApiExecutionPolicyEditor value={policy} onChange={(next) => { setPolicy(next); setConfig(fit(config, next)) }} />
     <fieldset className="min-w-0 space-y-3">
-      <legend className="text-sm font-semibold">{t('apiTokens.defaults.title')}</legend>
-      <p className="max-w-prose text-sm text-ink-soft">{t('apiTokens.defaults.hint')}</p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <legend className="flex items-center gap-0.5 text-sm font-semibold">
+        {t('apiTokens.defaults.title')}
+        <InfoHint label={t('apiTokens.defaults.title')} size={13}>{t('apiTokens.defaults.hint')}</InfoHint>
+      </legend>
+      <div className="grid gap-3 sm:grid-cols-2">
         <Select label={t('apiTokens.agent.label')} value={config.agent} options={policy.agents.map((entry) => ({ value: entry.agent, label: AGENT_LABELS[entry.agent] }))}
           onChange={(agent) => setConfig(fit(agent === token.agent ? agentConfigSchema.parse(token.config) : DEFAULT_CONFIGS[agent], policy))} />
         <Select label={t('apiTokens.model.label')} value={config.model} onChange={(model) => patch({ model })}
@@ -50,9 +52,9 @@ export function ApiTokenPermissionsEditor({ token, onDone }: { token: ApiTokenDt
       </div>
     </fieldset>
     {update.error ? <Banner>{update.error.message}</Banner> : null}
-    <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={update.isPending || !policy.agents.length || policy.agents.some((entry) => entry.models?.length === 0 || entry.efforts?.length === 0)}>{t('apiTokens.edit.save')}</Button>
-      <Button variant="ghost" onClick={onDone}>{t('common.cancel')}</Button>
+    <div className="flex flex-wrap justify-end gap-2">
+      <Button type="button" size="sm" variant="ghost" onClick={onDone}>{t('common.cancel')}</Button>
+      <Button type="submit" size="sm" disabled={update.isPending || !policy.agents.length || policy.agents.some((entry) => entry.models?.length === 0 || entry.efforts?.length === 0)}>{t('apiTokens.edit.save')}</Button>
     </div>
   </form>
 }

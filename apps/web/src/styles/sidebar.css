@@ -257,3 +257,8 @@ a.session-preview-card:hover { border-color: var(--sg-line-strong); }
   .sg-session-info { width: 44px; min-height: 44px; }
   .sg-session-link { min-height: 44px; }
 }
+
+/* Settings keep their list inside the page; on large screens it takes the look of a navigation column. */
+@media (min-width: 64rem) {
+  .settings-nav { width: var(--sidebar-width); padding: 0 8px 8px; border-right: 1px solid var(--sg-line); background: var(--sg-gradient-surface); background-color: var(--sg-surface); }
+}

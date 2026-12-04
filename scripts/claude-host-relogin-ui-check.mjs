@@ -184,7 +184,8 @@ async function check(profile) {
 
   // The settings card reads the new sign-in at once, not after the five-minute cache.
   await page.goto(`${base}/settings/comptes-claude`)
-  await page.getByRole('heading', { name: 'Connexion du CLI hôte', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'CLI de l’hôte', exact: true }).waitFor()
+  await page.getByText('Connexion du CLI hôte', { exact: true }).waitFor()
   await page.getByText('renewed@example.test', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Se reconnecter', exact: true }).waitFor()
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${profile}-settings-wide.png`), animations: 'disabled' })

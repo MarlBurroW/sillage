@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { STORAGE_DELETE_DAYS, STORAGE_RETENTION_DAYS, conversationPath, type StorageDto, type StoragePlaceDto } from '@sillage/protocol'
 import { ArrowUpRight, Bell, Check, HardDrive, Image as ImageIcon, Play, RefreshCw, Scissors, ShieldCheck, Trash2, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AgentIcon } from '../components/AgentIcon'
 import { Banner, Button, Card, EmptyState, IconButton, InfoHint, Segmented, Select, Switch, cx } from '../components/ui'
@@ -10,7 +10,7 @@ import { formatBytes } from '../lib/attachments'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
 import { useCancelCompaction, useScheduleCompaction, useStorage, useStorageTask, useUpdateStorageSettings } from '../lib/storage'
-import { SectionHeader } from './SettingsPage'
+import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 
 type Translate = ReturnType<typeof useTranslate>
 type Parts = NonNullable<StorageDto['measure']['parts']>
@@ -39,7 +39,7 @@ export function StorageSettingsPage() {
   const data = query.data
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('storage.section.title')} description={t('storage.section.description')} />
+      <SettingsHeader title={t('storage.section.title')} description={t('storage.section.description')} />
       {query.error ? <Banner>{t('storage.loadError')} {query.error.message}</Banner> : null}
       {!data ? <p role="status" className="text-sm text-ink-faint">{t('storage.loading')}</p> : (
         <>
@@ -118,26 +118,6 @@ function Figure({ label, value, critical, hint }: { label: string; value: string
 
 // ── Actions ───────────────────────────────────────────────────────────────────────────────────
 
-/** One action: what it is, its effect today, one control. The why lives behind the info icon. */
-function Row({ icon, title, hint, status, children }: { icon: ReactNode; title: string; hint: string; status?: ReactNode; children?: ReactNode }) {
-  return (
-    <li className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2.5">
-      <span className="flex size-5 shrink-0 items-center justify-center text-ink-faint">{icon}</span>
-      <span className="flex min-w-[11rem] flex-1 items-center gap-0.5 text-sm font-medium">
-        <span className="truncate">{title}</span>
-        <InfoHint label={title} size={13}>{hint}</InfoHint>
-      </span>
-      {/* One group pushed right: on a phone it wraps under the title and stays on the right edge. */}
-      {status || children ? (
-        <span className="ml-auto flex shrink-0 items-center gap-3">
-          {status ? <span className="text-xs tabular-nums text-ink-faint">{status}</span> : null}
-          {children ? <span className="flex items-center gap-1">{children}</span> : null}
-        </span>
-      ) : null}
-    </li>
-  )
-}
-
 const delayOption = (t: Translate, days: number | null): string =>
   days === null ? t('storage.never') : days === 0 ? t('storage.atArchive') : days >= 365 ? t('storage.afterYear') : t('storage.afterDays', { count: days })
 
@@ -158,9 +138,8 @@ function Actions({ data, onCompact }: { data: StorageDto; onCompact: () => void 
   const lightenable = retention !== null && data.retention.find((entry) => entry.days === retention)?.sessions
   const incremental = database.mode === 'incremental'
   return (
-    <Card>
-      <ul className="divide-y divide-line">
-        <Row icon={<ImageIcon size={16} />} title={t('storage.images')} hint={t('storage.images.hint')}
+    <SettingsGroup>
+        <SettingsRow icon={<ImageIcon size={16} />} title={t('storage.images')} hint={t('storage.images.hint')}
           status={move.pendingConversations === 0 ? <span className="flex items-center gap-1 text-positive"><Check size={13} />{t('storage.done')}</span>
             : move.paused ? (
               <Tooltip label={t('storage.images.waitingHint', { free: formatBytes(data.disk?.free ?? 0), floor: formatBytes(move.floor) })}>
@@ -168,7 +147,7 @@ function Actions({ data, onCompact }: { data: StorageDto; onCompact: () => void 
               </Tooltip>
             ) : t('storage.images.running')} />
 
-        <Row icon={<Scissors size={16} />} title={t('storage.lighten')} hint={t('storage.lighten.hint')} status={retentionGain}>
+        <SettingsRow icon={<Scissors size={16} />} title={t('storage.lighten')} hint={t('storage.lighten.hint')} status={retentionGain}>
           {lightenable ? (
             <Tooltip label={t('storage.applyNow')}>
               <IconButton size="sm" label={t('storage.applyNow')} disabled={lighten.isPending} onClick={() => lighten.mutate()}><Play size={14} /></IconButton>
@@ -177,15 +156,15 @@ function Actions({ data, onCompact }: { data: StorageDto; onCompact: () => void 
           <Select className="w-44" placeholder={t('storage.lighten')} value={String(retention ?? 'never')}
             onChange={(value) => update.mutate({ retentionDays: value === 'never' ? null : Number(value) })}
             options={[{ value: 'never', label: delayOption(t, null) }, ...STORAGE_RETENTION_DAYS.map((days) => ({ value: String(days), label: delayOption(t, days), hint: gain(data.retention, days) ?? undefined }))]} />
-        </Row>
+        </SettingsRow>
 
-        <Row icon={<Trash2 size={16} />} title={t('storage.delete')} hint={t('storage.delete.hint')} status={gain(data.deletion, settings.deleteArchivedDays)}>
+        <SettingsRow icon={<Trash2 size={16} />} title={t('storage.delete')} hint={t('storage.delete.hint')} status={gain(data.deletion, settings.deleteArchivedDays)}>
           <Select className="w-44" placeholder={t('storage.delete')} value={String(settings.deleteArchivedDays ?? 'never')}
             onChange={(value) => update.mutate({ deleteArchivedDays: value === 'never' ? null : Number(value) })}
             options={[{ value: 'never', label: delayOption(t, null) }, ...STORAGE_DELETE_DAYS.map((days) => ({ value: String(days), label: delayOption(t, days), hint: gain(data.deletion, days) ?? undefined }))]} />
-        </Row>
+        </SettingsRow>
 
-        <Row icon={<HardDrive size={16} />} title={t('storage.compact')} hint={t('storage.compact.hint')}
+        <SettingsRow icon={<HardDrive size={16} />} title={t('storage.compact')} hint={t('storage.compact.hint')}
           status={incremental
             ? (database.freeBytes > 0 ? t('storage.compact.pending', { size: formatBytes(database.freeBytes) }) : <span className="flex items-center gap-1 text-positive"><Check size={13} />{t('storage.compact.automatic')}</span>)
             : compaction.state === 'scheduled' ? t(data.canRestart ? (compaction.when === 'now' ? 'storage.compact.now' : 'storage.compact.idle') : 'storage.compact.launch')
@@ -199,9 +178,8 @@ function Actions({ data, onCompact }: { data: StorageDto; onCompact: () => void 
               <IconButton size="sm" label={t('storage.compact.cancel')} disabled={cancel.isPending} onClick={() => cancel.mutate()}><X size={14} /></IconButton>
             </Tooltip>
           ) : <Button size="sm" variant="secondary" onClick={onCompact}>{t('storage.compact.open')}</Button>}
-        </Row>
-      </ul>
-    </Card>
+        </SettingsRow>
+    </SettingsGroup>
   )
 }
 
@@ -213,19 +191,17 @@ function Alerts({ data }: { data: StorageDto }) {
   const { settings } = data
   const sizes = [...new Set([...ALERT_SIZES, ...(settings.alertDatabaseBytes ? [settings.alertDatabaseBytes] : [])])].sort((a, b) => a - b)
   return (
-    <Card>
-      <ul className="divide-y divide-line">
-        <Row icon={<Bell size={16} />} title={t('storage.alert.database')} hint={t('storage.alert.hint')}>
+    <SettingsGroup>
+        <SettingsRow icon={<Bell size={16} />} title={t('storage.alert.database')} hint={t('storage.alert.hint')}>
           <Select className="w-44" placeholder={t('storage.alert.database')} value={String(settings.alertDatabaseBytes ?? 'off')}
             onChange={(value) => update.mutate({ alertDatabaseBytes: value === 'off' ? null : Number(value) })}
             options={[{ value: 'off', label: t('storage.never') }, ...sizes.map((size) => ({ value: String(size), label: t('storage.alert.above', { size: formatBytes(size) }) }))]} />
-        </Row>
-        <Row icon={<Bell size={16} />} title={t('storage.alert.disk')} hint={t('storage.alert.hint')}
+        </SettingsRow>
+        <SettingsRow icon={<Bell size={16} />} title={t('storage.alert.disk')} hint={t('storage.alert.hint')}
           status={data.disk ? t('storage.alert.diskMargin', { size: formatBytes(data.disk.margin) }) : null}>
           <Switch checked={settings.alertDisk} label={t('storage.alert.disk')} onCheckedChange={(on) => update.mutate({ alertDisk: on })} />
-        </Row>
-      </ul>
-    </Card>
+        </SettingsRow>
+    </SettingsGroup>
   )
 }
 
@@ -237,10 +213,7 @@ function Heaviest({ data }: { data: StorageDto }) {
   if (!rows.length) return null
   const max = Math.max(...rows.map((entry) => entry.bytes))
   return (
-    <section aria-labelledby="storage-heaviest" className="flex flex-col gap-2">
-      <h3 id="storage-heaviest" className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-faint">{t('storage.heaviest')}</h3>
-      <Card>
-        <ul className="divide-y divide-line">
+    <SettingsGroup title={t('storage.heaviest')}>
           {rows.map((entry) => (
             <li key={entry.id} className="grid grid-cols-[1.25rem_minmax(0,1fr)_5rem] items-center gap-x-3 px-5 py-2.5 sm:grid-cols-[1.25rem_minmax(0,1fr)_8rem]">
               <AgentIcon agent={entry.agent} size={15} />
@@ -258,9 +231,7 @@ function Heaviest({ data }: { data: StorageDto }) {
               </div>
             </li>
           ))}
-        </ul>
-      </Card>
-    </section>
+    </SettingsGroup>
   )
 }
 

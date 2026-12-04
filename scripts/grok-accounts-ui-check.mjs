@@ -139,6 +139,7 @@ try {
   assert.equal(await readFile(join(accountHome, 'auth.json'), 'utf8').catch(() => null), null, 'auth.json retiré')
 
   // Device code: screen shows URL/code printed by `grok login`, then cancel.
+  await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
   await page.getByRole('button', { name: "Se connecter par code d'appareil" }).click()
   await page.getByText('Ouvrir la page de connexion').waitFor({ timeout: 30000 })
   assert.equal(await page.locator('code').first().textContent(), 'W68V-VRXD')

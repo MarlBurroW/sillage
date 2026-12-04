@@ -3,12 +3,12 @@ import { ExternalLink, Sparkles } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { releaseVersion, type ReleaseHistoryEntry } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
+import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { Badge, Button, Card, CardBody, Switch } from '../components/ui'
 import { useTranslate } from '../lib/i18n'
 import { useReleaseHistory } from '../lib/system'
 import { useUpdateWhatsNew, useUserSettings } from '../lib/user-settings'
 import { openWhatsNew } from '../lib/whats-new'
-import { SectionHeader } from './SettingsPage'
 
 /**
  * Open at first: what an update would bring, then what the installed version brought. A
@@ -40,9 +40,14 @@ export function ReleaseNotesSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('settings.section.releaseNotes')} description={t('releaseNotes.description')} />
+      <SettingsHeader
+        title={t('settings.section.releaseNotes')}
+        description={t('settings.section.releaseNotes.description')}
+        hint={t('releaseNotes.description')}
+        action={<ReplayWhatsNew installed={data?.version ?? null} />}
+      />
 
-      <WhatsNewCard installed={data?.version ?? null} />
+      <WhatsNewSetting />
 
       {data?.updateAvailable && latest ? (
         <Card>
@@ -109,18 +114,27 @@ export function ReleaseNotesSection() {
   )
 }
 
-/** The window shown after an update: replayed here, or switched off for this account. */
-function WhatsNewCard({ installed }: { installed: string | null }) {
+/** The window shown after an update, replayed for the installed version. */
+function ReplayWhatsNew({ installed }: { installed: string | null }) {
+  const t = useTranslate()
+  const version = installed ? releaseVersion(installed) : null
+  if (!version) return null
+  return (
+    <Button variant="secondary" size="sm" icon={<Sparkles size={14} />} onClick={() => openWhatsNew({ from: null, to: version })}>
+      {t('whatsNew.settings.replay', { version: version.replace(/\.\d+$/, '') })}
+    </Button>
+  )
+}
+
+/** Whether that window opens after an update, for this account. */
+function WhatsNewSetting() {
   const t = useTranslate()
   const { data: settings } = useUserSettings()
   const update = useUpdateWhatsNew()
-  const version = installed ? releaseVersion(installed) : null
   const state = settings?.whatsNew
   return (
-    <Card>
-      <CardBody className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Sparkles size={16} aria-hidden className="shrink-0 text-accent" />
-        <span className="min-w-0 flex-1 basis-48 text-sm font-medium">{t('whatsNew.settings.show')}</span>
+    <SettingsGroup>
+      <SettingsRow icon={<Sparkles size={16} />} title={t('whatsNew.settings.show')}>
         {state ? (
           <Switch
             label={t('whatsNew.settings.show')}
@@ -128,12 +142,7 @@ function WhatsNewCard({ installed }: { installed: string | null }) {
             onCheckedChange={(showAfterUpdate) => update.mutate({ ...state, showAfterUpdate })}
           />
         ) : null}
-        {version ? (
-          <Button variant="secondary" size="sm" onClick={() => openWhatsNew({ from: null, to: version })}>
-            {t('whatsNew.settings.replay', { version: version.replace(/\.\d+$/, '') })}
-          </Button>
-        ) : null}
-      </CardBody>
-    </Card>
+      </SettingsRow>
+    </SettingsGroup>
   )
 }

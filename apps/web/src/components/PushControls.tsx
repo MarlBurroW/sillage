@@ -1,4 +1,4 @@
-import { Bell, BellOff, Send, Trash2 } from 'lucide-react'
+import { Bell, BellOff, BellRing, Send, Smartphone, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { NotificationKind, PushDeliveryDto, PushDeviceDto, PushServiceKind } from '@sillage/protocol'
 import { ApiRequestError } from '../lib/api'
@@ -15,7 +15,8 @@ import {
 } from '../lib/push'
 import { useUpdateNotificationPrefs, useUserSettings } from '../lib/user-settings'
 import { useCurrentUser } from '../lib/session'
-import { Badge, Banner, Button, Card, CardBody, IconButton, Select, Switch } from './ui'
+import { Badge, Banner, Button, IconButton, Select, Switch } from './ui'
+import { SettingsGroup, SettingsRow } from './settings/SettingsKit'
 
 const SERVICES: Record<PushServiceKind, string> = {
   apple: 'Apple',
@@ -107,27 +108,28 @@ function ThisDevice() {
     subscribe.error instanceof Error ? subscribe.error.message : unsubscribe.error instanceof ApiRequestError ? unsubscribe.error.message : null
 
   return (
-    <Card>
-      <CardBody>
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold text-ink">{t('push.thisDevice')}</h3>
-            {devices ? <Badge tone={subscribed ? 'positive' : 'neutral'}>{t(subscribed ? 'push.status.on' : 'push.status.off')}</Badge> : null}
-          </div>
-          <p className="text-sm text-ink-soft">{t('push.description')}</p>
+    <div className="flex flex-col gap-2">
+      <SettingsGroup>
+        <SettingsRow
+          icon={<Bell size={16} />}
+          title={t('push.thisDevice')}
+          hint={t('push.description')}
+          // Under the title rather than beside it: the state reads as a sentence and would be cut on a phone.
+          detail={devices ? <Badge tone={subscribed ? 'positive' : 'neutral'}>{t(subscribed ? 'push.status.on' : 'push.status.off')}</Badge> : null}
+        >
           {subscribed ? (
-            <Button variant="secondary" size="sm" icon={<BellOff size={15} />} disabled={busy} onClick={() => unsubscribe.mutate()} className="self-start">
+            <Button variant="secondary" size="sm" icon={<BellOff size={15} />} disabled={busy} onClick={() => unsubscribe.mutate()}>
               {t('push.disable')}
             </Button>
           ) : (
-            <Button size="sm" icon={<Bell size={15} />} disabled={busy || !status} onClick={() => status && subscribe.mutate(status.publicKey)} className="self-start">
+            <Button size="sm" icon={<Bell size={15} />} disabled={busy || !status} onClick={() => status && subscribe.mutate(status.publicKey)}>
               {t('push.enable')}
             </Button>
           )}
-          {error ? <Banner>{error}</Banner> : null}
-        </div>
-      </CardBody>
-    </Card>
+        </SettingsRow>
+      </SettingsGroup>
+      {error ? <Banner>{error}</Banner> : null}
+    </div>
   )
 }
 
@@ -137,38 +139,22 @@ function Devices() {
   const remove = useRemovePushDevice()
   if (!data) return null
   return (
-    <Card>
-      <CardBody>
-        <div className="flex flex-col gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-ink">{t('push.devices.title')}</h3>
-            <p className="text-xs text-ink-faint">{t('push.devices.hint')}</p>
-          </div>
-          {data.devices.length === 0 ? (
-            <p className="text-sm text-ink-faint">{t('push.devices.none')}</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-line">
-              {data.devices.map((device: PushDeviceDto) => (
-                <li key={device.endpoint} className="flex items-center gap-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
-                      {describeDevice(device.userAgent)}
-                      {device.endpoint === data.current ? <Badge tone="accent">{t('push.devices.current')}</Badge> : null}
-                    </p>
-                    <p className="text-xs text-ink-faint">
-                      {t('push.devices.meta', { service: SERVICES[device.service], date: new Date(device.createdAt).toLocaleDateString() })}
-                    </p>
-                  </div>
-                  <IconButton size="sm" label={t('push.devices.remove')} disabled={remove.isPending} onClick={() => remove.mutate(device.endpoint)}>
-                    <Trash2 size={14} />
-                  </IconButton>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </CardBody>
-    </Card>
+    <SettingsGroup title={t('push.devices.title')} count={data.devices.length} hint={t('push.devices.hint')}>
+      {data.devices.length === 0 ? (
+        <li className="px-5 py-4 text-sm text-ink-faint">{t('push.devices.none')}</li>
+      ) : data.devices.map((device: PushDeviceDto) => (
+        <SettingsRow
+          key={device.endpoint}
+          icon={<Smartphone size={16} />}
+          title={<>{describeDevice(device.userAgent)}{device.endpoint === data.current ? <Badge tone="accent">{t('push.devices.current')}</Badge> : null}</>}
+          detail={t('push.devices.meta', { service: SERVICES[device.service], date: new Date(device.createdAt).toLocaleDateString() })}
+        >
+          <IconButton size="sm" label={t('push.devices.remove')} disabled={remove.isPending} onClick={() => remove.mutate(device.endpoint)}>
+            <Trash2 size={14} />
+          </IconButton>
+        </SettingsRow>
+      ))}
+    </SettingsGroup>
   )
 }
 
@@ -179,34 +165,32 @@ function PushTest() {
   const { data: test } = usePushTest(send.data?.id ?? null)
   const waiting = send.data && !test?.deliveries
   return (
-    <Card>
-      <CardBody>
-        <div className="flex flex-col gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-ink">{t('push.test.title')}</h3>
-            <p className="text-xs text-ink-faint">{t('push.test.hint')}</p>
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <Select
-              label={t('push.test.delay')}
-              value={delay}
-              onChange={setDelay}
-              options={[
-                { value: '0', label: t('push.test.now') },
-                { value: '10', label: t('push.test.seconds', { count: 10 }) },
-                { value: '30', label: t('push.test.seconds', { count: 30 }) },
-              ]}
-            />
-            <Button size="sm" icon={<Send size={14} />} disabled={send.isPending || Boolean(waiting)} onClick={() => send.mutate(Number(delay))}>
-              {t('push.test.send')}
-            </Button>
-          </div>
+    <SettingsGroup>
+      <SettingsRow icon={<BellRing size={16} />} title={t('push.test.title')} hint={t('push.test.hint')}>
+        <Select
+          className="w-32"
+          placeholder={t('push.test.delay')}
+          value={delay}
+          onChange={setDelay}
+          options={[
+            { value: '0', label: t('push.test.now') },
+            { value: '10', label: t('push.test.seconds', { count: 10 }) },
+            { value: '30', label: t('push.test.seconds', { count: 30 }) },
+          ]}
+        />
+        <IconButton label={t('push.test.send')} disabled={send.isPending || Boolean(waiting)} onClick={() => send.mutate(Number(delay))}>
+          <Send size={15} />
+        </IconButton>
+      </SettingsRow>
+      {/* The outcome stays under the row that asked for it, in the same card. */}
+      {waiting || test?.deliveries || send.isError ? (
+        <li className="flex flex-col gap-2 px-5 py-3">
           {waiting ? <p role="status" className="text-sm text-ink-soft">{t('push.test.waiting', { seconds: Math.max(0, Math.round(((send.data?.sendAt ?? 0) - Date.now()) / 1000)) })}</p> : null}
           {test?.deliveries ? <Deliveries deliveries={test.deliveries} /> : null}
           {send.isError ? <Banner>{send.error.message}</Banner> : null}
-        </div>
-      </CardBody>
-    </Card>
+        </li>
+      ) : null}
+    </SettingsGroup>
   )
 }
 
@@ -246,26 +230,12 @@ function Preferences() {
   if (!settings) return null
   const prefs = settings.notifications
   return (
-    <Card>
-      <CardBody>
-        <div className="flex flex-col gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-ink">{t('push.prefs.title')}</h3>
-            <p className="text-xs text-ink-faint">{t('push.prefs.hint')}</p>
-          </div>
-          <ul className="flex flex-col divide-y divide-line">
-            {KINDS.filter((entry) => (entry.kind !== 'credentialExpiry' && entry.kind !== 'storage') || user?.isAdmin).map((entry) => (
-              <li key={entry.kind} className="flex items-center gap-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-ink">{t(entry.label)}</p>
-                  <p className="text-xs text-ink-faint">{t(entry.hint)}</p>
-                </div>
-                <Switch checked={prefs[entry.kind]} label={t(entry.label)} onCheckedChange={(value) => update.mutate({ ...prefs, [entry.kind]: value })} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      </CardBody>
-    </Card>
+    <SettingsGroup title={t('push.prefs.title')} hint={t('push.prefs.hint')}>
+      {KINDS.filter((entry) => (entry.kind !== 'credentialExpiry' && entry.kind !== 'storage') || user?.isAdmin).map((entry) => (
+        <SettingsRow key={entry.kind} title={t(entry.label)} hint={t(entry.hint)}>
+          <Switch checked={prefs[entry.kind]} label={t(entry.label)} onCheckedChange={(value) => update.mutate({ ...prefs, [entry.kind]: value })} />
+        </SettingsRow>
+      ))}
+    </SettingsGroup>
   )
 }

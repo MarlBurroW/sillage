@@ -1,7 +1,7 @@
-import { Archive, Play, ShieldCheck } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Banner, Button, Card, CardBody, CardHeader, EmptyState, Field, cx } from '../components/ui'
-import { SectionHeader } from './SettingsPage'
+import { Play, ShieldCheck } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Banner, Button, EmptyState, Field, cx } from '../components/ui'
+import { SettingsForm, SettingsHeader } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useAppSettings, useRunArchivePass, useUpdateAppSettings } from '../lib/app-settings'
 import { cronNextRuns, cronToHuman } from '../lib/cron'
@@ -32,13 +32,14 @@ export function ArchivingSettingsPage() {
 
   const [days, setDays] = useState('')
   const [schedule, setSchedule] = useState('')
-  // Fields follow server values until edited: otherwise they remain empty on first
-  // render because the request has not returned yet.
-  useEffect(() => {
+  const reset = () => {
     if (!settings) return
     setDays(String(settings.autoArchiveDays))
     setSchedule(settings.autoArchiveSchedule)
-  }, [settings])
+  }
+  // Fields follow server values until edited: otherwise they remain empty on first
+  // render because the request has not returned yet.
+  useEffect(reset, [settings])
 
   const human = useMemo(() => cronToHuman(schedule, locale()), [schedule])
   const nextRuns = useMemo(() => (human ? cronNextRuns(schedule, 3) : []), [human, schedule])
@@ -60,125 +61,117 @@ export function ArchivingSettingsPage() {
     (parsed !== settings.autoArchiveDays || schedule !== settings.autoArchiveSchedule)
   const archiveOff = settings === undefined || settings.autoArchiveDays === 0
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (daysValid && human && dirty) {
-      update.mutate({ autoArchiveDays: parsed, autoArchiveSchedule: schedule })
-    }
-  }
-
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader
+      <SettingsHeader
         title={t('archiving.section.title')}
         description={t('archiving.section.description')}
+        hint={t('archiving.criteria')}
       />
 
-      <Card>
-        <CardHeader title={t('archiving.delay.title')} icon={<Archive size={16} />} />
-        <CardBody>
-          <form onSubmit={submit} className="flex flex-col gap-4">
-            <Field
-              label={t('archiving.delay.label')}
-              hint={parsed === 0 ? t('archiving.delay.disabled') : undefined}
-              error={daysValid ? undefined : t('archiving.delay.invalid')}
-              type="number"
-              min={0}
-              max={3650}
-              value={days}
-              onChange={(event) => setDays(event.target.value)}
-            />
-
-            <div className="flex flex-col gap-2">
-              <Field
-                label={t('archiving.schedule.label')}
-                error={human ? undefined : t('archiving.schedule.invalid')}
-                value={schedule}
-                spellCheck={false}
-                onChange={(event) => setSchedule(event.target.value)}
-              />
-
-              <div className="flex flex-wrap gap-1.5">
-                {PRESETS.map((preset) => (
-                  <button
-                    key={preset.schedule}
-                    type="button"
-                    onClick={() => setSchedule(preset.schedule)}
-                    className={cx(
-                      'rounded-md border px-2 py-0.5 text-xs transition-colors',
-                      preset.schedule === schedule
-                        ? 'border-accent bg-accent-wash text-ink'
-                        : 'border-line text-ink-faint hover:border-line-strong hover:text-ink-soft',
-                    )}
-                  >
-                    {t(preset.labelKey)}
-                  </button>
-                ))}
-              </div>
-
-              {/*
-               * The preview is calculated in the browser: stating this prevents server
-               * discrepancies from looking like archival bugs.
-               */}
-              {human ? (
-                <p className="text-xs text-ink-faint">
-                  <span className="text-ink-soft">{human}</span>
-                  {nextRuns.length > 0
-                    ? ` ${t('archiving.schedule.nextRuns', {
-                        runs: nextRuns
-                          .map((date) =>
-                            date.toLocaleString(locale(), {
-                              weekday: 'short',
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            }),
-                          )
-                          .join(', '),
-                      })}`
-                    : null}
-                </p>
-              ) : null}
-            </div>
-
-            {update.error instanceof ApiRequestError ? (
-              <Banner tone="critical">{update.error.message}</Banner>
+      <SettingsForm
+        title={t('archiving.delay.title')}
+        dirty={dirty}
+        busy={update.isPending}
+        invalid={!daysValid || !human}
+        onSubmit={() => update.mutate({ autoArchiveDays: parsed, autoArchiveSchedule: schedule })}
+        onReset={reset}
+        extra={
+          <>
+            {/*
+             * Use saved settings, not the form: running with an unsaved delay would archive
+             * according to a rule unknown to the server.
+             */}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              icon={<Play size={14} />}
+              disabled={archiveOff || dirty || run.isPending}
+              onClick={() => run.mutate()}
+            >
+              {t('archiving.run.button')}
+            </Button>
+            {run.data ? (
+              <span className="text-xs text-ink-faint">
+                {run.data.archived > 0
+                  ? t('archiving.run.done', { count: String(run.data.archived) })
+                  : t('archiving.run.none')}
+              </span>
+            ) : update.isSuccess && !dirty ? (
+              <span className="text-xs text-positive">{t('settings.saved')}</span>
             ) : null}
+          </>
+        }
+      >
+        <Field
+          label={t('archiving.delay.label')}
+          hint={parsed === 0 ? t('archiving.delay.disabled') : undefined}
+          error={daysValid ? undefined : t('archiving.delay.invalid')}
+          type="number"
+          min={0}
+          max={3650}
+          value={days}
+          onChange={(event) => setDays(event.target.value)}
+        />
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={!daysValid || !human || !dirty || update.isPending}>
-                {t('archiving.delay.save')}
-              </Button>
-              {update.isSuccess && !dirty ? (
-                <span className="text-xs text-positive">{t('settings.saved')}</span>
-              ) : null}
-              {/*
-               * Use saved settings, not the form: running with an unsaved delay would archive
-               * according to a rule unknown to the server.
-               */}
-              <Button
+        <div className="flex flex-col gap-2">
+          <Field
+            label={t('archiving.schedule.label')}
+            error={human ? undefined : t('archiving.schedule.invalid')}
+            value={schedule}
+            spellCheck={false}
+            onChange={(event) => setSchedule(event.target.value)}
+          />
+
+          <div className="flex flex-wrap gap-1.5">
+            {PRESETS.map((preset) => (
+              <button
+                key={preset.schedule}
                 type="button"
-                variant="ghost"
-                icon={<Play size={14} />}
-                disabled={archiveOff || dirty || run.isPending}
-                onClick={() => run.mutate()}
+                onClick={() => setSchedule(preset.schedule)}
+                className={cx(
+                  'rounded-md border px-2 py-0.5 text-xs transition-colors',
+                  preset.schedule === schedule
+                    ? 'border-accent bg-accent-wash text-ink'
+                    : 'border-line text-ink-faint hover:border-line-strong hover:text-ink-soft',
+                )}
               >
-                {t('archiving.run.button')}
-              </Button>
-              {run.data ? (
-                <span className="text-xs text-ink-faint">
-                  {run.data.archived > 0
-                    ? t('archiving.run.done', { count: String(run.data.archived) })
-                    : t('archiving.run.none')}
-                </span>
-              ) : null}
-            </div>
-          </form>
-        </CardBody>
-      </Card>
+                {t(preset.labelKey)}
+              </button>
+            ))}
+          </div>
 
-      <Banner tone="info">{t('archiving.criteria')}</Banner>
+          {/*
+           * The preview is calculated in the browser: stating this prevents server
+           * discrepancies from looking like archival bugs.
+           */}
+          {human ? (
+            <p className="text-xs text-ink-faint">
+              <span className="text-ink-soft">{human}</span>
+              {nextRuns.length > 0
+                ? ` ${t('archiving.schedule.nextRuns', {
+                    runs: nextRuns
+                      .map((date) =>
+                        date.toLocaleString(locale(), {
+                          weekday: 'short',
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        }),
+                      )
+                      .join(', '),
+                  })}`
+                : null}
+            </p>
+          ) : null}
+        </div>
+
+        {update.error instanceof ApiRequestError ? (
+          <Banner tone="critical">{update.error.message}</Banner>
+        ) : null}
+      </SettingsForm>
     </div>
   )
 }

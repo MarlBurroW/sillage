@@ -1,14 +1,14 @@
-import { ChevronDown, ShieldAlert, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, Plug, ShieldAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { agentKindSchema, defaultConfigFor, type AgentConfig, type AgentKind } from '@sillage/protocol'
 import { AGENT_LABELS, AGENT_META, AgentIcon } from '../components/AgentIcon'
 import { useAgentSettings } from '../components/chat/agent-settings'
 import { SettingsSurface, type SettingGroup } from '../components/chat/ComposerSettings'
 import { RefreshButton, SettingOptions, SettingsHeading } from '../components/chat/SettingsPanel'
-import { Banner, Card, CardBody, CardHeader, ChoiceList, Select } from '../components/ui'
+import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { Banner, ChoiceList, Select } from '../components/ui'
 import { useTranslate } from '../lib/i18n'
 import { useUpdateAgentDefault, useUserSettings } from '../lib/user-settings'
-import { SectionHeader } from './SettingsPage'
 
 /**
  * Defaults for future conversations.
@@ -51,86 +51,72 @@ export function CliDefaultsSettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader
+      <SettingsHeader
         title={t('cliDefaults.section.title')}
         description={t('cliDefaults.section.description')}
       />
 
-      <Card>
-        <CardHeader
-          title={t('cliDefaults.agent.title')}
-          description={t('cliDefaults.agent.description')}
-          icon={<SlidersHorizontal size={16} />}
+      <SettingsGroup plain title={t('cliDefaults.agent.title')} hint={t('cliDefaults.agent.description')}>
+        <ChoiceList
+          label={t('draft.cli.legend')}
+          value={agent}
+          options={agents}
+          onChange={setAgent}
         />
-        <CardBody>
-          <ChoiceList
-            label={t('draft.cli.legend')}
-            value={agent}
-            options={agents}
-            onChange={setAgent}
-          />
-        </CardBody>
-      </Card>
+      </SettingsGroup>
 
-      <Card>
-        <CardHeader title={AGENT_LABELS[agent]} icon={<AgentIcon agent={agent} size={16} />} />
-        <CardBody className="flex flex-col gap-4">
-          {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
-          {update.isError ? <Banner>{t('cliDefaults.save.error')}</Banner> : null}
+      {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
+      {update.isError ? <Banner>{t('cliDefaults.save.error')}</Banner> : null}
 
+      {/*
+       * Wait until account defaults are known: earlier display would offer values that are
+       * not the user's, and clicking would save them permanently.
+       */}
+      {settings ? (
+        <SettingsGroup title={AGENT_LABELS[agent]}>
+          {groups.map((group) => (
+            <GroupRow key={group.key} group={group} />
+          ))}
           {/*
-           * Wait until account defaults are known: earlier display would offer values that are
-           * not the user's, and clicking would save them permanently.
+           * The control already has an icon and count: another surrounding marker would
+           * create two handles for one setting.
            */}
-          {settings ? (
-            <>
-              {groups.map((group) => (
-                <GroupField key={group.key} group={group} />
-              ))}
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-ink-soft">
-                  {t('cliDefaults.mcp.label')}
-                </span>
-                {/*
-                 * The control already has an icon and count: another surrounding marker would
-                 * create two handles for one setting.
-                 */}
-                <div className="flex">{mcp}</div>
-                <p className="text-xs text-ink-faint">{t('cliDefaults.mcp.hint')}</p>
-              </div>
-            </>
-          ) : null}
-        </CardBody>
-      </Card>
+          <SettingsRow icon={<Plug size={16} />} title={t('cliDefaults.mcp.label')} hint={t('cliDefaults.mcp.hint')}>
+            {mcp}
+          </SettingsRow>
+        </SettingsGroup>
+      ) : null}
     </div>
   )
 }
 
 /**
- * One category as a dropdown: the model list is too long to expand, and consistent controls are
- * better than unique shapes for every setting. Warnings the trigger cannot carry appear below
- * the field: this is the only place safeguards are chosen without seeing the work they govern.
+ * One category as a row with its dropdown: the model list is too long to expand, and consistent
+ * controls are better than unique shapes for every setting. Warnings the trigger cannot carry
+ * appear under the row's title: this is the only place safeguards are chosen without seeing the
+ * work they govern.
  */
-function GroupField({ group }: { group: SettingGroup }) {
-  if (group.key === 'model' && group.options.length > SEARCHABLE_MODELS) return <ModelField group={group} />
+function GroupRow({ group }: { group: SettingGroup }) {
   const selected = group.options.find((option) => option.value === group.value)
-
+  const searchable = group.key === 'model' && group.options.length > SEARCHABLE_MODELS
   return (
-    <div className="flex flex-col gap-1.5">
-      <Select
-        label={group.label}
-        value={group.value}
-        options={group.options}
-        onChange={group.onChange}
-      />
-      {selected?.tone === 'caution' ? (
-        <p className="flex items-start gap-1.5 text-xs sg-notice sg-notice-caution sg-notice-message">
+    <SettingsRow
+      icon={group.icon}
+      title={group.label}
+      // Spans the row's width and wraps: a safeguard warning cut by an ellipsis would hide the point.
+      detail={!searchable && selected?.tone === 'caution' ? (
+        <span className="flex items-start gap-1.5 whitespace-normal sg-notice sg-notice-caution sg-notice-message">
           <ShieldAlert size={13} className="mt-0.5 shrink-0" />
           <span>{selected.hint}</span>
-        </p>
+        </span>
       ) : null}
-    </div>
+    >
+      <div className="w-60 max-w-full">
+        {searchable ? <ModelField group={group} /> : (
+          <Select placeholder={group.label} value={group.value} options={group.options} onChange={group.onChange} />
+        )}
+      </div>
+    </SettingsRow>
   )
 }
 
@@ -156,8 +142,7 @@ function ModelField({ group }: { group: SettingGroup }) {
     </button>
   )
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-sm font-medium text-ink-soft">{group.label}</span>
+    <div className="flex min-w-0 flex-col">
       <SettingsSurface label={group.label} trigger={trigger} inputRef={noComposer} disabled={false} quick side="bottom">
         {(close) => (
           <>

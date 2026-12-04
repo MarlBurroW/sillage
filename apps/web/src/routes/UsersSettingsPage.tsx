@@ -1,24 +1,9 @@
-import { KeyRound, MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2, UserPlus, UserRound } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { KeyRound, Pencil, Plus, ShieldCheck, ShieldOff, Trash2, UserRound } from 'lucide-react'
+import { useState } from 'react'
 import type { UserDto } from '@sillage/protocol'
-import {
-  Badge,
-  Banner,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  ConfirmDialog,
-  EmptyState,
-  Field,
-  IconButton,
-  Menu,
-  MenuItem,
-  MenuSeparator,
-  Select,
-} from '../components/ui'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, Select } from '../components/ui'
+import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { AccountForm } from '../components/AccountForm'
-import { ListHeading, SectionHeader } from './SettingsPage'
 import { ApiRequestError } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
@@ -66,102 +51,73 @@ export function UsersSettingsPage() {
     setAdding(true)
   }
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    createUser.mutate(form, { onSuccess: () => setAdding(false) })
-  }
-
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('users.section.title')} description={t('users.section.description')} />
+      <SettingsHeader
+        title={t('users.section.title')}
+        description={t('users.section.description')}
+        hint={t('users.banner')}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('users.create.open')}</Button>}
+      />
 
-      <Banner tone="info">{t('users.banner')}</Banner>
+      {users ? (
+        <SettingsGroup title={t('users.existing.title')} count={users.length}>
+          {users.map((user) => <UserRow key={user.id} user={user} isSelf={user.id === me?.id} />)}
+        </SettingsGroup>
+      ) : null}
 
-      <section className="flex flex-col gap-2">
-        <ListHeading
-          title={t('users.existing.title')}
-          count={users?.length}
-          action={
-            <Button size="sm" icon={<Plus size={15} />} disabled={adding} onClick={openForm}>
-              {t('users.create.open')}
-            </Button>
-          }
+      <FormDialog
+        open={adding}
+        onOpenChange={setAdding}
+        title={t('users.create.title')}
+        submitLabel={createUser.isPending ? t('users.create.pending') : t('users.create.action')}
+        busy={createUser.isPending}
+        onSubmit={() => createUser.mutate(form, { onSuccess: () => setAdding(false) })}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t('users.username.label')}
+            icon={<UserRound size={16} />}
+            value={form.username}
+            onChange={(event) => setForm({ ...form, username: event.target.value })}
+            autoCapitalize="none"
+            autoCorrect="off"
+            autoFocus
+            required
+          />
+          <Field
+            label={t('users.displayName.label')}
+            value={form.displayName}
+            onChange={(event) => setForm({ ...form, displayName: event.target.value })}
+            required
+          />
+        </div>
+        <Field
+          label={t('users.password.label')}
+          type="password"
+          icon={<KeyRound size={16} />}
+          value={form.password}
+          onChange={(event) => setForm({ ...form, password: event.target.value })}
+          hint={t('users.password.hint')}
+          autoComplete="new-password"
+          required
         />
-
-        {adding ? (
-          <Card>
-            <CardHeader title={t('users.create.title')} icon={<UserPlus size={16} />} />
-            <CardBody>
-              <form onSubmit={submit} className="flex flex-col gap-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field
-                    label={t('users.username.label')}
-                    icon={<UserRound size={16} />}
-                    value={form.username}
-                    onChange={(event) => setForm({ ...form, username: event.target.value })}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    autoFocus
-                    required
-                  />
-                  <Field
-                    label={t('users.displayName.label')}
-                    value={form.displayName}
-                    onChange={(event) => setForm({ ...form, displayName: event.target.value })}
-                    required
-                  />
-                </div>
-                <Field
-                  label={t('users.password.label')}
-                  type="password"
-                  icon={<KeyRound size={16} />}
-                  value={form.password}
-                  onChange={(event) => setForm({ ...form, password: event.target.value })}
-                  hint={t('users.password.hint')}
-                  autoComplete="new-password"
-                  required
-                />
-                <Select
-                  label={t('users.role.label')}
-                  value={form.isAdmin ? 'admin' : 'member'}
-                  onChange={(role) => setForm({ ...form, isAdmin: role === 'admin' })}
-                  options={[
-                    {
-                      value: 'member',
-                      label: t('users.role.member.label'),
-                      hint: t('users.role.member.hint'),
-                    },
-                    {
-                      value: 'admin',
-                      label: t('users.role.admin.label'),
-                      icon: <ShieldCheck size={15} />,
-                      hint: t('users.role.admin.hint'),
-                    },
-                  ]}
-                />
-                {errorOf(createUser.error) ? <Banner>{errorOf(createUser.error)}</Banner> : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" disabled={createUser.isPending}>
-                    {createUser.isPending ? t('users.create.pending') : t('users.create.action')}
-                  </Button>
-                  <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
-                    {t('common.cancel')}
-                  </Button>
-                </div>
-              </form>
-            </CardBody>
-          </Card>
-        ) : null}
-
-        {users?.map((user) => (
-          <UserCard key={user.id} user={user} isSelf={user.id === me?.id} />
-        ))}
-      </section>
+        <Select
+          label={t('users.role.label')}
+          value={form.isAdmin ? 'admin' : 'member'}
+          onChange={(role) => setForm({ ...form, isAdmin: role === 'admin' })}
+          options={[
+            { value: 'member', label: t('users.role.member.label'), hint: t('users.role.member.hint') },
+            { value: 'admin', label: t('users.role.admin.label'), icon: <ShieldCheck size={15} />, hint: t('users.role.admin.hint') },
+          ]}
+        />
+        {errorOf(createUser.error) ? <Banner>{errorOf(createUser.error)}</Banner> : null}
+      </FormDialog>
     </div>
   )
 }
 
-function UserCard({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
+function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
   const t = useTranslate()
   const updateUser = useUpdateUser()
   const deleteUser = useDeleteUser()
@@ -169,121 +125,65 @@ function UserCard({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
   const [confirming, setConfirming] = useState(false)
 
   const error = errorOf(updateUser.error) ?? errorOf(deleteUser.error)
+  const counts = [
+    t(user.ownedProjects > 1 ? 'users.count.projects.other' : 'users.count.projects.one', { count: user.ownedProjects }),
+    t(user.ownedConversations > 1 ? 'users.count.conversations.other' : 'users.count.conversations.one', { count: user.ownedConversations }),
+    t(user.activeSessions > 1 ? 'users.count.sessions.other' : 'users.count.sessions.one', { count: user.activeSessions }),
+  ].join(' · ')
 
   return (
-    <Card>
-      <CardBody className="flex flex-col gap-3">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate font-medium">{user.displayName}</p>
-              {user.isAdmin ? (
-                <Badge tone="accent" icon={<ShieldCheck size={11} />}>
-                  {t('users.badge.admin')}
-                </Badge>
-              ) : null}
-              {isSelf ? <Badge>{t('users.badge.self')}</Badge> : null}
-            </div>
-            <p className="mt-0.5 font-mono text-xs text-ink-faint">{user.username}</p>
-            <p className="mt-2 text-xs text-ink-faint">
-              {t(user.ownedProjects > 1 ? 'users.count.projects.other' : 'users.count.projects.one', {
-                count: user.ownedProjects,
-              })}
-              {' · '}
-              {t(
-                user.ownedConversations > 1
-                  ? 'users.count.conversations.other'
-                  : 'users.count.conversations.one',
-                { count: user.ownedConversations },
-              )}
-              {' · '}
-              {t(user.activeSessions > 1 ? 'users.count.sessions.other' : 'users.count.sessions.one', {
-                count: user.activeSessions,
-              })}
-            </p>
-          </div>
+    <SettingsRow
+      icon={<UserRound size={16} />}
+      title={<>
+        <span className="truncate">{user.displayName}</span>
+        {user.isAdmin ? <Badge tone="accent" icon={<ShieldCheck size={11} />}>{t('users.badge.admin')}</Badge> : null}
+        {isSelf ? <Badge>{t('users.badge.self')}</Badge> : null}
+      </>}
+      // A failed role change or deletion replaces the counts: it concerns this row only.
+      detail={error ? <span className="text-critical">{error}</span> : <><span className="font-mono">{user.username}</span> · {counts}</>}
+    >
+      {/* Icon actions fit beside the title even on a phone, so none hides in a menu there. */}
+      <IconButton label={t('users.edit.open')} onClick={() => setEditing(true)}><Pencil size={15} /></IconButton>
+      <IconButton
+        label={user.isAdmin ? t('users.role.remove') : t('users.role.promote')}
+        disabled={updateUser.isPending}
+        onClick={() => updateUser.mutate({ id: user.id, isAdmin: !user.isAdmin })}
+      >
+        {user.isAdmin ? <ShieldOff size={15} /> : <ShieldCheck size={15} />}
+      </IconButton>
+      {/*
+       * Disabled rather than absent for one's own account: the action exists but the server
+       * rejects self-targeting.
+       */}
+      <IconButton label={t('users.delete.action')} disabled={isSelf || deleteUser.isPending} onClick={() => setConfirming(true)} className="hover:text-critical">
+        <Trash2 size={15} />
+      </IconButton>
 
-          {/*
-           * Keep editing handy; put rarer role changes and deletion in a menu. Three stacked
-           * buttons per row made the list look like a dashboard.
-           */}
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              className="hidden md:inline-flex"
-              onClick={() => setEditing((value) => !value)}
-            >
-              {t(editing ? 'users.edit.close' : 'users.edit.open')}
-            </Button>
-            <Menu
-              trigger={
-                <IconButton label={t('users.action.more')} size="sm">
-                  <MoreHorizontal size={16} />
-                </IconButton>
-              }
-            >
-              {/* On touch screens, move “Edit” into the menu: the row lacks room. */}
-              <div className="md:hidden">
-                <MenuItem icon={<Pencil size={15} />} onSelect={() => setEditing((value) => !value)}>
-                  {editing ? t('users.edit.close') : t('users.edit.open')}
-                </MenuItem>
-                <MenuSeparator />
-              </div>
-              <MenuItem
-                icon={<ShieldCheck size={15} />}
-                disabled={updateUser.isPending}
-                onSelect={() => updateUser.mutate({ id: user.id, isAdmin: !user.isAdmin })}
-              >
-                {user.isAdmin ? t('users.role.remove') : t('users.role.promote')}
-              </MenuItem>
-              <MenuSeparator />
-              {/*
-               * Disabled rather than absent for one's own account: the action exists but the
-               * server rejects self-targeting.
-               */}
-              <MenuItem
-                icon={<Trash2 size={15} />}
-                tone="critical"
-                disabled={isSelf || deleteUser.isPending}
-                onSelect={() => setConfirming(true)}
-              >
-                {t('users.delete.action')}
-              </MenuItem>
-            </Menu>
-          </div>
-        </div>
+      {/*
+       * Same form as for one's own account, without current password: administrators reset
+       * passwords without knowing them. It carries its own Save, so the window has no footer.
+       */}
+      <FormDialog open={editing} onOpenChange={setEditing} title={t('users.edit.title', { name: user.displayName })} footer={null}>
+        <AccountForm
+          userId={user.id}
+          username={user.username}
+          displayName={user.displayName}
+          isSelf={isSelf}
+          onDone={() => setEditing(false)}
+        />
+      </FormDialog>
 
-        {editing ? (
-          <div className="rounded-md border border-line bg-sunken p-3">
-            {/*
-             * Same form as for one's own account, without current password: administrators
-             * reset passwords without knowing them.
-             */}
-            <AccountForm
-              userId={user.id}
-              username={user.username}
-              displayName={user.displayName}
-              isSelf={isSelf}
-              onDone={() => setEditing(false)}
-            />
-          </div>
-        ) : null}
-
-        {error ? <Banner>{error}</Banner> : null}
-
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          title={t('users.delete.confirm', { username: user.username })}
-          confirmLabel={t('users.delete.action')}
-          tone="critical"
-          busy={deleteUser.isPending}
-          onConfirm={() => deleteUser.mutate(user.id, { onSettled: () => setConfirming(false) })}
-        >
-          {t('users.delete.body')}
-        </ConfirmDialog>
-      </CardBody>
-    </Card>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('users.delete.confirm', { username: user.username })}
+        confirmLabel={t('users.delete.action')}
+        tone="critical"
+        busy={deleteUser.isPending}
+        onConfirm={() => deleteUser.mutate(user.id, { onSettled: () => setConfirming(false) })}
+      >
+        {t('users.delete.body')}
+      </ConfirmDialog>
+    </SettingsRow>
   )
 }

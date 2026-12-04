@@ -86,7 +86,7 @@ try {
       page.on('pageerror', (error) => errors.push(`${name}/${theme}: ${error.message}`))
 
       await page.goto(`${base}/settings/outils-agents`)
-      const toggle = page.getByRole('switch', { name: 'Navigateur' })
+      const toggle = page.getByRole('switch', { name: 'Navigateur', exact: true })
       await toggle.waitFor()
       if (first) {
         assert.equal(await toggle.getAttribute('aria-checked'), 'false')
@@ -104,7 +104,7 @@ try {
       const list = await (await context.request.get(`${base}/api/projects`)).json()
       const project = list.find((entry) => entry.isOwner)
       await page.goto(`${base}/p/${project.id}?section=agents`)
-      const select = page.getByRole('combobox', { name: 'Navigateur' })
+      const select = page.getByRole('combobox', { name: 'Navigateur', exact: true })
       await select.waitFor()
       // Disabled until the instance default is known, so the inherited label is never a guess.
       await page.waitForFunction(() => !document.querySelector('[role="combobox"][aria-label="Navigateur"]')?.matches(':disabled'))

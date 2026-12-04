@@ -85,7 +85,7 @@ async function exercise(context, base, profile) {
   // Reopen: the header comes back in the dedicated field, then switches to the stored secret.
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(`${base}/settings/mcp`)
-  const card = page.locator('div', { has: page.getByText(`${name}-wide`, { exact: true }) }).filter({ has: page.getByRole('button', { name: 'Modifier' }) }).last()
+  const card = page.locator('li', { has: page.getByText(`${name}-wide`, { exact: true }) })
   await card.getByRole('button', { name: 'Modifier' }).click()
   assert.equal(await page.getByLabel('Valeur du jeton', { exact: true }).inputValue(), 'pasted-token')
   assert.equal(await page.getByRole('textbox', { name: 'En-tête' }).count(), 0)

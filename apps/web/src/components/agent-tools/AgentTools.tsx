@@ -1,9 +1,9 @@
-import { AppWindow, Bot, CalendarClock, Download, FileText, FolderCog, GitBranch, Globe, History, ShieldCheck, SquareKanban, Wrench, Zap } from 'lucide-react'
+import { AppWindow, Bot, CalendarClock, Cpu, Download, FileText, FolderCog, GitBranch, Globe, History, PackageCheck, ShieldCheck, SquareKanban, Wrench, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AGENT_TOOL_DEFAULTS, AGENT_TOOL_FAMILIES, SILLAGE_TOOL_FAMILIES, resolveAgentTools, type AgentToolFamily, type AgentToolSettings } from '@sillage/protocol'
-import { Banner, Button, Card, CardBody, CardHeader, EmptyState, Select, Switch } from '../ui'
+import { Badge, Banner, Button, Card, CardBody, CardHeader, EmptyState, Select, Switch } from '../ui'
+import { SettingsGroup, SettingsHeader, SettingsRow } from '../settings/SettingsKit'
 import { useBrowserStatus, useInstallBrowser } from '../../lib/browsers'
-import { SectionHeader } from '../../routes/SettingsPage'
 import { ApiRequestError } from '../../lib/api'
 import { useAppSettings, useUpdateAppSettings } from '../../lib/app-settings'
 import { useUpdateProject } from '../../lib/projects'
@@ -32,10 +32,14 @@ const GROUPS: { key: 'builtin' | 'extra'; families: AgentToolFamily[] }[] = [
   { key: 'extra', families: EXTRA_FAMILIES },
 ]
 
+/** Tools a family brings, for the families served by the `sillage` server. */
+const toolCount = (family: AgentToolFamily): number | null =>
+  family === 'browser' || family === 'userBrowser' ? null : SILLAGE_TOOL_FAMILIES[family].length
+
 /** One row per family; each screen decides what the control does. A wide control (`stack`) goes under the text on phones. */
 function FamilyRow({ family, stack = false, children }: { family: AgentToolFamily; stack?: boolean; children: ReactNode }) {
   const t = useTranslate()
-  const count = family === 'browser' || family === 'userBrowser' ? null : SILLAGE_TOOL_FAMILIES[family].length
+  const count = toolCount(family)
   return (
     <div className={stack ? 'grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 sm:flex' : 'flex items-center gap-3'}>
       <span className="shrink-0 text-ink-faint">{FAMILY_ICONS[family]}</span>
@@ -56,12 +60,8 @@ function GroupHeading({ group }: { group: 'builtin' | 'extra' | 'scope' }) {
   return <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">{t(`agentTools.group.${group}`)}</h3>
 }
 
-/**
- * The instance's switches, one per family: shared by the settings page and the first-run step, so
- * both write the same setting the same way.
- */
-export function InstanceAgentTools() {
-  const t = useTranslate()
+/** The instance's stored choices and how to write one, for both the settings page and the first-run step. */
+function useInstanceAgentTools() {
   const { data: settings } = useAppSettings()
   const update = useUpdateAppSettings()
   const stored = settings?.agentTools ?? {}
@@ -70,6 +70,16 @@ export function InstanceAgentTools() {
     const next: AgentToolSettings = { ...stored, [family]: enabled }
     update.mutate({ agentTools: next })
   }
+  return { ready: settings !== undefined, stored, write, update }
+}
+
+/**
+ * The instance's switches, one per family, in the first-run step's own card. The settings page
+ * lays the same switches out as settings rows: both write the same setting the same way.
+ */
+export function InstanceAgentTools() {
+  const t = useTranslate()
+  const { ready, stored, write, update } = useInstanceAgentTools()
   return (
     <div className="flex flex-col gap-4">
       {GROUPS.map(({ key, families }) => (
@@ -80,7 +90,7 @@ export function InstanceAgentTools() {
               <Switch
                 checked={stored[family] ?? AGENT_TOOL_DEFAULTS[family]}
                 label={t(`agentTools.family.${family}`)}
-                disabled={!settings || update.isPending}
+                disabled={!ready || update.isPending}
                 onCheckedChange={(checked) => write(family, checked)}
               />
             </FamilyRow>
@@ -96,6 +106,7 @@ export function InstanceAgentTools() {
 export function AgentToolsSettingsPage() {
   const t = useTranslate()
   const { data: me } = useCurrentUser()
+  const { ready, stored, write, update } = useInstanceAgentTools()
 
   if (me?.isAdmin !== true) {
     return <EmptyState icon={<ShieldCheck size={22} />} title={t('agentTools.adminOnly.title')} description={t('agentTools.adminOnly.description')} />
@@ -103,15 +114,31 @@ export function AgentToolsSettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('agentTools.section.title')} description={t('agentTools.section.description')} />
-      <Card>
-        <CardHeader title={t('agentTools.instance.title')} icon={<Wrench size={16} />} />
-        <CardBody>
-          <InstanceAgentTools />
-        </CardBody>
-      </Card>
-      <BrowserInstallCard />
-      <Banner tone="info">{t('agentTools.instance.nextLaunch')}</Banner>
+      <SettingsHeader
+        title={t('agentTools.section.title')}
+        description={t('settings.section.agentTools.description')}
+        hint={<><p>{t('agentTools.section.description')}</p><p className="mt-2">{t('agentTools.instance.nextLaunch')}</p></>}
+      />
+      {update.error instanceof ApiRequestError ? <Banner tone="critical">{update.error.message}</Banner> : null}
+      {GROUPS.map(({ key, families }) => (
+        <SettingsGroup key={key} title={t(`agentTools.group.${key}`)}>
+          {families.map((family) => {
+            const count = toolCount(family)
+            return (
+              <SettingsRow key={family} icon={FAMILY_ICONS[family]} title={t(`agentTools.family.${family}`)}
+                hint={t(`agentTools.family.${family}.description`)} detail={count ? t('agentTools.toolCount', { count }) : null}>
+                <Switch
+                  checked={stored[family] ?? AGENT_TOOL_DEFAULTS[family]}
+                  label={t(`agentTools.family.${family}`)}
+                  disabled={!ready || update.isPending}
+                  onCheckedChange={(checked) => write(family, checked)}
+                />
+              </SettingsRow>
+            )
+          })}
+        </SettingsGroup>
+      ))}
+      <BrowserInstall />
     </div>
   )
 }
@@ -120,39 +147,33 @@ export function AgentToolsSettingsPage() {
  * What the browser family needs on this machine. Sessions only receive the browser tools once both
  * parts are there, so the switch alone never promises tools that would fail.
  */
-function BrowserInstallCard() {
+function BrowserInstall() {
   const t = useTranslate()
   const { data: status } = useBrowserStatus()
   const install = useInstallBrowser()
   if (!status) return null
   const engineLabel = status.engine ? t(`agentTools.browser.engine.${status.engine.source}`) : t('agentTools.browser.engine.none')
   return (
-    <Card>
-      <CardHeader title={t('agentTools.browser.title')} icon={<Globe size={16} />} />
-      <CardBody className="flex flex-col gap-3 text-sm">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-          <dt className="text-ink-faint">{t('agentTools.browser.mcp')}</dt>
-          <dd>{status.mcp.installed ? `Playwright MCP ${status.mcp.version}` : t('agentTools.browser.missing')}</dd>
-          <dt className="text-ink-faint">{t('agentTools.browser.engine')}</dt>
-          <dd className="min-w-0">
-            <span>{engineLabel}</span>
-            {status.engine ? <span className="block truncate font-mono text-xs text-ink-faint" title={status.engine.path}>{status.engine.path}</span> : null}
-          </dd>
-        </dl>
-        {status.installing ? <Banner tone="info">{t('agentTools.browser.installing', { step: status.progress ?? '…' })}</Banner> : null}
-        {status.error ? <Banner tone="critical">{status.error}</Banner> : null}
-        {status.ready ? (
-          <p className="text-xs text-positive">{t('agentTools.browser.ready')}</p>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button icon={<Download size={15} />} disabled={status.installing || install.isPending} onClick={() => install.mutate()}>
-              {t('agentTools.browser.install')}
-            </Button>
-            <span className="text-xs text-ink-faint">{t(status.engine ? 'agentTools.browser.install.hintMcp' : 'agentTools.browser.install.hintEngine')}</span>
-          </div>
+    <SettingsGroup title={t('agentTools.browser.title')} hint={status.ready ? t('agentTools.browser.ready') : undefined}>
+      <SettingsRow icon={<PackageCheck size={16} />} title={t('agentTools.browser.mcp')}
+        detail={status.mcp.installed ? `Playwright MCP ${status.mcp.version}` : t('agentTools.browser.missing')}
+        hint={status.ready ? undefined : t(status.engine ? 'agentTools.browser.install.hintMcp' : 'agentTools.browser.install.hintEngine')}
+        status={status.ready ? <Badge tone="positive">{t('agentTools.browser.readyShort')}</Badge> : null}>
+        {status.ready ? null : (
+          <Button size="sm" variant="secondary" icon={<Download size={14} />} disabled={status.installing || install.isPending} onClick={() => install.mutate()}>
+            {t('agentTools.browser.install')}
+          </Button>
         )}
-      </CardBody>
-    </Card>
+      </SettingsRow>
+      <SettingsRow icon={<Cpu size={16} />} title={t('agentTools.browser.engine')}
+        detail={status.engine ? <span title={status.engine.path}>{engineLabel} · <span className="font-mono">{status.engine.path}</span></span> : engineLabel} />
+      {status.installing || status.error ? (
+        <li className="flex flex-col gap-2 px-5 py-3">
+          {status.installing ? <Banner tone="info">{t('agentTools.browser.installing', { step: status.progress ?? '…' })}</Banner> : null}
+          {status.error ? <Banner tone="critical">{status.error}</Banner> : null}
+        </li>
+      ) : null}
+    </SettingsGroup>
   )
 }
 

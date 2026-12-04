@@ -2,8 +2,8 @@ import { Check, Copy, Radio, ShieldCheck, Smartphone } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { REMOTE_ACCESS_HTTPS_PORT, type RemoteAccessState } from '@sillage/protocol'
-import { Badge, Banner, Card, CardBody, CardHeader, EmptyState, IconButton, Switch } from '../components/ui'
-import { SectionHeader } from './SettingsPage'
+import { Badge, Banner, EmptyState, IconButton, InfoHint, Switch } from '../components/ui'
+import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useCopy } from '../lib/clipboard'
 import { useTranslate } from '../lib/i18n'
@@ -25,7 +25,7 @@ export function RemoteAccessSettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('remoteAccess.section.title')} description={t('remoteAccess.section.description')} />
+      <SettingsHeader title={t('remoteAccess.section.title')} description={t('settings.section.remoteAccess.description')} hint={t('remoteAccess.section.description')} />
       <RemoteAccessCard />
     </div>
   )
@@ -33,8 +33,9 @@ export function RemoteAccessSettingsPage() {
 
 /**
  * The switch with everything it depends on: Tailscale's state, the address once enabled, and what
- * to run when Serve does not lead here. Shared with the first-run tour, which offers the same
- * setting on its own step; administrators only, as the routes are.
+ * to run when Serve does not lead here, as one settings line with its state underneath. Shared
+ * with the first-run tour, which offers the same setting on its own step; administrators only, as
+ * the routes are.
  */
 export function RemoteAccessCard() {
   const t = useTranslate()
@@ -42,37 +43,52 @@ export function RemoteAccessCard() {
   const toggle = useSetRemoteAccess()
   const tailscale = state?.tailscale
   const ready = tailscale?.state === 'running' && tailscale.login !== null && tailscale.https
+  const running = tailscale?.state === 'running' ? tailscale : null
+  // Mirrors the conditions of the notices below, so a healthy disabled line carries no empty band.
+  const notices = !!state && (!ready || (state.enabled && (!!state.url || state.serve.funnel || state.serve.target !== state.port
+    || (!!state.hostname && state.hostname !== running?.hostname))))
 
   return (
-    <Card>
-      <CardHeader
-        title={t('remoteAccess.toggle.title')}
-        description={t('remoteAccess.toggle.description')}
+    <SettingsGroup>
+      <SettingsRow
         icon={<Radio size={16} />}
-        actions={
-          <Switch
-            checked={state?.enabled === true}
-            // Turning off always works, even once Tailscale is gone: the acceptance must be revocable.
-            disabled={state === undefined || toggle.isPending || (!state.enabled && !ready)}
-            label={t('remoteAccess.toggle.label')}
-            onCheckedChange={(checked) => toggle.mutate(checked)}
-          />
-        }
-      />
-      <CardBody className="flex flex-col gap-3">
-        {error instanceof ApiRequestError ? <Banner tone="critical">{error.message}</Banner> : null}
-        {toggle.error instanceof ApiRequestError ? <Banner tone="critical">{toggle.error.message}</Banner> : null}
-        {state ? <TailscaleStatusLine state={state} /> : null}
-        {state?.enabled && state.url ? <Address state={state} /> : null}
-        {state?.enabled ? <ServeNotices state={state} /> : null}
-        {state?.enabled ? <p className="text-xs text-ink-faint">{t('remoteAccess.awake')}</p> : null}
-      </CardBody>
-    </Card>
+        title={<>
+          <span className="truncate">{t('remoteAccess.toggle.title')}</span>
+          {running ? <Badge tone="positive">{t('remoteAccess.tailscale.connected')}</Badge> : null}
+        </>}
+        hintLabel={t('remoteAccess.toggle.title')}
+        hint={<><p>{t('remoteAccess.toggle.description')}</p><p className="mt-2">{t('remoteAccess.awake')}</p></>}
+        detail={running ? (
+          <>
+            <span className="font-mono">{running.hostname}</span>
+            {running.login ? ` · ${t('remoteAccess.tailscale.login', { login: running.login })}` : null}
+          </>
+        ) : null}
+      >
+        <Switch
+          checked={state?.enabled === true}
+          // Turning off always works, even once Tailscale is gone: the acceptance must be revocable.
+          disabled={state === undefined || toggle.isPending || (!state.enabled && !ready)}
+          label={t('remoteAccess.toggle.label')}
+          onCheckedChange={(checked) => toggle.mutate(checked)}
+        />
+      </SettingsRow>
+      {/* What blocks the switch or what the address needs: state, under the line it concerns. */}
+      {error instanceof ApiRequestError || toggle.error instanceof ApiRequestError || notices ? (
+        <li className="flex flex-col gap-3 px-5 py-4">
+          {error instanceof ApiRequestError ? <Banner tone="critical">{error.message}</Banner> : null}
+          {toggle.error instanceof ApiRequestError ? <Banner tone="critical">{toggle.error.message}</Banner> : null}
+          {state ? <TailscaleNotices state={state} /> : null}
+          {state?.enabled && state.url ? <Address state={state} /> : null}
+          {state?.enabled ? <ServeNotices state={state} /> : null}
+        </li>
+      ) : null}
+    </SettingsGroup>
   )
 }
 
-/** What the Tailscale client reports, and what still blocks enabling. */
-function TailscaleStatusLine({ state }: { state: RemoteAccessState }) {
+/** What still blocks enabling, as the Tailscale client reports it. The connected state sits on the row. */
+function TailscaleNotices({ state }: { state: RemoteAccessState }) {
   const t = useTranslate()
   const { tailscale } = state
   if (tailscale.state === 'missing') {
@@ -88,12 +104,7 @@ function TailscaleStatusLine({ state }: { state: RemoteAccessState }) {
   if (tailscale.state === 'stopped') return <Banner tone="caution">{t('remoteAccess.tailscale.stopped')}</Banner>
   if (tailscale.state === 'error') return <Banner tone="critical">{t('remoteAccess.tailscale.error', { message: tailscale.message })}</Banner>
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
-        <Badge tone="positive">{t('remoteAccess.tailscale.connected')}</Badge>
-        <span className="font-mono text-xs">{tailscale.hostname}</span>
-        {tailscale.login ? <span className="text-xs text-ink-faint">{t('remoteAccess.tailscale.login', { login: tailscale.login })}</span> : null}
-      </div>
+    <>
       {tailscale.login === null ? <Banner tone="caution">{t('remoteAccess.tailscale.tagged')}</Banner> : null}
       {!tailscale.https ? (
         <Banner tone="caution">
@@ -106,7 +117,7 @@ function TailscaleStatusLine({ state }: { state: RemoteAccessState }) {
       {state.enabled && state.hostname && state.hostname !== tailscale.hostname ? (
         <Banner tone="caution">{t('remoteAccess.renamed', { recorded: state.hostname, current: tailscale.hostname })}</Banner>
       ) : null}
-    </div>
+    </>
   )
 }
 
@@ -134,6 +145,7 @@ function Address({ state }: { state: RemoteAccessState }) {
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
           <Smartphone size={15} /> {t('remoteAccess.address.title')}
+          <InfoHint label={t('remoteAccess.address.title')} size={13}>{t('remoteAccess.address.explain', { login: state.login ?? '' })}</InfoHint>
         </h3>
         <div className="flex items-center gap-2">
           <a href={url} target="_blank" rel="noreferrer" className="min-w-0 break-all font-mono text-sm text-accent underline-offset-2 hover:underline">
@@ -143,7 +155,6 @@ function Address({ state }: { state: RemoteAccessState }) {
             {copied === 'copied' ? <Check size={14} /> : <Copy size={14} />}
           </IconButton>
         </div>
-        <p className="text-xs text-ink-faint">{t('remoteAccess.address.explain', { login: state.login ?? '' })}</p>
       </div>
     </div>
   )

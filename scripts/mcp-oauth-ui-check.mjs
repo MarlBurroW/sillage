@@ -118,7 +118,7 @@ async function exercise(context, base, profile) {
     assert.deepEqual(server.transport.oauth, {})
     assert.deepEqual(server.transport.headers, {})
 
-    const card = page.locator('div', { has: page.getByText(name, { exact: true }) }).filter({ has: page.getByRole('button', { name: 'Autres actions' }) }).last()
+    const card = page.locator('li', { has: page.getByText(name, { exact: true }) })
     await card.getByRole('button', { name: 'Se connecter' }).waitFor()
     await page.screenshot({ path: join(shots, `${profile}-${label}-card.png`), fullPage: true })
 
@@ -140,8 +140,7 @@ async function exercise(context, base, profile) {
     const list = await (await context.request.get(`${base}/api/mcp/servers`)).json()
     assert.ok(list.connections[server.id], 'connection listed')
 
-    await card.getByRole('button', { name: 'Autres actions' }).click()
-    await page.getByRole('menuitem', { name: 'Se déconnecter' }).click()
+    await card.getByRole('button', { name: 'Se déconnecter' }).click()
     await card.getByRole('button', { name: 'Se connecter' }).waitFor()
   }
   assert.equal(registrations > 0, true)

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { Compass, ExternalLink, Code2, Globe, MousePointerClick, RefreshCw, ScrollText } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Calendar, ChevronRight, Compass, ExternalLink, Code2, Globe, Gauge, MousePointerClick, Package, Play, RefreshCw, ScrollText, Sparkles } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { DEFAULT_ONBOARDING, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
 import { TOUR_REPLAY_PATH } from '../components/tour/steps'
-import { Badge, Banner, Button, Card, CardBody, CardHeader, ConfirmDialog } from '../components/ui'
+import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { Badge, Banner, Button, ConfirmDialog, IconButton } from '../components/ui'
 import { api } from '../lib/api'
 import { useDesktopUpdate, type DesktopUpdates } from '../lib/desktop-updates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
@@ -18,7 +19,6 @@ import {
   useUpdateStatus,
   useVersionInfo,
 } from '../lib/system'
-import { SectionHeader } from './SettingsPage'
 
 const PHASE_LABEL_KEYS: Record<UpdatePhase, MessageKey> = {
   idle: 'about.update.phase.idle',
@@ -93,212 +93,173 @@ export function AboutSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('about.title')} description={t('about.description')} />
+      <SettingsHeader
+        title={t('about.title')}
+        description={t('about.description')}
+        action={isAdmin ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<RefreshCw size={14} className={refresh.isPending ? 'motion-safe:animate-spin' : undefined} />}
+            onClick={() => {
+              refresh.mutate()
+              void desktop?.check()
+            }}
+            disabled={refresh.isPending}
+          >
+            {t('about.check.now')}
+          </Button>
+        ) : null}
+      />
 
-      <Card>
-        <CardHeader title={t('about.project.title')} />
-        <CardBody className="flex flex-col gap-4 text-sm">
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <a href="https://marlburrow.github.io/sillage/" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-accent hover:underline">
-              <Globe size={16} aria-hidden="true" />
-              {t('about.website')}
-              <ExternalLink size={13} aria-hidden="true" />
-            </a>
-            <a href="https://github.com/MarlBurroW/sillage" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-accent hover:underline">
-              <Code2 size={16} aria-hidden="true" />
-              {t('about.github')}
-              <ExternalLink size={13} aria-hidden="true" />
-            </a>
-          </div>
-          <div className="border-t border-line pt-4">
-            <h3 className="font-medium">{t('about.contributors.title')}</h3>
-            <p className="mt-1 text-ink-soft">{t('about.contributors.description')}</p>
-            {contributors.isPending ? <p className="mt-2 text-ink-faint" role="status">{t('about.contributors.loading')}</p> : null}
-            {contributors.isError || contributors.data?.unavailable ? <p className="mt-2 text-ink-faint" role="status">{t('about.contributors.unavailable')}</p> : null}
-            <ul className="mt-2 flex flex-wrap gap-x-6">
-              {(contributors.data?.logins ?? []).map((login) => (
-                <li key={login}>
-                  <a href={`https://github.com/${login}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-accent hover:underline">
-                    {login}<ExternalLink size={13} aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <a href="https://github.com/MarlBurroW/sillage/graphs/contributors" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-accent hover:underline">
-              {t('about.contributors.all')}<ExternalLink size={13} aria-hidden="true" />
-            </a>
-          </div>
-        </CardBody>
-      </Card>
+      <SettingsGroup title={t('about.version.card')}>
+        <SettingsRow icon={<Package size={16} />} title={t('about.version.installed')} status={<span className="text-sm font-medium text-ink">{info?.version ?? __APP_VERSION__}</span>} />
+        <SettingsRow
+          icon={<Sparkles size={16} />}
+          title={<>
+            <span className="truncate">{t('about.version.latest')}</span>
+            {info?.updateAvailable ? <Badge tone="accent">{t('about.badge.updateAvailable')}</Badge> : null}
+          </>}
+          detail={info?.checkError ? t(info.checkError === 'rate_limited' ? 'about.check.rateLimited' : 'about.check.failed') : null}
+          status={<span className="text-sm text-ink">{info?.latest ?? '·'}</span>}
+        />
+        <SettingsRow icon={<Calendar size={16} />} title={t('about.build')}
+          status={<time dateTime={__BUILD_TIME__} className="text-sm text-ink">{new Date(__BUILD_TIME__).toLocaleString(locale())}</time>} />
+        {/* Every version's notes, not only those of an update: what the installed one brought too. */}
+        <SettingsRow icon={<ScrollText size={16} />} title={t('settings.section.releaseNotes')}>
+          <IconButton size="sm" label={t('settings.section.releaseNotes')} onClick={() => navigate(RELEASE_NOTES_PATH)}><ChevronRight size={15} /></IconButton>
+        </SettingsRow>
+      </SettingsGroup>
 
-      {window.sillageDesktop?.diagnostics ? (
-        <Card>
-          <CardHeader title={t('about.diagnostics.title')} description={t('about.diagnostics.description')} />
-          <CardBody>
-            <Button variant="secondary" disabled={exportingDiagnostics} onClick={() => {
-              setDiagnosticError(false)
-              setExportingDiagnostics(true)
-              void window.sillageDesktop?.diagnostics?.export().catch(() => setDiagnosticError(true)).finally(() => setExportingDiagnostics(false))
-            }}>{t('about.diagnostics.export')}</Button>
-            {diagnosticError ? <Banner>{t('about.diagnostics.error')}</Banner> : null}
-          </CardBody>
-        </Card>
+      {/* Above the release notes: below them the progress sat off-screen and the
+          disabled button looked like nothing was happening. */}
+      {tracking && status ? (
+        <SettingsGroup
+          plain
+          title={
+            status.phase === 'failed'
+              ? t('about.update.failed.title')
+              : t('about.update.title', { version: status.targetVersion ?? '' })
+          }
+          action={status.phase === 'failed' ? <Button size="sm" onClick={() => setConfirming(true)}>{t('about.retry')}</Button> : null}
+        >
+          <p role="status" className="text-sm text-ink-soft">{t(PHASE_LABEL_KEYS[status.phase])}</p>
+          {status.phase === 'failed' && status.error ? (
+            <Banner>{status.error}</Banner>
+          ) : null}
+          <pre className="max-h-48 overflow-y-auto rounded-md bg-surface-high px-3 py-2 font-mono text-xs whitespace-pre-wrap">
+            {status.log.join('\n')}
+          </pre>
+          {status.phase === 'restarting' ? (
+            <p className="text-xs text-ink-faint">{t('about.restarting.message')}</p>
+          ) : null}
+        </SettingsGroup>
+      ) : null}
+
+      {info?.updateAvailable || desktopVersion || desktopProblem ? (
+        <SettingsGroup
+          plain
+          title={desktopVersion || info?.latest
+            ? t('about.news.title', { version: desktopVersion ?? info?.latest ?? '' })
+            : t('about.desktop.title')}
+          hint={t('about.news.description')}
+        >
+          {info?.channel === 'docker' ? (
+            <div className="flex flex-col gap-2 text-sm">
+              <p className="text-ink-soft">{t('about.docker.instructions')}</p>
+              <pre className="overflow-x-auto rounded-md bg-surface-high px-3 py-2 font-mono text-xs">
+                docker pull ghcr.io/marlburrow/sillage:{info.latest}
+              </pre>
+            </div>
+          ) : info?.channel === 'installer' ? (
+            isAdmin ? (
+              <div>
+                <Button onClick={() => setConfirming(true)} disabled={updating}>
+                  {t('about.update.action', { version: info.latest ?? '' })}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-faint">{t('about.update.askAdmin')}</p>
+            )
+          ) : info?.channel === 'desktop' || desktop ? (
+            desktop ? (
+              <DesktopUpdateAction
+                desktop={desktop}
+                serverLatest={info?.updateAvailable ? info.latest : null}
+                onInstall={() => setConfirmingDesktop(true)}
+              />
+            ) : (
+              <p className="text-sm text-ink-faint">{t('about.desktop.instructions')}</p>
+            )
+          ) : (
+            <p className="text-sm text-ink-faint">{t('about.manual.instructions')}</p>
+          )}
+
+          {/* Release notes come directly from GitHub, in English. */}
+          {info?.releases.map((release) => <ReleaseNote key={release.tag} release={release} />)}
+        </SettingsGroup>
       ) : null}
 
       {/* Replay onboarding here: reopen at the first step without undoing anything. */}
-      <Card>
-        <CardHeader title={t('about.tour.title')} description={t('about.tour.description')} />
-        <CardBody className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            icon={<Compass size={15} />}
+      <SettingsGroup title={t('about.tour.title')} hint={t('about.tour.description')}>
+        <SettingsRow icon={<Compass size={16} />} title={t('about.tour.replay')}>
+          <IconButton
+            size="sm"
+            label={t('about.tour.replay')}
             disabled={replay.isPending}
             onClick={() => replay.mutate({ ...DEFAULT_ONBOARDING, pending: true, answers: settings?.onboarding.answers ?? DEFAULT_ONBOARDING.answers })}
           >
-            {t('about.tour.replay')}
-          </Button>
-          {/* The bubbles need a conversation to point at: a personal one can always be started. */}
-          <Button
-            variant="secondary"
-            icon={<MousePointerClick size={15} />}
+            <Play size={15} />
+          </IconButton>
+        </SettingsRow>
+        {/* The bubbles need a conversation to point at: a personal one can always be started. */}
+        <SettingsRow icon={<MousePointerClick size={16} />} title={t('about.tour.interface')}>
+          <IconButton
+            size="sm"
+            label={t('about.tour.interface')}
             disabled={replay.isPending}
             onClick={() => {
               replay.mutate({ ...(settings?.onboarding ?? DEFAULT_ONBOARDING), interfaceTourPending: true })
               navigate(TOUR_REPLAY_PATH)
             }}
           >
-            {t('about.tour.interface')}
-          </Button>
-        </CardBody>
-      </Card>
+            <Play size={15} />
+          </IconButton>
+        </SettingsRow>
+      </SettingsGroup>
 
-      <Card>
-        <CardHeader title={t('about.version.card')} />
-        <CardBody className="flex flex-col gap-2 text-sm">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
-            <dt className="text-ink-faint">{t('about.version.installed')}</dt>
-            <dd className="font-medium">{info?.version ?? __APP_VERSION__}</dd>
-            <dt className="text-ink-faint">{t('about.version.latest')}</dt>
-            <dd className="flex items-center gap-2">
-              {info?.latest ?? '·'}
-              {info?.updateAvailable ? (
-                <Badge tone="accent">{t('about.badge.updateAvailable')}</Badge>
-              ) : null}
-            </dd>
-            <dt className="text-ink-faint">{t('about.build')}</dt>
-            <dd>
-              <time dateTime={__BUILD_TIME__}>
-                {new Date(__BUILD_TIME__).toLocaleString(locale())}
-              </time>
-            </dd>
-          </dl>
-
-          {info?.checkError ? (
-            <p className="text-xs text-ink-faint">
-              {info.checkError === 'rate_limited'
-                ? t('about.check.rateLimited')
-                : t('about.check.failed')}
-            </p>
-          ) : null}
-
-          <div className="flex flex-wrap gap-1">
-            {isAdmin ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  refresh.mutate()
-                  void desktop?.check()
-                }}
-                disabled={refresh.isPending}
-              >
-                <RefreshCw size={14} className={refresh.isPending ? 'animate-spin' : undefined} />
-                {t('about.check.now')}
-              </Button>
-            ) : null}
-            {/* Every version's notes, not only those of an update: what the installed one brought too. */}
-            <Button variant="ghost" icon={<ScrollText size={14} />} onClick={() => navigate(RELEASE_NOTES_PATH)}>
-              {t('settings.section.releaseNotes')}
-            </Button>
-          </div>
-        </CardBody>
-      </Card>
-
-      {/* Above the release notes: below them the progress sat off-screen and the
-          disabled button looked like nothing was happening. */}
-      {tracking && status ? (
-        <Card>
-          <CardHeader
-            title={
-              status.phase === 'failed'
-                ? t('about.update.failed.title')
-                : t('about.update.title', { version: status.targetVersion ?? '' })
-            }
-            description={t(PHASE_LABEL_KEYS[status.phase])}
-          />
-          <CardBody className="flex flex-col gap-2">
-            {status.phase === 'failed' && status.error ? (
-              <Banner>{status.error}</Banner>
-            ) : null}
-            <pre className="max-h-48 overflow-y-auto rounded-md bg-surface-high px-3 py-2 font-mono text-xs whitespace-pre-wrap">
-              {status.log.join('\n')}
-            </pre>
-            {status.phase === 'restarting' ? (
-              <p className="text-xs text-ink-faint">{t('about.restarting.message')}</p>
-            ) : null}
-            {status.phase === 'failed' ? (
-              <div>
-                <Button onClick={() => setConfirming(true)}>{t('about.retry')}</Button>
-              </div>
-            ) : null}
-          </CardBody>
-        </Card>
+      {window.sillageDesktop?.diagnostics ? (
+        <SettingsGroup>
+          <SettingsRow icon={<Gauge size={16} />} title={t('about.diagnostics.title')} hint={t('about.diagnostics.description')}>
+            <Button size="sm" variant="secondary" disabled={exportingDiagnostics} onClick={() => {
+              setDiagnosticError(false)
+              setExportingDiagnostics(true)
+              void window.sillageDesktop?.diagnostics?.export().catch(() => setDiagnosticError(true)).finally(() => setExportingDiagnostics(false))
+            }}>{t('about.diagnostics.export')}</Button>
+          </SettingsRow>
+          {diagnosticError ? <li className="px-5 py-3"><Banner>{t('about.diagnostics.error')}</Banner></li> : null}
+        </SettingsGroup>
       ) : null}
 
-      {info?.updateAvailable || desktopVersion || desktopProblem ? (
-        <Card>
-          <CardHeader
-            title={desktopVersion || info?.latest
-              ? t('about.news.title', { version: desktopVersion ?? info?.latest ?? '' })
-              : t('about.desktop.title')}
-            description={t('about.news.description')}
-          />
-          <CardBody className="flex flex-col gap-4">
-            {info?.channel === 'docker' ? (
-              <div className="flex flex-col gap-2 text-sm">
-                <p className="text-ink-soft">{t('about.docker.instructions')}</p>
-                <pre className="overflow-x-auto rounded-md bg-surface-high px-3 py-2 font-mono text-xs">
-                  docker pull ghcr.io/marlburrow/sillage:{info.latest}
-                </pre>
-              </div>
-            ) : info?.channel === 'installer' ? (
-              isAdmin ? (
-                <div>
-                  <Button onClick={() => setConfirming(true)} disabled={updating}>
-                    {t('about.update.action', { version: info.latest ?? '' })}
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-sm text-ink-faint">{t('about.update.askAdmin')}</p>
-              )
-            ) : info?.channel === 'desktop' || desktop ? (
-              desktop ? (
-                <DesktopUpdateAction
-                  desktop={desktop}
-                  serverLatest={info?.updateAvailable ? info.latest : null}
-                  onInstall={() => setConfirmingDesktop(true)}
-                />
-              ) : (
-                <p className="text-sm text-ink-faint">{t('about.desktop.instructions')}</p>
-              )
-            ) : (
-              <p className="text-sm text-ink-faint">{t('about.manual.instructions')}</p>
-            )}
+      <SettingsGroup title={t('about.project.title')}>
+        <SettingsRow icon={<Globe size={16} />} title={<ExternalAnchor href="https://marlburrow.github.io/sillage/">{t('about.website')}</ExternalAnchor>} />
+        <SettingsRow icon={<Code2 size={16} />} title={<ExternalAnchor href="https://github.com/MarlBurroW/sillage">{t('about.github')}</ExternalAnchor>} />
+      </SettingsGroup>
 
-            {/* Release notes come directly from GitHub, in English. */}
-            {info?.releases.map((release) => <ReleaseNote key={release.tag} release={release} />)}
-          </CardBody>
-        </Card>
-      ) : null}
+      <SettingsGroup plain title={t('about.contributors.title')} hint={t('about.contributors.description')}>
+        <div className="flex flex-col gap-1 text-sm">
+          {contributors.isPending ? <p className="text-ink-faint" role="status">{t('about.contributors.loading')}</p> : null}
+          {contributors.isError || contributors.data?.unavailable ? <p className="text-ink-faint" role="status">{t('about.contributors.unavailable')}</p> : null}
+          <ul className="flex flex-wrap gap-x-6">
+            {(contributors.data?.logins ?? []).map((login) => (
+              <li key={login}>
+                <ExternalAnchor href={`https://github.com/${login}`}>{login}</ExternalAnchor>
+              </li>
+            ))}
+          </ul>
+          <ExternalAnchor href="https://github.com/MarlBurroW/sillage/graphs/contributors">{t('about.contributors.all')}</ExternalAnchor>
+        </div>
+      </SettingsGroup>
 
       <ConfirmDialog
         open={confirming}
@@ -327,6 +288,15 @@ export function AboutSection() {
         </ConfirmDialog>
       ) : null}
     </div>
+  )
+}
+
+/** A link leaving Sillage, with the mark that says so. */
+function ExternalAnchor({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-fit items-center gap-2 text-accent hover:underline md:min-h-8">
+      {children}<ExternalLink size={13} aria-hidden="true" />
+    </a>
   )
 }
 

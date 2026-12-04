@@ -165,7 +165,9 @@ try {
 
   // Settings hold global servers only, like skills, and say why those are ticked rather than on.
   await page.goto(`${base}/settings/mcp`)
-  await page.getByText('Un serveur global n’est pas actif d’office').waitFor()
+  // The explanation sits behind the header's info icon.
+  await page.getByRole('button', { name: 'Serveurs MCP', exact: true }).hover()
+  await page.getByText('Un serveur global n’est pas actif d’office').first().waitFor()
   await page.getByText('playwright', { exact: true }).waitFor()
   assert.equal(await page.getByText('gh_issues', { exact: true }).count(), 0)
   assert.equal(await page.getByRole('combobox', { name: 'Portée' }).count(), 0)
@@ -178,10 +180,12 @@ try {
   const globalCount = registry.servers.filter(entry => entry.projectId === null).length
   await section.getByText(`Serveurs globaux proposés ici aussi, à cocher par conversation : ${globalCount}.`).waitFor()
   await section.getByRole('button', { name: 'Déclarer un serveur' }).click()
-  await section.getByRole('textbox', { name: 'Nom', exact: true }).fill('local_tools')
-  await section.getByRole('textbox', { name: 'Commande' }).fill('npx')
+  // The form opens in a window, outside the section.
+  const declare = page.getByRole('dialog', { name: 'Nouveau serveur', exact: true })
+  await declare.getByRole('textbox', { name: 'Nom', exact: true }).fill('local_tools')
+  await declare.getByRole('textbox', { name: 'Commande' }).fill('npx')
   const declared = page.waitForResponse(response => response.url().endsWith('/api/mcp/servers') && response.request().method() === 'POST')
-  await section.getByRole('button', { name: 'Déclarer le serveur' }).click()
+  await declare.getByRole('button', { name: 'Déclarer le serveur' }).click()
   assert.equal((await (await declared).json()).projectId, project.id)
   await section.getByText('local_tools', { exact: true }).waitFor()
   await page.screenshot({ path: join(shots, 'project-section.png'), fullPage: true })

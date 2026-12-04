@@ -87,7 +87,8 @@ try {
   await page.getByLabel('Jeton ou clé API').fill('sk-ant-api03-pas-le-bon')
   await page.getByRole('button', { name: 'Enregistrer le compte' }).click()
   await page.getByText(/sk-ant-oat01/).first().waitFor()
-  assert.equal(await page.getByText('Comptes enregistrés').count(), 1)
+  // A refused secret keeps the add window open with its error.
+  assert.equal(await page.getByRole('dialog').count(), 1)
   await page.getByLabel('Jeton ou clé API').fill(TOKEN)
   await page.getByRole('button', { name: 'Enregistrer le compte' }).click()
   await page.getByText('Secret mis à jour le').waitFor()
@@ -106,7 +107,7 @@ try {
   const listed = await (await context.request.get(`${base}/api/claude-accounts`)).json()
   assert.deepEqual(listed.accounts.map((entry) => [entry.label, entry.kind]), [['Boulot', 'oauth'], ['Boîte', 'apiKey']])
   assert.ok(listed.accounts.every((entry) => !('token' in entry)))
-  await page.screenshot({ path: '/tmp/sillage-claude-accounts-desktop.png' })
+  await page.screenshot({ path: '/var/tmp/sillage-claude-accounts-desktop.png' })
   const keyed = listed.accounts[1].id
   await context.request.delete(`${base}/api/claude-accounts/${keyed}`)
   // Deleted through the API outside the page: only rereading reveals it.
@@ -166,7 +167,7 @@ try {
   await phone.goto(`${base}/settings/comptes-claude`)
   await phone.getByText('Perso', { exact: true }).waitFor()
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  await phone.screenshot({ path: '/tmp/sillage-claude-accounts-mobile.png' })
+  await phone.screenshot({ path: '/var/tmp/sillage-claude-accounts-mobile.png' })
   await mobile.close()
 
   assert.deepEqual(errors, [])

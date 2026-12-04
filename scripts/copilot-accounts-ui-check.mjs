@@ -113,7 +113,9 @@ try {
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Nom').fill('Boulot')
     await dialog.getByRole('button', { name: 'Créer le compte' }).click()
-    await dialog.waitFor({ state: 'detached' })
+    // The new account's sign-in opens at once, and closes by itself once Copilot confirms.
+    const signInDialog = page.getByRole('dialog', { name: 'Connecter Boulot' })
+    await signInDialog.waitFor()
     await page.getByText('Non connecté').waitFor()
     const [created] = (await json(await context.request.get(base + '/api/copilot-accounts'))).accounts
     assert.equal(created.status, 'pending')
@@ -127,6 +129,7 @@ try {
     await page.screenshot({ path: `/var/tmp/sillage-copilot-accounts-${profile}-device.png` })
     await page.getByText('Connecté', { exact: true }).waitFor({ timeout: 30_000 })
     await page.getByText('GitHub · octo-fixture').waitFor()
+    await signInDialog.waitFor({ state: 'detached' })
     assert.ok((await lstat(join(accountHome, 'session-state'))).isSymbolicLink(), "sessions are the machine home's")
     assert.equal(JSON.parse(await readFile(join(accountHome, 'settings.json'), 'utf8')).storeTokenPlaintext, true)
     assert.ok(await fits())

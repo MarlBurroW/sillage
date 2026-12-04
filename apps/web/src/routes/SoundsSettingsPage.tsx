@@ -1,6 +1,7 @@
 import { Play, Upload, Volume2, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Banner, Button, Card, CardBody, CardHeader, IconButton, Select, Switch, type SelectOption } from '../components/ui'
+import { Banner, IconButton, Select, Switch, type SelectOption } from '../components/ui'
+import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import {
   SOUND_EVENTS,
@@ -14,7 +15,6 @@ import {
   type SoundChoice,
   type SoundEvent,
 } from '../lib/sounds'
-import { SectionHeader } from './SettingsPage'
 
 /** Sounds of this device. Applied as they change: each choice is tried by ear right away. */
 export function SoundsSettingsPage() {
@@ -24,34 +24,28 @@ export function SoundsSettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('sounds.title')} description={t('sounds.description')} />
-      <Card>
-        <CardHeader
-          title={t('sounds.enabled')}
-          description={t('sounds.enabled.hint')}
-          icon={<Volume2 size={16} />}
-          actions={<Switch checked={prefs.enabled} onCheckedChange={(enabled) => setSoundPrefs({ enabled })} label={t('sounds.enabled')} />}
-        />
-        <CardBody className="flex flex-col gap-5">
-          <label className="flex flex-col gap-1.5">
-            <span className="flex items-center justify-between text-sm font-medium text-ink-soft">
-              {t('sounds.volume')}
-              <span className="text-xs font-normal text-ink-faint tabular-nums">{percent} %</span>
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={percent}
-              aria-valuetext={`${percent} %`}
-              onChange={(event) => setSoundPrefs({ volume: Number(event.target.value) / 100 })}
-              className="h-9 w-full accent-[var(--sg-accent)]"
-            />
-          </label>
-          {SOUND_EVENTS.map((event) => <EventRow key={event} event={event} />)}
-        </CardBody>
-      </Card>
+      <SettingsHeader title={t('sounds.title')} description={t('sounds.nav.description')} hint={t('sounds.description')} />
+      <SettingsGroup>
+        <SettingsRow icon={<Volume2 size={16} />} title={t('sounds.enabled')} hint={t('sounds.enabled.hint')}>
+          <Switch checked={prefs.enabled} onCheckedChange={(enabled) => setSoundPrefs({ enabled })} label={t('sounds.enabled')} />
+        </SettingsRow>
+        <SettingsRow title={t('sounds.volume')} status={`${percent} %`}>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={percent}
+            aria-label={t('sounds.volume')}
+            aria-valuetext={`${percent} %`}
+            onChange={(event) => setSoundPrefs({ volume: Number(event.target.value) / 100 })}
+            className="h-9 w-40 accent-[var(--sg-accent)]"
+          />
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title={t('sounds.events')}>
+        {SOUND_EVENTS.map((event) => <EventRow key={event} event={event} />)}
+      </SettingsGroup>
     </div>
   )
 }
@@ -104,23 +98,18 @@ function EventRow({ event }: { event: SoundEvent }) {
   }
 
   return (
-    <div className="flex flex-col gap-2 border-t border-line pt-4 first-of-type:border-t-0 first-of-type:pt-0">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-ink">{t(EVENT_LABEL[event])}</p>
-        <p className="text-xs text-ink-faint">{t(EVENT_HINT[event])}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Select value={choice} onChange={choose} options={options} label={undefined} className="w-56 max-w-full" placeholder={t(EVENT_LABEL[event])} />
+    <>
+      <SettingsRow title={t(EVENT_LABEL[event])} hint={t(EVENT_HINT[event])}>
+        <Select value={choice} onChange={choose} options={options} label={undefined} className="w-44" placeholder={t(EVENT_LABEL[event])} />
         <IconButton label={t('sounds.test')} disabled={choice === 'off'} onClick={() => playSound(event)}>
           <Play size={15} />
         </IconButton>
-        <Button type="button" variant="ghost" size="sm" onClick={() => file.current?.click()}>
-          <Upload size={14} />
-          {custom ? t('sounds.custom.replace') : t('sounds.custom.pick')}
-        </Button>
+        <IconButton label={custom ? t('sounds.custom.replace') : t('sounds.custom.pick')} onClick={() => file.current?.click()}>
+          <Upload size={15} />
+        </IconButton>
         {custom ? (
-          <IconButton label={t('sounds.custom.remove', { name: custom.name })} size="sm" onClick={() => removeCustomSound(event)}>
-            <X size={14} />
+          <IconButton label={t('sounds.custom.remove', { name: custom.name })} onClick={() => removeCustomSound(event)}>
+            <X size={15} />
           </IconButton>
         ) : null}
         <input
@@ -133,8 +122,9 @@ function EventRow({ event }: { event: SoundEvent }) {
             change.target.value = ''
           }}
         />
-      </div>
-      {error ? <Banner tone="critical">{error}</Banner> : null}
-    </div>
+      </SettingsRow>
+      {/* A refused file is reported under its own event, inside the same card. */}
+      {error ? <li className="px-5 pb-3"><Banner tone="critical">{error}</Banner></li> : null}
+    </>
   )
 }

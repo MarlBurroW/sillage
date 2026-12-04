@@ -144,7 +144,7 @@ try {
   await page.getByLabel('Nom').fill('Boulot')
   await page.getByRole('button', { name: 'Lancer la connexion' }).click()
   await page.getByText(/Boulot est enregistré/).waitFor({ timeout: 15000 })
-  await page.screenshot({ path: '/tmp/sillage-claude-login-success.png', fullPage: true })
+  await page.screenshot({ path: '/var/tmp/sillage-claude-login-success.png', fullPage: true })
 
   const accounts = await (await context.request.get(`${base}/api/claude-accounts`)).json()
   assert.deepEqual(accounts.accounts.map((entry) => [entry.label, entry.kind]), [['Boulot', 'oauth'], ['Perso', 'oauth']])

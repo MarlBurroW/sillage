@@ -80,7 +80,7 @@ try {
   // Create account: initially signed out with both sign-in methods.
   await page.goto(`${base}/settings/comptes-codex`)
   await page.getByText('Aucun compte supplémentaire').waitFor()
-  await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
+  await page.getByRole('button', { name: 'Ajouter un compte' }).click()
   await page.getByLabel('Nom').fill('Boulot')
   await page.getByRole('button', { name: 'Créer le compte' }).click()
   await page.getByText('Non connecté').waitFor()
@@ -125,6 +125,7 @@ try {
   assert.ok(!(await readFile(authFile, 'utf8').catch(() => '')).includes('sk-test'), 'auth.json retiré par Codex')
 
   // Device code: Codex returns URL/code, screen displays them, cancel.
+  await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
   await page.getByRole('button', { name: "Se connecter par code d'appareil" }).click()
   await page.getByText('Ouvrir la page de connexion').waitFor({ timeout: 30000 })
   const code = await page.locator('code').first().textContent()

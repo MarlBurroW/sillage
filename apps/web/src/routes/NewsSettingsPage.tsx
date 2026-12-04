@@ -1,9 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, ExternalLink, Plus, Rss, Search, Trash2 } from 'lucide-react'
 import { NEWS_SUGGESTIONS, type NewsPreferences } from '@sillage/protocol'
-import { Banner, Button, Card, CardBody, Field, IconButton, Switch, cx } from '../components/ui'
-import { SectionHeader } from './SettingsPage'
+import { Banner, Button, Field, IconButton, Switch, cx } from '../components/ui'
+import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { useNews, useNewsBrowser, usePreviewFeed, useUpdateNews } from '../lib/news'
 import { useUserSettings } from '../lib/user-settings'
 import { locale, translateError, useTranslate } from '../lib/i18n'
@@ -19,7 +19,6 @@ export function NewsSettingsPage() {
   const [adding, setAdding] = useState(false)
   const [url, setUrl] = useState('')
   const [testedUrl, setTestedUrl] = useState('')
-  const addButton = useRef<HTMLDivElement>(null)
   const prefs = settings?.news
   const articles = useNewsBrowser(news?.articles ?? [], (article) => `${article.title} ${article.source}`, 10)
   const sources = useNewsBrowser(prefs?.sources ?? [], (source) => `${source.url} ${news?.sources.find((entry) => entry.url === source.url)?.title ?? ''}`, 6)
@@ -29,20 +28,20 @@ export function NewsSettingsPage() {
     return `?${next}`
   }
   const save = (next: NewsPreferences) => update.mutate(next)
-  const test = (event: FormEvent) => {
-    event.preventDefault()
+  const test = () => {
     setTestedUrl(url.trim())
     preview.mutate(url.trim())
   }
+  // Focus goes back to the header's button by itself: the dialog restores it on close.
   const closeForm = () => {
     setAdding(false)
     setUrl('')
     preview.reset()
-    requestAnimationFrame(() => addButton.current?.querySelector('button')?.focus())
   }
   const duplicate = prefs?.sources.some((source) => source.url === url.trim())
+  const full = (prefs?.sources.length ?? 0) >= 20
   const add = () => {
-    if (!prefs || !preview.data || url.trim() !== testedUrl || duplicate || prefs.sources.length >= 20 || update.isPending) return
+    if (!prefs || !preview.data || url.trim() !== testedUrl || duplicate || full || update.isPending) return
     // Keep the preview and URL on failure so a retry never requires entering the feed again.
     update.mutate({ ...prefs, sources: [...prefs.sources, { url: testedUrl, enabled: true }] }, {
       onSuccess: () => { sources.search(''); sources.setPage(Math.floor(prefs.sources.length / 6)); closeForm() },
@@ -51,13 +50,24 @@ export function NewsSettingsPage() {
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="shrink-0">
-        <SectionHeader title={t('news.title')} />
-        {(error || newsError || update.error) ? <Banner tone="critical">{(error || newsError || update.error)?.message}</Banner> : null}
-        {prefs ? <div className="mb-2 flex items-center justify-between gap-3">
-          <span className="text-sm font-medium text-ink">{t('news.enabled')}</span>
-          <Switch label={t('news.enabled')} checked={prefs.enabled} disabled={update.isPending} onCheckedChange={(enabled) => save({ ...prefs, enabled })} />
-        </div> : null}
+      <div className="flex shrink-0 flex-col gap-3">
+        <SettingsHeader
+          title={t('news.title')}
+          description={t('news.description')}
+          hint={<>{t('news.recentHint')} {t('news.rotation')}</>}
+          action={prefs ? (
+            <Button size="sm" icon={<Plus size={14} />} disabled={adding || full} onClick={() => setAdding(true)} data-news-add>{t('news.addSource')}</Button>
+          ) : null}
+        />
+        {/* While the dialog is open, a failed save shows inside it, next to the source being added. */}
+        {(error || newsError || (!adding && update.error)) ? <Banner tone="critical">{(error || newsError || update.error)?.message}</Banner> : null}
+        {prefs ? (
+          <SettingsGroup>
+            <SettingsRow icon={<Rss size={16} />} title={t('news.enabled')}>
+              <Switch label={t('news.enabled')} checked={prefs.enabled} disabled={update.isPending} onCheckedChange={(enabled) => save({ ...prefs, enabled })} />
+            </SettingsRow>
+          </SettingsGroup>
+        ) : null}
         <nav aria-label={t('news.navigation')} className="grid grid-cols-2 border-b border-line">
           {(['articles', 'sources'] as const).map((value) => <Link key={value} to={{ search: search(value) }} aria-current={section === value ? 'page' : undefined}
             className={cx('flex min-h-11 items-center justify-center border-b-2 text-sm font-medium', section === value ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:text-ink')}>
@@ -71,70 +81,80 @@ export function NewsSettingsPage() {
             <SearchInput label={t('news.search.articles')} value={articles.query} onChange={articles.search} />
             <Pages browser={articles} />
           </div>
-          <div key={`${articles.page}:${articles.query}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-news-articles>
-            <NewsHelp />
+          <div key={`${articles.page}:${articles.query}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1" data-news-articles>
             {!news?.articles.length ? <p className="text-sm text-ink-muted">{t(prefs.enabled ? 'news.noArticles' : 'news.disabledHint')}</p>
-              : articles.count === 0 ? <p role="status" className="text-sm text-ink-muted">{t('news.search.empty')}</p> : null}
-            <ul className="divide-y divide-line">{articles.items.map((article) => <li key={article.url} className="py-3">
-              <a className="text-sm text-ink-soft hover:text-accent" href={article.url} target="_blank" rel="noopener noreferrer">{article.title} <ExternalLink size={12} className="inline" /></a>
-              <p className="mt-1 text-xs text-ink-faint">{article.source}{article.publishedAt !== null ? ` · ${new Date(article.publishedAt).toLocaleDateString(locale())}` : ''}</p>
-            </li>)}</ul>
+              : articles.count === 0 ? <p role="status" className="text-sm text-ink-muted">{t('news.search.empty')}</p> : (
+                // Untitled on purpose: the tab already names the list, and a second region called the same would be ambiguous.
+                <SettingsGroup>
+                  {articles.items.map((article) => (
+                    <SettingsRow key={article.url}
+                      title={<a className="truncate text-ink-soft hover:text-accent" href={article.url} target="_blank" rel="noopener noreferrer">{article.title} <ExternalLink size={12} className="inline" /></a>}
+                      detail={`${article.source}${article.publishedAt !== null ? ` · ${new Date(article.publishedAt).toLocaleDateString(locale())}` : ''}`} />
+                  ))}
+                </SettingsGroup>
+              )}
           </div>
         </section>
         <section aria-label={t('news.sources')} hidden={section !== 'sources'} className={cx('flex min-h-0 flex-1 flex-col', section !== 'sources' && 'hidden')}>
-          <div ref={addButton} className="flex shrink-0 items-center justify-between gap-2 py-3">
+          <div className="shrink-0 space-y-3 py-3">
             <p className="text-xs text-ink-faint">{t('news.sourceCount', { count: prefs.sources.length })}</p>
-            <Button size="sm" variant="secondary" icon={<Plus size={14} />} disabled={adding || prefs.sources.length >= 20} onClick={() => setAdding(true)}>{t('news.addSource')}</Button>
-          </div>
-          {adding ? <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">
-            <Card><CardBody>
-              <form onSubmit={test} className="flex flex-col gap-3">
-                <Field autoFocus label={t('news.add')} type="url" placeholder="https://example.com/feed.xml" value={url} onChange={(event) => { setUrl(event.target.value); preview.reset() }} required />
-                <p className="text-xs text-ink-muted">{t('news.addHint')}</p>
-                <div className="flex flex-wrap gap-2">
-                  {NEWS_SUGGESTIONS.filter((suggestion) => !prefs.sources.some((source) => source.url === suggestion.url)).map((suggestion) => <Button key={suggestion.url} type="button" size="sm" variant="ghost" onClick={() => { setUrl(suggestion.url); preview.reset() }}><Plus size={13} />{suggestion.name}</Button>)}
-                </div>
-                {preview.error ? <Banner tone="critical">{preview.error.message}</Banner> : null}
-                {duplicate ? <p className="text-xs text-ink-muted">{t('news.duplicate')}</p> : null}
-                <div className="flex flex-wrap gap-2">
-                  <Button type="submit" size="sm" disabled={!url.trim() || preview.isPending || duplicate || prefs.sources.length >= 20}>{t(preview.isPending ? 'news.testing' : 'news.test')}</Button>
-                  <Button type="button" size="sm" variant="ghost" disabled={update.isPending} onClick={closeForm}>{t('common.cancel')}</Button>
-                </div>
-              </form>
-              {preview.data && testedUrl === url.trim() ? <div className="mt-4 border-t border-line pt-3" data-news-preview>
-                <p className="text-sm font-medium">{preview.data.title}</p>
-                <ul className="my-2 space-y-1 text-xs text-ink-muted">{preview.data.articles.slice(0, 3).map((article) => <li key={article.url}>{article.title}</li>)}</ul>
-                {!preview.data.articles.length ? <p className="my-2 text-xs text-ink-muted">{t('news.emptyFeed')}</p> : null}
-                <Button size="sm" disabled={update.isPending || duplicate || prefs.sources.length >= 20} onClick={add}>{t('news.addSource')}</Button>
-              </div> : null}
-            </CardBody></Card>
-          </div> : <>
-            {prefs.sources.length > 0 ? <div className="shrink-0 space-y-3 pb-3">
+            {prefs.sources.length > 0 ? <>
               <SearchInput label={t('news.search.sources')} value={sources.query} onChange={sources.search} />
               <Pages browser={sources} />
-            </div> : null}
-            <div key={`${sources.page}:${sources.query}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-news-sources>
-              <NewsHelp />
-              <div className="divide-y divide-line">
-                {sources.items.map((source) => {
-                  const status = news?.sources.find((entry) => entry.url === source.url)
-                  return <div key={source.url} className="flex items-start gap-2 py-3">
-                    <Rss size={15} className="mt-2 shrink-0 text-ink-faint" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-ink">{status?.title ?? new URL(source.url).hostname}</p>
-                      <p className="break-all text-xs text-ink-muted">{source.url}</p>
-                      {status?.error ? <p className="mt-1 text-xs text-ink-muted">{translateError(status.error, t('news.feedError'))}</p> : null}
-                      {status?.checkedAt ? <p className="mt-1 text-xs text-ink-faint">{t('news.checked', { date: new Date(status.checkedAt).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) })}</p> : null}
-                    </div>
-                    <Switch checked={source.enabled} label={t('news.sourceEnabled', { source: status?.title ?? source.url })} disabled={update.isPending} onCheckedChange={(enabled) => save({ ...prefs, sources: prefs.sources.map((entry) => entry.url === source.url ? { ...entry, enabled } : entry) })} />
-                    <IconButton label={t('news.remove', { source: status?.title ?? source.url })} disabled={update.isPending} onClick={() => save({ ...prefs, sources: prefs.sources.filter((entry) => entry.url !== source.url) })}><Trash2 size={15} /></IconButton>
-                  </div>
-                })}
-              </div>
-              {!prefs.sources.length ? <p className="text-sm text-ink-muted">{t('news.noSources')}</p> : sources.count === 0 ? <p role="status" className="text-sm text-ink-muted">{t('news.search.empty')}</p> : null}
-            </div>
-          </>}
+            </> : null}
+          </div>
+          <div key={`${sources.page}:${sources.query}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1" data-news-sources>
+            {!prefs.sources.length ? <p className="text-sm text-ink-muted">{t('news.noSources')}</p>
+              : sources.count === 0 ? <p role="status" className="text-sm text-ink-muted">{t('news.search.empty')}</p> : (
+                <SettingsGroup>
+                  {sources.items.map((source) => {
+                    const status = news?.sources.find((entry) => entry.url === source.url)
+                    const name = status?.title ?? source.url
+                    // The feed's health goes behind the info icon; a failing feed is flagged by its icon.
+                    const health = [
+                      status?.error ? translateError(status.error, t('news.feedError')) : null,
+                      status?.checkedAt ? t('news.checked', { date: new Date(status.checkedAt).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }) : null,
+                    ].filter(Boolean).join(' ')
+                    return (
+                      <SettingsRow key={source.url}
+                        icon={<Rss size={16} className={cx(status?.error && 'text-caution')} />}
+                        title={status?.title ?? new URL(source.url).hostname}
+                        hintLabel={name}
+                        hint={health || undefined}
+                        detail={source.url}>
+                        <Switch checked={source.enabled} label={t('news.sourceEnabled', { source: name })} disabled={update.isPending} onCheckedChange={(enabled) => save({ ...prefs, sources: prefs.sources.map((entry) => entry.url === source.url ? { ...entry, enabled } : entry) })} />
+                        <IconButton size="sm" label={t('news.remove', { source: name })} disabled={update.isPending} onClick={() => save({ ...prefs, sources: prefs.sources.filter((entry) => entry.url !== source.url) })}><Trash2 size={15} /></IconButton>
+                      </SettingsRow>
+                    )
+                  })}
+                </SettingsGroup>
+              )}
+          </div>
         </section>
+        <FormDialog
+          open={adding}
+          onOpenChange={(open) => { if (open) setAdding(true); else closeForm() }}
+          title={t('news.addSource')}
+          hint={t('news.addHint')}
+          submitLabel={t(preview.isPending ? 'news.testing' : 'news.test')}
+          busy={update.isPending}
+          submitDisabled={!url.trim() || preview.isPending || duplicate || full}
+          onSubmit={test}
+        >
+          <Field autoFocus label={t('news.add')} type="url" placeholder="https://example.com/feed.xml" value={url} onChange={(event) => { setUrl(event.target.value); preview.reset() }} required />
+          <div className="flex flex-wrap gap-2">
+            {NEWS_SUGGESTIONS.filter((suggestion) => !prefs.sources.some((source) => source.url === suggestion.url)).map((suggestion) => <Button key={suggestion.url} type="button" size="sm" variant="ghost" onClick={() => { setUrl(suggestion.url); preview.reset() }}><Plus size={13} />{suggestion.name}</Button>)}
+          </div>
+          {preview.error ? <Banner tone="critical">{preview.error.message}</Banner> : null}
+          {update.error ? <Banner tone="critical">{update.error.message}</Banner> : null}
+          {duplicate ? <p className="text-xs text-ink-muted">{t('news.duplicate')}</p> : null}
+          {preview.data && testedUrl === url.trim() ? <div className="border-t border-line pt-3" data-news-preview>
+            <p className="text-sm font-medium">{preview.data.title}</p>
+            <ul className="my-2 space-y-1 text-xs text-ink-muted">{preview.data.articles.slice(0, 3).map((article) => <li key={article.url}>{article.title}</li>)}</ul>
+            {!preview.data.articles.length ? <p className="my-2 text-xs text-ink-muted">{t('news.emptyFeed')}</p> : null}
+            <Button type="button" size="sm" disabled={update.isPending || duplicate || full} onClick={add}>{t('news.addSource')}</Button>
+          </div> : null}
+        </FormDialog>
       </> : null}
     </div>
   )
@@ -157,12 +177,4 @@ function SearchInput({ label, value, onChange }: { label: string; value: string;
     <input type="search" aria-label={label} placeholder={label} value={value} onChange={(event) => onChange(event.target.value)}
       className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint" />
   </div>
-}
-
-function NewsHelp() {
-  const t = useTranslate()
-  return <details className="mb-2 text-xs text-ink-faint">
-    <summary className="cursor-pointer py-2 text-ink-soft">{t('news.help')}</summary>
-    <div className="space-y-2 pb-2"><p>{t('news.description')}</p><p>{t('news.recentHint')}</p><p>{t('news.rotation')}</p></div>
-  </details>
 }

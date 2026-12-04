@@ -1,17 +1,8 @@
 import { KeyRound, Plus, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import type { GitCredential } from '@sillage/protocol'
-import {
-  Banner,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  ConfirmDialog,
-  EmptyState,
-  Field,
-} from '../components/ui'
-import { ListHeading, SectionHeader } from './SettingsPage'
+import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
+import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { locale, useTranslate } from '../lib/i18n'
 import {
@@ -52,154 +43,104 @@ export function GitCredentialsSettingsPage() {
     setAdding(true)
   }
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    putCredential.mutate(
-      { host: host.trim().toLowerCase(), username: username.trim(), token },
-      { onSuccess: () => setAdding(false) },
-    )
-  }
-
   const credentials = data?.credentials ?? []
-  const addButton = (
-    <Button size="sm" icon={<Plus size={15} />} disabled={adding} onClick={openForm}>
-      {t('gitCredentials.create.open')}
-    </Button>
-  )
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader
+      <SettingsHeader
         title={t('gitCredentials.section.title')}
         description={t('gitCredentials.section.description')}
+        hint={t('gitCredentials.banner')}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('gitCredentials.create.open')}</Button>}
       />
 
-      <Banner tone="info">{t('gitCredentials.banner')}</Banner>
+      {credentials.length === 0 ? (
+        <EmptyState icon={<KeyRound size={22} />} title={t('gitCredentials.empty.title')} description={t('gitCredentials.empty.description')} />
+      ) : (
+        <SettingsGroup title={t('gitCredentials.existing.title')} count={credentials.length}>
+          {credentials.map((credential) => <CredentialRow key={credential.host} credential={credential} />)}
+        </SettingsGroup>
+      )}
 
-      <section className="flex flex-col gap-2">
-        <ListHeading
-          title={t('gitCredentials.existing.title')}
-          count={credentials.length}
-          action={credentials.length > 0 ? addButton : null}
-        />
-
-        {adding ? (
-          <Card>
-            <CardHeader title={t('gitCredentials.create.title')} icon={<KeyRound size={16} />} />
-            <CardBody>
-              <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field
-                  label={t('gitCredentials.host.label')}
-                  hint={t('gitCredentials.host.hint')}
-                  value={host}
-                  onChange={(event) => setHost(event.target.value)}
-                  pattern="[A-Za-z0-9.\-]+"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  autoFocus
-                  required
-                />
-                <Field
-                  label={t('gitCredentials.username.label')}
-                  hint={t('gitCredentials.username.hint')}
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  required
-                />
-                <Field
-                  label={t('gitCredentials.token.label')}
-                  hint={t('gitCredentials.token.hint')}
-                  type="password"
-                  value={token}
-                  onChange={(event) => setToken(event.target.value)}
-                  // The browser password manager has nothing to save here.
-                  autoComplete="off"
-                  required
-                />
-                {/*
-                 * At token selection, not the page top: this is where scope is decided.
-                 */}
-                <Banner tone="caution">{t('gitCredentials.trustModel')}</Banner>
-                {errorOf(putCredential.error) ? (
-                  <Banner>{errorOf(putCredential.error)}</Banner>
-                ) : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" disabled={putCredential.isPending}>
-                    {putCredential.isPending
-                      ? t('gitCredentials.create.pending')
-                      : t('gitCredentials.create.action')}
-                  </Button>
-                  <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
-                    {t('common.cancel')}
-                  </Button>
-                </div>
-              </form>
-            </CardBody>
-          </Card>
-        ) : null}
-
-        {credentials.length === 0 ? (
-          adding ? null : (
-            <EmptyState
-              icon={<KeyRound size={22} />}
-              title={t('gitCredentials.empty.title')}
-              description={t('gitCredentials.empty.description')}
-              action={addButton}
-            />
-          )
-        ) : (
-          credentials.map((credential) => (
-            <CredentialCard key={credential.host} credential={credential} />
-          ))
+      <FormDialog
+        open={adding}
+        onOpenChange={setAdding}
+        title={t('gitCredentials.create.title')}
+        submitLabel={putCredential.isPending ? t('gitCredentials.create.pending') : t('gitCredentials.create.action')}
+        busy={putCredential.isPending}
+        submitDisabled={!host.trim() || !username.trim() || !token}
+        onSubmit={() => putCredential.mutate(
+          { host: host.trim().toLowerCase(), username: username.trim(), token },
+          { onSuccess: () => setAdding(false) },
         )}
-      </section>
+      >
+        <Field
+          label={t('gitCredentials.host.label')}
+          hint={t('gitCredentials.host.hint')}
+          value={host}
+          onChange={(event) => setHost(event.target.value)}
+          pattern="[A-Za-z0-9.\-]+"
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoFocus
+          required
+        />
+        <Field
+          label={t('gitCredentials.username.label')}
+          hint={t('gitCredentials.username.hint')}
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          autoCapitalize="none"
+          autoCorrect="off"
+          required
+        />
+        <Field
+          label={t('gitCredentials.token.label')}
+          hint={t('gitCredentials.token.hint')}
+          type="password"
+          value={token}
+          onChange={(event) => setToken(event.target.value)}
+          // The browser password manager has nothing to save here.
+          autoComplete="off"
+          required
+        />
+        {/* A warning, kept beside the token rather than behind an icon: this is where its scope is decided. */}
+        <Banner tone="caution">{t('gitCredentials.trustModel')}</Banner>
+        {errorOf(putCredential.error) ? <Banner>{errorOf(putCredential.error)}</Banner> : null}
+      </FormDialog>
     </div>
   )
 }
 
-function CredentialCard({ credential }: { credential: GitCredential }) {
+function CredentialRow({ credential }: { credential: GitCredential }) {
   const t = useTranslate()
   const deleteCredential = useDeleteGitCredential()
   const [confirming, setConfirming] = useState(false)
 
   return (
-    <Card>
-      <CardBody className="flex items-start gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-mono font-medium">{credential.host}</span>
-          <p className="text-xs text-ink-faint">
-            {t('gitCredentials.username.value', { username: credential.username })}
-          </p>
-          <p className="text-xs text-ink-faint">
-            {t('gitCredentials.updatedAt', {
-              date: new Date(credential.updatedAt).toLocaleString(locale()),
-            })}
-          </p>
-        </div>
+    <SettingsRow
+      icon={<KeyRound size={16} />}
+      title={<span className="truncate font-mono">{credential.host}</span>}
+      detail={[
+        t('gitCredentials.username.value', { username: credential.username }),
+        t('gitCredentials.updatedAt', { date: new Date(credential.updatedAt).toLocaleString(locale()) }),
+      ].join(' · ')}
+    >
+      <IconButton label={t('gitCredentials.action.delete')} onClick={() => setConfirming(true)} className="hover:text-critical">
+        <Trash2 size={15} />
+      </IconButton>
 
-        <Button
-          size="sm"
-          variant="danger"
-          icon={<Trash2 size={15} />}
-          onClick={() => setConfirming(true)}
-        >
-          {t('gitCredentials.action.delete')}
-        </Button>
-
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          title={t('gitCredentials.delete.title', { host: credential.host })}
-          confirmLabel={t('gitCredentials.delete.confirm')}
-          tone="critical"
-          busy={deleteCredential.isPending}
-          onConfirm={() => deleteCredential.mutate(credential.host)}
-        >
-          {t('gitCredentials.delete.body')}
-        </ConfirmDialog>
-      </CardBody>
-    </Card>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('gitCredentials.delete.title', { host: credential.host })}
+        confirmLabel={t('gitCredentials.delete.confirm')}
+        tone="critical"
+        busy={deleteCredential.isPending}
+        onConfirm={() => deleteCredential.mutate(credential.host)}
+      >
+        {t('gitCredentials.delete.body')}
+      </ConfirmDialog>
+    </SettingsRow>
   )
 }

@@ -338,7 +338,7 @@ try {
         await page.getByRole('button', { name: `Aperçu du port ${vitePort}` }).first().waitFor()
         await page.screenshot({ path: join(shots, `services-${name}-${theme}.png`) })
         await page.goto(`${base}/settings/apercus`)
-        await page.getByLabel('Domaine').waitFor()
+        await page.getByRole('textbox', { name: 'Domaine', exact: true }).waitFor()
         await page.waitForFunction(() => document.querySelector('input[placeholder="example.com"]')?.value === 'preview.test')
         await page.locator('[data-preview-check="dns"]').waitFor({ timeout: 20000 })
         await page.getByRole('link', { name: /Mettre en place les aperçus/ }).waitFor()

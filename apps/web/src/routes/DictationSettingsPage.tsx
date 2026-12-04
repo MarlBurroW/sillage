@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { KeyRound, Mic, RadioTower, ShieldCheck, Sparkles } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { KeyRound, RadioTower, ShieldCheck, Sparkles } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Banner, Button, Card, CardBody, CardHeader, EmptyState, Field, Select, cx } from '../components/ui'
-import { SectionHeader } from './SettingsPage'
+import { Banner, Button, EmptyState, Field, Select, cx } from '../components/ui'
+import { SettingsForm, SettingsHeader } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useAppSettings, useUpdateAppSettings } from '../lib/app-settings'
 import { useTranslate } from '../lib/i18n'
@@ -93,144 +93,144 @@ export function DictationSettingsPage() {
       cleanupModel !== settings.sttCleanupModel)
   const secrets = secretList?.secrets ?? []
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!urlValid || !dirty) return
-    // A displayed test verdict applies only to the settings it tested.
-    test.reset()
-    update.mutate({
-      sttBaseUrl: baseUrl,
-      sttModel: model,
-      sttSecret: secret,
-      sttCleanupModel: cleanupModel,
-    })
+  const reset = () => {
+    if (!settings) return
+    setBaseUrl(settings.sttBaseUrl)
+    setModel(settings.sttModel)
+    setSecret(settings.sttSecret)
+    setCleanupModel(settings.sttCleanupModel)
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('stt.section.title')} description={t('stt.section.description')} />
+      <SettingsHeader title={t('stt.section.title')} description={t('stt.section.description')} hint={t('stt.how')} />
 
-      <Card>
-        <CardHeader title={t('stt.provider.title')} icon={<Mic size={16} />} />
-        <CardBody>
-          <form onSubmit={submit} className="flex flex-col gap-4">
-            <div className="flex flex-wrap gap-1.5">
-              {PRESETS.map((preset) => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  onClick={() => {
-                    setBaseUrl(preset.baseUrl)
-                    setModel(preset.model)
-                    setCleanupModel(preset.cleanupModel)
-                  }}
-                  className={cx(
-                    'rounded-md border px-2 py-0.5 text-xs transition-colors',
-                    preset.baseUrl === baseUrl && preset.model === model
-                      ? 'border-accent bg-accent-wash text-ink'
-                      : 'border-line text-ink-faint hover:border-line-strong hover:text-ink-soft',
-                  )}
-                >
-                  {preset.name}
-                </button>
-              ))}
-            </div>
+      <SettingsForm
+        title={t('stt.provider.title')}
+        dirty={dirty}
+        busy={update.isPending}
+        invalid={!urlValid}
+        onSubmit={() => {
+          // A displayed test verdict applies only to the settings it tested.
+          test.reset()
+          update.mutate({
+            sttBaseUrl: baseUrl,
+            sttModel: model,
+            sttSecret: secret,
+            sttCleanupModel: cleanupModel,
+          })
+        }}
+        onReset={reset}
+        extra={<>
+          {/*
+           * Use saved settings, not the form: testing values unknown to the server would
+           * validate something different from what dictation uses.
+           */}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            icon={<RadioTower size={14} />}
+            disabled={!configured || dirty || test.isPending}
+            onClick={() => test.mutate()}
+          >
+            {t('stt.test.button')}
+          </Button>
+          {/* A disabled button without a visible reason looks broken; one line explains it. */}
+          {update.isSuccess && !dirty ? (
+            <span className="text-xs text-positive">{t('settings.saved')}</span>
+          ) : dirty ? (
+            <span className="text-xs text-ink-faint">{t('stt.test.saveFirst')}</span>
+          ) : settings && !configured ? (
+            <span className="text-xs text-ink-faint">{t('stt.test.needsConfig')}</span>
+          ) : null}
+        </>}
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {PRESETS.map((preset) => (
+            <button
+              key={preset.name}
+              type="button"
+              onClick={() => {
+                setBaseUrl(preset.baseUrl)
+                setModel(preset.model)
+                setCleanupModel(preset.cleanupModel)
+              }}
+              className={cx(
+                'rounded-md border px-2 py-0.5 text-xs transition-colors',
+                preset.baseUrl === baseUrl && preset.model === model
+                  ? 'border-accent bg-accent-wash text-ink'
+                  : 'border-line text-ink-faint hover:border-line-strong hover:text-ink-soft',
+              )}
+            >
+              {preset.name}
+            </button>
+          ))}
+        </div>
 
-            <Field
-              label={t('stt.baseUrl.label')}
-              hint={t('stt.baseUrl.hint')}
-              error={urlValid ? undefined : t('stt.baseUrl.invalid')}
-              value={baseUrl}
-              spellCheck={false}
-              placeholder="https://api.mistral.ai/v1"
-              onChange={(event) => setBaseUrl(event.target.value)}
-            />
+        <Field
+          label={t('stt.baseUrl.label')}
+          hint={t('stt.baseUrl.hint')}
+          error={urlValid ? undefined : t('stt.baseUrl.invalid')}
+          value={baseUrl}
+          spellCheck={false}
+          placeholder="https://api.mistral.ai/v1"
+          onChange={(event) => setBaseUrl(event.target.value)}
+        />
 
-            <Field
-              label={t('stt.model.label')}
-              value={model}
-              spellCheck={false}
-              placeholder="voxtral-mini-latest"
-              onChange={(event) => setModel(event.target.value)}
-            />
+        <Field
+          label={t('stt.model.label')}
+          value={model}
+          spellCheck={false}
+          placeholder="voxtral-mini-latest"
+          onChange={(event) => setModel(event.target.value)}
+        />
 
-            {secrets.length > 0 ? (
-              <Select
-                label={t('stt.secret.label')}
-                value={secret}
-                placeholder={t('stt.secret.placeholder')}
-                options={secrets.map(({ name }) => ({
-                  value: name,
-                  label: name,
-                  icon: <KeyRound size={14} />,
-                }))}
-                onChange={setSecret}
-              />
-            ) : (
-              <Banner tone="info">
-                {t('stt.secret.none')}{' '}
-                <Link to="/settings/secrets" className="underline">
-                  {t('stt.secret.manage')}
-                </Link>
-              </Banner>
-            )}
+        {secrets.length > 0 ? (
+          <Select
+            label={t('stt.secret.label')}
+            value={secret}
+            placeholder={t('stt.secret.placeholder')}
+            options={secrets.map(({ name }) => ({
+              value: name,
+              label: name,
+              icon: <KeyRound size={14} />,
+            }))}
+            onChange={setSecret}
+          />
+        ) : (
+          // A call to action, not an explanation: without a secret there is nothing to pick.
+          <Banner tone="info">
+            {t('stt.secret.none')}{' '}
+            <Link to="/settings/secrets" className="underline">
+              {t('stt.secret.manage')}
+            </Link>
+          </Banner>
+        )}
 
-            <Field
-              label={t('stt.cleanupModel.label')}
-              hint={t('stt.cleanupModel.hint')}
-              icon={<Sparkles size={14} />}
-              value={cleanupModel}
-              spellCheck={false}
-              placeholder="mistral-small-latest"
-              onChange={(event) => setCleanupModel(event.target.value)}
-            />
+        <Field
+          label={t('stt.cleanupModel.label')}
+          hint={t('stt.cleanupModel.hint')}
+          icon={<Sparkles size={14} />}
+          value={cleanupModel}
+          spellCheck={false}
+          placeholder="mistral-small-latest"
+          onChange={(event) => setCleanupModel(event.target.value)}
+        />
 
-            {update.error instanceof ApiRequestError ? (
-              <Banner tone="critical">{update.error.message}</Banner>
-            ) : null}
+        {update.error instanceof ApiRequestError ? (
+          <Banner tone="critical">{update.error.message}</Banner>
+        ) : null}
 
-            {test.error instanceof Error ? (
-              <Banner tone="critical">{test.error.message}</Banner>
-            ) : null}
-            {test.data ? (
-              <Banner tone="positive">
-                {test.data.cleanupTested ? t('stt.test.okCleanup') : t('stt.test.ok')}
-              </Banner>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={!urlValid || !dirty || update.isPending}>
-                {t('stt.save')}
-              </Button>
-              {/*
-               * Use saved settings, not the form: testing values unknown to the server would
-               * validate something different from what dictation uses.
-               */}
-              <Button
-                type="button"
-                variant="ghost"
-                icon={<RadioTower size={14} />}
-                disabled={!configured || dirty || test.isPending}
-                onClick={() => test.mutate()}
-              >
-                {t('stt.test.button')}
-              </Button>
-              {/*
-               * A disabled button without a visible reason looks broken; one line explains it.
-               */}
-              {update.isSuccess && !dirty ? (
-                <span className="text-xs text-positive">{t('settings.saved')}</span>
-              ) : dirty ? (
-                <span className="text-xs text-ink-faint">{t('stt.test.saveFirst')}</span>
-              ) : settings && !configured ? (
-                <span className="text-xs text-ink-faint">{t('stt.test.needsConfig')}</span>
-              ) : null}
-            </div>
-          </form>
-        </CardBody>
-      </Card>
-
-      <Banner tone="info">{t('stt.how')}</Banner>
+        {test.error instanceof Error ? (
+          <Banner tone="critical">{test.error.message}</Banner>
+        ) : null}
+        {test.data ? (
+          <Banner tone="positive">
+            {test.data.cleanupTested ? t('stt.test.okCleanup') : t('stt.test.ok')}
+          </Banner>
+        ) : null}
+      </SettingsForm>
     </div>
   )
 }

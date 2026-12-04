@@ -11,6 +11,7 @@ import { UpdateDot } from '../components/UpdateDot'
 import { AgentIcon } from '../components/AgentIcon'
 import { useMediaQuery } from '../lib/viewport'
 import { Field, IconButton, cx } from '../components/ui'
+import { SettingsHeader } from '../components/settings/SettingsKit'
 
 /**
  * Settings grouped by category.
@@ -317,13 +318,14 @@ export function SettingsLayout() {
   const wide = useMediaQuery('(min-width: 64rem)')
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col gap-6 p-4 lg:flex-row lg:gap-8 lg:p-8">
+    <div className="flex h-full min-h-0 w-full flex-col gap-6 p-4 lg:flex-row lg:gap-0 lg:p-0">
       {/*
        * Scroll the menu independently so short pages stay short and long pages retain navigation.
        * On phones, show either the menu or its detail, as both cannot fit side by side.
        */}
-      <nav aria-label={t('settings.title')} className={cx('flex min-h-0 flex-1 flex-col lg:w-56 lg:flex-none', !onIndex && 'hidden lg:flex')}>
-        <h1 className="mb-3 px-1 text-lg font-semibold tracking-tight">{t('settings.title')}</h1>
+      {/* On large screens the list reads as the app's navigation column: same width, surface and edge. */}
+      <nav aria-label={t('settings.title')} className={cx('settings-nav flex min-h-0 flex-1 flex-col lg:flex-none', !onIndex && 'hidden lg:flex')}>
+        <h1 className="mb-3 px-1 text-lg font-semibold tracking-tight lg:mb-2 lg:flex lg:min-h-[50px] lg:items-center lg:text-sm">{t('settings.title')}</h1>
         <div className="mb-3 flex shrink-0 items-end gap-1">
           <div className="min-w-0 flex-1">
             <Field type="search" label={t('settings.search')} icon={<Search size={14} />} value={query}
@@ -396,7 +398,7 @@ export function SettingsLayout() {
       </nav>
 
       <div key={pathname} className={cx(
-        'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain',
+        'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain lg:p-8',
         onIndex && 'hidden lg:block',
       )}>
         {/*
@@ -404,68 +406,15 @@ export function SettingsLayout() {
          * the first. Redirect based on actual width, not CSS `hidden`: hidden elements stay
          * mounted and would redirect the phone list too.
          */}
-        {onIndex ? wide ? <Navigate to={sections[0]?.to ?? 'a-propos'} replace /> : null : <Outlet />}
+        {/*
+         * A reading width, centred in the space left by the list: full width put a row's control
+         * a whole screen away from its label. T3 Code caps and centres its settings the same way.
+         */}
+        {onIndex ? wide ? <Navigate to={sections[0]?.to ?? 'a-propos'} replace /> : null : <div className="mx-auto max-w-4xl"><Outlet /></div>}
       </div>
     </div>
   )
 }
 
-/** Back to the list on touch layouts only; elsewhere the column is already visible. */
-export function SectionHeader({
-  title,
-  description,
-  badge,
-}: {
-  title: string
-  description?: string
-  /** Beside the title: status applies to the whole section, not a card. */
-  badge?: ReactNode
-}) {
-  const t = useTranslate()
-  return (
-    <header className="mb-4 flex flex-col gap-1">
-      <NavLink
-        to="/settings"
-        className="flex items-center gap-1 text-sm text-ink-faint hover:text-ink lg:hidden"
-      >
-        <ChevronRight size={14} className="rotate-180" />
-        {t('settings.title')}
-      </NavLink>
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-        {badge}
-      </div>
-      {description ? <p className="text-sm text-ink-faint">{description}</p> : null}
-    </header>
-  )
-}
-
-/**
- * Settings-list header: title, entry count and add action.
- *
- * List before form: users open registries to inspect contents more often than to add entries. A
- * permanently expanded top form pushed what they came to see below the fold.
- */
-export function ListHeading({
-  title,
-  count,
-  action,
-}: {
-  title: string
-  count?: number
-  action?: ReactNode
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-soft">
-        {title}
-        {count ? (
-          <span className="rounded-full bg-surface-high px-1.5 text-xs font-medium text-ink-faint tabular-nums">
-            {count}
-          </span>
-        ) : null}
-      </h2>
-      {action}
-    </div>
-  )
-}
+/** Kept for sections not yet moved to the settings kit: same header, same place. */
+export const SectionHeader = SettingsHeader

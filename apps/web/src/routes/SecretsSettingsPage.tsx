@@ -1,18 +1,8 @@
 import { KeyRound, Plus, ShieldCheck, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import type { Secret } from '@sillage/protocol'
-import {
-  Badge,
-  Banner,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  ConfirmDialog,
-  EmptyState,
-  Field,
-} from '../components/ui'
-import { ListHeading, SectionHeader } from './SettingsPage'
+import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
+import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { locale, useTranslate } from '../lib/i18n'
 import { useDeleteSecret, usePutSecret, useSecrets } from '../lib/secrets'
@@ -57,147 +47,95 @@ export function SecretsSettingsPage() {
     setAdding(true)
   }
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    putSecret.mutate({ name: name.trim(), value }, { onSuccess: () => setAdding(false) })
-  }
-
   const secrets = data?.secrets ?? []
-  const addButton = (
-    <Button size="sm" icon={<Plus size={15} />} disabled={adding} onClick={openForm}>
-      {t('secrets.create.open')}
-    </Button>
-  )
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader
+      <SettingsHeader
         title={t('secrets.section.title')}
         description={t('secrets.section.description')}
+        hint={t('secrets.banner')}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('secrets.create.open')}</Button>}
       />
 
-      <Banner tone="info">{t('secrets.banner')}</Banner>
+      {secrets.length === 0 ? (
+        <EmptyState icon={<KeyRound size={22} />} title={t('secrets.empty.title')} description={t('secrets.empty.description')} />
+      ) : (
+        <SettingsGroup title={t('secrets.existing.title')} count={secrets.length}>
+          {secrets.map((secret) => <SecretRow key={secret.name} secret={secret} />)}
+        </SettingsGroup>
+      )}
 
-      <section className="flex flex-col gap-2">
-        <ListHeading
-          title={t('secrets.existing.title')}
-          count={secrets.length}
-          action={secrets.length > 0 ? addButton : null}
+      <FormDialog
+        open={adding}
+        onOpenChange={setAdding}
+        title={t('secrets.create.title')}
+        // Said where the value is typed, not on the page: a secret is never read back.
+        hint={t('secrets.writeOnly')}
+        submitLabel={putSecret.isPending ? t('secrets.create.pending') : t('secrets.create.action')}
+        busy={putSecret.isPending}
+        submitDisabled={!name.trim() || !value}
+        onSubmit={() => putSecret.mutate({ name: name.trim(), value }, { onSuccess: () => setAdding(false) })}
+      >
+        <Field
+          label={t('secrets.name.label')}
+          hint={t('secrets.name.hint')}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          pattern="[A-Za-z0-9_]+"
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoFocus
+          required
         />
-
-        {adding ? (
-          <Card>
-            <CardHeader title={t('secrets.create.title')} icon={<KeyRound size={16} />} />
-            <CardBody>
-              <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field
-                  label={t('secrets.name.label')}
-                  hint={t('secrets.name.hint')}
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  pattern="[A-Za-z0-9_]+"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  autoFocus
-                  required
-                />
-                <Field
-                  label={t('secrets.value.label')}
-                  hint={t('secrets.value.hint')}
-                  type="password"
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                  // The browser password manager has nothing to save here.
-                  autoComplete="off"
-                  required
-                />
-                {/*
-                 * At input time, not page top, with an informational tone: a red banner above
-                 * everything looked like an error before any action.
-                 */}
-                <Banner tone="info">{t('secrets.writeOnly')}</Banner>
-                {errorOf(putSecret.error) ? <Banner>{errorOf(putSecret.error)}</Banner> : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" disabled={putSecret.isPending}>
-                    {putSecret.isPending ? t('secrets.create.pending') : t('secrets.create.action')}
-                  </Button>
-                  <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
-                    {t('common.cancel')}
-                  </Button>
-                </div>
-              </form>
-            </CardBody>
-          </Card>
-        ) : null}
-
-        {secrets.length === 0 ? (
-          adding ? null : (
-            <EmptyState
-              icon={<KeyRound size={22} />}
-              title={t('secrets.empty.title')}
-              description={t('secrets.empty.description')}
-              action={addButton}
-            />
-          )
-        ) : (
-          secrets.map((secret) => <SecretCard key={secret.name} secret={secret} />)
-        )}
-      </section>
+        <Field
+          label={t('secrets.value.label')}
+          hint={t('secrets.value.hint')}
+          type="password"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          // The browser password manager has nothing to save here.
+          autoComplete="off"
+          required
+        />
+        {errorOf(putSecret.error) ? <Banner>{errorOf(putSecret.error)}</Banner> : null}
+      </FormDialog>
     </div>
   )
 }
 
-function SecretCard({ secret }: { secret: Secret }) {
+function SecretRow({ secret }: { secret: Secret }) {
   const t = useTranslate()
   const deleteSecret = useDeleteSecret()
   const [confirming, setConfirming] = useState(false)
+  const used = secret.usedBy.length > 0
 
   return (
-    <Card>
-      <CardBody className="flex items-start gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono font-medium">{secret.name}</span>
-            {/*
-             * Usage sites make deletion decidable: without them, deleting is a bet that no MCP
-             * server depends on the secret.
-             */}
-            {secret.usedBy.length > 0 ? (
-              <Badge tone="accent">
-                {t('secrets.usedBy', { servers: secret.usedBy.join(', ') })}
-              </Badge>
-            ) : (
-              <Badge>{t('secrets.usedBy.none')}</Badge>
-            )}
-          </div>
-          <p className="text-xs text-ink-faint">
-            {t('secrets.updatedAt', {
-              date: new Date(secret.updatedAt).toLocaleString(locale()),
-            })}
-          </p>
-        </div>
+    <SettingsRow
+      icon={<KeyRound size={16} />}
+      title={<span className="truncate font-mono">{secret.name}</span>}
+      // Usage sites make deletion decidable: without them, deleting is a bet that no MCP server
+      // depends on the secret.
+      detail={[
+        used ? t('secrets.usedBy', { servers: secret.usedBy.join(', ') }) : t('secrets.usedBy.none'),
+        t('secrets.updatedAt', { date: new Date(secret.updatedAt).toLocaleString(locale()) }),
+      ].join(' · ')}
+    >
+      <IconButton label={t('secrets.action.delete')} onClick={() => setConfirming(true)} className="hover:text-critical">
+        <Trash2 size={15} />
+      </IconButton>
 
-        <Button
-          size="sm"
-          variant="danger"
-          icon={<Trash2 size={15} />}
-          onClick={() => setConfirming(true)}
-        >
-          {t('secrets.action.delete')}
-        </Button>
-
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          title={t('secrets.delete.title', { name: secret.name })}
-          confirmLabel={t('secrets.delete.confirm')}
-          tone="critical"
-          busy={deleteSecret.isPending}
-          onConfirm={() => deleteSecret.mutate(secret.name)}
-        >
-          {t('secrets.delete.body')}
-        </ConfirmDialog>
-      </CardBody>
-    </Card>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('secrets.delete.title', { name: secret.name })}
+        confirmLabel={t('secrets.delete.confirm')}
+        tone="critical"
+        busy={deleteSecret.isPending}
+        onConfirm={() => deleteSecret.mutate(secret.name)}
+      >
+        {t('secrets.delete.body')}
+      </ConfirmDialog>
+    </SettingsRow>
   )
 }

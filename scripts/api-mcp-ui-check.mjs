@@ -77,9 +77,10 @@ async function exercise(context, base, profile) {
     await page.setViewportSize(viewport)
     await page.goto(`${base}/settings/api`)
     await page.getByRole('heading', { name: 'API et MCP', exact: true }).waitFor()
-    if (!(await page.getByRole('heading', { name: 'API REST', exact: true }).isVisible())) await page.getByText('Brancher un client externe', { exact: true }).click()
-    await page.getByRole('heading', { name: 'API REST', exact: true }).waitFor()
-    assert.ok(await page.getByRole('heading', { name: 'Serveur MCP', exact: true }).isVisible())
+    // Both entry points are rows of the "Brancher un client externe" group, always shown.
+    const surfaces = page.getByRole('region', { name: 'Brancher un client externe', exact: true })
+    await surfaces.getByText('API REST', { exact: true }).waitFor()
+    assert.ok(await surfaces.getByText('Serveur MCP', { exact: true }).isVisible())
     await page.screenshot({ path: join(shots, `${profile}-${name}-overview.png`), fullPage: true })
     if (name === 'wide') {
       const bounds = await page.locator('[data-api-settings]').boundingBox()

@@ -1,8 +1,7 @@
 import { HowItWorks, INSTRUCTIONS_HELP } from '../components/instructions/HowItWorks'
 import { GlobalInstructions } from '../components/instructions/Instructions'
-import { Banner } from '../components/ui'
+import { SettingsGroup, SettingsHeader } from '../components/settings/SettingsKit'
 import { useTranslate } from '../lib/i18n'
-import { SectionHeader } from './SettingsPage'
 
 /**
  * Global SILLAGE.md section, injected into every instance session, Claude and Codex alike.
@@ -12,10 +11,12 @@ export function InstructionsSettingsPage() {
   const t = useTranslate()
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeader title={t('instructions.section.title')} description={t('instructions.section.description')} />
-      <Banner tone="info">{t('instructions.section.banner')}</Banner>
-      <HowItWorks items={INSTRUCTIONS_HELP} />
-      <GlobalInstructions />
+      <SettingsHeader title={t('instructions.section.title')} description={t('instructions.section.description')} hint={t('instructions.section.banner')} />
+      {/* The mechanism stays one click away beside the editor, as on the project page: six points are too many for a tooltip. */}
+      <SettingsGroup plain>
+        <HowItWorks items={INSTRUCTIONS_HELP} />
+        <GlobalInstructions />
+      </SettingsGroup>
     </div>
   )
 }
