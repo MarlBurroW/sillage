@@ -340,6 +340,9 @@ function openWindow(): BrowserWindow {
     minHeight: 480,
     show: false,
     title: 'Sillage',
+    // Linux has no icon embedded in the executable: under X11, an AppImage without a
+    // .desktop entry would show a generic one. Wayland ignores this and uses the entry.
+    ...(process.platform === 'linux' ? { icon: join(__dirname, 'icon.png') } : {}),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

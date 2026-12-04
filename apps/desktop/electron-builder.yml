@@ -66,6 +66,12 @@ linux:
     - AppImage
   category: Development
   executableName: sillage
+  # Sized set for /usr/share/icons/hicolor: generated from icon.png alone, the icon
+  # landed only in 1024x1024, a size hicolor does not declare, so docks showed a gear.
+  icon: icons
+  # Name the .desktop file after package.json desktopName, which Electron also uses as
+  # the window's app_id / WM_CLASS: docks need both to match to show the icon.
+  syncDesktopName: true
   # The .deb requires a maintainer; otherwise electron-builder asks for an author
   # email, which would be published in every package.
   maintainer: MarlBurroW (https://github.com/MarlBurroW/sillage)
