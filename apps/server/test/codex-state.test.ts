@@ -77,6 +77,11 @@ test('recherche, images, sommeil, compaction et revue ont un rendu normalisé', 
   assert.ok(completed.some((event) => event.type === 'agent.notice' && event.code === 'enteredReviewMode'))
 })
 
+test('a Codex reasoning item opens its message as it starts, its summary only comes at the end', () => {
+  const item: ThreadItem = { type: 'reasoning', id: 'rs_1', summary: [], content: [] }
+  assert.deepEqual(startedItem(item, 'spawn'), [{ type: 'thinking.delta', messageId: 'rs_1', text: '', parentToolCallId: 'spawn' }])
+})
+
 test('generated image file IDs use the saved file without inventing a remote URL', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'sillage-generated-image-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))

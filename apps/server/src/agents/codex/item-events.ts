@@ -75,6 +75,10 @@ function imageViewOutput(cwd: string, path: string): unknown {
 
 export function startedItem(item: ThreadItem, parentToolCallId: string | null): SillageEvent[] {
   if (item.type === 'contextCompaction') return [{ type: 'context.compaction_started' }]
+  // Codex streams no reasoning: its summary comes in one piece as the item completes (probed on
+  // 0.172.0, `summary` auto or detailed). Opening the message now shows the reasoning while it
+  // runs and dates its start, so the thread can tell how long it lasted.
+  if (item.type === 'reasoning') return [{ type: 'thinking.delta', messageId: item.id, text: '', parentToolCallId }]
   const action = tool(item)
   return action ? [{ type: 'tool.started', toolCallId: item.id, ...action, parentToolCallId } satisfies ToolStart] : []
 }

@@ -82,3 +82,22 @@ test('a sub-agent reasoning beside the main thread keeps its own span', () => {
   ])
   assert.deepEqual(spans(fold(coalesceDeltas(entries))), { main: 5000, sub: 1000 })
 })
+
+test('Codex: reasoning opened by its item start lasts until its summary, which comes whole at the end', () => {
+  const pending = (state: ChatState) => state.items.flatMap((item) => item.kind === 'message' && item.thinkingPending ? [item.id] : [])
+  const opened = journal([[1000, thinks('r1', '')]])
+  // Shown while it runs, before any text.
+  assert.deepEqual(pending(fold(opened)), ['r1'])
+  const entries = journal([
+    [1000, thinks('r1', '')],
+    [6900, thinks('r1', '**Computing the count**')],
+    [6901, completes('r1', [{ type: 'thinking', text: '**Computing the count**' }])],
+    [7000, writes('a1', '42')],
+  ])
+  assert.deepEqual(spans(fold(entries)), { r1: 5901, a1: undefined })
+  assert.deepEqual(spans(fold(coalesceDeltas(entries))), { r1: 5901, a1: undefined })
+  assert.deepEqual(pending(fold(entries)), [])
+  // An interrupted turn never completes the item: the line must stop pulsing.
+  const cut = fold(journal([[1000, thinks('r2', '')], [2000, { type: 'session.ended', reason: 'interrupted' }]]))
+  assert.deepEqual(pending(cut), [])
+})

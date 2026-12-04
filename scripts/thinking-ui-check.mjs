@@ -64,6 +64,8 @@ async function mount(page, toolStyle, display) {
         tool('t1', 'Read', { file_path: 'apps/server/src/agents/codex/runner.ts' }),
         message('m3', [], { streamingThinking: long }),
       ],
+      // Codex announces reasoning as it starts and sends its summary whole at the end.
+      starting: [tool('t1', 'Read', { file_path: 'apps/server/src/agents/codex/runner.ts' }), message('m5', [], { thinkingPending: true })],
       liveShort: [message('m4', [], { streamingThinking: 'Je vérifie le découpage.' })],
       answering: [message('m3', [], { streamingThinking: long, streamingText: 'Voici le résultat.' })],
     }
@@ -116,6 +118,10 @@ try {
         await live.locator('.sg-thinking-clipped').waitFor()
         assert.match(await live.locator('.sg-thinking-body').innerText(), /Étape 14/)
         await page.screenshot({ path: `${output}/live-${width}.png`, fullPage: true })
+        await page.evaluate(() => window.setItems(window.cases.starting))
+        await page.locator('.sg-thinking-pending').waitFor()
+        assert.equal(await page.locator('.sg-thinking-body, .sg-thinking svg').count(), 0, 'Started reasoning shows its pulsing line, nothing to unfold')
+        await page.screenshot({ path: `${output}/starting-${width}.png`, fullPage: true })
         await page.evaluate(() => window.setItems(window.cases.liveShort))
         await page.locator('.sg-thinking-live .sg-thinking-body').waitFor()
         assert.equal(await page.locator('.sg-thinking-clipped').count(), 0, 'Short reasoning is not faded')
@@ -143,6 +149,8 @@ try {
       await page.locator('.sg-thinking-pending').waitFor()
       assert.equal(await page.locator('.sg-thinking-body').count(), 0, 'Live reasoning stays folded')
       await page.screenshot({ path: `${output}/folded-live-${width}.png`, fullPage: true })
+      await page.evaluate(() => window.setItems(window.cases.starting))
+      await page.waitForFunction(() => document.querySelector('.sg-thinking-pending') && !document.querySelector('.sg-thinking-body'))
       await context.close()
     }
 
@@ -152,6 +160,8 @@ try {
       assert.equal(await page.locator('.sg-thinking').count(), 0)
       assert.match(await page.locator('main').innerText(), /C’est corrigé/)
       await page.evaluate(() => window.setItems(window.cases.live))
+      await page.waitForFunction(() => !document.querySelector('.sg-thinking'))
+      await page.evaluate(() => window.setItems(window.cases.starting))
       await page.waitForFunction(() => !document.querySelector('.sg-thinking'))
       await page.screenshot({ path: `${output}/hidden-${width}.png`, fullPage: true })
       await context.close()

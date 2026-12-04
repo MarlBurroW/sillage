@@ -44,6 +44,12 @@ export interface MessageItem {
    * reasoning and on messages without reasoning.
    */
   thinkingEndedAt?: number
+  /**
+   * Reasoning has opened and not closed yet, even with no text so far. Codex announces a reasoning
+   * item when it starts but sends its summary in one piece as it ends, so without this the thread
+   * showed nothing while it thought. Cleared at the first text, completion, or the end of the turn.
+   */
+  thinkingPending?: boolean
   /** Call that spawned the subagent authoring this message. Null for the main agent. */
   parentToolCallId: string | null
 }
@@ -620,7 +626,7 @@ export function hasThinking(message: MessageItem): boolean {
  */
 export function hasVisibleContent(item: ChatItem, thinkingShown = true): boolean {
   if (item.kind !== 'message') return true
-  if (item.streamingText.trim() || (thinkingShown && item.streamingThinking.trim())) return true
+  if (item.streamingText.trim() || (thinkingShown && (item.streamingThinking.trim() || item.thinkingPending))) return true
   return renderableBlocks(item.blocks).some((block) => thinkingShown || block.type !== 'thinking')
 }
 
@@ -704,8 +710,9 @@ function updateMessage(
  * and after a reload.
  */
 function endThinking(message: MessageItem, ts: number): MessageItem {
-  if (message.thinkingEndedAt !== undefined || !hasThinking(message)) return message
-  return { ...message, thinkingEndedAt: ts }
+  const { thinkingPending: _pending, ...settled } = message
+  if (message.thinkingEndedAt !== undefined || !hasThinking(message)) return _pending ? settled : message
+  return { ...settled, thinkingEndedAt: ts }
 }
 
 /**
@@ -751,6 +758,11 @@ function closeRunningTools(state: ChatState, preserveBackground = false): void {
     if (item.kind === 'tool' && item.status === 'running') {
       if (preserveBackground && state.background.some((task) => task.id === item.id)) return
       replaceItem(state, index, { ...item, status: 'interrupted' as const })
+    }
+    // Reasoning cut off with the turn never gets its completion and would pulse forever.
+    if (item.kind === 'message' && item.thinkingPending) {
+      const { thinkingPending: _pending, ...settled } = item
+      replaceItem(state, index, settled)
     }
   })
 }
@@ -914,6 +926,8 @@ export function applyEvent(
       updateMessage(state, event.messageId, 'assistant', ts, seq, event.parentToolCallId, (message) => ({
         ...message,
         streamingThinking: message.streamingThinking + event.text,
+        // An empty delta opens the reasoning before any text: see `thinkingPending`.
+        ...(message.thinkingEndedAt === undefined && !message.blocks.length ? { thinkingPending: true } : {}),
       }))
       break
     }
