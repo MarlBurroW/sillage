@@ -168,6 +168,42 @@ try {
   // A search whose results take a while: the old page stays on screen until they arrive.
   pages.search = `<title>Search</title><form action="/slow-result"><input name="q" aria-label="Query"><button>Search</button></form>
     <a href="/slow-result?q=link">Slow link</a>`
+  // Chat composers that keep their own model, as rich text editors do, and ignore what the page
+  // shows: one takes edits from `beforeinput` (Slate, Discord's), the other from `textInput`
+  // (React's onBeforeInput, Draft.js). Enter sends the model, tested the way chat apps test it.
+  pages.chat = `<title>Chat</title><ul aria-label="Sent"></ul>
+    <div contenteditable="true" role="textbox" aria-label="Message" data-from="beforeinput"></div>
+    <div contenteditable="true" role="textbox" aria-label="Reply" data-from="textInput"></div>
+    <script>
+      for (const box of document.querySelectorAll('[contenteditable]')) {
+        let model = ''
+        const render = () => { box.textContent = model; getSelection().collapse(box, box.childNodes.length) }
+        // A selection over the text (what filling leaves) is replaced; otherwise the caret is at the end.
+        const edit = (text, back) => {
+          const all = !getSelection().isCollapsed
+          model = all ? text : back ? model.slice(0, -1) : model + text
+          render()
+        }
+        box.addEventListener(box.dataset.from, (event) => {
+          event.preventDefault()
+          edit(event.data ?? '', event.inputType === 'deleteContentBackward')
+        })
+        box.addEventListener('keydown', (event) => {
+          if (event.keyCode === 8 && box.dataset.from === 'textInput') {
+            event.preventDefault()
+            edit('', true)
+          }
+          if (event.keyCode !== 13) return
+          event.preventDefault()
+          if (!model) return
+          const item = document.createElement('li')
+          item.textContent = box.getAttribute('aria-label') + ': ' + model
+          document.querySelector('ul').append(item)
+          model = ''
+          render()
+        })
+      }
+    </script>`
   app.get('/page/:name', async (request, reply) => reply.type('text/html').send(pages[request.params.name] ?? 'missing'))
   app.get('/slow-result', async (request, reply) => {
     await delay(1500)
@@ -237,9 +273,10 @@ try {
   }
 
   // 4. Zero-click link: the ticket in config.json enrolls the browser on its own.
-  const device = await timed('enrollment and handshake', () => until('linked browser', () => hub.devicesOf?.('alex')?.[0] ?? linked(hub, 'alex')))
+  // The device row exists from enrollment on; the handshake that brings it online comes after.
+  const device = await timed('enrollment and handshake', () => until('linked browser', () => hub.devicesOf?.('alex')?.find((entry) => entry.online) ?? linked(hub, 'alex')))
   log('linked', device)
-  assert.equal(await inWorker('chrome.storage.session.get("status").then((s) => s.status)'), 'connected')
+  await until('extension connected', async () => (await inWorker('chrome.storage.session.get("status").then((s) => s.status)')) === 'connected')
   const foreign = await new Promise((resolve) => {
     const socket = new WebSocket(`${base.replace('http', 'ws')}/api/user-browser/extension`)
     socket.addEventListener('close', (event) => resolve(event.code))
@@ -463,6 +500,17 @@ image.save('${join(shots, 'overlay.png')}')`])
   const followed = await timed('tools: click a link to a slow page', () => ub.call('browser_click', { element: 'Slow link', target: refOf(linkPage.text, /link "Slow link"/) }))
   assert.match(followed.text, /Results for link/, followed.text)
   log('actions that load a slow page answer with the new page')
+  const chat = await ub.call('browser_navigate', { url: `${base}/page/chat` })
+  const messageRef = refOf(chat.text, /textbox "Message"/)
+  const replyRef = refOf(chat.text, /textbox "Reply"/)
+  assert.ok(messageRef && replyRef, chat.text)
+  const sent = await timed('tools: type + submit in a rich editor', () => ub.call('browser_type', { element: 'Message', target: messageRef, text: 'Bonjour', submit: true }))
+  assert.match(sent.text, /listitem[^\n]*"Message: Bonjour"/, sent.text)
+  await ub.call('browser_type', { element: 'Reply', target: replyRef, text: 'Salut' })
+  for (const key of ['Backspace', 'e', 'Enter']) assert.ok(!(await ub.call('browser_press_key', { key })).isError)
+  const replied = await ub.call('browser_snapshot', {})
+  assert.match(replied.text, /listitem[^\n]*"Reply: Salue"/, replied.text)
+  log('rich editors with their own model get the text, and Enter sends it')
   const stale = await ub.call('browser_click', { target: 'e999' })
   log('stale reference:', stale.text.split('\n').at(-1))
   assert.ok(stale.isError)
