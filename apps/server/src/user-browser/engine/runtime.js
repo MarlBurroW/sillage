@@ -56,18 +56,64 @@ function createEngine(injected, version) {
     if (!injected.elementState(element, 'enabled').matches) throw new Error('The element is disabled.')
   }
 
+  const isField = (element) => element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+
+  /** The browser's editing command for each kind of edit, as `beforeinput` names them. */
+  const COMMANDS = { insertText: 'insertText', insertParagraph: 'insertParagraph', insertLineBreak: 'insertLineBreak', deleteContentBackward: 'delete', deleteContentForward: 'forwardDelete' }
+
+  /**
+   * One edit in a rich text editor, offered the way typing offers it. Many editors keep their own
+   * model and only take edits from events that `execCommand` does not fire: the page would show
+   * the text while the model stayed empty, and Enter would send nothing (Discord). So typed text
+   * first goes out as `textInput`, which React's `onBeforeInput` listens to (Draft.js, older
+   * Slate), then every edit as `beforeinput` with the range it replaces (Slate, Lexical). An editor
+   * that takes the edit cancels the event. When none does, the browser's own editing makes it, for
+   * editors that read the page instead (ProseMirror, Quill). True when the editor took it.
+   */
+  function editRich(target, inputType, data) {
+    if (inputType === 'insertText' && data) {
+      // Dispatched by a page, `textInput` inserts nothing by itself.
+      const typed = document.createEvent('TextEvent')
+      typed.initTextEvent('textInput', true, true, window, data)
+      if (!target.dispatchEvent(typed)) return true
+    }
+    const selection = getSelection()
+    const range = selection && selection.rangeCount ? selection.getRangeAt(0) : null
+    const targetRanges = range ? [new StaticRange({ startContainer: range.startContainer, startOffset: range.startOffset, endContainer: range.endContainer, endOffset: range.endOffset })] : []
+    const event = new InputEvent('beforeinput', { bubbles: true, cancelable: true, composed: true, inputType, data: data ?? null, targetRanges })
+    if (!target.dispatchEvent(event)) return true
+    document.execCommand(COMMANDS[inputType], false, data)
+    return false
+  }
+
   /** Replaces the selection `fill()` left, the way typing would, so frameworks see an input. */
   function insertText(element, text) {
-    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+    if (isField(element)) {
       const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
       // React tracks values through the prototype setter: a plain assignment would be ignored.
       Object.getOwnPropertyDescriptor(proto, 'value').set.call(element, text)
       element.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }))
       element.dispatchEvent(new Event('change', { bubbles: true }))
+    } else if (text) {
+      editRich(element, 'insertText', text)
     } else {
-      // Rich editors (contenteditable) handle the editing command like typed text.
-      document.execCommand('insertText', false, text)
+      // Clearing: Delete on the selection, as Playwright does; editors handle that key themselves.
+      press('Delete')
     }
+  }
+
+  /** Just after the next `selectionchange` (or a moment, when none comes). */
+  function selectionSettled() {
+    return new Promise((resolve) => {
+      const done = () => {
+        document.removeEventListener('selectionchange', done)
+        clearTimeout(fallback)
+        // Some editors follow the selection a task after the event (older Slate): let them.
+        setTimeout(resolve)
+      }
+      const fallback = setTimeout(done, 100)
+      document.addEventListener('selectionchange', done)
+    })
   }
 
   const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable=""], [contenteditable="true"]'
@@ -81,6 +127,9 @@ function createEngine(injected, version) {
   }
 
   const CODES = { Enter: 'Enter', Tab: 'Tab', Escape: 'Escape', Backspace: 'Backspace', Delete: 'Delete', ' ': 'Space', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown' }
+  // Many pages still test the legacy `keyCode` (`=== 13` for Enter), which is 0 unless given.
+  const KEY_CODES = { Enter: 13, Tab: 9, Escape: 27, Backspace: 8, Delete: 46, ' ': 32, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, PageUp: 33, PageDown: 34 }
+  const keyCodeOf = (key) => KEY_CODES[key] ?? (/^[a-z\d]$/i.test(key) ? key.toUpperCase().charCodeAt(0) : 0)
 
   /** `Enter`, `a`, `Shift+Tab`, `Control+a`… Untrusted key events have no default action, so the ones agents rely on are performed here. */
   function press(combo) {
@@ -88,25 +137,33 @@ function createEngine(injected, version) {
     const key = parts.pop() || '+'
     const mods = new Set(parts.map((part) => part.toLowerCase()))
     const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body
+    const keyCode = keyCodeOf(key)
     const init = {
       key, code: CODES[key] ?? (key.length === 1 ? (/[a-z]/i.test(key) ? `Key${key.toUpperCase()}` : /\d/.test(key) ? `Digit${key}` : '') : key),
+      keyCode, which: keyCode,
       bubbles: true, cancelable: true, composed: true,
       ctrlKey: mods.has('control') || mods.has('ctrl'), shiftKey: mods.has('shift'), altKey: mods.has('alt'), metaKey: mods.has('meta') || mods.has('command'),
     }
     const allowed = target.dispatchEvent(new KeyboardEvent('keydown', init))
-    const editable = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target.isContentEditable
+    const field = isField(target)
+    const rich = !field && target.isContentEditable
+    const editable = field || rich
+    // Fields take the browser's editing; rich editors are offered the edit first (`editRich`).
+    const edit = (inputType, data) => (rich ? editRich(target, inputType, data) : document.execCommand(COMMANDS[inputType], false, data))
     const plain = !init.ctrlKey && !init.altKey && !init.metaKey
-    if (allowed && plain) {
-      if (key.length === 1) target.dispatchEvent(new KeyboardEvent('keypress', { ...init, charCode: key.charCodeAt(0) }))
+    const char = key === 'Enter' ? 13 : key.length === 1 ? key.charCodeAt(0) : 0
+    // A cancelled keypress cancels the typing too (ProseMirror inserts some characters on keypress).
+    const pressed = allowed && plain && (!char || target.dispatchEvent(new KeyboardEvent('keypress', { ...init, charCode: char, keyCode: char, which: char })))
+    if (pressed) {
       if (key === 'Enter') {
-        target.dispatchEvent(new KeyboardEvent('keypress', { ...init, charCode: 13 }))
         if (target instanceof HTMLInputElement && target.form) target.form.requestSubmit()
-        else if (target instanceof HTMLTextAreaElement || target.isContentEditable) document.execCommand('insertLineBreak')
+        else if (target instanceof HTMLTextAreaElement) edit('insertLineBreak')
+        else if (rich) edit(init.shiftKey ? 'insertLineBreak' : 'insertParagraph')
         else if (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement) target.click()
       } else if (key === 'Tab') focusNext(target, init.shiftKey)
-      else if (key === 'Backspace' && editable) document.execCommand('delete')
-      else if (key === 'Delete' && editable) document.execCommand('forwardDelete')
-      else if (key.length === 1 && editable) document.execCommand('insertText', false, key)
+      else if (key === 'Backspace' && editable) edit('deleteContentBackward')
+      else if (key === 'Delete' && editable) edit('deleteContentForward')
+      else if (key.length === 1 && editable) edit('insertText', key)
     } else if (allowed && init.ctrlKey && key.toLowerCase() === 'a' && editable) {
       document.execCommand('selectAll')
     }
@@ -165,14 +222,26 @@ function createEngine(injected, version) {
       return true
     },
 
-    type: ({ target, text, submit }) => {
+    type: async ({ target, text, submit }) => {
       const element = resolve(target)
       actionable(element)
       element.scrollIntoView({ block: 'center', inline: 'center' })
-      const outcome = injected.fill(element, String(text ?? ''))
+      const value = String(text ?? '')
+      const settled = selectionSettled()
+      const outcome = injected.fill(element, value)
       if (outcome === 'error:notconnected') throw new Error(`Reference ${target} is no longer on the page: take a new snapshot.`)
-      if (outcome === 'needsinput') insertText(document.activeElement || element, String(text ?? ''))
-      if (submit) press('Enter')
+      if (outcome === 'needsinput') {
+        const focused = document.activeElement || element
+        // Editors learn where the caret is from `selectionchange`, a task after `fill()` selected
+        // their content: typing before it would land where their own selection was.
+        if (!isField(focused)) await settled
+        insertText(focused, value)
+      }
+      if (submit) {
+        // An editor's own state follows its model a render later (React): Enter reads that state.
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        press('Enter')
+      }
       return true
     },
 
