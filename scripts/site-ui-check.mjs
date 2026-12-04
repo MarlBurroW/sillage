@@ -8,15 +8,15 @@ import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// Exercise the deployed Pages prefix without touching the running application.
+// Serve the site at the root of an address, as usesillage.dev does, without touching the running application.
 const site = fileURLToPath(new URL('../site/', import.meta.url))
 const repository = fileURLToPath(new URL('../', import.meta.url))
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.mp4': 'video/mp4' }
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://test').pathname)
-    const file = resolve(site, pathname.slice('/sillage/'.length) || 'index.html')
-    if (!pathname.startsWith('/sillage/') || !file.startsWith(site.endsWith(sep) ? site : site + sep)) throw new Error('Outside site')
+    const file = resolve(site, pathname.slice(1) || 'index.html')
+    if (!file.startsWith(site.endsWith(sep) ? site : site + sep)) throw new Error('Outside site')
     // Read before answering: a missing file must still be able to answer 404.
     const body = await readFile(file)
     response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(body)
@@ -28,7 +28,7 @@ const server = createServer(async (request, response) => {
 })
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
-const base = `http://127.0.0.1:${server.address().port}/sillage/`
+const base = `http://127.0.0.1:${server.address().port}/`
 const api = 'https://api.github.com/repos/MarlBurroW/sillage/releases/latest'
 const releases = 'https://github.com/MarlBurroW/sillage/releases/'
 const packages = ['win-x64.exe', 'mac-arm64.dmg', 'linux-amd64.deb', 'linux-arm64.deb', 'linux-x86_64.AppImage', 'linux-arm64.AppImage']
@@ -180,7 +180,7 @@ async function checkTabs(page, firstId, lastId, nextId) {
 }
 
 // The folder of the page under test: '' for English, 'fr/' for French.
-const folderOf = (page) => new URL(page.url()).pathname.replace('/sillage/', '').replace(/[^/]*$/, '')
+const folderOf = (page) => new URL(page.url()).pathname.slice(1).replace(/[^/]*$/, '')
 const isFrench = (page) => folderOf(page) === 'fr/'
 
 async function checkHome(page) {
@@ -406,9 +406,9 @@ async function checkLanguage(page, file, french) {
   const toggle = page.locator('[data-lang-switch]')
   assert.equal(await toggle.getAttribute('href'), french ? `../${file}` : `fr/${file}`, `${file}: language switch`)
   assert.equal(await toggle.getAttribute('hreflang'), french ? 'en' : 'fr')
-  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `https://marlburrow.github.io/sillage/${french ? 'fr/' : ''}${name}`)
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `https://usesillage.dev/${french ? 'fr/' : ''}${name}`)
   for (const [hreflang, prefix] of [['en', ''], ['fr', 'fr/'], ['x-default', '']]) {
-    assert.equal(await page.locator(`link[rel="alternate"][hreflang="${hreflang}"]`).getAttribute('href'), `https://marlburrow.github.io/sillage/${prefix}${name}`, `${file}: ${hreflang} alternate`)
+    assert.equal(await page.locator(`link[rel="alternate"][hreflang="${hreflang}"]`).getAttribute('href'), `https://usesillage.dev/${prefix}${name}`, `${file}: ${hreflang} alternate`)
   }
 }
 
@@ -470,7 +470,7 @@ try {
   await switching.waitForURL('**/fr/download.html')
   assert.equal(await switching.locator('html').getAttribute('lang'), 'fr')
   await switching.locator('[data-lang-switch]').click()
-  await switching.waitForURL('**/sillage/download.html')
+  await switching.waitForURL('**/download.html')
   assert.equal(await switching.locator('html').getAttribute('lang'), 'en')
   await switching.context().close()
   console.log('PASS language switch to the same page and back')
@@ -489,7 +489,7 @@ try {
   }
   await navigation.locator('.topbar .brand').click()
   await navigation.waitForURL('**/index.html')
-  assert.equal(new URL(navigation.url()).pathname, '/sillage/index.html')
+  assert.equal(new URL(navigation.url()).pathname, '/index.html')
   assert.equal(await navigation.locator('#site-nav [aria-current="page"]').count(), 0)
   await navigation.locator('[data-menu-toggle]').click()
   await navigation.setViewportSize({ width: 1440, height: 1000 })
@@ -679,31 +679,29 @@ try {
     await checkTheme(missing, '404.html', colorScheme)
     assert.equal(await missing.locator('.not-found-links a').count(), 4)
     await missing.locator('.not-found-links a[href="features.html"]').click()
-    assert.equal(new URL(missing.url()).pathname, '/sillage/features.html', 'Links on the 404 page start from the site')
+    assert.equal(new URL(missing.url()).pathname, '/features.html', 'Links on the 404 page start from the site')
     await missing.context().close()
   }
   console.log('PASS custom 404 page at any depth, in both themes')
 
   const missingFrench = await openPage('fr/une/vieille/adresse.html', { viewport: { width: 390, height: 844 } }, { missing: true })
-  await missingFrench.waitForURL('**/sillage/fr/404.html')
+  await missingFrench.waitForURL('**/fr/404.html')
   assert.equal(await missingFrench.locator('html').getAttribute('lang'), 'fr', 'A missing French address shows the French 404 page')
   assert.equal(await missingFrench.locator('.not-found-links a').count(), 4)
   await missingFrench.locator('.not-found-links a[href="features.html"]').click()
-  assert.equal(new URL(missingFrench.url()).pathname, '/sillage/fr/features.html', 'Links on the French 404 page stay in French')
+  assert.equal(new URL(missingFrench.url()).pathname, '/fr/features.html', 'Links on the French 404 page stay in French')
   await missingFrench.context().close()
   console.log('PASS French 404 page for missing French addresses')
 
   for (const asset of [...assets]) {
     const url = new URL(asset)
     if (url.origin !== new URL(base).origin) continue
-    assert.ok(url.pathname.startsWith('/sillage/'), `Asset escapes the Pages prefix: ${asset}`)
     const response = await fetch(url)
     assert.equal(response.status, 200, `Missing asset: ${asset}`)
     if (url.pathname.endsWith('.css')) {
       for (const match of (await response.text()).matchAll(/url\(['"]?([^)'"\s]+)['"]?\)/g)) {
         const reference = new URL(match[1], url)
         if (reference.origin === new URL(base).origin) {
-          assert.ok(reference.pathname.startsWith('/sillage/'))
           assert.equal((await fetch(reference)).status, 200, `Missing CSS asset: ${reference}`)
         }
       }
@@ -711,7 +709,6 @@ try {
   }
   for (const link of internalLinks) {
     const url = new URL(link)
-    assert.ok(url.pathname.startsWith('/sillage/'), `Link escapes the Pages prefix: ${link}`)
     const response = await fetch(url)
     assert.equal(response.status, 200, `Broken internal link: ${link}`)
     if (url.hash && url.hash !== '#') {
@@ -727,7 +724,7 @@ try {
   for (const href of repositoryLinks) checkRepositoryLink(href)
   console.log(`PASS ${repositoryLinks.size} links into the repository name existing files and headings`)
   assert.deepEqual(diagnostics, [], 'Unexpected browser errors')
-  console.log(`PASS ${internalLinks.size} internal links and all local images, fonts, styles and scripts under /sillage/`)
+  console.log(`PASS ${internalLinks.size} internal links and all local images, fonts, styles and scripts on the site`)
 } finally {
   await browser?.close()
   await new Promise((done) => server.close(done))

@@ -22,7 +22,7 @@ import { fillCurrents } from './site-currents.mjs'
 
 const site = new URL('../site/', import.meta.url)
 const catalogs = new URL('./site-i18n/', import.meta.url)
-const origin = 'https://marlburrow.github.io/sillage/'
+const origin = 'https://usesillage.dev/'
 const PAGES = ['index.html', 'features.html', 'agents.html', 'download.html', 'docs.html', 'changelog.html', 'security.html', '404.html']
 const LANGUAGES = {
   fr: { locale: 'fr_FR', switchLabel: 'English version', name: 'Français' },
@@ -252,7 +252,7 @@ function localizedMedia(value, language) {
 
 /** Social cards have a version per language: og/<lang>/home.png for the home page's og.png. */
 function localizedImage(value, language) {
-  if (value.endsWith('/sillage/og.png')) return value.replace(/og\.png$/, `og/${language}/home.png`)
+  if (value === `${origin}og.png`) return value.replace(/og\.png$/, `og/${language}/home.png`)
   return value.replace(/\/og\/([\w-]+\.png)$/, `/og/${language}/$1`)
 }
 
@@ -279,7 +279,7 @@ function rewriteTag(tag, html, context) {
     else if (name === 'content' && property === 'og:locale:alternate') next = 'en_US'
     else if (name === 'content' && property === 'og:image') next = localizedImage(value, language)
     else if (name === 'href' && rel === 'canonical') next = pageUrl(page, language)
-    else if (name === 'href' && parsed.name === 'base') next = `/sillage/${language}/`
+    else if (name === 'href' && parsed.name === 'base') next = `/${language}/`
     else if (name === 'lang' && parsed.name === 'html') next = language
     // A captions track follows its film: the language's own file, named in that language.
     else if (parsed.name === 'track' && name === 'srclang') next = language

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://marlburrow.github.io/sillage/"><img src="docs/brand/wordmark.svg" alt="Sillage" width="280" height="72"></a>
+  <a href="https://usesillage.dev/"><img src="docs/brand/wordmark.svg" alt="Sillage" width="280" height="72"></a>
 </p>
 
 <h1 align="center">Your coding agents, in one workspace.</h1>
@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://marlburrow.github.io/sillage/"><b>Website</b></a> ·
-  <a href="https://marlburrow.github.io/sillage/features.html">Features</a> ·
-  <a href="https://marlburrow.github.io/sillage/agents.html">Agents</a> ·
-  <a href="https://marlburrow.github.io/sillage/download.html">Download</a> ·
+  <a href="https://usesillage.dev/"><b>Website</b></a> ·
+  <a href="https://usesillage.dev/features.html">Features</a> ·
+  <a href="https://usesillage.dev/agents.html">Agents</a> ·
+  <a href="https://usesillage.dev/download.html">Download</a> ·
   <a href="docs/features.md">Documentation</a>
 </p>
 
@@ -35,7 +35,7 @@ agents need.
 <p align="center">
   <a href="#install-the-desktop-app"><b>Get the desktop app</b></a> ·
   <a href="#install-the-server"><b>Host your own server</b></a> ·
-  <a href="https://marlburrow.github.io/sillage/#film"><b>Watch the 54-second film</b></a>
+  <a href="https://usesillage.dev/#film"><b>Watch the 54-second film</b></a>
 </p>
 
 ## The agents stay themselves
@@ -56,7 +56,7 @@ Start a task with one agent and continue it with another. The next agent receive
 the conversation's context, and the project's instructions, memory and skills are
 there for all of them.
 
-[What each integration supports](https://marlburrow.github.io/sillage/agents.html) ·
+[What each integration supports](https://usesillage.dev/agents.html) ·
 [Antigravity's native limitations](docs/antigravity-integration.md) ·
 [GitHub Copilot CLI](docs/COPILOT.md)
 
@@ -186,14 +186,14 @@ in Server or in both.
 
 | Chapter | What it covers |
 |---|---|
-| [Conversations](https://marlburrow.github.io/sillage/features.html#conversations) | Queue and steer, references, command palette, keyboard shortcuts, status line, sub-agents |
-| [Code and worktrees](https://marlburrow.github.io/sillage/features.html#code) | Explorer, editor, Git, checkpoints, terminals, dev-server previews, GitHub access for agents |
-| [Projects and planning](https://marlburrow.github.io/sillage/features.html#projects) | Boards, GitHub issues, sessions started from a card, topics, work across projects |
-| [Context and tools](https://marlburrow.github.io/sillage/features.html#context) | Shared instructions, memory, skills, MCP servers with OAuth sign-in, agent tools, the agents' browser and your own |
-| [Automation](https://marlburrow.github.io/sillage/features.html#automation) | Schedules, webhooks, decisions, an API for tasks |
-| [Activity and insights](https://marlburrow.github.io/sillage/features.html#insights) | Activity wall, token consumption, session cost, model benchmarks, machine resources, storage |
-| [Export and sharing](https://marlburrow.github.io/sillage/features.html#sharing) | Offline exports, masked secrets, public links, demo links, slideshows |
-| [Editions and access](https://marlburrow.github.io/sillage/features.html#editions) | Desktop, Server, remote access, notifications, tours, release notes |
+| [Conversations](https://usesillage.dev/features.html#conversations) | Queue and steer, references, command palette, keyboard shortcuts, status line, sub-agents |
+| [Code and worktrees](https://usesillage.dev/features.html#code) | Explorer, editor, Git, checkpoints, terminals, dev-server previews, GitHub access for agents |
+| [Projects and planning](https://usesillage.dev/features.html#projects) | Boards, GitHub issues, sessions started from a card, topics, work across projects |
+| [Context and tools](https://usesillage.dev/features.html#context) | Shared instructions, memory, skills, MCP servers with OAuth sign-in, agent tools, the agents' browser and your own |
+| [Automation](https://usesillage.dev/features.html#automation) | Schedules, webhooks, decisions, an API for tasks |
+| [Activity and insights](https://usesillage.dev/features.html#insights) | Activity wall, token consumption, session cost, model benchmarks, machine resources, storage |
+| [Export and sharing](https://usesillage.dev/features.html#sharing) | Offline exports, masked secrets, public links, demo links, slideshows |
+| [Editions and access](https://usesillage.dev/features.html#editions) | Desktop, Server, remote access, notifications, tours, release notes |
 
 The [feature reference](docs/features.md) in this repository has the details.
 
@@ -202,7 +202,7 @@ The [feature reference](docs/features.md) in this repository has the details.
 From a conversation on a computer to a decision taken on a phone. The film plays on
 the website, with sound.
 
-<a href="https://marlburrow.github.io/sillage/#film"><img src="docs/images/film-poster.jpg" alt="Watch the Sillage film on the website"></a>
+<a href="https://usesillage.dev/#film"><img src="docs/images/film-poster.jpg" alt="Watch the Sillage film on the website"></a>
 
 ## Server or desktop
 
@@ -212,7 +212,7 @@ Both share the same interface and agent integrations.
 
 Each edition keeps its own data. Trying Desktop and later setting up Server means
 starting a separate workspace.
-[Compare the two](https://marlburrow.github.io/sillage/download.html#compare)
+[Compare the two](https://usesillage.dev/download.html#compare)
 
 ### Install the desktop app
 
@@ -286,7 +286,7 @@ a boat leaves on the water.
 
 | I want to… | Guide |
 |---|---|
-| Explore all the features | [Feature catalog](https://marlburrow.github.io/sillage/features.html) · [Feature reference](docs/features.md) |
+| Explore all the features | [Feature catalog](https://usesillage.dev/features.html) · [Feature reference](docs/features.md) |
 | Use Sillage and agent preview links from my phone | [Remote access](docs/remote-access.md) |
 | Preview the apps my agents run | [Previews](docs/previews.md) |
 | Switch between agent accounts | [Accounts](docs/accounts.md) |
@@ -308,7 +308,7 @@ Sillage password. Server also listens on loopback by default: use a VPN or a
 protected HTTPS reverse proxy for remote access. Do not expose its port directly
 to the Internet. [Set up remote access](docs/remote-access.md)
 
-[Security and privacy](https://marlburrow.github.io/sillage/security.html) lists what
+[Security and privacy](https://usesillage.dev/security.html) lists what
 stays on your machine, what Sillage contacts, and how to report a vulnerability
 ([SECURITY.md](SECURITY.md)).
 
@@ -339,7 +339,7 @@ site/              Public website and screenshots
 
 Get the latest apps, server archives and release notes on
 [GitHub Releases](https://github.com/MarlBurroW/sillage/releases/latest). The
-[changelog](https://marlburrow.github.io/sillage/changelog.html) on the website lists
+[changelog](https://usesillage.dev/changelog.html) on the website lists
 every release since the first one.
 Settings > CLI versions shows installed and recommended agent versions. You can
 install or update managed CLIs there; Sillage waits for active sessions before

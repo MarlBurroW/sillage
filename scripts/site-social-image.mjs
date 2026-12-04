@@ -226,7 +226,7 @@ export async function renderPageCards(browser, language = 'en') {
         <div class="calm"></div>
         <div class="brand">${symbol}<span>Sillage</span></div>
         <div class="copy"><h1>${title}</h1><p>${line}</p></div>
-        <small>marlburrow.github.io/sillage</small>
+        <small>usesillage.dev</small>
       </body></html>`)
       await page.evaluate(() => document.fonts.ready)
       await page.screenshot({ path: fileURLToPath(new URL(`${folder}${name}.png`, root)) })

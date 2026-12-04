@@ -74,6 +74,12 @@ relative links working at any depth). One stylesheet, `style.css`. The layout is
 built from ruled rows rather than cards. The header and the footer are repeated in
 every page: change them everywhere at once.
 
+GitHub Pages serves the site at `https://usesillage.dev`, a custom domain set in the
+repository's Pages settings (the deployment comes from a workflow, so a `CNAME` file
+would be ignored). Its DNS records at Cloudflare are not proxied: GitHub has to reach
+the domain itself to issue and renew the certificate. The earlier address,
+`marlburrow.github.io/sillage`, redirects there.
+
 The footer gives the brand its line, the latest release as a badge (`<!-- release-badge -->`,
 filled by `site-changelog.mjs` in each language), three columns of links, then a base line
 with the copyright, the languages (`data-lang-menu`, rebuilt per page and language by
@@ -241,8 +247,8 @@ Keep feature claims aligned with `docs/features.md` and the edition capabilities
 
 Run `node scripts/site-ui-check.mjs` to check every page at desktop and mobile
 sizes, in both themes, with keyboard navigation and without JavaScript. The check
-starts its own temporary server under the GitHub Pages `/sillage/` prefix (answering
-missing addresses with `404.html`, as Pages does) and checks internal links, theme
+starts its own temporary server at the root of an address, as the site is served at
+`usesillage.dev` (answering missing addresses with `404.html`, as Pages does) and checks internal links, theme
 consistency, real screenshot viewers, catalog filters, integration details,
 downloads, the changelog, and that every link into the repository names a file and
 heading that exist.

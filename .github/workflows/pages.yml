@@ -63,8 +63,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-      # Installer also served from site: short URL
-      # marlburrow.github.io/sillage/install.sh remains valid.
+      # Installer also served from the site, at usesillage.dev/install.sh.
       - run: cp install.sh site/install.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

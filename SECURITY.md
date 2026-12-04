@@ -27,6 +27,6 @@ account to someone you would not give a shell to.
 Server listens on the loopback interface. Reach it through a VPN or a protected
 HTTPS reverse proxy, and do not expose its port to the Internet.
 
-The website's [Security and privacy](https://marlburrow.github.io/sillage/security.html)
+The website's [Security and privacy](https://usesillage.dev/security.html)
 page lists what stays on your machine, every request Sillage makes on its own,
 and how accounts, API keys and agents are protected.

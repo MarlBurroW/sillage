@@ -242,7 +242,7 @@ export function AboutSection() {
       ) : null}
 
       <SettingsGroup title={t('about.project.title')}>
-        <SettingsRow icon={<Globe size={16} />} title={<ExternalAnchor href="https://marlburrow.github.io/sillage/">{t('about.website')}</ExternalAnchor>} />
+        <SettingsRow icon={<Globe size={16} />} title={<ExternalAnchor href="https://usesillage.dev/">{t('about.website')}</ExternalAnchor>} />
         <SettingsRow icon={<Code2 size={16} />} title={<ExternalAnchor href="https://github.com/MarlBurroW/sillage">{t('about.github')}</ExternalAnchor>} />
       </SettingsGroup>
 

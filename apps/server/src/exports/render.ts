@@ -117,7 +117,7 @@ export function renderExport(document: ExportDocument, masked: Map<string, strin
     (document.excerpt ? '<p>' + e(t('export.page.excerpt')) + '</p>' : '') + '</div></header>' +
     '<aside><details open><summary>' + e(t('export.page.contents')) + '</summary><nav aria-label="' + e(t('export.page.contents')) + '"><ol>' + toc.join('') + '</ol></nav></details></aside>' +
     '<main>' + body.join('') + '</main><footer><span class="brand">' + logo + e(t('export.page.signature')) + '</span><p>' + e(t('export.page.footer')) +
-    '</p><a class="discover" href="https://marlburrow.github.io/sillage/" target="_blank" rel="noopener noreferrer">' + e(t('export.page.discover')) + '</a></footer></div></body></html>'
+    '</p><a class="discover" href="https://usesillage.dev/" target="_blank" rel="noopener noreferrer">' + e(t('export.page.discover')) + '</a></footer></div></body></html>'
   if (Buffer.byteLength(html) > EXPORT_MAX_BYTES) throw badRequest('export_too_large', 'Export is too large.')
   return html
 }

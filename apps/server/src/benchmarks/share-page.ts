@@ -853,7 +853,7 @@ export function renderBenchmarkShare(page: SharePage): string {
     `<div class="tabs" role="tablist" data-tabs hidden>${tabs}</div><div class="stage" data-stage>${lanes.join('')}</div></section>` +
     numbers + said +
     `<footer class="column"><span class="brand">${logo}${e(t('export.page.signature'))}</span><p>${e(t('export.bench.footer'))}</p>` +
-    `<a href="https://marlburrow.github.io/sillage/" target="_blank" rel="noopener noreferrer">${e(t('export.page.discover'))}</a></footer>` +
+    `<a href="https://usesillage.dev/" target="_blank" rel="noopener noreferrer">${e(t('export.page.discover'))}</a></footer>` +
     `<script type="application/json" id="bench-data">${jsonBlock(data)}</script>` +
     `<script>${script}</script></body></html>`
   )
