@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -37,21 +37,36 @@ const BUNDLED_RELEASES = 12
 function releaseNotes(): Plugin {
   const root = fileURLToPath(new URL('../../scripts/site-changelog/', import.meta.url))
   const resolved = `\0${RELEASE_NOTES_MODULE}`
+  const folders = (['en', 'fr'] as const).map((language) => ({ language, folder: join(root, language) }))
   return {
     name: 'sillage-release-notes',
     resolveId: (id) => (id === RELEASE_NOTES_MODULE ? resolved : undefined),
+    configureServer(server) {
+      // Edits to an existing note reach the module through addWatchFile below; a note added or
+      // removed while Vite runs changes the file list, which only the folder watch sees.
+      server.watcher.add(folders.map(({ folder }) => folder))
+      const onListChange = (file: string) => {
+        if (!folders.some(({ folder }) => file.startsWith(folder + sep))) return
+        const module = server.moduleGraph.getModuleById(resolved)
+        if (module) void server.reloadModule(module)
+      }
+      server.watcher.on('add', onListChange)
+      server.watcher.on('unlink', onListChange)
+    },
     load(id) {
       if (id !== resolved) return undefined
       const notes = new Map<string, { version: string; en?: string; fr?: string }>()
-      for (const language of ['en', 'fr'] as const) {
-        const folder = join(root, language)
+      for (const { language, folder } of folders) {
         if (!existsSync(folder)) continue
-        this.addWatchFile(folder)
         for (const file of readdirSync(folder)) {
           const version = /^v(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1]
           if (!version) continue
+          const path = join(folder, file)
+          // Files, never the folder: in dev Vite records watch files as the module's imports and
+          // resolves each one, and a directory does not resolve (import-analysis error overlay).
+          this.addWatchFile(path)
           const entry = notes.get(version) ?? { version }
-          entry[language] = readFileSync(join(folder, file), 'utf8').trim()
+          entry[language] = readFileSync(path, 'utf8').trim()
           notes.set(version, entry)
         }
       }
