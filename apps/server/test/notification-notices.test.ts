@@ -145,7 +145,7 @@ test('notify_user: a run tells its task’s owner, with its text, files and butt
   ])
   assert.deepEqual(db.select().from(attachments).all().map((file) => [file.filename, file.notificationId]), [['summary.md', kept!.id], ['shot.png', kept!.id]])
   assert.deepEqual(toasts[0], {
-    kind: 'notice', title: 'Extension published', body: 'Sillage is live on the Chrome Web Store.', conversationId: RUN, projectId: 'project',
+    kind: 'notice', title: 'Extension published', body: 'Sillage is live on the Chrome Web Store.', conversationId: RUN, taskId: 'task', projectId: 'project',
     projectName: 'Nimbus', sourceLabel: 'Store watch', sourceKind: 'schedule',
   })
   assert.deepEqual([pushed[0]!.kind, pushed[0]!.title, pushed[0]!.body, pushed[0]!.url], ['notice', 'Extension published', 'Sillage is live on the Chrome Web Store.', '/notifications'])

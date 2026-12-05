@@ -47,12 +47,11 @@ export function describeNotification(notification: InAppNotification, t: typeof 
       return {
         icon: MessageSquareText,
         title: notification.title,
-        headline: notification.body,
+        // A check script may print only a title: the task's name then says who spoke.
+        headline: notification.body || notification.sourceLabel,
         detail: [notification.sourceLabel, notification.projectName].filter(Boolean).join(' · ') || null,
         openLabel: t('notifications.notice.open'),
-        target: recordId
-          ? { to: `/notifications?focus=${encodeURIComponent(recordId)}` }
-          : { to: conversationPath({ projectId: notification.projectId, id: notification.conversationId }) },
+        target: recordId ? { to: `/notifications?focus=${encodeURIComponent(recordId)}` } : { to: noticeOrigin(notification).to },
       }
     case 'storage':
       return {
@@ -160,6 +159,13 @@ export function actionResultText(result: NotificationActionResult, actions: Noti
   if (action?.kind === 'run' && action.operation.type === 'schedule.rerun') return t('notifications.result.retried')
   if (action?.kind === 'run' && action.operation.type === 'action.run') return t('notifications.result.ran', { action: actionLabel(action, t) })
   return t('notifications.result.done')
+}
+
+/** Where a session's or a task's message came from: the session that wrote it, or the task whose check printed it. */
+export function noticeOrigin(notice: Extract<InAppNotification, { kind: 'notice' }>): { to: string; kind: 'session' | 'task' } {
+  if (notice.conversationId) return { kind: 'session', to: conversationPath({ projectId: notice.projectId, id: notice.conversationId }) }
+  if (notice.taskId) return { kind: 'task', to: `/p/${notice.projectId}/schedules/${notice.taskId}` }
+  return { kind: 'task', to: '/notifications' }
 }
 
 export function openNotificationTarget(target: NotificationTarget, navigate: NavigateFunction): void {

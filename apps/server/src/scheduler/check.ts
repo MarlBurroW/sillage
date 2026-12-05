@@ -3,6 +3,7 @@ import { chmod, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  CHECK_NOTIFY_EXIT_CODE,
   CHECK_SKIP_EXIT_CODE,
   MAX_CHECK_OUTPUT_CHARS,
   type ScheduleCheckResultDto,
@@ -43,6 +44,7 @@ export function checkStateDir(dataDir: string, taskId: string): string {
 export function verdictOf(exitCode: number | null, timedOut: boolean): ScheduleCheckVerdict {
   if (timedOut || exitCode === null) return 'error'
   if (exitCode === 0) return 'launch'
+  if (exitCode === CHECK_NOTIFY_EXIT_CODE) return 'notify'
   return exitCode === CHECK_SKIP_EXIT_CODE ? 'skip' : 'error'
 }
 

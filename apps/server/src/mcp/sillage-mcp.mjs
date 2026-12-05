@@ -194,8 +194,9 @@ const MAX_PREVIEW_TITLE_CHARS = 60
 const MAX_SCHEDULE_PROMPT_CHARS = 20000
 const DEFAULT_SCHEDULE_DURATION_MINUTES = 30
 const MIN_AGENT_SCHEDULE_MINUTES = 15
-/** Pre-turn checks matching protocol `CHECK_SKIP_EXIT_CODE`, `MAX_CHECK_SCRIPT_CHARS` and `DEFAULT_CHECK_TIMEOUT_SECONDS`. */
+/** Pre-turn checks matching protocol `CHECK_SKIP_EXIT_CODE`, `CHECK_NOTIFY_EXIT_CODE`, `MAX_CHECK_SCRIPT_CHARS` and `DEFAULT_CHECK_TIMEOUT_SECONDS`. */
 const CHECK_SKIP_EXIT_CODE = 10
+const CHECK_NOTIFY_EXIT_CODE = 11
 const MAX_CHECK_SCRIPT_CHARS = 20000
 const DEFAULT_CHECK_TIMEOUT_SECONDS = 120
 /** `notify_user` limits matching protocol `NOTIFICATION_MAX_*`. The daemon revalidates; these inform descriptions and early refusals. */
@@ -947,7 +948,7 @@ const TOOLS = [
         },
         check_script: {
           type: 'string',
-          description: `Check script run by Sillage before each turn, waking the LLM only when work is needed (new release, changed file, failing test). Shell by default, or any language with a shebang; at most ${MAX_CHECK_SCRIPT_CHARS} characters. Runs at the project root. Exit 0 starts the turn; ${CHECK_SKIP_EXIT_CODE} skips it without a session (first stdout line gives the reason); any other code fails without starting a session. Stdout is passed to the turn (place it with \`{{check_output}}\`). Variables: SILLAGE_STATE_DIR (persistent across runs for comparisons), SILLAGE_FIRED_AT, SILLAGE_TRIGGER, SILLAGE_PREVIOUS_RUN_AT, SILLAGE_PROJECT_DIR. The script runs only after user approval: tell them.`,
+          description: `Check script run by Sillage before each turn, waking the LLM only when work is needed (new release, changed file, failing test). Shell by default, or any language with a shebang; at most ${MAX_CHECK_SCRIPT_CHARS} characters. Runs at the project root. Exit 0 starts the turn; ${CHECK_SKIP_EXIT_CODE} skips it without a session (first stdout line gives the reason); ${CHECK_NOTIFY_EXIT_CODE} sends stdout to the task's owner as a notification instead of starting a session, as JSON with notify_user's fields (\`title\`, \`body\`, \`details\`, \`links\`, \`actions\`, \`files\` relative to the project root or inside SILLAGE_STATE_DIR) or as plain text whose first line is the title, which suits a watch that only has to say something happened; any other code fails without starting a session. Stdout is passed to the turn (place it with \`{{check_output}}\`). Variables: SILLAGE_STATE_DIR (persistent across runs for comparisons), SILLAGE_FIRED_AT, SILLAGE_TRIGGER, SILLAGE_PREVIOUS_RUN_AT, SILLAGE_PROJECT_DIR. The script runs only after user approval: tell them.`,
         },
         check_timeout_seconds: {
           type: 'integer',

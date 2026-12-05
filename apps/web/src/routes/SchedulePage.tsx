@@ -39,6 +39,7 @@ const RUN_LABELS: Record<ScheduleRunStatus, MessageKey> = {
   failed: 'schedule.run.failed',
   timed_out: 'schedule.run.timedOut',
   skipped: 'schedule.run.skipped',
+  notified: 'schedule.run.notified',
 }
 
 const RUN_DOTS: Record<ScheduleRunStatus, string> = {
@@ -48,6 +49,7 @@ const RUN_DOTS: Record<ScheduleRunStatus, string> = {
   failed: 'bg-critical',
   timed_out: 'bg-caution',
   skipped: 'bg-line-strong',
+  notified: 'bg-positive',
 }
 
 /**

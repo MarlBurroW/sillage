@@ -48,11 +48,18 @@ export type InAppNotification =
       version: string
     }
   | {
-      /** An autonomous session's own message (`notify_user`): a scheduled task, an automation, board maintenance. */
+      /**
+       * A task's or an autonomous session's own message: `notify_user` from a scheduled task, an
+       * automation or board maintenance, or a check script's notify exit, which runs no session.
+       */
       kind: 'notice'
       title: string
+      /** Empty when a check script printed only a title. */
       body: string
-      conversationId: string
+      /** The session that wrote it; null for a check script. */
+      conversationId: string | null
+      /** The task behind it; null for board maintenance. */
+      taskId: string | null
       projectId: string
       projectName: string
       /** What sent it, as decisions name their sources: the task's name, “Issue #42”. */

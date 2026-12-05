@@ -108,6 +108,15 @@ async function seedHistory(dataDir) {
     projectName: 'Nimbus', sourceLabel: 'Veille du store', sourceKind: 'schedule',
   }, { at: now - 20_000, actions: [{ id: 'link-0', kind: 'open', to: 'https://example.test/store', text: 'Voir le store' }] })
   db.prepare('update notification_records set markdown = ? where id = ?').run('Validée **après deux jours** de revue.', 'notice')
+  // A check script's notify exit (no session): a title alone, its task's run marked notified.
+  const watch = db.prepare("select id, project_id as projectId from scheduled_tasks where name = 'CLI release watch'").get()
+  assert.ok(watch, 'the demo watch task')
+  add('check-notice', 'notice', ['schedule', watch.id], {
+    kind: 'notice', title: 'Codex 0.175.0 est sorti', body: '', conversationId: null, taskId: watch.id, projectId: watch.projectId,
+    projectName: 'Nimbus', sourceLabel: 'CLI release watch', sourceKind: 'schedule',
+  }, { at: now - 210_000, read: now, projectId: watch.projectId })
+  db.prepare(`insert into scheduled_runs (id, task_id, trigger, status, scheduled_for, started_at, finished_at, summary, check_exit_code, check_output)
+    values ('run-notified', ?, 'schedule', 'notified', ?, ?, ?, 'Codex 0.175.0 est sorti', 11, 'Codex 0.175.0 est sorti')`).run(watch.id, now - 50_000, now - 50_000, now - 49_000)
   db.prepare(`insert into attachments (id, notification_id, user_id, filename, mime_type, size_bytes, storage_path, created_at) values ('notice-image', 'notice', ?, 'capture.png', 'image/png', ?, ?, ?)`)
     .run(user.id, (await readFile(join(webDir, 'public', 'icon-192.png'))).byteLength, join(files, 'rich-image-fiche.png'), now)
   add('request', 'cliRequest', ['conversation', 'c1'],
@@ -121,7 +130,7 @@ async function seedHistory(dataDir) {
       { at: now - (index + 10) * 86_400_000, read: now - (index + 10) * 86_400_000, projectId: null })
   }
   db.close()
-  return { projectId: project.id, cardNumber: card.number, sessionId: session.id }
+  return { projectId: project.id, cardNumber: card.number, sessionId: session.id, watch }
 }
 
 try {
@@ -143,7 +152,7 @@ try {
   const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
   const [seedCode] = await once(seed, 'exit')
   assert.equal(seedCode, 0, seed.diagnostics)
-  const { projectId, cardNumber, sessionId } = await seedHistory(join(dir, 'data'))
+  const { projectId, cardNumber, sessionId, watch } = await seedHistory(join(dir, 'data'))
 
   const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
   const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
@@ -175,7 +184,7 @@ try {
   // the session that sent it, and a link that opens outside Sillage.
   await context.route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Store</title>' }))
   await activity.locator('[data-activity-notification="notice"]').getByRole('link').click()
-  const noticeRow = page.locator('[data-notification-row="notice"]')
+  const noticeRow = page.locator('[data-notification-row="notice"]').filter({ hasText: 'Fiche du store validée' })
   await noticeRow.and(page.locator('[data-focused]')).waitFor()
   assert.equal(new URL(page.url()).searchParams.get('focus'), 'notice')
   await noticeRow.locator('strong', { hasText: 'après deux jours' }).waitFor()
@@ -200,7 +209,7 @@ try {
   const history = page.locator('[data-notification-history] > li')
   await history.first().waitFor()
   assert.equal(await history.count(), 50, 'One page at a time')
-  const total = 59
+  const total = 60
   const diskEntry = page.locator('[data-notification-row="storage"]').filter({ hasText: 'sur le disque des données' })
   await diskEntry.waitFor()
   assert.equal(await diskEntry.getAttribute('data-unread'), null, 'Dismissed: read, still listed')
@@ -238,6 +247,12 @@ try {
   const report = content.getByRole('link', { name: /rapport\.txt/ })
   const reportHref = await report.getAttribute('href')
   assert.equal(await (await context.request.get(`${base}${reportHref}`)).text(), 'Publiée à 14:02.\n')
+
+  // A check script's notice: no session behind it, so it leads to the task, and the task's history
+  // says the run notified rather than ran.
+  const checkNotice = page.locator('[data-notification-row="notice"]').filter({ hasText: 'Codex 0.175.0 est sorti' })
+  await checkNotice.getByText('CLI release watch', { exact: true }).first().waitFor()
+  assert.equal(await checkNotice.getByRole('link', { name: 'Ouvrir la tâche qui l’a envoyé' }).getAttribute('href'), `/p/${watch.projectId}/schedules/${watch.id}`)
 
   // A decision answers from its row: the result replaces the buttons, and the decision is closed.
   const decisionEntry = page.locator('[data-notification-row="decision"]').filter({ hasText: 'Publier la nouvelle version ?' })
@@ -308,6 +323,11 @@ try {
   await activity.waitFor()
   await rows.first().waitFor({ state: 'detached' })
 
+  await page.goto(`${base}/p/${watch.projectId}/schedules`)
+  const watchCard = page.locator('li, article, section').filter({ hasText: 'CLI release watch' }).filter({ has: page.getByRole('button', { name: /^Historique/ }) }).last()
+  await watchCard.getByRole('button', { name: /^Historique/ }).click()
+  await watchCard.getByText('Notification envoyée', { exact: true }).waitFor()
+
   // Decisions stay one click away from the history.
   await page.goto(`${base}/notifications`)
   await page.getByRole('link', { name: 'Toutes les décisions', exact: true }).click()
@@ -321,7 +341,7 @@ try {
 
   assert.deepEqual(errors, [])
   await context.close()
-  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, rich content (Markdown, card link, image viewer, file, fold), session messages (focus, read on arrival, session link, outside link), buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
+  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, rich content (Markdown, card link, image viewer, file, fold), session messages (focus, read on arrival, session link, outside link), check-script notices (task link, notified run), buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

@@ -204,7 +204,9 @@ The periodic cleanup removes expired, revoked and orphaned files.
   session list and sit under their task on the project's automations page. An optional check script
   runs first, in any language: exit 0 wakes the agent with the script's output,
   exit 10 skips the run without opening a session, so a daily watch only costs
-  tokens when something changed. Agents can schedule too, through `schedule_task`,
+  tokens when something changed, and exit 11 sends what the script prints as a
+  notification, with no session at all: a watch that only has to say “it is out”
+  costs nothing. Agents can schedule too, through `schedule_task`,
   the durable equivalent of Claude's session-bound cron; a check script an agent
   writes waits for your approval before it runs.
 - **Webhook automations.** Start a session when an issue gets a label, a pull

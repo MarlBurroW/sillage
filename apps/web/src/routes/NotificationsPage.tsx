@@ -1,9 +1,9 @@
 import { CheckCheck, CircleHelp } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { NOTIFICATION_RETENTION_DAYS, conversationPath, type NotificationDto } from '@sillage/protocol'
+import { NOTIFICATION_RETENTION_DAYS, type NotificationDto } from '@sillage/protocol'
 import { MobileNavigationButton } from '../components/MobileNavigation'
-import { actionLabel, describeKeptNotification } from '../components/notifications/describe'
+import { actionLabel, describeKeptNotification, noticeOrigin } from '../components/notifications/describe'
 import { NotificationActionButtons } from '../components/notifications/NotificationActionButtons'
 import { NotificationContent } from '../components/notifications/NotificationContent'
 import { NotificationTargetLink } from '../components/notifications/NotificationTargetLink'
@@ -143,9 +143,8 @@ function NotificationRow({ notification, focused = false, onOpen }: { notificati
     // Once per arrival, not on every refetch of the same notification.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused, notification.id])
-  const session = notification.data?.kind === 'notice'
-    ? { label: t('notifications.notice.session'), to: conversationPath({ projectId: notification.data.projectId, id: notification.data.conversationId }) }
-    : undefined
+  const origin = notification.data?.kind === 'notice' ? noticeOrigin(notification.data) : null
+  const session = origin ? { label: t(origin.kind === 'session' ? 'notifications.notice.session' : 'notifications.notice.task'), to: origin.to } : undefined
   return (
     <li
       ref={row}

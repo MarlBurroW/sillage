@@ -1,5 +1,6 @@
 import { FlaskConical, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import {
+  CHECK_NOTIFY_EXIT_CODE,
   CHECK_SKIP_EXIT_CODE,
   MAX_CHECK_TIMEOUT_SECONDS,
   MIN_CHECK_TIMEOUT_SECONDS,
@@ -53,12 +54,12 @@ export function CheckSection({
           </Button>
         )}
       </legend>
-      <p className="text-xs text-ink-faint">{t('schedule.check.description', { skip: CHECK_SKIP_EXIT_CODE })}</p>
+      <p className="text-xs text-ink-faint">{t('schedule.check.description', { skip: CHECK_SKIP_EXIT_CODE, notify: CHECK_NOTIFY_EXIT_CODE })}</p>
 
       {script === null ? null : (
         <>
           <ScriptEditor value={script} onChange={onScriptChange} label={t('schedule.check.title')} language="check.sh" maxHeight="18rem" />
-          <p className="text-xs text-ink-faint">{t('schedule.check.contract', { skip: CHECK_SKIP_EXIT_CODE })}</p>
+          <p className="text-xs text-ink-faint">{t('schedule.check.contract', { skip: CHECK_SKIP_EXIT_CODE, notify: CHECK_NOTIFY_EXIT_CODE })}</p>
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-40">
               <Field
@@ -94,12 +95,14 @@ export function CheckSection({
 const VERDICT_LABELS: Record<ScheduleCheckVerdict, MessageKey> = {
   launch: 'schedule.check.verdict.launch',
   skip: 'schedule.check.verdict.skip',
+  notify: 'schedule.check.verdict.notify',
   error: 'schedule.check.verdict.error',
 }
 
 const VERDICT_TONES: Record<ScheduleCheckVerdict, 'positive' | 'neutral' | 'critical'> = {
   launch: 'positive',
   skip: 'neutral',
+  notify: 'positive',
   error: 'critical',
 }
 

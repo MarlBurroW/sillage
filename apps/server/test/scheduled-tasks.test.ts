@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -28,7 +28,8 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
 import { TaskScheduler, buildRunPrompt } from '../src/scheduler/task-scheduler.js'
-import { runCheck } from '../src/scheduler/check.js'
+import { runCheck, verdictOf } from '../src/scheduler/check.js'
+import { parseCheckNotice } from '../src/scheduler/check-notice.js'
 import { approveScheduleCheck, createScheduledTask, deleteScheduledTask, updateScheduledTask } from '../src/scheduler/tasks.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -481,6 +482,74 @@ test('a checked task only wakes the LLM when its script says so', async (t) => {
   assert.equal(failed?.status, 'failed')
   assert.match(failed!.error!, /code 3\) : registre injoignable/)
   assert.equal(runs().filter((run) => run.conversationId).length, 1)
+})
+
+test('a check that has something to tell notifies the owner, and no session starts', async (t) => {
+  const { dir, scheduler, checkedTask, settled, sent, notified, resolved } = await harness(t)
+  assert.equal(verdictOf(11, false), 'notify')
+  await writeFile(join(dir, 'report.md'), '# Published\n')
+  const notices = () => notified.filter((entry) => entry.notification.kind === 'notice').map((entry) => entry.notification)
+
+  // JSON, with a file from the project and one the script kept in its state directory.
+  const watch = checkedTask([
+    `printf 'png' > "$SILLAGE_STATE_DIR/shot.png"`,
+    `printf '{"title":"Extension published","body":"Sillage is live on the store.","details":"Review took **two days**.","links":[{"label":"Store","url":"https://example.test/store"}],"files":["report.md","%s/shot.png"]}' "$SILLAGE_STATE_DIR"`,
+    'exit 11',
+  ].join('\n'))
+  await scheduler.tick(watch.nextRunAt!)
+  const [run] = await settled(watch.id)
+  assert.equal(run?.status, 'notified')
+  assert.equal(run?.conversationId, null)
+  assert.equal(run?.summary, 'Extension published — Sillage is live on the store.')
+  assert.equal(sent.length, 0, 'No session, no tokens')
+  const [notice] = notices()
+  assert.deepEqual(notice!.source, { type: 'schedule', id: watch.id })
+  assert.equal(notice!.markdown, 'Review took **two days**.')
+  assert.deepEqual(notice!.attachments?.map((file) => [file.filename, file.content.toString()]), [['report.md', '# Published\n'], ['shot.png', 'png']])
+  assert.deepEqual(notice!.actions, [{ id: 'link-0', kind: 'open', to: 'https://example.test/store', text: 'Store' }])
+  assert.deepEqual(notice!.toast, {
+    kind: 'notice', title: 'Extension published', body: 'Sillage is live on the store.', conversationId: null, taskId: watch.id,
+    projectId: 'project', projectName: 'project', sourceLabel: 'Veille', sourceKind: 'schedule',
+  })
+  assert.deepEqual(resolved.at(-1), { type: 'schedule', id: watch.id }, 'Having something to tell is a success: a failure series ends')
+
+  // Plain text, the shell's quick form: the first line is the title, the next the body.
+  const plain = checkedTask('echo "Codex 0.175.0 is out"; echo "Faster resumes."; exit 11')
+  await scheduler.tick(plain.nextRunAt!)
+  await settled(plain.id)
+  assert.deepEqual([notices()[1]!.push.title, notices()[1]!.push.body, notices()[1]!.markdown], ['Codex 0.175.0 is out', 'Faster resumes.', undefined])
+
+  // A title alone: the push names the task that spoke.
+  const bare = checkedTask('echo "Done"; exit 11')
+  await scheduler.tick(bare.nextRunAt!)
+  await settled(bare.id)
+  const bareNotice = notices()[2]!
+  assert.equal(bareNotice.push.body, 'Veille')
+  assert.equal(bareNotice.toast?.kind === 'notice' ? bareNotice.toast.body : null, '')
+
+  // Output the notice cannot carry fails the run, which says why, and nothing is sent.
+  const refused = checkedTask(`echo '{"title":"x","links":[{"label":"a","url":"javascript:alert(1)"}]}'; exit 11`)
+  await scheduler.tick(refused.nextRunAt!)
+  const [failed] = await settled(refused.id)
+  assert.equal(failed?.status, 'failed')
+  assert.match(failed!.error!, /^The check asked to notify, but links\[0\]\.url must be an https:\/\/ address/)
+  assert.ok(notified.some((entry) => entry.notification.kind === 'scheduleFailed' && entry.notification.source?.id === refused.id))
+  const outside = checkedTask(`echo '{"title":"x","files":["/etc/hostname"]}'; exit 11`)
+  await scheduler.tick(outside.nextRunAt!)
+  const [escaped] = await settled(outside.id)
+  assert.match(escaped!.error!, /must lie inside SILLAGE_STATE_DIR/)
+  assert.equal(notices().length, 3)
+})
+
+test('a check’s plain notify output is cut to fit, its JSON is held to the limits', () => {
+  const long = parseCheckNotice(`${'T'.repeat(100)}\nFirst line of the body.\n${'More text. '.repeat(40)}`)
+  assert.equal(long.title.length, 80)
+  assert.ok(long.title.endsWith('…'))
+  assert.equal(long.body, 'First line of the body.')
+  assert.match(long.details!, /^First line of the body\.\nMore text\./, 'The whole text stays readable in the history')
+  assert.throws(() => parseCheckNotice(JSON.stringify({ title: 'x', body: 'b'.repeat(301) })), /`body` is 301 characters long/)
+  assert.throws(() => parseCheckNotice('{"title":'), /does not parse/)
+  assert.throws(() => parseCheckNotice('   '), /printed nothing/)
 })
 
 test('a check written by an agent does not run before someone approves it', async (t) => {

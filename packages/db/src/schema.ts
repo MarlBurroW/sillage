@@ -1297,7 +1297,7 @@ export const scheduledRuns = sqliteTable(
     trigger: text('trigger').$type<'schedule' | 'manual' | 'webhook'>().notNull(),
     /** `checking`: the check is running, or its subsequent session is starting. */
     status: text('status')
-      .$type<'checking' | 'running' | 'succeeded' | 'failed' | 'timed_out' | 'skipped'>()
+      .$type<'checking' | 'running' | 'succeeded' | 'failed' | 'timed_out' | 'skipped' | 'notified'>()
       .notNull(),
     /** Scheduled time, which `startedAt` exceeds if the daemon was stopped or busy. */
     scheduledFor: timestamp('scheduled_for').notNull(),

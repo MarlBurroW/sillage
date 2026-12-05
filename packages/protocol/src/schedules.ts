@@ -37,6 +37,13 @@ export const MAX_SCHEDULE_PROMPT_CHARS = 20000
  * crashes commonly exit 1, and must not silently look like “nothing new”.
  */
 export const CHECK_SKIP_EXIT_CODE = 10
+/**
+ * The check found something to tell, not something to do: its standard output becomes a
+ * notification to the task's owner, and no session starts. Either JSON (`{ title, body, details,
+ * links, actions, files }`, as `notify_user` takes them) or plain text, whose first line is the
+ * title. A run that costs no tokens, such as a watch that only has to say "it is out".
+ */
+export const CHECK_NOTIFY_EXIT_CODE = 11
 export const MAX_CHECK_SCRIPT_CHARS = 20000
 export const MIN_CHECK_TIMEOUT_SECONDS = 5
 export const DEFAULT_CHECK_TIMEOUT_SECONDS = 120
@@ -84,7 +91,7 @@ export const scheduleExecutionModeSchema = z.enum(['fresh'])
 export type ScheduleExecutionMode = z.infer<typeof scheduleExecutionModeSchema>
 
 /** `checking`: the check is running, or its subsequent session is starting. */
-export const scheduleRunStatusSchema = z.enum(['checking', 'running', 'succeeded', 'failed', 'timed_out', 'skipped'])
+export const scheduleRunStatusSchema = z.enum(['checking', 'running', 'succeeded', 'failed', 'timed_out', 'skipped', 'notified'])
 export type ScheduleRunStatus = z.infer<typeof scheduleRunStatusSchema>
 
 export type ScheduleRunTrigger = 'schedule' | 'manual' | 'webhook'
@@ -162,7 +169,7 @@ export const approveScheduleCheckBodySchema = z.object({
 export const runScheduleBodySchema = z.object({ skipCheck: z.boolean().default(false) }).default({})
 
 /** Verdict derived from the exit code, the only thing the daemon interprets. */
-export type ScheduleCheckVerdict = 'launch' | 'skip' | 'error'
+export type ScheduleCheckVerdict = 'launch' | 'skip' | 'notify' | 'error'
 
 export interface ScheduleCheckResultDto {
   verdict: ScheduleCheckVerdict

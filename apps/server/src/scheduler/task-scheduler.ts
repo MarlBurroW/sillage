@@ -25,7 +25,9 @@ import { launchRefusal } from '../sessions/agent-requests.js'
 import { checkStateDir, firstLine, runCheck } from './check.js'
 import { readCadence } from './tasks.js'
 import { detach } from '../detach.js'
-import type { Notifications } from '../notifications/dispatcher.js'
+import { NotificationContentError, type Notifications } from '../notifications/dispatcher.js'
+import { NoticeContentError, noticeLinks, noticeRunButtons, readNoticeFiles } from '../notifications/notice-content.js'
+import { parseCheckNotice } from './check-notice.js'
 
 /** Executes scheduled tasks by opening fresh project sessions with task prompts and monitoring completion or maximum duration. Sweep database state in `next_run_at` rather than arm per-task `Cron` instances like housekeeping `Scheduler`: route/MCP creation, edits and pauses apply on the next sweep without rearming, and runs missed during downtime remain visible after restart. */
 
@@ -264,6 +266,22 @@ export class TaskScheduler {
           : `Check failed (code ${result.exitCode ?? '?'})${detail ? ` : ${detail}` : ''}.`
         update({ status: 'failed', finishedAt: now, error })
         this.announceFailure(task.id, run.id, error)
+        return
+      }
+      if (result.verdict === 'notify') {
+        let summary: string
+        try {
+          summary = await this.notifyFromCheck(task, run, project.workspacePath, result.stdout)
+        } catch (err) {
+          if (!(err instanceof NoticeContentError || err instanceof NotificationContentError)) throw err
+          const error = `The check asked to notify, but ${err.message.charAt(0).toLowerCase()}${err.message.slice(1)}`
+          update({ status: 'failed', finishedAt: Date.now(), error })
+          this.announceFailure(task.id, run.id, error)
+          return
+        }
+        update({ status: 'notified', finishedAt: Date.now(), summary: clip(summary, SUMMARY_MAX_CHARS) })
+        // Telling what it found is the run's success: a failure series ends here.
+        this.notifications?.resolve({ type: 'schedule', id: task.id }, 'scheduleFailed')
         return
       }
 
@@ -564,9 +582,38 @@ export class TaskScheduler {
    * Tells the owner a task started failing: a failed launch, a failed check, a run that failed or
    * ran out of time. Only the first failure of a series: an hourly task failing for a day would
    * otherwise send 24 notifications. Skipped runs (the check found nothing to do) are neither
-   * failures nor successes and do not end a series. Before this, failures only reached the run
+   * failures nor successes and do not end a series; a notified one (it had something to tell) is
+   * a success. Before this, failures only reached the run
    * history, and a nightly task could fail for days before anyone opened its page.
    */
+  /**
+   * A check's notify exit: its output becomes a notice to the task's owner, and no session starts,
+   * so the run costs no tokens. Same content and limits as `notify_user`; files come from the
+   * project root or the task's state directory, where a script keeps what it fetched.
+   */
+  private async notifyFromCheck(task: ScheduledTaskRow, run: ScheduledRunRow, workspacePath: string, stdout: string): Promise<string> {
+    if (!this.notifications) throw new NoticeContentError('Notifications are unavailable on this server.')
+    const notice = parseCheckNotice(stdout)
+    const actions = [...noticeLinks(notice.links), ...noticeRunButtons(this.ctx.db, task.projectId, null, notice.actions)]
+    const files = await readNoticeFiles(notice.files, workspacePath, checkStateDir(this.ctx.config.paths.data, task.id))
+    const project = this.ctx.db.select({ name: projects.name }).from(projects).where(eq(projects.id, task.projectId)).get()
+    await this.notifications.dispatch(task.userId, {
+      kind: 'notice',
+      source: { type: 'schedule', id: task.id },
+      projectId: task.projectId,
+      markdown: notice.details ?? undefined,
+      attachments: files,
+      actions,
+      // A push needs a body: the task's name says what spoke when the script printed only a title.
+      push: { kind: 'notice', title: notice.title, body: notice.body || task.name, url: '/notifications', tag: `notice-check-${run.id}` },
+      toast: {
+        kind: 'notice', title: notice.title, body: notice.body, conversationId: null, taskId: task.id, projectId: task.projectId,
+        projectName: project?.name ?? '', sourceLabel: task.name, sourceKind: readCadence(task.cadence).kind === 'webhook' ? 'webhook' : 'schedule',
+      },
+    })
+    return [notice.title, notice.body].filter(Boolean).join(' — ')
+  }
+
   private announceFailure(taskId: string, runId: string, error: string | null): void {
     if (!this.notifications) return
     try {
@@ -575,11 +622,11 @@ export class TaskScheduler {
       const previous = this.ctx.db
         .select({ status: scheduledRuns.status })
         .from(scheduledRuns)
-        .where(and(eq(scheduledRuns.taskId, taskId), ne(scheduledRuns.id, runId), inArray(scheduledRuns.status, ['succeeded', 'failed', 'timed_out'])))
+        .where(and(eq(scheduledRuns.taskId, taskId), ne(scheduledRuns.id, runId), inArray(scheduledRuns.status, ['succeeded', 'notified', 'failed', 'timed_out'])))
         .orderBy(desc(scheduledRuns.startedAt))
         .limit(1)
         .get()
-      if (previous && previous.status !== 'succeeded') return
+      if (previous && previous.status !== 'succeeded' && previous.status !== 'notified') return
       const url = `/p/${task.projectId}/schedules/${task.id}`
       detach(this.notifications.dispatch(task.userId, {
         kind: 'scheduleFailed',
@@ -614,6 +661,7 @@ const RUN_OUTCOMES: Record<ScheduledRunRow['status'], string> = {
   failed: 'failed',
   timed_out: 'interrupted after exceeding the maximum duration',
   skipped: 'skipped',
+  notified: 'its check notified the owner without starting a session',
 }
 
 /** First run message: agent situation followed by task prompt. Written for the model in English like other Sillage injections. First state that nobody is at the keyboard: questions or permission waits would otherwise hang until maximum duration. Fresh sessions lack previous-run context; its date, conversation link and last answer provide minimal continuity, supplemented by project memory and cards. Prompts may interpolate `{{date}}`, `{{previous_run_date}}`, `{{previous_run_url}}` and `{{previous_run_summary}}` anywhere. */

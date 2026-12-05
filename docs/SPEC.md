@@ -2258,6 +2258,16 @@ warning. The toast and the Activity row lead to the notice in the history
 button starts the action in that session's tree, under the Actions menu's rule (visible
 project, approved action).
 
+**Check script notices (exit 11).** Shipped. A check that exits `CHECK_NOTIFY_EXIT_CODE`
+(11) found something to tell, not something to do: its standard output becomes a notice
+to the task's owner and no session starts. JSON takes `notify_user`'s fields under the
+same limits (`apps/server/src/notifications/notice-content.ts` checks both); plain text
+is the shell's quick form, its first line the title (cut to fit), the rest the body.
+Files resolve inside the project root or, as absolute paths, inside the task's state
+directory, where a script keeps what it fetched. The run ends `notified`, a success for
+the failure series; output the notice cannot carry fails the run with the reason, which
+the failure notification then announces.
+
 **Conversation fork.** Shipped. Forking at thread point creates new conversation
 inheriting history through that point without touching original.
 
