@@ -8,7 +8,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users } from '@sillage/db'
+import { browserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users } from '@sillage/db'
 import { DEFAULT_CLAUDE_CONFIG, type McpServer, type McpServerListDto } from '@sillage/protocol'
 import { proposeMcpInstall } from '../src/agents/mcp-install.js'
 import { proposeSkillInstall } from '../src/skill-library/agent-install.js'
@@ -42,6 +42,8 @@ import type { ClaudeLoginService } from '../src/claude-accounts/login.js'
 import { SecretStore } from '../src/secrets/store.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { registerTopicRoutes } from '../src/http/routes/topics.js'
+import { BrowserManager } from '../src/browser/manager.js'
+import { registerBrowserProfileRoutes } from '../src/browser/profile-routes.js'
 
 /**
  * The scope rule (`src/http/scope-access.ts`): what is global belongs to administrators, what is
@@ -105,6 +107,10 @@ async function harness(t: TestContext) {
   registerOpencodeProviderRoutes(app, { list: async () => [], connectKey: async () => {}, disconnect: async () => {} })
   // Prices never leave the test: what is checked is who may ask for them.
   registerConsumptionRoutes(app, ctx, new PriceCatalog(db, async () => { throw new Error('offline') }), new TurnUsageRecorder(db))
+  // No browser is ever launched here: what is checked is who may reach each profile.
+  const browsers = new BrowserManager(db, ctx.config)
+  registerBrowserProfileRoutes(app, ctx, browsers)
+  t.after(() => browsers.shutdown())
   t.after(() => app.close())
 
   const call = async (user: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) => {
@@ -122,7 +128,7 @@ async function harness(t: TestContext) {
     return JSON.parse(run.stdout).result as { content: { text: string }[]; isError?: boolean }
   }
   const skills = { log, library, sources: skillSourceCache, paths: ctx.config.paths, enabled: true }
-  return { db, dir, log, secrets, call, tool, skills }
+  return { db, dir, log, secrets, call, tool, skills, browsers }
 }
 
 const stdio = { type: 'stdio', command: 'true', args: [], env: {} }
@@ -405,4 +411,55 @@ test('only project owners manage attached folders, and every viewer may edit the
   assert.equal((await call('owner', 'GET', file + '?path=notes.md')).status, 404)
   assert.equal(await readFile(join(path, 'notes.md'), 'utf8'), 'member')
   assert.equal((await call('owner', 'PATCH', '/api/projects/shared', { workspacePath: path })).status, 200)
+})
+
+test('browser profiles: a personal one is its account\'s alone; a project\'s is edited by the owner and used by members', async (t) => {
+  const { call, db, dir, browsers } = await harness(t)
+  const idOf = (response: { body: unknown }) => (response.body as { id: string }).id
+
+  // Personal: each account has its own, administrators included; names are unique per scope only.
+  const created = await call('member', 'POST', '/api/browser-profiles', { name: 'Perso', description: 'GitHub' })
+  assert.equal(created.status, 201)
+  const personal = idOf(created)
+  assert.equal((await call('member', 'POST', '/api/browser-profiles', { name: 'Perso' })).code, 'browser_profile_name_taken')
+  assert.equal((await call('owner', 'POST', '/api/browser-profiles', { name: 'Perso' })).status, 201)
+  // Its directory exists, set to keep session cookies across restarts.
+  const preferences = JSON.parse(await readFile(join(dir, 'browser', 'persistent', personal, 'Default', 'Preferences'), 'utf8'))
+  assert.equal(preferences.session.restore_on_startup, 1)
+  for (const user of ['admin', 'owner']) {
+    const listed = (await call(user, 'GET', '/api/browser-profiles')).body as { profiles: { id: string }[] }
+    assert.ok(!listed.profiles.some((profile) => profile.id === personal), `${user} does not list another account's profile`)
+    assert.equal((await call(user, 'GET', `/api/browser-profiles/${personal}`)).code, 'browser_profile_not_found')
+    assert.equal((await call(user, 'PATCH', `/api/browser-profiles/${personal}`, { name: 'Pris' })).code, 'browser_profile_not_found')
+    assert.equal((await call(user, 'DELETE', `/api/browser-profiles/${personal}/browser`)).code, 'browser_profile_not_found')
+    assert.equal((await call(user, 'DELETE', `/api/browser-profiles/${personal}`)).code, 'browser_profile_not_found')
+  }
+  assert.equal((await call('member', 'PATCH', `/api/browser-profiles/${personal}`, { name: 'Perso 2' })).status, 200)
+
+  // Project: its owner creates and edits; whoever sees the project uses it.
+  for (const user of ['admin', 'member']) {
+    assert.equal((await call(user, 'POST', '/api/browser-profiles', { name: 'Équipe', projectId: 'shared' })).code, 'project_edit_forbidden')
+    assert.equal((await call(user, 'POST', '/api/browser-profiles', { name: 'Équipe', projectId: 'private' })).code, 'project_not_found')
+  }
+  const team = idOf(await call('owner', 'POST', '/api/browser-profiles', { name: 'Équipe', projectId: 'shared' }))
+  for (const user of ['admin', 'member']) {
+    const listed = (await call(user, 'GET', '/api/browser-profiles?projectId=shared')).body as { profiles: { id: string; canEdit: boolean }[] }
+    assert.deepEqual(listed.profiles.map((profile) => [profile.id, profile.canEdit]), [[team, false]])
+    assert.equal((await call(user, 'GET', `/api/browser-profiles/${team}`)).status, 200)
+    assert.equal((await call(user, 'PATCH', `/api/browser-profiles/${team}`, { name: 'Autre' })).code, 'project_edit_forbidden')
+    assert.equal((await call(user, 'DELETE', `/api/browser-profiles/${team}`)).code, 'project_edit_forbidden')
+    assert.equal((await call(user, 'DELETE', `/api/browser-profiles/${team}/browser`)).status, 204, 'closing the browser is work')
+  }
+  const hidden = idOf(await call('owner', 'POST', '/api/browser-profiles', { name: 'Équipe', projectId: 'private' }))
+  assert.equal((await call('member', 'GET', '/api/browser-profiles?projectId=private')).code, 'project_not_found')
+  assert.equal((await call('member', 'DELETE', `/api/browser-profiles/${hidden}/browser`)).code, 'browser_profile_not_found')
+
+  // Deleting removes the sign-ins from disk; a project's deletion leaves them to the sweep.
+  assert.equal((await call('owner', 'DELETE', `/api/browser-profiles/${team}`)).status, 204)
+  await assert.rejects(readFile(join(dir, 'browser', 'persistent', team, 'Default', 'Preferences')))
+  db.delete(projects).where(eq(projects.id, 'private')).run()
+  assert.equal(db.select().from(browserProfiles).where(eq(browserProfiles.id, hidden)).get(), undefined)
+  await browsers.sweepProfiles()
+  await assert.rejects(readFile(join(dir, 'browser', 'persistent', hidden, 'Default', 'Preferences')))
+  await readFile(join(dir, 'browser', 'persistent', personal, 'Default', 'Preferences'))
 })

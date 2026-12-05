@@ -6,6 +6,9 @@ import { notFound } from '../http/errors.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { canReadConversation } from '../http/routes/conversations.js'
 import { BROWSER_CDP_PREFIX, type BrowserManager } from './manager.js'
+import { browserProfileAccess, registerBrowserProfileRoutes } from './profile-routes.js'
+import { browserProfiles } from '@sillage/db'
+import { eq } from 'drizzle-orm'
 
 export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, browsers: BrowserManager): void {
   app.get('/api/browser/status', async (request): Promise<BrowserStatusDto> => {
@@ -22,15 +25,21 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     return browsers.install.status()
   })
 
+  /** Conversation browsers follow the conversation's visibility, profile browsers their profile's. */
   app.get('/api/browsers', async (request): Promise<BrowserListDto> => {
     const user = requireUser(request)
-    return { browsers: (await browsers.list()).filter((browser) => canReadConversation(ctx, browser.conversationId, user.id)) }
+    const visible = (await browsers.list()).filter((browser) => {
+      if (browser.conversationId) return canReadConversation(ctx, browser.conversationId, user.id)
+      const row = browser.profile ? ctx.db.select().from(browserProfiles).where(eq(browserProfiles.id, browser.profile.id)).get() : undefined
+      return row !== undefined && browserProfileAccess(ctx, user, row).use
+    })
+    return { browsers: visible }
   })
 
   app.delete<{ Params: { id: string } }>('/api/conversations/:id/browser', async (request, reply) => {
     const user = requireUser(request)
     if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
-    await browsers.close(request.params.id)
+    await browsers.close({ kind: 'conversation', conversationId: request.params.id })
     return reply.status(204).send()
   })
 
@@ -44,7 +53,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     const send = (message: BrowserServerMessage) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
     }
-    const viewer = browsers.addViewer(request.params.id, send)
+    const viewer = browsers.addViewer({ kind: 'conversation', conversationId: request.params.id }, send)
     socket.on('message', (raw: Buffer) => {
       let parsed
       try {
@@ -105,4 +114,6 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
       socket.close(1011, reason.slice(0, 120))
     })
   })
+
+  registerBrowserProfileRoutes(app, ctx, browsers)
 }

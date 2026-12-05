@@ -4,6 +4,7 @@ import { z } from 'zod'
  * Agent browsers (card #112): one headless Chromium per conversation, owned by the daemon. The
  * agent drives it through Playwright MCP connected to a daemon CDP proxy; people watch it live and
  * take over through the daemon's own CDP connection. Optional, behind the `browser` tool family.
+ * Browser profiles (card #215) add persistent browsers people sign in to, watched the same way.
  */
 
 /** Pinned like the CLIs: the MCP server's tool names and flags are what agents and Sillage rely on. */
@@ -38,10 +39,14 @@ export interface BrowserTabDto {
   title: string
 }
 
-/** A running agent browser, as lists show it. */
+/**
+ * A running browser, as lists show it: a conversation's throwaway browser, or a profile's
+ * persistent one. Exactly one of `conversationId` and `profile` is set.
+ */
 export interface BrowserDto {
-  conversationId: string
+  conversationId: string | null
   conversationTitle: string
+  profile: { id: string; name: string } | null
   projectId: string | null
   startedAt: number
   /** The tab the live view follows by default: the one the agent used last. */
@@ -55,6 +60,45 @@ export interface BrowserDto {
 export interface BrowserListDto {
   browsers: BrowserDto[]
 }
+
+/**
+ * A persistent browser profile (card #215) that a person signs in to, so agents reach those sites
+ * authenticated. Personal (`projectId` null, the account's own) or a project's. Holds many sites,
+ * one account per site.
+ */
+export interface BrowserProfileDto {
+  id: string
+  name: string
+  description: string
+  projectId: string | null
+  /** The caller may rename and delete it: its owner, or the project's owner. */
+  canEdit: boolean
+  /** Its browser is running now. */
+  running: boolean
+  lastUsedAt: number | null
+  createdAt: number
+}
+
+export interface BrowserProfileListDto {
+  profiles: BrowserProfileDto[]
+}
+
+export const BROWSER_PROFILE_NAME_MAX = 60
+export const BROWSER_PROFILE_DESCRIPTION_MAX = 300
+
+export const createBrowserProfileBodySchema = z.object({
+  name: z.string().trim().min(1).max(BROWSER_PROFILE_NAME_MAX),
+  description: z.string().trim().max(BROWSER_PROFILE_DESCRIPTION_MAX).default(''),
+  /** Null or absent: a personal profile. */
+  projectId: z.string().min(1).nullable().default(null),
+})
+export type CreateBrowserProfileBody = z.infer<typeof createBrowserProfileBodySchema>
+
+export const updateBrowserProfileBodySchema = z.object({
+  name: z.string().trim().min(1).max(BROWSER_PROFILE_NAME_MAX).optional(),
+  description: z.string().trim().max(BROWSER_PROFILE_DESCRIPTION_MAX).optional(),
+})
+export type UpdateBrowserProfileBody = z.infer<typeof updateBrowserProfileBodySchema>
 
 const modifiers = z.number().int().min(0).max(15).default(0)
 
@@ -85,6 +129,11 @@ export const browserClientMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('text'), text: z.string().max(10_000) }),
   z.object({ t: z.literal('navigate'), url: z.string().min(1).max(4096) }),
   z.object({ t: z.literal('history'), action: z.enum(['back', 'forward', 'reload']) }),
+  /**
+   * Closes a tab, such as a sign-in popup ("Continue with Google") left open after a failed or
+   * abandoned login; the view falls back to another tab. The last tab is kept.
+   */
+  z.object({ t: z.literal('closeTab'), targetId: z.string().min(1) }),
 ])
 export type BrowserClientMessage = z.infer<typeof browserClientMessageSchema>
 

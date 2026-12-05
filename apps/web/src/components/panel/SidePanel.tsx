@@ -469,7 +469,7 @@ export function SidePanel({
       {/* Like subagents, log-derived content loses nothing by mounting only when viewed. */}
       {tab === 'preview' && projectId ? <PreviewPane key={projectId} projectId={projectId} conversationId={conversationId} /> : null}
 
-      {tab === 'browser' && conversationId ? <BrowserPane conversationId={conversationId} /> : null}
+      {tab === 'browser' && conversationId ? <BrowserPane target={{ kind: 'conversation', conversationId }} /> : null}
 
       {tab === 'mcp' ? <McpPane servers={mcpServers} conversationId={conversationId} agent={agent} /> : null}
 

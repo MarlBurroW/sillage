@@ -1,12 +1,40 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { BrowserClientMessage, BrowserDto, BrowserListDto, BrowserServerMessage, BrowserStatusDto } from '@sillage/protocol'
-import { api } from './api'
+import type {
+  BrowserClientMessage,
+  BrowserDto,
+  BrowserListDto,
+  BrowserProfileDto,
+  BrowserProfileListDto,
+  BrowserServerMessage,
+  BrowserStatusDto,
+  CreateBrowserProfileBody,
+  UpdateBrowserProfileBody,
+} from '@sillage/protocol'
+import { api, ApiRequestError } from './api'
 
 /**
- * Agent browsers (card #112): data and the live connection. Screens decide how to show them: the
- * conversation panel, the Services list, the thread shortcut.
+ * Agent browsers (card #112) and browser profiles (card #215): data and the live connection.
+ * Screens decide how to show them: the conversation panel, the Services list, the thread
+ * shortcut, the profile screens.
  */
+
+/** Whose browser a view or an action is about: a conversation's, or a profile's. */
+export type BrowserTarget = { kind: 'conversation'; conversationId: string } | { kind: 'profile'; profileId: string }
+
+function browserBase(target: BrowserTarget): string {
+  return target.kind === 'conversation' ? `/api/conversations/${target.conversationId}/browser` : `/api/browser-profiles/${target.profileId}/browser`
+}
+
+/** The screen where a profile's browser is watched and signed in to. */
+export function browserProfilePath(profileId: string): string {
+  return `/browser-profiles/${profileId}`
+}
+
+/** The target of a running browser from the Services list. */
+export function targetOf(browser: BrowserDto): BrowserTarget {
+  return browser.profile ? { kind: 'profile', profileId: browser.profile.id } : { kind: 'conversation', conversationId: browser.conversationId ?? '' }
+}
 
 const STATUS_KEY = ['browser-status']
 const LIST_KEY = ['browsers']
@@ -41,9 +69,64 @@ export function useBrowsers() {
 export function useCloseBrowser() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (conversationId: string) => api.delete<void>(`/api/conversations/${conversationId}/browser`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+    mutationFn: (target: BrowserTarget) => api.delete<void>(browserBase(target)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: LIST_KEY })
+      void queryClient.invalidateQueries({ queryKey: PROFILES_KEY })
+    },
   })
+}
+
+const PROFILES_KEY = ['browser-profiles']
+
+/** Personal profiles with `null`, or a project's. `running` changes as browsers open and close. */
+export function useBrowserProfiles(projectId: string | null) {
+  return useQuery({
+    queryKey: [...PROFILES_KEY, projectId],
+    queryFn: () => api.get<BrowserProfileListDto>(projectId ? `/api/browser-profiles?projectId=${encodeURIComponent(projectId)}` : '/api/browser-profiles'),
+    refetchInterval: 10_000,
+    select: (data) => data.profiles,
+  })
+}
+
+export function useBrowserProfile(profileId: string) {
+  return useQuery({
+    queryKey: [...PROFILES_KEY, 'one', profileId],
+    queryFn: () => api.get<BrowserProfileDto>(`/api/browser-profiles/${profileId}`),
+  })
+}
+
+export function useCreateBrowserProfile() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Partial<CreateBrowserProfileBody> & { name: string }) => api.post<BrowserProfileDto>('/api/browser-profiles', body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROFILES_KEY }),
+  })
+}
+
+export function useUpdateBrowserProfile() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...body }: UpdateBrowserProfileBody & { id: string }) => api.patch<BrowserProfileDto>(`/api/browser-profiles/${id}`, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROFILES_KEY }),
+  })
+}
+
+export function useDeleteBrowserProfile() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/api/browser-profiles/${id}`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: PROFILES_KEY })
+      void queryClient.invalidateQueries({ queryKey: LIST_KEY })
+    },
+  })
+}
+
+/** Why saving a profile failed, for the dialog's field. */
+export function profileSaveFailure(error: unknown): 'taken' | 'failed' | null {
+  if (!error) return null
+  return error instanceof ApiRequestError && error.code === 'browser_profile_name_taken' ? 'taken' : 'failed'
 }
 
 export interface BrowserFrame {
@@ -64,10 +147,12 @@ export interface BrowserLive {
 }
 
 /**
- * Live view of a conversation's browser. Frames arrive only while the page repaints; the socket
- * stays open while mounted so a browser the agent opens later appears without reloading.
+ * Live view of a browser. Frames arrive only while the page repaints; the socket stays open while
+ * mounted so a browser the agent opens later appears without reloading. Connecting to a profile's
+ * view starts its browser.
  */
-export function useBrowserLive(conversationId: string): BrowserLive {
+export function useBrowserLive(target: BrowserTarget): BrowserLive {
+  const path = target.kind === 'conversation' ? `/api/conversations/${target.conversationId}/browser/live` : `/api/browser-profiles/${target.profileId}/live`
   const [connected, setConnected] = useState(false)
   const [browser, setBrowser] = useState<BrowserDto | null>(null)
   const [watching, setWatching] = useState<string | null>(null)
@@ -81,7 +166,7 @@ export function useBrowserLive(conversationId: string): BrowserLive {
     let current: string | null = null
 
     const connect = () => {
-      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/conversations/${conversationId}/browser/live`)
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}`)
       socket.current = ws
       ws.onopen = () => setConnected(true)
       ws.onmessage = (event) => {
@@ -116,7 +201,7 @@ export function useBrowserLive(conversationId: string): BrowserLive {
       setBrowser(null)
       setFrame(null)
     }
-  }, [conversationId])
+  }, [path])
 
   const send = useCallback((message: BrowserClientMessage) => {
     const ws = socket.current

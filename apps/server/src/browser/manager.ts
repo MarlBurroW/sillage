@@ -1,11 +1,11 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { eq } from 'drizzle-orm'
-import { conversations, type Db } from '@sillage/db'
+import { browserProfiles, conversations, type Db } from '@sillage/db'
 import {
   BROWSER_MCP_SERVER_NAME,
   type BrowserClientMessage,
@@ -19,7 +19,7 @@ import { resolveBinary } from '../agents/cli-binary.js'
 import type { Config } from '../config.js'
 import { processOrigins } from '../services/origins.js'
 import { CdpConnection } from './cdp.js'
-import { BrowserInstall } from './engine.js'
+import { BrowserInstall, type BrowserEngine } from './engine.js'
 
 /** Each browser costs a few hundred MB; past this, a new one is refused with an explanation. */
 const MAX_BROWSERS = 6
@@ -29,12 +29,38 @@ const LAUNCH_TIMEOUT_MS = 20_000
 /** Path prefix of the agent's CDP proxy; authenticated by its token, not a session cookie. */
 export const BROWSER_CDP_PREFIX = '/api/browser-cdp/'
 
+/** Whose browser: a conversation's throwaway one, or a profile's persistent one. */
+export type BrowserOwner = { kind: 'conversation'; conversationId: string } | { kind: 'profile'; profileId: string }
+
+/** Conversation ids are UUIDs: the prefix cannot collide with one. */
+function keyOf(owner: BrowserOwner): string {
+  return owner.kind === 'conversation' ? owner.conversationId : `profile:${owner.profileId}`
+}
+
+/**
+ * Flags that keep a profile's headless browser from announcing itself, so sites that refuse
+ * automated logins (x.com refuses `HeadlessChrome` outright) treat it like a desktop Chrome. Each
+ * one removes a tell measured on bot.sannysoft.com (card #215 probe): the user agent, the
+ * `navigator.webdriver` flag, the 800x600 screen, and on Linux a missing WebGL, rendered by Mesa's
+ * llvmpipe where there is no GPU. With them, a profile signed in headed stayed signed in headless.
+ * Conversation browsers keep plain headless: they hold no account worth protecting.
+ */
+function profileArgs(userAgent: string): string[] {
+  return [
+    '--disable-blink-features=AutomationControlled',
+    `--user-agent=${userAgent}`,
+    '--screen-info={1920x1080}',
+    ...(process.platform === 'linux' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] : []),
+  ]
+}
+
 interface Viewer {
   send: (message: BrowserServerMessage) => void
 }
 
 interface RunningBrowser {
-  conversationId: string
+  owner: BrowserOwner
+  key: string
   process: ChildProcess
   profile: string
   /** `ws://127.0.0.1:<port>/devtools/browser/<id>`, the endpoint agents are proxied to. */
@@ -42,6 +68,8 @@ interface RunningBrowser {
   cdp: CdpConnection
   startedAt: number
   tabs: Map<string, BrowserTabDto>
+  /** Tab that opened each popup, to return to it once the popup closes. */
+  openers: Map<string, string>
   /** The tab the agent touched last; the live view follows it unless a viewer picked another. */
   activeTargetId: string | null
   agents: number
@@ -54,14 +82,18 @@ interface RunningBrowser {
 }
 
 /**
- * Agent browsers, one Chromium per conversation (isolation: a session never sees another's tabs
- * or cookies). Launched lazily when the agent's Playwright MCP first connects, closed when idle.
+ * Daemon-owned browsers. One per conversation for agents (isolation: a session never sees
+ * another's tabs or cookies), launched lazily when the agent's Playwright MCP first connects and
+ * deleted with its profile when idle. One per browser profile (card #215), launched when someone
+ * opens it, whose profile directory persists across closes so its sign-ins last.
  */
 export class BrowserManager {
   readonly install: BrowserInstall
   private readonly running = new Map<string, RunningBrowser>()
   private readonly launching = new Map<string, Promise<RunningBrowser>>()
   private readonly key: Buffer
+  /** Desktop user agent per engine binary, learnt once from the engine itself. */
+  private readonly userAgents = new Map<string, Promise<string>>()
   private sweeper: NodeJS.Timeout | null = null
   private titles: NodeJS.Timeout | null = null
 
@@ -82,6 +114,11 @@ export class BrowserManager {
 
   private get root(): string {
     return join(this.config.paths.data, 'browser')
+  }
+
+  /** A profile's Chromium user data directory; owner-only, it holds sign-in cookies. */
+  profileDir(profileId: string): string {
+    return join(this.root, 'persistent', profileId)
   }
 
   /**
@@ -127,6 +164,10 @@ export class BrowserManager {
     return browsers.map((browser) => this.toDto(browser))
   }
 
+  isRunning(owner: BrowserOwner): boolean {
+    return this.running.has(keyOf(owner))
+  }
+
   private async refreshTabs(browser: RunningBrowser): Promise<boolean> {
     const result = await browser.cdp.send<{ targetInfos: { targetId: string; type: string; url: string; title: string }[] }>('Target.getTargets').catch(() => null)
     if (!result) return false
@@ -142,7 +183,7 @@ export class BrowserManager {
 
   /** The agent's DevTools endpoint, launching the browser if needed. */
   async agentEndpoint(conversationId: string): Promise<string> {
-    const browser = await this.ensure(conversationId)
+    const browser = await this.ensure({ kind: 'conversation', conversationId })
     return browser.endpoint
   }
 
@@ -154,24 +195,36 @@ export class BrowserManager {
     this.broadcastState(browser)
   }
 
-  /** A person opened the live view. Does not launch a browser: watching an absent one shows an empty state. */
-  addViewer(conversationId: string, send: Viewer['send']): { handle: (message: BrowserClientMessage) => Promise<void>; detach: () => void } {
+  /**
+   * A person opened the live view. A conversation's absent browser is not launched (watching it
+   * shows an empty state until the agent opens one); a profile's is, since opening it is the point.
+   */
+  addViewer(owner: BrowserOwner, send: Viewer['send']): { handle: (message: BrowserClientMessage) => Promise<void>; detach: () => void } {
+    const key = keyOf(owner)
     const viewer: Viewer = { send }
-    const attach = () => {
-      const browser = this.running.get(conversationId)
-      if (!browser) return null
+    let detached = false
+    const attach = (browser: RunningBrowser) => {
       browser.viewers.add(viewer)
       browser.lastActivity = Date.now()
-      return browser
+      send({ t: 'state', browser: this.toDto(browser), watching: this.watchedTarget(browser) })
+      this.refreshCast(browser).catch(ignore)
     }
-    const initial = attach()
-    send({ t: 'state', browser: initial ? this.toDto(initial) : null, watching: initial ? this.watchedTarget(initial) : null })
-    if (initial) this.refreshCast(initial).catch(ignore)
+    const initial = this.running.get(key)
+    if (initial) {
+      attach(initial)
+    } else {
+      send({ t: 'state', browser: null, watching: null })
+      if (owner.kind === 'profile') {
+        this.ensure(owner).then((browser) => { if (!detached) attach(browser) }).catch((err: unknown) => {
+          send({ t: 'error', code: 'browser_launch_failed', message: err instanceof Error ? err.message : String(err) })
+        })
+      }
+    }
     return {
       handle: async (message) => {
-        const browser = this.running.get(conversationId) ?? null
+        const browser = this.running.get(key) ?? null
         if (!browser) {
-          send({ t: 'error', code: 'browser_closed', message: 'This conversation has no open browser.' })
+          send({ t: 'error', code: 'browser_closed', message: 'This browser is not open.' })
           return
         }
         browser.viewers.add(viewer)
@@ -181,7 +234,8 @@ export class BrowserManager {
         })
       },
       detach: () => {
-        const browser = this.running.get(conversationId)
+        detached = true
+        const browser = this.running.get(key)
         if (!browser) return
         browser.viewers.delete(viewer)
         browser.lastActivity = Date.now()
@@ -191,101 +245,149 @@ export class BrowserManager {
     }
   }
 
-  async close(conversationId: string): Promise<void> {
-    const browser = this.running.get(conversationId)
+  /**
+   * Closes a browser cleanly: asked to quit over DevTools before any signal. A headless Chromium
+   * stopped by SIGTERM lost all its cookies, persistent ones included (card #215 probe);
+   * `Browser.close` writes them first.
+   */
+  async close(owner: BrowserOwner): Promise<void> {
+    const key = keyOf(owner)
+    const browser = this.running.get(key)
     if (!browser) return
-    this.running.delete(conversationId)
-    browser.cdp.close()
+    this.running.delete(key)
     for (const viewer of browser.viewers) viewer.send({ t: 'state', browser: null, watching: null })
-    // Wait for Chromium to exit before removing its profile: it writes there until the end.
+    await withTimeout(browser.cdp.send('Browser.close'), 3000).catch(ignore)
+    browser.cdp.close()
+    // Wait for Chromium to exit before removing a profile: it writes there until the end.
     await stopProcess(browser.process)
-    await rm(browser.profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+    if (owner.kind === 'conversation') await rm(browser.profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+  }
+
+  /**
+   * Session restore, which keeps a profile's session cookies, also reopens the tabs it had: after a
+   * close or a crash, signed-in pages would reload and keep running unasked. Once the restored tabs
+   * have appeared, keep a single blank one. Done at start rather than at close: tabs closed just
+   * before quitting were still restored, Chromium not having saved their closing yet.
+   */
+  private async settleTabs(browser: RunningBrowser): Promise<void> {
+    let stable = 0
+    for (let previous = -1, waited = 0; stable < 2 && waited < 3000; waited += 250) {
+      await delay(250)
+      stable = browser.tabs.size === previous ? stable + 1 : 0
+      previous = browser.tabs.size
+    }
+    const pages = [...browser.tabs.values()]
+    const blank = pages.find((tab) => tab.url === 'about:blank')
+    if (!blank) await browser.cdp.send('Target.createTarget', { url: 'about:blank' })
+    for (const page of pages) {
+      if (page !== blank) await browser.cdp.send('Target.closeTarget', { targetId: page.targetId }).catch(ignore)
+    }
+  }
+
+  /**
+   * Creates a profile's directory, set to continue where it left off: Chromium then keeps session
+   * cookies (those without an expiry, which many sites sign in with) across restarts, which it
+   * otherwise drops. Never rewrites an existing profile's preferences.
+   */
+  async prepareProfile(profileId: string): Promise<string> {
+    const dir = this.profileDir(profileId)
+    await mkdir(join(dir, 'Default'), { recursive: true, mode: 0o700 })
+    const preferences = join(dir, 'Default', 'Preferences')
+    if (!existsSync(preferences)) {
+      await writeFile(preferences, JSON.stringify({ session: { restore_on_startup: 1 } }), { mode: 0o600, flag: 'wx' }).catch(ignore)
+    }
+    return dir
+  }
+
+  /** Closes a deleted profile's browser and removes its sign-ins from disk. */
+  async removeProfile(profileId: string): Promise<void> {
+    await this.close({ kind: 'profile', profileId })
+    await rm(this.profileDir(profileId), { recursive: true, force: true, maxRetries: 3 })
   }
 
   async shutdown(): Promise<void> {
     if (this.sweeper) clearInterval(this.sweeper)
     if (this.titles) clearInterval(this.titles)
-    await Promise.all([...this.running.keys()].map((id) => this.close(id)))
+    await Promise.all([...this.running.values()].map((browser) => this.close(browser.owner)))
   }
 
   private sweep(): void {
     const now = Date.now()
     for (const browser of this.running.values()) {
-      if (browser.agents === 0 && browser.viewers.size === 0 && now - browser.lastActivity > IDLE_MS) this.close(browser.conversationId).catch(ignore)
+      if (browser.agents === 0 && browser.viewers.size === 0 && now - browser.lastActivity > IDLE_MS) this.close(browser.owner).catch(ignore)
+    }
+    this.sweepProfiles().catch(ignore)
+  }
+
+  /**
+   * Profiles whose row is gone, deleted with their project or account: close their browser and
+   * remove their directory. Rows cascade in the database; nothing else would reach the disk.
+   */
+  async sweepProfiles(): Promise<void> {
+    const known = new Set(this.db.select({ id: browserProfiles.id }).from(browserProfiles).all().map((row) => row.id))
+    for (const browser of [...this.running.values()]) {
+      if (browser.owner.kind === 'profile' && !known.has(browser.owner.profileId)) await this.close(browser.owner)
+    }
+    const dir = join(this.root, 'persistent')
+    const entries = await readdir(dir).catch(() => [] as string[])
+    for (const name of entries) {
+      if (!known.has(name) && !this.launching.has(`profile:${name}`)) await rm(join(dir, name), { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
     }
   }
 
-  private ensure(conversationId: string): Promise<RunningBrowser> {
-    const running = this.running.get(conversationId)
+  private ensure(owner: BrowserOwner): Promise<RunningBrowser> {
+    const key = keyOf(owner)
+    const running = this.running.get(key)
     if (running) return Promise.resolve(running)
-    const pending = this.launching.get(conversationId)
+    const pending = this.launching.get(key)
     if (pending) return pending
-    const launch = this.launch(conversationId).finally(() => this.launching.delete(conversationId))
-    this.launching.set(conversationId, launch)
+    const launch = this.launch(owner).finally(() => this.launching.delete(key))
+    this.launching.set(key, launch)
     return launch
   }
 
-  private async launch(conversationId: string): Promise<RunningBrowser> {
+  private async launch(owner: BrowserOwner): Promise<RunningBrowser> {
     if (this.running.size >= MAX_BROWSERS) {
-      throw new Error(`Too many agent browsers are open (${MAX_BROWSERS}). Close one from Services before opening another.`)
+      throw new Error(`Too many browsers are open (${MAX_BROWSERS}). Close one from Services before opening another.`)
     }
     const engine = this.install.engine()
     if (!engine) throw new Error('No browser engine is installed. An administrator can install one under Settings › Agent tools.')
-    const conversation = this.db.select({ projectId: conversations.projectId }).from(conversations).where(eq(conversations.id, conversationId)).get()
-    if (!conversation) throw new Error('Unknown conversation.')
 
-    const profile = join(this.root, 'profiles', conversationId)
-    await rm(profile, { recursive: true, force: true })
-    await mkdir(profile, { recursive: true })
-    const args = [
-      '--headless=new',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${profile}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-features=Translate,MediaRouter,OptimizationHints',
-      '--window-size=1280,800',
-      '--password-store=basic',
-      '--use-mock-keychain',
-      'about:blank',
-    ]
-    const env = { ...process.env, ...processOrigins(this.config.paths.data).environment(conversation.projectId, conversationId) }
-    // Outside Sillage's cgroup on Linux, like other heavy jobs: Chromium's memory must not count
-    // against the daemon's limit and throttle every session. `--scope` execs the command, so the
-    // child is Chromium itself.
-    const systemdRun = process.platform === 'linux' && process.env.XDG_RUNTIME_DIR ? resolveBinary('systemd-run') : null
-    const child = systemdRun
-      ? spawn(systemdRun, ['--user', '--scope', '--quiet', '--collect', `--unit=sillage-browser-${conversationId.slice(0, 8)}-${randomBytes(3).toString('hex')}`, '--', engine.path, ...args], { env, stdio: 'ignore' })
-      : spawn(engine.path, args, { env, stdio: 'ignore', windowsHide: true })
-    let exited = false
-    child.once('exit', () => { exited = true })
-    child.once('error', () => { exited = true })
-
-    let endpoint: string | null = null
-    const portFile = join(profile, 'DevToolsActivePort')
-    for (const started = Date.now(); Date.now() - started < LAUNCH_TIMEOUT_MS && !exited; await delay(100)) {
-      const content = await readFile(portFile, 'utf8').catch(() => '')
-      const [port, path] = content.trim().split('\n')
-      if (port && path) {
-        endpoint = `ws://127.0.0.1:${port}${path}`
-        break
-      }
-    }
-    if (!endpoint) {
-      child.kill()
-      await rm(profile, { recursive: true, force: true }).catch(() => {})
-      throw new Error(exited ? `The browser engine exited at launch (${engine.path}).` : 'The browser did not start in time.')
+    let projectId: string | null
+    let profile: string
+    let extra: string[] = []
+    let origin: string | null = null
+    if (owner.kind === 'conversation') {
+      const conversation = this.db.select({ projectId: conversations.projectId }).from(conversations).where(eq(conversations.id, owner.conversationId)).get()
+      if (!conversation) throw new Error('Unknown conversation.')
+      projectId = conversation.projectId
+      origin = owner.conversationId
+      profile = join(this.root, 'profiles', owner.conversationId)
+      await rm(profile, { recursive: true, force: true })
+      await mkdir(profile, { recursive: true })
+    } else {
+      const row = this.db.select({ projectId: browserProfiles.projectId }).from(browserProfiles).where(eq(browserProfiles.id, owner.profileId)).get()
+      if (!row) throw new Error('Unknown browser profile.')
+      projectId = row.projectId
+      profile = await this.prepareProfile(owner.profileId)
+      extra = profileArgs(await this.desktopUserAgent(engine))
     }
 
+    const env = { ...process.env, ...processOrigins(this.config.paths.data).environment(projectId, origin) }
+    const key = keyOf(owner)
+    const started = await startEngine(engine, profile, extra, env, `sillage-browser-${key.replace(/[^a-z0-9]/gi, '').slice(0, 15)}`)
+    const { child, endpoint } = started
     const cdp = await CdpConnection.open(endpoint)
     const browser: RunningBrowser = {
-      conversationId,
+      owner,
+      key,
       process: child,
       profile,
       endpoint,
       cdp,
       startedAt: Date.now(),
       tabs: new Map(),
+      openers: new Map(),
       activeTargetId: null,
       agents: 0,
       viewers: new Set(),
@@ -294,19 +396,67 @@ export class BrowserManager {
       lastActivity: Date.now(),
     }
     cdp.on('event', (method: string, params: Record<string, unknown>, sessionId: string | null) => this.onEvent(browser, method, params, sessionId))
-    cdp.on('close', () => { if (this.running.get(conversationId) === browser) this.close(conversationId).catch(ignore) })
-    child.once('exit', () => { if (this.running.get(conversationId) === browser) this.close(conversationId).catch(ignore) })
-    this.running.set(conversationId, browser)
+    cdp.on('close', () => { if (this.running.get(key) === browser) this.close(owner).catch(ignore) })
+    child.once('exit', () => { if (this.running.get(key) === browser) this.close(owner).catch(ignore) })
+    this.running.set(key, browser)
     await cdp.send('Target.setDiscoverTargets', { discover: true })
+    if (owner.kind === 'profile') {
+      this.db.update(browserProfiles).set({ lastUsedAt: Date.now() }).where(eq(browserProfiles.id, owner.profileId)).run()
+      await this.settleTabs(browser).catch(ignore)
+    }
     return browser
+  }
+
+  /**
+   * The engine's own user agent without `HeadlessChrome`, read once from a throwaway headless
+   * launch rather than composed: the platform part differs per OS and Windows engines do not
+   * report their version on the command line. Cached per binary and modification time, so an
+   * engine update is picked up.
+   */
+  private desktopUserAgent(engine: BrowserEngine): Promise<string> {
+    let stamp = 0
+    try {
+      stamp = statSync(engine.path).mtimeMs
+    } catch {
+      // Unreadable: fall back to the path alone.
+    }
+    const cacheKey = `${engine.path}:${stamp}`
+    const cached = this.userAgents.get(cacheKey)
+    if (cached) return cached
+    const learn = (async () => {
+      const dir = await mkdtemp(join(this.root, 'ua-'))
+      try {
+        const { child, endpoint } = await startEngine(engine, dir, [], process.env, `sillage-browser-ua-${randomBytes(3).toString('hex')}`)
+        const cdp = await CdpConnection.open(endpoint)
+        try {
+          const version = await cdp.send<{ userAgent: string }>('Browser.getVersion')
+          return version.userAgent.replace('HeadlessChrome/', 'Chrome/')
+        } finally {
+          await withTimeout(cdp.send('Browser.close'), 3000).catch(ignore)
+          cdp.close()
+          await stopProcess(child)
+        }
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
+      }
+    })()
+    this.userAgents.set(cacheKey, learn)
+    learn.catch(() => this.userAgents.delete(cacheKey))
+    return learn
   }
 
   private onEvent(browser: RunningBrowser, method: string, params: Record<string, unknown>, sessionId: string | null): void {
     if (method === 'Target.targetCreated' || method === 'Target.targetInfoChanged') {
-      const info = params.targetInfo as { targetId: string; type: string; url: string; title: string }
+      const info = params.targetInfo as { targetId: string; type: string; url: string; title: string; openerId?: string }
       if (info.type !== 'page') return
       const known = browser.tabs.get(info.targetId)
       browser.tabs.set(info.targetId, { targetId: info.targetId, url: info.url, title: info.title })
+      if (!known && info.openerId) {
+        browser.openers.set(info.targetId, info.openerId)
+        // A popup opened from the watched tab (a sign-in window) is followed even when the viewer
+        // picked that tab: otherwise the person would keep looking at a page waiting for it.
+        if (browser.pinnedTargetId === info.openerId) browser.pinnedTargetId = info.targetId
+      }
       // A new tab or a navigation is the agent at work: follow it.
       if (!known || known.url !== info.url) browser.activeTargetId = info.targetId
       browser.lastActivity = Date.now()
@@ -317,8 +467,11 @@ export class BrowserManager {
     if (method === 'Target.targetDestroyed') {
       const targetId = params.targetId as string
       if (!browser.tabs.delete(targetId)) return
-      if (browser.activeTargetId === targetId) browser.activeTargetId = [...browser.tabs.keys()].at(-1) ?? null
-      if (browser.pinnedTargetId === targetId) browser.pinnedTargetId = null
+      const opener = browser.openers.get(targetId)
+      browser.openers.delete(targetId)
+      const fallback = opener && browser.tabs.has(opener) ? opener : [...browser.tabs.keys()].at(-1) ?? null
+      if (browser.activeTargetId === targetId) browser.activeTargetId = fallback
+      if (browser.pinnedTargetId === targetId) browser.pinnedTargetId = opener && browser.tabs.has(opener) ? opener : null
       if (browser.cast?.targetId === targetId) browser.cast = null
       this.refreshCast(browser).catch(ignore)
       this.broadcastState(browser)
@@ -368,6 +521,12 @@ export class BrowserManager {
       browser.pinnedTargetId = message.targetId
       await this.refreshCast(browser)
       this.broadcastState(browser)
+      return
+    }
+    if (message.t === 'closeTab') {
+      // The last tab stays: closing it would leave nothing to show or type an address into.
+      if (browser.tabs.size <= 1 || !browser.tabs.has(message.targetId)) return
+      await browser.cdp.send('Target.closeTarget', { targetId: message.targetId })
       return
     }
     await this.refreshCast(browser)
@@ -420,22 +579,67 @@ export class BrowserManager {
   }
 
   private toDto(browser: RunningBrowser): BrowserDto {
-    const row = this.db
-      .select({ title: conversations.title, projectId: conversations.projectId })
-      .from(conversations)
-      .where(eq(conversations.id, browser.conversationId))
-      .get()
-    return {
-      conversationId: browser.conversationId,
-      conversationTitle: row?.title ?? '',
-      projectId: row?.projectId ?? null,
+    const common = {
       startedAt: browser.startedAt,
       activeTargetId: browser.activeTargetId,
       tabs: [...browser.tabs.values()],
       agentConnected: browser.agents > 0,
       viewers: browser.viewers.size,
     }
+    if (browser.owner.kind === 'profile') {
+      const row = this.db
+        .select({ name: browserProfiles.name, projectId: browserProfiles.projectId })
+        .from(browserProfiles)
+        .where(eq(browserProfiles.id, browser.owner.profileId))
+        .get()
+      return { ...common, conversationId: null, conversationTitle: '', profile: { id: browser.owner.profileId, name: row?.name ?? '' }, projectId: row?.projectId ?? null }
+    }
+    const row = this.db
+      .select({ title: conversations.title, projectId: conversations.projectId })
+      .from(conversations)
+      .where(eq(conversations.id, browser.owner.conversationId))
+      .get()
+    return { ...common, conversationId: browser.owner.conversationId, conversationTitle: row?.title ?? '', profile: null, projectId: row?.projectId ?? null }
   }
+}
+
+/**
+ * Starts Chromium on a user data directory and waits for its DevTools endpoint. Outside Sillage's
+ * cgroup on Linux, like other heavy jobs: Chromium's memory must not count against the daemon's
+ * limit and throttle every session. `--scope` execs the command, so the child is Chromium itself.
+ */
+async function startEngine(engine: BrowserEngine, profile: string, extra: string[], env: NodeJS.ProcessEnv, unit: string): Promise<{ child: ChildProcess; endpoint: string }> {
+  const args = [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-features=Translate,MediaRouter,OptimizationHints',
+    '--window-size=1280,800',
+    '--password-store=basic',
+    '--use-mock-keychain',
+    ...extra,
+    'about:blank',
+  ]
+  // A previous run of a kept profile leaves its port file behind: never read a stale endpoint.
+  const portFile = join(profile, 'DevToolsActivePort')
+  await rm(portFile, { force: true })
+  const systemdRun = process.platform === 'linux' && process.env.XDG_RUNTIME_DIR ? resolveBinary('systemd-run') : null
+  const child = systemdRun
+    ? spawn(systemdRun, ['--user', '--scope', '--quiet', '--collect', `--unit=${unit}-${randomBytes(3).toString('hex')}`, '--', engine.path, ...args], { env, stdio: 'ignore' })
+    : spawn(engine.path, args, { env, stdio: 'ignore', windowsHide: true })
+  let exited = false
+  child.once('exit', () => { exited = true })
+  child.once('error', () => { exited = true })
+
+  for (const started = Date.now(); Date.now() - started < LAUNCH_TIMEOUT_MS && !exited; await delay(100)) {
+    const content = await readFile(portFile, 'utf8').catch(() => '')
+    const [port, path] = content.trim().split('\n')
+    if (port && path) return { child, endpoint: `ws://127.0.0.1:${port}${path}` }
+  }
+  child.kill()
+  throw new Error(exited ? `The browser engine exited at launch (${engine.path}).` : 'The browser did not start in time.')
 }
 
 /**
@@ -444,9 +648,17 @@ export class BrowserManager {
  */
 function ignore(): void {}
 
+/** A DevTools call to a browser that hangs must not hold a close forever. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([promise, delay(ms).then(() => { throw new Error('timeout') })])
+}
+
 async function stopProcess(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+  // Usually already quitting after `Browser.close`; give it the time to write its profile.
+  const quit = await Promise.race([exited.then(() => true), delay(5000).then(() => false)])
+  if (quit) return
   child.kill()
   const settled = await Promise.race([exited.then(() => true), delay(5000).then(() => false)])
   if (!settled) {
@@ -455,7 +667,6 @@ async function stopProcess(child: ChildProcess): Promise<void> {
   }
 }
 
-/** Created once with owner-only permissions; losing it only invalidates running MCP servers' URLs. */
 /** A 32-byte key kept in a file, created on first use; shared by token-signing services. */
 export function loadKey(path: string): Buffer {
   if (existsSync(path)) {

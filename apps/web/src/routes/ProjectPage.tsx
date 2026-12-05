@@ -41,6 +41,7 @@ import { ProjectFolderSettings } from '../components/ProjectFolders'
 import { ProjectAvatar } from '../components/ProjectAvatar'
 import { WorktreeBoard } from '../components/WorktreeBoard'
 import { ProjectMcpServers } from '../components/mcp/ProjectMcpServers'
+import { ProjectBrowserProfiles } from '../components/browser/ProjectBrowserProfiles'
 import { ProjectAgentTools } from '../components/agent-tools/AgentTools'
 import {
   Badge,
@@ -111,6 +112,7 @@ const PROJECT_SECTIONS = [
   { key: 'memory', icon: Brain },
   { key: 'skills', icon: BookOpen },
   { key: 'mcp', icon: PlugZap },
+  { key: 'browsers', icon: Globe },
   { key: 'worktrees', icon: GitBranch },
 ] as const
 
@@ -200,6 +202,7 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
             {key === 'memory' ? <ProjectMemory projectId={project.id} /> : null}
             {key === 'skills' ? <ProjectSkills projectId={project.id} isOwner={project.isOwner} /> : null}
             {key === 'mcp' ? <ProjectMcpServers projectId={project.id} isOwner={project.isOwner} /> : null}
+            {key === 'browsers' ? <ProjectBrowserProfiles projectId={project.id} isOwner={project.isOwner} /> : null}
             {key === 'worktrees' ? <WorktreeBoard projectId={project.id} isRepository={project.git !== null} showEmpty /> : null}
           </div>
         </section>

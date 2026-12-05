@@ -40,6 +40,7 @@ const PersonalMemoryPage = lazyWithReload(() => import('./routes/PersonalMemoryP
 const BenchmarksPage = lazyWithReload(() => import('./routes/BenchmarksPage').then((module) => ({ default: module.BenchmarksPage })))
 const ResourcesPage = lazyWithReload(() => import('./routes/ResourcesPage').then((module) => ({ default: module.ResourcesPage })))
 const ServicesPage = lazyWithReload(() => import('./routes/ServicesPage').then((module) => ({ default: module.ServicesPage })))
+const BrowserProfilePage = lazyWithReload(() => import('./routes/BrowserProfilePage').then((module) => ({ default: module.BrowserProfilePage })))
 const SchedulePage = lazyWithReload(() => import('./routes/SchedulePage').then((module) => ({ default: module.SchedulePage })))
 const DecisionsPage = lazyWithReload(() => import('./routes/DecisionsPage').then((module) => ({ default: module.DecisionsPage })))
 const NotificationsPage = lazyWithReload(() => import('./routes/NotificationsPage').then((module) => ({ default: module.NotificationsPage })))
@@ -181,6 +182,7 @@ export function App() {
           <Route path="/benchmarks/:id" element={<Suspense fallback={null}><BenchmarkPage /></Suspense>} />
           <Route path="/projects/new" element={<NewProjectPage />} />
           <Route path="/services" element={<Suspense fallback={null}><ServicesPage /></Suspense>} />
+          <Route path="/browser-profiles/:profileId" element={<Suspense fallback={null}><BrowserProfilePage /></Suspense>} />
           <Route path="/resources" element={<Suspense fallback={null}><ResourcesPage /></Suspense>} />
           <Route path="/consumption" element={<Suspense fallback={null}><ConsumptionPage /></Suspense>} />
           <Route path="/decisions" element={<Suspense fallback={null}><DecisionsPage /></Suspense>} />

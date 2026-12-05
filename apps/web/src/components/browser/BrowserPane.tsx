@@ -1,7 +1,7 @@
-import { ArrowLeft, ArrowRight, Globe, Hand, RotateCw, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Globe, Hand, RotateCw, SquareX, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react'
 import type { BrowserClientMessage } from '@sillage/protocol'
-import { useBrowserLive, useCloseBrowser } from '../../lib/browsers'
+import { useBrowserLive, useCloseBrowser, type BrowserTarget } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
 import { Banner, EmptyState, IconButton, Select, cx } from '../ui'
@@ -14,15 +14,16 @@ function modifiersOf(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolea
 const BUTTONS = ['left', 'middle', 'right'] as const
 
 /**
- * A conversation's browser, live. Watching is passive; taking over forwards pointer, wheel and
- * keyboard to the page, for a login or a challenge the agent cannot pass, then hands back by
- * switching off. The agent keeps its own connection throughout.
+ * A browser, live: a conversation's or a profile's. Watching is passive; taking over forwards
+ * pointer, wheel and keyboard to the page, for a login or a challenge the agent cannot pass, then
+ * hands back by switching off. The agent keeps its own connection throughout. A profile's view
+ * starts in control: it is opened to sign in.
  */
-export function BrowserPane({ conversationId }: { conversationId: string }) {
+export function BrowserPane({ target }: { target: BrowserTarget }) {
   const t = useTranslate()
-  const live = useBrowserLive(conversationId)
+  const live = useBrowserLive(target)
   const close = useCloseBrowser()
-  const [control, setControl] = useState(false)
+  const [control, setControl] = useState(target.kind === 'profile')
   const [address, setAddress] = useState('')
   const [editing, setEditing] = useState(false)
   const image = useRef<HTMLImageElement>(null)
@@ -49,9 +50,12 @@ export function BrowserPane({ conversationId }: { conversationId: string }) {
   }, [shown])
 
   if (!live.browser) {
+    // A profile's browser is starting (opening the view launches it), unless it could not.
     return (
       <PanelEmptyState>
-        <EmptyState icon={<Globe size={22} />} title={t('browser.empty.title')} description={t('browser.empty.description')} />
+        {target.kind === 'profile'
+          ? live.error ? <Banner tone="critical">{live.error}</Banner> : <EmptyState icon={<Globe size={22} />} title={t('browser.profile.starting')} />
+          : <EmptyState icon={<Globe size={22} />} title={t('browser.empty.title')} description={t('browser.empty.description')} />}
       </PanelEmptyState>
     )
   }
@@ -127,7 +131,7 @@ export function BrowserPane({ conversationId }: { conversationId: string }) {
           >
             <Hand size={15} />
           </IconButton>
-          <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} onClick={() => close.mutate(conversationId)}><X size={15} /></IconButton>
+          <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} onClick={() => close.mutate(target)}><X size={15} /></IconButton>
         </div>
         <form
           onSubmit={(event) => {
@@ -150,17 +154,26 @@ export function BrowserPane({ conversationId }: { conversationId: string }) {
       </div>
 
       {tabs.length > 1 ? (
-        <div className="shrink-0 border-b border-line px-2 py-1.5">
-          <Select<string>
-            placeholder={t('browser.tabs')}
-            value={live.watching ?? ''}
-            onChange={(targetId) => live.send({ t: 'watch', targetId })}
-            options={tabs.map((tab) => ({ value: tab.targetId, label: tab.title || tab.url, hint: tab.url }))}
-          />
+        <div className="flex shrink-0 items-center gap-1 border-b border-line px-2 py-1.5">
+          <div className="min-w-0 flex-1">
+            <Select<string>
+              placeholder={t('browser.tabs')}
+              value={live.watching ?? ''}
+              onChange={(targetId) => live.send({ t: 'watch', targetId })}
+              options={tabs.map((tab) => ({ value: tab.targetId, label: tab.title || tab.url, hint: tab.url }))}
+            />
+          </div>
+          {/* A sign-in popup left open after an abandoned login would otherwise stay forever. */}
+          {live.watching ? (
+            <IconButton label={t('browser.closeTab')} size="sm" onClick={() => live.send({ t: 'closeTab', targetId: live.watching ?? '' })} data-browser-close-tab>
+              <SquareX size={15} />
+            </IconButton>
+          ) : null}
         </div>
       ) : null}
 
-      {control ? <Banner tone="caution">{t('browser.control.banner')}</Banner> : null}
+      {/* A profile's view is in control from the start and has no agent to hand back to. */}
+      {control && target.kind === 'conversation' ? <Banner tone="caution">{t('browser.control.banner')}</Banner> : null}
       {live.error ? <Banner tone="critical">{live.error}</Banner> : null}
 
       <div
@@ -196,9 +209,11 @@ export function BrowserPane({ conversationId }: { conversationId: string }) {
           <p className="text-xs text-ink-faint">{t('browser.waitingFrame')}</p>
         )}
       </div>
-      <p className="shrink-0 border-t border-line px-3 py-1.5 text-[11px] text-ink-faint">
-        {live.browser.agentConnected ? t('browser.agentConnected') : t('browser.agentIdle')}
-      </p>
+      {target.kind === 'conversation' ? (
+        <p className="shrink-0 border-t border-line px-3 py-1.5 text-[11px] text-ink-faint">
+          {live.browser.agentConnected ? t('browser.agentConnected') : t('browser.agentIdle')}
+        </p>
+      ) : null}
     </div>
   )
 }

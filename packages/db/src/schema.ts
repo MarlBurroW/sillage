@@ -2460,3 +2460,40 @@ export const priceCatalogs = sqliteTable('price_catalogs', {
   /** Last time the source answered, changed or not: what spaces out the checks. */
   checkedAt: timestamp('checked_at').notNull(),
 })
+
+/**
+ * Browser profiles (card #215): persistent Chromium profiles that people sign in to themselves, so
+ * agents can reach those sites already authenticated. Each holds one cookie jar for many sites
+ * (one account per site); a second account on the same site takes a second profile.
+ *
+ * Exactly one of `ownerId` and `projectId` is set. A personal profile belongs to its account and
+ * serves that account's sessions everywhere; a project profile belongs to the project (its owner
+ * edits it, members use it). No instance-wide scope: a profile signed in to someone's accounts
+ * must not reach other people's sessions.
+ *
+ * The profile itself lives on disk under the data directory (`browser/persistent/<id>`), never in
+ * the database: Chromium owns its format. Rows cascade with their user or project; the browser
+ * manager removes directories left without a row.
+ */
+export const browserProfiles = sqliteTable(
+  'browser_profiles',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    /** Which accounts it holds, for people and later for agents choosing between two profiles. */
+    description: text('description').notNull().default(''),
+    ownerId: text('owner_id').references(() => users.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    /** Last time its browser was launched. */
+    lastUsedAt: timestamp('last_used_at'),
+    createdAt: timestamp('created_at').notNull(),
+    updatedAt: timestamp('updated_at').notNull(),
+  },
+  (t) => [
+    // Two profiles with one name in the same scope would be indistinguishable in a list.
+    uniqueIndex('idx_browser_profiles_owner_name').on(t.ownerId, t.name),
+    uniqueIndex('idx_browser_profiles_project_name').on(t.projectId, t.name),
+  ],
+)
+
+export type BrowserProfileRow = typeof browserProfiles.$inferSelect
