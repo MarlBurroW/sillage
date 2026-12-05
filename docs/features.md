@@ -241,6 +241,11 @@ The periodic cleanup removes expired, revoked and orphaned files.
   session references as links, and up to five files: images show in the history and
   the toast, other files are one click away. Each recipient keeps a copy for as long
   as the notification.
+- **Messages from tasks and automations.** A scheduled task, an automation or the board
+  maintenance can tell you something with `notify_user`, once per run: its own text,
+  files from its working tree (a report, a build, a screenshot), links, and buttons
+  running project actions you already approved. It arrives like any notification, and
+  can be muted on its own in Settings › Notifications.
 - **Dictation** biased with a lexicon read from the project itself plus the
   current branch, then an optional cleanup pass. Any OpenAI-format endpoint.
 - **Continue a conversation in another CLI.** From Claude Code to Codex, OpenCode or

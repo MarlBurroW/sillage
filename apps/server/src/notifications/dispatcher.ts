@@ -222,5 +222,8 @@ export class Notifications {
 
 /** Buttons as the service worker shows them: Sillage's labels by name, a decision's options as they are. */
 function pushActions(actions: NotificationAction[]): NonNullable<PushPayload['actions']> {
-  return actions.slice(0, PUSH_ACTIONS).map((action) => action.kind === 'reply' ? { id: action.id, text: action.option } : { id: action.id, label: action.label })
+  return actions.slice(0, PUSH_ACTIONS).map((action) => {
+    if (action.kind === 'reply') return { id: action.id, text: action.option }
+    return action.label ? { id: action.id, label: action.label } : { id: action.id, text: action.text }
+  })
 }

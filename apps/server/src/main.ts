@@ -184,7 +184,7 @@ async function main(): Promise<void> {
   // Session launches and cards requested by agents through MCP.
   // Shared by the skills page and agents' skill proposals.
   const skills = createSkillLibrary({ db, config }, sessions)
-  const agentRequests = new AgentRequests({ db, config }, sessions, registry, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals, worktreeCleanup, skills)
+  const agentRequests = new AgentRequests({ db, config }, sessions, registry, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals, worktreeCleanup, skills, notifications)
   // Agents' offers to set up the user's browser; linking one lets the waiting conversations go on.
   const userBrowserOffers = new UserBrowserOffers(log, sessions)
   agentRequests.setUserBrowserOffers(userBrowserOffers)

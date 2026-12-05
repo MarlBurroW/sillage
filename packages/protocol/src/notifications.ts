@@ -10,7 +10,7 @@ import type { UsageLimitResumeReason } from './usage-limit-resume.js'
  */
 
 /** Notification kinds, individually disableable by each account. */
-export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage', 'update'])
+export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage', 'update', 'notice'])
 export type NotificationKind = z.infer<typeof notificationKindSchema>
 
 export const notificationPrefsSchema = z.object({
@@ -23,10 +23,11 @@ export const notificationPrefsSchema = z.object({
   scheduleFailed: z.boolean().default(true),
   storage: z.boolean().default(true),
   update: z.boolean().default(true),
+  notice: z.boolean().default(true),
 })
 export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>
 
-export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true, update: true }
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true, update: true, notice: true }
 
 /** What a CLI is waiting for, used in toast labels. */
 export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer'
@@ -45,6 +46,18 @@ export type InAppNotification =
       /** Administrators: a newer Sillage release is out. */
       kind: 'update'
       version: string
+    }
+  | {
+      /** An autonomous session's own message (`notify_user`): a scheduled task, an automation, board maintenance. */
+      kind: 'notice'
+      title: string
+      body: string
+      conversationId: string
+      projectId: string
+      projectName: string
+      /** What sent it, as decisions name their sources: the task's name, “Issue #42”. */
+      sourceLabel: string
+      sourceKind: DecisionSourceKind
     }
   | {
       kind: 'credentialExpiry'
@@ -97,12 +110,12 @@ export type InAppNotification =
  */
 
 /** What a kept notification is about. The source groups repeats, resolves the notification once settled, and decides where it shows. */
-export const notificationSourceTypeSchema = z.enum(['conversation', 'decision', 'schedule', 'system'])
+export const notificationSourceTypeSchema = z.enum(['conversation', 'decision', 'schedule', 'board', 'system'])
 export type NotificationSourceType = z.infer<typeof notificationSourceTypeSchema>
 
 export interface NotificationSource {
   type: NotificationSourceType
-  /** Conversation, decision or scheduled task ID; for `system`, a stable name such as `storage-disk`. */
+  /** Conversation, decision or scheduled task ID; a project for `board` (its maintenance); for `system`, a stable name such as `storage-disk`. */
   id: string
 }
 
@@ -122,6 +135,12 @@ export const NOTIFICATION_RETENTION_DAYS = 90
 export const NOTIFICATION_MAX_ATTACHMENTS = 5
 export const NOTIFICATION_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 export const NOTIFICATION_MAX_MARKDOWN_CHARS = 10_000
+/** What an agent writes in `notify_user`: a title line, the plain sentence toasts and pushes show, a few buttons. */
+export const NOTIFICATION_MAX_TITLE_CHARS = 80
+export const NOTIFICATION_MAX_BODY_CHARS = 300
+export const NOTIFICATION_MAX_LINKS = 3
+export const NOTIFICATION_MAX_RUN_BUTTONS = 2
+export const NOTIFICATION_MAX_BUTTON_CHARS = 40
 
 /** Labels of the buttons Sillage puts on its own notifications, composed in the reader's language. */
 export const notificationActionLabelSchema = z.enum(['update', 'retry', 'reconnect'])
@@ -131,15 +150,24 @@ export type NotificationActionLabel = z.infer<typeof notificationActionLabelSche
  * What a notification button runs on the server. A closed list: a button names an operation and
  * never carries code or an address to call, and the server re-checks the clicker's rights.
  */
-export type NotificationOperation = { type: 'schedule.rerun'; taskId: string }
+export type NotificationOperation =
+  | { type: 'schedule.rerun'; taskId: string }
+  /** One of the project's actions (⚡) the user already approved, in the tree of the session that offered it. */
+  | { type: 'action.run'; actionId: string; conversationId: string | null }
+
+/**
+ * A button's text: Sillage's own label by name, composed in the reader's language, or the text an
+ * agent wrote for its link or action.
+ */
+type ButtonText = { label: NotificationActionLabel; text?: never } | { text: string; label?: never }
 
 export type NotificationAction =
-  /** Opens a page: nothing runs on the server. */
-  | { id: string; kind: 'open'; label: NotificationActionLabel; to: string }
+  /** Opens a page, in Sillage (a path) or outside (an https URL): nothing runs on the server. */
+  | ({ id: string; kind: 'open'; to: string } & ButtonText)
   /** Answers the source that waits, the notification's decision: the option is its label. */
   | { id: string; kind: 'reply'; option: string }
   /** Runs an operation once. A heavy one (an update) opens its own page and confirmation instead. */
-  | { id: string; kind: 'run'; label: NotificationActionLabel; operation: NotificationOperation }
+  | ({ id: string; kind: 'run'; operation: NotificationOperation } & ButtonText)
 
 /** What a button did. Kept on the notification, whose buttons then give way to it. */
 export interface NotificationActionResult {

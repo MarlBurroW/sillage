@@ -555,8 +555,9 @@ export class TaskScheduler {
       .where(eq(scheduledRuns.id, run.id))
       .run()
     if (status !== 'succeeded') this.announceFailure(run.taskId, run.id, error)
-    // A success ends the failure series: its notification leaves Activity.
-    else this.notifications?.resolve({ type: 'schedule', id: run.taskId })
+    // A success ends the failure series: its notification leaves Activity. Only that kind: a
+    // notice the run just sent (notify_user) shares the task as its source and stays.
+    else this.notifications?.resolve({ type: 'schedule', id: run.taskId }, 'scheduleFailed')
   }
 
   /**

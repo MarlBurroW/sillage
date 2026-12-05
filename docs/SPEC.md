@@ -2243,6 +2243,21 @@ goes (retention purge, project deletion), the foreign key sets `notification_id`
 and the orphan collection removes the file. Pushes stay text: the service worker has
 no session to fetch a file with.
 
+**Session notices (`notify_user`).** Shipped. The agent tool of autonomous sessions:
+offered only where `DecisionService.sourceOf` finds a source (a scheduled task, an
+automation, board maintenance), whose owner receives the notice (kind `notice`, its own
+switch). The MCP server deposits an `agent_requests` row; `NoticeRequests` checks the
+text limits, reads `files` from the session's tree (`resolveConversationCwd`,
+`resolveRealInside`, no `.git`, regular files of 10 MB at most), turns `links` into
+`open` buttons (http(s) or a Sillage path, nothing else) and `actions` into `run`
+buttons for approved project actions only, then dispatches. One notice per run (tag
+`notice-<conversation>`): a second call is refused with the first one's title. A task's
+notices share its source, so the task's next success settles only its `scheduleFailed`
+warning. The toast and the Activity row lead to the notice in the history
+(`/notifications?focus=<id>`, read on arrival), which links back to the session; a run
+button starts the action in that session's tree, under the Actions menu's rule (visible
+project, approved action).
+
 **Conversation fork.** Shipped. Forking at thread point creates new conversation
 inheriting history through that point without touching original.
 

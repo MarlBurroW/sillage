@@ -1,4 +1,4 @@
-import { Bell, CalendarX2, CircleArrowUp, CircleHelp, Database, Hourglass, KeyRound, ShieldQuestion, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarX2, CircleArrowUp, CircleHelp, Database, Hourglass, KeyRound, MessageSquareText, ShieldQuestion, type LucideIcon } from 'lucide-react'
 import { conversationPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/attachments'
@@ -36,9 +36,24 @@ const REQUEST_TITLES: Record<CliRequestKind, MessageKey> = {
   browserOffer: 'toast.cli.browserOffer',
 }
 
-/** Null for facts this client does not know yet (a newer server): callers fall back to the producer's text. */
-export function describeNotification(notification: InAppNotification, t: typeof translate): NotificationView | null {
+/**
+ * Null for facts this client does not know yet (a newer server): callers fall back to the
+ * producer's text. `recordId` is the kept notification, which a session's message leads to: its
+ * text and files are the point.
+ */
+export function describeNotification(notification: InAppNotification, t: typeof translate, recordId?: string): NotificationView | null {
   switch (notification.kind) {
+    case 'notice':
+      return {
+        icon: MessageSquareText,
+        title: notification.title,
+        headline: notification.body,
+        detail: [notification.sourceLabel, notification.projectName].filter(Boolean).join(' · ') || null,
+        openLabel: t('notifications.notice.open'),
+        target: recordId
+          ? { to: `/notifications?focus=${encodeURIComponent(recordId)}` }
+          : { to: conversationPath({ projectId: notification.projectId, id: notification.conversationId }) },
+      }
     case 'storage':
       return {
         icon: Database,
@@ -112,7 +127,7 @@ export function describeNotification(notification: InAppNotification, t: typeof 
 
 /** A kept notification: its facts when this client knows them, otherwise the producer's own text. */
 export function describeKeptNotification(notification: NotificationDto, t: typeof translate): NotificationView {
-  return (notification.data ? describeNotification(notification.data, t) : null) ?? {
+  return (notification.data ? describeNotification(notification.data, t, notification.id) : null) ?? {
     icon: Bell,
     title: notification.title,
     headline: notification.body,
@@ -132,6 +147,7 @@ const ACTION_LABELS: Record<NotificationActionLabel, MessageKey> = {
 /** A button's text: Sillage's own labels in the reader's language, a decision's option as written. */
 export function actionLabel(action: NotificationAction, t: typeof translate): string {
   if (action.kind === 'reply') return action.option
+  if (!action.label) return action.text ?? ''
   const key = ACTION_LABELS[action.label] as MessageKey | undefined
   return key ? t(key) : action.label
 }
@@ -142,6 +158,7 @@ export function actionResultText(result: NotificationActionResult, actions: Noti
   const action = actions.find((entry) => entry.id === result.actionId)
   if (action?.kind === 'reply') return t('notifications.result.answered', { option: action.option })
   if (action?.kind === 'run' && action.operation.type === 'schedule.rerun') return t('notifications.result.retried')
+  if (action?.kind === 'run' && action.operation.type === 'action.run') return t('notifications.result.ran', { action: actionLabel(action, t) })
   return t('notifications.result.done')
 }
 

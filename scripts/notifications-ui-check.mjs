@@ -102,6 +102,14 @@ async function seedHistory(dataDir) {
   }
   await attach('rich-image', 'fiche.png', 'image/png', (path) => copyFile(join(webDir, 'public', 'icon-192.png'), path))
   await attach('rich-report', 'rapport.txt', 'text/plain', (path) => writeFile(path, 'Publiée à 14:02.\n'))
+  // A session's own message (notify_user), unread: its Activity row leads to it in the history.
+  add('notice', 'notice', ['schedule', 'store-watch'], {
+    kind: 'notice', title: 'Fiche du store validée', body: 'La revue Google est passée.', conversationId: session.id, projectId: project.id,
+    projectName: 'Nimbus', sourceLabel: 'Veille du store', sourceKind: 'schedule',
+  }, { at: now - 20_000, actions: [{ id: 'link-0', kind: 'open', to: 'https://example.test/store', text: 'Voir le store' }] })
+  db.prepare('update notification_records set markdown = ? where id = ?').run('Validée **après deux jours** de revue.', 'notice')
+  db.prepare(`insert into attachments (id, notification_id, user_id, filename, mime_type, size_bytes, storage_path, created_at) values ('notice-image', 'notice', ?, 'capture.png', 'image/png', ?, ?, ?)`)
+    .run(user.id, (await readFile(join(webDir, 'public', 'icon-192.png'))).byteLength, join(files, 'rich-image-fiche.png'), now)
   add('request', 'cliRequest', ['conversation', 'c1'],
     { kind: 'cliRequest', request: 'permission', conversationId: 'c1', projectId: project.id, conversationTitle: 'Corriger le build', detail: 'Bash : pnpm test' },
     { at: now - 240_000, resolved: now - 200_000 })
@@ -113,7 +121,7 @@ async function seedHistory(dataDir) {
       { at: now - (index + 10) * 86_400_000, read: now - (index + 10) * 86_400_000, projectId: null })
   }
   db.close()
-  return { projectId: project.id, cardNumber: card.number }
+  return { projectId: project.id, cardNumber: card.number, sessionId: session.id }
 }
 
 try {
@@ -135,7 +143,7 @@ try {
   const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
   const [seedCode] = await once(seed, 'exit')
   assert.equal(seedCode, 0, seed.diagnostics)
-  const { projectId, cardNumber } = await seedHistory(join(dir, 'data'))
+  const { projectId, cardNumber, sessionId } = await seedHistory(join(dir, 'data'))
 
   const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
   const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
@@ -156,12 +164,29 @@ try {
   const activity = page.locator('[data-nav-activity]')
   const rows = activity.locator('[data-activity-notification]')
   await rows.first().waitFor()
-  assert.deepEqual(await rows.evaluateAll((items) => items.map((item) => item.getAttribute('data-activity-notification'))), ['update', 'scheduleFailed', 'storage'])
+  assert.deepEqual(await rows.evaluateAll((items) => items.map((item) => item.getAttribute('data-activity-notification'))), ['notice', 'update', 'scheduleFailed', 'storage'])
   const failing = activity.locator('[data-activity-notification="scheduleFailed"]')
   await failing.getByText('Une tâche planifiée échoue').waitFor()
   await failing.getByText('Veille du store').waitFor()
   assert.equal(await failing.getByRole('link').getAttribute('href'), `/p/${projectId}/schedules/nightly`)
   if (shots) await page.screenshot({ path: join(shots, 'activity-notifications-wide.png'), animations: 'disabled' })
+
+  // A session's message leads to itself in the history, read on arrival, with its text, its file,
+  // the session that sent it, and a link that opens outside Sillage.
+  await context.route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Store</title>' }))
+  await activity.locator('[data-activity-notification="notice"]').getByRole('link').click()
+  const noticeRow = page.locator('[data-notification-row="notice"]')
+  await noticeRow.and(page.locator('[data-focused]')).waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('focus'), 'notice')
+  await noticeRow.locator('strong', { hasText: 'après deux jours' }).waitFor()
+  await noticeRow.getByRole('img', { name: 'capture.png' }).waitFor()
+  assert.equal(await noticeRow.getByRole('link', { name: 'Ouvrir la session qui l’a envoyé' }).getAttribute('href'), `/p/${projectId}/c/${sessionId}`)
+  await noticeRow.and(page.locator(':not([data-unread])')).waitFor()
+  if (shots) await page.screenshot({ path: join(shots, 'notice-focus-wide.png'), animations: 'disabled' })
+  const [store] = await Promise.all([page.waitForEvent('popup'), noticeRow.getByRole('button', { name: 'Voir le store', exact: true }).click()])
+  await store.waitForURL('https://example.test/store')
+  await store.close()
+  await activity.locator('[data-activity-notification="notice"]').waitFor({ state: 'detached' })
 
   // Dismissing takes the row out of Activity, not out of the history.
   const disk = activity.locator('[data-activity-notification="storage"]')
@@ -175,7 +200,7 @@ try {
   const history = page.locator('[data-notification-history] > li')
   await history.first().waitFor()
   assert.equal(await history.count(), 50, 'One page at a time')
-  const total = 58
+  const total = 59
   const diskEntry = page.locator('[data-notification-row="storage"]').filter({ hasText: 'sur le disque des données' })
   await diskEntry.waitFor()
   assert.equal(await diskEntry.getAttribute('data-unread'), null, 'Dismissed: read, still listed')
@@ -296,7 +321,7 @@ try {
 
   assert.deepEqual(errors, [])
   await context.close()
-  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, rich content (Markdown, card link, image viewer, file, fold), buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
+  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, rich content (Markdown, card link, image viewer, file, fold), session messages (focus, read on arrival, session link, outside link), buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

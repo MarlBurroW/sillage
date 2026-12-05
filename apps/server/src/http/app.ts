@@ -374,7 +374,7 @@ export async function buildApp(
   registerAttachmentRoutes(app, attachments, ctx)
   registerPushRoutes(app, push)
   registerDecisionRoutes(app, decisions)
-  registerNotificationRoutes(app, notifications, new NotificationActions(ctx.db, notifications, decisions, tasks))
+  registerNotificationRoutes(app, notifications, new NotificationActions(ctx, notifications, decisions, tasks, actions))
   registerSearchRoutes(app, ctx)
   registerPaletteRoutes(app, ctx, skillLibrary)
   registerSettingsRoutes(app, ctx, scheduler)

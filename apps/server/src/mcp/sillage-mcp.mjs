@@ -152,6 +152,8 @@ const REQUEST_WAIT_MS = {
   create_automation: 30000,
   request_decision: 15000,
   withdraw_decision: 15000,
+  // Reads and copies up to five files of 10 MB from the session's tree.
+  notify_user: 30000,
   install_mcp_server: 15000,
   offer_user_browser: 15000,
   // skills.sh answers within its own 8 s timeout.
@@ -196,6 +198,15 @@ const MIN_AGENT_SCHEDULE_MINUTES = 15
 const CHECK_SKIP_EXIT_CODE = 10
 const MAX_CHECK_SCRIPT_CHARS = 20000
 const DEFAULT_CHECK_TIMEOUT_SECONDS = 120
+/** `notify_user` limits matching protocol `NOTIFICATION_MAX_*`. The daemon revalidates; these inform descriptions and early refusals. */
+const NOTIFICATION_MAX_TITLE_CHARS = 80
+const NOTIFICATION_MAX_BODY_CHARS = 300
+const NOTIFICATION_MAX_MARKDOWN_CHARS = 10000
+const NOTIFICATION_MAX_ATTACHMENTS = 5
+const NOTIFICATION_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+const NOTIFICATION_MAX_LINKS = 3
+const NOTIFICATION_MAX_RUN_BUTTONS = 2
+const NOTIFICATION_MAX_BUTTON_CHARS = 40
 
 /** Most recent messages returned by read_session_messages. */
 const PEER_HISTORY_LIMIT = 20
@@ -620,6 +631,52 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: { reason: { type: 'string', description: 'One-sentence reason shown to the user in history.' } },
+    },
+  },
+  {
+    name: 'notify_user',
+    description:
+      `Tell the user something worth their attention, as a notification they keep: a result, a file your run produced, something that changed. Only for autonomous sessions (scheduled tasks, automations, board maintenance); a person reading this thread sees your reply instead. It reaches the account that owns the task or the board as a toast, a push on their devices, a row in Activity and an entry in their notification history. One notification per run, so put everything in it. \`files\` are copied from your working directory and stay with the notification: the user opens them in one click. To get a choice back instead, use request_decision when it is offered.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', maxLength: NOTIFICATION_MAX_TITLE_CHARS, description: `One line: what happened, such as “Extension published on the Chrome Web Store” (at most ${NOTIFICATION_MAX_TITLE_CHARS} characters).` },
+        body: { type: 'string', maxLength: NOTIFICATION_MAX_BODY_CHARS, description: `One or two plain sentences, shown in the toast and the push (at most ${NOTIFICATION_MAX_BODY_CHARS} characters).` },
+        details: { type: 'string', maxLength: NOTIFICATION_MAX_MARKDOWN_CHARS, description: `Optional Markdown shown under the body in the history: findings, lists, links. Cite cards as card:12 and sessions as session:<id> (at most ${NOTIFICATION_MAX_MARKDOWN_CHARS} characters).` },
+        files: {
+          type: 'array',
+          items: { type: 'string' },
+          maxItems: NOTIFICATION_MAX_ATTACHMENTS,
+          description: `Paths relative to your working directory: reports, built files, screenshots (at most ${NOTIFICATION_MAX_ATTACHMENTS}, ${NOTIFICATION_MAX_ATTACHMENT_BYTES / 1024 / 1024} MB each). Copy a file into your working directory first if it lives elsewhere.`,
+        },
+        links: {
+          type: 'array',
+          maxItems: NOTIFICATION_MAX_LINKS,
+          description: `Buttons opening a page (at most ${NOTIFICATION_MAX_LINKS}): an https:// address or a Sillage path starting with /.`,
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string', maxLength: NOTIFICATION_MAX_BUTTON_CHARS, description: 'Button text, a few words.' },
+              url: { type: 'string', description: 'https:// address or Sillage path.' },
+            },
+            required: ['label', 'url'],
+          },
+        },
+        actions: {
+          type: 'array',
+          maxItems: NOTIFICATION_MAX_RUN_BUTTONS,
+          description: `Buttons running one of this project's actions the user already approved, such as a deploy (at most ${NOTIFICATION_MAX_RUN_BUTTONS}); list_actions gives their IDs. The click runs it in your working tree.`,
+          items: {
+            type: 'object',
+            properties: {
+              action: { type: 'string', description: 'Project action ID.' },
+              label: { type: 'string', maxLength: NOTIFICATION_MAX_BUTTON_CHARS, description: "Button text; the action's own label when omitted." },
+            },
+            required: ['action'],
+          },
+        },
+      },
+      required: ['title', 'body'],
     },
   },
   {
@@ -1325,6 +1382,7 @@ const SESSION_ONLY_TOOLS = new Set([
   'read_session_messages',
   'request_decision',
   'withdraw_decision',
+  'notify_user',
   'install_mcp_server',
   'list_mcp_servers',
   'search_skills',
@@ -2335,6 +2393,7 @@ function currentCard() {
 }
 
 const DECISION_TOOLS = new Set(['request_decision', 'withdraw_decision'])
+const NOTICE_TOOLS = new Set(['notify_user'])
 
 /** Whether the current session may request decisions. Must match `DecisionService.sourceOf` (`apps/server/src/decisions/service.ts`): scheduled tasks or automations through `schedule_id`, maintenance sessions through tracked issues (`card_issues.responder_id`). */
 function decisionsAllowed() {
@@ -2356,6 +2415,27 @@ function decisionsAllowed() {
     return Boolean(link?.enabled)
   } catch {
     // Databases predating these columns have no decisions.
+    return false
+  }
+}
+
+/** Whether the current session is autonomous, whoever may read its decisions. Must match `DecisionService.sourceOf` without its `enabled` test: a scheduled task or automation through `schedule_id`, board maintenance through a tracked issue. */
+function noticesAllowed() {
+  if (!CURRENT_CONVERSATION) return false
+  try {
+    const conversation = db.prepare('SELECT schedule_id AS scheduleId FROM conversations WHERE id = ?').get(CURRENT_CONVERSATION)
+    if (!conversation) return false
+    if (conversation.scheduleId) return Boolean(db.prepare('SELECT id FROM scheduled_tasks WHERE id = ?').get(conversation.scheduleId))
+    return Boolean(
+      db
+        .prepare(
+          `SELECT l.project_id AS projectId FROM card_issues AS i
+           JOIN board_links AS l ON l.project_id = i.project_id
+           WHERE i.responder_id = ?`,
+        )
+        .get(CURRENT_CONVERSATION),
+    )
+  } catch {
     return false
   }
 }
@@ -3481,6 +3561,7 @@ async function callTool(name, args) {
     name === 'create_automation' ||
     name === 'request_decision' ||
     name === 'withdraw_decision' ||
+    name === 'notify_user' ||
     name === 'install_mcp_server' ||
     name === 'offer_user_browser' ||
     name === 'search_skills' ||
@@ -3526,6 +3607,12 @@ async function callTool(name, args) {
     }
     if (name === 'request_decision' && !(typeof args?.question === 'string' && args.question.trim())) {
       return { ...text('The `question` parameter is required.'), isError: true }
+    }
+    if (name === 'notify_user') {
+      for (const [key, max] of [['title', NOTIFICATION_MAX_TITLE_CHARS], ['body', NOTIFICATION_MAX_BODY_CHARS]]) {
+        const value = typeof args?.[key] === 'string' ? args[key].trim() : ''
+        if (!value || value.length > max) return { ...text(`The \`${key}\` parameter must contain 1 to ${max} characters.`), isError: true }
+      }
     }
     if (name === 'install_mcp_server') {
       if (!(typeof args?.name === 'string' && args.name.trim())) return { ...text('The `name` parameter is required.'), isError: true }
@@ -3718,13 +3805,14 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
     // Offer decision tools only to autonomous sessions whose sources allow them:
     // elsewhere they would encourage agents to ask what they should decide themselves.
     const decisions = decisionsAllowed()
+    const notices = noticesAllowed()
     // Without memory directories (native project mode), memory tools have nothing
     // to act on: omit them instead of returning errors.
     const tools = PERSONAL
       ? personalTools()
       : GLOBAL
       ? globalTools()
-      : [LIST_PROJECTS, ...projectTools(TOOLS.filter((tool) => (decisions || !DECISION_TOOLS.has(tool.name)) && (callScope().memoryDir || !MEMORY_TOOLS.has(tool.name))))]
+      : [LIST_PROJECTS, ...projectTools(TOOLS.filter((tool) => (decisions || !DECISION_TOOLS.has(tool.name)) && (notices || !NOTICE_TOOLS.has(tool.name)) && (callScope().memoryDir || !MEMORY_TOOLS.has(tool.name))))]
     send({ jsonrpc: '2.0', id: msg.id, result: { tools: tools.filter((tool) => !TOOLS_OFF.has(tool.name)) } })
     return
   }

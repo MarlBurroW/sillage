@@ -707,6 +707,8 @@ export const agentRequests = sqliteTable(
         'webhook_launch',
         'request_decision',
         'withdraw_decision',
+        // An autonomous session tells the owner of its task or board something, with files.
+        'notify_user',
         // Proposes a registry entry; the user confirms it in the conversation.
         'install_mcp_server',
         // Skill library: search reaches skills.sh, a proposal clones the repository; the user confirms.

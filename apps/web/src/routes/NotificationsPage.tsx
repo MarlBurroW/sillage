@@ -1,7 +1,7 @@
 import { CheckCheck, CircleHelp } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { NOTIFICATION_RETENTION_DAYS, type NotificationDto } from '@sillage/protocol'
+import { NOTIFICATION_RETENTION_DAYS, conversationPath, type NotificationDto } from '@sillage/protocol'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { actionLabel, describeKeptNotification } from '../components/notifications/describe'
 import { NotificationActionButtons } from '../components/notifications/NotificationActionButtons'
@@ -26,6 +26,9 @@ export function NotificationsPage() {
   // `?act=<notification>:<button>`: a button pressed on a system notification, confirmed here.
   const [params, setParams] = useSearchParams()
   const pressed = params.get('act')
+  // `?focus=<notification>`: where a session's message leads, its text and files being the point.
+  const focus = params.get('focus')
+  const focusedLoaded = focus ? entries.some((entry) => entry.id === focus) : false
   const clearPressed = () => {
     const next = new URLSearchParams(params)
     next.delete('act')
@@ -56,8 +59,10 @@ export function NotificationsPage() {
         <EmptyState title={t('notifications.page.empty')} description={t('notifications.page.emptyHint')} />
       ) : (
         <ul className="flex flex-col gap-2" data-notification-history>
+          {/* An older one, past the loaded pages, shows first rather than nowhere. */}
+          {focus && !focusedLoaded && !history.isPending ? <FocusedRow id={focus} /> : null}
           {entries.map((entry) => (
-            <NotificationRow key={entry.id} notification={entry} onOpen={() => { if (isUnread(entry)) markRead.mutate({ ids: [entry.id] }) }} />
+            <NotificationRow key={entry.id} notification={entry} focused={entry.id === focus} onOpen={() => { if (isUnread(entry)) markRead.mutate({ ids: [entry.id] }) }} />
           ))}
         </ul>
       )}
@@ -116,16 +121,38 @@ function isUnread(notification: NotificationDto): boolean {
   return notification.readAt === null && notification.resolvedAt === null
 }
 
-function NotificationRow({ notification, onOpen }: { notification: NotificationDto; onOpen: () => void }) {
+/** The focused notification when it is not among the loaded pages. */
+function FocusedRow({ id }: { id: string }) {
+  const { data } = useNotification(id)
+  const markRead = useMarkNotificationsRead()
+  return data ? <NotificationRow notification={data} focused onOpen={() => { if (isUnread(data)) markRead.mutate({ ids: [data.id] }) }} /> : null
+}
+
+function NotificationRow({ notification, focused = false, onOpen }: { notification: NotificationDto; focused?: boolean; onOpen: () => void }) {
   const t = useTranslate()
   const view = describeKeptNotification(notification, t)
   const Icon = view.icon
   const unread = isUnread(notification)
+  const row = useRef<HTMLLIElement>(null)
+  const markRead = useMarkNotificationsRead()
+  // Arriving on it is reading it: the toast or the Activity row led here for exactly this.
+  useEffect(() => {
+    if (!focused) return
+    row.current?.scrollIntoView({ block: 'center' })
+    if (isUnread(notification)) markRead.mutate({ ids: [notification.id] })
+    // Once per arrival, not on every refetch of the same notification.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, notification.id])
+  const session = notification.data?.kind === 'notice'
+    ? { label: t('notifications.notice.session'), to: conversationPath({ projectId: notification.data.projectId, id: notification.data.conversationId }) }
+    : undefined
   return (
     <li
+      ref={row}
       data-notification-row={notification.kind}
       data-unread={unread || undefined}
-      className={cx('surface flex flex-col rounded-xl border hover:border-line-strong', unread ? 'border-accent/40' : 'border-line')}
+      data-focused={focused || undefined}
+      className={cx('surface flex flex-col rounded-xl border hover:border-line-strong', focused ? 'border-accent ring-2 ring-accent/30' : unread ? 'border-accent/40' : 'border-line')}
     >
       {/* Buttons sit beside the link, never inside it: a link holding buttons is invalid and swallows their clicks. */}
       <NotificationTargetLink target={view.target} onOpen={onOpen} className="flex w-full gap-3 rounded-xl px-4 py-3 text-left">
@@ -147,6 +174,7 @@ function NotificationRow({ notification, onOpen }: { notification: NotificationD
         markdown={notification.markdown}
         attachments={notification.attachments}
         projectId={notification.projectId}
+        source={session}
         className="-mt-1 pr-4 pb-3 pl-[2.875rem]"
       />
       <NotificationActionButtons

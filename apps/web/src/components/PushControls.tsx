@@ -222,6 +222,7 @@ const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey
   { kind: 'scheduleFailed', label: 'push.prefs.scheduleFailed', hint: 'push.prefs.scheduleFailed.hint' },
   { kind: 'storage', label: 'push.prefs.storage', hint: 'push.prefs.storage.hint', admin: true },
   { kind: 'update', label: 'push.prefs.update', hint: 'push.prefs.update.hint', admin: true },
+  { kind: 'notice', label: 'push.prefs.notice', hint: 'push.prefs.notice.hint' },
 ]
 
 function Preferences() {

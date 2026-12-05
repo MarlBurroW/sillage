@@ -155,7 +155,7 @@ test('notification routes: each account reads, pages and marks only its own', as
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
   })
   registerErrorHandler(app)
-  registerNotificationRoutes(app, notifications, new NotificationActions(db, notifications, { answer: async () => { throw new Error('unused') } }, { runNow: async () => { throw new Error('unused') } }))
+  registerNotificationRoutes(app, notifications, new NotificationActions({ db, config: {} as Config }, notifications, { answer: async () => { throw new Error('unused') } }, { runNow: async () => { throw new Error('unused') } }))
   t.after(() => app.close())
 
   for (let index = 0; index < 55; index++) await notifications.dispatch('owner', failure(`task-${index}`))

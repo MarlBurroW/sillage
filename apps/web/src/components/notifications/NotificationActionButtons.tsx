@@ -36,7 +36,9 @@ export function NotificationActionButtons({ notificationId, actions, result, res
   const press = (action: NotificationAction) => {
     if (action.kind === 'open') {
       onOpen?.()
-      navigate(action.to)
+      // An agent's link may leave Sillage: a new tab, with no way back into this one.
+      if (/^https?:\/\//i.test(action.to)) window.open(action.to, '_blank', 'noopener,noreferrer')
+      else navigate(action.to)
     } else act.mutate({ id: notificationId, actionId: action.id }, { onSuccess: () => onActed?.() })
   }
 

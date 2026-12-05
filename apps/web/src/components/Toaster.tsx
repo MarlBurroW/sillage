@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { FileText, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { InAppNotification, NotificationRecordRef } from '@sillage/protocol'
@@ -65,11 +65,12 @@ export function Toaster() {
 function ToastCard({ id, notification, record }: { id: string; notification: InAppNotification; record?: NotificationRecordRef }) {
   const t = useTranslate()
   const navigate = useNavigate()
-  const view = describeNotification(notification, t)
+  const view = describeNotification(notification, t, record?.id)
   // Facts from a newer server: the system notification and the history still carry its text.
   if (!view) return null
   const Icon = view.icon
   const thumbnail = record?.attachments?.find((file) => file.inlineImage)
+  const firstFile = record?.attachments?.[0]
 
   return (
     <div role="status" className="surface pointer-events-auto flex gap-3 rounded-xl border border-accent/40 p-3.5 shadow-pop">
@@ -80,8 +81,17 @@ function ToastCard({ id, notification, record }: { id: string; notification: InA
         <p className="text-xs font-medium text-accent">{view.title}</p>
         <p className="mt-0.5 line-clamp-2 text-sm font-medium text-ink">{view.headline}</p>
         <p className="mt-0.5 truncate text-xs text-ink-faint">{view.detail}</p>
-        {/* The first image as a glance; the history holds the text and the other files. */}
-        {thumbnail ? <img src={attachmentUrl(thumbnail)} alt={thumbnail.filename} className="mt-2 max-h-24 rounded-md border border-line object-contain" /> : null}
+        {/* The first file as a shortcut, an image shown: what a run produced is often the point.
+            The history holds the text and the other files. */}
+        {thumbnail ? (
+          <a href={attachmentUrl(thumbnail)} target="_blank" rel="noreferrer" className="mt-2 block w-fit">
+            <img src={attachmentUrl(thumbnail)} alt={thumbnail.filename} className="max-h-24 rounded-md border border-line object-contain" />
+          </a>
+        ) : firstFile ? (
+          <a href={attachmentUrl(firstFile)} target="_blank" rel="noreferrer" className="mt-2 flex w-fit max-w-full items-center gap-2 rounded-md border border-line bg-sunken px-2 py-1 text-xs hover:text-accent">
+            <FileText size={14} className="shrink-0 text-ink-faint" /><span className="truncate">{firstFile.filename}</span>
+          </a>
+        ) : null}
         <div className="mt-2.5 flex flex-wrap items-start gap-2">
           <Button
             size="sm"

@@ -35,6 +35,7 @@ import { allowedProjectIds } from '../http/v1/access.js'
 import { HttpError } from '../http/errors.js'
 import type { BoardSync } from '../board/board-sync.js'
 import { DecisionRefusal, type DecisionService } from '../decisions/service.js'
+import type { Notifications } from '../notifications/dispatcher.js'
 import { McpInstallRefusal, proposeMcpInstall } from '../agents/mcp-install.js'
 import { proposeSkillInstall, searchSkills, SkillInstallRefusal, type AgentSkillDeps } from '../skill-library/agent-install.js'
 import type { WorktreeCleanup } from '../worktrees/cleanup.js'
@@ -42,6 +43,7 @@ import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import type { SessionManager } from './session-manager.js'
 import { detach } from '../detach.js'
 import { ActionRequests } from './agent-requests-actions.js'
+import { NoticeRequests } from './agent-requests-notices.js'
 import { CardRequests } from './agent-requests-cards.js'
 import { SessionLaunches } from './agent-requests-launch.js'
 import { LaunchConfigs } from './agent-requests-models.js'
@@ -79,6 +81,7 @@ export class AgentRequests {
   private readonly cards: CardRequests
   private readonly actionRequests: ActionRequests
   private readonly sessionOps: SessionOperations
+  private readonly notices: NoticeRequests | null
 
   constructor(
     private readonly ctx: AppContext,
@@ -102,6 +105,8 @@ export class AgentRequests {
     worktreeCleanup?: WorktreeCleanup,
     /** Skill library and sources; absent means `search_skills` and `install_skill` are rejected. */
     private readonly skills?: Omit<AgentSkillDeps, 'log' | 'paths' | 'enabled'>,
+    /** Notification routing; with decisions, it carries `notify_user`. */
+    notifications?: Notifications,
   ) {
     this.configs = new LaunchConfigs(ctx, registry, sessions)
     this.launches = new SessionLaunches(ctx, sessions, this.configs, worktreeStatus)
@@ -110,6 +115,7 @@ export class AgentRequests {
     this.cards = new CardRequests(ctx, sessions, board)
     this.actionRequests = new ActionRequests(ctx, actions)
     this.sessionOps = new SessionOperations(ctx, sessions, log)
+    this.notices = decisions && notifications ? new NoticeRequests(ctx, decisions, notifications) : null
   }
 
   setUserBrowserOffers(offers: UserBrowserOffers): void {
@@ -333,6 +339,9 @@ export class AgentRequests {
         // Decisions require autonomous session identities: without sessions, none.
         if (!conversation) throw new Refusal('This tool is only for autonomous sessions: there is no decision to request outside a session.')
         this.settle(request.id, await this.decide(request.kind, conversation, payload), false)
+      } else if (request.kind === 'notify_user') {
+        if (!conversation || !this.notices) throw new Refusal('This tool is only for autonomous sessions: outside a session there is nobody to tell.')
+        this.settle(request.id, await this.notices.notify(conversation, payload), false)
       } else if (request.kind === 'install_mcp_server') {
         // The proposal is posted in the requesting conversation, so a sessionless client has nowhere to show it.
         if (!conversation || !this.log) throw new Refusal('This tool is only available from a Sillage session.')

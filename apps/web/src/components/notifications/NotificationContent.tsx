@@ -1,5 +1,6 @@
-import { Download, FileText } from 'lucide-react'
+import { Download, FileText, MessageSquare } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { AttachmentDto } from '@sillage/protocol'
 import { formatBytes } from '../../lib/attachments'
 import { CardRefContext } from '../../lib/card-refs'
@@ -16,15 +17,17 @@ const FOLD_CHARS = 400
  * session references become links in the notification's project), and the files sent with it,
  * images shown, others one click away. Files are a shortcut to what a run produced.
  */
-export function NotificationContent({ markdown, attachments, projectId, className }: {
+export function NotificationContent({ markdown, attachments, projectId, source, className }: {
   markdown: string | null
   attachments: AttachmentDto[]
   projectId: string | null
+  /** The session that wrote it, for a session's own message: its thread tells the rest. */
+  source?: { label: string; to: string }
   className?: string
 }) {
   const t = useTranslate()
   const [expanded, setExpanded] = useState(false)
-  if (!markdown && attachments.length === 0) return null
+  if (!markdown && attachments.length === 0 && !source) return null
   const foldable = (markdown?.length ?? 0) > FOLD_CHARS
   const images = attachments.filter((file) => file.inlineImage)
   const others = attachments.filter((file) => !file.inlineImage)
@@ -60,6 +63,11 @@ export function NotificationContent({ markdown, attachments, projectId, classNam
             </li>
           ))}
         </ul>
+      ) : null}
+      {source ? (
+        <Link to={source.to} className="flex w-fit items-center gap-1.5 text-xs text-accent hover:underline">
+          <MessageSquare size={13} />{source.label}
+        </Link>
       ) : null}
     </div>
   )
