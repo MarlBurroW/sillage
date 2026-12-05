@@ -65,6 +65,7 @@ import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import { useSchedules, useUpdateSchedule } from '../lib/schedules'
 import { useUserSettings } from '../lib/user-settings'
+import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 
 const CONFIG_SECTIONS = ['connection', 'trigger', 'prompt', 'agent', 'guards'] as const
 type ConfigSection = (typeof CONFIG_SECTIONS)[number]
@@ -355,6 +356,7 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
         >
           <span className="hidden sm:inline">{t(task.enabled ? 'schedule.action.pause' : 'schedule.action.resume')}</span>
         </Button>
+        <NotificationMuteToggle taskId={task.id} ownerId={task.userId} />
       </header>
 
       <nav aria-label={t('automation.navigation.views')} className="grid shrink-0 grid-cols-3 border-b border-line px-3 md:px-6">

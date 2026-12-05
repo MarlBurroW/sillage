@@ -231,6 +231,26 @@ export interface NotificationInboxDto {
   notifications: NotificationDto[]
 }
 
+/**
+ * A source the account silenced. Its notifications are still kept in the history, but bring no
+ * toast, push, sound or Activity row. Personal, never a setting of the task: someone else's mute
+ * changes nothing for its owner. Tasks and automations for now.
+ */
+export interface NotificationMuteDto {
+  source: NotificationSource
+  createdAt: number
+}
+
+export interface NotificationMutesDto {
+  mutes: NotificationMuteDto[]
+}
+
+export const muteNotificationsBodySchema = z.object({
+  source: z.object({ type: z.literal('schedule'), id: z.string().min(1).max(100) }),
+  muted: z.boolean(),
+})
+export type MuteNotificationsBody = z.infer<typeof muteNotificationsBodySchema>
+
 export const markNotificationsReadBodySchema = z.union([
   z.object({ ids: z.array(z.string()).min(1).max(200) }),
   z.object({ all: z.literal(true) }),

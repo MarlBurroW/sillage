@@ -4332,6 +4332,8 @@ export const fr: Catalog = {
   'notifications.result.done': 'Fait',
   'notifications.content.more': 'Tout afficher',
   'notifications.content.less': 'Réduire',
+  'notifications.mute.silence': 'Couper ses notifications',
+  'notifications.mute.restore': 'Rétablir ses notifications',
   'notifications.notice.open': 'Voir',
   'notifications.notice.session': 'Ouvrir la session qui l’a envoyé',
   'notifications.result.ran': '{action} : lancée',

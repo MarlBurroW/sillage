@@ -197,7 +197,7 @@ test('notice buttons: an approved project action runs in the run’s tree, throu
   const app = Fastify()
   app.addHook('preHandler', async (request) => { request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get() })
   registerErrorHandler(app)
-  registerNotificationRoutes(app, notifications, new NotificationActions({ db, config: {} as Config }, notifications, { answer: async () => { throw new Error('unused') } }, { runNow: async () => { throw new Error('unused') } }, actions))
+  registerNotificationRoutes(app, { db, config: {} as Config }, notifications, new NotificationActions({ db, config: {} as Config }, notifications, { answer: async () => { throw new Error('unused') } }, { runNow: async () => { throw new Error('unused') } }, actions))
   t.after(() => app.close())
   const id = records()[0]!.id
 

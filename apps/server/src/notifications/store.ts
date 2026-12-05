@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, inArray, isNull, lt, notInArray, or, type SQL } from 'drizzle-orm'
-import { attachments, notificationRecords, type Db } from '@sillage/db'
+import { and, desc, eq, inArray, isNull, lt, notExists, notInArray, or, type SQL } from 'drizzle-orm'
+import { attachments, notificationMutes, notificationRecords, type Db } from '@sillage/db'
 import {
   NOTIFICATION_RETENTION_DAYS,
   NOTIFICATION_SOURCES_WITH_OWN_ROW,
@@ -11,6 +11,7 @@ import {
   type NotificationKind,
   type NotificationPageDto,
   type NotificationSource,
+  type NotificationMuteDto,
   type AttachmentDto,
 } from '@sillage/protocol'
 import { toAttachmentDto } from '../attachments/store.js'
@@ -111,7 +112,7 @@ export function listNotifications(db: Db, userId: string, cursor: string | null,
   }
 }
 
-/** What Activity lists as rows: unread, unresolved, and not already shown there through its source. */
+/** What Activity lists as rows: unread, unresolved, not already shown there through its source, and not from a source the account silenced. */
 export function notificationInbox(db: Db, userId: string): NotificationDto[] {
   const rows = db
     .select()
@@ -121,6 +122,13 @@ export function notificationInbox(db: Db, userId: string): NotificationDto[] {
       isNull(notificationRecords.readAt),
       isNull(notificationRecords.resolvedAt),
       notInArray(notificationRecords.sourceType, [...NOTIFICATION_SOURCES_WITH_OWN_ROW]),
+      notExists(
+        db.select({ userId: notificationMutes.userId }).from(notificationMutes).where(and(
+          eq(notificationMutes.userId, notificationRecords.userId),
+          eq(notificationMutes.sourceType, notificationRecords.sourceType),
+          eq(notificationMutes.sourceId, notificationRecords.sourceId),
+        )),
+      ),
     ))
     .orderBy(desc(notificationRecords.updatedAt))
     .limit(INBOX_SIZE)
@@ -152,6 +160,44 @@ export function markNotificationsRead(db: Db, userId: string, ids: string[] | 'a
     .where(and(eq(notificationRecords.userId, userId), isNull(notificationRecords.readAt), scope))
     .run()
   return result.changes > 0
+}
+
+/** Whether the account silenced this source. */
+export function isMuted(db: Db, userId: string, source: NotificationSource): boolean {
+  return db
+    .select({ userId: notificationMutes.userId })
+    .from(notificationMutes)
+    .where(and(eq(notificationMutes.userId, userId), eq(notificationMutes.sourceType, source.type), eq(notificationMutes.sourceId, source.id)))
+    .get() !== undefined
+}
+
+export function listMutes(db: Db, userId: string): NotificationMuteDto[] {
+  return db
+    .select()
+    .from(notificationMutes)
+    .where(eq(notificationMutes.userId, userId))
+    .all()
+    .map((row) => ({ source: { type: row.sourceType, id: row.sourceId }, createdAt: row.createdAt }))
+}
+
+/** Silences or restores a source for one account. Returns whether anything changed. */
+export function setMute(db: Db, userId: string, source: NotificationSource, muted: boolean, now = Date.now()): boolean {
+  if (!muted) {
+    return db
+      .delete(notificationMutes)
+      .where(and(eq(notificationMutes.userId, userId), eq(notificationMutes.sourceType, source.type), eq(notificationMutes.sourceId, source.id)))
+      .run().changes > 0
+  }
+  return db
+    .insert(notificationMutes)
+    .values({ userId, sourceType: source.type, sourceId: source.id, createdAt: now })
+    .onConflictDoNothing()
+    .run().changes > 0
+}
+
+/** A deleted source has nothing left to silence. */
+export function removeMutes(db: Db, source: NotificationSource): void {
+  db.delete(notificationMutes).where(and(eq(notificationMutes.sourceType, source.type), eq(notificationMutes.sourceId, source.id))).run()
 }
 
 /** Drops records whose latest occurrence is older than the retention period. */

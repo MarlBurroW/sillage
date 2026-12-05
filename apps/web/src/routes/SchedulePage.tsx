@@ -22,6 +22,7 @@ import {
   useUpdateSchedule,
   type ScheduleState,
 } from '../lib/schedules'
+import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 
 const STATE_TONES: Record<ScheduleState, 'neutral' | 'accent' | 'caution' | 'critical' | 'positive'> = {
   running: 'accent',
@@ -276,7 +277,8 @@ function TaskCard({ task, onEdit }: { task: ScheduledTaskDto; onEdit: () => void
             {t('schedule.action.edit')}
           </Button>
         )}
-        <span className="ml-auto">
+        <span className="ml-auto flex items-center gap-1">
+          <NotificationMuteToggle taskId={task.id} ownerId={task.userId} />
           <IconButton label={t('schedule.action.delete')} onClick={() => setConfirming(true)}>
             <Trash2 size={16} />
           </IconButton>

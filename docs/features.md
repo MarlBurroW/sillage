@@ -247,7 +247,9 @@ The periodic cleanup removes expired, revoked and orphaned files.
   maintenance can tell you something with `notify_user`, once per run: its own text,
   files from its working tree (a report, a build, a screenshot), links, and buttons
   running project actions you already approved. It arrives like any notification, and
-  can be muted on its own in Settings › Notifications.
+  can be muted on its own in Settings › Notifications. A noisy task or automation can
+  be silenced from its card or page: its notifications stay in the history, without
+  toast, push, sound or Activity row, and only for you.
 - **Dictation** biased with a lexicon read from the project itself plus the
   current branch, then an optional cleanup pass. Any OpenAI-format endpoint.
 - **Continue a conversation in another CLI.** From Claude Code to Codex, OpenCode or

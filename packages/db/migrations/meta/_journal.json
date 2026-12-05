@@ -652,6 +652,13 @@
       "when": 1796481928452,
       "tag": "0092_productive_pestilence",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "6",
+      "when": 1796487260778,
+      "tag": "0093_soft_husk",
+      "breakpoints": true
     }
   ]
 }

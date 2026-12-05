@@ -26,7 +26,7 @@ import {
 } from '@sillage/protocol'
 import { webhookToDto } from '../automations/webhooks.js'
 import { badRequest, conflict, forbidden, notFound } from '../http/errors.js'
-import { resolveNotifications } from '../notifications/store.js'
+import { removeMutes, resolveNotifications } from '../notifications/store.js'
 
 /** A project this account may see tasks in: its own, or a shared one. */
 export function readableProject(db: Db, projectId: string, userId: string) {
@@ -336,6 +336,7 @@ export function deleteScheduledTask(db: Db, taskId: string): string[] {
   // A failure warning about a task that no longer exists has nothing left to act on. Open tabs
   // pick this up on their next refresh: deletion has no live channel to them here.
   resolveNotifications(db, { type: 'schedule', id: taskId })
+  removeMutes(db, { type: 'schedule', id: taskId })
 
   return threads
     .filter((thread) => thread.status === 'running' || thread.status === 'awaiting_input')

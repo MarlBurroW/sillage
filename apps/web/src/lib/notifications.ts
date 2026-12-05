@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { MarkNotificationsReadBody, NotificationDto, NotificationInboxDto, NotificationPageDto } from '@sillage/protocol'
+import type { MarkNotificationsReadBody, MuteNotificationsBody, NotificationDto, NotificationInboxDto, NotificationMutesDto, NotificationPageDto } from '@sillage/protocol'
 import { api } from './api'
 import { useCurrentUser } from './session'
 import { wsClient } from './ws-client'
@@ -64,6 +64,26 @@ export function useNotification(id: string | null) {
     queryFn: () => api.get<NotificationDto>(`/api/notifications/${encodeURIComponent(id!)}`),
     enabled: Boolean(user && id),
     retry: false,
+  })
+}
+
+/** Sources this account silenced: their notifications stay in the history and interrupt nothing. */
+export function useNotificationMutes() {
+  const { data: user } = useCurrentUser()
+  return useQuery({
+    queryKey: [...notificationsKey(user?.id), 'mutes'],
+    queryFn: async () => (await api.get<NotificationMutesDto>('/api/notifications/mutes')).mutes,
+    enabled: Boolean(user),
+    staleTime: 60_000,
+  })
+}
+
+export function useSetNotificationMute() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: MuteNotificationsBody) => api.put<void>('/api/notifications/mutes', body),
+    // Activity's rows follow the mutes too.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   })
 }
 

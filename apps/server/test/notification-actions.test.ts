@@ -60,7 +60,7 @@ async function harness(t: TestContext) {
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
   })
   registerErrorHandler(app)
-  registerNotificationRoutes(app, notifications, new NotificationActions({ db, config: {} as Config }, notifications, decisionService, tasks))
+  registerNotificationRoutes(app, { db, config: {} as Config }, notifications, new NotificationActions({ db, config: {} as Config }, notifications, decisionService, tasks))
   t.after(() => app.close())
   const press = (id: string, actionId: string, user = 'owner') => app.inject({ method: 'POST', url: `/api/notifications/${id}/actions/${actionId}`, headers: { 'x-user': user } })
   const records = () => db.select().from(notificationRecords).all()

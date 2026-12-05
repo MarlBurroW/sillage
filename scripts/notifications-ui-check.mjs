@@ -327,6 +327,16 @@ try {
   const watchCard = page.locator('li, article, section').filter({ hasText: 'CLI release watch' }).filter({ has: page.getByRole('button', { name: /^Historique/ }) }).last()
   await watchCard.getByRole('button', { name: /^Historique/ }).click()
   await watchCard.getByText('Notification envoyée', { exact: true }).waitFor()
+  // Its owner silences it for themselves: the bell says so without hovering.
+  const bell = watchCard.getByRole('button', { name: 'Couper ses notifications', exact: true })
+  assert.equal(await bell.getAttribute('aria-pressed'), 'false')
+  await bell.click()
+  const silenced = watchCard.getByRole('button', { name: 'Rétablir ses notifications', exact: true })
+  await silenced.waitFor()
+  assert.equal(await silenced.getAttribute('aria-pressed'), 'true')
+  const mutes = await (await context.request.get(`${base}/api/notifications/mutes`)).json()
+  assert.deepEqual(mutes.mutes.map((entry) => entry.source), [{ type: 'schedule', id: watch.id }])
+  if (shots) await page.screenshot({ path: join(shots, 'schedule-muted-wide.png'), animations: 'disabled' })
 
   // Decisions stay one click away from the history.
   await page.goto(`${base}/notifications`)
@@ -341,7 +351,7 @@ try {
 
   assert.deepEqual(errors, [])
   await context.close()
-  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, rich content (Markdown, card link, image viewer, file, fold), session messages (focus, read on arrival, session link, outside link), check-script notices (task link, notified run), buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
+  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, rich content (Markdown, card link, image viewer, file, fold), session messages (focus, read on arrival, session link, outside link), check-script notices (task link, notified run), a task muted by its owner, buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

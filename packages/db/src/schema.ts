@@ -1760,6 +1760,24 @@ export const notificationRecords = sqliteTable(
 )
 
 /**
+ * Sources an account silenced (`NotificationMuteDto`): their notifications are kept but interrupt
+ * nobody and leave Activity alone. One row per account and source, so the mute stays personal.
+ */
+export const notificationMutes = sqliteTable(
+  'notification_mutes',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sourceType: text('source_type').$type<NotificationSourceType>().notNull(),
+    /** No foreign key, like the records: deleting a task removes its mutes explicitly. */
+    sourceId: text('source_id').notNull(),
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.sourceType, t.sourceId] })],
+)
+
+/**
  * Sessions stopped mid-turn by a subscription usage limit, and what Sillage does about them.
  *
  * One row per stop, kept after resolution: the latest row tells whether this session was already

@@ -2268,6 +2268,15 @@ directory, where a script keeps what it fetched. The run ends `notified`, a succ
 the failure series; output the notice cannot carry fails the run with the reason, which
 the failure notification then announces.
 
+**Per-source mutes.** Shipped. `notification_mutes` holds one row per account and source:
+a muted source's notifications are still kept, but `dispatch` skips the sound, the toast
+and the push, and the inbox query leaves them out of Activity (at read time, so muting
+clears the rows already there and unmuting brings them back). Personal, never a setting
+of the task: anyone who sees the task may mute it for themselves (`PUT
+/api/notifications/mutes`, tasks and automations only for now), and the bell on the
+task card and the automation page shows to the task's owner, the one who receives its
+notifications. Deleting the task removes its mutes.
+
 **Conversation fork.** Shipped. Forking at thread point creates new conversation
 inheriting history through that point without touching original.
 

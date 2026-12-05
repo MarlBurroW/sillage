@@ -1,12 +1,22 @@
 import type { FastifyInstance } from 'fastify'
-import { markNotificationsReadBodySchema, type NotificationDto, type NotificationInboxDto } from '@sillage/protocol'
+import { eq } from 'drizzle-orm'
+import { scheduledTasks } from '@sillage/db'
+import {
+  markNotificationsReadBodySchema,
+  muteNotificationsBodySchema,
+  type NotificationDto,
+  type NotificationInboxDto,
+  type NotificationMutesDto,
+} from '@sillage/protocol'
 import type { NotificationActions } from '../../notifications/actions.js'
 import type { Notifications } from '../../notifications/dispatcher.js'
+import { readableProject } from '../../scheduler/tasks.js'
+import type { AppContext } from '../context.js'
 import { notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
 /** The account's notification history, Activity's unread rows and the buttons. Personal: each account reads, marks and acts only on its own. */
-export function registerNotificationRoutes(app: FastifyInstance, notifications: Notifications, actions: NotificationActions): void {
+export function registerNotificationRoutes(app: FastifyInstance, ctx: AppContext, notifications: Notifications, actions: NotificationActions): void {
   app.get('/api/notifications', async (request) => {
     const user = requireUser(request)
     const { cursor } = request.query as { cursor?: string }
@@ -16,6 +26,22 @@ export function registerNotificationRoutes(app: FastifyInstance, notifications: 
   app.get('/api/notifications/inbox', async (request): Promise<NotificationInboxDto> => {
     const user = requireUser(request)
     return { notifications: notifications.inbox(user.id) }
+  })
+
+  app.get('/api/notifications/mutes', async (request): Promise<NotificationMutesDto> => {
+    const user = requireUser(request)
+    return { mutes: notifications.mutes(user.id) }
+  })
+
+  // Anyone who sees the task may silence it for themselves: a mute is personal, not a setting of the task.
+  app.put('/api/notifications/mutes', async (request, reply) => {
+    const user = requireUser(request)
+    const { source, muted } = muteNotificationsBodySchema.parse(request.body)
+    const task = ctx.db.select({ projectId: scheduledTasks.projectId }).from(scheduledTasks).where(eq(scheduledTasks.id, source.id)).get()
+    if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
+    readableProject(ctx.db, task.projectId, user.id)
+    notifications.setMute(user.id, source, muted)
+    return reply.code(204).send()
   })
 
   // A button pressed on a system notification opens Sillage on this one, wherever it sits in the history.

@@ -11,6 +11,7 @@ import {
   type NotificationActionResult,
   type NotificationDto,
   type NotificationKind,
+  type NotificationMuteDto,
   type NotificationPageDto,
   type NotificationRecordRef,
   type NotificationSource,
@@ -21,6 +22,8 @@ import type { PushService } from '../push/push-service.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import {
   getNotification,
+  isMuted,
+  listMutes,
   listNotifications,
   markNotificationsRead,
   notificationInbox,
@@ -28,6 +31,7 @@ import {
   recordActionResult,
   recordNotification,
   resolveNotifications,
+  setMute,
 } from './store.js'
 
 /** System notifications show at most two buttons where they show any (Chrome's `Notification.maxActions`). */
@@ -123,6 +127,8 @@ export class Notifications {
     if (notification.conversationId && presence?.watchesVisibly(notification.conversationId, userId)) return
     // Kept before the account's switches: they decide what interrupts, not what the history holds.
     const kept = notification.source ? await this.keep(userId, notification, notification.source) : null
+    // A source the account silenced is kept for the history and interrupts nothing, sound included.
+    if (notification.source && isMuted(this.db, userId, notification.source)) return
     const id = kept?.id ?? null
     const actions = id ? notification.actions ?? [] : []
     // Before the account's notification switches: sounds have their own, per device.
@@ -179,6 +185,15 @@ export class Notifications {
 
   purge(): number {
     return purgeNotifications(this.db)
+  }
+
+  mutes(userId: string): NotificationMuteDto[] {
+    return listMutes(this.db, userId)
+  }
+
+  /** Silences or restores a source; Activity rereads, since its rows follow the mutes. */
+  setMute(userId: string, source: NotificationSource, muted: boolean): void {
+    if (setMute(this.db, userId, source, muted)) this.presence?.notificationsChanged?.(userId)
   }
 
   private async keep(userId: string, notification: OutgoingNotification, source: NotificationSource): Promise<{ id: string; attachments: AttachmentDto[] } | null> {

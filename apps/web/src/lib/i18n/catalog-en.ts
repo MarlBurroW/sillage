@@ -4340,6 +4340,8 @@ export const en = {
   'notifications.result.done': 'Done',
   'notifications.content.more': 'Show all',
   'notifications.content.less': 'Show less',
+  'notifications.mute.silence': 'Mute its notifications',
+  'notifications.mute.restore': 'Turn its notifications back on',
   'notifications.notice.open': 'See it',
   'notifications.notice.session': 'Open the session that sent it',
   'notifications.result.ran': '{action}: started',
