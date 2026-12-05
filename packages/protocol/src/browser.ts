@@ -54,6 +54,8 @@ export interface BrowserDto {
   tabs: BrowserTabDto[]
   /** Agent connections (Playwright MCP) currently attached. */
   agentConnected: boolean
+  /** Conversations whose agent is connected: several share a profile's browser. */
+  agentConversationIds: string[]
   viewers: number
 }
 

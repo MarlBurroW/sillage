@@ -1,0 +1,115 @@
+import { and, asc, eq, isNull, or } from 'drizzle-orm'
+import { browserProfiles, conversationBrowserProfiles, type BrowserProfileRow, type Db } from '@sillage/db'
+import type { BrowserManager } from './manager.js'
+
+/**
+ * Agents and browser profiles (card #215): which profiles a session may act in, the
+ * `use_browser_profile` and `list_browser_profiles` tools, and the line announcing them at start.
+ * Model-facing text is in English.
+ */
+
+/** A session's account and project: what decides the profiles its agent may act in. */
+export interface ProfileSession {
+  id: string
+  userId: string
+  projectId: string | null
+}
+
+/**
+ * A session may act in its account's own profiles and in its project's, whatever the account's
+ * role: an administrator gets no one else's sign-ins, a member gets the project's.
+ */
+export function profileReachable(profile: Pick<BrowserProfileRow, 'ownerId' | 'projectId'>, session: Pick<ProfileSession, 'userId' | 'projectId'>): boolean {
+  return profile.projectId === null ? profile.ownerId === session.userId : profile.projectId === session.projectId
+}
+
+export function profilesForSession(db: Db, session: Pick<ProfileSession, 'userId' | 'projectId'>): BrowserProfileRow[] {
+  return db.select().from(browserProfiles)
+    .where(or(
+      and(isNull(browserProfiles.projectId), eq(browserProfiles.ownerId, session.userId)),
+      session.projectId ? eq(browserProfiles.projectId, session.projectId) : undefined,
+    ))
+    .orderBy(asc(browserProfiles.name))
+    .all()
+}
+
+/** The profile a session's agent currently acts in, if still reachable. */
+function currentProfile(db: Db, session: ProfileSession): BrowserProfileRow | null {
+  const row = db.select({ profile: browserProfiles }).from(conversationBrowserProfiles)
+    .innerJoin(browserProfiles, eq(browserProfiles.id, conversationBrowserProfiles.profileId))
+    .where(eq(conversationBrowserProfiles.conversationId, session.id))
+    .get()
+  return row && profileReachable(row.profile, session) ? row.profile : null
+}
+
+function describe(profile: BrowserProfileRow): string {
+  const scope = profile.projectId === null ? 'personal' : 'project'
+  return `“${profile.name}” (${scope}${profile.description ? `: ${profile.description}` : ''})`
+}
+
+export class BrowserProfileRefusal extends Error {}
+
+const NONE = 'The user creates profiles in Settings › Browser › Profiles (their own) or on a project page (Browsers tab), then signs in to sites there.'
+
+/** `list_browser_profiles`: what this session may use, and what it uses now. */
+export function listBrowserProfiles(db: Db, session: ProfileSession): string {
+  const profiles = profilesForSession(db, session)
+  if (profiles.length === 0) return `No browser profile is available to this session. ${NONE}`
+  const current = currentProfile(db, session)
+  const lines = profiles.map((profile) => `- ${describe(profile)}, id ${profile.id}${profile.id === current?.id ? ' — in use by this session' : ''}`)
+  return [
+    'Browser profiles the user signed in to, which your `sillage-browser` tools can act in after `use_browser_profile`:',
+    ...lines,
+    current ? `Your browser tools act in ${describe(current)}.` : "Your browser tools act in this session's own browser, signed in to nothing.",
+  ].join('\n')
+}
+
+/**
+ * `use_browser_profile`: points this session's browser tools at a profile, or back at its own
+ * browser with `none`. The agent's current browser connection is dropped so its next tool call
+ * reconnects there (Playwright MCP reconnects after a disconnect).
+ */
+export function useBrowserProfile(db: Db, browsers: BrowserManager, session: ProfileSession, payload: Record<string, unknown>, publicUrl: string): string {
+  const wanted = typeof payload.profile === 'string' ? payload.profile.trim() : ''
+  if (!wanted) throw new BrowserProfileRefusal('The `profile` parameter is required: a profile name or id from list_browser_profiles, or `none` for your own browser.')
+  if (wanted.toLowerCase() === 'none') {
+    db.delete(conversationBrowserProfiles).where(eq(conversationBrowserProfiles.conversationId, session.id)).run()
+    browsers.resetConversation(session.id)
+    return "Your `sillage-browser` tools act in this session's own browser again, signed in to nothing."
+  }
+  const profiles = profilesForSession(db, session)
+  let found = profiles.filter((profile) => profile.id === wanted)
+  if (found.length === 0) found = profiles.filter((profile) => profile.name.toLowerCase() === wanted.toLowerCase())
+  if (found.length > 1) {
+    throw new BrowserProfileRefusal(`Several profiles are named “${wanted}”: pass the id instead.\n${found.map((profile) => `- ${describe(profile)}, id ${profile.id}`).join('\n')}`)
+  }
+  const profile = found[0]
+  if (!profile) {
+    throw new BrowserProfileRefusal(profiles.length
+      ? `No browser profile “${wanted}” for this session.\n${listBrowserProfiles(db, session)}`
+      : `No browser profile is available to this session. ${NONE}`)
+  }
+  db.insert(conversationBrowserProfiles).values({ conversationId: session.id, profileId: profile.id, createdAt: Date.now() })
+    .onConflictDoUpdate({ target: conversationBrowserProfiles.conversationId, set: { profileId: profile.id, createdAt: Date.now() } })
+    .run()
+  browsers.resetConversation(session.id)
+  const screen = `${publicUrl.replace(/\/$/, '')}/browser-profiles/${profile.id}`
+  return [
+    `Your \`sillage-browser\` tools now act in browser profile ${describe(profile)}, signed in to the user's own accounts. Your next browser tool call opens a tab there.`,
+    "Its other tabs (the user's, other sessions') are hidden from you: work in tabs you open; they close when your browser connection ends.",
+    'You act as the user on these sites: ask them before anything irreversible or public (sending, posting, buying, deleting, accepting).',
+    `If a site shows you signed out, ask the user to sign in again from the profile's screen: ${screen}`,
+    'Call `use_browser_profile` with `none` to return to your own browser.',
+  ].join('\n')
+}
+
+/** The line a session gets at start when the user has profiles it may use. */
+export function browserProfilesNote(db: Db, session: ProfileSession): string | null {
+  const profiles = profilesForSession(db, session)
+  if (profiles.length === 0) return null
+  const current = currentProfile(db, session)
+  const list = profiles.map(describe).join(', ')
+  return current
+    ? `Your \`sillage-browser\` tools act in browser profile ${describe(current)}, signed in to the user's accounts; others available: ${list}. Ask before anything irreversible or public; \`use_browser_profile\` switches.`
+    : `The user signed in to sites in browser profiles you can use: ${list}. When a task needs one of those accounts, call \`use_browser_profile\`: your \`sillage-browser\` tools then act in it, signed in as the user. Ask before anything irreversible or public.`
+}

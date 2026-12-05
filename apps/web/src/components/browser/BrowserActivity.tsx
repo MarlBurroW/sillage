@@ -1,5 +1,5 @@
 import { Globe } from 'lucide-react'
-import { useBrowsers } from '../../lib/browsers'
+import { browserOfConversation, useBrowsers } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
 import { showBrowser } from '../../lib/panel'
 
@@ -11,7 +11,7 @@ import { showBrowser } from '../../lib/panel'
 export function BrowserActivity({ conversationId }: { conversationId: string }) {
   const t = useTranslate()
   const { data: browsers } = useBrowsers()
-  const browser = browsers?.find((entry) => entry.conversationId === conversationId)
+  const browser = browserOfConversation(browsers, conversationId)
   if (!browser) return null
   const tab = browser.tabs.find((entry) => entry.targetId === browser.activeTargetId) ?? browser.tabs[0]
   let place = tab?.title || ''

@@ -52,7 +52,7 @@ export const AGENT_TOOL_DEFAULTS: Record<AgentToolFamily, boolean> = {
  * disabled families into a tool list for the server (`SILLAGE_MCP_TOOLS_OFF`), so the server, out
  * of the module graph, needs no copy of this table.
  */
-export const SILLAGE_TOOL_FAMILIES: Record<Exclude<AgentToolFamily, 'browser'>, readonly string[]> = {
+export const SILLAGE_TOOL_FAMILIES: Record<AgentToolFamily, readonly string[]> = {
   history: ['search_history', 'read_conversation', 'list_sessions', 'work_log', 'find_file_edits'],
   board: ['list_cards', 'read_card', 'add_card_note', 'move_card', 'update_card', 'create_card', 'link_cards', 'unlink_cards', 'attach_card', 'detach_card', 'update_issue'],
   coordination: ['start_session', 'list_models', 'send_session_message', 'broadcast_session_message', 'notify_when_done', 'read_session_messages', 'count_active_sessions', 'move_session',
@@ -62,6 +62,8 @@ export const SILLAGE_TOOL_FAMILIES: Record<Exclude<AgentToolFamily, 'browser'>, 
   actions: ['list_actions', 'register_action', 'remove_action', 'run_action', 'read_action_output'],
   instructions: ['read_instructions', 'edit_instructions', 'write_instructions'],
   project: ['set_project_image', 'attach_project_folder', 'list_project_folders', 'list_mcp_servers', 'install_mcp_server', 'search_skills', 'install_skill'],
+  /** The browser tools are a server of their own; these choose which browser they act in. */
+  browser: ['list_browser_profiles', 'use_browser_profile'],
   /** Offered while the account has no linked browser; the browser tools are a server of their own. */
   userBrowser: ['offer_user_browser'],
 }

@@ -59,7 +59,7 @@ import { McpPane } from './McpPane'
 import { BrowserPane } from '../browser/BrowserPane'
 import { PreviewPane, projectTargets } from '../preview/PreviewPane'
 import { usePreviews } from '../../lib/previews'
-import { useBrowsers } from '../../lib/browsers'
+import { useBrowsers, browserOfConversation } from '../../lib/browsers'
 import { useAppSettings } from '../../lib/app-settings'
 import { resolveAgentTools } from '@sillage/protocol'
 import { TerminalsPane } from './TerminalsPane'
@@ -157,7 +157,7 @@ export function SidePanel({
   const { data: previewList } = usePreviews()
   const previewCount = projectId ? projectTargets(previewList?.targets ?? [], projectId, conversationId).length : 0
   const previewTab = projectId !== undefined && (previewCount > 0 || previewList?.mode === 'direct' || chosenTab === 'preview')
-  const browserOpen = conversationId !== undefined && (browsers ?? []).some((entry) => entry.conversationId === conversationId)
+  const browserOpen = conversationId !== undefined && browserOfConversation(browsers, conversationId) !== undefined
   const browserTab = conversationId !== undefined && (browserOpen || resolveAgentTools(appSettings?.agentTools ?? {}, project?.agentTools ?? null).browser)
   /**
    * First render deliberately starts offscreen, entering only next render: elements born in place

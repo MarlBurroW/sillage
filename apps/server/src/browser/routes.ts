@@ -39,7 +39,9 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
   app.delete<{ Params: { id: string } }>('/api/conversations/:id/browser', async (request, reply) => {
     const user = requireUser(request)
     if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
-    await browsers.close({ kind: 'conversation', conversationId: request.params.id })
+    // A profile's browser is shared: closing it from one session only ends that session's browsing.
+    if (browsers.agentOwner(request.params.id).kind === 'profile') browsers.resetConversation(request.params.id)
+    else await browsers.close({ kind: 'conversation', conversationId: request.params.id })
     return reply.status(204).send()
   })
 
@@ -53,7 +55,8 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     const send = (message: BrowserServerMessage) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
     }
-    const viewer = browsers.addViewer({ kind: 'conversation', conversationId: request.params.id }, send)
+    // Reconnects (the client retries) when the session switches to another browser.
+    const viewer = browsers.addViewer({ kind: 'conversation', conversationId: request.params.id }, send, () => socket.close(4409, 'browser_changed'))
     socket.on('message', (raw: Buffer) => {
       let parsed
       try {
@@ -69,9 +72,9 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
 
   /**
    * The agent's DevTools endpoint: Playwright MCP connects here, and the daemon pipes it to the
-   * conversation's Chromium, launching it on first use. Authenticated by the per-conversation token
-   * in the URL (the MCP server runs without a browser session), exempted from the cookie check in
-   * `app.ts`.
+   * conversation's Chromium, or the browser profile it chose, launching it on first use.
+   * Authenticated by the per-conversation token in the URL (the MCP server runs without a browser
+   * session), exempted from the cookie check in `app.ts`.
    */
   app.get<{ Params: { id: string }; Querystring: { token?: string } }>(`${BROWSER_CDP_PREFIX}:id`, { websocket: true }, (socket: ServerSocket, request) => {
     const conversationId = request.params.id
@@ -79,40 +82,12 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
       socket.close(4401, 'unauthorized')
       return
     }
-    // Messages sent before the browser is up wait here instead of being lost.
-    const queued: string[] = []
-    let upstream: WebSocket | null = null
-    let closed = false
-    socket.on('message', (raw: Buffer) => {
-      const text = raw.toString()
-      if (upstream?.readyState === WebSocket.OPEN) upstream.send(text)
-      else queued.push(text)
+    const agent = browsers.attachAgent(conversationId, {
+      send: (text) => { if (socket.readyState === socket.OPEN) socket.send(text) },
+      close: (code, reason) => socket.close(code, reason),
     })
-    socket.on('close', () => {
-      closed = true
-      upstream?.close()
-    })
-    browsers.agentEndpoint(conversationId).then((endpoint) => {
-      if (closed) return
-      const remote = new WebSocket(endpoint)
-      upstream = remote
-      remote.addEventListener('open', () => {
-        browsers.agentConnected(conversationId, true)
-        for (const text of queued.splice(0)) remote.send(text)
-      })
-      remote.addEventListener('message', (event) => {
-        if (socket.readyState === socket.OPEN) socket.send(String(event.data))
-      })
-      remote.addEventListener('close', () => {
-        browsers.agentConnected(conversationId, false)
-        socket.close()
-      })
-      remote.addEventListener('error', () => socket.close(1011, 'browser_unreachable'))
-    }).catch((err: unknown) => {
-      // The reason reaches Playwright's error, so the agent can relay it.
-      const reason = err instanceof Error ? err.message : String(err)
-      socket.close(1011, reason.slice(0, 120))
-    })
+    socket.on('message', (raw: Buffer) => agent.receive(raw.toString()))
+    socket.on('close', agent.detach)
   })
 
   registerBrowserProfileRoutes(app, ctx, browsers)

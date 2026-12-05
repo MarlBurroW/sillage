@@ -295,6 +295,17 @@ The periodic cleanup removes expired, revoked and orphaned files.
   Browsers** lists every open browser. A browser is one Chromium per conversation,
   isolated from the others, closed after ten minutes with neither the agent nor anyone
   watching; at most six run at once. On Linux it runs outside Sillage's service cgroup.
+- **Browser profiles, signed in by you.** A profile is a browser Sillage keeps, which you
+  open and sign in to yourself (LinkedIn, GitHub, Reddit…): **Settings › Browser ›
+  Profiles** for your own, the project page's **Browsers** tab for accounts that belong
+  to a project (its owner creates them, members use them). Sign-ins survive restarts,
+  session cookies included. One profile holds many sites, one account per site; a second
+  account on a site takes a second profile. With the browser tools on, an agent sees the
+  profiles it may use (its account's own and its project's), calls `use_browser_profile`,
+  and its browser tools then act there, signed in as you, in tabs of its own: the
+  profile's other tabs, yours or other sessions', stay hidden from it, and its tabs
+  close when it disconnects. The browser runs headless without announcing it, so sites
+  treat it like a desktop Chrome. Deleting a profile erases its sign-ins.
 - **MCP servers** declared once and handed to the agents that should get them.
   A server that was down when the session started can be reconnected from the MCP
   panel without restarting the session; Claude Code also retries failed servers at

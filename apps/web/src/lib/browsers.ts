@@ -31,6 +31,12 @@ export function browserProfilePath(profileId: string): string {
   return `/browser-profiles/${profileId}`
 }
 
+/** The browser a conversation's agent works in: its own, or the profile's it is connected to. */
+export function browserOfConversation(browsers: BrowserDto[] | undefined, conversationId: string): BrowserDto | undefined {
+  return browsers?.find((entry) => entry.conversationId === conversationId)
+    ?? browsers?.find((entry) => entry.agentConversationIds.includes(conversationId))
+}
+
 /** The target of a running browser from the Services list. */
 export function targetOf(browser: BrowserDto): BrowserTarget {
   return browser.profile ? { kind: 'profile', profileId: browser.profile.id } : { kind: 'conversation', conversationId: browser.conversationId ?? '' }

@@ -4,7 +4,7 @@ import type { BrowserClientMessage } from '@sillage/protocol'
 import { useBrowserLive, useCloseBrowser, type BrowserTarget } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
-import { Banner, EmptyState, IconButton, Select, cx } from '../ui'
+import { Badge, Banner, EmptyState, IconButton, Select, cx } from '../ui'
 
 /** CDP modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8. */
 function modifiersOf(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): number {
@@ -131,7 +131,12 @@ export function BrowserPane({ target }: { target: BrowserTarget }) {
           >
             <Hand size={15} />
           </IconButton>
-          <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} onClick={() => close.mutate(target)}><X size={15} /></IconButton>
+          {/* From a conversation, a profile's browser is shared with others: only its own screen closes it. */}
+          {target.kind === 'conversation' && live.browser.profile ? (
+            <Badge tone="accent">{t('browsers.profile', { name: live.browser.profile.name })}</Badge>
+          ) : (
+            <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} onClick={() => close.mutate(target)}><X size={15} /></IconButton>
+          )}
         </div>
         <form
           onSubmit={(event) => {

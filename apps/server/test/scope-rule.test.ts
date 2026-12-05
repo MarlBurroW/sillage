@@ -44,6 +44,7 @@ import type { SessionManager } from '../src/sessions/session-manager.js'
 import { registerTopicRoutes } from '../src/http/routes/topics.js'
 import { BrowserManager } from '../src/browser/manager.js'
 import { registerBrowserProfileRoutes } from '../src/browser/profile-routes.js'
+import { BrowserProfileRefusal, browserProfilesNote, listBrowserProfiles, useBrowserProfile } from '../src/browser/profile-agents.js'
 
 /**
  * The scope rule (`src/http/scope-access.ts`): what is global belongs to administrators, what is
@@ -462,4 +463,45 @@ test('browser profiles: a personal one is its account\'s alone; a project\'s is 
   await browsers.sweepProfiles()
   await assert.rejects(readFile(join(dir, 'browser', 'persistent', hidden, 'Default', 'Preferences')))
   await readFile(join(dir, 'browser', 'persistent', personal, 'Default', 'Preferences'))
+})
+
+test('an agent may act in its account\'s own profiles and its project\'s, never in another account\'s', async (t) => {
+  const { call, db, browsers } = await harness(t)
+  const make = async (user: string, name: string, projectId: string | null = null) => {
+    const response = await call(user, 'POST', '/api/browser-profiles', { name, projectId })
+    assert.equal(response.status, 201)
+    return (response.body as { id: string }).id
+  }
+  await make('owner', 'Owner own')
+  await make('member', 'Member own')
+  await make('admin', 'Admin own')
+  const team = await make('owner', 'Team', 'shared')
+  await make('owner', 'Hidden', 'private')
+  const member = { id: 'c-member', userId: 'member', projectId: 'shared' }
+
+  const listed = listBrowserProfiles(db, member)
+  assert.match(listed, /Member own/)
+  assert.match(listed, /Team/)
+  for (const name of ['Owner own', 'Admin own', 'Hidden']) assert.doesNotMatch(listed, new RegExp(name), `${name} is not offered`)
+  assert.throws(() => useBrowserProfile(db, browsers, member, { profile: 'Owner own' }, 'https://x'), BrowserProfileRefusal)
+  // The line announcing them at start names the same ones.
+  const note = browserProfilesNote(db, member) ?? ''
+  assert.match(note, /“Member own” \(personal\), “Team” \(project\)/)
+  assert.doesNotMatch(note, /Owner own|Hidden/)
+  assert.equal(browserProfilesNote(db, { id: 'x', userId: 'nobody', projectId: null }), null)
+
+  assert.match(useBrowserProfile(db, browsers, member, { profile: 'team' }, 'https://x'), /act in browser profile “Team”/)
+  assert.deepEqual(browsers.agentOwner('c-member'), { kind: 'profile', profileId: team })
+  assert.match(listBrowserProfiles(db, member), /Team.*in use by this session/)
+  // Moved out of the project, the session no longer reaches its profile.
+  db.update(conversations).set({ projectId: 'private' }).where(eq(conversations.id, 'c-member')).run()
+  assert.deepEqual(browsers.agentOwner('c-member'), { kind: 'conversation', conversationId: 'c-member' })
+  db.update(conversations).set({ projectId: 'shared' }).where(eq(conversations.id, 'c-member')).run()
+  useBrowserProfile(db, browsers, member, { profile: 'none' }, 'https://x')
+  assert.deepEqual(browsers.agentOwner('c-member'), { kind: 'conversation', conversationId: 'c-member' })
+
+  // Two profiles of one name, personal and project: the agent is asked for an id.
+  await make('owner', 'Team')
+  assert.throws(() => useBrowserProfile(db, browsers, { id: 'c-owner', userId: 'owner', projectId: 'shared' }, { profile: 'Team' }, 'https://x'), /pass the id/)
+  assert.match(useBrowserProfile(db, browsers, { id: 'c-owner', userId: 'owner', projectId: 'shared' }, { profile: team }, 'https://x'), /“Team” \(project\)/)
 })

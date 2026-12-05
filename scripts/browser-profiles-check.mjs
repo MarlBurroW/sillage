@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { createHmac, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { createServer as createHttpServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -13,9 +15,13 @@ import { fileURLToPath } from 'node:url'
 // Browser profiles (card #215), end to end on a temporary demo instance with a real engine: open a
 // profile's live view (which launches its browser), check the browser does not announce itself as
 // headless, follow and close a sign-in popup, then close the browser and reopen it to check that
-// cookies survived, session cookies included. Finally delete the profile and check its directory.
+// cookies survived, session cookies included. Then an agent, through the pinned Playwright MCP as a
+// CLI runs it, switches to the profile as `use_browser_profile` does: it sees the profile's cookies
+// in a tab of its own and never the person's tab, and switching back leaves it signed out. Finally
+// delete the profile and check its directory.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
+const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
 const data = await mkdtemp(join(tmpdir(), 'sillage-browser-profiles-check-'))
 const shots = process.env.SILLAGE_CHECK_SHOTS ?? '/var/tmp/sillage-browser-profiles-check'
 const processes = []
@@ -45,6 +51,43 @@ async function ready(url, child) {
     await delay(100)
   }
   throw new Error(`Server did not start: ${child.diagnostics}`)
+}
+
+/** Playwright MCP over stdio, as a CLI launches it, reduced to calling a tool and reading its text. */
+function playwrightMcp(cli, endpoint, outputDir) {
+  const child = spawn(process.execPath, [cli, '--cdp-endpoint', endpoint, '--output-dir', outputDir], { stdio: ['pipe', 'pipe', 'pipe'] })
+  let buffer = ''
+  let stderr = ''
+  let nextId = 1
+  const replies = new Map()
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk
+    for (let newline; (newline = buffer.indexOf('\n')) >= 0;) {
+      const line = buffer.slice(0, newline)
+      buffer = buffer.slice(newline + 1)
+      try { const message = JSON.parse(line); if (message.id !== undefined) replies.get(message.id)?.(message) } catch {}
+    }
+  })
+  child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-3000) })
+  const rpc = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++
+    const timer = setTimeout(() => reject(new Error(`${method} timed out: ${stderr}`)), 60000)
+    replies.set(id, (message) => { clearTimeout(timer); message.error ? reject(new Error(JSON.stringify(message.error))) : resolve(message.result) })
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+  })
+  return {
+    child,
+    ready: async () => {
+      await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '0' } })
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
+    },
+    call: async (name, args) => {
+      const result = await rpc('tools/call', { name, arguments: args })
+      const text = result.content.map((part) => part.text ?? '').join('\n')
+      assert.notEqual(result.isError, true, text)
+      return text
+    },
+  }
 }
 
 async function until(what, check, tries = 150) {
@@ -181,6 +224,61 @@ try {
   assert.match(second.cookies, /keep=b/, 'persistent cookie kept across a restart')
   await writeFile(join(shots, 'after-restart.jpg'), Buffer.from(live.frames.at(-1)?.data ?? '', 'base64'))
   live.close()
+
+  // An agent of one of alex's sessions switches to the profile, through the daemon request the
+  // Sillage MCP server deposits for `use_browser_profile`.
+  const db = new Database(join(data, 'data', 'sillage.db'))
+  const [conversation, other] = db.prepare("SELECT c.id, c.project_id AS projectId, c.user_id AS userId FROM conversations c JOIN users u ON u.id = c.user_id WHERE u.username = 'alex' AND c.project_id IS NOT NULL ORDER BY c.updated_at DESC LIMIT 2").all()
+  const ask = async (kind, payload, from = conversation) => {
+    const id = randomUUID()
+    db.prepare('INSERT INTO agent_requests (id, project_id, conversation_id, user_id, kind, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, from.projectId, from.id, from.userId, kind, JSON.stringify(payload), Date.now())
+    return until(`${kind} to be handled`, () => {
+      const row = db.prepare('SELECT settled_at, result, is_error FROM agent_requests WHERE id = ?').get(id)
+      return row?.settled_at ? row : null
+    })
+  }
+  assert.match((await ask('list_browser_profiles', {})).result, /“Perso” \(personal: test\)/)
+  const chose = await ask('use_browser_profile', { profile: 'perso' })
+  assert.equal(chose.is_error, 0, chose.result)
+  console.log('use_browser_profile →', chose.result.split('\n')[0])
+
+  const key = Buffer.from((await readFile(join(data, 'data', 'browser', 'key'), 'utf8')).trim(), 'hex')
+  const endpointOf = (id) => `ws://127.0.0.1:${apiPort}/api/browser-cdp/${id}?token=${createHmac('sha256', key).update(id).digest('hex')}`
+  const cli = join(data, 'data', 'browser', 'mcp', 'node_modules', '@playwright', 'mcp', 'cli.js')
+  const mcp = playwrightMcp(cli, endpointOf(conversation.id), join(data, 'mcp-output'))
+  processes.push(mcp.child)
+  await mcp.ready()
+  const asAgent = await mcp.call('browser_navigate', { url: siteUrl })
+  assert.match(asAgent, /sess=a/, 'the agent sees the profile sign-in')
+  const agentTabs = await mcp.call('browser_tabs', { action: 'list' })
+  assert.equal((agentTabs.match(/^- \d+:/gm) ?? []).length, 1, `the agent sees only its own tab:\n${agentTabs}`)
+  const shared = await until('the agent tab in the profile browser', async () => {
+    const browser = await profileBrowser()
+    return browser && browser.tabs.length >= 2 && browser.agentConversationIds.includes(conversation.id) ? browser : null
+  })
+  console.log('profile browser tabs while the agent works', shared.tabs.length)
+
+  // A second session in the same profile: its own tab, never the first agent's.
+  assert.equal((await ask('use_browser_profile', { profile: 'Perso' }, other)).is_error, 0)
+  const peer = playwrightMcp(cli, endpointOf(other.id), join(data, 'mcp-output-2'))
+  processes.push(peer.child)
+  await peer.ready()
+  assert.match(await peer.call('browser_navigate', { url: `${siteUrl}?second` }), /sess=a/)
+  const secondTabs = await peer.call('browser_tabs', { action: 'list' })
+  assert.equal((secondTabs.match(/^- \d+:/gm) ?? []).length, 1, `the second agent sees only its own tab:\n${secondTabs}`)
+  assert.doesNotMatch(await mcp.call('browser_tabs', { action: 'list' }), /\?second/, 'the first agent does not see the second one\'s tab')
+  await until('three tabs in the profile browser', async () => (await profileBrowser())?.tabs.length === 3)
+  peer.child.kill()
+  await until('the second agent tab to close with its connection', async () => (await profileBrowser())?.tabs.length === 2)
+
+  // Back to its own browser: its tab in the profile closes, and its next call is signed out.
+  assert.equal((await ask('use_browser_profile', { profile: 'none' })).is_error, 0)
+  await until('the agent tab to close', async () => (await profileBrowser())?.tabs.length === 1)
+  const own = await mcp.call('browser_navigate', { url: siteUrl })
+  assert.doesNotMatch(own, /sess=a/, 'its own browser holds no sign-in')
+  mcp.child.kill()
+  db.close()
 
   // Deleting the profile closes its browser and removes its sign-ins.
   assert.equal((await call('DELETE', `/api/browser-profiles/${profile.id}`)).status, 204)

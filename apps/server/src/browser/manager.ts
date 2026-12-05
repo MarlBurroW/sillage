@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { eq } from 'drizzle-orm'
-import { browserProfiles, conversations, type Db } from '@sillage/db'
+import { browserProfiles, conversationBrowserProfiles, conversations, type Db } from '@sillage/db'
 import {
   BROWSER_MCP_SERVER_NAME,
   type BrowserClientMessage,
@@ -18,8 +18,10 @@ import { loopbackAuthority } from '../http/loopback.js'
 import { resolveBinary } from '../agents/cli-binary.js'
 import type { Config } from '../config.js'
 import { processOrigins } from '../services/origins.js'
+import { AgentTabFilter } from './agent-filter.js'
 import { CdpConnection } from './cdp.js'
 import { BrowserInstall, type BrowserEngine } from './engine.js'
+import { profileReachable } from './profile-agents.js'
 
 /** Each browser costs a few hundred MB; past this, a new one is refused with an explanation. */
 const MAX_BROWSERS = 6
@@ -56,6 +58,16 @@ function profileArgs(userAgent: string): string[] {
 
 interface Viewer {
   send: (message: BrowserServerMessage) => void
+  /** Set when watching through a conversation, whose browser may change under it. */
+  conversationId?: string
+  /** Drops the view so it reconnects to the conversation's current browser. */
+  reset?: () => void
+}
+
+/** The agent end of a CDP proxy connection: Playwright MCP's socket. */
+export interface AgentClient {
+  send: (text: string) => void
+  close: (code: number, reason: string) => void
 }
 
 interface RunningBrowser {
@@ -73,6 +85,8 @@ interface RunningBrowser {
   /** The tab the agent touched last; the live view follows it unless a viewer picked another. */
   activeTargetId: string | null
   agents: number
+  /** Agent connections per conversation: several sessions share a profile's browser. */
+  agentConversations: Map<string, number>
   viewers: Set<Viewer>
   /** Viewer's explicit choice; null follows the agent. */
   pinnedTargetId: string | null
@@ -91,6 +105,8 @@ export class BrowserManager {
   readonly install: BrowserInstall
   private readonly running = new Map<string, RunningBrowser>()
   private readonly launching = new Map<string, Promise<RunningBrowser>>()
+  /** Live agent connections per conversation, dropped when its browser changes. */
+  private readonly agentClients = new Map<string, Set<AgentClient>>()
   private readonly key: Buffer
   /** Desktop user agent per engine binary, learnt once from the engine itself. */
   private readonly userAgents = new Map<string, Promise<string>>()
@@ -181,27 +197,132 @@ export class BrowserManager {
     return changed
   }
 
-  /** The agent's DevTools endpoint, launching the browser if needed. */
-  async agentEndpoint(conversationId: string): Promise<string> {
-    const browser = await this.ensure({ kind: 'conversation', conversationId })
-    return browser.endpoint
+  /**
+   * The browser a session's agent acts in: the profile it chose with `use_browser_profile`, as long
+   * as the session may still use it (same account, or still in that project), else its own.
+   */
+  agentOwner(conversationId: string): BrowserOwner {
+    const row = this.db
+      .select({ profileId: conversationBrowserProfiles.profileId, ownerId: browserProfiles.ownerId, projectId: browserProfiles.projectId, userId: conversations.userId, conversationProjectId: conversations.projectId })
+      .from(conversationBrowserProfiles)
+      .innerJoin(browserProfiles, eq(browserProfiles.id, conversationBrowserProfiles.profileId))
+      .innerJoin(conversations, eq(conversations.id, conversationBrowserProfiles.conversationId))
+      .where(eq(conversationBrowserProfiles.conversationId, conversationId))
+      .get()
+    if (row && profileReachable(row, { userId: row.userId, projectId: row.conversationProjectId })) return { kind: 'profile', profileId: row.profileId }
+    return { kind: 'conversation', conversationId }
   }
 
-  agentConnected(conversationId: string, connected: boolean): void {
-    const browser = this.running.get(conversationId)
-    if (!browser) return
-    browser.agents = Math.max(0, browser.agents + (connected ? 1 : -1))
-    browser.lastActivity = Date.now()
-    this.broadcastState(browser)
+  /**
+   * Pipes an agent's CDP connection (Playwright MCP) to its session's browser, launching it if
+   * needed. Messages sent before the browser is up wait. In a profile's shared browser, the agent
+   * sees only its own tabs (`AgentTabFilter`), and those close when it disconnects: nobody else
+   * could see or close them.
+   */
+  attachAgent(conversationId: string, client: AgentClient): { receive: (text: string) => void; detach: () => void } {
+    const owner = this.agentOwner(conversationId)
+    const filter = owner.kind === 'profile' ? new AgentTabFilter() : null
+    const queued: string[] = []
+    let upstream: WebSocket | null = null
+    let browser: RunningBrowser | null = null
+    let counted = false
+    let closed = false
+    const clients = this.agentClients.get(conversationId) ?? new Set<AgentClient>()
+    clients.add(client)
+    this.agentClients.set(conversationId, clients)
+
+    const toBrowser = (text: string) => {
+      if (upstream?.readyState === WebSocket.OPEN) upstream.send(text)
+      else queued.push(text)
+    }
+    const finish = () => {
+      if (closed) return
+      closed = true
+      clients.delete(client)
+      if (clients.size === 0) this.agentClients.delete(conversationId)
+      upstream?.close()
+      if (!browser) return
+      if (counted) {
+        browser.agents = Math.max(0, browser.agents - 1)
+        const left = (browser.agentConversations.get(conversationId) ?? 1) - 1
+        if (left > 0) browser.agentConversations.set(conversationId, left)
+        else browser.agentConversations.delete(conversationId)
+      }
+      browser.lastActivity = Date.now()
+      if (filter) for (const targetId of filter.owned) browser.cdp.send('Target.closeTarget', { targetId }).catch(ignore)
+      this.broadcastState(browser)
+    }
+
+    this.ensure(owner).then((running) => {
+      if (closed) return
+      browser = running
+      const remote = new WebSocket(running.endpoint)
+      upstream = remote
+      remote.addEventListener('open', () => {
+        counted = true
+        running.agents++
+        running.agentConversations.set(conversationId, (running.agentConversations.get(conversationId) ?? 0) + 1)
+        running.lastActivity = Date.now()
+        this.broadcastState(running)
+        for (const text of queued.splice(0)) remote.send(text)
+      })
+      remote.addEventListener('message', (event) => {
+        const text = String(event.data)
+        if (!filter) {
+          client.send(text)
+          return
+        }
+        const out = filter.fromBrowser(text)
+        for (const message of out.toBrowser) remote.send(message)
+        for (const message of out.toClient) client.send(message)
+      })
+      remote.addEventListener('close', () => {
+        finish()
+        client.close(1000, 'browser_closed')
+      })
+      remote.addEventListener('error', () => client.close(1011, 'browser_unreachable'))
+    }).catch((err: unknown) => {
+      // The reason reaches Playwright's error, so the agent can relay it.
+      const reason = err instanceof Error ? err.message : String(err)
+      client.close(1011, reason.slice(0, 120))
+      finish()
+    })
+
+    return {
+      receive: (text) => {
+        if (closed) return
+        if (!filter) {
+          toBrowser(text)
+          return
+        }
+        const out = filter.fromClient(text)
+        for (const message of out.toBrowser) toBrowser(message)
+        for (const message of out.toClient) client.send(message)
+      },
+      detach: finish,
+    }
+  }
+
+  /**
+   * A session's browser changed (another profile, or back to its own): its agent's connection is
+   * dropped so Playwright MCP reconnects on its next tool call, and its live views reopen.
+   */
+  resetConversation(conversationId: string): void {
+    for (const client of [...(this.agentClients.get(conversationId) ?? [])]) client.close(1012, 'browser_changed')
+    for (const browser of this.running.values()) {
+      for (const viewer of [...browser.viewers]) if (viewer.conversationId === conversationId) viewer.reset?.()
+    }
   }
 
   /**
    * A person opened the live view. A conversation's absent browser is not launched (watching it
    * shows an empty state until the agent opens one); a profile's is, since opening it is the point.
+   * Watching a conversation whose agent acts in a profile shows that profile's browser.
    */
-  addViewer(owner: BrowserOwner, send: Viewer['send']): { handle: (message: BrowserClientMessage) => Promise<void>; detach: () => void } {
-    const key = keyOf(owner)
-    const viewer: Viewer = { send }
+  addViewer(owner: BrowserOwner, send: Viewer['send'], reset?: () => void): { handle: (message: BrowserClientMessage) => Promise<void>; detach: () => void } {
+    const target = owner.kind === 'conversation' ? this.agentOwner(owner.conversationId) : owner
+    const key = keyOf(target)
+    const viewer: Viewer = { send, reset, ...(owner.kind === 'conversation' ? { conversationId: owner.conversationId } : {}) }
     let detached = false
     const attach = (browser: RunningBrowser) => {
       browser.viewers.add(viewer)
@@ -215,7 +336,7 @@ export class BrowserManager {
     } else {
       send({ t: 'state', browser: null, watching: null })
       if (owner.kind === 'profile') {
-        this.ensure(owner).then((browser) => { if (!detached) attach(browser) }).catch((err: unknown) => {
+        this.ensure(target).then((browser) => { if (!detached) attach(browser) }).catch((err: unknown) => {
           send({ t: 'error', code: 'browser_launch_failed', message: err instanceof Error ? err.message : String(err) })
         })
       }
@@ -390,6 +511,7 @@ export class BrowserManager {
       openers: new Map(),
       activeTargetId: null,
       agents: 0,
+      agentConversations: new Map(),
       viewers: new Set(),
       pinnedTargetId: null,
       cast: null,
@@ -584,6 +706,7 @@ export class BrowserManager {
       activeTargetId: browser.activeTargetId,
       tabs: [...browser.tabs.values()],
       agentConnected: browser.agents > 0,
+      agentConversationIds: [...browser.agentConversations.keys()],
       viewers: browser.viewers.size,
     }
     if (browser.owner.kind === 'profile') {

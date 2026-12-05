@@ -156,6 +156,8 @@ const REQUEST_WAIT_MS = {
   notify_user: 30000,
   install_mcp_server: 15000,
   offer_user_browser: 15000,
+  list_browser_profiles: 15000,
+  use_browser_profile: 15000,
   // skills.sh answers within its own 8 s timeout.
   search_skills: 20000,
   // A proposal shallow-clones the repository; Codex gives up on a tool call after 60 s by default.
@@ -1220,6 +1222,23 @@ const TOOLS = [
     },
   },
   {
+    name: 'list_browser_profiles',
+    description:
+      "List the browser profiles this session may act in: persistent browsers the user signed in to themselves (their personal ones and this project's), with the accounts each holds, and which one your `sillage-browser` tools use now. Call when a task needs a site signed in as the user (LinkedIn, GitHub, a SaaS), before asking them for cookies or credentials.",
+    annotations: { readOnlyHint: true },
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'use_browser_profile',
+    description:
+      "Make your `sillage-browser` tools act in a browser profile the user signed in to, so sites see you signed in as them; `none` returns to this session's own browser, signed in to nothing. Your next browser tool call reconnects there, in a tab of your own: the profile's other tabs stay hidden. You act as the user: ask them before anything irreversible or public (sending, posting, buying, deleting).",
+    inputSchema: {
+      type: 'object',
+      properties: { profile: { type: 'string', description: 'Profile name or id from list_browser_profiles, or `none`.' } },
+      required: ['profile'],
+    },
+  },
+  {
     name: 'search_skills',
     description:
       "Search for a skill (packaged instructions, sometimes with scripts, that a CLI loads when a task calls for it): in the Sillage skill library this session already receives, in the library's registered git sources, and on skills.sh, the public directory. Use when the user asks for a skill or a task would clearly benefit from one. Returns what each result needs for install_skill.",
@@ -1364,6 +1383,9 @@ function personalTools() {
     }),
     TOOLS.find(tool => tool.name === 'rename_session'),
     TOOLS.find(tool => tool.name === 'describe_preview'),
+    // A personal discussion reaches the account's own browser profiles.
+    TOOLS.find(tool => tool.name === 'list_browser_profiles'),
+    TOOLS.find(tool => tool.name === 'use_browser_profile'),
     ...PERSONAL_TOOLS,
   ]
 }
@@ -1389,7 +1411,12 @@ const SESSION_ONLY_TOOLS = new Set([
   'search_skills',
   'install_skill',
   'offer_user_browser',
+  'list_browser_profiles',
+  'use_browser_profile',
 ])
+
+/** Session tools a personal discussion keeps, though it runs without a project. */
+const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile'])
 
 /** Tools permitting some calls without projects. */
 const PROJECT_OPTIONAL_TOOLS = new Set(['count_active_sessions', 'read_instructions', 'edit_instructions', 'write_instructions'])
@@ -1437,7 +1464,7 @@ function globalTools() {
 /** Global call project set in `callScope().projectId` and `callScope().memoryDir`, or rejection returned unchanged. Resolve by ID, exact name, then unique approximate name; guessing between two would write to the wrong project. */
 function selectProject(name, args) {
   if (name === 'list_projects') return null
-  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project'].includes(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
+  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile'].includes(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
     callScope().projectId = ''
     callScope().memoryDir = join(MEMORY_ROOT, 'users', USER.id)
     return null
@@ -3565,6 +3592,8 @@ async function callTool(name, args) {
     name === 'notify_user' ||
     name === 'install_mcp_server' ||
     name === 'offer_user_browser' ||
+    name === 'list_browser_profiles' ||
+    name === 'use_browser_profile' ||
     name === 'search_skills' ||
     name === 'install_skill' ||
     name === 'message_session' ||
@@ -3583,6 +3612,9 @@ async function callTool(name, args) {
       if (!title || title.length > MAX_SESSION_TITLE_CHARS) {
         return { ...text(`The \`title\` parameter must contain 1 to ${MAX_SESSION_TITLE_CHARS} characters.`), isError: true }
       }
+    }
+    if (name === 'use_browser_profile' && (typeof args?.profile !== 'string' || !args.profile.trim())) {
+      return { ...text('The `profile` parameter is required: a profile name or id from list_browser_profiles, or `none`.'), isError: true }
     }
     if (name === 'set_topic') {
       const topic = typeof args?.topic === 'string' ? args.topic.trim() : ''
@@ -3828,7 +3860,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       try {
         result = TOOLS_OFF.has(name)
           ? { ...text(TOOL_FAMILY_OFF), isError: true }
-          : GLOBAL && SESSION_ONLY_TOOLS.has(name) && !(PERSONAL && (name === 'rename_session' || name === 'describe_preview'))
+          : GLOBAL && SESSION_ONLY_TOOLS.has(name) && !(PERSONAL && PERSONAL_SESSION_TOOLS.has(name))
           ? { ...text(`Tool ${name} is unavailable outside a session: no session identity or turn to receive messages.`), isError: true }
           : (GLOBAL ? selectProject(name, args) : selectCrossProject(name, args)) || (await callTool(name, args))
       } catch (err) {

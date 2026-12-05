@@ -1,4 +1,7 @@
 import { UserBrowserOfferRefusal, type UserBrowserOffers } from '../user-browser/offers.js'
+import type { BrowserManager } from '../browser/manager.js'
+import { BrowserProfileRefusal, listBrowserProfiles, useBrowserProfile } from '../browser/profile-agents.js'
+import { publicUrlOf } from '../settings/app-settings.js'
 import { continueInProject } from '../conversations/continue-in-project.js'
 import { personalMemoryDir, writePersonalMemory } from '../memory/personal.js'
 import { createProject } from '../projects/create.js'
@@ -72,6 +75,7 @@ export class AgentRequests {
   private timer: NodeJS.Timeout | null = null
   /** Offers to set up the user's browser; absent means `offer_user_browser` is rejected. */
   private userBrowserOffers: UserBrowserOffers | null = null
+  private browsers: BrowserManager | null = null
   private readonly inFlight = new Set<string>()
   private logger: FastifyBaseLogger | null = null
   private readonly configs: LaunchConfigs
@@ -120,6 +124,11 @@ export class AgentRequests {
 
   setUserBrowserOffers(offers: UserBrowserOffers): void {
     this.userBrowserOffers = offers
+  }
+
+  /** Agent browsers; absent means `use_browser_profile` and `list_browser_profiles` are rejected. */
+  setBrowsers(browsers: BrowserManager): void {
+    this.browsers = browsers
   }
 
   start(logger: FastifyBaseLogger): void {
@@ -352,6 +361,18 @@ export class AgentRequests {
           this.sessions.notifyRequest(conversation.id, proposal.event)
         } catch (err) {
           if (err instanceof McpInstallRefusal) throw new Refusal(err.message)
+          throw err
+        }
+      } else if (request.kind === 'list_browser_profiles' || request.kind === 'use_browser_profile') {
+        // A session's own browser: its owner's profiles and its project's, nobody else's.
+        if (!conversation || !this.browsers) throw new Refusal('This tool is only available from a Sillage session with the browser tools.')
+        const session = { id: conversation.id, userId: conversation.userId, projectId: conversation.projectId }
+        try {
+          this.settle(request.id, request.kind === 'list_browser_profiles'
+            ? listBrowserProfiles(this.ctx.db, session)
+            : useBrowserProfile(this.ctx.db, this.browsers, session, payload, publicUrlOf(this.ctx.db, this.ctx.config)), false)
+        } catch (err) {
+          if (err instanceof BrowserProfileRefusal) throw new Refusal(err.message)
           throw err
         }
       } else if (request.kind === 'offer_user_browser') {

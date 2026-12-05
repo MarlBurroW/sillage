@@ -716,6 +716,9 @@ export const agentRequests = sqliteTable(
         'install_skill',
         // Posts a card that walks the owner through linking their own browser.
         'offer_user_browser',
+        // Lists the browser profiles the session may act in, or points its browser tools at one.
+        'list_browser_profiles',
+        'use_browser_profile',
         'create_automation',
         // Operations on an existing session, on behalf of an account: used by a sessionless MCP
         // client (`docs/mcp.md`), which has no runner to perform them itself.
@@ -2497,3 +2500,15 @@ export const browserProfiles = sqliteTable(
 )
 
 export type BrowserProfileRow = typeof browserProfiles.$inferSelect
+
+/**
+ * The browser profile a session's agent browser acts in (card #215), chosen by the agent through
+ * `use_browser_profile`. No row: the session's own throwaway browser. A table of its own rather
+ * than a column on `conversations`, which is too large to rebuild in a migration; rows cascade
+ * with either side.
+ */
+export const conversationBrowserProfiles = sqliteTable('conversation_browser_profiles', {
+  conversationId: text('conversation_id').primaryKey().references(() => conversations.id, { onDelete: 'cascade' }),
+  profileId: text('profile_id').notNull().references(() => browserProfiles.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').notNull(),
+}, (t) => [index('idx_conversation_browser_profiles_profile').on(t.profileId)])

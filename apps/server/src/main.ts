@@ -188,6 +188,7 @@ async function main(): Promise<void> {
   // Agents' offers to set up the user's browser; linking one lets the waiting conversations go on.
   const userBrowserOffers = new UserBrowserOffers(log, sessions)
   agentRequests.setUserBrowserOffers(userBrowserOffers)
+  agentRequests.setBrowsers(browsers)
   userBrowsers.onLinked = (userId, label) => {
     userBrowserOffers.linked(userId, label).catch((err: unknown) => process.stderr.write(`[user-browser] offers not resumed: ${String(err)}\n`))
   }
