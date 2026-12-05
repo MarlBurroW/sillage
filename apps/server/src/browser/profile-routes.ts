@@ -2,14 +2,19 @@ import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
 import { and, asc, eq, isNull, ne } from 'drizzle-orm'
-import { browserProfiles, type BrowserProfileRow, type UserRow } from '@sillage/db'
+import { browserProfiles, browserProfileSites, type BrowserProfileRow, type UserRow } from '@sillage/db'
 import {
+  addBrowserProfileSiteBodySchema,
   browserClientMessageSchema,
   createBrowserProfileBodySchema,
   updateBrowserProfileBodySchema,
+  updateBrowserProfileSiteBodySchema,
   type BrowserProfileDto,
   type BrowserProfileListDto,
+  type BrowserProfileSiteDto,
+  type BrowserProfileSiteListDto,
   type BrowserServerMessage,
+  type BrowserSiteCookieDto,
 } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
 import { forbidden, HttpError, notFound } from '../http/errors.js'
@@ -17,6 +22,7 @@ import { requireUser } from '../http/require-user.js'
 import { visibleProject } from '../http/routes/projects.js'
 import { assertScopeWriter } from '../http/scope-access.js'
 import type { BrowserManager } from './manager.js'
+import { BrowserSiteRefusal, cookiesForDomain, siteSuggestions } from './sites.js'
 
 /**
  * Who may do what with a browser profile, by the scope rule (`http/scope-access.ts`) with a
@@ -36,16 +42,21 @@ export function browserProfileAccess(ctx: AppContext, user: Pick<UserRow, 'id'>,
 
 /** Personal and project browser profiles (card #215), and the live view people sign in through. */
 export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppContext, browsers: BrowserManager): void {
-  const toDto = (row: BrowserProfileRow, user: UserRow): BrowserProfileDto => ({
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    projectId: row.projectId,
-    canEdit: browserProfileAccess(ctx, user, row).edit,
-    running: browsers.isRunning({ kind: 'profile', profileId: row.id }),
-    lastUsedAt: row.lastUsedAt,
-    createdAt: row.createdAt,
-  })
+  const toDtos = (rows: BrowserProfileRow[], user: UserRow): BrowserProfileDto[] => {
+    const summaries = browsers.sites.summaries(rows.map((row) => row.id))
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      projectId: row.projectId,
+      canEdit: browserProfileAccess(ctx, user, row).edit,
+      running: browsers.isRunning({ kind: 'profile', profileId: row.id }),
+      sites: summaries.get(row.id) ?? { total: 0, attention: 0 },
+      lastUsedAt: row.lastUsedAt,
+      createdAt: row.createdAt,
+    }))
+  }
+  const toDto = (row: BrowserProfileRow, user: UserRow): BrowserProfileDto => toDtos([row], user)[0] as BrowserProfileDto
 
   /** A profile the caller may use; one they may not is reported as missing. */
   const usable = (id: string, user: UserRow) => {
@@ -76,7 +87,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
       .where(projectId ? eq(browserProfiles.projectId, projectId) : and(isNull(browserProfiles.projectId), eq(browserProfiles.ownerId, user.id)))
       .orderBy(asc(browserProfiles.name))
       .all()
-    return { profiles: rows.map((row) => toDto(row, user)) }
+    return { profiles: toDtos(rows, user) }
   })
 
   app.get<{ Params: { id: string } }>('/api/browser-profiles/:id', async (request): Promise<BrowserProfileDto> => {
@@ -113,6 +124,8 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
   app.delete<{ Params: { id: string } }>('/api/browser-profiles/:id', async (request, reply) => {
     const user = requireUser(request)
     const row = editable(request.params.id, user)
+    // Their open notifications go with them.
+    for (const site of browsers.sites.list(row.id)) browsers.sites.remove(site)
     ctx.db.delete(browserProfiles).where(eq(browserProfiles.id, row.id)).run()
     await browsers.removeProfile(row.id)
     return reply.status(204).send()
@@ -124,6 +137,78 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
     const row = usable(request.params.id, user)
     await browsers.close({ kind: 'profile', profileId: row.id })
     return reply.status(204).send()
+  })
+
+  // Followed sites: listed and tested by whoever uses the profile, chosen by whoever edits it.
+  const site = (profileId: string, siteId: string) => {
+    const row = ctx.db.select().from(browserProfileSites).where(and(eq(browserProfileSites.id, siteId), eq(browserProfileSites.profileId, profileId))).get()
+    if (!row) throw notFound('browser_site_not_found', 'Site not found.')
+    return row
+  }
+  const refused = (err: unknown): never => {
+    if (err instanceof BrowserSiteRefusal) throw new HttpError(err.code === 'taken' ? 409 : 400, `browser_site_${err.code}`, err.message)
+    throw err
+  }
+
+  app.get<{ Params: { id: string } }>('/api/browser-profiles/:id/sites', async (request): Promise<BrowserProfileSiteListDto> => {
+    const user = requireUser(request)
+    const profile = usable(request.params.id, user)
+    const rows = browsers.sites.list(profile.id)
+    const cookies = await browsers.profileCookiesIfRunning(profile.id).catch(() => null)
+    return { sites: rows.map((row) => browsers.sites.toDto(row)), suggestions: cookies ? siteSuggestions(cookies, rows.map((row) => row.domain)) : [] }
+  })
+
+  app.post<{ Params: { id: string } }>('/api/browser-profiles/:id/sites', async (request, reply): Promise<BrowserProfileSiteDto> => {
+    const user = requireUser(request)
+    const profile = editable(request.params.id, user)
+    const body = addBrowserProfileSiteBodySchema.parse(request.body)
+    try {
+      const row = browsers.sites.add(profile.id, body.url)
+      reply.status(201)
+      return browsers.sites.toDto(row)
+    } catch (err) {
+      return refused(err)
+    }
+  })
+
+  app.patch<{ Params: { id: string; siteId: string } }>('/api/browser-profiles/:id/sites/:siteId', async (request): Promise<BrowserProfileSiteDto> => {
+    const user = requireUser(request)
+    const profile = editable(request.params.id, user)
+    const body = updateBrowserProfileSiteBodySchema.parse(request.body)
+    try {
+      return browsers.sites.toDto(browsers.sites.update(site(profile.id, request.params.siteId), body))
+    } catch (err) {
+      return refused(err)
+    }
+  })
+
+  app.delete<{ Params: { id: string; siteId: string } }>('/api/browser-profiles/:id/sites/:siteId', async (request, reply) => {
+    const user = requireUser(request)
+    const profile = editable(request.params.id, user)
+    browsers.sites.remove(site(profile.id, request.params.siteId))
+    return reply.status(204).send()
+  })
+
+  /** Visits the site now and answers with what the visit found: the "Test" button. */
+  app.post<{ Params: { id: string; siteId: string } }>('/api/browser-profiles/:id/sites/:siteId/refresh', async (request): Promise<BrowserProfileSiteDto> => {
+    const user = requireUser(request)
+    const profile = usable(request.params.id, user)
+    const row = await browsers.sites.refresh(site(profile.id, request.params.siteId).id)
+    if (!row) throw notFound('browser_site_not_found', 'Site not found.')
+    return browsers.sites.toDto(row)
+  })
+
+  /** The site's cookies, for choosing which one means signed in. Names and expiry only. */
+  app.get<{ Params: { id: string; siteId: string } }>('/api/browser-profiles/:id/sites/:siteId/cookies', async (request): Promise<{ cookies: BrowserSiteCookieDto[] }> => {
+    const user = requireUser(request)
+    const profile = usable(request.params.id, user)
+    const row = site(profile.id, request.params.siteId)
+    const cookies = cookiesForDomain(row.domain, await browsers.profileCookies(profile.id))
+    return {
+      cookies: cookies
+        .map((cookie) => ({ name: cookie.name, domain: cookie.domain, expiresAt: cookie.session ? null : Math.round(cookie.expires * 1000), httpOnly: cookie.httpOnly }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }
   })
 
   /** Live view and control; opening it starts the profile's browser. */

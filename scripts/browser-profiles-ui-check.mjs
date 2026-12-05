@@ -53,7 +53,16 @@ async function ready(url, child) {
 
 // A sign-in form whose title reports the layout width, what is typed and the scroll, so the check
 // can read them from the list API. The field spans the top; the page is tall enough to scroll.
+// Once true, the site drops its session cookie at the next visit: the profile is signed out.
+let signOut = false
 const site = createHttpServer((request, response) => {
+  // Signing in sets a session cookie, as a real site's would: anonymous visitors never get it, so
+  // the followed site shows signed in with an expiry.
+  if (signOut) response.setHeader('set-cookie', 'session_id=; Max-Age=0; Path=/')
+  if (request.url === '/login') {
+    response.writeHead(302, { 'set-cookie': 'session_id=demo; Max-Age=1209600; Path=/; HttpOnly', location: '/' }).end()
+    return
+  }
   response.setHeader('content-type', 'text/html')
   response.end(`<title>login</title><body style="font:20px system-ui;margin:0">
     <input id="user" placeholder="Email" style="position:fixed;top:0;left:0;right:0;height:80px;font-size:20px;padding:8px;box-sizing:border-box" oninput="document.title = 'typed:' + this.value">
@@ -129,7 +138,7 @@ try {
       await page.locator('[data-browser-profile-page]').waitFor()
       await page.locator('[data-browser-view] img').waitFor({ timeout: 60000 })
       const address = page.getByRole('textbox', { name: /adresse|address/i })
-      await address.fill(siteUrl)
+      await address.fill(`${siteUrl}login`)
       await address.press('Enter')
       const profileId = page.url().split('/').at(-1)
       const titles = async () => ((await call('GET', '/api/browsers')).browsers.find((browser) => browser.profile?.id === profileId)?.tabs ?? []).map((tab) => tab.title)
@@ -175,6 +184,32 @@ try {
       }
       await delay(500)
       await page.screenshot({ path: join(shots, `${name}-profile-screen.png`) })
+
+      // Followed sites: follow this one, whose first check finds its session cookie.
+      await page.getByRole('radio', { name: /sites suivis|followed sites/i }).click()
+      await page.locator('[data-browser-sites]').waitFor()
+      await page.locator('[data-browser-site-add]').click()
+      await page.locator('[data-browser-site-url]').fill(siteUrl)
+      await page.getByRole('dialog').locator('button[type=submit]').click()
+      await page.getByText(mobile ? 'Signed in' : 'Connecté', { exact: true }).waitFor({ timeout: 60000 })
+      await page.screenshot({ path: join(shots, `${name}-sites.png`) })
+      await page.locator('[data-browser-site-edit]').first().click()
+      await page.getByText('session_id').first().waitFor({ timeout: 30000 })
+      await page.screenshot({ path: join(shots, `${name}-site-settings.png`) })
+      await page.keyboard.press('Escape')
+
+      // The site signs the profile out: the check says so, and the owner is told in the app.
+      signOut = true
+      await page.locator('[data-browser-site-test]').first().click()
+      await page.getByText(mobile ? 'Signed out' : 'Déconnecté', { exact: true }).waitFor({ timeout: 60000 })
+      await page.getByText(mobile ? 'A site signed a profile out' : 'Un site a déconnecté un profil').first().waitFor({ timeout: 15000 })
+      await page.screenshot({ path: join(shots, `${name}-site-signed-out.png`) })
+      await page.goto(`${base}/notifications`)
+      const row = page.locator('[data-notification-row="browserSite"]').first()
+      await row.waitFor({ timeout: 15000 })
+      assert.match(await row.innerText(), mobile ? /signed a profile out[\s\S]*127\.0\.0\.1/ : /déconnecté un profil[\s\S]*127\.0\.0\.1/)
+      await page.screenshot({ path: join(shots, `${name}-notification-history.png`) })
+      signOut = false
 
       // Services lists the profile's browser.
       await page.goto(`${base}/services`)

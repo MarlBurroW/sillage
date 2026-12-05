@@ -22,6 +22,7 @@ import { AgentTabFilter } from './agent-filter.js'
 import { CdpConnection } from './cdp.js'
 import { BrowserInstall, type BrowserEngine } from './engine.js'
 import { profileReachable } from './profile-agents.js'
+import { BrowserSiteKeeper } from './sites.js'
 
 /** Each browser costs a few hundred MB; past this, a new one is refused with an explanation. */
 const MAX_BROWSERS = 6
@@ -33,6 +34,59 @@ export const BROWSER_CDP_PREFIX = '/api/browser-cdp/'
 
 /** Whose browser: a conversation's throwaway one, or a profile's persistent one. */
 export type BrowserOwner = { kind: 'conversation'; conversationId: string } | { kind: 'profile'; profileId: string }
+
+/** Address a site visit's tab opens on, so its first event already says it is the daemon's. */
+const VISIT_MARK = 'about:blank#sillage-visit-'
+/** A page that never fires its load event is read anyway after this long. */
+const VISIT_LOAD_MS = 25_000
+/** Time given to a bot check to clear by itself before the visit reports it. */
+const CHALLENGE_WAIT_MS = 15_000
+
+/**
+ * The visited page: where it ended up, and whether a bot check stands in front of it. Titles and
+ * elements of the usual ones (Cloudflare's interstitial, Reddit's, DataDome, PerimeterX); a site
+ * that merely embeds a Turnstile box in its own form is not one.
+ */
+const PAGE_STATE = `(() => ({
+  url: location.href,
+  title: document.title,
+  challenge: /just a moment|un instant|attention required|verify you are human|checking your browser|prove your humanity|are you a robot/i.test(document.title)
+    || !!document.querySelector('#challenge-form, #challenge-stage, #challenge-running, #cf-challenge-running, iframe[src*="captcha-delivery.com"], #px-captcha'),
+}))()`
+
+/** What a site visit found: where the page ended up, or why it could not load. */
+export type SiteVisit = { finalUrl: string; title: string; challenge: boolean; error?: undefined } | { error: string }
+
+/** A cookie as the site checks need it: never its value. */
+export interface BrowserCookie {
+  name: string
+  domain: string
+  /** Seconds since the epoch; meaningless when `session`. */
+  expires: number
+  session: boolean
+  httpOnly: boolean
+}
+
+async function readCookies(browser: RunningBrowser): Promise<BrowserCookie[]> {
+  const { cookies } = await browser.cdp.send<{ cookies: BrowserCookie[] }>('Storage.getCookies')
+  return cookies.map(({ name, domain, expires, session, httpOnly }) => ({ name, domain, expires, session, httpOnly }))
+}
+
+/** Resolves on the next event of a method in a session, or after a timeout. */
+function nextEvent(cdp: CdpConnection, method: string, sessionId: string, timeoutMs: number): Promise<void> {
+  return new Promise((resolve) => {
+    const listener = (name: string, _params: unknown, session: string | null) => {
+      if (name === method && session === sessionId) done()
+    }
+    const timer = setTimeout(() => done(), timeoutMs)
+    function done() {
+      clearTimeout(timer)
+      cdp.off('event', listener)
+      resolve()
+    }
+    cdp.on('event', listener)
+  })
+}
 
 /** Conversation ids are UUIDs: the prefix cannot collide with one. */
 function keyOf(owner: BrowserOwner): string {
@@ -82,6 +136,8 @@ interface RunningBrowser {
   tabs: Map<string, BrowserTabDto>
   /** Tab that opened each popup, to return to it once the popup closes. */
   openers: Map<string, string>
+  /** Background tabs of the daemon's own site visits: listed nowhere, followed by no view. */
+  internal: Set<string>
   /** The tab the agent touched last; the live view follows it unless a viewer picked another. */
   activeTargetId: string | null
   agents: number
@@ -117,6 +173,8 @@ const EDITABLE_FOCUS = `(() => {
  */
 export class BrowserManager {
   readonly install: BrowserInstall
+  /** Sites followed in profiles: their scheduled visits and checks. Started by `main.ts`. */
+  readonly sites: BrowserSiteKeeper
   private readonly running = new Map<string, RunningBrowser>()
   private readonly launching = new Map<string, Promise<RunningBrowser>>()
   /** Live agent connections per conversation, dropped when its browser changes. */
@@ -130,6 +188,7 @@ export class BrowserManager {
   constructor(private readonly db: Db, private readonly config: Config) {
     const root = join(config.paths.data, 'browser')
     this.install = new BrowserInstall(root)
+    this.sites = new BrowserSiteKeeper(db, this)
     this.key = loadKey(join(root, 'key'))
     this.sweeper = setInterval(() => this.sweep(), 60_000)
     this.sweeper.unref()
@@ -438,6 +497,79 @@ export class BrowserManager {
     return dir
   }
 
+  /**
+   * Visits a page in a profile's browser from a background tab nobody sees, launching the browser
+   * if needed: what keeps a sliding session alive and lets its cookies be read afterwards. Waits
+   * for the load, then for a bot check to clear by itself (Cloudflare's usually does in a few
+   * seconds); one still showing is reported. No `Runtime.enable`, which bot checks can detect.
+   */
+  async visitPage(profileId: string, url: string): Promise<SiteVisit> {
+    const browser = await this.ensure({ kind: 'profile', profileId })
+    browser.lastActivity = Date.now()
+    const { targetId } = await browser.cdp.send<{ targetId: string }>('Target.createTarget', { url: `${VISIT_MARK}${randomBytes(4).toString('hex')}`, background: true })
+    browser.internal.add(targetId)
+    try {
+      const { sessionId } = await browser.cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true })
+      await browser.cdp.send('Page.enable', {}, sessionId)
+      const loaded = nextEvent(browser.cdp, 'Page.loadEventFired', sessionId, VISIT_LOAD_MS)
+      const navigation = await browser.cdp.send<{ errorText?: string }>('Page.navigate', { url }, sessionId)
+      if (navigation.errorText) return { error: navigation.errorText }
+      await loaded
+      // Sites finish signing in or redirecting after the load event.
+      await delay(2000)
+      const read = async () => (await browser.cdp.send<{ result: { value?: { url: string; title: string; challenge: boolean } } }>('Runtime.evaluate', { expression: PAGE_STATE, returnByValue: true }, sessionId)).result.value ?? { url, title: '', challenge: false }
+      let state = await read()
+      for (let waited = 0; state.challenge && waited < CHALLENGE_WAIT_MS; waited += 1000) {
+        await delay(1000)
+        state = await read()
+      }
+      return { finalUrl: state.url, title: state.title, challenge: state.challenge }
+    } finally {
+      browser.lastActivity = Date.now()
+      await browser.cdp.send('Target.closeTarget', { targetId }).catch(ignore)
+    }
+  }
+
+  /**
+   * The cookies an anonymous visitor of a page gets: the page loaded in a fresh browser context of
+   * the profile's browser, without its cookies, then discarded. A cookie everyone gets (a framework
+   * session, a bot check's) cannot be the one that means signed in.
+   */
+  async anonymousCookies(profileId: string, url: string): Promise<BrowserCookie[]> {
+    const browser = await this.ensure({ kind: 'profile', profileId })
+    browser.lastActivity = Date.now()
+    const { browserContextId } = await browser.cdp.send<{ browserContextId: string }>('Target.createBrowserContext', { disposeOnDetach: false })
+    try {
+      const { targetId } = await browser.cdp.send<{ targetId: string }>('Target.createTarget', { url: `${VISIT_MARK}${randomBytes(4).toString('hex')}`, browserContextId, background: true })
+      browser.internal.add(targetId)
+      const { sessionId } = await browser.cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true })
+      await browser.cdp.send('Page.enable', {}, sessionId)
+      const loaded = nextEvent(browser.cdp, 'Page.loadEventFired', sessionId, VISIT_LOAD_MS)
+      const navigation = await browser.cdp.send<{ errorText?: string }>('Page.navigate', { url }, sessionId)
+      if (!navigation.errorText) {
+        await loaded
+        await delay(2000)
+      }
+      const { cookies } = await browser.cdp.send<{ cookies: BrowserCookie[] }>('Storage.getCookies', { browserContextId })
+      return cookies.map(({ name, domain, expires, session, httpOnly }) => ({ name, domain, expires, session, httpOnly }))
+    } finally {
+      await browser.cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(ignore)
+    }
+  }
+
+  /** Every cookie of a profile (names, domains, expiry; values stay in the browser), launching it if needed. */
+  async profileCookies(profileId: string): Promise<BrowserCookie[]> {
+    const browser = await this.ensure({ kind: 'profile', profileId })
+    browser.lastActivity = Date.now()
+    return readCookies(browser)
+  }
+
+  /** The same, only when the browser already runs: listing suggestions should not start it. */
+  async profileCookiesIfRunning(profileId: string): Promise<BrowserCookie[] | null> {
+    const browser = this.running.get(keyOf({ kind: 'profile', profileId }))
+    return browser ? readCookies(browser) : null
+  }
+
   /** Closes a deleted profile's browser and removes its sign-ins from disk. */
   async removeProfile(profileId: string): Promise<void> {
     await this.close({ kind: 'profile', profileId })
@@ -445,6 +577,7 @@ export class BrowserManager {
   }
 
   async shutdown(): Promise<void> {
+    this.sites.stop()
     if (this.sweeper) clearInterval(this.sweeper)
     if (this.titles) clearInterval(this.titles)
     await Promise.all([...this.running.values()].map((browser) => this.close(browser.owner)))
@@ -527,6 +660,7 @@ export class BrowserManager {
       startedAt: Date.now(),
       tabs: new Map(),
       openers: new Map(),
+      internal: new Set(),
       activeTargetId: null,
       agents: 0,
       agentConversations: new Map(),
@@ -590,6 +724,11 @@ export class BrowserManager {
     if (method === 'Target.targetCreated' || method === 'Target.targetInfoChanged') {
       const info = params.targetInfo as { targetId: string; type: string; url: string; title: string; openerId?: string }
       if (info.type !== 'page') return
+      // A site visit's tab, recognised by the address it opens on, before its creation returns.
+      if (browser.internal.has(info.targetId) || info.url.startsWith(VISIT_MARK)) {
+        browser.internal.add(info.targetId)
+        return
+      }
       const known = browser.tabs.get(info.targetId)
       browser.tabs.set(info.targetId, { targetId: info.targetId, url: info.url, title: info.title })
       if (!known && info.openerId) {
@@ -607,6 +746,7 @@ export class BrowserManager {
     }
     if (method === 'Target.targetDestroyed') {
       const targetId = params.targetId as string
+      if (browser.internal.delete(targetId)) return
       if (!browser.tabs.delete(targetId)) return
       const opener = browser.openers.get(targetId)
       browser.openers.delete(targetId)

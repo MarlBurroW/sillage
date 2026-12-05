@@ -305,7 +305,17 @@ The periodic cleanup removes expired, revoked and orphaned files.
   and its browser tools then act there, signed in as you, in tabs of its own: the
   profile's other tabs, yours or other sessions', stay hidden from it, and its tabs
   close when it disconnects. The browser runs headless without announcing it, so sites
-  treat it like a desktop Chrome. Deleting a profile erases its sign-ins.
+  treat it like a desktop Chrome, and Cloudflare's automatic check clears; its "Verify you
+  are human" box needs a person. Deleting a profile erases its sign-ins.
+- **Followed sites keep their sessions in view.** In a profile's **Followed sites** view,
+  each site shows whether the profile is still signed in, when it was last checked and
+  when its session cookie expires, with a button to check now. Sillage visits each at the
+  chosen frequency (daily by default) from a tab nobody sees: on most sites the visit
+  itself extends the session. The session cookie is known for common sites (GitHub,
+  LinkedIn, Reddit, Google…), otherwise found by comparing with an anonymous visit, and
+  can be chosen by hand. When a site that was signed in signs the profile out, or a bot
+  check stops the visit, its owner gets a notification with a link to sign in again;
+  agents see the same statuses in `list_browser_profiles`.
 - **MCP servers** declared once and handed to the agents that should get them.
   A server that was down when the session started can be reconnected from the MCP
   panel without restarting the session; Claude Code also retries failed servers at

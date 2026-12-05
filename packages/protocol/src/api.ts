@@ -1114,7 +1114,10 @@ export interface PushPayload {
    * What the notification announces, so the service worker can compose a title in the device
    * language; `title` remains the fallback.
    */
-  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'storage' | 'update' | 'notice'
+  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'storage' | 'update' | 'notice' | 'browserSite'
+  /** `browserSite` only: the site and what happened, for a body composed in the device language. */
+  domain?: string
+  siteState?: 'signed_out' | 'challenge'
   /** Host CLI sign-in expiry, for a warning composed in the device language. */
   loginExpiresAt?: string
   /** `usageLimit` only: when the limit lifts and when the session resumes, for a body composed in the device language. */

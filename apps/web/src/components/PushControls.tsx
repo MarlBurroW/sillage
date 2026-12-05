@@ -223,6 +223,7 @@ const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey
   { kind: 'storage', label: 'push.prefs.storage', hint: 'push.prefs.storage.hint', admin: true },
   { kind: 'update', label: 'push.prefs.update', hint: 'push.prefs.update.hint', admin: true },
   { kind: 'notice', label: 'push.prefs.notice', hint: 'push.prefs.notice.hint' },
+  { kind: 'browserSite', label: 'push.prefs.browserSite', hint: 'push.prefs.browserSite.hint' },
 ]
 
 function Preferences() {

@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull, or } from 'drizzle-orm'
-import { browserProfiles, conversationBrowserProfiles, type BrowserProfileRow, type Db } from '@sillage/db'
+import { browserProfiles, browserProfileSites, conversationBrowserProfiles, type BrowserProfileRow, type Db } from '@sillage/db'
+import type { BrowserSiteStatus } from '@sillage/protocol'
 import type { BrowserManager } from './manager.js'
 
 /**
@@ -47,6 +48,21 @@ function describe(profile: BrowserProfileRow): string {
   return `“${profile.name}” (${scope}${profile.description ? `: ${profile.description}` : ''})`
 }
 
+const SITE_STATES: Record<BrowserSiteStatus, string> = {
+  signed_in: 'signed in',
+  signed_out: 'signed out',
+  challenge: 'stopped by a bot check',
+  error: 'last check failed',
+  unknown: 'not checked yet',
+}
+
+/** The sites followed in a profile and what their last check found, for the agent. */
+function sitesLine(db: Db, profileId: string): string | null {
+  const sites = db.select({ domain: browserProfileSites.domain, status: browserProfileSites.status }).from(browserProfileSites)
+    .where(eq(browserProfileSites.profileId, profileId)).orderBy(asc(browserProfileSites.domain)).all()
+  return sites.length ? sites.map((site) => `${site.domain} ${SITE_STATES[site.status]}`).join(', ') : null
+}
+
 export class BrowserProfileRefusal extends Error {}
 
 const NONE = 'The user creates profiles in Settings › Browser › Profiles (their own) or on a project page (Browsers tab), then signs in to sites there.'
@@ -56,7 +72,10 @@ export function listBrowserProfiles(db: Db, session: ProfileSession): string {
   const profiles = profilesForSession(db, session)
   if (profiles.length === 0) return `No browser profile is available to this session. ${NONE}`
   const current = currentProfile(db, session)
-  const lines = profiles.map((profile) => `- ${describe(profile)}, id ${profile.id}${profile.id === current?.id ? ' — in use by this session' : ''}`)
+  const lines = profiles.map((profile) => {
+    const sites = sitesLine(db, profile.id)
+    return `- ${describe(profile)}, id ${profile.id}${profile.id === current?.id ? ' — in use by this session' : ''}${sites ? `\n  followed sites: ${sites}` : ''}`
+  })
   return [
     'Browser profiles the user signed in to, which your `sillage-browser` tools can act in after `use_browser_profile`:',
     ...lines,
@@ -94,8 +113,10 @@ export function useBrowserProfile(db: Db, browsers: BrowserManager, session: Pro
     .run()
   browsers.resetConversation(session.id)
   const screen = `${publicUrl.replace(/\/$/, '')}/browser-profiles/${profile.id}`
+  const sites = sitesLine(db, profile.id)
   return [
     `Your \`sillage-browser\` tools now act in browser profile ${describe(profile)}, signed in to the user's own accounts. Your next browser tool call opens a tab there.`,
+    ...(sites ? [`Followed sites, as last checked: ${sites}. Other sites may be signed in too.`] : []),
     "Its other tabs (the user's, other sessions') are hidden from you: work in tabs you open; they close when your browser connection ends.",
     'You act as the user on these sites: ask them before anything irreversible or public (sending, posting, buying, deleting, accepting).',
     `If a site shows you signed out, ask the user to sign in again from the profile's screen: ${screen}`,

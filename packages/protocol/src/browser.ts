@@ -77,6 +77,8 @@ export interface BrowserProfileDto {
   canEdit: boolean
   /** Its browser is running now. */
   running: boolean
+  /** Sites followed in it, and how many need the person (signed out, stopped by a check, failing). */
+  sites: { total: number; attention: number }
   lastUsedAt: number | null
   createdAt: number
 }
@@ -156,3 +158,68 @@ export type BrowserServerMessage =
   /** After a tap or click: whether the page now has a text field focused, for a phone to open its keyboard. */
   | { t: 'editable'; value: boolean }
   | { t: 'error'; code: string; message: string }
+
+/**
+ * A site followed in a browser profile (card #215): Sillage visits it on a schedule, which keeps
+ * sliding sessions alive, and checks it is still signed in. One account per site and profile.
+ */
+export type BrowserSiteStatus = 'unknown' | 'signed_in' | 'signed_out' | 'challenge' | 'error'
+
+export interface BrowserProfileSiteDto {
+  id: string
+  profileId: string
+  /** Host followed, without `www.`: its cookies and its subdomains' count. */
+  domain: string
+  /** Page visited: the site's home unless changed. */
+  url: string
+  /** Cookie whose presence means signed in; null until one is detected or chosen. */
+  sessionCookie: string | null
+  /** Chosen by a person; otherwise detected at the visits. */
+  sessionCookieChosen: boolean
+  /** Hours between automatic visits; 0 for checks on demand only. */
+  intervalHours: number
+  status: BrowserSiteStatus
+  /** Why, in English as the daemon wrote it: an error, the page a check stopped on. */
+  statusDetail: string | null
+  /** When the session cookie expires, as of the last visit; null when unknown or session-only. */
+  expiresAt: number | null
+  /** The session cookie has no expiry: it lasts while the profile keeps it, renewed by visits. */
+  sessionOnly: boolean
+  lastRefreshAt: number | null
+  /** Last visit that found the session alive. */
+  lastSignedInAt: number | null
+  /** A visit is under way. */
+  refreshing: boolean
+}
+
+export interface BrowserProfileSiteListDto {
+  sites: BrowserProfileSiteDto[]
+  /** Hosts holding cookies in the profile and not followed yet; empty while its browser is closed. */
+  suggestions: string[]
+}
+
+/** A cookie of a followed site, for choosing the one that means signed in. Never its value. */
+export interface BrowserSiteCookieDto {
+  name: string
+  domain: string
+  /** Null for a session cookie. */
+  expiresAt: number | null
+  httpOnly: boolean
+}
+
+/** Visit frequencies offered, in hours; 0 visits only on demand. */
+export const BROWSER_SITE_INTERVALS = [0, 6, 12, 24, 72, 168] as const
+export const BROWSER_SITE_DEFAULT_INTERVAL = 24
+
+export const addBrowserProfileSiteBodySchema = z.object({
+  /** A host (`github.com`) or a page of the site, which then becomes the page visited. */
+  url: z.string().trim().min(1).max(2048),
+})
+
+export const updateBrowserProfileSiteBodySchema = z.object({
+  url: z.string().trim().min(1).max(2048).optional(),
+  /** Null returns to automatic detection. */
+  sessionCookie: z.string().trim().min(1).max(200).nullable().optional(),
+  intervalHours: z.number().int().refine((hours) => (BROWSER_SITE_INTERVALS as readonly number[]).includes(hours), 'Unknown frequency').optional(),
+})
+export type UpdateBrowserProfileSiteBody = z.infer<typeof updateBrowserProfileSiteBodySchema>

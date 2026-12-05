@@ -110,6 +110,10 @@ async function harness(t: TestContext) {
   registerConsumptionRoutes(app, ctx, new PriceCatalog(db, async () => { throw new Error('offline') }), new TurnUsageRecorder(db))
   // No browser is ever launched here: what is checked is who may reach each profile.
   const browsers = new BrowserManager(db, ctx.config)
+  browsers.visitPage = async (_profileId: string, url: string) => ({ finalUrl: url, title: '', challenge: false })
+  browsers.profileCookies = async () => []
+  browsers.profileCookiesIfRunning = async () => null
+  browsers.anonymousCookies = async () => []
   registerBrowserProfileRoutes(app, ctx, browsers)
   t.after(() => browsers.shutdown())
   t.after(() => app.close())
@@ -504,4 +508,40 @@ test('an agent may act in its account\'s own profiles and its project\'s, never 
   await make('owner', 'Team')
   assert.throws(() => useBrowserProfile(db, browsers, { id: 'c-owner', userId: 'owner', projectId: 'shared' }, { profile: 'Team' }, 'https://x'), /pass the id/)
   assert.match(useBrowserProfile(db, browsers, { id: 'c-owner', userId: 'owner', projectId: 'shared' }, { profile: team }, 'https://x'), /“Team” \(project\)/)
+})
+
+test('followed sites: whoever uses a profile lists and tests them, whoever edits it chooses them', async (t) => {
+  const { call } = await harness(t)
+  const team = ((await call('owner', 'POST', '/api/browser-profiles', { name: 'Team', projectId: 'shared' })).body as { id: string }).id
+  const added = await call('owner', 'POST', `/api/browser-profiles/${team}/sites`, { url: 'https://www.github.com/' })
+  assert.equal(added.status, 201)
+  const site = (added.body as { id: string; domain: string }).id
+  assert.equal((added.body as { domain: string }).domain, 'github.com')
+  assert.equal((await call('owner', 'POST', `/api/browser-profiles/${team}/sites`, { url: 'github.com' })).code, 'browser_site_taken', 'followed once per profile')
+  assert.equal((await call('owner', 'POST', `/api/browser-profiles/${team}/sites`, { url: 'not a site' })).code, 'browser_site_invalid')
+
+  for (const user of ['admin', 'member']) {
+    const listed = (await call(user, 'GET', `/api/browser-profiles/${team}/sites`)).body as { sites: { id: string }[] }
+    assert.deepEqual(listed.sites.map((entry) => entry.id), [site])
+    assert.equal((await call(user, 'POST', `/api/browser-profiles/${team}/sites/${site}/refresh`)).status, 200, 'testing a site is work')
+    assert.equal((await call(user, 'POST', `/api/browser-profiles/${team}/sites`, { url: 'reddit.com' })).code, 'project_edit_forbidden')
+    assert.equal((await call(user, 'PATCH', `/api/browser-profiles/${team}/sites/${site}`, { intervalHours: 6 })).code, 'project_edit_forbidden')
+    assert.equal((await call(user, 'DELETE', `/api/browser-profiles/${team}/sites/${site}`)).code, 'project_edit_forbidden')
+  }
+  assert.equal((await call('owner', 'PATCH', `/api/browser-profiles/${team}/sites/${site}`, { intervalHours: 5 })).status, 400, 'only the offered frequencies')
+  assert.equal(((await call('owner', 'PATCH', `/api/browser-profiles/${team}/sites/${site}`, { intervalHours: 6, sessionCookie: 'user_session' })).body as { intervalHours: number }).intervalHours, 6)
+  assert.equal((await call('owner', 'PATCH', `/api/browser-profiles/${team}/sites/${site}`, { url: 'https://gitlab.com/' })).code, 'browser_site_other_host', 'a site keeps its host')
+  const summary = ((await call('member', 'GET', `/api/browser-profiles/${team}`)).body as { sites: { total: number } }).sites
+  assert.equal(summary.total, 1)
+
+  // A personal profile's sites are its account's alone.
+  const own = ((await call('member', 'POST', '/api/browser-profiles', { name: 'Mine' })).body as { id: string }).id
+  const mine = ((await call('member', 'POST', `/api/browser-profiles/${own}/sites`, { url: 'linkedin.com' })).body as { id: string }).id
+  for (const user of ['admin', 'owner']) {
+    assert.equal((await call(user, 'GET', `/api/browser-profiles/${own}/sites`)).code, 'browser_profile_not_found')
+    assert.equal((await call(user, 'POST', `/api/browser-profiles/${own}/sites/${mine}/refresh`)).code, 'browser_profile_not_found')
+  }
+  // A site is reached through its own profile only.
+  assert.equal((await call('member', 'POST', `/api/browser-profiles/${own}/sites/${site}/refresh`)).code, 'browser_site_not_found')
+  assert.equal((await call('owner', 'DELETE', `/api/browser-profiles/${team}/sites/${site}`)).status, 204)
 })

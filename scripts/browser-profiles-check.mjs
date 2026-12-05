@@ -17,8 +17,10 @@ import { fileURLToPath } from 'node:url'
 // headless, follow and close a sign-in popup, then close the browser and reopen it to check that
 // cookies survived, session cookies included. Then an agent, through the pinned Playwright MCP as a
 // CLI runs it, switches to the profile as `use_browser_profile` does: it sees the profile's cookies
-// in a tab of its own and never the person's tab, and switching back leaves it signed out. Finally
-// delete the profile and check its directory.
+// in a tab of its own and never the person's tab, and switching back leaves it signed out. Then a
+// followed site: checked signed in from its session cookie by a visit no tab list shows, signed out
+// once the site drops the cookie (with a notification), and a bot check page reported as such.
+// Finally delete the profile and check its directory.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
@@ -100,8 +102,16 @@ async function until(what, check, tries = 150) {
 }
 
 // The page under test reports what a site would see in its title, so the list API can read it.
+// Once true, the site signs everyone out at the next visit of its home.
+let signOut = false
 const site = createHttpServer((request, response) => {
   const url = new URL(request.url, 'http://x')
+  if (url.pathname === '/' && signOut) response.setHeader('set-cookie', ['sess=; Path=/; Max-Age=0'])
+  if (url.pathname === '/challenge') {
+    response.setHeader('content-type', 'text/html')
+    response.end('<title>Just a moment...</title><div id="challenge-stage">Checking your browser</div>')
+    return
+  }
   if (url.pathname === '/set') {
     response.setHeader('set-cookie', ['sess=a; Path=/', 'keep=b; Max-Age=86400; Path=/'])
     response.writeHead(302, { location: '/' }).end()
@@ -279,6 +289,39 @@ try {
   assert.doesNotMatch(own, /sess=a/, 'its own browser holds no sign-in')
   mcp.child.kill()
   db.close()
+
+  // A followed site: its first check finds the session cookie, and no tab list shows the visit.
+  const followed = await call('POST', `/api/browser-profiles/${profile.id}/sites`, { url: siteUrl })
+  assert.equal(followed.status, 201, JSON.stringify(followed.body))
+  const tabsSeen = new Set()
+  let watching = true
+  const watcher = (async () => {
+    while (watching) {
+      for (const tab of (await profileBrowser())?.tabs ?? []) tabsSeen.add(tab.url)
+      await delay(50)
+    }
+  })()
+  const checked = await call('POST', `/api/browser-profiles/${profile.id}/sites/${followed.body.id}/refresh`)
+  watching = false
+  await watcher
+  console.log('site check', checked.body.status, checked.body.sessionCookie, checked.body.sessionOnly ? 'session cookie' : checked.body.expiresAt)
+  assert.equal(checked.body.status, 'signed_in', JSON.stringify(checked.body))
+  assert.equal(checked.body.sessionCookie, 'sess')
+  assert.ok(![...tabsSeen].some((url) => url.includes('sillage-visit')), `the visit tab stays hidden: ${[...tabsSeen]}`)
+
+  // The site drops the cookie: signed out, and the profile's owner is told.
+  signOut = true
+  const out = await call('POST', `/api/browser-profiles/${profile.id}/sites/${followed.body.id}/refresh`)
+  assert.equal(out.body.status, 'signed_out', JSON.stringify(out.body))
+  const history = (await call('GET', '/api/notifications')).body
+  const notice = (history.items ?? history.notifications ?? []).find((entry) => entry.kind === 'browserSite')
+  assert.ok(notice, `a browserSite notification was kept: ${JSON.stringify(history).slice(0, 300)}`)
+  console.log('notification', notice.title)
+  // A bot check page is reported as one, after giving it time to clear.
+  const guarded = await call('POST', `/api/browser-profiles/${profile.id}/sites`, { url: `http://localhost:${site.address().port}/challenge` })
+  const stopped = await call('POST', `/api/browser-profiles/${profile.id}/sites/${guarded.body.id}/refresh`)
+  assert.equal(stopped.body.status, 'challenge', JSON.stringify(stopped.body))
+  assert.equal((await call('GET', `/api/browser-profiles/${profile.id}`)).body.sites.attention, 2)
 
   // Deleting the profile closes its browser and removes its sign-ins.
   assert.equal((await call('DELETE', `/api/browser-profiles/${profile.id}`)).status, 204)

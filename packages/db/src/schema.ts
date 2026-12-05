@@ -1,5 +1,6 @@
 import type {
   AgentKind,
+  BrowserSiteStatus,
   BoardCommentDelivery,
   BoardIdentity,
   BoardNewCards,
@@ -2512,3 +2513,44 @@ export const conversationBrowserProfiles = sqliteTable('conversation_browser_pro
   profileId: text('profile_id').notNull().references(() => browserProfiles.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at').notNull(),
 }, (t) => [index('idx_conversation_browser_profiles_profile').on(t.profileId)])
+
+/**
+ * Sites followed in a browser profile (card #215). The daemon visits each on its schedule from a
+ * background tab of the profile's browser: a visit renews sliding sessions, and the cookies read
+ * afterwards say whether the profile is still signed in and until when. Status and dates are what
+ * the last visit found; a change to signed out notifies whoever owns the profile.
+ */
+export const browserProfileSites = sqliteTable(
+  'browser_profile_sites',
+  {
+    id: text('id').primaryKey(),
+    profileId: text('profile_id').notNull().references(() => browserProfiles.id, { onDelete: 'cascade' }),
+    /** Host followed, without `www.`: its cookies and its subdomains' count. */
+    domain: text('domain').notNull(),
+    /** Page visited: the site's home unless changed. */
+    url: text('url').notNull(),
+    /** Cookie whose presence means signed in: detected at a visit, or chosen. */
+    sessionCookie: text('session_cookie'),
+    /**
+     * Chosen by a person rather than detected. A detected cookie of a common site is detected again
+     * at every visit, so a wrong guess (a cookie every visitor gets) never sticks.
+     */
+    sessionCookieChosen: integer('session_cookie_chosen', { mode: 'boolean' }).notNull().default(false),
+    /** Hours between automatic visits; 0 for checks on demand only. */
+    intervalHours: integer('interval_hours').notNull().default(24),
+    status: text('status').$type<BrowserSiteStatus>().notNull().default('unknown'),
+    /** Why, in English: an error, the page a check stopped on. */
+    statusDetail: text('status_detail'),
+    /** Session cookie expiry as of the last visit; null when unknown or session-only. */
+    expiresAt: timestamp('expires_at'),
+    sessionOnly: integer('session_only', { mode: 'boolean' }).notNull().default(false),
+    lastRefreshAt: timestamp('last_refresh_at'),
+    lastSignedInAt: timestamp('last_signed_in_at'),
+    createdAt: timestamp('created_at').notNull(),
+    updatedAt: timestamp('updated_at').notNull(),
+  },
+  // A site is followed once per profile: one account per site.
+  (t) => [uniqueIndex('idx_browser_profile_sites_domain').on(t.profileId, t.domain)],
+)
+
+export type BrowserProfileSiteRow = typeof browserProfileSites.$inferSelect

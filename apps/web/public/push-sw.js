@@ -19,6 +19,7 @@ const TITLES = {
     decision: 'Décision à prendre',
     usageLimit: "Limite d'usage atteinte",
     credentialExpiry: 'Connexion Claude à renouveler',
+    browserSite: 'Un site de profil demande ton attention',
     scheduleFailed: 'Une tâche planifiée échoue',
     storage: 'Stockage',
     update: 'Mise à jour disponible',
@@ -33,6 +34,7 @@ const TITLES = {
     decision: 'Decision to make',
     usageLimit: 'Usage limit reached',
     credentialExpiry: 'Claude sign-in needs attention',
+    browserSite: 'A profile site needs you',
     scheduleFailed: 'A scheduled task is failing',
     storage: 'Storage',
     update: 'Update available',
@@ -82,6 +84,12 @@ function bodyOf(payload) {
   }
   if (payload.kind === 'update' && typeof payload.version === 'string') {
     return french ? `Sillage ${payload.version} est disponible. Les nouveautés sont dans Réglages › À propos.` : `Sillage ${payload.version} is out. See what changed in Settings › About.`
+  }
+  if (payload.kind === 'browserSite' && typeof payload.domain === 'string') {
+    if (payload.siteState === 'challenge') {
+      return french ? `${payload.domain} : une vérification anti-robot bloque la visite. Ouvre le profil dans Sillage pour la passer.` : `${payload.domain}: a bot check stopped the visit. Open the profile in Sillage to pass it.`
+    }
+    return french ? `${payload.domain} t'a déconnecté. Ouvre le profil dans Sillage pour te reconnecter.` : `${payload.domain} signed you out. Open the profile in Sillage to sign in again.`
   }
   if (payload.kind === 'credentialExpiry' && typeof payload.loginExpiresAt === 'string') {
     const date = new Date(payload.loginExpiresAt).toLocaleDateString(self.navigator.language || 'en')

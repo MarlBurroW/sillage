@@ -10,7 +10,7 @@ import type { UsageLimitResumeReason } from './usage-limit-resume.js'
  */
 
 /** Notification kinds, individually disableable by each account. */
-export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage', 'update', 'notice'])
+export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage', 'update', 'notice', 'browserSite'])
 export type NotificationKind = z.infer<typeof notificationKindSchema>
 
 export const notificationPrefsSchema = z.object({
@@ -24,10 +24,11 @@ export const notificationPrefsSchema = z.object({
   storage: z.boolean().default(true),
   update: z.boolean().default(true),
   notice: z.boolean().default(true),
+  browserSite: z.boolean().default(true),
 })
 export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>
 
-export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true, update: true, notice: true }
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true, update: true, notice: true, browserSite: true }
 
 /** What a CLI is waiting for, used in toast labels. */
 export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer'
@@ -70,6 +71,14 @@ export type InAppNotification =
       kind: 'credentialExpiry'
       agent: 'claude'
       loginExpiresAt: string
+    }
+  | {
+      /** A site followed in a browser profile signed the profile out, or a bot check stopped the visit. */
+      kind: 'browserSite'
+      profileId: string
+      profileName: string
+      domain: string
+      state: 'signed_out' | 'challenge'
     }
   | {
       kind: 'decision'

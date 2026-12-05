@@ -1,4 +1,4 @@
-import { Bell, CalendarX2, CircleArrowUp, CircleHelp, Database, Hourglass, KeyRound, MessageSquareText, ShieldQuestion, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarX2, CircleArrowUp, CircleHelp, Database, Globe, Hourglass, KeyRound, MessageSquareText, ShieldQuestion, type LucideIcon } from 'lucide-react'
 import { conversationPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/attachments'
@@ -79,6 +79,15 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         detail: describeUsageLimitStop(notification),
         openLabel: t('toast.cli.open'),
         target: { to: conversationPath({ projectId: notification.projectId, id: notification.conversationId }) },
+      }
+    case 'browserSite':
+      return {
+        icon: Globe,
+        title: t(notification.state === 'challenge' ? 'notifications.browserSite.challenge' : 'notifications.browserSite.signedOut'),
+        headline: notification.domain,
+        detail: t('notifications.browserSite.detail', { profile: notification.profileName }),
+        openLabel: t('notifications.browserSite.open'),
+        target: { to: `/browser-profiles/${notification.profileId}?tab=sites` },
       }
     case 'credentialExpiry':
       return {

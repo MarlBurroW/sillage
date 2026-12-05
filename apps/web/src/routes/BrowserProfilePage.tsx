@@ -1,22 +1,31 @@
-import { ArrowLeft, Globe } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Globe, ListChecks, MonitorPlay } from 'lucide-react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BrowserPane } from '../components/browser/BrowserPane'
+import { BrowserProfileSites } from '../components/browser/BrowserProfileSites'
 import { NavColumnUnfoldButton } from '../components/MobileNavigation'
 import { PageLoading, PageNotFound } from '../components/PageLoading'
-import { IconButton, InfoHint } from '../components/ui'
+import { Badge, IconButton, InfoHint, Segmented } from '../components/ui'
 import { useBrowserProfile } from '../lib/browsers'
 import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 
 /**
- * A browser profile's screen (card #215): its browser, live and under the person's control, to
- * sign in to the sites agents will use. Opening the screen starts the browser; it closes by itself
- * once nobody watches and nothing uses it, its sign-ins kept on disk.
+ * A browser profile's screen (card #215), in two views. The browser, live and under the person's
+ * control, to sign in to the sites agents will use: opening it starts the browser, which closes by
+ * itself once nobody watches and nothing uses it, its sign-ins kept on disk. The followed sites,
+ * with what their last check found (`?tab=sites`, where notifications lead).
  */
 export function BrowserProfilePage() {
   const t = useTranslate()
   const navigate = useNavigate()
   const { profileId = '' } = useParams()
+  const [search, setSearch] = useSearchParams()
+  const view = search.get('tab') === 'sites' ? 'sites' : 'browser'
+  const setView = (value: 'browser' | 'sites') => setSearch((params) => {
+    if (value === 'browser') params.delete('tab')
+    else params.set('tab', value)
+    return params
+  }, { replace: true })
   const { data: profile, isPending } = useBrowserProfile(profileId)
   const { data: projects = [] } = useProjects()
   if (isPending) return <PageLoading />
@@ -41,8 +50,23 @@ export function BrowserProfilePage() {
             {profile.description ? ` · ${profile.description}` : ''}
           </span>
         </div>
+        <Segmented<'browser' | 'sites'>
+          label={t('browserProfiles.views')}
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'browser', label: t('browserProfiles.view.browser'), icon: <MonitorPlay size={15} /> },
+            { value: 'sites', label: t('browserProfiles.view.sites'), icon: <ListChecks size={15} /> },
+          ]}
+        />
+        {/* Sites needing the person, visible from the browser view too. */}
+        {profile.sites.attention > 0 && view === 'browser' ? <Badge tone="critical">{profile.sites.attention}</Badge> : null}
       </header>
-      <BrowserPane target={{ kind: 'profile', profileId: profile.id }} />
+      {view === 'browser' ? <BrowserPane target={{ kind: 'profile', profileId: profile.id }} /> : (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="mx-auto max-w-3xl p-4 md:p-6"><BrowserProfileSites profile={profile} /></div>
+        </div>
+      )}
     </div>
   )
 }

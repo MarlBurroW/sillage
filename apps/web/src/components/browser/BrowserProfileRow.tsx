@@ -28,13 +28,16 @@ export function BrowserProfileRow({ profile }: { profile: BrowserProfileDto }) {
   const [editing, setEditing] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const used = profile.lastUsedAt ? t('browserProfiles.used', { when: relativeDate(profile.lastUsedAt) }) : t('browserProfiles.neverUsed')
+  const sites = profile.sites.total === 0 ? null : profile.sites.attention > 0
+    ? t(profile.sites.attention > 1 ? 'browserProfiles.sitesAttention.other' : 'browserProfiles.sitesAttention.one', { count: profile.sites.attention, total: profile.sites.total })
+    : t(profile.sites.total > 1 ? 'browserProfiles.sites.other' : 'browserProfiles.sites.one', { count: profile.sites.total })
 
   return (
     <>
       <SettingsRow
         icon={<Globe size={16} />}
         title={<><span className="truncate">{profile.name}</span>{profile.running ? <Badge tone="accent">{t('browserProfiles.running')}</Badge> : null}</>}
-        detail={profile.description ? `${profile.description} · ${used}` : used}
+        detail={[profile.description, sites, used].filter(Boolean).join(' · ')}
       >
         <IconButton size="sm" label={t('browserProfiles.open')} onClick={() => navigate(browserProfilePath(profile.id))} data-browser-profile-open>
           <MonitorPlay size={15} />

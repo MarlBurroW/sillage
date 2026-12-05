@@ -6,6 +6,10 @@ import type {
   BrowserListDto,
   BrowserProfileDto,
   BrowserProfileListDto,
+  BrowserProfileSiteDto,
+  BrowserProfileSiteListDto,
+  BrowserSiteCookieDto,
+  UpdateBrowserProfileSiteBody,
   BrowserServerMessage,
   BrowserStatusDto,
   CreateBrowserProfileBody,
@@ -99,6 +103,8 @@ export function useBrowserProfile(profileId: string) {
   return useQuery({
     queryKey: [...PROFILES_KEY, 'one', profileId],
     queryFn: () => api.get<BrowserProfileDto>(`/api/browser-profiles/${profileId}`),
+    // Scheduled site visits change how many sites need the person.
+    refetchInterval: 30_000,
   })
 }
 
@@ -127,6 +133,64 @@ export function useDeleteBrowserProfile() {
       void queryClient.invalidateQueries({ queryKey: LIST_KEY })
     },
   })
+}
+
+const SITES_KEY = ['browser-profile-sites']
+
+/**
+ * A profile's followed sites. Polled while one is being visited (its row shows it), slowly
+ * otherwise: scheduled visits change statuses without anyone acting.
+ */
+export function useBrowserProfileSites(profileId: string) {
+  return useQuery({
+    queryKey: [...SITES_KEY, profileId],
+    queryFn: () => api.get<BrowserProfileSiteListDto>(`/api/browser-profiles/${profileId}/sites`),
+    refetchInterval: (query) => (query.state.data?.sites.some((site) => site.refreshing) ? 1500 : 30_000),
+  })
+}
+
+function useSiteMutation<T>(fn: (args: T) => Promise<unknown>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: SITES_KEY })
+      void queryClient.invalidateQueries({ queryKey: PROFILES_KEY })
+    },
+  })
+}
+
+export function useAddBrowserProfileSite(profileId: string) {
+  return useSiteMutation((url: string) => api.post<BrowserProfileSiteDto>(`/api/browser-profiles/${profileId}/sites`, { url }))
+}
+
+export function useUpdateBrowserProfileSite(profileId: string) {
+  return useSiteMutation(({ id, ...body }: UpdateBrowserProfileSiteBody & { id: string }) => api.patch<BrowserProfileSiteDto>(`/api/browser-profiles/${profileId}/sites/${id}`, body))
+}
+
+export function useDeleteBrowserProfileSite(profileId: string) {
+  return useSiteMutation((id: string) => api.delete<void>(`/api/browser-profiles/${profileId}/sites/${id}`))
+}
+
+/** Visits the site now; resolves with what the visit found. */
+export function useRefreshBrowserProfileSite(profileId: string) {
+  return useSiteMutation((id: string) => api.post<BrowserProfileSiteDto>(`/api/browser-profiles/${profileId}/sites/${id}/refresh`))
+}
+
+/** The site's cookies, read from the profile's browser (which this starts), for choosing the session one. */
+export function useBrowserSiteCookies(profileId: string, siteId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...SITES_KEY, profileId, siteId, 'cookies'],
+    queryFn: () => api.get<{ cookies: BrowserSiteCookieDto[] }>(`/api/browser-profiles/${profileId}/sites/${siteId}/cookies`),
+    enabled,
+    select: (data) => data.cookies,
+  })
+}
+
+/** Why following or changing a site failed: the server's refusal code, which the screen words. */
+export function siteSaveFailure(error: unknown): string | null {
+  if (!error) return null
+  return error instanceof ApiRequestError ? error.code : 'failed'
 }
 
 /** Why saving a profile failed, for the dialog's field. */

@@ -189,6 +189,9 @@ async function main(): Promise<void> {
   const userBrowserOffers = new UserBrowserOffers(log, sessions)
   agentRequests.setUserBrowserOffers(userBrowserOffers)
   agentRequests.setBrowsers(browsers)
+  // Followed sites of browser profiles: scheduled visits, and a notification when one signs out.
+  browsers.sites.setNotifications(notifications)
+  browsers.sites.start()
   userBrowsers.onLinked = (userId, label) => {
     userBrowserOffers.linked(userId, label).catch((err: unknown) => process.stderr.write(`[user-browser] offers not resumed: ${String(err)}\n`))
   }
