@@ -3,7 +3,7 @@ export { toAcpMcpServer } from '../acp/mcp.js'
 
 /** How Sillage launches `grok agent stdio` and its environment. All claims probed on Grok Build 1.0.62. */
 
-/** Grok automatically reads Claude Code/Cursor instructions, skills, MCP, hooks and agents. Wrong for Sillage: instructions already arrive through SILLAGE.md and MCP `sillage` would duplicate. Worse, `_x.ai/mcp/servers_updated` exposes discovered server environments including tokens, leaking user `~/.claude.json` secrets into journals. Disable automatic updates too because Sillage selects versions like other CLIs. */
+/** Grok automatically reads Claude Code/Cursor instructions, skills, MCP, hooks and agents. Wrong for Sillage: instructions already arrive through SILLAGE.md and MCP `sillage` would duplicate. Worse, `_x.ai/mcp/servers_updated` exposes discovered server environments including tokens, leaking user `~/.claude.json` secrets into journals (masked from 1.0.104, but older binaries may still run). Disable automatic updates too because Sillage selects versions like other CLIs. */
 export const GROK_ISOLATION_ENV: Record<string, string> = {
   // Keep everything local: disable telemetry, error reports and session uploads
   // that xAI remote settings might otherwise enable, plus account history sync.

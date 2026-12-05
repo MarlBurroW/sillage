@@ -3,14 +3,17 @@
 Sillage starts one `grok agent --no-leader stdio` per conversation and speaks **ACP**
 (Agent Client Protocol): JSON-RPC over stdio, one line per message, like the Zed
 editor. Grok Build adds `_x.ai/…` extensions to standard ACP in both directions.
-Sillage installs **Grok Build 1.0.100**. Everything below was probed on 1.0.62, checked
+Sillage installs **Grok Build 1.0.104**. Everything below was probed on 1.0.62, checked
 again on 1.0.94 (same ACP methods, variants and errors; `image: true` is the only
 difference in `initialize`), on 1.0.97 (identical to 1.0.94: `initialize`, `session/new`,
 background sub-agent and shell, wake-ups, `_x.ai/session/usage`, unknown model error;
 same SQLite schemas under `~/.grok`) and on 1.0.100 (identical to 1.0.97 without a model
 turn: `initialize`, `session/new`, mode and model changes, launcher, `grok agent` options,
 SQLite schemas; it also sends a `model_changed` session notification after `session/new`,
-which Sillage ignores), and read in its public source (`xai-org/grok-build`, Apache-2.0,
+which Sillage ignores), on 1.0.104 (identical to 1.0.100 without a model turn: `initialize`,
+`session/new`, plan and default modes, model changes, both `-32602` errors,
+`_x.ai/session/usage`, `grok agent` options, SQLite schemas; only `postinstall.js` messages
+changed in the launcher), and read in its public source (`xai-org/grok-build`, Apache-2.0,
 whose public repository contained 1.0.45 at integration time).
 
 The ACP client (`apps/server/src/agents/acp/client.ts`) is handwritten; only the
@@ -25,7 +28,7 @@ outside Sillage (`apps/server/src/agents/grok/launch.ts`):
 
 | Variable | Why |
 |---|---|
-| `GROK_{CLAUDE,CURSOR}_{RULES,SKILLS,MCPS,HOOKS,AGENTS,SESSIONS}_ENABLED=0` | Grok rereads Claude Code and Cursor configuration. Otherwise, SILLAGE.md and the `sillage` server arrive twice. More critically, Grok republishes the environment of MCP servers from `~/.claude.json`, including tokens, in `_x.ai/mcp/servers_updated`. |
+| `GROK_{CLAUDE,CURSOR}_{RULES,SKILLS,MCPS,HOOKS,AGENTS,SESSIONS}_ENABLED=0` | Grok rereads Claude Code and Cursor configuration. Otherwise, SILLAGE.md and the `sillage` server arrive twice. More critically, Grok republishes the environment of MCP servers from `~/.claude.json`, including tokens, in `_x.ai/mcp/servers_updated` (1.0.104 masks their arguments and environment values as `[redacted]`; earlier versions do not). |
 | `GROK_TELEMETRY_ENABLED`, `GROK_TELEMETRY_TRACE_UPLOAD`, `GROK_ERROR_REPORTING` = `false`, `GROK_STORAGE_MODE=local` | Disabled by default, but xAI remote settings can enable them, including uploading session traces (prompts, images). |
 | `GROK_FOLDER_TRUST=0` | In ACP, instruction files, MCP servers, and skills in an untrusted folder are silently ignored because no prompt is available. |
 | `GROK_DISABLE_AUTOUPDATER=1` | Sillage chooses the version, as with other CLIs. |
