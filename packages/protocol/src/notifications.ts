@@ -136,10 +136,22 @@ export interface NotificationSource {
 }
 
 /**
- * Sources Activity already lists through their own rows (a waiting or unread conversation, a
- * pending decision): their notifications go to the history only, never to a second row.
+ * Kinds that ask the user something: a session waiting on a request, a decision. They are answered
+ * in Activity, which lists what asks as rows, so the Notifications list keeps only messages, which
+ * wait on nobody. Only a question carries reply buttons: a kind that needs them belongs here.
  */
-export const NOTIFICATION_SOURCES_WITH_OWN_ROW: readonly NotificationSourceType[] = ['conversation', 'decision']
+export const QUESTION_NOTIFICATION_KINDS: readonly NotificationKind[] = ['cliRequest', 'decision']
+
+/** The Notifications space: its list, and each message in full under it. */
+export const NOTIFICATIONS_PATH = '/notifications'
+
+/** Where a kept notification shows in full: the page its push, its toast and its row lead to. */
+export function notificationPath(id: string): string {
+  return `${NOTIFICATIONS_PATH}/${encodeURIComponent(id)}`
+}
+
+/** Unread messages read at once: what the rail counts, past which it says “20+”. */
+export const NOTIFICATION_INBOX_SIZE = 20
 
 export const NOTIFICATION_RETENTION_DAYS = 90
 

@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, isNull, lt, notExists, notInArray, or, type SQL } from 'drizzle-orm'
 import { attachments, notificationMutes, notificationRecords, type Db } from '@sillage/db'
 import {
+  NOTIFICATION_INBOX_SIZE,
   NOTIFICATION_RETENTION_DAYS,
-  NOTIFICATION_SOURCES_WITH_OWN_ROW,
+  QUESTION_NOTIFICATION_KINDS,
   type InAppNotification,
   type NotificationAction,
   type NotificationActionResult,
@@ -32,8 +33,6 @@ export interface NotificationRecordInput {
 }
 
 const PAGE_SIZE = 50
-/** Activity is a list to glance at, not an archive: the history page holds the rest. */
-const INBOX_SIZE = 20
 const DAY_MS = 86_400_000
 
 /**
@@ -86,7 +85,11 @@ export function resolveNotifications(db: Db, source: NotificationSource, kind?: 
   return users.map((row) => row.userId)
 }
 
-/** The account's history, latest occurrence first. The cursor is opaque to clients. */
+/**
+ * The account's messages, latest occurrence first. Questions stay out: Activity lists what asks,
+ * and a session's thread or the decisions page keeps what was answered. The cursor is opaque to
+ * clients.
+ */
 export function listNotifications(db: Db, userId: string, cursor: string | null, limit = PAGE_SIZE): NotificationPageDto {
   const after = parseCursor(cursor)
   const rows = db
@@ -94,6 +97,7 @@ export function listNotifications(db: Db, userId: string, cursor: string | null,
     .from(notificationRecords)
     .where(and(
       eq(notificationRecords.userId, userId),
+      notInArray(notificationRecords.kind, [...QUESTION_NOTIFICATION_KINDS]),
       after
         ? or(
             lt(notificationRecords.updatedAt, after.updatedAt),
@@ -112,7 +116,7 @@ export function listNotifications(db: Db, userId: string, cursor: string | null,
   }
 }
 
-/** What Activity lists as rows: unread, unresolved, not already shown there through its source, and not from a source the account silenced. */
+/** Messages still to read, which the rail's Notifications entry counts: unread, unresolved, not questions, and not from a source the account silenced. */
 export function notificationInbox(db: Db, userId: string): NotificationDto[] {
   const rows = db
     .select()
@@ -121,7 +125,7 @@ export function notificationInbox(db: Db, userId: string): NotificationDto[] {
       eq(notificationRecords.userId, userId),
       isNull(notificationRecords.readAt),
       isNull(notificationRecords.resolvedAt),
-      notInArray(notificationRecords.sourceType, [...NOTIFICATION_SOURCES_WITH_OWN_ROW]),
+      notInArray(notificationRecords.kind, [...QUESTION_NOTIFICATION_KINDS]),
       notExists(
         db.select({ userId: notificationMutes.userId }).from(notificationMutes).where(and(
           eq(notificationMutes.userId, notificationRecords.userId),
@@ -131,7 +135,7 @@ export function notificationInbox(db: Db, userId: string): NotificationDto[] {
       ),
     ))
     .orderBy(desc(notificationRecords.updatedAt))
-    .limit(INBOX_SIZE)
+    .limit(NOTIFICATION_INBOX_SIZE)
     .all()
   return toDtos(db, rows)
 }

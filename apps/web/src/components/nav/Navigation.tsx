@@ -9,7 +9,7 @@ import { benchmarkState, useBenchmarks, useWaitingRuns } from '../../lib/benchma
 import { useAllConversations, useToggleFavorite } from '../../lib/conversations'
 import { useRefreshLists, useStatusFeed } from '../../lib/conversation-status'
 import { useTranslate } from '../../lib/i18n'
-import { useMarkNotificationsRead, useNotificationInbox } from '../../lib/notifications'
+import { useNotificationInbox } from '../../lib/notifications'
 import { useCapability } from '../../lib/instance'
 import { hasColumn, projectOfSpace, routeSpace, useNavSpace, type NavSpace } from '../../lib/nav-space'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
@@ -30,6 +30,7 @@ import { BenchmarksColumn } from './BenchmarksColumn'
 import { NavChromeContext } from './chrome'
 import { DiscussionsColumn } from './DiscussionsColumn'
 import { NavRail } from './NavRail'
+import { NotificationsColumn } from './NotificationsColumn'
 import { ProjectColumn } from './ProjectColumn'
 import { ProjectsDialog } from './ProjectsDialog'
 import { tourAnchor } from '../tour/steps'
@@ -39,7 +40,8 @@ import { tourAnchor } from '../tour/steps'
  * nothing else. Where a new feature goes follows from what it is:
  * - a place with its own list becomes a rail entry, and its column is its own;
  * - a view of a project becomes an entry in the project column's view bar (five at most);
- * - something that needs the user's attention becomes a kind of row in Activity;
+ * - something that waits on the user's answer (a session's request, a decision) becomes a kind of
+ *   row in Activity; a message that waits on nobody goes to Notifications;
  * - anything else belongs in settings or on the project page, reachable from the palette.
  */
 export function Navigation({ wide, onNavigate, onClose, onSearch }: {
@@ -55,8 +57,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const { data: user } = useCurrentUser()
   const { data: projects, isPending: projectsPending, refetch: reloadProjects } = useProjects()
   const { data: conversations } = useAllConversations()
-  const { data: notices = [] } = useNotificationInbox()
-  const markRead = useMarkNotificationsRead()
+  const { data: messages = [] } = useNotificationInbox()
   const toggleFavorite = useToggleFavorite()
   const reorderProjects = useReorderProjects()
   const logout = useLogout()
@@ -100,7 +101,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const runningBenchmarks = benchmarks?.filter((benchmark) => benchmarkState(benchmark) === 'running') ?? []
   // A run that asked something stalls its measurement: it waits on the user like any session.
   const waitingRuns = useWaitingRuns(benchmarks)
-  const total: ActivityCounts = { awaiting: activity.awaiting.length + pending.length + waitingRuns.length + notices.length, running: activity.running.length + runningBenchmarks.length, unread: activity.unread.length }
+  const total: ActivityCounts = { awaiting: activity.awaiting.length + pending.length + waitingRuns.length, running: activity.running.length + runningBenchmarks.length, unread: activity.unread.length }
   const openId = openProjectThread ?? openDiscussion
   useTabTitle({ awaiting: total.awaiting, title: conversations?.find((entry) => entry.id === openId)?.title ?? null, openId })
   const unseen = (projects ?? []).filter((project) => !rail.isKept(project.id) && project.id !== rail.visiting?.id).map((project) => countsOf(project.id))
@@ -171,6 +172,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
         <NavRail
           space={marked}
           total={total}
+          notifications={messages.length}
           benchmarks={{ awaiting: waitingRuns.length, running: runningBenchmarks.length, unread: 0 }}
           personal={activity.personal}
           rail={rail}
@@ -199,7 +201,9 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
               <span className="mt-1 flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => { if (toggleFavorite.variables) toggleFavorite.mutate(toggleFavorite.variables) }}>{t('editor.retry')}</Button><IconButton size="sm" label={t('common.close')} onClick={() => toggleFavorite.reset()}><X size={14} /></IconButton></span>
             </Banner></div>}
             {listed === 'activity' ? (
-              <ActivityColumn runningBenchmarks={runningBenchmarks} waitingRuns={waitingRuns} awaiting={activity.awaiting} running={activity.running} unread={activity.unread} decisions={pending} notices={notices} dismissNotice={(id) => markRead.mutate({ ids: [id] })} favorites={activity.favorites} projects={projects ?? []} toggleFavorite={toggleFavorite} />
+              <ActivityColumn runningBenchmarks={runningBenchmarks} waitingRuns={waitingRuns} awaiting={activity.awaiting} running={activity.running} unread={activity.unread} decisions={pending} favorites={activity.favorites} projects={projects ?? []} toggleFavorite={toggleFavorite} />
+            ) : listed === 'notifications' ? (
+              <NotificationsColumn unread={messages.length} />
             ) : listed === 'discussions' ? (
               <DiscussionsColumn conversations={conversations ?? []} toggleFavorite={toggleFavorite} />
             ) : listed === 'benchmarks' ? (

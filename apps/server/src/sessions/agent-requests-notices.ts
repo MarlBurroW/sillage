@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { notificationRecords, projects, users, type ConversationRow } from '@sillage/db'
-import { NOTIFICATION_MAX_BODY_CHARS, NOTIFICATION_MAX_MARKDOWN_CHARS, NOTIFICATION_MAX_TITLE_CHARS } from '@sillage/protocol'
+import { NOTIFICATION_MAX_BODY_CHARS, NOTIFICATION_MAX_MARKDOWN_CHARS, NOTIFICATION_MAX_TITLE_CHARS, NOTIFICATIONS_PATH } from '@sillage/protocol'
 import type { DecisionService } from '../decisions/service.js'
 import type { AppContext } from '../http/context.js'
 import { NotificationContentError, type Notifications } from '../notifications/dispatcher.js'
@@ -60,7 +60,7 @@ export class NoticeRequests {
       attachments: files,
       actions,
       // The history shows the text and files; the newest notification is at its top.
-      push: { kind: 'notice', title, body, url: '/notifications', tag },
+      push: { kind: 'notice', title, body, url: NOTIFICATIONS_PATH, tag },
       toast: {
         kind: 'notice', title, body, conversationId: requester.id, taskId: source.taskId, projectId: requester.projectId,
         projectName: project?.name ?? '', sourceLabel: source.label, sourceKind: source.kind,

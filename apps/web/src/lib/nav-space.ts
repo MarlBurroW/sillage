@@ -7,6 +7,7 @@ import { useLocation } from 'react-router-dom'
  */
 export type NavSpace =
   | 'activity'
+  | 'notifications'
   | 'discussions'
   | 'benchmarks'
   | 'services'
@@ -20,7 +21,7 @@ export type NavSpace =
  * carry their own navigation and a session list beside them would name another space.
  */
 export function hasColumn(space: NavSpace): boolean {
-  return space === 'activity' || space === 'discussions' || space === 'benchmarks' || space.startsWith('project:')
+  return space === 'activity' || space === 'notifications' || space === 'discussions' || space === 'benchmarks' || space.startsWith('project:')
 }
 
 export function projectOfSpace(space: NavSpace): string | null {
@@ -32,11 +33,11 @@ export function routeSpace(pathname: string): NavSpace | null {
   const project = /^\/p\/([\w-]+)/.exec(pathname)?.[1]
   if (project) return `project:${project}`
   const head = pathname.split('/')[1]
-  if (head === 'discussions' || head === 'benchmarks' || head === 'services' || head === 'resources' || head === 'consumption') return head
+  if (head === 'notifications' || head === 'discussions' || head === 'benchmarks' || head === 'services' || head === 'resources' || head === 'consumption') return head
   // The skill editor is opened from the settings library and returns to it.
   if (head === 'settings' || head === 'skills') return 'settings'
-  // Activity's own pages: the wall its list fills, and the notification and decision histories.
-  if (head === 'wall' || head === 'notifications' || head === 'decisions') return 'activity'
+  // Activity's own pages: the wall its list fills, and the decisions it asked.
+  if (head === 'wall' || head === 'decisions') return 'activity'
   return null
 }
 

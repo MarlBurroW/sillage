@@ -1,103 +1,171 @@
-import { CheckCheck, CircleHelp } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { NOTIFICATION_RETENTION_DAYS, type NotificationDto } from '@sillage/protocol'
+import { ArrowRight, Bell } from 'lucide-react'
+import { useEffect } from 'react'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { NOTIFICATION_RETENTION_DAYS, NOTIFICATIONS_PATH, notificationPath, type NotificationAction, type NotificationDto } from '@sillage/protocol'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { actionLabel, describeKeptNotification, noticeOrigin } from '../components/notifications/describe'
 import { NotificationActionButtons } from '../components/notifications/NotificationActionButtons'
 import { NotificationContent } from '../components/notifications/NotificationContent'
+import { NotificationList } from '../components/notifications/NotificationList'
+import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 import { NotificationTargetLink } from '../components/notifications/NotificationTargetLink'
-import { Badge, Button, ConfirmDialog, EmptyState, cx } from '../components/ui'
-import { Tooltip } from '../components/ui/Tooltip'
+import { Badge, ConfirmDialog, EmptyState } from '../components/ui'
 import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
-import { useMarkNotificationsRead, useNotification, useNotificationAction, useNotificationHistory } from '../lib/notifications'
+import { isUnread, useMarkNotificationsRead, useNotification, useNotificationAction, useNotificationHistory, useNotificationInbox } from '../lib/notifications'
+import { useCurrentUser } from '../lib/session'
+import { useMediaQuery } from '../lib/viewport'
+
+/** The shell's own breakpoint: past it the navigation column stands beside the page. */
+const WIDE = '(min-width: 48rem)'
 
 /**
- * Everything Sillage told the account, latest first, whatever its notification settings: the place
- * to find a toast closed too fast or a push seen on another device. Opening one marks it read.
+ * The Notifications space's page. Beside the column, which is the list, it opens the newest unread
+ * message, else the newest, as the benchmarks space opens its latest. On a phone the drawer holds
+ * the column and would cover a message opened behind it, reading it unseen: the page shows the list
+ * instead. Addresses from before the space had its own pages lead to the message they name.
  */
 export function NotificationsPage() {
   const t = useTranslate()
+  const wide = useMediaQuery(WIDE)
+  const [params] = useSearchParams()
   const history = useNotificationHistory()
+  const inbox = useNotificationInbox()
+
+  // `?act=<notification>:<button>`: a button pressed on a system notification, confirmed on its page.
+  const pressed = params.get('act')
+  if (pressed) {
+    const at = pressed.indexOf(':')
+    const id = at > 0 ? pressed.slice(0, at) : pressed
+    return <Navigate to={`${notificationPath(id)}${at > 0 ? `?act=${encodeURIComponent(pressed.slice(at + 1))}` : ''}`} replace />
+  }
+  const focus = params.get('focus')
+  if (focus) return <Navigate to={notificationPath(focus)} replace />
+
+  if (wide) {
+    if (history.isPending || inbox.isPending) return null
+    const newest = inbox.data?.[0] ?? history.data?.pages[0]?.notifications[0]
+    if (newest) return <Navigate to={notificationPath(newest.id)} replace />
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
+        <MobileNavigationButton />
+        <Bell size={19} className="shrink-0 text-ink-faint" />
+        <h1 className="text-base font-semibold">{t('notifications.page.title')}</h1>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2 md:p-6">
+        {wide ? <EmptyState icon={<Bell size={22} />} title={t('notifications.page.empty')} description={t('notifications.page.emptyHint', { days: NOTIFICATION_RETENTION_DAYS })} /> : <NotificationList />}
+      </div>
+    </div>
+  )
+}
+
+/** One message in full: its text and files, its buttons, and where it leads. Opening it reads it. */
+export function NotificationPage() {
+  const t = useTranslate()
+  const { id = '' } = useParams()
+  const { data: notification, isPending, isError } = useNotification(id)
   const markRead = useMarkNotificationsRead()
-  const entries = history.data?.pages.flatMap((page) => page.notifications) ?? []
-  const unread = entries.some(isUnread)
-  // `?act=<notification>:<button>`: a button pressed on a system notification, confirmed here.
   const [params, setParams] = useSearchParams()
   const pressed = params.get('act')
-  // `?focus=<notification>`: where a session's message leads, its text and files being the point.
-  const focus = params.get('focus')
-  const focusedLoaded = focus ? entries.some((entry) => entry.id === focus) : false
   const clearPressed = () => {
     const next = new URLSearchParams(params)
     next.delete('act')
     setParams(next, { replace: true })
   }
 
-  return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 md:px-8">
-      <header className="flex items-center gap-3">
-        <MobileNavigationButton />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold tracking-tight">{t('notifications.page.title')}</h1>
-          <p className="text-sm text-ink-faint">{t('notifications.page.description', { days: NOTIFICATION_RETENTION_DAYS })}</p>
+  const unread = notification ? isUnread(notification) : false
+  useEffect(() => {
+    if (unread) markRead.mutate({ ids: [id] })
+    // Once per arrival: the mutation object changes on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, unread])
+
+  if (isPending) return null
+  if (isError || !notification) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
+          <MobileNavigationButton />
+          <Bell size={19} className="shrink-0 text-ink-faint" />
+          <h1 className="text-base font-semibold">{t('notifications.page.title')}</h1>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+          <EmptyState
+            icon={<Bell size={22} />}
+            title={t('notifications.detail.notFound')}
+            description={t('notifications.detail.notFoundHint', { days: NOTIFICATION_RETENTION_DAYS })}
+            action={<Link to="/notifications" className="text-sm text-accent hover:underline">{t('notifications.detail.all')}</Link>}
+          />
         </div>
-        {unread ? (
-          <Tooltip label={t('notifications.page.markAllRead')} side="bottom">
-            <button type="button" aria-label={t('notifications.page.markAllRead')} className="sidebar-add-session" onClick={() => markRead.mutate({ all: true })}>
-              <CheckCheck size={16} />
-            </button>
-          </Tooltip>
-        ) : null}
-        {/* The Activity column's history button used to lead to decisions: they stay one click away. */}
-        <Tooltip label={t('decision.sidebar.history')} side="bottom">
-          <Link to="/decisions" aria-label={t('decision.sidebar.history')} className="sidebar-add-session"><CircleHelp size={16} /></Link>
-        </Tooltip>
+      </div>
+    )
+  }
+  return <NotificationDetail notification={notification} pressed={pressed} onPressedDone={clearPressed} />
+}
+
+function NotificationDetail({ notification, pressed, onPressedDone }: { notification: NotificationDto; pressed: string | null; onPressedDone: () => void }) {
+  const t = useTranslate()
+  const { data: user } = useCurrentUser()
+  const view = describeKeptNotification(notification, t)
+  const Icon = view.icon
+  const origin = notification.data?.kind === 'notice' ? noticeOrigin(notification.data) : null
+  const session = origin ? { label: t(origin.kind === 'session' ? 'notifications.notice.session' : 'notifications.notice.task'), to: origin.to } : undefined
+  // A message is its own target, or the space's for a kind this client does not know: its origin
+  // link says where it came from instead.
+  const leadsElsewhere = !('to' in view.target) || (view.target.to !== notificationPath(notification.id) && view.target.to !== NOTIFICATIONS_PATH)
+  const resolved = notification.resolvedAt !== null
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
+        <MobileNavigationButton />
+        <Icon size={19} className="shrink-0 text-ink-faint" />
+        <h1 className="min-w-0 flex-1 truncate text-base font-semibold">{view.title}</h1>
+        {/* A task's messages reach its owner only: the reader is the one who can silence them. */}
+        {notification.source.type === 'schedule' && user ? <NotificationMuteToggle taskId={notification.source.id} ownerId={user.id} /> : null}
       </header>
-      {history.isPending ? null : entries.length === 0 ? (
-        <EmptyState title={t('notifications.page.empty')} description={t('notifications.page.emptyHint')} />
-      ) : (
-        <ul className="flex flex-col gap-2" data-notification-history>
-          {/* An older one, past the loaded pages, shows first rather than nowhere. */}
-          {focus && !focusedLoaded && !history.isPending ? <FocusedRow id={focus} /> : null}
-          {entries.map((entry) => (
-            <NotificationRow key={entry.id} notification={entry} focused={entry.id === focus} onOpen={() => { if (isUnread(entry)) markRead.mutate({ ids: [entry.id] }) }} />
-          ))}
-        </ul>
-      )}
-      {history.hasNextPage ? (
-        <Button variant="ghost" className="self-center" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
-          {t('notifications.page.more')}
-        </Button>
-      ) : null}
-      {pressed ? <PressedAction pressed={pressed} onDone={clearPressed} /> : null}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <article className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-8" data-notification-detail={notification.kind}>
+          <div className="flex flex-col gap-1">
+            <p className="text-lg font-medium text-ink">{view.headline}</p>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-faint">
+              {view.detail ? <><span className="min-w-0">{view.detail}</span><span aria-hidden="true">·</span></> : null}
+              <time dateTime={new Date(notification.updatedAt).toISOString()}>{relativeDate(notification.updatedAt)}</time>
+              {resolved ? <Badge tone="positive">{t('notifications.state.resolved')}</Badge> : null}
+            </p>
+          </div>
+          <NotificationContent markdown={notification.markdown} attachments={notification.attachments} projectId={notification.projectId} source={session} />
+          <NotificationActionButtons notificationId={notification.id} actions={notification.actions} result={notification.actionResult} resolved={resolved} />
+          {leadsElsewhere ? (
+            <NotificationTargetLink target={view.target} className="surface inline-flex h-11 items-center gap-1.5 self-start rounded-md border border-line px-3 text-sm font-medium text-ink hover:border-line-strong md:h-9 pointer-coarse:h-11">
+              {view.openLabel}<ArrowRight size={15} />
+            </NotificationTargetLink>
+          ) : null}
+        </article>
+      </div>
+      {pressed ? <PressedAction notification={notification} actionId={pressed} onDone={onPressedDone} /> : null}
     </div>
   )
 }
 
 /**
- * A button pressed on a system notification lands here, never acting from the lock screen alone:
- * a page opens, anything else asks once. A button already used or a settled source has nothing to
- * confirm, and its row says why.
+ * A button pressed on a system notification lands on its message, never acting from the lock
+ * screen alone: a page opens, anything else asks once. A button already used or a settled source
+ * has nothing to confirm, and the message says why.
  */
-function PressedAction({ pressed, onDone }: { pressed: string; onDone: () => void }) {
+function PressedAction({ notification, actionId, onDone }: { notification: NotificationDto; actionId: string; onDone: () => void }) {
   const t = useTranslate()
   const navigate = useNavigate()
-  const at = pressed.indexOf(':')
-  const id = at > 0 ? pressed.slice(0, at) : pressed
-  const actionId = at > 0 ? pressed.slice(at + 1) : ''
-  const { data: notification, isError } = useNotification(id)
   const act = useNotificationAction()
-  const action = notification?.actions.find((entry) => entry.id === actionId)
-  const idle = !notification || !action || action.kind === 'open' || notification.actionResult !== null || notification.resolvedAt !== null
+  const action: NotificationAction | undefined = notification.actions.find((entry) => entry.id === actionId)
+  const idle = !action || action.kind === 'open' || notification.actionResult !== null || notification.resolvedAt !== null
 
   useEffect(() => {
-    if (isError) return onDone()
-    if (!notification) return
     if (action?.kind === 'open') navigate(action.to, { replace: true })
     else if (idle) onDone()
-  }, [notification, action, idle, isError, navigate, onDone])
+  }, [action, idle, navigate, onDone])
 
   if (idle) return null
   const view = describeKeptNotification(notification, t)
@@ -108,81 +176,10 @@ function PressedAction({ pressed, onDone }: { pressed: string; onDone: () => voi
       title={view.title}
       confirmLabel={actionLabel(action, t)}
       busy={act.isPending}
-      onConfirm={() => act.mutate({ id, actionId }, { onSuccess: onDone })}
+      onConfirm={() => act.mutate({ id: notification.id, actionId }, { onSuccess: onDone })}
     >
       <p className="text-ink">{view.headline}</p>
       {act.error ? <p role="alert" className="text-critical">{act.error.message}</p> : null}
     </ConfirmDialog>
-  )
-}
-
-/** Read or resolved needs no word: only what still asks for a look, or what settled since, gets one. */
-function isUnread(notification: NotificationDto): boolean {
-  return notification.readAt === null && notification.resolvedAt === null
-}
-
-/** The focused notification when it is not among the loaded pages. */
-function FocusedRow({ id }: { id: string }) {
-  const { data } = useNotification(id)
-  const markRead = useMarkNotificationsRead()
-  return data ? <NotificationRow notification={data} focused onOpen={() => { if (isUnread(data)) markRead.mutate({ ids: [data.id] }) }} /> : null
-}
-
-function NotificationRow({ notification, focused = false, onOpen }: { notification: NotificationDto; focused?: boolean; onOpen: () => void }) {
-  const t = useTranslate()
-  const view = describeKeptNotification(notification, t)
-  const Icon = view.icon
-  const unread = isUnread(notification)
-  const row = useRef<HTMLLIElement>(null)
-  const markRead = useMarkNotificationsRead()
-  // Arriving on it is reading it: the toast or the Activity row led here for exactly this.
-  useEffect(() => {
-    if (!focused) return
-    row.current?.scrollIntoView({ block: 'center' })
-    if (isUnread(notification)) markRead.mutate({ ids: [notification.id] })
-    // Once per arrival, not on every refetch of the same notification.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focused, notification.id])
-  const origin = notification.data?.kind === 'notice' ? noticeOrigin(notification.data) : null
-  const session = origin ? { label: t(origin.kind === 'session' ? 'notifications.notice.session' : 'notifications.notice.task'), to: origin.to } : undefined
-  return (
-    <li
-      ref={row}
-      data-notification-row={notification.kind}
-      data-unread={unread || undefined}
-      data-focused={focused || undefined}
-      className={cx('surface flex flex-col rounded-xl border hover:border-line-strong', focused ? 'border-accent ring-2 ring-accent/30' : unread ? 'border-accent/40' : 'border-line')}
-    >
-      {/* Buttons sit beside the link, never inside it: a link holding buttons is invalid and swallows their clicks. */}
-      <NotificationTargetLink target={view.target} onOpen={onOpen} className="flex w-full gap-3 rounded-xl px-4 py-3 text-left">
-        <Icon size={18} className={cx('mt-0.5 shrink-0', unread ? 'text-accent' : 'text-ink-faint')} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-start gap-2">
-            <span className={cx('min-w-0 flex-1 text-xs', unread ? 'font-medium text-accent' : 'text-ink-faint')}>{view.title}</span>
-            {notification.resolvedAt !== null ? <Badge tone="positive">{t('notifications.state.resolved')}</Badge> : unread ? <Badge tone="accent">{t('notifications.state.unread')}</Badge> : null}
-          </span>
-          <span className="line-clamp-2 text-sm font-medium text-ink">{view.headline}</span>
-          <span className="flex gap-2 text-xs text-ink-faint">
-            {view.detail ? <span className="min-w-0 flex-1 truncate">{view.detail}</span> : <span className="flex-1" />}
-            <time dateTime={new Date(notification.updatedAt).toISOString()} className="shrink-0">{relativeDate(notification.updatedAt)}</time>
-          </span>
-        </span>
-      </NotificationTargetLink>
-      {/* Beside the link too: the text's links and the image viewer must not open the target. */}
-      <NotificationContent
-        markdown={notification.markdown}
-        attachments={notification.attachments}
-        projectId={notification.projectId}
-        source={session}
-        className="-mt-1 pr-4 pb-3 pl-[2.875rem]"
-      />
-      <NotificationActionButtons
-        notificationId={notification.id}
-        actions={notification.actions}
-        result={notification.actionResult}
-        resolved={notification.resolvedAt !== null}
-        className="-mt-1 pr-4 pb-3 pl-[2.875rem]"
-      />
-    </li>
   )
 }

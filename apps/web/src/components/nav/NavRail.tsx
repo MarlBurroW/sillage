@@ -2,8 +2,8 @@ import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { ProjectDto } from '@sillage/protocol'
-import { Activity, ChartColumn, FlaskConical, Gauge, LogOut, MessageSquare, Minus, Plus, Radio, Search, Server, Settings, SlidersHorizontal } from 'lucide-react'
+import { NOTIFICATION_INBOX_SIZE, type ProjectDto } from '@sillage/protocol'
+import { Activity, Bell, ChartColumn, FlaskConical, Gauge, LogOut, MessageSquare, Minus, Plus, Radio, Search, Server, Settings, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { useTranslate } from '../../lib/i18n'
@@ -26,10 +26,12 @@ const FADE = 22
  * The rail: every entry does the same thing, it selects a space. Icons carry a name and their
  * state in a tooltip, and in their accessible name for keyboard and screen-reader users.
  */
-export function NavRail({ space, total, benchmarks, personal, rail, countsOf, hidden, updateNotice, username, onSpace, onProjectSettings, onReorder, onSearch, onLogout, addProject }: {
+export function NavRail({ space, total, notifications, benchmarks, personal, rail, countsOf, hidden, updateNotice, username, onSpace, onProjectSettings, onReorder, onSearch, onLogout, addProject }: {
   space: NavSpace | null
   /** Across every project and discussion; decisions count as awaiting. */
   total: ActivityCounts
+  /** Unread messages, up to the server's cap; questions count in `total` instead. */
+  notifications: number
   /** Runs waiting for the user, and benchmarks still running. */
   benchmarks: ActivityCounts
   /** Discussions held outside any project. */
@@ -85,6 +87,11 @@ export function NavRail({ space, total, benchmarks, personal, rail, countsOf, hi
         <RailEntry label={t('shell.overview.heading')} detail={totalLabel || t('shell.activity.quiet')} current={space === 'activity'} onClick={() => onSpace('activity')} data-nav-space="activity">
           <Activity size={18} />
           {total.awaiting > 0 ? <span className="nav-rail-badge">{total.awaiting}</span> : total.running > 0 ? <span className="nav-rail-dot nav-tone-running" /> : null}
+        </RailEntry>
+        {/* Unread as everywhere in the navigation: the orange count is for what waits on an answer. */}
+        <RailEntry label={t('notifications.page.title')} detail={notifications > 0 ? t('shell.overview.unreadCount', { count: notifications >= NOTIFICATION_INBOX_SIZE ? `${NOTIFICATION_INBOX_SIZE}+` : notifications }) : t('notifications.rail.quiet')} current={space === 'notifications'} onClick={() => onSpace('notifications')} data-nav-space="notifications">
+          <Bell size={18} />
+          {notifications > 0 ? <span className="nav-rail-dot nav-tone-unread" /> : null}
         </RailEntry>
         <RailEntry label={t('discussions.title')} detail={countsLabel(personal, t) || t('shell.rail.discussionsHint')} current={space === 'discussions'} onClick={() => onSpace('discussions')} data-nav-space="discussions">
           <MessageSquare size={18} />

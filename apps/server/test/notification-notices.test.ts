@@ -148,7 +148,7 @@ test('notify_user: a run tells its task’s owner, with its text, files and butt
     kind: 'notice', title: 'Extension published', body: 'Sillage is live on the Chrome Web Store.', conversationId: RUN, taskId: 'task', projectId: 'project',
     projectName: 'Nimbus', sourceLabel: 'Store watch', sourceKind: 'schedule',
   })
-  assert.deepEqual([pushed[0]!.kind, pushed[0]!.title, pushed[0]!.body, pushed[0]!.url], ['notice', 'Extension published', 'Sillage is live on the Chrome Web Store.', '/notifications'])
+  assert.deepEqual([pushed[0]!.kind, pushed[0]!.title, pushed[0]!.body, pushed[0]!.url], ['notice', 'Extension published', 'Sillage is live on the Chrome Web Store.', `/notifications/${kept!.id}`], 'The push opens the message itself')
   assert.deepEqual(pushed[0]!.actions, [{ id: 'link-0', text: 'Open the store' }, { id: 'action-0', text: 'Deploy to staging' }])
 
   const again = await ask(RUN, { title: 'One more thing', body: 'Also…' })

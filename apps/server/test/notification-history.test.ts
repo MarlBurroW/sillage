@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { conversations, notificationRecords, openDatabase, projects, runMigrations, scheduledTasks, userSettings, users } from '@sillage/db'
-import { NOTIFICATION_RETENTION_DAYS, type NotificationDto, type NotificationPageDto, type PushPayload } from '@sillage/protocol'
+import { NOTIFICATION_INBOX_SIZE, NOTIFICATION_RETENTION_DAYS, type NotificationDto, type NotificationPageDto, type PushPayload } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { DecisionService } from '../src/decisions/service.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -109,8 +109,8 @@ test('notification history: repeats merge until read or resolved, then start a n
   assert.equal(rows().length, 4, 'Each account keeps its own rows')
 })
 
-test('notification history: sources settle their notifications, and Activity lists only the rest', async (t) => {
-  const { notifications, changed } = await harness(t)
+test('notification history: sources settle their notifications, and the list keeps only messages', async (t) => {
+  const { notifications, changed, rows } = await harness(t)
 
   await notifications.dispatch('owner', request('c1', 'Bash : npm test'))
   await notifications.dispatch('owner', {
@@ -125,9 +125,11 @@ test('notification history: sources settle their notifications, and Activity lis
     toast: { kind: 'storage', reason: 'disk', bytes: 1024 },
   })
 
-  const state = () => Object.fromEntries(notifications.list('owner', null).notifications.map((entry) => [entry.kind, entry.resolvedAt !== null]))
-  assert.deepEqual(notifications.inbox('owner').map((entry) => entry.kind).sort(), ['scheduleFailed', 'storage'],
-    'A conversation already has its row in Activity: its notifications stay in the history')
+  const state = () => Object.fromEntries(rows().map((row) => [row.kind, row.resolvedAt !== null]))
+  const kinds = (entries: NotificationDto[]) => entries.map((entry) => entry.kind).sort()
+  assert.deepEqual(kinds(notifications.inbox('owner')), ['scheduleFailed', 'storage', 'usageLimit'],
+    'A request is a question, answered from Activity; a usage limit is a message, though about a session')
+  assert.deepEqual(kinds(notifications.list('owner', null).notifications), ['scheduleFailed', 'storage', 'usageLimit'], 'The list holds messages only')
 
   changed.length = 0
   notifications.conversationStatus('c1', 'awaiting_input')
@@ -141,11 +143,13 @@ test('notification history: sources settle their notifications, and Activity lis
   assert.equal(state().usageLimit, true)
   assert.deepEqual(changed, ['owner', 'owner'])
 
+  assert.deepEqual(kinds(notifications.inbox('owner')), ['scheduleFailed', 'storage'], 'The session runs again: its limit no longer counts as unread')
   notifications.resolve({ type: 'schedule', id: 'task' })
-  assert.deepEqual(notifications.inbox('owner').map((entry) => entry.kind), ['storage'], 'Resolved: out of Activity')
+  assert.deepEqual(kinds(notifications.inbox('owner')), ['storage'], 'Resolved: no longer unread')
   notifications.markRead('owner', [notifications.inbox('owner')[0]!.id])
-  assert.deepEqual(notifications.inbox('owner'), [], 'Dismissed: out of Activity')
-  assert.equal(notifications.list('owner', null).notifications.length, 4, 'Everything stays in the history')
+  assert.deepEqual(notifications.inbox('owner'), [], 'Read')
+  assert.equal(notifications.list('owner', null).notifications.length, 3, 'Messages stay in the list, read or settled')
+  assert.equal(rows().length, 4, 'The request is kept too: its toast and its buttons point at it')
 })
 
 test('notification routes: each account reads, pages and marks only its own', async (t) => {
@@ -179,7 +183,7 @@ test('notification routes: each account reads, pages and marks only its own', as
   assert.equal((await app.inject({ method: 'POST', url: '/api/notifications/read', payload: {} })).statusCode, 400)
 
   const inbox = () => (app.inject({ url: '/api/notifications/inbox' })).then((response) => (response.json() as { notifications: NotificationDto[] }).notifications)
-  assert.equal((await inbox()).length, 20, 'Activity shows a glance, the history the rest')
+  assert.equal((await inbox()).length, NOTIFICATION_INBOX_SIZE, 'The rail counts up to a cap, the list holds the rest')
   await app.inject({ method: 'POST', url: '/api/notifications/read', payload: { all: true } })
   assert.equal((await inbox()).length, 0)
   const after = (await app.inject({ url: '/api/notifications', headers: { 'x-user': 'other' } })).json() as NotificationPageDto
@@ -215,6 +219,7 @@ test('notification history: a decision’s notification resolves when the decisi
   assert.equal(rows().length, 1)
   assert.deepEqual([rows()[0]!.sourceType, rows()[0]!.resolvedAt], ['decision', null])
   assert.deepEqual(notifications.inbox('owner'), [], 'The decision has its own row in Activity')
+  assert.deepEqual(notifications.list('owner', null).notifications, [], 'A question, not a message: out of the list too')
 
   await service.answer('owner', rows()[0]!.sourceId, { option: 'Yes', text: '' })
   assert.notEqual(rows()[0]!.resolvedAt, null)

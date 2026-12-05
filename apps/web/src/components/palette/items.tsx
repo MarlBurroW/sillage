@@ -369,7 +369,7 @@ function generalItems(sources: PaletteSources): PaletteItem[] {
     command('resources', t('resources.title'), <Gauge size={ICON} />, { type: 'navigate', to: '/resources' }),
     command('consumption', t('consumption.title'), <ChartColumn size={ICON} />, { type: 'navigate', to: '/consumption' }),
     command('wall', t('wall.title'), <LayoutGrid size={ICON} />, { type: 'navigate', to: '/wall' }),
-    command('notifications', t('notifications.history'), <Bell size={ICON} />, { type: 'navigate', to: '/notifications' }),
+    command('notifications', t('notifications.page.title'), <Bell size={ICON} />, { type: 'navigate', to: '/notifications' }),
     command('decisions', t('decision.sidebar.history'), <CircleHelp size={ICON} />, { type: 'navigate', to: '/decisions' }),
     ...sources.wallViews.map((view) => command(`wall:${view.id}`, t('wall.palette.view', { name: view.name }), <LayoutGrid size={ICON} />, {
       type: 'navigate',

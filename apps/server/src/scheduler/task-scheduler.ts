@@ -12,7 +12,7 @@ import {
   type ScheduledRunRow,
   type ScheduledTaskRow,
 } from '@sillage/db'
-import { nextScheduleRun, parseAgentConfig, type ScheduleRunTrigger } from '@sillage/protocol'
+import { NOTIFICATIONS_PATH, nextScheduleRun, parseAgentConfig, type ScheduleRunTrigger } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
 import type { EventLog } from '../events/event-log.js'
@@ -605,7 +605,7 @@ export class TaskScheduler {
       attachments: files,
       actions,
       // A push needs a body: the task's name says what spoke when the script printed only a title.
-      push: { kind: 'notice', title: notice.title, body: notice.body || task.name, url: '/notifications', tag: `notice-check-${run.id}` },
+      push: { kind: 'notice', title: notice.title, body: notice.body || task.name, url: NOTIFICATIONS_PATH, tag: `notice-check-${run.id}` },
       toast: {
         kind: 'notice', title: notice.title, body: notice.body, conversationId: null, taskId: task.id, projectId: task.projectId,
         projectName: project?.name ?? '', sourceLabel: task.name, sourceKind: readCadence(task.cadence).kind === 'webhook' ? 'webhook' : 'schedule',

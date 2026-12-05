@@ -4,6 +4,8 @@ import {
   NOTIFICATION_MAX_ATTACHMENT_BYTES,
   NOTIFICATION_MAX_ATTACHMENTS,
   NOTIFICATION_MAX_MARKDOWN_CHARS,
+  NOTIFICATIONS_PATH,
+  notificationPath,
   type AttachmentDto,
   type ConversationStatus,
   type InAppNotification,
@@ -135,8 +137,16 @@ export class Notifications {
     presence?.chime?.(userId, notification.kind, notification.conversationId ?? null)
     if (!readUserSettings(this.db, userId).notifications[notification.kind]) return
     if (notification.toast) presence?.toast(userId, notification.toast, kept ? { id: kept.id, actions, attachments: kept.attachments } : undefined)
-    // A push stays plain text: the service worker has no session to fetch a file with.
-    const push: PushPayload = id ? { ...notification.push, notificationId: id, ...(actions.length ? { actions: pushActions(actions) } : {}) } : notification.push
+    // A push stays plain text: the service worker has no session to fetch a file with. A message
+    // whose producer pointed at the Notifications space opens on itself there, now that it has an ID.
+    const push: PushPayload = id
+      ? {
+          ...notification.push,
+          ...(notification.push.url === NOTIFICATIONS_PATH ? { url: notificationPath(id) } : {}),
+          notificationId: id,
+          ...(actions.length ? { actions: pushActions(actions) } : {}),
+        }
+      : notification.push
     await this.push.notify(userId, push, { except: presence?.visibleEndpoints(userId) })
   }
 

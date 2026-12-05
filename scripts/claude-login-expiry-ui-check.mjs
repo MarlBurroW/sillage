@@ -103,10 +103,16 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.getByText('Renouvelle la connexion avant que', { exact: false }).waitFor()
   // The host card names the account it is signed into.
   await page.getByText('host@example.test', { exact: true }).waitFor()
-  await page.locator('[data-nav-space="activity"]').click()
-  const activity = page.locator('[data-nav-activity]')
-  await activity.getByRole('link', { name: /Connexion Claude à renouveler/ }).waitFor()
-  await activity.getByRole('link', { name: /Connexion Claude à renouveler/ }).click()
+  // The warning is a message, not a question: the rail's bell has it unread, and opening the
+  // space shows it in full, which reads it.
+  const bell = page.locator('[data-nav-space="notifications"]')
+  const bellSays = (label) => page.waitForFunction((expected) => document.querySelector('[data-nav-space="notifications"]')?.getAttribute('aria-label') === expected, `Notifications — ${label}`)
+  await bellSays('1 non lues')
+  await bell.click()
+  const message = page.locator('main [data-notification-detail="credentialExpiry"]')
+  await page.getByRole('heading', { name: 'Connexion Claude à renouveler', exact: true }).waitFor()
+  await bellSays('Rien de nouveau')
+  await message.getByRole('link', { name: 'Voir les comptes Claude' }).click()
   await page.getByRole('button', { name: 'Ajouter un compte', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Nouveau compte', exact: true })
   await dialog.waitFor()
@@ -114,25 +120,16 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
 
-  // The Activity row can be dismissed for this date and level: it is the warning's notification,
-  // marked read on the server…
-  const expiryRow = activity.getByRole('link', { name: /Connexion Claude à renouveler/ })
-  await page.locator('[data-nav-space="activity"]').click()
-  await expiryRow.hover()
-  await activity.getByRole('button', { name: 'Retirer d’Activité', exact: true }).click()
-  await expiryRow.waitFor({ state: 'hidden' })
+  // Read on the server: a reload keeps the bell quiet…
   const reloaded = page.waitForResponse((response) => response.url().includes('/api/notifications/inbox'))
   await page.goto(`${base}/settings/comptes-claude`)
   await reloaded
-  await page.locator('[data-nav-space="activity"]').click()
-  await activity.waitFor()
-  assert.equal(await expiryRow.count(), 0, 'the dismissal survives a reload')
-  // …and stays in the notification history, whose button lands on the accounts page with the
-  // sign-in already started.
-  await page.goto(`${base}/notifications`)
-  const historyRow = page.locator('[data-notification-row="credentialExpiry"]')
-  await historyRow.getByText('Connexion Claude à renouveler').waitFor()
-  await historyRow.getByRole('button', { name: 'Se reconnecter', exact: true }).click()
+  await bellSays('Rien de nouveau')
+  // …and the message stays in the list, its button landing on the accounts page with the sign-in
+  // already started.
+  await bell.click()
+  await page.locator('[data-nav-notifications] [data-notification-row="credentialExpiry"]').first().waitFor()
+  await message.getByRole('button', { name: 'Se reconnecter', exact: true }).click()
   const signIn = page.getByRole('dialog', { name: 'Reconnecter le CLI Claude' })
   await signIn.waitFor()
   assert.equal(new URL(page.url()).pathname, '/settings/comptes-claude')
@@ -172,10 +169,12 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.getByRole('status').getByRole('button', { name: 'Se reconnecter', exact: true }).waitFor()
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${profile}-expiry-toast.png`), animations: 'disabled' })
   await page.getByRole('button', { name: 'Voir les comptes Claude', exact: true }).click()
-  // …and comes back once the expiry gets closer.
-  await page.locator('[data-nav-space="activity"]').click()
-  await expiryRow.waitFor()
-  await expiryRow.click()
+  // …and comes back unread once the expiry gets closer, a new message beside the read one.
+  await bellSays('1 non lues')
+  await bell.click()
+  await page.getByRole('heading', { name: 'Connexion Claude à renouveler', exact: true }).waitFor()
+  assert.equal(await page.locator('[data-nav-notifications] [data-notification-row="credentialExpiry"]').count(), 2)
+  await message.getByRole('link', { name: 'Voir les comptes Claude' }).click()
   await page.getByText('Connexion du CLI hôte', { exact: true }).first().waitFor()
   if (process.env.SHOTS) {
     await mkdir(process.env.SHOTS, { recursive: true })
@@ -191,21 +190,19 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click()
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${profile}-host-expiry-phone.png`), animations: 'disabled' })
 
-  // Reconnecting updates the date and removes the persistent Activity warning.
+  // Reconnecting updates the date and settles the warning.
   await setDate(30)
   await page.getByRole('button', { name: 'Revérifier la connexion de l’hôte', exact: true }).click()
   await page.getByText('Renouvelle la connexion maintenant', { exact: false }).waitFor({ state: 'hidden' })
-  // The label gains "· Mise à jour disponible" whenever GitHub has a newer release than this build.
-  await page.getByRole('button', { name: /^Ouvrir la navigation/ }).click()
-  await page.locator('[data-nav-space="activity"]').click()
-  await activity.waitFor()
-  assert.equal(await activity.getByRole('link', { name: /Connexion Claude à renouveler/ }).count(), 0)
-  // The renewal settled the warning: the history says so.
+  await bellSays('Rien de nouveau')
+  // A phone gets the list as a page; the message says the renewal settled it.
   await page.goto(`${base}/notifications`)
-  await page.locator('[data-notification-row="credentialExpiry"]').first().getByText('Résolue', { exact: true }).waitFor()
+  await page.locator('main [data-notification-row="credentialExpiry"]').first().click()
+  await message.getByText('Résolue', { exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the message fits a phone')
   assert.deepEqual(errors, [])
   await context.close()
-  console.log(`OK ${profile}: actual CLI fixture, admin status, Activity, notification WebSocket, account dialog, renewal, 1440px and 390px.`)
+  console.log(`OK ${profile}: actual CLI fixture, admin status, Notifications (bell, message, read state, list), notification WebSocket, account dialog, renewal, 1440px and 390px.`)
 }
 
 try {

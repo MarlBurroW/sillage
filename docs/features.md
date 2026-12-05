@@ -231,25 +231,27 @@ The periodic cleanup removes expired, revoked and orphaned files.
 - **Installable PWA with notifications.** In-app toasts for questions and decisions,
   push notifications on other devices, and silence while you already have the
   conversation open. Manage subscribed devices and send a test from Settings.
-- **Notification history.** Everything Sillage told you stays 90 days in a history,
-  opened from Activity's history button, including what your settings keep silent.
-  A failing task, a full disk or a sign-in about to expire also stays in Activity
-  until you dismiss it or it settles by itself.
+- **Notifications space.** A bell in the rail gathers the messages Sillage and your
+  automations send you: a failing task, a full disk, a sign-in about to expire, a new
+  release, a task's report. Its column lists them for 90 days, unread ones marked,
+  including what your settings keep silent, and each opens in full with its text,
+  files and buttons. What waits on your answer, a session's request or a decision,
+  stays in Activity, where you answer it.
 - **Buttons on notifications.** Answer a decision with one of its options, run a
   failing task again, sign the Claude CLI back in, or start the update a new
-  release announces, from the toast or the history. A button pressed on a phone's
+  release announces, from the toast or the message. A button pressed on a phone's
   system notification opens Sillage and asks before acting.
 - **Rich notifications.** A notification can carry Markdown, with its card and
-  session references as links, and up to five files: images show in the history and
-  the toast, other files are one click away. Each recipient keeps a copy for as long
+  session references as links, and up to five files: images show on the message and
+  in the toast, other files are one click away. Each recipient keeps a copy for as long
   as the notification.
 - **Messages from tasks and automations.** A scheduled task, an automation or the board
   maintenance can tell you something with `notify_user`, once per run: its own text,
   files from its working tree (a report, a build, a screenshot), links, and buttons
   running project actions you already approved. It arrives like any notification, and
   can be muted on its own in Settings › Notifications. A noisy task or automation can
-  be silenced from its card or page: its notifications stay in the history, without
-  toast, push, sound or Activity row, and only for you.
+  be silenced from its card, its page or one of its messages: they stay listed, without
+  toast, push, sound or unread mark, and only for you.
 - **Dictation** biased with a lexicon read from the project itself plus the
   current branch, then an optional cleanup pass. Any OpenAI-format endpoint.
 - **Continue a conversation in another CLI.** From Claude Code to Codex, OpenCode or

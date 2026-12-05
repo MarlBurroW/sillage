@@ -1,6 +1,6 @@
 import { benchmarkPath, conversationPath, type BenchmarkDto } from '@sillage/protocol'
-import type { ConversationDto, DecisionDto, NotificationDto, ProjectDto } from '@sillage/protocol'
-import { CircleHelp, FlaskConical, History, LayoutGrid, X } from 'lucide-react'
+import type { ConversationDto, DecisionDto, ProjectDto } from '@sillage/protocol'
+import { CircleHelp, FlaskConical, LayoutGrid } from 'lucide-react'
 import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { activitySectionOf, activityWallPath, type ActivityEntry, type ActivitySection } from '../../lib/activity'
 import type { WaitingRun } from '../../lib/benchmarks'
@@ -8,23 +8,22 @@ import { openDecision } from '../../lib/decisions'
 import { useTranslate } from '../../lib/i18n'
 import { shadowedBySection, useSessionViews, viewName } from '../../lib/session-views'
 import { decisionQuestion } from '../decisions/decision-text'
-import { describeKeptNotification } from '../notifications/describe'
-import { NotificationTargetLink } from '../notifications/NotificationTargetLink'
 import { Tooltip } from '../ui/Tooltip'
 import { cx } from '../ui'
 import { ColumnHead, ColumnHeading, useNavChrome } from './chrome'
 import { SessionRow, type FavoriteMutation } from './SessionRow'
 
 /**
- * Everything that asks for attention across projects, in one list: what waits on the user, what
- * works, what changed unseen, and the sessions kept at hand. A new kind of attention becomes a row
- * here, never another counter elsewhere in the navigation.
+ * The sessions across projects and what they ask, in one list: what waits on the user's answer,
+ * what works, what changed unseen, and the sessions kept at hand. A new kind of question becomes a
+ * row here, never another counter elsewhere in the navigation; a message that waits on nobody goes
+ * to Notifications instead.
  *
  * Beside the page, the list drives the wall: a heading fills it with its section, a row brings its
  * tile forward. In a phone drawer the wall cannot stand beside the list, so rows open their
  * conversation and headings lead to the wall.
  */
-export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRuns, unread, decisions, notices, dismissNotice, favorites, projects, toggleFavorite }: {
+export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRuns, unread, decisions, favorites, projects, toggleFavorite }: {
   awaiting: ActivityEntry[]
   running: ActivityEntry[]
   runningBenchmarks: BenchmarkDto[]
@@ -32,10 +31,6 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
   waitingRuns: WaitingRun[]
   unread: ActivityEntry[]
   decisions: DecisionDto[]
-  /** Unread notifications whose source has no row of its own here: a failing task, a full disk, a sign-in about to expire. */
-  notices: NotificationDto[]
-  /** Marks one read: it leaves Activity and stays in the history. */
-  dismissNotice: (id: string) => void
   /** Account bookmarks across projects, archived threads included: archiving must not hide them. */
   favorites: ConversationDto[]
   projects: ProjectDto[]
@@ -72,7 +67,7 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
     current: shownSection === section,
     onClick: onNavigate,
   })
-  const blocked = awaiting.length + decisions.length + waitingRuns.length + notices.length
+  const blocked = awaiting.length + decisions.length + waitingRuns.length
   const runningCount = running.length + runningBenchmarks.length
   const quiet = blocked === 0 && runningCount === 0 && unread.length === 0
 
@@ -83,8 +78,9 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
         {wide ? null : <Tooltip label={t('shell.activity.wall')} side="bottom">
           <NavLink to="/wall" end onClick={onNavigate} aria-label={t('shell.activity.wall')} className="sidebar-add-session"><LayoutGrid size={15} /></NavLink>
         </Tooltip>}
-        <Tooltip label={t('notifications.history')} side="bottom">
-          <NavLink to="/notifications" onClick={onNavigate} aria-label={t('notifications.history')} className="sidebar-add-session"><History size={15} /></NavLink>
+        {/* Answered and expired decisions: the questions' own history, the way Notifications keeps messages. */}
+        <Tooltip label={t('decision.sidebar.history')} side="bottom">
+          <NavLink to="/decisions" onClick={onNavigate} aria-label={t('decision.sidebar.history')} className="sidebar-add-session"><CircleHelp size={15} /></NavLink>
         </Tooltip>
       </>} />
       <div className="nav-column-scroll nav-column-sections" data-nav-activity>
@@ -92,26 +88,6 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
         {blocked > 0 ? <section aria-label={t('shell.activity.awaiting')} data-activity-section="awaiting">
           <ColumnHeading label={t('shell.activity.awaiting')} count={blocked} tone="caution" link={heading('awaiting')} />
           <ul className="flex flex-col gap-px">
-            {notices.map((notice) => {
-              const view = describeKeptNotification(notice, t)
-              const Icon = view.icon
-              return (
-                <li key={notice.id} className="sidebar-session sidebar-session-wide" data-activity-notification={notice.kind}>
-                  <NotificationTargetLink target={view.target} className="sidebar-session-link" onOpen={onNavigate}>
-                    <Icon size={16} className="text-caution" />
-                    <span className="sidebar-session-text">
-                      <span className="sidebar-session-title">{view.title}</span>
-                      <span className="sidebar-session-project"><span>{view.headline}</span></span>
-                    </span>
-                  </NotificationTargetLink>
-                  <span className="sidebar-session-actions">
-                    <Tooltip label={t('notifications.dismiss')} side="bottom">
-                      <button type="button" aria-label={t('notifications.dismiss')} className="sidebar-session-menu" onClick={() => dismissNotice(notice.id)}><X size={15} /></button>
-                    </Tooltip>
-                  </span>
-                </li>
-              )
-            })}
             {decisions.map((decision) => (
               <li key={decision.id} className="sidebar-session sidebar-session-wide">
                 <button type="button" className="sidebar-session-link" onClick={() => { openDecision(decision.id); onNavigate() }}>

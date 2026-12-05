@@ -931,8 +931,10 @@ repeats the rule for whoever adds one:
 - a place with its own list is a rail entry, and its column belongs to it;
 - a view of a project is an entry in the project column's view bar, an icon with the one
   figure worth a glance (five at most; beyond that it goes on the project page);
-- something that needs the user's attention is a kind of row in Activity, never
-  a new counter elsewhere;
+- something that waits on the user's answer (a session's request, a decision) is a
+  kind of row in Activity, never a new counter elsewhere; a message that waits on
+  nobody goes to Notifications (only a question carries reply buttons: that is the
+  test);
 - anything else lives in settings or on the project page, reachable from the palette.
 
 Spaces without a list (services, settings) show no column: they carry their own
@@ -2204,9 +2206,18 @@ decision, scheduled task, or a `system` name such as `storage-disk`):
   requests when its status leaves `awaiting_input` (Activity's own waiting test), a
   usage limit when a turn runs again, a failing task at its next success or
   deletion, storage and sign-in warnings when the condition clears.
-- **Activity lists a notification as a row** only when its source has no row there
-  already (sessions and decisions do); dismissing marks it read. The history page
-  (`/notifications`) shows everything, 90 days, purged nightly.
+- **Questions and messages part ways by kind** (`QUESTION_NOTIFICATION_KINDS`): a
+  session's request and a decision ask for an answer, and Activity lists what asks as
+  rows; everything else is a message. The **Notifications** rail entry is the
+  messages' space: its column lists them latest first (`GET /api/notifications`,
+  questions left out), unread ones with the session list's unread mark, and the bell
+  shows the unread dot with the count in its tooltip (`/api/notifications/inbox`:
+  unread, unresolved, not muted). Each message opens in full at
+  `/notifications/<id>`, which reads it; beside the column, entering the space opens
+  the newest unread one, while a phone's page shows the list, since its drawer would
+  cover a message opened behind it. Questions are still kept, for their toasts and
+  buttons; a session's thread and the decisions page hold what was answered. Kept 90
+  days, purged nightly.
 
 The stored `data` is the toast's facts, so text is composed in the reader's language;
 a client that does not know them falls back to the producer's own title and body.
@@ -2225,20 +2236,21 @@ A button acts once: its result (`done`, or `already` when the source was settled
 elsewhere) replaces the buttons on every device and marks the notification read. A
 refused press keeps them and says why. Toasts receive the record with the WebSocket
 `notify` message; pushes carry at most two buttons where the platform shows them (not
-Safari or iOS), and pressing one opens `/notifications?act=<id>:<button>`, which asks
-before acting. Producers: decisions (their options; worktree proposals are retired),
+Safari or iOS), and pressing one opens `/notifications?act=<id>:<button>`, which leads
+to that notification's page and asks there before acting (a question's too, though the
+list leaves questions to Activity). Producers: decisions (their options; worktree proposals are retired),
 failing scheduled tasks (run again; webhook automations replay from their log
 instead), the host sign-in warning (sign in again), and `UpdateNotices`, which tells
 administrators of each new release once, on installer and Docker instances.
 
 **Rich notifications.** Shipped as a capability; agent and check-script producers come
-next. A notification can carry `markdown` (the history renders it like a message, card
-and session references included; `body` stays the plain line for toasts and pushes)
+next. A notification can carry `markdown` (its page renders it in full like a message,
+card and session references included; `body` stays the plain line for toasts and pushes)
 and `attachments`: at most five files of 10 MB (`checkNotificationContent` refuses
 more, and nothing is sent). Files are copied into the attachments store at dispatch,
 one copy per recipient (`attachments.notification_id`), so they outlive the run's
 worktree; a repeat that merges replaces them. Only the recipient reads them through
-`/api/attachments/:id`, and nobody deletes them from the history. When the notification
+`/api/attachments/:id`, and nobody deletes them from the list. When the notification
 goes (retention purge, project deletion), the foreign key sets `notification_id` null
 and the orphan collection removes the file. Pushes stay text: the service worker has
 no session to fetch a file with.
@@ -2253,8 +2265,9 @@ text limits, reads `files` from the session's tree (`resolveConversationCwd`,
 buttons for approved project actions only, then dispatches. One notice per run (tag
 `notice-<conversation>`): a second call is refused with the first one's title. A task's
 notices share its source, so the task's next success settles only its `scheduleFailed`
-warning. The toast and the Activity row lead to the notice in the history
-(`/notifications?focus=<id>`, read on arrival), which links back to the session; a run
+warning. The toast and the push lead to the notice's own page (`/notifications/<id>`,
+read on arrival; the producer's `/notifications` gains the ID at dispatch), which links
+back to the session; a run
 button starts the action in that session's tree, under the Actions menu's rule (visible
 project, approved action).
 
@@ -2269,9 +2282,11 @@ the failure series; output the notice cannot carry fails the run with the reason
 the failure notification then announces.
 
 **Per-source mutes.** Shipped. `notification_mutes` holds one row per account and source:
-a muted source's notifications are still kept, but `dispatch` skips the sound, the toast
-and the push, and the inbox query leaves them out of Activity (at read time, so muting
-clears the rows already there and unmuting brings them back). Personal, never a setting
+a muted source's notifications are still kept and listed, but `dispatch` skips the
+sound, the toast and the push, and they count as nothing unread: the inbox query leaves
+them out of the bell's count at read time (so muting quiets what is already there and
+unmuting brings it back), and the list drops their unread mark. A message from a task
+shows the same bell in its page's header. Personal, never a setting
 of the task: anyone who sees the task may mute it for themselves (`PUT
 /api/notifications/mutes`, tasks and automations only for now), and the bell on the
 task card and the automation page shows to the task's owner, the one who receives its

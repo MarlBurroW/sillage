@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { MarkNotificationsReadBody, MuteNotificationsBody, NotificationDto, NotificationInboxDto, NotificationMutesDto, NotificationPageDto } from '@sillage/protocol'
+import type { MarkNotificationsReadBody, MuteNotificationsBody, NotificationDto, NotificationInboxDto, NotificationMutesDto, NotificationPageDto, NotificationSource } from '@sillage/protocol'
 import { api } from './api'
 import { useCurrentUser } from './session'
 import { wsClient } from './ws-client'
@@ -9,8 +9,9 @@ import { wsClient } from './ws-client'
 const notificationsKey = (userId: string | undefined) => ['notifications', userId]
 
 /**
- * Unread notifications Activity lists as rows. Refetched on the server's change signal, and every
- * minute as a fallback: a deleted task settles its warning without a live signal.
+ * Messages still to read, which the rail's Notifications entry counts. Refetched on the server's
+ * change signal, and every minute as a fallback: a deleted task settles its warning without a
+ * live signal.
  */
 export function useNotificationInbox() {
   const { data: user } = useCurrentUser()
@@ -23,7 +24,7 @@ export function useNotificationInbox() {
   })
 }
 
-/** The account's notification history, latest first, one page at a time. */
+/** The account's messages, latest first, one page at a time. Questions stay in Activity. */
 export function useNotificationHistory() {
   const { data: user } = useCurrentUser()
   return useInfiniteQuery({
@@ -35,7 +36,7 @@ export function useNotificationHistory() {
   })
 }
 
-/** Marks notifications read: they leave Activity and stay in the history. */
+/** Marks notifications read: they stop counting and stay in the list. */
 export function useMarkNotificationsRead() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -78,11 +79,28 @@ export function useNotificationMutes() {
   })
 }
 
+/**
+ * Whether a source is silenced, as a test. Its messages stay listed and count as nothing to read,
+ * as the server's count already does.
+ */
+export function useIsMuted(): (source: NotificationSource) => boolean {
+  const { data: mutes } = useNotificationMutes()
+  return useCallback(
+    (source: NotificationSource) => mutes?.some((mute) => mute.source.type === source.type && mute.source.id === source.id) ?? false,
+    [mutes],
+  )
+}
+
+/** Still asks for a look: neither read nor settled by its source since. */
+export function isUnread(notification: NotificationDto): boolean {
+  return notification.readAt === null && notification.resolvedAt === null
+}
+
 export function useSetNotificationMute() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: MuteNotificationsBody) => api.put<void>('/api/notifications/mutes', body),
-    // Activity's rows follow the mutes too.
+    // The rail's count follows the mutes too.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   })
 }

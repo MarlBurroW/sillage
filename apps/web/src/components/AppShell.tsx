@@ -75,8 +75,8 @@ export function AppShell() {
   const consumptionRoute = useMatch('/consumption')
   const resourcesRoute = useMatch('/resources')
   const wallRoute = useMatch('/wall')
-  // Activity's history pages carry their own header and menu button, like the wall.
-  const notificationsRoute = useMatch('/notifications')
+  // Notifications and Activity's decisions carry their own header and menu button, like the wall.
+  const notificationsRoute = useMatch('/notifications/*')
   const decisionsRoute = useMatch('/decisions')
   const schedulesRoute = useMatch('/p/:projectId/schedules')
   const automationRoute = useMatch('/p/:projectId/schedules/:taskId')

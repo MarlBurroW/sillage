@@ -1,5 +1,5 @@
 import { Bell, CalendarX2, CircleArrowUp, CircleHelp, Database, Globe, Hourglass, KeyRound, MessageSquareText, ShieldQuestion, type LucideIcon } from 'lucide-react'
-import { conversationPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
+import { NOTIFICATIONS_PATH, conversationPath, notificationPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/attachments'
 import { openDecision } from '../../lib/decisions'
@@ -11,8 +11,8 @@ import { toastQuestion } from '../decisions/decision-text'
 export type NotificationTarget = { to: string } | { decisionId: string }
 
 /**
- * What a notification says, in the reader's language. One composition shared by the toast,
- * Activity's row and the history page, each laying it out its own way.
+ * What a notification says, in the reader's language. One composition shared by the toast, the
+ * Notifications list and a message's page, each laying it out its own way.
  */
 export interface NotificationView {
   icon: LucideIcon
@@ -51,7 +51,7 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         headline: notification.body || notification.sourceLabel,
         detail: [notification.sourceLabel, notification.projectName].filter(Boolean).join(' · ') || null,
         openLabel: t('notifications.notice.open'),
-        target: recordId ? { to: `/notifications?focus=${encodeURIComponent(recordId)}` } : { to: noticeOrigin(notification).to },
+        target: recordId ? { to: notificationPath(recordId) } : { to: noticeOrigin(notification).to },
       }
     case 'storage':
       return {
@@ -174,7 +174,7 @@ export function actionResultText(result: NotificationActionResult, actions: Noti
 export function noticeOrigin(notice: Extract<InAppNotification, { kind: 'notice' }>): { to: string; kind: 'session' | 'task' } {
   if (notice.conversationId) return { kind: 'session', to: conversationPath({ projectId: notice.projectId, id: notice.conversationId }) }
   if (notice.taskId) return { kind: 'task', to: `/p/${notice.projectId}/schedules/${notice.taskId}` }
-  return { kind: 'task', to: '/notifications' }
+  return { kind: 'task', to: NOTIFICATIONS_PATH }
 }
 
 export function openNotificationTarget(target: NotificationTarget, navigate: NavigateFunction): void {

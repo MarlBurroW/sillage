@@ -10,12 +10,14 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// Notification history end to end on the demo database: Activity lists only what has no row of
-// its own, a dismissed row stays in the history, pages load, everything can be marked read, and a
-// notification from a newer server falls back to its own text. Buttons: a decision answers from
-// its row, a refused run says why, the update button opens About's confirmation, and a button
-// pressed on a system notification is confirmed in the app. Records are written straight into
-// the database before the server starts: producers have their own checks
+// The Notifications space end to end on the demo database. Activity keeps what waits on an answer
+// (decisions, session requests) and lists no message; the rail's bell counts unread messages with
+// the unread dot; its column lists messages only, a page at a time, and the newest unread opens in
+// full, read on arrival. A message's page shows its Markdown, files, origin and buttons: a refused
+// run says why, a task is muted from its message, the update button opens About's confirmation, a
+// button pressed on a system notification is confirmed there, and a newer server's kind falls back
+// to its own text. Marking all read quiets the bell; a phone gets the list as a page. Records are
+// written straight into the database before the server starts: producers have their own checks
 // (claude-login-expiry-ui-check covers a real one, live over the WebSocket).
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
@@ -50,7 +52,7 @@ async function ready(url, child) {
   throw new Error(`Fixture did not start: ${child.diagnostics}`)
 }
 
-/** Writes the history the page will show: three Activity rows, history-only sources, pending decisions, rich content, an unknown kind and old read entries. */
+/** Writes what the space will show: unread messages, questions it must leave to Activity, rich content, an unknown kind and old read entries. */
 async function seedHistory(dataDir) {
   const db = new DatabaseSync(join(dataDir, 'sillage.db'))
   const user = db.prepare("select id from users where username = 'alex'").get()
@@ -102,7 +104,7 @@ async function seedHistory(dataDir) {
   }
   await attach('rich-image', 'fiche.png', 'image/png', (path) => copyFile(join(webDir, 'public', 'icon-192.png'), path))
   await attach('rich-report', 'rapport.txt', 'text/plain', (path) => writeFile(path, 'Publiée à 14:02.\n'))
-  // A session's own message (notify_user), unread: its Activity row leads to it in the history.
+  // A session's own message (notify_user), unread and the newest: the bell opens on it.
   add('notice', 'notice', ['schedule', 'store-watch'], {
     kind: 'notice', title: 'Fiche du store validée', body: 'La revue Google est passée.', conversationId: session.id, projectId: project.id,
     projectName: 'Nimbus', sourceLabel: 'Veille du store', sourceKind: 'schedule',
@@ -166,117 +168,122 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
 
-  // Activity lists the failing task and the full disk, not the decision or the session request:
-  // those have their own rows there.
+  // Activity keeps what waits on an answer: the two decisions are there, and no message.
   await page.goto(`${base}/p/${projectId}`)
   await page.locator('[data-nav-space="activity"]').click()
   const activity = page.locator('[data-nav-activity]')
-  const rows = activity.locator('[data-activity-notification]')
-  await rows.first().waitFor()
-  assert.deepEqual(await rows.evaluateAll((items) => items.map((item) => item.getAttribute('data-activity-notification'))), ['notice', 'update', 'scheduleFailed', 'storage'])
-  const failing = activity.locator('[data-activity-notification="scheduleFailed"]')
-  await failing.getByText('Une tâche planifiée échoue').waitFor()
-  await failing.getByText('Veille du store').waitFor()
-  assert.equal(await failing.getByRole('link').getAttribute('href'), `/p/${projectId}/schedules/nightly`)
-  if (shots) await page.screenshot({ path: join(shots, 'activity-notifications-wide.png'), animations: 'disabled' })
+  const awaiting = activity.locator('[data-activity-section="awaiting"]')
+  await awaiting.getByText('Publier la nouvelle version ?').waitFor()
+  await awaiting.getByText('Supprimer les anciennes branches ?').waitFor()
+  assert.equal(await activity.locator('[data-notification-row], [data-activity-notification]').count(), 0, 'Messages are not Activity rows')
+  // The bell counts unread messages with the unread dot: the orange count is for what waits on an answer.
+  const bell = page.locator('[data-nav-space="notifications"]')
+  const bellSays = (label) => page.waitForFunction((expected) => document.querySelector('[data-nav-space="notifications"]')?.getAttribute('aria-label') === expected, `Notifications — ${label}`)
+  await bellSays('4 non lues')
+  await bell.locator('.nav-tone-unread').waitFor()
+  if (shots) await page.screenshot({ path: join(shots, 'activity-questions-wide.png'), animations: 'disabled' })
 
-  // A session's message leads to itself in the history, read on arrival, with its text, its file,
-  // the session that sent it, and a link that opens outside Sillage.
+  // The bell opens the space on the newest unread message, read on arrival: its text, its file, the
+  // session that sent it, and a link that opens outside Sillage.
   await context.route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Store</title>' }))
-  await activity.locator('[data-activity-notification="notice"]').getByRole('link').click()
-  const noticeRow = page.locator('[data-notification-row="notice"]').filter({ hasText: 'Fiche du store validée' })
-  await noticeRow.and(page.locator('[data-focused]')).waitFor()
-  assert.equal(new URL(page.url()).searchParams.get('focus'), 'notice')
-  await noticeRow.locator('strong', { hasText: 'après deux jours' }).waitFor()
-  await noticeRow.getByRole('img', { name: 'capture.png' }).waitFor()
-  assert.equal(await noticeRow.getByRole('link', { name: 'Ouvrir la session qui l’a envoyé' }).getAttribute('href'), `/p/${projectId}/c/${sessionId}`)
+  await bell.click()
+  await page.waitForURL(`${base}/notifications/notice`)
+  const column = page.locator('[data-nav-notifications]')
+  const list = column.locator('[data-notification-list] > li')
+  const detail = page.locator('main [data-notification-detail]')
+  await detail.locator('strong', { hasText: 'après deux jours' }).waitFor()
+  await detail.getByRole('img', { name: 'capture.png' }).waitFor()
+  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la session qui l’a envoyé' }).getAttribute('href'), `/p/${projectId}/c/${sessionId}`)
+  const noticeRow = column.locator('[data-notification-row="notice"]').filter({ hasText: 'Fiche du store validée' })
+  assert.equal(await noticeRow.getAttribute('aria-current'), 'page')
   await noticeRow.and(page.locator(':not([data-unread])')).waitFor()
-  if (shots) await page.screenshot({ path: join(shots, 'notice-focus-wide.png'), animations: 'disabled' })
-  const [store] = await Promise.all([page.waitForEvent('popup'), noticeRow.getByRole('button', { name: 'Voir le store', exact: true }).click()])
+  await bellSays('3 non lues')
+  if (shots) await page.screenshot({ path: join(shots, 'notice-wide.png'), animations: 'disabled' })
+  const [store] = await Promise.all([page.waitForEvent('popup'), detail.getByRole('button', { name: 'Voir le store', exact: true }).click()])
   await store.waitForURL('https://example.test/store')
   await store.close()
-  await activity.locator('[data-activity-notification="notice"]').waitFor({ state: 'detached' })
 
-  // Dismissing takes the row out of Activity, not out of the history.
-  const disk = activity.locator('[data-activity-notification="storage"]')
-  await disk.hover()
-  await disk.getByRole('button', { name: 'Retirer d’Activité', exact: true }).click()
-  await disk.waitFor({ state: 'hidden' })
+  // The column lists messages only, a page at a time; a newer server's kind shows its own text.
+  assert.equal(await list.count(), 50, 'One page at a time')
+  assert.equal(await column.locator('[data-notification-row="decision"], [data-notification-row="cliRequest"]').count(), 0, 'Questions stay in Activity')
+  await column.getByText('Extension publiée', { exact: true }).waitFor()
+  await column.getByText('Sillage est en ligne sur le Chrome Web Store.', { exact: true }).waitFor()
+  const total = 57
+  await column.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).click()
+  await list.nth(total - 1).waitFor()
+  assert.equal(await list.count(), total)
+  await column.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).waitFor({ state: 'hidden' })
 
-  // The column head's history button, beside the wall.
-  await page.getByRole('link', { name: 'Historique des notifications', exact: true }).click()
-  await page.getByRole('heading', { name: 'Notifications', exact: true }).waitFor()
-  const history = page.locator('[data-notification-history] > li')
-  await history.first().waitFor()
-  assert.equal(await history.count(), 50, 'One page at a time')
-  const total = 60
-  const diskEntry = page.locator('[data-notification-row="storage"]').filter({ hasText: 'sur le disque des données' })
-  await diskEntry.waitFor()
-  assert.equal(await diskEntry.getAttribute('data-unread'), null, 'Dismissed: read, still listed')
-  const failingEntry = page.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Veille du store' })
-  assert.equal(await failingEntry.getAttribute('data-unread'), 'true')
-  await failingEntry.getByText('Non lue', { exact: true }).waitFor()
-  await page.locator('[data-notification-row="cliRequest"]').getByText('Résolue', { exact: true }).waitFor()
-  await page.locator('[data-notification-row="decision"]').getByText('Publier la nouvelle version ?').waitFor()
-  await page.getByText('Extension publiée', { exact: true }).waitFor()
-  await page.getByText('Sillage est en ligne sur le Chrome Web Store.', { exact: true }).waitFor()
-  assert.equal(await page.locator('[data-notification-row="decision"]').count(), 2, 'History-only sources are listed here')
-  if (shots) await page.screenshot({ path: join(shots, 'history-wide.png'), animations: 'disabled', fullPage: false })
+  // A failing task: the message leads to the task, and running it again is refused with a reason.
+  const failingRow = column.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Une tâche planifiée échoue' })
+  assert.equal(await failingRow.getAttribute('data-unread'), 'true')
+  await failingRow.click()
+  await page.waitForURL(`${base}/notifications/failing`)
+  await detail.getByText('The CLI ended in error.').waitFor()
+  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la tâche' }).getAttribute('href'), `/p/${projectId}/schedules/nightly`)
+  await detail.getByRole('button', { name: 'Relancer', exact: true }).click()
+  await detail.getByRole('alert').waitFor()
+  await detail.getByRole('button', { name: 'Relancer', exact: true }).waitFor()
+  await bellSays('2 non lues')
+  if (shots) await page.screenshot({ path: join(shots, 'failing-wide.png'), animations: 'disabled' })
 
-  // A producer's rich content: Markdown with its card reference as a link, the image opening in the
-  // viewer, the report one click away, and long text folded until asked.
-  const rich = page.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Rapport de publication' })
-  const content = rich.locator('[data-notification-content]')
+  // A producer's rich content, in full on its page: Markdown with its card reference as a link, the
+  // image opening in the viewer, and the report one click away.
+  await column.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Rapport de publication' }).click()
+  await page.waitForURL(`${base}/notifications/rich`)
+  const content = detail.locator('[data-notification-content]')
   await content.locator('strong', { hasText: 'fiche' }).waitFor()
   assert.equal(await content.getByRole('link', { name: 'voir le store' }).getAttribute('href'), 'https://example.test/sillage')
   // Card references become the same `#12` buttons as in a conversation, previewing the card.
   await content.locator(`button.sg-card-ref[data-sg-card="${cardNumber}"]`).waitFor()
-  await content.getByRole('button', { name: 'Tout afficher', exact: true }).click()
   await content.getByText('Point 12 du rapport de publication.').waitFor()
-  await content.getByRole('button', { name: 'Réduire', exact: true }).waitFor()
-  await content.getByRole('img', { name: 'fiche.png' }).waitFor()
-  if (shots) {
-    await rich.scrollIntoViewIfNeeded()
-    await page.screenshot({ path: join(shots, 'history-rich-wide.png'), animations: 'disabled' })
-  }
+  if (shots) await page.screenshot({ path: join(shots, 'rich-wide.png'), animations: 'disabled' })
   await content.getByRole('img', { name: 'fiche.png' }).click()
   const viewer = page.getByRole('dialog')
   await viewer.waitFor()
   await page.keyboard.press('Escape')
   await viewer.waitFor({ state: 'hidden' })
-  const report = content.getByRole('link', { name: /rapport\.txt/ })
-  const reportHref = await report.getAttribute('href')
+  const reportHref = await content.getByRole('link', { name: /rapport\.txt/ }).getAttribute('href')
   assert.equal(await (await context.request.get(`${base}${reportHref}`)).text(), 'Publiée à 14:02.\n')
 
-  // A check script's notice: no session behind it, so it leads to the task, and the task's history
-  // says the run notified rather than ran.
-  const checkNotice = page.locator('[data-notification-row="notice"]').filter({ hasText: 'Codex 0.175.0 est sorti' })
-  await checkNotice.getByText('CLI release watch', { exact: true }).first().waitFor()
-  assert.equal(await checkNotice.getByRole('link', { name: 'Ouvrir la tâche qui l’a envoyé' }).getAttribute('href'), `/p/${watch.projectId}/schedules/${watch.id}`)
+  // A check script's notice: no session behind it, so it leads to the task. Its owner silences the
+  // task from the message itself, and the bell in the header says so without hovering.
+  await column.locator('[data-notification-row="notice"]').filter({ hasText: 'Codex 0.175.0 est sorti' }).click()
+  await detail.getByText('CLI release watch', { exact: true }).first().waitFor()
+  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la tâche qui l’a envoyé' }).getAttribute('href'), `/p/${watch.projectId}/schedules/${watch.id}`)
+  const mute = page.getByRole('button', { name: 'Couper ses notifications', exact: true })
+  assert.equal(await mute.getAttribute('aria-pressed'), 'false')
+  await mute.click()
+  const silenced = page.getByRole('button', { name: 'Rétablir ses notifications', exact: true })
+  await silenced.waitFor()
+  assert.equal(await silenced.getAttribute('aria-pressed'), 'true')
+  const mutes = await (await context.request.get(`${base}/api/notifications/mutes`)).json()
+  assert.deepEqual(mutes.mutes.map((entry) => entry.source), [{ type: 'schedule', id: watch.id }])
 
-  // A decision answers from its row: the result replaces the buttons, and the decision is closed.
-  const decisionEntry = page.locator('[data-notification-row="decision"]').filter({ hasText: 'Publier la nouvelle version ?' })
-  await decisionEntry.getByRole('button', { name: 'Oui', exact: true }).click()
-  await decisionEntry.getByText('Répondu : Oui', { exact: true }).waitFor()
-  await decisionEntry.getByText('Résolue', { exact: true }).waitFor()
-  assert.equal(await decisionEntry.getByRole('button', { name: 'Non', exact: true }).count(), 0)
-  const answered = await (await context.request.get(`${base}/api/decisions/d1`)).json()
-  assert.deepEqual([answered.status, answered.answer?.option], ['answered', 'Oui'])
+  // Addresses from before the space had pages lead to the message they name.
+  await page.goto(`${base}/notifications?focus=disk`)
+  await page.waitForURL(`${base}/notifications/disk`)
+  await detail.getByText('Ouvrir le stockage').waitFor()
+  await bellSays('1 non lues')
 
-  // A refused run says why and keeps its button.
-  await failingEntry.getByRole('button', { name: 'Relancer', exact: true }).click()
-  await failingEntry.getByRole('alert').waitFor()
-  await failingEntry.getByRole('button', { name: 'Relancer', exact: true }).waitFor()
-  if (shots) await page.screenshot({ path: join(shots, 'history-actions-wide.png'), animations: 'disabled', fullPage: false })
+  // Marking everything read, from the column's head, leaves no unread row and quiets the bell.
+  const markAll = page.locator('[data-nav-column="notifications"]').getByRole('button', { name: 'Tout marquer comme lu', exact: true })
+  await markAll.click()
+  await markAll.waitFor({ state: 'detached' })
+  assert.equal(await column.locator('[data-unread]').count(), 0)
+  await bellSays('Rien de nouveau')
+  await bell.locator('.nav-tone-unread').waitFor({ state: 'detached' })
 
-  // A button pressed on a system notification opens here and asks before acting.
+  // A button pressed on a system notification lands on its message and asks before acting, even
+  // for a question, which the list itself leaves to Activity.
   await page.goto(`${base}/notifications?act=${encodeURIComponent('decision-push:option-1')}`)
+  await page.waitForURL(/\/notifications\/decision-push/)
   const confirm = page.getByRole('dialog', { name: 'Décision à prendre' })
   await confirm.getByText('Supprimer les anciennes branches ?').waitFor()
   if (shots) await page.screenshot({ path: join(shots, 'pressed-confirm-wide.png'), animations: 'disabled' })
   await confirm.getByRole('button', { name: 'Non', exact: true }).click()
   await confirm.waitFor({ state: 'hidden' })
-  await page.locator('[data-notification-row="decision"]').filter({ hasText: 'Supprimer les anciennes branches ?' }).getByText('Répondu : Non', { exact: true }).waitFor()
+  await detail.getByText('Répondu : Non', { exact: true }).waitFor()
   assert.equal(new URL(page.url()).searchParams.get('act'), null, 'The pressed button is consumed')
   assert.equal((await (await context.request.get(`${base}/api/decisions/d2`)).json()).answer?.option, 'Non')
 
@@ -294,9 +301,8 @@ try {
     await route.fulfill({ json: { ...real, workingSessions: 2 } })
   })
   // A fresh load: the version answer is cached for the session otherwise.
-  await page.goto(`${base}/notifications`)
-  await history.first().waitFor()
-  await page.locator('[data-notification-row="update"]').getByRole('button', { name: 'Mettre à jour', exact: true }).click()
+  await page.goto(`${base}/notifications/update`)
+  await detail.getByRole('button', { name: 'Mettre à jour', exact: true }).click()
   const updateConfirm = page.getByRole('dialog', { name: 'Mettre à jour vers 9.9.9 ?' })
   await updateConfirm.waitFor()
   await updateConfirm.getByText('2 sessions travaillent en ce moment.', { exact: true }).waitFor()
@@ -307,51 +313,44 @@ try {
   await updateConfirm.waitFor({ state: 'hidden' })
   await page.unroute('**/api/system/version*')
   await page.unroute('**/api/system/update/status')
-  await page.goto(`${base}/notifications`)
-  await history.first().waitFor()
 
-  await page.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).click()
-  await history.nth(total - 1).waitFor()
-  assert.equal(await history.count(), total)
-  await page.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).waitFor({ state: 'hidden' })
-
-  // Marking everything read empties Activity's rows and leaves no unread entry.
-  await page.getByRole('button', { name: 'Tout marquer comme lu', exact: true }).click()
-  await page.locator('[data-notification-history] [data-unread]').first().waitFor({ state: 'detached' })
-  await page.getByRole('button', { name: 'Tout marquer comme lu', exact: true }).waitFor({ state: 'hidden' })
-  // The history belongs to the Activity space: its column stays open beside the page.
-  await activity.waitFor()
-  await rows.first().waitFor({ state: 'detached' })
-
+  // The task's history says the run notified rather than ran, and its own bell shows the mute.
   await page.goto(`${base}/p/${watch.projectId}/schedules`)
   const watchCard = page.locator('li, article, section').filter({ hasText: 'CLI release watch' }).filter({ has: page.getByRole('button', { name: /^Historique/ }) }).last()
   await watchCard.getByRole('button', { name: /^Historique/ }).click()
   await watchCard.getByText('Notification envoyée', { exact: true }).waitFor()
-  // Its owner silences it for themselves: the bell says so without hovering.
-  const bell = watchCard.getByRole('button', { name: 'Couper ses notifications', exact: true })
-  assert.equal(await bell.getAttribute('aria-pressed'), 'false')
-  await bell.click()
-  const silenced = watchCard.getByRole('button', { name: 'Rétablir ses notifications', exact: true })
-  await silenced.waitFor()
-  assert.equal(await silenced.getAttribute('aria-pressed'), 'true')
-  const mutes = await (await context.request.get(`${base}/api/notifications/mutes`)).json()
-  assert.deepEqual(mutes.mutes.map((entry) => entry.source), [{ type: 'schedule', id: watch.id }])
+  assert.equal(await watchCard.getByRole('button', { name: 'Rétablir ses notifications', exact: true }).getAttribute('aria-pressed'), 'true')
   if (shots) await page.screenshot({ path: join(shots, 'schedule-muted-wide.png'), animations: 'disabled' })
 
-  // Decisions stay one click away from the history.
-  await page.goto(`${base}/notifications`)
-  await page.getByRole('link', { name: 'Toutes les décisions', exact: true }).click()
+  // Decisions, the questions' own history, stay one click away from Activity.
+  await page.locator('[data-nav-space="activity"]').click()
+  await page.locator('[data-nav-column="activity"]').getByRole('link', { name: 'Toutes les décisions', exact: true }).click()
   await page.getByRole('heading', { name: 'Décisions', exact: true }).waitFor()
 
+  // A phone gets the list as a page: its drawer holds the column and would cover a message opened
+  // behind it. A row opens the message.
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${base}/notifications`)
-  await history.first().waitFor()
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'The history fits a phone')
-  if (shots) await page.screenshot({ path: join(shots, 'history-phone.png'), animations: 'disabled' })
+  const phoneList = page.locator('main [data-notification-list] > li')
+  await phoneList.first().waitFor()
+  assert.equal(new URL(page.url()).pathname, '/notifications', 'Nothing opens, and nothing is read, behind the drawer')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'The list fits a phone')
+  if (shots) await page.screenshot({ path: join(shots, 'list-phone.png'), animations: 'disabled' })
+  await phoneList.filter({ hasText: 'Fiche du store validée' }).getByRole('link').click()
+  await page.waitForURL(`${base}/notifications/notice`)
+  await detail.locator('strong', { hasText: 'après deux jours' }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'A message fits a phone')
+  if (shots) await page.screenshot({ path: join(shots, 'notice-phone.png'), animations: 'disabled' })
+  // The drawer's rail has the bell too, and its column is the same list.
+  await page.getByRole('button', { name: /^Ouvrir la navigation/ }).click()
+  await page.locator('[data-nav-space="notifications"]').click()
+  await page.locator('[data-nav-notifications] [data-notification-list] > li').first().waitFor()
+  assert.equal(new URL(page.url()).pathname, '/notifications/notice', 'Choosing the space keeps the open message')
+  if (shots) await page.screenshot({ path: join(shots, 'drawer-phone.png'), animations: 'disabled' })
 
   assert.deepEqual(errors, [])
   await context.close()
-  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, rich content (Markdown, card link, image viewer, file, fold), session messages (focus, read on arrival, session link, outside link), check-script notices (task link, notified run), a task muted by its owner, buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
+  console.log('OK notifications: Activity keeps questions, bell count and unread dot, column of messages only (pages, unknown kind), newest unread opened and read on arrival, message pages (Markdown, card link, image viewer, file, session and task links, outside link), refused run, mute from a message, legacy addresses, mark all read, push button confirmed, update button, notified run, decisions link, 1440px and 390px (list page, message, drawer).')
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {
