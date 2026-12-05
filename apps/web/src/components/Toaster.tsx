@@ -12,6 +12,7 @@ import { CardLaunchToast } from './board/CardLaunchToast'
 import { AppUpdatedToast } from './whats-new/AppUpdatedToast'
 import { describeNotification, openNotificationTarget } from './notifications/describe'
 import { NotificationActionButtons } from './notifications/NotificationActionButtons'
+import { attachmentUrl } from './notifications/NotificationContent'
 
 /** Summarize beyond this count: screen-covering stacks are unreadable. */
 const VISIBLE = 2
@@ -68,6 +69,7 @@ function ToastCard({ id, notification, record }: { id: string; notification: InA
   // Facts from a newer server: the system notification and the history still carry its text.
   if (!view) return null
   const Icon = view.icon
+  const thumbnail = record?.attachments?.find((file) => file.inlineImage)
 
   return (
     <div role="status" className="surface pointer-events-auto flex gap-3 rounded-xl border border-accent/40 p-3.5 shadow-pop">
@@ -78,6 +80,8 @@ function ToastCard({ id, notification, record }: { id: string; notification: InA
         <p className="text-xs font-medium text-accent">{view.title}</p>
         <p className="mt-0.5 line-clamp-2 text-sm font-medium text-ink">{view.headline}</p>
         <p className="mt-0.5 truncate text-xs text-ink-faint">{view.detail}</p>
+        {/* The first image as a glance; the history holds the text and the other files. */}
+        {thumbnail ? <img src={attachmentUrl(thumbnail)} alt={thumbnail.filename} className="mt-2 max-h-24 rounded-md border border-line object-contain" /> : null}
         <div className="mt-2.5 flex flex-wrap items-start gap-2">
           <Button
             size="sm"

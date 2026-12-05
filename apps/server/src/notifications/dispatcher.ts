@@ -1,16 +1,22 @@
+import { basename } from 'node:path'
 import type { Db } from '@sillage/db'
-import type {
-  ConversationStatus,
-  InAppNotification,
-  NotificationAction,
-  NotificationActionResult,
-  NotificationDto,
-  NotificationKind,
-  NotificationPageDto,
-  NotificationRecordRef,
-  NotificationSource,
-  PushPayload,
+import {
+  NOTIFICATION_MAX_ATTACHMENT_BYTES,
+  NOTIFICATION_MAX_ATTACHMENTS,
+  NOTIFICATION_MAX_MARKDOWN_CHARS,
+  type AttachmentDto,
+  type ConversationStatus,
+  type InAppNotification,
+  type NotificationAction,
+  type NotificationActionResult,
+  type NotificationDto,
+  type NotificationKind,
+  type NotificationPageDto,
+  type NotificationRecordRef,
+  type NotificationSource,
+  type PushPayload,
 } from '@sillage/protocol'
+import type { AttachmentStore } from '../attachments/store.js'
 import type { PushService } from '../push/push-service.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import {
@@ -26,6 +32,32 @@ import {
 
 /** System notifications show at most two buttons where they show any (Chrome's `Notification.maxActions`). */
 const PUSH_ACTIONS = 2
+
+/** A file sent with a notification: read by the producer, copied into Sillage when sent. */
+export interface NotificationFile {
+  filename: string
+  content: Buffer
+}
+
+/** Rich content over the limits: the producer hears why and nothing is sent. */
+export class NotificationContentError extends Error {}
+
+/** Checks rich content against the limits before anything is kept or sent. */
+export function checkNotificationContent(content: { markdown?: string; attachments?: NotificationFile[] }): void {
+  if (content.markdown && content.markdown.length > NOTIFICATION_MAX_MARKDOWN_CHARS) {
+    throw new NotificationContentError(`The text is ${content.markdown.length} characters long; the limit is ${NOTIFICATION_MAX_MARKDOWN_CHARS}.`)
+  }
+  const files = content.attachments ?? []
+  if (files.length > NOTIFICATION_MAX_ATTACHMENTS) {
+    throw new NotificationContentError(`${files.length} files attached; the limit is ${NOTIFICATION_MAX_ATTACHMENTS}.`)
+  }
+  for (const file of files) {
+    if (file.content.byteLength === 0) throw new NotificationContentError(`${file.filename} is empty.`)
+    if (file.content.byteLength > NOTIFICATION_MAX_ATTACHMENT_BYTES) {
+      throw new NotificationContentError(`${file.filename} is larger than ${NOTIFICATION_MAX_ATTACHMENT_BYTES / 1024 / 1024} MB.`)
+    }
+  }
+}
 
 /** Open-tab state known only by the WebSocket hub: visibility, viewed content and the push subscription corresponding to each device. */
 export interface Presence {
@@ -59,6 +91,10 @@ export interface OutgoingNotification {
   projectId?: string | null
   /** Buttons, kept with the notification: only a kept one can carry them. */
   actions?: NotificationAction[]
+  /** Rich text for the history, in Markdown; `push.body` stays the plain line. */
+  markdown?: string
+  /** Files copied with the notification, each recipient its own copy (see `checkNotificationContent`). */
+  attachments?: NotificationFile[]
 }
 
 /** Routes notifications: toast on devices with the app visible, system notification on others, never both on the same device, and nothing when the conversation is being viewed. Accounts may disable each kind. Filter here rather than in the service worker: Safari requires every push to display a notification and unsubscribes apps that suppress them. */
@@ -68,6 +104,8 @@ export class Notifications {
   constructor(
     private readonly db: Db,
     private readonly push: PushService,
+    /** Where notification files go; without it (tests), files are dropped and the text still goes. */
+    private readonly attachments?: Pick<AttachmentStore, 'save' | 'removeForNotification'>,
   ) {}
 
   setPresence(presence: Presence): void {
@@ -79,16 +117,19 @@ export class Notifications {
   }
 
   async dispatch(userId: string, notification: OutgoingNotification): Promise<void> {
+    checkNotificationContent(notification)
     const presence = this.presence
     // Someone watching the conversation was told nothing, so there is nothing to keep either.
     if (notification.conversationId && presence?.watchesVisibly(notification.conversationId, userId)) return
     // Kept before the account's switches: they decide what interrupts, not what the history holds.
-    const id = notification.source ? this.keep(userId, notification, notification.source) : null
+    const kept = notification.source ? await this.keep(userId, notification, notification.source) : null
+    const id = kept?.id ?? null
     const actions = id ? notification.actions ?? [] : []
     // Before the account's notification switches: sounds have their own, per device.
     presence?.chime?.(userId, notification.kind, notification.conversationId ?? null)
     if (!readUserSettings(this.db, userId).notifications[notification.kind]) return
-    if (notification.toast) presence?.toast(userId, notification.toast, id ? { id, actions } : undefined)
+    if (notification.toast) presence?.toast(userId, notification.toast, kept ? { id: kept.id, actions, attachments: kept.attachments } : undefined)
+    // A push stays plain text: the service worker has no session to fetch a file with.
     const push: PushPayload = id ? { ...notification.push, notificationId: id, ...(actions.length ? { actions: pushActions(actions) } : {}) } : notification.push
     await this.push.notify(userId, push, { except: presence?.visibleEndpoints(userId) })
   }
@@ -140,9 +181,10 @@ export class Notifications {
     return purgeNotifications(this.db)
   }
 
-  private keep(userId: string, notification: OutgoingNotification, source: NotificationSource): string | null {
+  private async keep(userId: string, notification: OutgoingNotification, source: NotificationSource): Promise<{ id: string; attachments: AttachmentDto[] } | null> {
+    let id: string
     try {
-      const id = recordNotification(this.db, userId, {
+      const recorded = recordNotification(this.db, userId, {
         kind: notification.kind,
         source,
         projectId: notification.projectId ?? null,
@@ -152,14 +194,29 @@ export class Notifications {
         url: notification.push.url,
         data: notification.toast ?? null,
         actions: notification.actions ?? [],
+        markdown: notification.markdown ?? null,
       })
-      this.presence?.notificationsChanged?.(userId)
-      return id
+      id = recorded.id
+      // A repeat replaces the content it merges into, files included.
+      if (recorded.merged) await this.attachments?.removeForNotification(id)
     } catch (err) {
       // A history that failed to record must not swallow the toast and push themselves.
       process.stderr.write(`[notifications] not kept for ${userId}: ${err instanceof Error ? err.message : String(err)}\n`)
       return null
     }
+    const files: AttachmentDto[] = []
+    for (const file of notification.attachments ?? []) {
+      try {
+        // `basename`: a name is shown and downloaded, never a path into someone's tree.
+        const saved = await this.attachments?.save({ userId, notificationId: id, filename: basename(file.filename).slice(0, 200) || 'file', content: file.content })
+        if (saved) files.push(saved)
+      } catch (err) {
+        // A full disk loses the file, not the notification.
+        process.stderr.write(`[notifications] file ${file.filename} not kept for ${userId}: ${err instanceof Error ? err.message : String(err)}\n`)
+      }
+    }
+    this.presence?.notificationsChanged?.(userId)
+    return { id, attachments: files }
   }
 }
 

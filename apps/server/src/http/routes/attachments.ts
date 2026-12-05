@@ -95,7 +95,8 @@ export function registerAttachmentRoutes(app: FastifyInstance, store: Attachment
     if (row.userId !== user.id) throw forbidden('attachment_forbidden', 'This attachment is not yours.')
     // Removing sent attachments would rewrite conversation history, which the
     // journal must replay identically (invariant I2).
-    if (row.conversationId || row.cardId) {
+    // A notification's files stay as long as the notification: the history must not lose them.
+    if (row.conversationId || row.cardId || row.notificationId) {
       throw badRequest('already_sent', 'This attachment is already part of the conversation.')
     }
 

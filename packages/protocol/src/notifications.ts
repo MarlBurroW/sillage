@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { AttachmentDto } from './api.js'
 import type { DecisionSourceKind } from './decisions.js'
 import type { UsageLimitResumeReason } from './usage-limit-resume.js'
 
@@ -113,6 +114,15 @@ export const NOTIFICATION_SOURCES_WITH_OWN_ROW: readonly NotificationSourceType[
 
 export const NOTIFICATION_RETENTION_DAYS = 90
 
+/**
+ * Rich content limits. An attachment is a shortcut to a file a run produced (a report, a build, a
+ * fetched image), copied when sent so it outlives the run's worktree, and not a file store:
+ * marldev's disk is tight, and every recipient keeps a copy.
+ */
+export const NOTIFICATION_MAX_ATTACHMENTS = 5
+export const NOTIFICATION_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+export const NOTIFICATION_MAX_MARKDOWN_CHARS = 10_000
+
 /** Labels of the buttons Sillage puts on its own notifications, composed in the reader's language. */
 export const notificationActionLabelSchema = z.enum(['update', 'retry', 'reconnect'])
 export type NotificationActionLabel = z.infer<typeof notificationActionLabelSchema>
@@ -139,10 +149,11 @@ export interface NotificationActionResult {
   at: number
 }
 
-/** The record a toast belongs to, so its buttons can act on it. */
+/** The record a toast belongs to, so its buttons can act on it and its first image can show. */
 export interface NotificationRecordRef {
   id: string
   actions: NotificationAction[]
+  attachments?: AttachmentDto[]
 }
 
 export interface NotificationDto {
@@ -168,6 +179,10 @@ export interface NotificationDto {
   /** Buttons, shown until one acts or the source settles. */
   actions: NotificationAction[]
   actionResult: NotificationActionResult | null
+  /** The producer's rich text, in Markdown; `body` stays the plain line pushes and toasts show. */
+  markdown: string | null
+  /** Files sent with it, served by `/api/attachments/:id` to the recipient only. */
+  attachments: AttachmentDto[]
 }
 
 export interface NotificationPageDto {

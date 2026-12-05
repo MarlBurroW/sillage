@@ -85,7 +85,7 @@ test('notification buttons: a decision answers from its notification, once, wher
   assert.deepEqual(actions.map((action) => action.kind === 'reply' ? action.option : null), ['Yes', 'No', 'Later'])
 
   // The toast and the push carry the record their buttons act on; a push shows at most two.
-  assert.deepEqual(toasts[0]!.record, { id: record!.id, actions })
+  assert.deepEqual(toasts[0]!.record, { id: record!.id, actions, attachments: [] })
   assert.equal(pushed[0]!.notificationId, record!.id)
   assert.deepEqual(pushed[0]!.actions, [{ id: 'option-0', text: 'Yes' }, { id: 'option-1', text: 'No' }])
 

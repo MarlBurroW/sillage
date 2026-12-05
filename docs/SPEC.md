@@ -2231,6 +2231,18 @@ failing scheduled tasks (run again; webhook automations replay from their log
 instead), the host sign-in warning (sign in again), and `UpdateNotices`, which tells
 administrators of each new release once, on installer and Docker instances.
 
+**Rich notifications.** Shipped as a capability; agent and check-script producers come
+next. A notification can carry `markdown` (the history renders it like a message, card
+and session references included; `body` stays the plain line for toasts and pushes)
+and `attachments`: at most five files of 10 MB (`checkNotificationContent` refuses
+more, and nothing is sent). Files are copied into the attachments store at dispatch,
+one copy per recipient (`attachments.notification_id`), so they outlive the run's
+worktree; a repeat that merges replaces them. Only the recipient reads them through
+`/api/attachments/:id`, and nobody deletes them from the history. When the notification
+goes (retention purge, project deletion), the foreign key sets `notification_id` null
+and the orphan collection removes the file. Pushes stay text: the service worker has
+no session to fetch a file with.
+
 **Conversation fork.** Shipped. Forking at thread point creates new conversation
 inheriting history through that point without touching original.
 

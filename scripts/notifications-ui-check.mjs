@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,9 +50,9 @@ async function ready(url, child) {
   throw new Error(`Fixture did not start: ${child.diagnostics}`)
 }
 
-/** Writes the history the page will show: three Activity rows, history-only sources, pending decisions, an unknown kind and old read entries. */
-function seedHistory(databasePath) {
-  const db = new DatabaseSync(databasePath)
+/** Writes the history the page will show: three Activity rows, history-only sources, pending decisions, rich content, an unknown kind and old read entries. */
+async function seedHistory(dataDir) {
+  const db = new DatabaseSync(join(dataDir, 'sillage.db'))
   const user = db.prepare("select id from users where username = 'alex'").get()
   const project = db.prepare('select id from projects order by created_at limit 1').get()
   assert.ok(user && project, 'demo account and project')
@@ -81,6 +81,27 @@ function seedHistory(databasePath) {
   add('disk', 'storage', ['system', 'storage-disk'], { kind: 'storage', reason: 'disk', bytes: 3 * 1024 ** 3 }, { at: now - 120_000, projectId: null })
   add('decision', 'decision', ['decision', 'd1'], decide('d1', 'Publier la nouvelle version ?'), { at: now - 180_000, actions: options })
   add('decision-push', 'decision', ['decision', 'd2'], decide('d2', 'Supprimer les anciennes branches ?'), { at: now - 190_000, actions: options })
+  // A producer's own text and files, as an agent or a check script will send them: Markdown citing
+  // a card of the project, an image and a report. Read already, so Activity is unchanged.
+  const card = db.prepare('select number from cards where project_id = ? order by number limit 1').get(project.id)
+  assert.ok(card, 'a demo card to cite')
+  const long = Array.from({ length: 12 }, (_, index) => `- Point ${index + 1} du rapport de publication.`).join('\n')
+  add('rich', 'scheduleFailed', ['schedule', 'store-watch'], null, {
+    at: now - 200_000, read: now, title: 'Rapport de publication', body: 'La fiche du store est prête.',
+  })
+  db.prepare('update notification_records set markdown = ? where id = ?')
+    .run(`La **fiche** est en ligne : [voir le store](https://example.test/sillage). Suivi dans card:${card.number}.\n\n${long}`, 'rich')
+  const files = join(dataDir, 'attachments', 'notifications')
+  await mkdir(files, { recursive: true })
+  const attach = async (id, filename, mime, write) => {
+    const path = join(files, `${id}-${filename}`)
+    await write(path)
+    const size = (await readFile(path)).byteLength
+    db.prepare(`insert into attachments (id, notification_id, user_id, filename, mime_type, size_bytes, storage_path, created_at) values (?, 'rich', ?, ?, ?, ?, ?, ?)`)
+      .run(id, user.id, filename, mime, size, path, now)
+  }
+  await attach('rich-image', 'fiche.png', 'image/png', (path) => copyFile(join(webDir, 'public', 'icon-192.png'), path))
+  await attach('rich-report', 'rapport.txt', 'text/plain', (path) => writeFile(path, 'Publiée à 14:02.\n'))
   add('request', 'cliRequest', ['conversation', 'c1'],
     { kind: 'cliRequest', request: 'permission', conversationId: 'c1', projectId: project.id, conversationTitle: 'Corriger le build', detail: 'Bash : pnpm test' },
     { at: now - 240_000, resolved: now - 200_000 })
@@ -92,7 +113,7 @@ function seedHistory(databasePath) {
       { at: now - (index + 10) * 86_400_000, read: now - (index + 10) * 86_400_000, projectId: null })
   }
   db.close()
-  return { projectId: project.id }
+  return { projectId: project.id, cardNumber: card.number }
 }
 
 try {
@@ -114,7 +135,7 @@ try {
   const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
   const [seedCode] = await once(seed, 'exit')
   assert.equal(seedCode, 0, seed.diagnostics)
-  const { projectId } = seedHistory(join(dir, 'data', 'sillage.db'))
+  const { projectId, cardNumber } = await seedHistory(join(dir, 'data'))
 
   const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
   const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
@@ -154,11 +175,11 @@ try {
   const history = page.locator('[data-notification-history] > li')
   await history.first().waitFor()
   assert.equal(await history.count(), 50, 'One page at a time')
-  const total = 57
+  const total = 58
   const diskEntry = page.locator('[data-notification-row="storage"]').filter({ hasText: 'sur le disque des données' })
   await diskEntry.waitFor()
   assert.equal(await diskEntry.getAttribute('data-unread'), null, 'Dismissed: read, still listed')
-  const failingEntry = page.locator('[data-notification-row="scheduleFailed"]')
+  const failingEntry = page.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Veille du store' })
   assert.equal(await failingEntry.getAttribute('data-unread'), 'true')
   await failingEntry.getByText('Non lue', { exact: true }).waitFor()
   await page.locator('[data-notification-row="cliRequest"]').getByText('Résolue', { exact: true }).waitFor()
@@ -167,6 +188,31 @@ try {
   await page.getByText('Sillage est en ligne sur le Chrome Web Store.', { exact: true }).waitFor()
   assert.equal(await page.locator('[data-notification-row="decision"]').count(), 2, 'History-only sources are listed here')
   if (shots) await page.screenshot({ path: join(shots, 'history-wide.png'), animations: 'disabled', fullPage: false })
+
+  // A producer's rich content: Markdown with its card reference as a link, the image opening in the
+  // viewer, the report one click away, and long text folded until asked.
+  const rich = page.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Rapport de publication' })
+  const content = rich.locator('[data-notification-content]')
+  await content.locator('strong', { hasText: 'fiche' }).waitFor()
+  assert.equal(await content.getByRole('link', { name: 'voir le store' }).getAttribute('href'), 'https://example.test/sillage')
+  // Card references become the same `#12` buttons as in a conversation, previewing the card.
+  await content.locator(`button.sg-card-ref[data-sg-card="${cardNumber}"]`).waitFor()
+  await content.getByRole('button', { name: 'Tout afficher', exact: true }).click()
+  await content.getByText('Point 12 du rapport de publication.').waitFor()
+  await content.getByRole('button', { name: 'Réduire', exact: true }).waitFor()
+  await content.getByRole('img', { name: 'fiche.png' }).waitFor()
+  if (shots) {
+    await rich.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: join(shots, 'history-rich-wide.png'), animations: 'disabled' })
+  }
+  await content.getByRole('img', { name: 'fiche.png' }).click()
+  const viewer = page.getByRole('dialog')
+  await viewer.waitFor()
+  await page.keyboard.press('Escape')
+  await viewer.waitFor({ state: 'hidden' })
+  const report = content.getByRole('link', { name: /rapport\.txt/ })
+  const reportHref = await report.getAttribute('href')
+  assert.equal(await (await context.request.get(`${base}${reportHref}`)).text(), 'Publiée à 14:02.\n')
 
   // A decision answers from its row: the result replaces the buttons, and the decision is closed.
   const decisionEntry = page.locator('[data-notification-row="decision"]').filter({ hasText: 'Publier la nouvelle version ?' })
@@ -250,7 +296,7 @@ try {
 
   assert.deepEqual(errors, [])
   await context.close()
-  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
+  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, rich content (Markdown, card link, image viewer, file, fold), buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

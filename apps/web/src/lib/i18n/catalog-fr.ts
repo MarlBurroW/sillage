@@ -4328,6 +4328,8 @@ export const fr: Catalog = {
   'notifications.result.answered': 'Répondu : {option}',
   'notifications.result.retried': 'Relancée',
   'notifications.result.done': 'Fait',
+  'notifications.content.more': 'Tout afficher',
+  'notifications.content.less': 'Réduire',
   'decision.status.pending': 'En attente',
   'decision.status.answered': 'Répondue',
   'decision.status.expired': 'Expirée',

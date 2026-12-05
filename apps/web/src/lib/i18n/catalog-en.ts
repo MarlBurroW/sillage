@@ -4336,6 +4336,8 @@ export const en = {
   'notifications.result.answered': 'Answered: {option}',
   'notifications.result.retried': 'Running again',
   'notifications.result.done': 'Done',
+  'notifications.content.more': 'Show all',
+  'notifications.content.less': 'Show less',
   'decision.status.pending': 'Pending',
   'decision.status.answered': 'Answered',
   'decision.status.expired': 'Expired',

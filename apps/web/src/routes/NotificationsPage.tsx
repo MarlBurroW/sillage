@@ -5,6 +5,7 @@ import { NOTIFICATION_RETENTION_DAYS, type NotificationDto } from '@sillage/prot
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { actionLabel, describeKeptNotification } from '../components/notifications/describe'
 import { NotificationActionButtons } from '../components/notifications/NotificationActionButtons'
+import { NotificationContent } from '../components/notifications/NotificationContent'
 import { NotificationTargetLink } from '../components/notifications/NotificationTargetLink'
 import { Badge, Button, ConfirmDialog, EmptyState, cx } from '../components/ui'
 import { Tooltip } from '../components/ui/Tooltip'
@@ -141,6 +142,13 @@ function NotificationRow({ notification, onOpen }: { notification: NotificationD
           </span>
         </span>
       </NotificationTargetLink>
+      {/* Beside the link too: the text's links and the image viewer must not open the target. */}
+      <NotificationContent
+        markdown={notification.markdown}
+        attachments={notification.attachments}
+        projectId={notification.projectId}
+        className="-mt-1 pr-4 pb-3 pl-[2.875rem]"
+      />
       <NotificationActionButtons
         notificationId={notification.id}
         actions={notification.actions}

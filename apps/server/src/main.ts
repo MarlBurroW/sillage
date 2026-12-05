@@ -164,7 +164,7 @@ async function main(): Promise<void> {
   const relay = new SessionRelay(db, sessions, log)
   const push = new PushService(db, config.paths.data, config.server.publicUrl)
   // Toast on visible-app devices; system notifications elsewhere; every one kept in the history.
-  const notifications = new Notifications(db, push)
+  const notifications = new Notifications(db, push, attachments)
   // A session's requests and usage limits settle with its status, whoever answered and wherever.
   sessions.statusBus.on('status', (update: StatusBroadcast) => notifications.conversationStatus(update.conversationId, update.status))
   // Human decisions requested by autonomous sessions without blocking.

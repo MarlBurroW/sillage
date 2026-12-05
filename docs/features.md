@@ -237,6 +237,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   failing task again, sign the Claude CLI back in, or start the update a new
   release announces, from the toast or the history. A button pressed on a phone's
   system notification opens Sillage and asks before acting.
+- **Rich notifications.** A notification can carry Markdown, with its card and
+  session references as links, and up to five files: images show in the history and
+  the toast, other files are one click away. Each recipient keeps a copy for as long
+  as the notification.
 - **Dictation** biased with a lexicon read from the project itself plus the
   current branch, then an optional cleanup pass. Any OpenAI-format endpoint.
 - **Continue a conversation in another CLI.** From Claude Code to Codex, OpenCode or

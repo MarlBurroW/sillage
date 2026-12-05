@@ -75,7 +75,7 @@ export class AttachmentStore {
   ) {}
 
   /** Writes files then records metadata. Contents never enter the database: SQLite is not blob storage, and journals must remain cheap to replay. */
-  async save(input: { userId: string; filename: string; content: Buffer; cardId?: string }): Promise<AttachmentDto> {
+  async save(input: { userId: string; filename: string; content: Buffer; cardId?: string; notificationId?: string }): Promise<AttachmentDto> {
     const now = new Date()
     const dir = join(
       this.root,
@@ -95,6 +95,7 @@ export class AttachmentStore {
       id,
       conversationId: null,
       cardId: input.cardId ?? null,
+      notificationId: input.notificationId ?? null,
       userId: input.userId,
       filename: input.filename,
       mimeType: sniffMimeType(input.content, input.filename),
@@ -124,6 +125,7 @@ export class AttachmentStore {
           eq(attachments.userId, userId),
           isNull(attachments.conversationId),
           isNull(attachments.cardId),
+          isNull(attachments.notificationId),
         ),
       )
       .all()
@@ -161,6 +163,18 @@ export class AttachmentStore {
     return rows.length
   }
 
+  /** A notification's files, by notification, for its history entry. */
+  listForNotifications(notificationIds: string[]): AttachmentRow[] {
+    if (notificationIds.length === 0) return []
+    return this.db.select().from(attachments).where(inArray(attachments.notificationId, notificationIds)).all()
+  }
+
+  /** A repeat that merges into a notification replaces its files, as it replaces its text. */
+  async removeForNotification(notificationId: string): Promise<void> {
+    const rows = this.db.select().from(attachments).where(eq(attachments.notificationId, notificationId)).all()
+    for (const row of rows) await this.remove(row.id)
+  }
+
   /** Ticket files follow ticket and project deletion. */
   async removeForCards(cardIds: string[]): Promise<void> {
     if (!cardIds.length) return
@@ -177,6 +191,8 @@ export class AttachmentStore {
         and(
           isNull(attachments.conversationId),
           isNull(attachments.cardId),
+          // A purged notification's files land here once the foreign key sets this null.
+          isNull(attachments.notificationId),
           lt(attachments.createdAt, Date.now() - ORPHAN_TTL_MS),
         ),
       )

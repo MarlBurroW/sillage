@@ -1607,8 +1607,13 @@ export const attachments = sqliteTable(
     conversationId: text('conversation_id').references(() => conversations.id, {
       onDelete: 'cascade',
     }),
-    /** An attachment belongs to either a conversation or a ticket. */
+    /** An attachment belongs to a conversation, a ticket or a notification. */
     cardId: text('card_id').references(() => cards.id, { onDelete: 'set null' }),
+    /**
+     * A notification's file, its recipient's own copy. Set null when the notification goes
+     * (retention purge, project deletion): the orphan purge then removes the file from disk.
+     */
+    notificationId: text('notification_id').references(() => notificationRecords.id, { onDelete: 'set null' }),
     /** Uploader; ticket files are shared with the project. */
     userId: text('user_id')
       .notNull()
@@ -1620,7 +1625,7 @@ export const attachments = sqliteTable(
     storagePath: text('storage_path').notNull(),
     createdAt: timestamp('created_at').notNull(),
   },
-  (t) => [index('idx_attachments_conversation').on(t.conversationId), index('idx_attachments_card').on(t.cardId)],
+  (t) => [index('idx_attachments_conversation').on(t.conversationId), index('idx_attachments_card').on(t.cardId), index('idx_attachments_notification').on(t.notificationId)],
 )
 
 /**
@@ -1736,6 +1741,8 @@ export const notificationRecords = sqliteTable(
     data: text('data'),
     /** JSON `NotificationAction[]`: the buttons, replaced with the content when a repeat merges. */
     actions: text('actions').notNull().default('[]'),
+    /** The producer's rich text; `body` keeps the plain line for pushes and toasts. */
+    markdown: text('markdown'),
     createdAt: timestamp('created_at').notNull(),
     updatedAt: timestamp('updated_at').notNull(),
     readAt: timestamp('read_at'),
