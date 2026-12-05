@@ -545,3 +545,66 @@ test('followed sites: whoever uses a profile lists and tests them, whoever edits
   assert.equal((await call('member', 'POST', `/api/browser-profiles/${own}/sites/${site}/refresh`)).code, 'browser_site_not_found')
   assert.equal((await call('owner', 'DELETE', `/api/browser-profiles/${team}/sites/${site}`)).status, 204)
 })
+
+test('a profile\'s history and home page follow the profile; its cookies move only with its editor', async (t) => {
+  const { call, browsers } = await harness(t)
+  const exported = [{ name: 'user_session', value: 'kept-secret', domain: 'github.com', path: '/', expires: Date.now() / 1000 + 3600, session: false, httpOnly: true, secure: true, sameSite: 'Lax' as const }]
+  const imported: Array<{ domain?: string; url?: string }> = []
+  const signedOut: string[] = []
+  browsers.exportCookies = async () => exported
+  browsers.importCookies = async (_profileId, cookies) => {
+    imported.push(...cookies)
+    return { imported: cookies.length, skipped: 0 }
+  }
+  browsers.signOut = async (_profileId, domain) => {
+    signedOut.push(domain)
+    return 1
+  }
+
+  const created = await call('owner', 'POST', '/api/browser-profiles', { name: 'Team', projectId: 'shared', homeUrl: 'duckduckgo.com' })
+  const team = (created.body as { id: string }).id
+  assert.equal((created.body as { homeUrl: string }).homeUrl, 'https://duckduckgo.com', 'a home page typed without a scheme')
+  assert.equal((await call('owner', 'PATCH', `/api/browser-profiles/${team}`, { homeUrl: 'about:blank' })).code, 'validation_failed', 'never a blank page')
+  assert.equal(((await call('owner', 'PATCH', `/api/browser-profiles/${team}`, { homeUrl: 'https://www.qwant.com/' })).body as { homeUrl: string }).homeUrl, 'https://www.qwant.com/')
+
+  browsers.history.record(team, 'https://github.com/sillage/app#readme', 'Sillage')
+  browsers.history.record(team, 'https://github.com/login/oauth/callback?code=abc', 'Signing in')
+  for (const user of ['admin', 'member']) {
+    assert.equal((await call(user, 'PATCH', `/api/browser-profiles/${team}`, { homeUrl: 'https://example.com/' })).code, 'project_edit_forbidden')
+    const suggested = (await call(user, 'GET', `/api/browser-profiles/${team}/suggestions?q=git`)).body as { suggestions: { url: string }[] }
+    assert.deepEqual(suggested.suggestions.map((entry) => entry.url), ['https://github.com/', 'https://github.com/sillage/app'], 'the host first, the page without its fragment, the sign-in callback not kept')
+    assert.equal(((await call(user, 'GET', `/api/browser-profiles/${team}/history`)).body as { count: number }).count, 1)
+    assert.equal((await call(user, 'DELETE', `/api/browser-profiles/${team}/history`)).code, 'project_edit_forbidden', 'shared history, cleared by the editor')
+    assert.equal((await call(user, 'GET', `/api/browser-profiles/${team}/cookies/export`)).code, 'project_edit_forbidden')
+    assert.equal((await call(user, 'POST', `/api/browser-profiles/${team}/cookies/import`, { cookies: [{ name: 'a', value: 'b', domain: '.example.com' }] })).code, 'project_edit_forbidden')
+  }
+
+  const file = (await call('owner', 'GET', `/api/browser-profiles/${team}/cookies/export`)).body as Array<{ name: string; value: string; hostOnly: boolean; sameSite: string }>
+  assert.deepEqual(file.map((entry) => [entry.name, entry.value, entry.hostOnly, entry.sameSite]), [['user_session', 'kept-secret', true, 'lax']])
+  const result = (await call('owner', 'POST', `/api/browser-profiles/${team}/cookies/import`, {
+    cookies: [
+      { name: 'sid', value: 'x', domain: '.example.com', path: '/', secure: true, expirationDate: Date.now() / 1000 + 3600 },
+      { name: 'old', value: 'y', domain: 'example.com', expirationDate: 1 },
+    ],
+  })).body as { imported: number; skipped: number }
+  assert.deepEqual([result.imported, result.skipped], [1, 1], 'an expired cookie is skipped')
+  assert.equal(imported[0]?.domain, '.example.com')
+
+  // Removing a site signs out of it when asked, and leaves it free to be followed again.
+  const site = ((await call('owner', 'POST', `/api/browser-profiles/${team}/sites`, { url: 'github.com' })).body as { id: string }).id
+  assert.equal((await call('owner', 'DELETE', `/api/browser-profiles/${team}/sites/${site}?signOut=1`)).status, 204)
+  assert.deepEqual(signedOut, ['github.com'])
+  assert.equal((await call('owner', 'POST', `/api/browser-profiles/${team}/sites`, { url: 'github.com' })).status, 201)
+
+  assert.equal((await call('owner', 'DELETE', `/api/browser-profiles/${team}/history`)).status, 204)
+  assert.equal(((await call('owner', 'GET', `/api/browser-profiles/${team}/history`)).body as { count: number }).count, 0)
+
+  // A personal profile's history and cookies are its account's alone.
+  const own = ((await call('member', 'POST', '/api/browser-profiles', { name: 'Mine' })).body as { id: string; homeUrl: string })
+  assert.equal(own.homeUrl, 'https://www.google.com/', 'Google unless chosen otherwise')
+  for (const user of ['admin', 'owner']) {
+    assert.equal((await call(user, 'GET', `/api/browser-profiles/${own.id}/suggestions?q=a`)).code, 'browser_profile_not_found')
+    assert.equal((await call(user, 'GET', `/api/browser-profiles/${own.id}/cookies/export`)).code, 'browser_profile_not_found')
+  }
+  assert.equal((await call('member', 'GET', '/api/browser-favicons?host=not%20a%20host')).code, 'browser_favicon_host')
+})

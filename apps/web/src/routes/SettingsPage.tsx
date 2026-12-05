@@ -103,6 +103,13 @@ const SECTIONS: Section[] = [
     icon: <AppWindow size={16} />,
   },
   {
+    to: 'navigateurs-sillage',
+    group: 'personal',
+    labelKey: 'browserProfiles.settings.title',
+    descriptionKey: 'browserProfiles.settings.nav',
+    icon: <Globe size={16} />,
+  },
+  {
     to: 'cli',
     group: 'agents',
     labelKey: 'settings.section.cli',

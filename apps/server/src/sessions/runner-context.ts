@@ -9,7 +9,7 @@ import {
 } from '@sillage/protocol'
 import type { UserBrowserHub } from '../user-browser/hub.js'
 import { userBrowserMcpServer, userBrowserNote, type UserBrowserTier } from '../user-browser/service.js'
-import { browserProfilesNote } from '../browser/profile-agents.js'
+import { browserToolsNote } from '../browser/profile-agents.js'
 import type { BrowserManager } from '../browser/manager.js'
 import { agentToolsFor, familyTableForMcp, sessionFamilies } from '../agents/agent-tools.js'
 import { detach } from '../detach.js'
@@ -240,16 +240,17 @@ export class RunnerContextFactory {
         // Read before liveSent flips: once per launch, and an account change relaunches.
         const account = liveSent ? null : claudeAccountNote(this.accounts.claudeAccountLabel(conversation, config))
         const browserNote = liveSent ? null : userBrowserNote(userBrowserTier)
-        // Profiles the agent may sign in through, when its browser tools are there to use them.
+        // How the user prepares pages for its browser, and the profiles it may sign in through,
+        // when its browser tools are there to use them.
         const strict = current.agent === 'claude' && current.strictMcp
-        const profilesNote = liveSent || !this.browsers || strict || !toolFamilies.browser || !this.browsers.mcpServerFor(conversationId)
+        const browserToolsContext = liveSent || !this.browsers || strict || !toolFamilies.browser || !this.browsers.mcpServerFor(conversationId)
           ? null
-          : browserProfilesNote(this.db, { id: conversationId, userId: conversation.userId, projectId: conversation.projectId })
+          : browserToolsNote(this.db, { id: conversationId, userId: conversation.userId, projectId: conversation.projectId })
         liveSent = true
         const references = sessionReferenceContext(
           this.db, conversation.projectId, text, publicUrlOf(this.db, this.config), sillageMcp && (families?.history !== false), conversation.userId,
         )
-        return [live, account, browserNote, profilesNote, references].filter((part) => part !== null).join('\n\n') || null
+        return [live, account, browserNote, browserToolsContext, references].filter((part) => part !== null).join('\n\n') || null
       },
 
       // Follow MCP server switches except `strictMcp`, which excludes undeclared

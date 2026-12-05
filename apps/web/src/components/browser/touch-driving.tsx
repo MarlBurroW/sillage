@@ -11,16 +11,23 @@ type Send = (message: BrowserClientMessage) => void
 
 /** Below this view width, a page someone drives is laid out at the view's size. */
 const FIT_BELOW = 700
+/** Pixels per frame a fitted page is drawn with at most: sharp on a phone, light on a wide screen. */
+const FRAME_PIXELS = 3_500_000
+/** The daemon lays a page out at 2000 pixels at most each way. */
+const FIT_MAX = 2000
 /** A finger travelling less than this is a tap, more is a scroll. */
 const TAP_SLOP = 10
 
 /**
- * While someone drives the page from a narrow view (a phone, a narrow panel), asks the daemon to
- * lay it out at the view's size instead of shrinking a 1280-pixel page; back to its own size once
- * they hand back. Resent on resize, debounced: a phone keyboard opening resizes the view. Reset at
- * each (re)connection, since the daemon forgets it when the last viewer leaves.
+ * While someone drives the page, asks the daemon to lay it out at the view's size instead of
+ * shrinking a 1280-pixel page; back to its own size once they hand back. `always`: at any width
+ * (a profile's own screen, where the page should fill the view like a browser window); otherwise
+ * only on a narrow view (a phone, a conversation panel). `inset`: the view's padding and the
+ * frame's border, in CSS pixels. Resent on resize, debounced: a phone keyboard opening resizes the
+ * view. Reset at each (re)connection, since the daemon forgets it when the last viewer leaves.
  */
-export function useFitViewport(surface: RefObject<HTMLElement | null>, active: boolean, send: Send, connection: unknown): void {
+export function useFitViewport(surface: RefObject<HTMLElement | null>, active: boolean, send: Send, connection: unknown, options: { always: boolean; inset: number }): void {
+  const { always, inset } = options
   const sent = useRef<string | null>(null)
   useEffect(() => {
     const element = surface.current
@@ -28,11 +35,13 @@ export function useFitViewport(surface: RefObject<HTMLElement | null>, active: b
     sent.current = null
     let timer: ReturnType<typeof setTimeout> | null = null
     const apply = () => {
-      // The view's padding and the frame's border.
-      const width = Math.floor(element.clientWidth - 18)
-      const height = Math.floor(element.clientHeight - 18)
-      const fits = active && width < FIT_BELOW && width >= 200 && height >= 200
-      const size = fits ? { width, height, scale: Math.min(3, Math.max(1, Math.round(window.devicePixelRatio * 100) / 100)) } : null
+      const width = Math.min(FIT_MAX, Math.floor(element.clientWidth - inset))
+      const height = Math.min(FIT_MAX, Math.floor(element.clientHeight - inset))
+      const fits = active && (always || width < FIT_BELOW) && width >= 200 && height >= 200
+      // The screen's pixel ratio for sharp frames, within a pixel budget per frame.
+      const budget = Math.sqrt(FRAME_PIXELS / (width * height))
+      const scale = Math.min(3, Math.max(1, Math.round(Math.min(window.devicePixelRatio, budget) * 100) / 100))
+      const size = fits ? { width, height, scale } : null
       const key = size ? `${size.width}x${size.height}@${size.scale}` : 'none'
       if (key === sent.current) return
       sent.current = key
@@ -48,7 +57,7 @@ export function useFitViewport(surface: RefObject<HTMLElement | null>, active: b
       observer.disconnect()
       if (timer) clearTimeout(timer)
     }
-  }, [surface, active, send, connection])
+  }, [surface, active, send, connection, always, inset])
 }
 
 /**

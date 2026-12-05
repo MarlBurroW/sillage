@@ -8,9 +8,11 @@
  * Sits between the agent's CDP client and the browser, on browser-level messages only (those
  * without a `sessionId`); a page's own session traffic belongs to whoever attached it. A target is
  * the agent's when it created it (`Target.createTarget`) or when one of its targets opened it (a
- * popup). Other targets never reach it: their auto-attach is undone on the agent's behalf (resumed
- * first if Chromium held it for the debugger, or that tab would stay frozen for everyone), they are
- * dropped from target lists and events, and commands naming them fail as if they did not exist.
+ * popup), or when it is `given` to it: a tab a person prepared for its session from the
+ * conversation's panel, or one of its own kept across a reconnection. Other targets never reach it:
+ * their auto-attach is undone on the agent's behalf (resumed first if Chromium held it for the
+ * debugger, or that tab would stay frozen for everyone), they are dropped from target lists and
+ * events, and commands naming them fail as if they did not exist.
  */
 
 type Message = { id?: number; method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: unknown; sessionId?: string }
@@ -45,6 +47,8 @@ export class AgentTabFilter {
   private creating = 0
   private held: Message[] = []
   private nextOwnId = OWN_ID_BASE
+
+  constructor(private readonly given: (targetId: string) => boolean = () => false) {}
 
   fromClient(text: string): FilterOutput {
     const out: FilterOutput = { toClient: [], toBrowser: [] }
@@ -97,7 +101,7 @@ export class AgentTabFilter {
       return
     }
     if (method === 'Target.getTargets' && Array.isArray(message.result?.targetInfos)) {
-      const infos = (message.result.targetInfos as TargetInfo[]).filter((info) => !PAGE_TYPES.has(info.type) || this.owned.has(info.targetId))
+      const infos = (message.result.targetInfos as TargetInfo[]).filter((info) => !PAGE_TYPES.has(info.type) || this.claims(info))
       out.toClient.push(JSON.stringify({ ...message, result: { ...message.result, targetInfos: infos } }))
       return
     }
@@ -149,9 +153,13 @@ export class AgentTabFilter {
     out.toClient.push(text)
   }
 
-  /** The agent's own target, or a popup one of its targets opened, which becomes its own. */
+  /** The agent's own target, one given to it, or a popup one of its targets opened: all become its own. */
   private claims(info: TargetInfo): boolean {
     if (this.owned.has(info.targetId)) return true
+    if (PAGE_TYPES.has(info.type) && this.given(info.targetId)) {
+      this.owned.add(info.targetId)
+      return true
+    }
     if (info.openerId && this.owned.has(info.openerId)) {
       this.owned.add(info.targetId)
       return true

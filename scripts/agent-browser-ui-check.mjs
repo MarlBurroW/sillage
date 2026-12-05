@@ -16,6 +16,7 @@ import { chromium } from 'playwright'
 // Agent browser interface on a temporary demo instance: the thread shortcut on a browser tool call,
 // the conversation panel's Browser tab (live view, takeover), and the Browsers tab of Services, on
 // a large screen and a phone. The browser itself is opened by Playwright MCP, as an agent would.
+// Another conversation's panel, with no browser yet, opens one for the person to prepare a page.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -80,7 +81,7 @@ try {
   server.kill()
   await once(server, 'exit')
   const db = new Database(join(data, 'data', 'sillage.db'))
-  const conversation = db.prepare("SELECT c.id, c.project_id AS projectId FROM conversations AS c WHERE c.project_id IS NOT NULL AND c.status = 'idle' AND c.schedule_id IS NULL AND c.archived_at IS NULL AND EXISTS (SELECT 1 FROM events AS e WHERE e.conversation_id = c.id) ORDER BY c.updated_at DESC LIMIT 1").get()
+  const [conversation, idle] = db.prepare("SELECT c.id, c.project_id AS projectId FROM conversations AS c WHERE c.project_id IS NOT NULL AND c.status = 'idle' AND c.schedule_id IS NULL AND c.archived_at IS NULL AND EXISTS (SELECT 1 FROM events AS e WHERE e.conversation_id = c.id) ORDER BY c.updated_at DESC LIMIT 2").all()
   let seq = db.prepare('SELECT max(seq) AS seq FROM events WHERE conversation_id = ?').get(conversation.id).seq
   const insert = (payload) => db.prepare('INSERT INTO events (conversation_id, seq, ts, type, payload) VALUES (?, ?, ?, ?, ?)').run(conversation.id, ++seq, Date.now(), payload.type, JSON.stringify(payload))
   insert({ type: 'tool.started', toolCallId: 'browser-check', name: 'mcp__sillage-browser__browser_navigate', input: { url: 'http://example.test/' }, parentToolCallId: null })
@@ -189,6 +190,17 @@ try {
           const text = JSON.stringify(snapshot)
           assert.match(text, /Ada/, 'typed text did not reach the page')
           await page.getByRole('button', { name: "Rendre la main à l'agent" }).click()
+
+          // Another conversation, no browser yet: the panel opens one for the person, in control,
+          // with tabs to prepare a page for the agent.
+          await page.goto(`${base}/p/${idle.projectId}/c/${idle.id}`)
+          await page.getByRole('button', { name: /^Navigateur/ }).first().click()
+          await page.locator('[data-browser-open]').click()
+          await page.locator('[data-browser-view] img').waitFor({ timeout: 60000 })
+          await page.locator('[data-browser-new-tab]').waitFor()
+          await page.getByRole('button', { name: "Rendre la main à l'agent" }).waitFor()
+          await page.waitForTimeout(500)
+          await page.screenshot({ path: join(shots, `open-${name}-${theme}.png`) })
           first = false
         }
 

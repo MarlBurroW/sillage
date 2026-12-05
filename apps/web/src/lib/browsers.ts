@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   BrowserClientMessage,
+  BrowserCookieImportResultDto,
   BrowserDto,
   BrowserListDto,
   BrowserProfileDto,
@@ -12,6 +13,7 @@ import type {
   UpdateBrowserProfileSiteBody,
   BrowserServerMessage,
   BrowserStatusDto,
+  BrowserSuggestionListDto,
   CreateBrowserProfileBody,
   UpdateBrowserProfileBody,
 } from '@sillage/protocol'
@@ -33,6 +35,22 @@ function browserBase(target: BrowserTarget): string {
 /** The screen where a profile's browser is watched and signed in to. */
 export function browserProfilePath(profileId: string): string {
   return `/browser-profiles/${profileId}`
+}
+
+/** A site's icon, fetched and kept by the daemon: `host` as in an address (`www.github.com`). */
+export function faviconUrl(host: string): string {
+  return `/api/browser-favicons?host=${encodeURIComponent(host.toLowerCase())}`
+}
+
+/** The host of an address, for its icon; null for a blank or internal page. */
+export function hostOf(url: string | undefined): string | null {
+  if (!url) return null
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.host.toLowerCase() : null
+  } catch {
+    return null
+  }
 }
 
 /** The browser a conversation's agent works in: its own, or the profile's it is connected to. */
@@ -99,10 +117,11 @@ export function useBrowserProfiles(projectId: string | null) {
   })
 }
 
-export function useBrowserProfile(profileId: string) {
+export function useBrowserProfile(profileId: string, enabled = true) {
   return useQuery({
     queryKey: [...PROFILES_KEY, 'one', profileId],
     queryFn: () => api.get<BrowserProfileDto>(`/api/browser-profiles/${profileId}`),
+    enabled,
     // Scheduled site visits change how many sites need the person.
     refetchInterval: 30_000,
   })
@@ -141,15 +160,16 @@ const SITES_KEY = ['browser-profile-sites']
  * A profile's followed sites. Polled while one is being visited (its row shows it), slowly
  * otherwise: scheduled visits change statuses without anyone acting.
  */
-export function useBrowserProfileSites(profileId: string) {
+export function useBrowserProfileSites(profileId: string, enabled = true) {
   return useQuery({
     queryKey: [...SITES_KEY, profileId],
     queryFn: () => api.get<BrowserProfileSiteListDto>(`/api/browser-profiles/${profileId}/sites`),
+    enabled,
     refetchInterval: (query) => (query.state.data?.sites.some((site) => site.refreshing) ? 1500 : 30_000),
   })
 }
 
-function useSiteMutation<T>(fn: (args: T) => Promise<unknown>) {
+function useSiteMutation<T, R>(fn: (args: T) => Promise<R>) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: fn,
@@ -168,8 +188,9 @@ export function useUpdateBrowserProfileSite(profileId: string) {
   return useSiteMutation(({ id, ...body }: UpdateBrowserProfileSiteBody & { id: string }) => api.patch<BrowserProfileSiteDto>(`/api/browser-profiles/${profileId}/sites/${id}`, body))
 }
 
+/** Stops following a site; with `signOut`, also signs the profile out of it. */
 export function useDeleteBrowserProfileSite(profileId: string) {
-  return useSiteMutation((id: string) => api.delete<void>(`/api/browser-profiles/${profileId}/sites/${id}`))
+  return useSiteMutation(({ id, signOut }: { id: string; signOut: boolean }) => api.delete<void>(`/api/browser-profiles/${profileId}/sites/${id}${signOut ? '?signOut=1' : ''}`))
 }
 
 /** Visits the site now; resolves with what the visit found. */
@@ -187,6 +208,53 @@ export function useBrowserSiteCookies(profileId: string, siteId: string, enabled
   })
 }
 
+/**
+ * What the address bar offers for typed text in a profile's browser: followed sites and pages
+ * opened before. The previous list stays while the next arrives, so it does not flicker.
+ */
+export function useBrowserSuggestions(profileId: string | null, typed: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['browser-suggestions', profileId, typed],
+    queryFn: () => api.get<BrowserSuggestionListDto>(`/api/browser-profiles/${profileId}/suggestions?q=${encodeURIComponent(typed)}`),
+    enabled: enabled && profileId !== null,
+    placeholderData: keepPreviousData,
+    staleTime: 10_000,
+    select: (data) => data.suggestions,
+  })
+}
+
+const HISTORY_KEY = ['browser-profile-history']
+
+export function useBrowserHistoryCount(profileId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...HISTORY_KEY, profileId],
+    queryFn: () => api.get<{ count: number }>(`/api/browser-profiles/${profileId}/history`),
+    enabled,
+    select: (data) => data.count,
+  })
+}
+
+export function useClearBrowserHistory(profileId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.delete<void>(`/api/browser-profiles/${profileId}/history`),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: HISTORY_KEY })
+      void queryClient.invalidateQueries({ queryKey: ['browser-suggestions'] })
+    },
+  })
+}
+
+/** Where the profile's cookies download, as a Cookie-Editor file; `domain` keeps one site's. */
+export function cookieExportUrl(profileId: string, domain?: string): string {
+  return `/api/browser-profiles/${profileId}/cookies/export${domain ? `?domain=${encodeURIComponent(domain)}` : ''}`
+}
+
+/** Adds the cookies of a file (Cookie-Editor or Playwright JSON, already parsed) to the profile. */
+export function useImportBrowserCookies(profileId: string) {
+  return useSiteMutation((cookies: unknown[]) => api.post<BrowserCookieImportResultDto>(`/api/browser-profiles/${profileId}/cookies/import`, { cookies }))
+}
+
 /** Why following or changing a site failed: the server's refusal code, which the screen words. */
 export function siteSaveFailure(error: unknown): string | null {
   if (!error) return null
@@ -194,9 +262,12 @@ export function siteSaveFailure(error: unknown): string | null {
 }
 
 /** Why saving a profile failed, for the dialog's field. */
-export function profileSaveFailure(error: unknown): 'taken' | 'failed' | null {
+export function profileSaveFailure(error: unknown): 'taken' | 'homeUrl' | 'failed' | null {
   if (!error) return null
-  return error instanceof ApiRequestError && error.code === 'browser_profile_name_taken' ? 'taken' : 'failed'
+  if (!(error instanceof ApiRequestError)) return 'failed'
+  if (error.code === 'browser_profile_name_taken') return 'taken'
+  // The validation names the refused field: a home page that is not a web address.
+  return error.code === 'validation_failed' && error.message.includes('homeUrl') ? 'homeUrl' : 'failed'
 }
 
 export interface BrowserFrame {
@@ -215,7 +286,11 @@ export interface BrowserLive {
   error: string | null
   /** Whether the last click left a text field focused; `seq` changes on every report. */
   editable: { value: boolean; seq: number } | null
+  /** The watched tab is loading a page. */
+  loading: boolean
   send: (message: BrowserClientMessage) => void
+  /** The text selected in the watched page, read from the browser on the server. */
+  selection: () => Promise<string>
 }
 
 /**
@@ -231,7 +306,10 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
   const [frame, setFrame] = useState<BrowserFrame | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editable, setEditable] = useState<BrowserLive['editable']>(null)
+  const [loading, setLoading] = useState(false)
   const socket = useRef<WebSocket | null>(null)
+  // Copies waiting for the page's selection, answered in order.
+  const copies = useRef<Array<(text: string) => void>>([])
 
   useEffect(() => {
     let closed = false
@@ -247,7 +325,10 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
         if (message.t === 'state') {
           setBrowser(message.browser)
           setWatching(message.watching)
-          if (!message.browser) setFrame(null)
+          if (!message.browser) {
+            setFrame(null)
+            setLoading(false)
+          }
         } else if (message.t === 'frame') {
           const bytes = Uint8Array.from(atob(message.data), (char) => char.charCodeAt(0))
           const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))
@@ -257,12 +338,17 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
           setError(null)
         } else if (message.t === 'editable') {
           setEditable((previous) => ({ value: message.value, seq: (previous?.seq ?? 0) + 1 }))
+        } else if (message.t === 'loading') {
+          setLoading(message.value)
+        } else if (message.t === 'clipboard') {
+          copies.current.shift()?.(message.text)
         } else {
           setError(message.message)
         }
       }
       ws.onclose = () => {
         setConnected(false)
+        for (const resolve of copies.current.splice(0)) resolve('')
         if (!closed) retry = setTimeout(connect, 2000)
       }
     }
@@ -283,5 +369,15 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message))
   }, [])
 
-  return { connected, browser, watching, frame, error, editable, send }
+  const selection = useCallback(() => new Promise<string>((resolve) => {
+    const ws = socket.current
+    if (ws?.readyState !== WebSocket.OPEN) {
+      resolve('')
+      return
+    }
+    copies.current.push(resolve)
+    ws.send(JSON.stringify({ t: 'copy' } satisfies BrowserClientMessage))
+  }), [])
+
+  return { connected, browser, watching, frame, error, editable, loading, send, selection }
 }

@@ -2488,6 +2488,13 @@ export const browserProfiles = sqliteTable(
     name: text('name').notNull(),
     /** Which accounts it holds, for people and later for agents choosing between two profiles. */
     description: text('description').notNull().default(''),
+    /**
+     * JSON list of hosts a person stopped following: signing in to a common site follows it by
+     * itself, and must not undo their choice.
+     */
+    ignoredSites: text('ignored_sites').notNull().default('[]'),
+    /** Page a new tab opens on, and the blank tab a launch leaves when someone opens the browser. */
+    homeUrl: text('home_url').notNull().default('https://www.google.com/'),
     ownerId: text('owner_id').references(() => users.id, { onDelete: 'cascade' }),
     projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     /** Last time its browser was launched. */
@@ -2556,3 +2563,29 @@ export const browserProfileSites = sqliteTable(
 )
 
 export type BrowserProfileSiteRow = typeof browserProfileSites.$inferSelect
+
+/**
+ * Pages opened in a browser profile by the people using it (agents' own tabs excluded), for the
+ * address bar's suggestions. One row per address, its visits counted; pruned to the most recent
+ * entries, and emptied on request or with the profile.
+ */
+export const browserProfileHistory = sqliteTable(
+  'browser_profile_history',
+  {
+    id: text('id').primaryKey(),
+    profileId: text('profile_id').notNull().references(() => browserProfiles.id, { onDelete: 'cascade' }),
+    /** Without its fragment. */
+    url: text('url').notNull(),
+    /** Lowercase, `www.` kept: what suggestions match typed text against. */
+    host: text('host').notNull(),
+    title: text('title').notNull().default(''),
+    visitCount: integer('visit_count').notNull().default(1),
+    lastVisitAt: timestamp('last_visit_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('idx_browser_profile_history_url').on(t.profileId, t.url),
+    index('idx_browser_profile_history_recent').on(t.profileId, t.lastVisitAt),
+  ],
+)
+
+export type BrowserProfileHistoryRow = typeof browserProfileHistory.$inferSelect

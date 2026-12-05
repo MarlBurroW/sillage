@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
-// The Desktop app links this machine's Chrome with no download: Settings › Browser writes the
+// The Desktop app links this machine's Chrome with no download: Settings › Your browser writes the
 // extension to the app's data folder and the app shows it; Chrome loads that folder in place.
 // Simulated without Electron, as scripts/onboarding-ui-check.mjs does: desktop profile, handshake
 // on descriptor 3, the interface from a build, and a stand-in for the preload's bridge. Chrome

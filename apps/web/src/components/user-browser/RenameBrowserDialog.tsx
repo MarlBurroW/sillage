@@ -4,7 +4,7 @@ import { useTranslate } from '../../lib/i18n'
 import { renameFailure, useRenameUserBrowser } from '../../lib/user-browser'
 import { ConfirmDialog, Field } from '../ui'
 
-/** Renames a linked browser from Settings › Browser. Mounted per browser, so it starts from its name. */
+/** Renames a linked browser from Settings › Your browser. Mounted per browser, so it starts from its name. */
 export function RenameBrowserDialog({ device, onClose }: { device: UserBrowserDeviceDto; onClose: () => void }) {
   const t = useTranslate()
   const rename = useRenameUserBrowser()

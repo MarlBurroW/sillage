@@ -13,7 +13,7 @@ const EXTENSIONS_PAGE = 'chrome://extensions'
  * Links a new browser. When the browser showing Sillage already has the extension (installed from
  * the Chrome Web Store), its link page takes the address and a single-use ticket; otherwise the
  * download carries both, so loading it is all it takes. Watches the account's browsers while open,
- * to say as soon as one links. Shared by Settings › Browser and the agent's offer card.
+ * to say as soon as one links. Shared by Settings › Your browser and the agent's offer card.
  */
 export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslate()

@@ -11,11 +11,13 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// Browser profiles interface (card #215) on a temporary demo instance: the Profiles tab of
-// Settings › Browser (create, list), the profile screen (live view in control: typing reaches the
-// page), the project page tab, and the Browsers tab of Services, on a large screen in French and a
-// phone in English. On the phone, the page is laid out at the screen's width, a tap in a field
-// opens the keyboard field whose typing reaches the page, and a finger drag scrolls it.
+// Browser profiles interface (cards #215, #216) on a temporary demo instance: Settings › Sillage
+// browsers (create with a home page, list), the profile screen (live view in control: typing
+// reaches the page), its address bar suggestions, copying the page's selection to this device,
+// the followed sites as a bookmarks bar, unfolded under the profile in the list and removed with a
+// sign-out there, the project page tab, and the Browsers tab of Services, on a large screen in
+// French and a phone in English. On the phone, the page is laid out at the screen's width, a tap in
+// a field opens the keyboard field whose typing reaches the page, and a finger drag scrolls it.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -116,17 +118,21 @@ try {
   try {
     for (const [name, viewport, mobile, locale] of [['desktop', { width: 1440, height: 900 }, false, 'fr-FR'], ['phone', { width: 390, height: 844 }, true, 'en-US']]) {
       const context = await ui.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale, colorScheme: 'dark', deviceScaleFactor: 2, serviceWorkers: 'block' })
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
       assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
       const page = await context.newPage()
       page.on('pageerror', (error) => errors.push(`${name}: ${error.message}`))
 
-      // Settings › Browser › Profiles: empty, then one profile created through its window.
+      // Settings › Sillage browsers: empty, then one profile created through its window, opening on
+      // the test site rather than Google. The old address of the list still leads there.
       await page.goto(`${base}/settings/navigateur?tab=profils`)
+      await page.waitForURL(/\/settings\/navigateurs-sillage/)
       await page.locator('[data-browser-profile-list]').waitFor()
       await page.screenshot({ path: join(shots, `${name}-settings-empty.png`) })
       await page.locator('[data-browser-profile-add]').first().click()
       await page.locator('[data-browser-profile-name]').fill(name === 'desktop' ? 'Perso' : 'Work')
       await page.getByRole('dialog').locator('input').nth(1).fill(name === 'desktop' ? 'GitHub et LinkedIn' : 'Work GitHub')
+      await page.locator('[data-browser-profile-home]').fill(siteUrl)
       await page.screenshot({ path: join(shots, `${name}-create-dialog.png`) })
       await page.getByRole('dialog').locator('button[type=submit]').click()
       await page.locator('[data-browser-profile-open]').first().waitFor()
@@ -137,7 +143,9 @@ try {
       await page.locator('li', { hasText: profileName }).locator('[data-browser-profile-open]').click()
       await page.locator('[data-browser-profile-page]').waitFor()
       await page.locator('[data-browser-view] img').waitFor({ timeout: 60000 })
-      const address = page.getByRole('textbox', { name: /adresse|address/i })
+      const address = page.locator('[data-browser-address]')
+      // Opened on its home page.
+      await page.waitForFunction((url) => document.querySelector('[data-browser-address]')?.value === url, siteUrl, { timeout: 30000 })
       await address.fill(`${siteUrl}login`)
       await address.press('Enter')
       const profileId = page.url().split('/').at(-1)
@@ -175,28 +183,72 @@ try {
         const scrolled = Number((await waitTitle('the drag scrolled the page', (title) => title.startsWith('scrolled:') && Number(title.slice(9)) > 100)).slice(9))
         console.log(`phone: page ${fitted} px wide, scrolled ${scrolled} px`)
       } else {
-        assert.equal(width, 1280, 'a wide view keeps the page at its own size')
+        // A profile's screen lays the page out at the size of the view, like a browser window.
+        const fitted = Number((await waitTitle('the page fitted to the view', (title) => title.startsWith('w:') && Number(title.slice(2)) > 1000 && Number(title.slice(2)) !== 1280)).slice(2))
+        console.log(`desktop: page ${fitted} px wide (was laid out at ${width} first)`)
+        await delay(800)
         const box = await page.locator('[data-browser-view] img').boundingBox()
         await page.mouse.click(box.x + box.width / 2, box.y + 20)
         await delay(300)
         await page.keyboard.type('alex', { delay: 30 })
         await waitTitle('typing reached the page', (title) => title === 'typed:alex')
+        // Copying takes the page's selection to this device's clipboard.
+        // Upper case as Caps Lock types it: still the page's selection, never Sillage's.
+        await page.keyboard.press('Control+A')
+        await page.keyboard.press('Control+c')
+        assert.equal(await page.evaluate(() => String(getSelection())), '', 'Sillage itself stays unselected')
+        await page.waitForFunction(async () => (await navigator.clipboard.readText()) === 'alex', null, { timeout: 10000, polling: 250 })
       }
       await delay(500)
       await page.screenshot({ path: join(shots, `${name}-profile-screen.png`) })
 
+      // Tabs side by side: a new one opens on the home page, shown, and closes back.
+      const tabCount = () => page.locator('[data-browser-tab]').count()
+      const before = await tabCount()
+      await page.locator('[data-browser-new-tab]').click()
+      await page.waitForFunction((count) => document.querySelectorAll('[data-browser-tab]').length === count + 1, before, { timeout: 15000 })
+      await page.waitForFunction(() => document.querySelector('[data-browser-tab][aria-selected="true"]')?.textContent?.startsWith('w:'), null, { timeout: 15000 })
+      await page.screenshot({ path: join(shots, `${name}-new-tab.png`) })
+      await page.locator('[data-browser-tab][aria-selected="true"]').locator('xpath=..').locator('[data-browser-close-tab]').click()
+      await page.waitForFunction((count) => document.querySelectorAll('[data-browser-tab]').length === count, before, { timeout: 15000 })
+
+      // The address bar suggests the pages opened in the profile while typing.
+      await address.click()
+      await address.fill('127.0')
+      await page.locator('[data-browser-suggestion]').first().waitFor({ timeout: 15000 })
+      await page.screenshot({ path: join(shots, `${name}-suggestions.png`) })
+      await address.press('Escape')
+      await address.press('Escape')
+      await page.locator('[data-browser-suggestions]').waitFor({ state: 'detached' })
+
       // Followed sites: follow this one, whose first check finds its session cookie.
       await page.getByRole('radio', { name: /sites suivis|followed sites/i }).click()
       await page.locator('[data-browser-sites]').waitFor()
-      await page.locator('[data-browser-site-add]').click()
-      await page.locator('[data-browser-site-url]').fill(siteUrl)
-      await page.getByRole('dialog').locator('button[type=submit]').click()
+      if (mobile) {
+        await page.locator('[data-browser-site-add]').click()
+        await page.locator('[data-browser-site-url]').fill(siteUrl)
+        await page.getByRole('dialog').locator('button[type=submit]').click()
+      } else {
+        // Its session-like cookie makes it a detected site, followed in one click.
+        await page.locator('[data-browser-site-follow]').first().waitFor({ timeout: 15000 })
+        await page.screenshot({ path: join(shots, `${name}-detected.png`) })
+        await page.locator('[data-browser-site-follow]').first().click()
+      }
       await page.getByText(mobile ? 'Signed in' : 'Connecté', { exact: true }).waitFor({ timeout: 60000 })
       await page.screenshot({ path: join(shots, `${name}-sites.png`) })
       await page.locator('[data-browser-site-edit]').first().click()
       await page.getByText('session_id').first().waitFor({ timeout: 30000 })
       await page.screenshot({ path: join(shots, `${name}-site-settings.png`) })
       await page.keyboard.press('Escape')
+
+      // Back in the browser, the followed site is a bookmark under the toolbar.
+      await page.getByRole('radio', { name: /^navigateur$|^browser$/i }).click()
+      await page.locator('[data-browser-bookmark]').first().waitFor({ timeout: 15000 })
+      await page.locator('[data-browser-view] img').waitFor({ timeout: 30000 })
+      await delay(600)
+      await page.screenshot({ path: join(shots, `${name}-bookmarks.png`) })
+      await page.getByRole('radio', { name: /sites suivis|followed sites/i }).click()
+      await page.locator('[data-browser-sites]').waitFor()
 
       // The site signs the profile out: the check says so, and the owner is told in the app.
       signOut = true
@@ -210,6 +262,22 @@ try {
       assert.match(await row.innerText(), mobile ? /signed a profile out[\s\S]*127\.0\.0\.1/ : /déconnecté un profil[\s\S]*127\.0\.0\.1/)
       await page.screenshot({ path: join(shots, `${name}-notification-history.png`) })
       signOut = false
+
+      // In the list, the profile's sites unfold under it; removing one there signs out of it.
+      await page.goto(`${base}/settings/navigateurs-sillage`)
+      await page.locator('li', { hasText: profileName }).locator('[data-browser-profile-sites-toggle]').click()
+      await page.locator('[data-browser-profile-site]').first().waitFor()
+      await page.screenshot({ path: join(shots, `${name}-settings-sites.png`) })
+      await page.locator('[data-browser-profile-sites] [data-browser-site-remove]').first().click()
+      assert.equal(await page.locator('[data-browser-site-sign-out]').isChecked(), true, 'signing out is the default')
+      await page.screenshot({ path: join(shots, `${name}-remove-site.png`) })
+      await page.getByRole('dialog').getByRole('button', { name: /déconnecter et retirer|sign out and remove/i }).click()
+      await page.locator('[data-browser-profile-sites-toggle]').waitFor({ state: 'detached', timeout: 30000 })
+      // The profile's window: its home page and the history behind the suggestions.
+      await page.locator('li', { hasText: profileName }).locator('[data-browser-profile-edit]').click()
+      await page.locator('[data-browser-profile-history-count]').filter({ hasText: /\d/ }).waitFor()
+      await page.screenshot({ path: join(shots, `${name}-edit-profile.png`) })
+      await page.keyboard.press('Escape')
 
       // Services lists the profile's browser.
       await page.goto(`${base}/services`)

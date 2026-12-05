@@ -95,3 +95,16 @@ test('service workers at browser level are not handed to the agent', () => {
   assert.deepEqual(out.toClient, [])
   assert.deepEqual(parsed(out.toBrowser).map((message) => message.method), ['Runtime.runIfWaitingForDebugger', 'Target.detachFromTarget'])
 })
+
+test('a page given to the agent (prepared for it from its conversation\'s panel) is its own; others stay hidden', () => {
+  const given = new Set(['T-form'])
+  const filter = new AgentTabFilter((targetId) => given.has(targetId))
+  const form = attached('S-form', page('T-form', { url: 'https://example.com/form' }))
+  assert.deepEqual(filter.fromBrowser(form), { toClient: [form], toBrowser: [] })
+  assert.ok(filter.owned.has('T-form'))
+  assert.deepEqual(filter.fromBrowser(attached('S-user', page('T-user'))).toClient, [], 'the person\'s other tab stays hidden')
+  // Listed to the agent, the given page among its own.
+  filter.fromClient(json({ id: 3, method: 'Target.getTargets' }))
+  const listed = parsed(filter.fromBrowser(json({ id: 3, result: { targetInfos: [page('T-form'), page('T-user')] } })).toClient)[0] as { result: { targetInfos: { targetId: string }[] } }
+  assert.deepEqual(listed.result.targetInfos.map((info) => info.targetId), ['T-form'])
+})

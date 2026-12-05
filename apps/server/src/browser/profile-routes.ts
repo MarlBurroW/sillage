@@ -7,22 +7,27 @@ import {
   addBrowserProfileSiteBodySchema,
   browserClientMessageSchema,
   createBrowserProfileBodySchema,
+  importBrowserCookiesBodySchema,
   updateBrowserProfileBodySchema,
   updateBrowserProfileSiteBodySchema,
+  type BrowserCookieImportResultDto,
   type BrowserProfileDto,
   type BrowserProfileListDto,
   type BrowserProfileSiteDto,
   type BrowserProfileSiteListDto,
   type BrowserServerMessage,
   type BrowserSiteCookieDto,
+  type BrowserSuggestionListDto,
 } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
 import { forbidden, HttpError, notFound } from '../http/errors.js'
 import { requireUser } from '../http/require-user.js'
 import { visibleProject } from '../http/routes/projects.js'
 import { assertScopeWriter } from '../http/scope-access.js'
+import { fromCookieFile, toCookieFile } from './cookie-files.js'
+import { validFaviconHost } from './favicons.js'
 import type { BrowserManager } from './manager.js'
-import { BrowserSiteRefusal, cookiesForDomain, siteSuggestions } from './sites.js'
+import { BrowserSiteRefusal, cookiesForDomain, normalizeSite } from './sites.js'
 
 /**
  * Who may do what with a browser profile, by the scope rule (`http/scope-access.ts`) with a
@@ -52,6 +57,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
       canEdit: browserProfileAccess(ctx, user, row).edit,
       running: browsers.isRunning({ kind: 'profile', profileId: row.id }),
       sites: summaries.get(row.id) ?? { total: 0, attention: 0 },
+      homeUrl: row.homeUrl,
       lastUsedAt: row.lastUsedAt,
       createdAt: row.createdAt,
     }))
@@ -103,7 +109,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
     const scope = { ownerId: body.projectId === null ? user.id : null, projectId: body.projectId }
     if (nameTaken(scope, body.name)) throw taken()
     const now = Date.now()
-    const row: BrowserProfileRow = { id: randomUUID(), name: body.name, description: body.description, ...scope, lastUsedAt: null, createdAt: now, updatedAt: now }
+    const row: BrowserProfileRow = { id: randomUUID(), name: body.name, description: body.description, ...scope, ignoredSites: '[]', homeUrl: body.homeUrl, lastUsedAt: null, createdAt: now, updatedAt: now }
     ctx.db.insert(browserProfiles).values(row).run()
     await browsers.prepareProfile(row.id)
     reply.status(201)
@@ -116,7 +122,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
     const body = updateBrowserProfileBodySchema.parse(request.body)
     if (body.name !== undefined && nameTaken(row, body.name, row.id)) throw taken()
     const next = { ...row, ...body, updatedAt: Date.now() }
-    ctx.db.update(browserProfiles).set({ name: next.name, description: next.description, updatedAt: next.updatedAt }).where(eq(browserProfiles.id, row.id)).run()
+    ctx.db.update(browserProfiles).set({ name: next.name, description: next.description, homeUrl: next.homeUrl, updatedAt: next.updatedAt }).where(eq(browserProfiles.id, row.id)).run()
     return toDto(next, user)
   })
 
@@ -153,9 +159,11 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
   app.get<{ Params: { id: string } }>('/api/browser-profiles/:id/sites', async (request): Promise<BrowserProfileSiteListDto> => {
     const user = requireUser(request)
     const profile = usable(request.params.id, user)
-    const rows = browsers.sites.list(profile.id)
+    // A sign-in made in the open browser shows at once, rather than at the next pass.
     const cookies = await browsers.profileCookiesIfRunning(profile.id).catch(() => null)
-    return { sites: rows.map((row) => browsers.sites.toDto(row)), suggestions: cookies ? siteSuggestions(cookies, rows.map((row) => row.domain)) : [] }
+    if (cookies) await browsers.sites.discover(profile.id, cookies)
+    const rows = browsers.sites.list(profile.id)
+    return { sites: rows.map((row) => browsers.sites.toDto(row)), detected: cookies ? browsers.sites.detected(profile.id, cookies) : [] }
   })
 
   app.post<{ Params: { id: string } }>('/api/browser-profiles/:id/sites', async (request, reply): Promise<BrowserProfileSiteDto> => {
@@ -182,10 +190,23 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
     }
   })
 
-  app.delete<{ Params: { id: string; siteId: string } }>('/api/browser-profiles/:id/sites/:siteId', async (request, reply) => {
+  /**
+   * Stops following a site. With `signOut`, the profile is signed out of it too (its cookies and
+   * stored data deleted); otherwise it stays signed in and automatic following leaves it alone.
+   */
+  app.delete<{ Params: { id: string; siteId: string }; Querystring: { signOut?: string } }>('/api/browser-profiles/:id/sites/:siteId', async (request, reply) => {
     const user = requireUser(request)
     const profile = editable(request.params.id, user)
-    browsers.sites.remove(site(profile.id, request.params.siteId))
+    const row = site(profile.id, request.params.siteId)
+    if (request.query.signOut === '1') {
+      try {
+        await browsers.sites.signOut(row)
+      } catch (err) {
+        throw new HttpError(502, 'browser_sign_out_failed', err instanceof Error ? err.message : String(err))
+      }
+    } else {
+      browsers.sites.remove(row)
+    }
     return reply.status(204).send()
   })
 
@@ -209,6 +230,75 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
         .map((cookie) => ({ name: cookie.name, domain: cookie.domain, expiresAt: cookie.session ? null : Math.round(cookie.expires * 1000), httpOnly: cookie.httpOnly }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     }
+  })
+
+  /** The address bar's suggestions for typed text, from followed sites and the profile's history. */
+  app.get<{ Params: { id: string }; Querystring: { q?: string } }>('/api/browser-profiles/:id/suggestions', async (request): Promise<BrowserSuggestionListDto> => {
+    const user = requireUser(request)
+    const profile = usable(request.params.id, user)
+    return { suggestions: browsers.history.suggest(profile.id, String(request.query.q ?? '').slice(0, 200)) }
+  })
+
+  /** How many pages the history holds, for the profile's settings. */
+  app.get<{ Params: { id: string } }>('/api/browser-profiles/:id/history', async (request): Promise<{ count: number }> => {
+    const user = requireUser(request)
+    return { count: browsers.history.count(usable(request.params.id, user).id) }
+  })
+
+  /** Empties the history, shared by everyone using the profile: its editor decides. */
+  app.delete<{ Params: { id: string } }>('/api/browser-profiles/:id/history', async (request, reply) => {
+    const user = requireUser(request)
+    browsers.history.clear(editable(request.params.id, user).id)
+    return reply.status(204).send()
+  })
+
+  /**
+   * Every cookie of the profile, values included, as a Cookie-Editor file; `domain` keeps those a
+   * followed site receives. Its editor only: whoever holds these holds the accounts.
+   */
+  app.get<{ Params: { id: string }; Querystring: { domain?: string } }>('/api/browser-profiles/:id/cookies/export', async (request, reply) => {
+    const user = requireUser(request)
+    const profile = editable(request.params.id, user)
+    const cookies = await browsers.exportCookies(profile.id)
+    const site = request.query.domain ? normalizeSite(request.query.domain) : null
+    const kept = site ? cookiesForDomain(site.domain, cookies) : cookies
+    const name = `${profile.name.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'profile'}${site ? `-${site.domain}` : ''}-cookies.json`
+    return reply
+      .header('content-type', 'application/json; charset=utf-8')
+      .header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`)
+      .header('cache-control', 'no-store')
+      .send(JSON.stringify(kept.map(toCookieFile), null, 2))
+  })
+
+  /**
+   * Adds cookies from a file to the profile, then follows the common sites they sign it in to.
+   * The profile's browser stays open, so the person can check the sites at once.
+   */
+  app.post<{ Params: { id: string } }>('/api/browser-profiles/:id/cookies/import', { bodyLimit: 16 * 1024 * 1024 }, async (request): Promise<BrowserCookieImportResultDto> => {
+    const user = requireUser(request)
+    const profile = editable(request.params.id, user)
+    const body = importBrowserCookiesBodySchema.parse(request.body)
+    const now = Date.now()
+    const params = body.cookies.map((entry) => fromCookieFile(entry, now))
+    const valid = params.filter((entry) => entry !== null)
+    const result = valid.length ? await browsers.importCookies(profile.id, valid) : { imported: 0, skipped: 0 }
+    const followed = await browsers.sites.discover(profile.id).catch(() => [])
+    return { imported: result.imported, skipped: result.skipped + (params.length - valid.length), followed: followed.map((row) => row.domain) }
+  })
+
+  /** A site's icon (`host` as the address bar shows it), fetched by the daemon from public addresses only. */
+  app.get<{ Querystring: { host?: string } }>('/api/browser-favicons', async (request, reply) => {
+    requireUser(request)
+    const host = String(request.query.host ?? '').toLowerCase()
+    if (!validFaviconHost(host)) throw new HttpError(400, 'browser_favicon_host', 'Not a host.')
+    const icon = await browsers.favicons.get(host)
+    if (!icon) throw notFound('browser_favicon_missing', 'No icon.')
+    return reply
+      .header('content-type', icon.type)
+      // An SVG icon is a document: inert here, as file views serve them.
+      .header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'")
+      .header('cache-control', 'private, max-age=86400')
+      .send(icon.data)
   })
 
   /** Live view and control; opening it starts the profile's browser. */

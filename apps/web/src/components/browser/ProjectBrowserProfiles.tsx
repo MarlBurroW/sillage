@@ -10,7 +10,7 @@ import { BrowserEngineNotice, BrowserProfileDialog, BrowserProfileRow } from './
 /**
  * A project's browser profiles: accounts that belong to the project rather than to a person (a
  * test account, a team account). The owner creates them; members sign in and use them. Personal
- * profiles live in Settings › Browser and are recalled here.
+ * profiles live in Settings › Sillage browsers and are recalled here.
  */
 export function ProjectBrowserProfiles({ projectId, isOwner }: { projectId: string; isOwner: boolean }) {
   const t = useTranslate()
@@ -27,7 +27,7 @@ export function ProjectBrowserProfiles({ projectId, isOwner }: { projectId: stri
           {personal.length > 0 ? (
             <p className="text-sm text-ink-faint">
               {t('project.browsers.personal', { count: personal.length })}{' '}
-              <Link to="/settings/navigateur?tab=profils" className="text-accent hover:underline">{t('project.browsers.personal.link')}</Link>
+              <Link to="/settings/navigateurs-sillage" className="text-accent hover:underline">{t('project.browsers.personal.link')}</Link>
             </p>
           ) : null}
           {/* Below the header rather than beside it: on phones the title would wrap around the button. */}

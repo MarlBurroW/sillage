@@ -79,6 +79,8 @@ export interface BrowserProfileDto {
   running: boolean
   /** Sites followed in it, and how many need the person (signed out, stopped by a check, failing). */
   sites: { total: number; attention: number }
+  /** Page a new tab opens on. */
+  homeUrl: string
   lastUsedAt: number | null
   createdAt: number
 }
@@ -89,18 +91,26 @@ export interface BrowserProfileListDto {
 
 export const BROWSER_PROFILE_NAME_MAX = 60
 export const BROWSER_PROFILE_DESCRIPTION_MAX = 300
+export const BROWSER_PROFILE_HOME_DEFAULT = 'https://www.google.com/'
+
+/** A web page (`https://` added when typed without one): the home page is never `about:blank`, nor a local file. */
+const homeUrlSchema = z.string().trim().min(1).max(2048)
+  .transform((value) => (/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`))
+  .refine((value) => /^https?:\/\/[^\s/?#]+([/?#]\S*)?$/i.test(value), 'Not a web address.')
 
 export const createBrowserProfileBodySchema = z.object({
   name: z.string().trim().min(1).max(BROWSER_PROFILE_NAME_MAX),
   description: z.string().trim().max(BROWSER_PROFILE_DESCRIPTION_MAX).default(''),
   /** Null or absent: a personal profile. */
   projectId: z.string().min(1).nullable().default(null),
+  homeUrl: homeUrlSchema.default(BROWSER_PROFILE_HOME_DEFAULT),
 })
 export type CreateBrowserProfileBody = z.infer<typeof createBrowserProfileBodySchema>
 
 export const updateBrowserProfileBodySchema = z.object({
   name: z.string().trim().min(1).max(BROWSER_PROFILE_NAME_MAX).optional(),
   description: z.string().trim().max(BROWSER_PROFILE_DESCRIPTION_MAX).optional(),
+  homeUrl: homeUrlSchema.optional(),
 })
 export type UpdateBrowserProfileBody = z.infer<typeof updateBrowserProfileBodySchema>
 
@@ -132,7 +142,21 @@ export const browserClientMessageSchema = z.discriminatedUnion('t', [
   /** Pasted or composed text (IME, phone keyboards), inserted at the caret. */
   z.object({ t: z.literal('text'), text: z.string().max(10_000) }),
   z.object({ t: z.literal('navigate'), url: z.string().min(1).max(4096) }),
-  z.object({ t: z.literal('history'), action: z.enum(['back', 'forward', 'reload']) }),
+  z.object({ t: z.literal('history'), action: z.enum(['back', 'forward', 'reload', 'stop']) }),
+  /** Opens a tab and shows it: on the page given, else a profile's home page, else blank. */
+  z.object({ t: z.literal('newTab'), url: z.string().min(1).max(4096).optional() }),
+  /** Loads a profile's home page in the watched tab. */
+  z.object({ t: z.literal('home') }),
+  /**
+   * Starts the browser being watched when it is not running: from a conversation's panel, the one
+   * its agent works in, for a person preparing a page for it (signing in, opening a form).
+   */
+  z.object({ t: z.literal('open') }),
+  /**
+   * Asks for the text selected in the watched page, answered by a `clipboard` message: the page
+   * runs in a browser on the server, whose clipboard is not the viewer's.
+   */
+  z.object({ t: z.literal('copy') }),
   /**
    * Closes a tab, such as a sign-in popup ("Continue with Google") left open after a failed or
    * abandoned login; the view falls back to another tab. The last tab is kept.
@@ -157,6 +181,10 @@ export type BrowserServerMessage =
   | { t: 'frame'; data: string; width: number; height: number }
   /** After a tap or click: whether the page now has a text field focused, for a phone to open its keyboard. */
   | { t: 'editable'; value: boolean }
+  /** The watched tab started or finished loading its page. */
+  | { t: 'loading'; value: boolean }
+  /** The text selected in the watched page, after a `copy`; empty when nothing is selected. */
+  | { t: 'clipboard'; text: string }
   | { t: 'error'; code: string; message: string }
 
 /**
@@ -194,8 +222,12 @@ export interface BrowserProfileSiteDto {
 
 export interface BrowserProfileSiteListDto {
   sites: BrowserProfileSiteDto[]
-  /** Hosts holding cookies in the profile and not followed yet; empty while its browser is closed. */
-  suggestions: string[]
+  /**
+   * Hosts whose cookies look like a sign-in and that are not followed (nor stopped by a person), for
+   * a one-click follow. Common sites are followed by themselves once signed in, so never listed.
+   * Empty while the profile's browser is closed. `url`: where the site answers (scheme, port).
+   */
+  detected: Array<{ domain: string; url: string }>
 }
 
 /** A cookie of a followed site, for choosing the one that means signed in. Never its value. */
@@ -223,3 +255,54 @@ export const updateBrowserProfileSiteBodySchema = z.object({
   intervalHours: z.number().int().refine((hours) => (BROWSER_SITE_INTERVALS as readonly number[]).includes(hours), 'Unknown frequency').optional(),
 })
 export type UpdateBrowserProfileSiteBody = z.infer<typeof updateBrowserProfileSiteBodySchema>
+
+/**
+ * A suggestion of the address bar while typing in a profile's browser: a followed site, or a page
+ * opened before in the profile (`history`).
+ */
+export interface BrowserSuggestionDto {
+  url: string
+  title: string
+  /** Lowercase host, for the site's icon and inline completion. */
+  host: string
+  kind: 'site' | 'history'
+}
+
+export interface BrowserSuggestionListDto {
+  suggestions: BrowserSuggestionDto[]
+}
+
+/**
+ * Cookies as the Cookie-Editor and EditThisCookie extensions export them, the format people
+ * already have: import accepts it (and Playwright's `storageState`), export writes it.
+ */
+export const browserCookieExportSchema = z.object({
+  name: z.string().min(1).max(4096),
+  value: z.string().max(16_384),
+  domain: z.string().min(1).max(255),
+  path: z.string().max(4096).default('/'),
+  /** Seconds since the epoch; absent for a session cookie. */
+  expirationDate: z.number().optional(),
+  /** Playwright's name for the same, -1 for a session cookie. */
+  expires: z.number().optional(),
+  hostOnly: z.boolean().optional(),
+  httpOnly: z.boolean().default(false),
+  secure: z.boolean().default(false),
+  session: z.boolean().optional(),
+  sameSite: z.string().nullable().optional(),
+}).passthrough()
+export type BrowserCookieExport = z.infer<typeof browserCookieExportSchema>
+
+export const BROWSER_COOKIE_IMPORT_MAX = 5000
+
+export const importBrowserCookiesBodySchema = z.object({
+  cookies: z.array(browserCookieExportSchema).min(1).max(BROWSER_COOKIE_IMPORT_MAX),
+})
+
+export interface BrowserCookieImportResultDto {
+  imported: number
+  /** Rejected by the browser: expired, or an invalid domain or attribute. */
+  skipped: number
+  /** Sites followed by themselves after the import, now signed in. */
+  followed: string[]
+}

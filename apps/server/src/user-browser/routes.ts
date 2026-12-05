@@ -61,7 +61,7 @@ export function registerUserBrowserRoutes(app: FastifyInstance, hub: UserBrowser
 }
 
 
-/** Settings › Browser: an account's linked browsers, naming or unlinking one, and the download that links a new one. */
+/** Settings › Your browser: an account's linked browsers, naming or unlinking one, and the download that links a new one. */
 export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: AppContext, hub: UserBrowserHub, offers: UserBrowserOffers): void {
   /** Only the owner answers an offer: it concerns their own browser, not a project member's. */
   app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/user-browser-offers/:requestId/dismiss', async (request, reply) => {

@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { browserProfiles, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import type { BrowserCookie, BrowserManager, SiteVisit } from '../src/browser/manager.js'
-import { BrowserSiteKeeper, cookiesForDomain, judgeVisit, normalizeSite, pickSessionCookie, siteSuggestions } from '../src/browser/sites.js'
+import { BrowserSiteKeeper, cookiesForDomain, detectedSites, judgeVisit, normalizeSite, pickSessionCookie } from '../src/browser/sites.js'
 import type { Notifications, OutgoingNotification } from '../src/notifications/dispatcher.js'
 
 const cookie = (name: string, domain: string, extra: Partial<BrowserCookie> = {}): BrowserCookie => ({ name, domain, expires: Date.now() / 1000 + 86400 * 14, session: false, httpOnly: true, ...extra })
@@ -68,9 +68,17 @@ test('a visit is judged by the session cookie, the page reached, a stuck check o
   assert.equal(judgeVisit(site, { error: 'net::ERR_NAME_NOT_RESOLVED' }, []).status, 'error')
 })
 
-test('suggestions are the hosts holding cookies that are not followed yet', () => {
-  const cookies = [cookie('a', '.github.com'), cookie('b', 'github.com'), cookie('c', '.reddit.com'), cookie('d', 'www.reddit.com'), cookie('e', '.doubleclick.net'), cookie('f', 'localhost')]
-  assert.deepEqual(siteSuggestions(cookies, ['github.com']), ['reddit.com', 'doubleclick.net'])
+test('detected sites hold a session-like cookie and are neither followed, stopped, common nor a bot check', () => {
+  const cookies = [
+    cookie('sessionid', '.example.org'), cookie('auth', 'app.example.org'), cookie('_ga', '.example.org'),
+    cookie('sid', '.tracker.net', { httpOnly: false }), cookie('theme', 'nosession.io'), cookie('user_session', 'github.com'),
+    cookie('cf_clearance', '.guarded.com'), cookie('laravel_session', 'shop.com'), cookie('sess', 'localhost'),
+  ]
+  // The subdomain folds into its parent, which then counts two session-like cookies.
+  assert.deepEqual(detectedSites(cookies, ['shop.com']).map((site) => site.domain), ['example.org', 'tracker.net'])
+  // The address comes from the page that set the cookie: a local http site keeps its scheme and port.
+  const local = [cookie('session_id', '127.0.0.1', { sourceScheme: 'NonSecure', sourcePort: 8080 }), cookie('sessionid', 'secure.dev', { sourceScheme: 'Secure', sourcePort: 443 })]
+  assert.deepEqual(detectedSites(local, []), [{ domain: '127.0.0.1', url: 'http://127.0.0.1:8080/' }, { domain: 'secure.dev', url: 'https://secure.dev/' }])
 })
 
 test('a site that signs the profile out notifies its owner once, and signing in again settles it', async (t) => {
@@ -89,6 +97,7 @@ test('a site that signs the profile out notifies its owner once, and signing in 
   const browsers = {
     visitPage: async (_profileId: string, url: string) => { visits.push(url); return page(url) },
     profileCookies: async () => jar,
+    runningProfileIds: () => [],
   } as unknown as BrowserManager
   const sent: Array<{ userId: string; notification: OutgoingNotification }> = []
   const resolved: string[] = []
@@ -141,4 +150,47 @@ test('a site that signs the profile out notifies its owner once, and signing in 
   await keeper.tick(Date.now() + 7 * 3_600_000)
   assert.equal(visits.length, before + 1)
   assert.deepEqual(keeper.summaries(['team']).get('team'), { total: 1, attention: 0 })
+})
+
+test('signing in to a common site follows it by itself, without a visit, unless a person stopped following it', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-browser-discover-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  t.after(() => sqlite.close())
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'me', username: 'me', displayName: 'me', passwordHash: '', isAdmin: false, createdAt: 1 }).run()
+  db.insert(browserProfiles).values({ id: 'perso', name: 'Perso', description: '', ownerId: 'me', projectId: null, lastUsedAt: null, createdAt: 1, updatedAt: 1 }).run()
+
+  let jar: BrowserCookie[] | null = [cookie('user_session', 'github.com'), cookie('li_at', '.www.linkedin.com', { expires: Date.now() / 1000 + 86400 * 365 }), cookie('sessionid', 'example.org'), cookie('_gh_sess', 'gitlab.com')]
+  const visits: string[] = []
+  const browsers = {
+    profileCookiesIfRunning: async () => jar,
+    visitPage: async (_profileId: string, url: string) => { visits.push(url); return page(url) },
+    profileCookies: async () => jar ?? [],
+    anonymousCookies: async () => [],
+  } as unknown as BrowserManager
+  const keeper = new BrowserSiteKeeper(db, browsers)
+
+  const added = await keeper.discover('perso')
+  assert.deepEqual(added.map((site) => [site.domain, site.status, site.sessionCookie, site.sessionCookieChosen]).sort(), [
+    ['github.com', 'signed_in', 'user_session', false],
+    ['linkedin.com', 'signed_in', 'li_at', false],
+  ])
+  assert.ok(added.every((site) => site.expiresAt && site.lastRefreshAt), 'they start as checked, with their expiry')
+  assert.equal(visits.length, 0, 'no visit, which would start a closing browser again')
+  assert.deepEqual(await keeper.discover('perso'), [], 'followed once')
+  // The other session-like cookies are offered, not followed.
+  assert.deepEqual(keeper.detected('perso', jar ?? []).map((site) => site.domain), ['example.org'])
+
+  // Stopping to follow a site is a choice the next discovery respects.
+  keeper.remove(keeper.list('perso').find((site) => site.domain === 'github.com')!)
+  assert.deepEqual(await keeper.discover('perso'), [])
+  assert.deepEqual(keeper.list('perso').map((site) => site.domain), ['linkedin.com'])
+  // Following it again by hand lifts it.
+  keeper.add('perso', 'github.com')
+  const [profile] = db.select().from(browserProfiles).all()
+  assert.equal(profile?.ignoredSites, '[]')
+  // A closed browser has no cookies to read: nothing is decided.
+  jar = null
+  assert.deepEqual(await keeper.discover('perso'), [])
 })

@@ -8,6 +8,7 @@ import { Badge, IconButton, InfoHint, Segmented } from '../components/ui'
 import { useBrowserProfile } from '../lib/browsers'
 import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
+import { useMediaQuery } from '../lib/viewport'
 
 /**
  * A browser profile's screen (card #215), in two views. The browser, live and under the person's
@@ -28,10 +29,12 @@ export function BrowserProfilePage() {
   }, { replace: true })
   const { data: profile, isPending } = useBrowserProfile(profileId)
   const { data: projects = [] } = useProjects()
+  // Named views where the header has room; icons alone on a phone, with their names as tooltips.
+  const named = useMediaQuery('(min-width: 640px)')
   if (isPending) return <PageLoading />
-  if (!profile) return <PageNotFound title={t('browserProfiles.notFound')} back={{ to: '/settings/navigateur?tab=profils', label: t('browserProfiles.backToList') }} />
+  if (!profile) return <PageNotFound title={t('browserProfiles.notFound')} back={{ to: '/settings/navigateurs-sillage', label: t('browserProfiles.backToList') }} />
   const project = projects.find((entry) => entry.id === profile.projectId)
-  const back = profile.projectId ? `/p/${profile.projectId}?section=browsers` : '/settings/navigateur?tab=profils'
+  const back = profile.projectId ? `/p/${profile.projectId}?section=browsers` : '/settings/navigateurs-sillage'
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-browser-profile-page>
@@ -55,14 +58,23 @@ export function BrowserProfilePage() {
           value={view}
           onChange={setView}
           options={[
-            { value: 'browser', label: t('browserProfiles.view.browser'), icon: <MonitorPlay size={15} /> },
-            { value: 'sites', label: t('browserProfiles.view.sites'), icon: <ListChecks size={15} /> },
+            { value: 'browser', label: t('browserProfiles.view.browser'), icon: <MonitorPlay size={15} />, ...(named ? { text: t('browserProfiles.view.browser') } : {}) },
+            {
+              value: 'sites',
+              label: t('browserProfiles.view.sites'),
+              icon: <ListChecks size={15} />,
+              ...(named ? { text: profile.sites.total ? `${t('browserProfiles.view.sites')} · ${profile.sites.total}` : t('browserProfiles.view.sites') } : {}),
+            },
           ]}
         />
-        {/* Sites needing the person, visible from the browser view too. */}
-        {profile.sites.attention > 0 && view === 'browser' ? <Badge tone="critical">{profile.sites.attention}</Badge> : null}
+        {/* Sites needing the person (signed out, stopped by a check), visible from either view. */}
+        {profile.sites.attention > 0 ? (
+          <button type="button" onClick={() => setView('sites')} aria-label={t('browserProfiles.sitesAttention.open', { count: profile.sites.attention })} data-browser-sites-attention>
+            <Badge tone="critical">{profile.sites.attention}</Badge>
+          </button>
+        ) : null}
       </header>
-      {view === 'browser' ? <BrowserPane target={{ kind: 'profile', profileId: profile.id }} /> : (
+      {view === 'browser' ? <BrowserPane target={{ kind: 'profile', profileId: profile.id }} onSites={() => setView('sites')} /> : (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto max-w-3xl p-4 md:p-6"><BrowserProfileSites profile={profile} /></div>
         </div>

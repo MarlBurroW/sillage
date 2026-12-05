@@ -295,25 +295,51 @@ The periodic cleanup removes expired, revoked and orphaned files.
   daemon starts for their conversation: the machine's Chrome or Playwright cache is
   reused, otherwise Sillage downloads one. Nothing ships in the releases. Watch the page
   in the conversation's **Browser** panel tab, opened from any browser tool call in the
-  thread, and **take over** to sign in or pass a challenge, then hand back. **Services ›
+  thread, and **take over** to sign in or pass a challenge, then hand back. You can also open
+  it yourself from that tab before the agent browses, to prepare a page for it (sign in, open
+  a form) and then ask it to continue there: the agent is told to look for the tab you
+  prepared. **Services ›
   Browsers** lists every open browser. A browser is one Chromium per conversation,
   isolated from the others, closed after ten minutes with neither the agent nor anyone
   watching; at most six run at once. On Linux it runs outside Sillage's service cgroup.
-- **Browser profiles, signed in by you.** A profile is a browser Sillage keeps, which you
-  open and sign in to yourself (LinkedIn, GitHub, Reddit…): **Settings › Browser ›
-  Profiles** for your own, the project page's **Browsers** tab for accounts that belong
-  to a project (its owner creates them, members use them). Sign-ins survive restarts,
-  session cookies included. One profile holds many sites, one account per site; a second
-  account on a site takes a second profile. With the browser tools on, an agent sees the
+- **Browser profiles, signed in by you.** A profile is a browser of its own that Sillage
+  runs on the server (not a profile of your own browser, and no extension needed), which
+  you open and sign in to yourself (LinkedIn, GitHub, Reddit…): **Settings › Sillage
+  browsers** for your own, the project page's **Sillage browsers** tab for accounts that
+  belong to a project (its owner creates them, members use them). Sign-ins survive
+  restarts, session cookies included. One profile holds many sites, one account per site;
+  a second account on a site takes a second profile. A profile's screen works like a
+  desktop browser: tabs with their site icons, back, forward, reload and a home button
+  (Google unless the profile names another home page, which new tabs open too), an
+  address bar that suggests followed sites and pages opened before in the profile and
+  completes hosts as you type, the followed sites as a bookmarks bar (a dot on one that
+  needs you), and the page laid out at the size of the window. Ctrl or Cmd + C copies the
+  page's selection to your own clipboard; Ctrl or Cmd + L, F5 and Alt + arrows (Cmd + [ and
+  ] on a Mac) do what they do in a browser. The history keeps the pages people open, never
+  an agent's, nor addresses carrying a sign-in code; the profile's window shows its size and
+  clears it. Site icons are fetched by the server from public addresses only. The
+  profile's editor can export its cookies as a Cookie-Editor file and import one (Cookie-Editor,
+  EditThisCookie or Playwright), though a session opened elsewhere may be refused from the
+  server's address. With the browser tools on, an agent sees the
   profiles it may use (its account's own and its project's), calls `use_browser_profile`,
   and its browser tools then act there, signed in as you, in tabs of its own: the
   profile's other tabs, yours or other sessions', stay hidden from it, and its tabs
-  close when it disconnects. The browser runs headless without announcing it, so sites
+  close when it disconnects. The conversation's **Browser** panel then shows the
+  profile's browser with its home button and address suggestions, and its followed
+  sites once you take over. A tab you open or drive from that panel is handed to the
+  conversation's agent, which sees it beside its own, and it stays open when the agent
+  leaves. The browser runs headless without announcing it, so sites
   treat it like a desktop Chrome, and Cloudflare's automatic check clears; its "Verify you
   are human" box needs a person. Deleting a profile erases its sign-ins.
-- **Followed sites keep their sessions in view.** In a profile's **Followed sites** view,
-  each site shows whether the profile is still signed in, when it was last checked and
-  when its session cookie expires, with a button to check now. Sillage visits each at the
+- **Followed sites keep their sessions in view.** Signing in to a common site (GitHub,
+  LinkedIn, Reddit, Google, X…) in a profile is enough: Sillage follows it by itself, and a
+  site you stop following is not added back. Other sites whose cookies look like a sign-in
+  show under **Detected**, to follow in one click. In a profile's **Followed sites** view,
+  and unfolded under the profile in its list, each site shows whether the profile is
+  still signed in, when it was last checked and when its session cookie expires, with a
+  button to check now. Removing a site signs the profile out of it by default (its
+  cookies and stored data deleted, so signing in again follows it anew); unticked, the
+  profile stays signed in and only the checks stop. Sillage visits each at the
   chosen frequency (daily by default) from a tab nobody sees: on most sites the visit
   itself extends the session. The session cookie is known for common sites (GitHub,
   LinkedIn, Reddit, Google…), otherwise found by comparing with an anonymous visit, and
@@ -335,7 +361,7 @@ The periodic cleanup removes expired, revoked and orphaned files.
   instance's public address, which some providers have to allow first.
 - **Your own browser, through the Sillage extension.** Agents open tabs in your own
   Chrome, signed in to your accounts, while the switch in the extension's popup allows
-  it; **Take back** returns a tab to you. **Link a browser** in **Settings › Browser**
+  it; **Take back** returns a tab to you. **Link a browser** in **Settings › Your browser**
   downloads the extension already linked to your Sillage (Desktop writes it to a folder),
   to load in Chrome as an unpacked extension. Each linked browser has a name agents use
   to pick one, and an agent that needs a browser can offer the extension in the thread.

@@ -61,7 +61,7 @@ export function normalizeSite(input: string): { domain: string; url: string } | 
 }
 
 /** Cookies a site sees: its own, its subdomains', and those of parent domains it falls under. */
-export function cookiesForDomain(domain: string, cookies: BrowserCookie[]): BrowserCookie[] {
+export function cookiesForDomain<T extends Pick<BrowserCookie, 'domain'>>(domain: string, cookies: T[]): T[] {
   return cookies.filter((cookie) => {
     const host = cookie.domain.replace(/^\./, '').toLowerCase()
     return host === domain || host.endsWith(`.${domain}`) || domain.endsWith(`.${host}`)
@@ -134,19 +134,52 @@ export function settledCookie(site: Pick<BrowserProfileSiteRow, 'domain' | 'sess
   return knownSessionCookies(site.domain).length ? null : site.sessionCookie
 }
 
-/** Hosts holding cookies in a profile, most cookies first, without those already followed. */
-export function siteSuggestions(cookies: BrowserCookie[], followed: string[]): string[] {
-  const counts = new Map<string, number>()
+const sameSite = (a: string, b: string) => a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`)
+
+/** Where a cookie's site answers: the scheme and port of the page that set it, https by default. */
+function siteUrl(host: string, cookie: BrowserCookie): string {
+  const scheme = cookie.sourceScheme === 'NonSecure' ? 'http' : 'https'
+  const port = cookie.sourcePort && cookie.sourcePort > 0 && cookie.sourcePort !== (scheme === 'http' ? 80 : 443) ? `:${cookie.sourcePort}` : ''
+  return `${scheme}://${host}${port}/`
+}
+
+/**
+ * Hosts whose cookies look like a sign-in (a session-like name, not a bot check's), offered for a
+ * one-click follow, with the address their site answers at: neither followed, nor stopped by a
+ * person, nor a common site (those follow by themselves once signed in). A subdomain folds into its
+ * listed parent. Most such cookies first.
+ */
+export function detectedSites(cookies: BrowserCookie[], skip: string[]): Array<{ domain: string; url: string }> {
+  const found = new Map<string, { count: number; url: string }>()
   for (const cookie of cookies) {
+    if (!SESSION_NAME.test(cookie.name) || NOT_A_SESSION.test(cookie.name)) continue
     const host = cookie.domain.replace(/^\./, '').replace(/^www\./, '').toLowerCase()
-    if (!host.includes('.')) continue
-    counts.set(host, (counts.get(host) ?? 0) + 1)
+    if (!host.includes('.') || knownSessionCookies(host).length > 0 || skip.some((domain) => sameSite(host, domain))) continue
+    const entry = found.get(host)
+    found.set(host, { count: (entry?.count ?? 0) + 1, url: entry?.url ?? siteUrl(host, cookie) })
   }
-  return [...counts.entries()]
-    .filter(([host]) => !followed.some((domain) => host === domain || host.endsWith(`.${domain}`) || domain.endsWith(`.${host}`)))
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const kept: string[] = []
+  for (const host of [...found.keys()].sort((a, b) => a.length - b.length)) {
+    const parent = kept.find((listed) => host.endsWith(`.${listed}`))
+    const entry = found.get(host)
+    const listed = parent ? found.get(parent) : undefined
+    if (listed && entry) listed.count += entry.count
+    else kept.push(host)
+  }
+  return kept
+    .sort((a, b) => (found.get(b)?.count ?? 0) - (found.get(a)?.count ?? 0) || a.localeCompare(b))
     .slice(0, 12)
-    .map(([host]) => host)
+    .map((domain) => ({ domain, url: found.get(domain)?.url ?? `https://${domain}/` }))
+}
+
+/** The hosts a person stopped following in a profile, from its stored JSON list. */
+export function ignoredSites(profile: Pick<BrowserProfileRow, 'ignoredSites'>): string[] {
+  try {
+    const value = JSON.parse(profile.ignoredSites) as unknown
+    return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
+  } catch {
+    return []
+  }
 }
 
 /** Statuses that need the person: notified when a site enters one, resolved when it signs in again. */
@@ -211,6 +244,53 @@ export class BrowserSiteKeeper {
     return this.db.select().from(browserProfileSites).where(eq(browserProfileSites.profileId, profileId)).orderBy(asc(browserProfileSites.domain)).all()
   }
 
+  /**
+   * Follows the common sites the profile is signed in to and does not follow yet, unless a person
+   * stopped following them: signing in is enough, nobody has to list them. Read from the cookies
+   * of the profile's running browser, or those given (read just before it closes). A site followed
+   * this way starts signed in, as of these cookies: no visit, which would start the browser again.
+   */
+  async discover(profileId: string, given?: BrowserCookie[]): Promise<BrowserProfileSiteRow[]> {
+    const cookies = given ?? await this.browsers.profileCookiesIfRunning(profileId)
+    const profile = this.db.select().from(browserProfiles).where(eq(browserProfiles.id, profileId)).get()
+    if (!cookies || !profile) return []
+    const skip = [...this.list(profileId).map((site) => site.domain), ...ignoredSites(profile)]
+    const now = Date.now()
+    const added: BrowserProfileSiteRow[] = []
+    for (const [domain, names] of Object.entries(KNOWN_SESSION_COOKIES)) {
+      if (skip.includes(domain)) continue
+      const cookie = cookiesForDomain(domain, cookies).find((entry) => names.includes(entry.name) && (entry.session || entry.expires * 1000 > now))
+      if (!cookie) continue
+      const site = normalizeSite(domain)
+      if (!site) continue
+      const row: BrowserProfileSiteRow = {
+        id: randomUUID(), profileId, domain: site.domain, url: site.url, sessionCookie: cookie.name, sessionCookieChosen: false,
+        intervalHours: BROWSER_SITE_DEFAULT_INTERVAL, status: 'signed_in', statusDetail: null,
+        expiresAt: cookie.session ? null : Math.round(cookie.expires * 1000), sessionOnly: cookie.session,
+        lastRefreshAt: now, lastSignedInAt: now, createdAt: now, updatedAt: now,
+      }
+      // A visit may have followed it meanwhile: the unique index keeps a single row.
+      if (this.db.insert(browserProfileSites).values(row).onConflictDoNothing().run().changes > 0) added.push(row)
+    }
+    return added
+  }
+
+  /** Detected hosts worth offering for this profile, from these cookies. */
+  detected(profileId: string, cookies: BrowserCookie[]): Array<{ domain: string; url: string }> {
+    const profile = this.db.select().from(browserProfiles).where(eq(browserProfiles.id, profileId)).get()
+    if (!profile) return []
+    return detectedSites(cookies, [...this.list(profileId).map((site) => site.domain), ...ignoredSites(profile)])
+  }
+
+  /** Records a person's choice to follow or stop following a host, which automatic following respects. */
+  private setIgnored(profileId: string, domain: string, ignored: boolean): void {
+    const profile = this.db.select().from(browserProfiles).where(eq(browserProfiles.id, profileId)).get()
+    if (!profile) return
+    const others = ignoredSites(profile).filter((entry) => entry !== domain)
+    this.db.update(browserProfiles).set({ ignoredSites: JSON.stringify(ignored ? [...others, domain].sort() : others) })
+      .where(eq(browserProfiles.id, profileId)).run()
+  }
+
   /** Follows a site; its first visit starts at once, in the background. */
   add(profileId: string, input: string): BrowserProfileSiteRow {
     const site = normalizeSite(input)
@@ -224,6 +304,7 @@ export class BrowserSiteKeeper {
       status: 'unknown', statusDetail: null, expiresAt: null, sessionOnly: false, lastRefreshAt: null, lastSignedInAt: null, createdAt: now, updatedAt: now,
     }
     this.db.insert(browserProfileSites).values(row).run()
+    this.setIgnored(profileId, site.domain, false)
     this.refresh(row.id).catch(() => {})
     return row
   }
@@ -247,7 +328,23 @@ export class BrowserSiteKeeper {
     return next
   }
 
+  /** Stops following a site, still signed in; automatic following will not bring it back. */
   remove(row: BrowserProfileSiteRow): void {
+    this.db.delete(browserProfileSites).where(eq(browserProfileSites.id, row.id)).run()
+    this.setIgnored(row.profileId, row.domain, true)
+    this.notifications?.resolve(siteSource(row.id))
+  }
+
+  /**
+   * Signs the profile out of a site and stops following it. Not recorded as stopped by a person:
+   * signing in to it again is a new choice, which automatic following then respects. Queued
+   * behind any visit of the profile, which would otherwise read the cookies being deleted.
+   */
+  async signOut(row: BrowserProfileSiteRow): Promise<void> {
+    const previous = this.chains.get(row.profileId) ?? Promise.resolve()
+    const run = previous.then(() => this.browsers.signOut(row.profileId, row.domain, row.url))
+    this.chains.set(row.profileId, run.catch(() => {}))
+    await run
     this.db.delete(browserProfileSites).where(eq(browserProfileSites.id, row.id)).run()
     this.notifications?.resolve(siteSource(row.id))
   }
@@ -263,11 +360,15 @@ export class BrowserSiteKeeper {
     return run
   }
 
-  /** Due sites, grouped by profile, one profile after another. */
+  /**
+   * Each pass first follows what open profile browsers signed in to (someone may be signing in
+   * right now), then visits due sites, grouped by profile, one profile after another.
+   */
   async tick(now = Date.now()): Promise<void> {
     if (this.ticking) return
     this.ticking = true
     try {
+      for (const profileId of this.browsers.runningProfileIds()) await this.discover(profileId).catch(() => [])
       const due = this.db.select().from(browserProfileSites).all()
         .filter((site) => site.intervalHours > 0 && !this.refreshing.has(site.id) && (site.lastRefreshAt === null || site.lastRefreshAt + site.intervalHours * 3_600_000 <= now))
       const byProfile = new Map<string, string[]>()

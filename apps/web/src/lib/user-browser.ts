@@ -3,7 +3,7 @@ import { USER_BROWSER_LINK_PAGE, type UserBrowserDevicesDto, type UserBrowserExt
 import { api, ApiRequestError } from './api'
 
 /**
- * The user's own browsers, linked through the Sillage extension: data for Settings › Browser, the
+ * The user's own browsers, linked through the Sillage extension: data for Settings › Your browser, the
  * install dialog and the agent's offer card. Each screen decides how to show it.
  */
 

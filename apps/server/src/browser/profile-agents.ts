@@ -65,7 +65,7 @@ function sitesLine(db: Db, profileId: string): string | null {
 
 export class BrowserProfileRefusal extends Error {}
 
-const NONE = 'The user creates profiles in Settings › Browser › Profiles (their own) or on a project page (Browsers tab), then signs in to sites there.'
+const NONE = 'The user creates profiles in Settings › Sillage browsers (their own) or on a project page (Sillage browsers tab), then signs in to sites there.'
 
 /** `list_browser_profiles`: what this session may use, and what it uses now. */
 export function listBrowserProfiles(db: Db, session: ProfileSession): string {
@@ -125,6 +125,16 @@ export function useBrowserProfile(db: Db, browsers: BrowserManager, session: Pro
 }
 
 /** The line a session gets at start when the user has profiles it may use. */
+/**
+ * What a session with the browser tools learns at start: that the user can prepare pages in its
+ * browser from Sillage's panel, and the profiles it may sign in through, if any.
+ */
+export function browserToolsNote(db: Db, session: ProfileSession): string {
+  const panel = 'The user can open your browser from Sillage\'s Browser panel and prepare a page there for you (sign in, open a form): when they mention a page they opened, call `browser_tabs` to list the tabs and select it before acting.'
+  const profiles = browserProfilesNote(db, session)
+  return profiles ? `${panel}\n\n${profiles}` : panel
+}
+
 export function browserProfilesNote(db: Db, session: ProfileSession): string | null {
   const profiles = profilesForSession(db, session)
   if (profiles.length === 0) return null

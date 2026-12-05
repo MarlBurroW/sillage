@@ -21,6 +21,8 @@ import { processOrigins } from '../services/origins.js'
 import { AgentTabFilter } from './agent-filter.js'
 import { CdpConnection } from './cdp.js'
 import { BrowserInstall, type BrowserEngine } from './engine.js'
+import { FaviconStore } from './favicons.js'
+import { BrowserHistory } from './history.js'
 import { profileReachable } from './profile-agents.js'
 import { BrowserSiteKeeper } from './sites.js'
 
@@ -65,11 +67,14 @@ export interface BrowserCookie {
   expires: number
   session: boolean
   httpOnly: boolean
+  /** Scheme and port of the page that set it (Chromium's `sourceScheme`, `sourcePort`): where its site answers. */
+  sourceScheme?: string
+  sourcePort?: number
 }
 
 async function readCookies(browser: RunningBrowser): Promise<BrowserCookie[]> {
   const { cookies } = await browser.cdp.send<{ cookies: BrowserCookie[] }>('Storage.getCookies')
-  return cookies.map(({ name, domain, expires, session, httpOnly }) => ({ name, domain, expires, session, httpOnly }))
+  return cookies.map(({ name, domain, expires, session, httpOnly, sourceScheme, sourcePort }) => ({ name, domain, expires, session, httpOnly, sourceScheme, sourcePort }))
 }
 
 /** Resolves on the next event of a method in a session, or after a timeout. */
@@ -94,12 +99,12 @@ function keyOf(owner: BrowserOwner): string {
 }
 
 /**
- * Flags that keep a profile's headless browser from announcing itself, so sites that refuse
- * automated logins (x.com refuses `HeadlessChrome` outright) treat it like a desktop Chrome. Each
- * one removes a tell measured on bot.sannysoft.com (card #215 probe): the user agent, the
- * `navigator.webdriver` flag, the 800x600 screen, and on Linux a missing WebGL, rendered by Mesa's
- * llvmpipe where there is no GPU. With them, a profile signed in headed stayed signed in headless.
- * Conversation browsers keep plain headless: they hold no account worth protecting.
+ * Flags that keep a headless browser from announcing itself, so sites that refuse automated logins
+ * (x.com refuses `HeadlessChrome` outright) treat it like a desktop Chrome. Each one removes a tell
+ * measured on bot.sannysoft.com (card #215 probe): the user agent, the `navigator.webdriver` flag,
+ * the 800x600 screen, and on Linux a missing WebGL, rendered by Mesa's llvmpipe where there is no
+ * GPU. With them, a profile signed in headed stayed signed in headless. Conversation browsers get
+ * them too: people sign in there as well, to prepare a page for the agent (card #216).
  */
 function profileArgs(userAgent: string): string[] {
   return [
@@ -141,6 +146,22 @@ interface RunningBrowser {
   /** The tab the agent touched last; the live view follows it unless a viewer picked another. */
   activeTargetId: string | null
   agents: number
+  /** Tab filters of the agents in a profile's browser: what their tabs are, kept out of its history. */
+  filters: Set<AgentTabFilter>
+  /**
+   * Tabs a person opened or drove from a conversation's panel, handed to that conversation's agent:
+   * in a profile's shared browser it sees them though it did not open them (a page prepared for it,
+   * signed in), and they stay open when it leaves, the person's still.
+   */
+  handed: Map<string, string>
+  /** An agent's own tabs kept across a reconnection of its session, closed when it leaves for good. */
+  carried: Map<string, string>
+  /**
+   * Last address the navigation events gave per tab, recorded in the history unless the tab is an
+   * agent's. Kept apart from `tabs`, which the title poll also updates: a navigation event the poll
+   * got ahead of must still be recorded.
+   */
+  recorded: Map<string, string>
   /** Agent connections per conversation: several sessions share a profile's browser. */
   agentConversations: Map<string, number>
   viewers: Set<Viewer>
@@ -150,6 +171,8 @@ interface RunningBrowser {
   cast: { targetId: string; sessionId: string } | null
   /** Size a viewer driving from a narrow screen asked the watched page to be laid out at. */
   viewport: { width: number; height: number; scale: number } | null
+  /** The watched tab is loading a page. */
+  loading: boolean
   lastActivity: number
 }
 
@@ -165,6 +188,52 @@ const EDITABLE_FOCUS = `(() => {
   return !['button', 'checkbox', 'radio', 'submit', 'reset', 'file', 'image', 'range', 'color', 'hidden'].includes(element.type)
 })()`
 
+/** Resolves after the page drew two frames (or 300 ms, for a page that draws none): an emulated size has then applied. */
+const NEXT_FRAMES = 'new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); setTimeout(resolve, 300) })'
+
+/** A watched page's selection: a focused field's (not a password's), else the document's. */
+const SELECTION = `(() => {
+  const element = document.activeElement
+  if (element && (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT')) {
+    if (element.type === 'password') return ''
+    try {
+      if (typeof element.selectionStart === 'number') return element.value.slice(element.selectionStart, element.selectionEnd)
+    } catch {}
+  }
+  return String(window.getSelection() || '')
+})()`
+
+/** An address as typed: `https://` added when it has no scheme. */
+function withScheme(url: string): string {
+  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`
+}
+
+/** A cookie as DevTools reports it, value included: only ever for an export. */
+export interface CdpCookie {
+  name: string
+  value: string
+  domain: string
+  path: string
+  expires: number
+  session: boolean
+  httpOnly: boolean
+  secure: boolean
+  sameSite?: 'Strict' | 'Lax' | 'None'
+}
+
+/** A cookie to set over DevTools: a host-only one by `url`, a domain one by `domain`. */
+export interface CdpCookieParam {
+  name: string
+  value: string
+  url?: string
+  domain?: string
+  path?: string
+  secure?: boolean
+  httpOnly?: boolean
+  sameSite?: 'Strict' | 'Lax' | 'None'
+  expires?: number
+}
+
 /**
  * Daemon-owned browsers. One per conversation for agents (isolation: a session never sees
  * another's tabs or cookies), launched lazily when the agent's Playwright MCP first connects and
@@ -175,10 +244,19 @@ export class BrowserManager {
   readonly install: BrowserInstall
   /** Sites followed in profiles: their scheduled visits and checks. Started by `main.ts`. */
   readonly sites: BrowserSiteKeeper
+  /** Pages people opened in profiles, for the address bar's suggestions. */
+  readonly history: BrowserHistory
+  /** Site icons for tabs and lists. */
+  readonly favicons: FaviconStore
   private readonly running = new Map<string, RunningBrowser>()
   private readonly launching = new Map<string, Promise<RunningBrowser>>()
-  /** Live agent connections per conversation, dropped when its browser changes. */
-  private readonly agentClients = new Map<string, Set<AgentClient>>()
+  /**
+   * Live agent connections per conversation, dropped when its browser changes; `reconnect` drops
+   * one keeping its tabs, for it to come back seeing a tab handed to it.
+   */
+  private readonly agentClients = new Map<string, Set<{ client: AgentClient; reconnect: () => void }>>()
+  /** Views of a browser not running yet, joined to it as soon as it starts, whoever starts it. */
+  private readonly waiting = new Map<string, Set<{ conversationId?: string; reset?: () => void; attach: (browser: RunningBrowser) => void }>>()
   private readonly key: Buffer
   /** Desktop user agent per engine binary, learnt once from the engine itself. */
   private readonly userAgents = new Map<string, Promise<string>>()
@@ -189,6 +267,8 @@ export class BrowserManager {
     const root = join(config.paths.data, 'browser')
     this.install = new BrowserInstall(root)
     this.sites = new BrowserSiteKeeper(db, this)
+    this.history = new BrowserHistory(db)
+    this.favicons = new FaviconStore(join(root, 'favicons'))
     this.key = loadKey(join(root, 'key'))
     this.sweeper = setInterval(() => this.sweep(), 60_000)
     this.sweeper.unref()
@@ -257,6 +337,11 @@ export class BrowserManager {
     return this.running.has(keyOf(owner))
   }
 
+  /** Profiles whose browser runs now: where someone may be signing in. */
+  runningProfileIds(): string[] {
+    return [...this.running.values()].flatMap((browser) => (browser.owner.kind === 'profile' ? [browser.owner.profileId] : []))
+  }
+
   private async refreshTabs(browser: RunningBrowser): Promise<boolean> {
     const result = await browser.cdp.send<{ targetInfos: { targetId: string; type: string; url: string; title: string }[] }>('Target.getTargets').catch(() => null)
     if (!result) return false
@@ -265,6 +350,9 @@ export class BrowserManager {
       const tab = browser.tabs.get(info.targetId)
       if (info.type !== 'page' || !tab || (tab.title === info.title && tab.url === info.url)) continue
       browser.tabs.set(info.targetId, { targetId: info.targetId, url: info.url, title: info.title })
+      // Only the title reaches the history here: a poll also catches the passing address of a
+      // redirect, and addresses are recorded from the navigation events (`recorded`).
+      if (browser.owner.kind === 'profile' && info.title !== tab.title && !this.agentTab(browser, info.targetId)) this.history.retitle(browser.owner.profileId, info.url, info.title)
       changed = true
     }
     return changed
@@ -294,14 +382,19 @@ export class BrowserManager {
    */
   attachAgent(conversationId: string, client: AgentClient): { receive: (text: string) => void; detach: () => void } {
     const owner = this.agentOwner(conversationId)
-    const filter = owner.kind === 'profile' ? new AgentTabFilter() : null
+    let browser: RunningBrowser | null = null
+    // Besides its own tabs: those handed to its session, and its own kept across a reconnection.
+    const filter = owner.kind === 'profile'
+      ? new AgentTabFilter((targetId) => browser?.handed.get(targetId) === conversationId || browser?.carried.get(targetId) === conversationId)
+      : null
     const queued: string[] = []
     let upstream: WebSocket | null = null
-    let browser: RunningBrowser | null = null
     let counted = false
     let closed = false
-    const clients = this.agentClients.get(conversationId) ?? new Set<AgentClient>()
-    clients.add(client)
+    let keepTabs = false
+    const entry = { client, reconnect: () => { keepTabs = true } }
+    const clients = this.agentClients.get(conversationId) ?? new Set<{ client: AgentClient; reconnect: () => void }>()
+    clients.add(entry)
     this.agentClients.set(conversationId, clients)
 
     const toBrowser = (text: string) => {
@@ -311,7 +404,7 @@ export class BrowserManager {
     const finish = () => {
       if (closed) return
       closed = true
-      clients.delete(client)
+      clients.delete(entry)
       if (clients.size === 0) this.agentClients.delete(conversationId)
       upstream?.close()
       if (!browser) return
@@ -322,13 +415,27 @@ export class BrowserManager {
         else browser.agentConversations.delete(conversationId)
       }
       browser.lastActivity = Date.now()
-      if (filter) for (const targetId of filter.owned) browser.cdp.send('Target.closeTarget', { targetId }).catch(ignore)
+      if (filter) {
+        browser.filters.delete(filter)
+        for (const targetId of filter.owned) {
+          // Tabs handed to it stay, the person's. Its own close (nobody else sees them), unless it
+          // is only reconnecting: then they wait for it.
+          if (browser.handed.get(targetId) === conversationId) continue
+          if (keepTabs) {
+            browser.carried.set(targetId, conversationId)
+            continue
+          }
+          browser.carried.delete(targetId)
+          browser.cdp.send('Target.closeTarget', { targetId }).catch(ignore)
+        }
+      }
       this.broadcastState(browser)
     }
 
     this.ensure(owner).then((running) => {
       if (closed) return
       browser = running
+      if (filter) running.filters.add(filter)
       const remote = new WebSocket(running.endpoint)
       upstream = remote
       remote.addEventListener('open', () => {
@@ -381,54 +488,106 @@ export class BrowserManager {
    * dropped so Playwright MCP reconnects on its next tool call, and its live views reopen.
    */
   resetConversation(conversationId: string): void {
-    for (const client of [...(this.agentClients.get(conversationId) ?? [])]) client.close(1012, 'browser_changed')
+    for (const { client } of [...(this.agentClients.get(conversationId) ?? [])]) client.close(1012, 'browser_changed')
     for (const browser of this.running.values()) {
       for (const viewer of [...browser.viewers]) if (viewer.conversationId === conversationId) viewer.reset?.()
+    }
+    for (const entries of this.waiting.values()) {
+      for (const entry of [...entries]) if (entry.conversationId === conversationId) entry.reset?.()
     }
   }
 
   /**
-   * A person opened the live view. A conversation's absent browser is not launched (watching it
-   * shows an empty state until the agent opens one); a profile's is, since opening it is the point.
-   * Watching a conversation whose agent acts in a profile shows that profile's browser.
+   * Same browser, new tab for the agent: its connection drops, keeping its tabs, and Playwright MCP
+   * reconnects at its next tool call, seeing the tab handed to it besides its own.
+   */
+  private reconnectAgent(conversationId: string): void {
+    for (const { client, reconnect } of [...(this.agentClients.get(conversationId) ?? [])]) {
+      reconnect()
+      client.close(1012, 'tab_handed')
+    }
+  }
+
+  /**
+   * A tab a person opened or drove from a conversation's panel goes to that conversation's agent.
+   * In a profile's browser, where each agent sees only its own tabs, it would otherwise never see
+   * the page prepared for it; a conversation's own browser shows it every tab already. Never a tab
+   * an agent holds (another session's, or this one's own).
+   */
+  private handOver(browser: RunningBrowser, targetId: string | undefined, conversationId: string): void {
+    if (!targetId || browser.owner.kind !== 'profile' || browser.internal.has(targetId) || !browser.tabs.has(targetId)) return
+    if (browser.handed.get(targetId) === conversationId) return
+    for (const filter of browser.filters) if (filter.owned.has(targetId)) return
+    browser.handed.set(targetId, conversationId)
+    if (this.agentClients.get(conversationId)?.size) this.reconnectAgent(conversationId)
+  }
+
+  private wait(key: string, entry: { conversationId?: string; reset?: () => void; attach: (browser: RunningBrowser) => void }): () => void {
+    const entries = this.waiting.get(key) ?? new Set()
+    entries.add(entry)
+    this.waiting.set(key, entries)
+    return () => {
+      entries.delete(entry)
+      if (entries.size === 0 && this.waiting.get(key) === entries) this.waiting.delete(key)
+    }
+  }
+
+  /**
+   * A person opened the live view. A browser not running yet is joined as soon as it starts: a
+   * conversation's when its agent opens it, or when the person does (`open`, to prepare a page for
+   * the agent); a profile's is launched right away, since opening it is the point. Watching a
+   * conversation whose agent acts in a profile shows that profile's browser.
    */
   addViewer(owner: BrowserOwner, send: Viewer['send'], reset?: () => void): { handle: (message: BrowserClientMessage) => Promise<void>; detach: () => void } {
     const target = owner.kind === 'conversation' ? this.agentOwner(owner.conversationId) : owner
     const key = keyOf(target)
     const viewer: Viewer = { send, reset, ...(owner.kind === 'conversation' ? { conversationId: owner.conversationId } : {}) }
     let detached = false
+    // Asked for by this person: opened on its home page like a profile's own screen.
+    let opening = owner.kind === 'profile'
+    const launchFailed = (err: unknown) => send({ t: 'error', code: 'browser_launch_failed', message: err instanceof Error ? err.message : String(err) })
     const attach = (browser: RunningBrowser) => {
+      if (detached || browser.viewers.has(viewer)) return
       browser.viewers.add(viewer)
       browser.lastActivity = Date.now()
       send({ t: 'state', browser: this.toDto(browser), watching: this.watchedTarget(browser) })
-      this.refreshCast(browser).catch(ignore)
+      this.refreshCast(browser).then(() => (opening ? this.openHome(browser) : undefined)).catch(ignore)
     }
+    let unwait: (() => void) | null = null
     const initial = this.running.get(key)
     if (initial) {
       attach(initial)
     } else {
       send({ t: 'state', browser: null, watching: null })
-      if (owner.kind === 'profile') {
-        this.ensure(target).then((browser) => { if (!detached) attach(browser) }).catch((err: unknown) => {
-          send({ t: 'error', code: 'browser_launch_failed', message: err instanceof Error ? err.message : String(err) })
-        })
-      }
+      unwait = this.wait(key, { conversationId: viewer.conversationId, reset, attach })
+      if (owner.kind === 'profile') this.ensure(target).catch(launchFailed)
     }
     return {
       handle: async (message) => {
         const browser = this.running.get(key) ?? null
         if (!browser) {
+          if (message.t === 'open') {
+            opening = true
+            await this.ensure(target).catch(launchFailed)
+            return
+          }
           send({ t: 'error', code: 'browser_closed', message: 'This browser is not open.' })
           return
         }
+        if (message.t === 'open') return
         browser.viewers.add(viewer)
         browser.lastActivity = Date.now()
-        await this.handle(browser, message).catch((err: unknown) => {
+        if (message.t === 'copy') {
+          send({ t: 'clipboard', text: await this.selectedText(browser).catch(() => '') })
+          return
+        }
+        await this.handle(browser, message, viewer.conversationId).catch((err: unknown) => {
           send({ t: 'error', code: 'browser_command_failed', message: err instanceof Error ? err.message : String(err) })
         })
       },
       detach: () => {
         detached = true
+        unwait?.()
         const browser = this.running.get(key)
         if (!browser) return
         browser.viewers.delete(viewer)
@@ -454,6 +613,11 @@ export class BrowserManager {
     if (!browser) return
     this.running.delete(key)
     for (const viewer of browser.viewers) viewer.send({ t: 'state', browser: null, watching: null })
+    // The sites signed in to during this run are followed from the cookies it leaves.
+    if (owner.kind === 'profile') {
+      const cookies = await withTimeout(readCookies(browser), 3000).catch(() => null)
+      if (cookies) await this.sites.discover(owner.profileId, cookies).catch(ignore)
+    }
     await withTimeout(browser.cdp.send('Browser.close'), 3000).catch(ignore)
     browser.cdp.close()
     // Wait for Chromium to exit before removing a profile: it writes there until the end.
@@ -557,6 +721,45 @@ export class BrowserManager {
     }
   }
 
+  /**
+   * Signs a profile out of a site: deletes the cookies of the site and of its subdomains (a parent
+   * domain's stay, shared with sibling sites), then what its pages stored (local storage, IndexedDB,
+   * caches, service workers), where single-page apps keep their tokens. Launches the browser if
+   * needed, cookies living in its store; one started only for this is closed again, which writes
+   * the deletion to disk. Returns how many cookies went.
+   */
+  async signOut(profileId: string, domain: string, url: string): Promise<number> {
+    const owner: BrowserOwner = { kind: 'profile', profileId }
+    const started = !this.isRunning(owner)
+    const browser = await this.ensure(owner)
+    browser.lastActivity = Date.now()
+    const { cookies } = await browser.cdp.send<{ cookies: Array<{ name: string; domain: string; path: string; partitionKey?: unknown }> }>('Storage.getCookies')
+    const own = cookies.filter((cookie) => {
+      const host = cookie.domain.replace(/^\./, '').toLowerCase()
+      return host === domain || host.endsWith(`.${domain}`)
+    })
+    // `Network.deleteCookies` needs a page session; a hidden tab of the daemon's own lends one.
+    const { targetId } = await browser.cdp.send<{ targetId: string }>('Target.createTarget', { url: `${VISIT_MARK}${randomBytes(4).toString('hex')}`, background: true })
+    browser.internal.add(targetId)
+    try {
+      const { sessionId } = await browser.cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true })
+      for (const cookie of own) {
+        await browser.cdp.send('Network.deleteCookies', { name: cookie.name, domain: cookie.domain, path: cookie.path, ...(cookie.partitionKey ? { partitionKey: cookie.partitionKey } : {}) }, sessionId)
+      }
+    } finally {
+      await browser.cdp.send('Target.closeTarget', { targetId }).catch(ignore)
+    }
+    // Cookies are done above, by exact domain: clearing them per origin would also take a parent
+    // domain's, which every URL under it receives.
+    const origins = new Set([`https://${domain}`, `https://www.${domain}`, new URL(url).origin])
+    for (const cookie of own) origins.add(`https://${cookie.domain.replace(/^\./, '')}`)
+    for (const origin of origins) {
+      await browser.cdp.send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage,indexeddb,websql,file_systems,cache_storage,service_workers' }).catch(ignore)
+    }
+    if (started && browser.viewers.size === 0 && browser.agents === 0) await this.close(owner)
+    return own.length
+  }
+
   /** Every cookie of a profile (names, domains, expiry; values stay in the browser), launching it if needed. */
   async profileCookies(profileId: string): Promise<BrowserCookie[]> {
     const browser = await this.ensure({ kind: 'profile', profileId })
@@ -637,6 +840,7 @@ export class BrowserManager {
       profile = join(this.root, 'profiles', owner.conversationId)
       await rm(profile, { recursive: true, force: true })
       await mkdir(profile, { recursive: true })
+      extra = profileArgs(await this.desktopUserAgent(engine))
     } else {
       const row = this.db.select({ projectId: browserProfiles.projectId }).from(browserProfiles).where(eq(browserProfiles.id, owner.profileId)).get()
       if (!row) throw new Error('Unknown browser profile.')
@@ -663,11 +867,16 @@ export class BrowserManager {
       internal: new Set(),
       activeTargetId: null,
       agents: 0,
+      filters: new Set(),
+      handed: new Map(),
+      carried: new Map(),
+      recorded: new Map(),
       agentConversations: new Map(),
       viewers: new Set(),
       pinnedTargetId: null,
       cast: null,
       viewport: null,
+      loading: false,
       lastActivity: Date.now(),
     }
     cdp.on('event', (method: string, params: Record<string, unknown>, sessionId: string | null) => this.onEvent(browser, method, params, sessionId))
@@ -679,6 +888,8 @@ export class BrowserManager {
       this.db.update(browserProfiles).set({ lastUsedAt: Date.now() }).where(eq(browserProfiles.id, owner.profileId)).run()
       await this.settleTabs(browser).catch(ignore)
     }
+    for (const entry of [...(this.waiting.get(key) ?? [])]) entry.attach(browser)
+    this.waiting.delete(key)
     return browser
   }
 
@@ -739,6 +950,15 @@ export class BrowserManager {
       }
       // A new tab or a navigation is the agent at work: follow it.
       if (!known || known.url !== info.url) browser.activeTargetId = info.targetId
+      // Agents' tabs are tracked too, though never recorded: a later event at the same address (its
+      // session detaching as the agent leaves, its filter gone) must not record it then.
+      if (browser.owner.kind === 'profile' && browser.recorded.get(info.targetId) !== info.url) {
+        browser.recorded.set(info.targetId, info.url)
+        // A title unchanged since the previous address is still that page's: the new one's comes
+        // later, through the poll. Unless the poll already saw this address, and its title with it.
+        const stale = known !== undefined && known.url !== info.url && info.title === known.title
+        if (!this.agentTab(browser, info.targetId, info.openerId)) this.history.record(browser.owner.profileId, info.url, stale ? '' : info.title)
+      }
       browser.lastActivity = Date.now()
       this.refreshCast(browser).catch(ignore)
       this.broadcastState(browser)
@@ -746,6 +966,9 @@ export class BrowserManager {
     }
     if (method === 'Target.targetDestroyed') {
       const targetId = params.targetId as string
+      browser.recorded.delete(targetId)
+      browser.handed.delete(targetId)
+      browser.carried.delete(targetId)
       if (browser.internal.delete(targetId)) return
       if (!browser.tabs.delete(targetId)) return
       const opener = browser.openers.get(targetId)
@@ -756,6 +979,14 @@ export class BrowserManager {
       if (browser.cast?.targetId === targetId) browser.cast = null
       this.refreshCast(browser).catch(ignore)
       this.broadcastState(browser)
+      return
+    }
+    // The watched tab's main frame (its id is the target's) starts or stops loading.
+    if ((method === 'Page.frameStartedLoading' || method === 'Page.frameStoppedLoading') && sessionId && browser.cast?.sessionId === sessionId && params.frameId === browser.cast.targetId) {
+      this.setLoading(browser, method === 'Page.frameStartedLoading')
+      // A page loaded in a fitted tab came out drawn at its former scale, like a tab just
+      // attached (`refreshCast`): the same size, set again, redraws it.
+      if (method === 'Page.frameStoppedLoading' && browser.viewport) this.applyViewport(browser, sessionId).catch(ignore)
       return
     }
     if (method === 'Page.screencastFrame' && sessionId && browser.cast?.sessionId === sessionId) {
@@ -777,17 +1008,37 @@ export class BrowserManager {
     if (browser.cast?.targetId === target) return
     await this.stopCast(browser)
     if (!target) return
+    // To the front, as a click on a tab does: a tab behind another draws nothing, and its screencast
+    // kept the last frame it drew, at its former scale, after the tab in front closed.
+    await browser.cdp.send('Target.activateTarget', { targetId: target }).catch(ignore)
     const { sessionId } = await browser.cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId: target, flatten: true })
     browser.cast = { targetId: target, sessionId }
+    // Page events say when the watched tab loads; a new tab starts idle.
+    this.setLoading(browser, false)
+    await browser.cdp.send('Page.enable', {}, sessionId)
     if (browser.viewport) await this.applyViewport(browser, sessionId)
-    await browser.cdp.send('Page.startScreencast', { format: 'jpeg', quality: 70, maxWidth: 1600, maxHeight: 1200 }, sessionId)
-    // A still page sends no frame until it repaints: show its current state at once.
-    const shot = await browser.cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 70 }, sessionId)
-    const metrics = await browser.cdp.send<{ cssLayoutViewport: { clientWidth: number; clientHeight: number } }>('Page.getLayoutMetrics', {}, sessionId)
-    for (const viewer of browser.viewers) {
-      viewer.send({ t: 'frame', data: shot.data, width: metrics.cssLayoutViewport.clientWidth, height: metrics.cssLayoutViewport.clientHeight })
-    }
+    await browser.cdp.send('Page.startScreencast', screencastOptions(browser), sessionId)
+    await this.sendStill(browser, sessionId)
+    // Set again once the screencast runs: frames of a tab attached with the size already set
+    // (a new tab, the one shown after another closes) kept the page drawn at its former scale in a
+    // corner, until something repainted. Setting the same size again redraws it right (probed on
+    // Chromium 159 with a fractional scale).
+    if (browser.viewport) await this.applyViewport(browser, sessionId)
     this.broadcastState(browser)
+  }
+
+  /**
+   * A still page sends no frame until it repaints: its current state, captured once the size it
+   * was just given has taken effect, with the page's own size (scrollbar included, as captured):
+   * the layout metrics give device pixels for a moment after an emulated scale.
+   */
+  private async sendStill(browser: RunningBrowser, sessionId: string): Promise<void> {
+    await withTimeout(browser.cdp.send('Runtime.evaluate', { expression: NEXT_FRAMES, awaitPromise: true }, sessionId), 1000).catch(ignore)
+    const shot = await browser.cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 70 }, sessionId)
+    const size = await browser.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression: '[innerWidth, innerHeight]', returnByValue: true }, sessionId)
+    const [width, height] = Array.isArray(size.result.value) ? size.result.value as [number, number] : [browser.viewport?.width ?? 1280, browser.viewport?.height ?? 800]
+    if (browser.cast?.sessionId !== sessionId) return
+    for (const viewer of browser.viewers) viewer.send({ t: 'frame', data: shot.data, width, height })
   }
 
   private async stopCast(browser: RunningBrowser): Promise<void> {
@@ -810,6 +1061,12 @@ export class BrowserManager {
     else await browser.cdp.send('Emulation.clearDeviceMetricsOverride', {}, sessionId)
   }
 
+  private setLoading(browser: RunningBrowser, loading: boolean): void {
+    if (browser.loading === loading) return
+    browser.loading = loading
+    for (const viewer of browser.viewers) viewer.send({ t: 'loading', value: loading })
+  }
+
   /** Tells viewers whether the click left a text field focused, so a phone opens its keyboard. */
   private async reportEditable(browser: RunningBrowser, sessionId: string): Promise<void> {
     await delay(60)
@@ -817,7 +1074,8 @@ export class BrowserManager {
     for (const viewer of browser.viewers) viewer.send({ t: 'editable', value: result.result.value === true })
   }
 
-  private async handle(browser: RunningBrowser, message: BrowserClientMessage): Promise<void> {
+  /** `conversationId`: the conversation whose panel the person acts from, whose agent gets the tabs they prepare. */
+  private async handle(browser: RunningBrowser, message: BrowserClientMessage, conversationId?: string): Promise<void> {
     if (message.t === 'watch') {
       browser.pinnedTargetId = message.targetId
       await this.refreshCast(browser)
@@ -826,7 +1084,23 @@ export class BrowserManager {
     }
     if (message.t === 'viewport') {
       browser.viewport = message.size
-      if (browser.cast) await this.applyViewport(browser, browser.cast.sessionId)
+      if (browser.cast) {
+        const { sessionId } = browser.cast
+        await this.applyViewport(browser, sessionId)
+        // Frames at the new size: a page fitted to a large view must not arrive shrunk to 1600 pixels.
+        await browser.cdp.send('Page.stopScreencast', {}, sessionId).catch(() => {})
+        await browser.cdp.send('Page.startScreencast', screencastOptions(browser), sessionId)
+        await this.sendStill(browser, sessionId)
+      }
+      return
+    }
+    if (message.t === 'newTab') {
+      const url = message.url ? withScheme(message.url) : this.homeOf(browser) ?? 'about:blank'
+      const { targetId } = await browser.cdp.send<{ targetId: string }>('Target.createTarget', { url })
+      browser.pinnedTargetId = targetId
+      if (conversationId) this.handOver(browser, targetId, conversationId)
+      await this.refreshCast(browser)
+      this.broadcastState(browser)
       return
     }
     if (message.t === 'closeTab') {
@@ -860,14 +1134,23 @@ export class BrowserManager {
       case 'text':
         await send('Input.insertText', { text: message.text })
         return
-      case 'navigate': {
-        const url = /^[a-z][a-z0-9+.-]*:/i.test(message.url) ? message.url : `https://${message.url}`
-        await send('Page.navigate', { url })
+      case 'navigate':
+        await send('Page.navigate', { url: withScheme(message.url) })
+        if (conversationId) this.handOver(browser, browser.cast?.targetId, conversationId)
+        return
+      case 'home': {
+        const home = this.homeOf(browser)
+        if (home) await send('Page.navigate', { url: home })
+        if (conversationId) this.handOver(browser, browser.cast?.targetId, conversationId)
         return
       }
       case 'history': {
         if (message.action === 'reload') {
           await send('Page.reload')
+          return
+        }
+        if (message.action === 'stop') {
+          await send('Page.stopLoading')
           return
         }
         const history = await send('Page.getNavigationHistory') as { currentIndex: number; entries: { id: number }[] }
@@ -876,6 +1159,81 @@ export class BrowserManager {
         return
       }
     }
+  }
+
+  /** A tab of an agent working in a profile's browser, or a popup one of its tabs opened. */
+  private agentTab(browser: RunningBrowser, targetId: string, openerId?: string): boolean {
+    for (const filter of browser.filters) {
+      if (filter.owned.has(targetId) || (openerId && filter.owned.has(openerId))) return true
+    }
+    return false
+  }
+
+  /** The page a profile's new tabs open on; none for a conversation's own browser. */
+  private homeOf(browser: RunningBrowser): string | null {
+    if (browser.owner.kind !== 'profile') return null
+    return this.db.select({ homeUrl: browserProfiles.homeUrl }).from(browserProfiles).where(eq(browserProfiles.id, browser.owner.profileId)).get()?.homeUrl ?? null
+  }
+
+  /**
+   * Someone opened a profile whose browser shows only the blank tab a launch leaves (`settleTabs`):
+   * its home page instead, as a browser opens. Never while an agent works in it, whose tab that may be.
+   */
+  private async openHome(browser: RunningBrowser): Promise<void> {
+    const tabs = [...browser.tabs.values()]
+    const home = this.homeOf(browser)
+    if (!home || browser.agents > 0 || tabs.length !== 1 || tabs[0]?.url !== 'about:blank' || !browser.cast) return
+    await browser.cdp.send('Page.navigate', { url: home }, browser.cast.sessionId)
+  }
+
+  /**
+   * The text selected in the watched page, for the viewer's own clipboard: a field's selection when
+   * one is focused (never a password's), else the page's.
+   */
+  private async selectedText(browser: RunningBrowser): Promise<string> {
+    await this.refreshCast(browser)
+    if (!browser.cast) return ''
+    const result = await browser.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression: SELECTION, returnByValue: true }, browser.cast.sessionId)
+    return typeof result.result.value === 'string' ? result.result.value.slice(0, 100_000) : ''
+  }
+
+  /**
+   * Every cookie of a profile with its value, for an export its owner asked for. Launches the
+   * browser if needed; one started only for this closes again.
+   */
+  async exportCookies(profileId: string): Promise<CdpCookie[]> {
+    const owner: BrowserOwner = { kind: 'profile', profileId }
+    const started = !this.isRunning(owner)
+    const browser = await this.ensure(owner)
+    browser.lastActivity = Date.now()
+    try {
+      return (await browser.cdp.send<{ cookies: CdpCookie[] }>('Storage.getCookies')).cookies
+    } finally {
+      if (started && browser.viewers.size === 0 && browser.agents === 0) await this.close(owner)
+    }
+  }
+
+  /**
+   * Adds cookies to a profile (an import), by batches; a batch the browser refuses is retried one
+   * cookie at a time, to keep the valid ones and count the others. The browser stays open: the
+   * sites signed in to are followed from it, and closing it writes the cookies to disk.
+   */
+  async importCookies(profileId: string, cookies: CdpCookieParam[]): Promise<{ imported: number; skipped: number }> {
+    const browser = await this.ensure({ kind: 'profile', profileId })
+    browser.lastActivity = Date.now()
+    let imported = 0
+    for (let start = 0; start < cookies.length; start += 100) {
+      const batch = cookies.slice(start, start + 100)
+      const whole = await browser.cdp.send('Storage.setCookies', { cookies: batch }).then(() => true, () => false)
+      if (whole) {
+        imported += batch.length
+        continue
+      }
+      for (const cookie of batch) {
+        if (await browser.cdp.send('Storage.setCookies', { cookies: [cookie] }).then(() => true, () => false)) imported++
+      }
+    }
+    return { imported, skipped: cookies.length - imported }
   }
 
   private broadcastState(browser: RunningBrowser): void {
@@ -955,6 +1313,20 @@ async function startEngine(engine: BrowserEngine, profile: string, extra: string
  * stop the daemon. A failed switch only leaves the view on its previous frame.
  */
 function ignore(): void {}
+
+/**
+ * Screencast frames as large as the page is laid out (a fitted viewport at its pixel ratio), or the
+ * former 1600 by 1200 cap for a page left at its own size.
+ */
+function screencastOptions(browser: RunningBrowser): Record<string, unknown> {
+  const size = browser.viewport
+  return {
+    format: 'jpeg',
+    quality: 70,
+    maxWidth: size ? Math.ceil(size.width * size.scale) : 1600,
+    maxHeight: size ? Math.ceil(size.height * size.scale) : 1200,
+  }
+}
 
 /** A DevTools call to a browser that hangs must not hold a close forever. */
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

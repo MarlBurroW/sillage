@@ -20,7 +20,11 @@ import { fileURLToPath } from 'node:url'
 // in a tab of its own and never the person's tab, and switching back leaves it signed out. Then a
 // followed site: checked signed in from its session cookie by a visit no tab list shows, signed out
 // once the site drops the cookie (with a notification), and a bot check page reported as such.
-// Finally delete the profile and check its directory.
+// Card #216: the home page a profile opens on and new tabs show, the history the address bar
+// suggests from (never an agent's pages), copying the page's selection, a page the person prepares
+// from a conversation's panel reaching its agent (in a profile, and in the conversation's own
+// browser opened by the person), cookies exported then imported back, and removing a site with its
+// sign-out. Finally delete the profile and check its directory.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
@@ -126,6 +130,18 @@ const site = createHttpServer((request, response) => {
     response.end('<title>signin-popup</title><p>popup</p>')
     return
   }
+  if (url.pathname === '/home') {
+    response.end('<title>home</title><p>home page</p>')
+    return
+  }
+  if (url.pathname === '/form') {
+    response.end('<title>form</title><form><label>Name <input name="name"></label><button>Send</button></form>')
+    return
+  }
+  if (url.pathname === '/select') {
+    response.end('<title>select</title><p id="words">Selected words</p><script>getSelection().selectAllChildren(document.getElementById("words"))</script>')
+    return
+  }
   response.end(`<title>probe</title><script>document.title = JSON.stringify({ ua: navigator.userAgent, webdriver: navigator.webdriver, screen: screen.width, cookies: document.cookie })</script>`)
 }).listen(0, '127.0.0.1')
 await once(site, 'listening')
@@ -167,9 +183,11 @@ try {
   assert.ok(status.ready, JSON.stringify(status))
   console.log('engine', status.engine.path)
 
-  const created = await call('POST', '/api/browser-profiles', { name: 'Perso', description: 'test' })
+  const home = `${siteUrl}/home`
+  const created = await call('POST', '/api/browser-profiles', { name: 'Perso', description: 'test', homeUrl: home })
   assert.equal(created.status, 201, JSON.stringify(created.body))
   const profile = created.body
+  assert.equal(profile.homeUrl, home)
   const dir = join(data, 'data', 'browser', 'persistent', profile.id)
   if (process.platform !== 'win32') assert.equal((await stat(dir)).mode & 0o777, 0o700, 'profile directory is owner-only')
 
@@ -178,24 +196,42 @@ try {
     const live = new WebSocket(`ws://127.0.0.1:${apiPort}/api/browser-profiles/${profile.id}/live`, { headers: { cookie } })
     live.state = null
     live.frames = []
+    live.loading = []
+    live.clipboard = []
     live.addEventListener('message', (event) => {
       const message = JSON.parse(String(event.data))
       if (message.t === 'state') live.state = message
       if (message.t === 'frame') live.frames.push(message)
+      if (message.t === 'loading') live.loading.push(message.value)
+      if (message.t === 'clipboard') live.clipboard.push(message.text)
       if (message.t === 'error') console.error('live error', message)
     })
     await once(live, 'open')
     await until('the profile browser to start', () => live.state?.browser, 300)
     return live
   }
+  // A conversation's panel: the browser its agent works in, as the conversation page shows it.
+  const openPanel = async (conversationId) => {
+    const panel = new WebSocket(`ws://127.0.0.1:${apiPort}/api/conversations/${conversationId}/browser/live`, { headers: { cookie } })
+    panel.state = null
+    panel.addEventListener('message', (event) => {
+      const message = JSON.parse(String(event.data))
+      if (message.t === 'state') panel.state = message
+      if (message.t === 'error') console.error('panel error', message)
+    })
+    await once(panel, 'open')
+    await until('the panel state', () => panel.state)
+    return panel
+  }
   const probe = async () => {
     const title = await until('the probe page', async () => (await profileBrowser())?.tabs.find((tab) => tab.title.startsWith('{'))?.title)
     return JSON.parse(title)
   }
 
-  // Opening the live view starts the browser; a site sees a desktop Chrome.
+  // Opening the live view starts the browser on its home page; a site sees a desktop Chrome.
   let live = await openLive()
   assert.equal((await call('GET', '/api/browser-profiles')).body.profiles[0].running, true)
+  await until('the home page on opening', () => live.state?.browser?.tabs.length === 1 && live.state.browser.tabs[0].url === home)
   live.send(JSON.stringify({ t: 'navigate', url: `${siteUrl}/set` }))
   const first = await probe()
   console.log('seen by the site', first)
@@ -217,6 +253,18 @@ try {
   await writeFile(join(shots, 'popup-frame.jpg'), Buffer.from(live.frames.at(-1).data, 'base64'))
   live.send(JSON.stringify({ t: 'closeTab', targetId: popup }))
   await until('the view to return to the opener', () => live.state?.watching === opener)
+
+  // A new tab opens on the home page and is shown; closing it returns to the opener.
+  live.send(JSON.stringify({ t: 'newTab' }))
+  const blank = await until('the new tab', () => live.state?.browser?.tabs.find((tab) => tab.targetId !== opener && tab.url === home && live.state?.watching === tab.targetId)?.targetId)
+  live.send(JSON.stringify({ t: 'closeTab', targetId: blank }))
+  await until('the new tab to close', () => !live.state?.browser?.tabs.some((tab) => tab.targetId === blank))
+
+  // Loading the watched tab is reported, then its end.
+  live.loading.length = 0
+  live.send(JSON.stringify({ t: 'watch', targetId: opener }))
+  live.send(JSON.stringify({ t: 'history', action: 'reload' }))
+  await until('the reload to start and finish', () => live.loading.includes(true) && live.loading.at(-1) === false)
   live.close()
 
   // Closing from the interface ends the browser; reopening finds the cookies.
@@ -226,14 +274,30 @@ try {
   live = await openLive()
   const restored = (await profileBrowser()).tabs
   console.log('tabs after restart', restored.map((tab) => tab.url))
-  assert.ok(restored.every((tab) => tab.url === 'about:blank'), 'only a blank tab comes back')
+  assert.ok(restored.length === 1 && ['about:blank', home].includes(restored[0].url), 'only the launch tab comes back, on its way home')
   live.send(JSON.stringify({ t: 'navigate', url: siteUrl }))
   const second = await probe()
   console.log('after restart', second.cookies)
   assert.match(second.cookies, /sess=a/, 'session cookie kept across a restart')
   assert.match(second.cookies, /keep=b/, 'persistent cookie kept across a restart')
   await writeFile(join(shots, 'after-restart.jpg'), Buffer.from(live.frames.at(-1)?.data ?? '', 'base64'))
+
+  // Home goes back to the home page; copying reads the page's selection for this device.
+  live.send(JSON.stringify({ t: 'home' }))
+  await until('the home button', () => live.state?.browser?.tabs.some((tab) => tab.targetId === live.state.watching && tab.url === home))
+  live.send(JSON.stringify({ t: 'navigate', url: `${siteUrl}/select` }))
+  await until('the selection page', async () => (await profileBrowser())?.tabs.some((tab) => tab.title === 'select'))
+  live.send(JSON.stringify({ t: 'copy' }))
+  assert.equal(await until('the copied text', () => live.clipboard[0]), 'Selected words')
   live.close()
+
+  // The pages opened here feed the address bar, the host first.
+  const suggested = (await call('GET', `/api/browser-profiles/${profile.id}/suggestions?q=127.0.0.1`)).body.suggestions.map((entry) => entry.url)
+  console.log('suggestions', suggested)
+  assert.equal(suggested[0], `${siteUrl}/`)
+  assert.ok([`${siteUrl}/popup`, `${siteUrl}/select`, home].every((url) => suggested.includes(url)), `suggestions: ${suggested}`)
+  // An icon is never fetched from a private address.
+  assert.equal((await fetch(`${api}/api/browser-favicons?host=127.0.0.1`, { headers: { cookie } })).status, 404)
 
   // An agent of one of alex's sessions switches to the profile, through the daemon request the
   // Sillage MCP server deposits for `use_browser_profile`.
@@ -281,6 +345,22 @@ try {
   await until('three tabs in the profile browser', async () => (await profileBrowser())?.tabs.length === 3)
   peer.child.kill()
   await until('the second agent tab to close with its connection', async () => (await profileBrowser())?.tabs.length === 2)
+  const afterAgents = (await call('GET', `/api/browser-profiles/${profile.id}/suggestions?q=127.0.0.1`)).body.suggestions.map((entry) => entry.url)
+  assert.ok(!afterAgents.some((url) => url.includes('?second')), `an agent's pages stay out of the history: ${afterAgents}`)
+
+  // The person prepares a page from the conversation's panel: its agent, connected, reconnects at
+  // its next call keeping its own tab, and sees both.
+  let panel = await openPanel(conversation.id)
+  assert.equal(panel.state.browser?.profile?.id, profile.id, 'the panel shows the profile the agent works in')
+  panel.send(JSON.stringify({ t: 'newTab', url: `${siteUrl}/form` }))
+  const form = await until('the prepared page', async () => (await profileBrowser())?.tabs.find((tab) => tab.title === 'form')?.targetId)
+  const handed = await mcp.call('browser_tabs', { action: 'list' })
+  assert.match(handed, /form/, `the agent sees the page prepared for it:\n${handed}`)
+  assert.equal((handed.match(/^- \d+:/gm) ?? []).length, 2, `its own tab is kept beside it:\n${handed}`)
+  // The person's page stays theirs: closing it is theirs too.
+  panel.send(JSON.stringify({ t: 'closeTab', targetId: form }))
+  await until('the prepared page to close', async () => !(await profileBrowser())?.tabs.some((tab) => tab.targetId === form))
+  panel.close()
 
   // Back to its own browser: its tab in the profile closes, and its next call is signed out.
   assert.equal((await ask('use_browser_profile', { profile: 'none' })).is_error, 0)
@@ -289,6 +369,36 @@ try {
   assert.doesNotMatch(own, /sess=a/, 'its own browser holds no sign-in')
   mcp.child.kill()
   db.close()
+
+  // The conversation's own browser, opened by the person from the panel before the agent uses it:
+  // the panel joins it as it starts, and the agent finds the page prepared there.
+  assert.equal((await call('DELETE', `/api/conversations/${conversation.id}/browser`)).status, 204)
+  const ownBrowser = async () => (await call('GET', '/api/browsers')).body.browsers.find((browser) => browser.conversationId === conversation.id) ?? null
+  await until('the conversation browser to close', async () => !(await ownBrowser()))
+  panel = await openPanel(conversation.id)
+  assert.equal(panel.state.browser, null)
+  panel.send(JSON.stringify({ t: 'open' }))
+  await until('the panel to join the browser it opened', () => panel.state?.browser?.conversationId === conversation.id, 300)
+  panel.send(JSON.stringify({ t: 'newTab', url: `${siteUrl}/form` }))
+  await until('the prepared page', async () => (await ownBrowser())?.tabs.some((tab) => tab.title === 'form'))
+  const later = playwrightMcp(cli, endpointOf(conversation.id), join(data, 'mcp-output-3'))
+  processes.push(later.child)
+  await later.ready()
+  assert.match(await later.call('browser_tabs', { action: 'list' }), /form/, 'the agent finds the page prepared in its own browser')
+  later.child.kill()
+  panel.close()
+
+  // The export holds the profile's cookies with their values, as a Cookie-Editor file.
+  const exportResponse = await fetch(`${api}/api/browser-profiles/${profile.id}/cookies/export`, { headers: { cookie } })
+  assert.match(exportResponse.headers.get('content-disposition') ?? '', /attachment/)
+  const exportedCookies = await exportResponse.json()
+  assert.deepEqual(exportedCookies.filter((entry) => entry.domain === '127.0.0.1').map((entry) => `${entry.name}=${entry.value}`).sort(), ['keep=b', 'sess=a'])
+
+  // The test site's session-like cookie makes it a detected site, offered to follow (not followed:
+  // only common sites follow by themselves).
+  const listed = (await call('GET', `/api/browser-profiles/${profile.id}/sites`)).body
+  assert.deepEqual(listed.sites, [])
+  assert.deepEqual(listed.detected.find((site) => site.domain === '127.0.0.1')?.url, `${siteUrl}/`, `detected: ${JSON.stringify(listed.detected)}`)
 
   // A followed site: its first check finds the session cookie, and no tab list shows the visit.
   const followed = await call('POST', `/api/browser-profiles/${profile.id}/sites`, { url: siteUrl })
@@ -322,6 +432,21 @@ try {
   const stopped = await call('POST', `/api/browser-profiles/${profile.id}/sites/${guarded.body.id}/refresh`)
   assert.equal(stopped.body.status, 'challenge', JSON.stringify(stopped.body))
   assert.equal((await call('GET', `/api/browser-profiles/${profile.id}`)).body.sites.attention, 2)
+
+  // Cookies exported earlier come back with an import; removing the site with its sign-out
+  // deletes them again, and the site may be followed anew.
+  const imported = await call('POST', `/api/browser-profiles/${profile.id}/cookies/import`, { cookies: exportedCookies })
+  assert.equal(imported.status, 200, JSON.stringify(imported.body))
+  assert.ok(imported.body.imported >= 2, JSON.stringify(imported.body))
+  live = await openLive()
+  live.send(JSON.stringify({ t: 'navigate', url: `${siteUrl}/probe` }))
+  await until('the imported cookies', async () => (await profileBrowser())?.tabs.some((tab) => tab.title.includes('keep=b') && tab.title.includes('sess=a')))
+  assert.equal((await call('DELETE', `/api/browser-profiles/${profile.id}/sites/${followed.body.id}?signOut=1`)).status, 204)
+  live.send(JSON.stringify({ t: 'navigate', url: `${siteUrl}/probe?after` }))
+  await until('the cookies to be gone', async () => (await profileBrowser())?.tabs.some((tab) => tab.title.startsWith('{') && JSON.parse(tab.title).cookies === ''))
+  live.close()
+  assert.ok(!(await call('GET', `/api/browser-profiles/${profile.id}/sites`)).body.sites.some((entry) => entry.domain === '127.0.0.1'))
+  assert.equal((await call('POST', `/api/browser-profiles/${profile.id}/sites`, { url: siteUrl })).status, 201, 'signed out is not stopped by a person')
 
   // Deleting the profile closes its browser and removes its sign-ins.
   assert.equal((await call('DELETE', `/api/browser-profiles/${profile.id}`)).status, 204)

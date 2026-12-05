@@ -14,7 +14,7 @@ import { createRequire } from 'node:module'
 // The user's own browser on a real instance: the download from Settings links a headed Chrome
 // with no typing, a session's browser tools act in a hidden tab, an agent's offer card is
 // answered both ways (dismissed, then settled by a new link), the new browser is named in the link
-// dialog and its popup shows the name, Settings › Browser renames, lists and unlinks browsers, the
+// dialog and its popup shows the name, Settings › Your browser renames, lists and unlinks browsers, the
 // agent tells them apart by name, and the extension follows the account's theme. Captures on a large screen and a phone. No agent runs: the tools server is
 // launched as a CLI would launch it, and the offer is queued as `sillage-mcp.mjs` queues it.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -296,7 +296,7 @@ try {
   assert.equal(await second.popup(join(shots, 'popup-named.png')), 'PC de test')
   log('second browser named in the link dialog; its popup shows the name')
 
-  // Renaming from Settings › Browser; names stay distinct within the account.
+  // Renaming from Settings › Your browser; names stay distinct within the account.
   await settings.locator('[data-user-browser-list] li').first().locator('[data-user-browser-rename-open]').click()
   const renameField = settings.locator('[data-user-browser-rename]')
   await renameField.fill('pc DE test')
@@ -334,7 +334,7 @@ try {
   assert.ok(resolved)
   log('offer settled by linking a second browser')
 
-  // Settings › Browser lists both, with their state, and unlinks one.
+  // Settings › Your browser lists both, with their state, and unlinks one.
   for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     const context = await ui.newContext({ viewport, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' })
     await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })

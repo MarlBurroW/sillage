@@ -1,10 +1,8 @@
-import { AppWindow, ArrowUpCircle, Globe, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AppWindow, ArrowUpCircle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import type { UserBrowserDeviceDto } from '@sillage/protocol'
-import { Badge, Button, ConfirmDialog, EmptyState, IconButton, Tabs } from '../components/ui'
-import { BrowserEngineNotice, BrowserProfileDialog, BrowserProfileRow } from '../components/browser/BrowserProfileRow'
-import { useBrowserProfiles } from '../lib/browsers'
+import { Badge, Button, ConfirmDialog, EmptyState, IconButton } from '../components/ui'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { InstallBrowserDialog } from '../components/user-browser/InstallBrowserDialog'
 import { RenameBrowserDialog } from '../components/user-browser/RenameBrowserDialog'
@@ -12,16 +10,13 @@ import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
 import { useLatestExtensionVersion, useRevokeUserBrowser, useUserBrowsers } from '../lib/user-browser'
 
-type BrowserSettingsTab = 'extension' | 'profils'
-
 /**
- * Settings › Browser: what lets agents act on the web as this account. Two lists in tabs: browsers
- * linked through the Sillage extension (the person's own, on their machine), and personal browser
- * profiles (card #215), persistent browsers held by Sillage that the person signs in to.
+ * Settings › Your browser: the person's own browsers, on their machines, linked through the
+ * Sillage extension so agents act in them with their accounts. Browsers Sillage runs itself
+ * (profiles) have their own section, Sillage browsers.
  */
 export function UserBrowserSettingsPage() {
   const t = useTranslate()
-  const [addingProfile, setAddingProfile] = useState(false)
   const { data: devices } = useUserBrowsers()
   const { data: latest } = useLatestExtensionVersion()
   const revoke = useRevokeUserBrowser()
@@ -38,41 +33,25 @@ export function UserBrowserSettingsPage() {
   }, [search, setSearch])
   const [removing, setRemoving] = useState<UserBrowserDeviceDto | null>(null)
   const [renaming, setRenaming] = useState<UserBrowserDeviceDto | null>(null)
-  const tab: BrowserSettingsTab = search.get('tab') === 'profils' ? 'profils' : 'extension'
-  const setTab = (value: BrowserSettingsTab) => setSearch((params) => {
-    if (value === 'extension') params.delete('tab')
-    else params.set('tab', value)
-    return params
-  }, { replace: true })
-  const add = tab === 'extension'
-    ? <Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-user-browser-add>{t('userBrowser.settings.add')}</Button>
-    : <Button size="sm" icon={<Plus size={14} />} onClick={() => setAddingProfile(true)} data-browser-profile-add>{t('browserProfiles.add')}</Button>
+  // Profiles were a tab of this page until they got their own section: old links still land there.
+  if (search.get('tab') === 'profils') return <Navigate to="/settings/navigateurs-sillage" replace />
 
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader
         title={t('userBrowser.settings.title')}
         description={t('userBrowser.settings.description')}
-        hint={t(tab === 'extension' ? 'userBrowser.settings.aboutText' : 'browserProfiles.about')}
-        action={add}
+        hint={t('userBrowser.settings.aboutText')}
+        action={<Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-user-browser-add>{t('userBrowser.settings.add')}</Button>}
       />
-      <Tabs
-        label={t('userBrowser.settings.title')}
-        tabs={[{ value: 'extension', label: t('userBrowser.tabs.extension') }, { value: 'profils', label: t('userBrowser.tabs.profiles') }]}
-        value={tab}
-        onChange={setTab}
-        pinned={false}
-      >
-        {tab === 'extension' ? <ExtensionBrowsers
-          devices={devices}
-          latest={latest ?? null}
-          onAdd={() => setAdding(true)}
-          onRename={setRenaming}
-          onRemove={setRemoving}
-        /> : <PersonalBrowserProfiles />}
-      </Tabs>
+      <ExtensionBrowsers
+        devices={devices}
+        latest={latest ?? null}
+        onAdd={() => setAdding(true)}
+        onRename={setRenaming}
+        onRemove={setRemoving}
+      />
 
-      {addingProfile ? <BrowserProfileDialog projectId={null} onClose={() => setAddingProfile(false)} /> : null}
       <InstallBrowserDialog open={adding} onOpenChange={setAdding} />
       {renaming ? <RenameBrowserDialog key={renaming.id} device={renaming} onClose={() => setRenaming(null)} /> : null}
       <ConfirmDialog
@@ -135,24 +114,6 @@ function ExtensionBrowsers({ devices, latest, onAdd, onRename, onRemove }: {
           </SettingsRow>
         ))}
       </SettingsGroup>
-    </div>
-  )
-}
-
-/** The account's own browser profiles, usable by all its sessions in every project. */
-function PersonalBrowserProfiles() {
-  const t = useTranslate()
-  const { data: profiles } = useBrowserProfiles(null)
-  return (
-    <div className="flex flex-col gap-4" data-browser-profile-list>
-      <BrowserEngineNotice />
-      {profiles === undefined ? null : profiles.length === 0 ? (
-        <EmptyState icon={<Globe size={22} />} title={t('browserProfiles.empty')} description={t('browserProfiles.empty.personal')} />
-      ) : (
-        <SettingsGroup title={t('browserProfiles.personal')} count={profiles.length}>
-          {profiles.map((profile) => <BrowserProfileRow key={profile.id} profile={profile} />)}
-        </SettingsGroup>
-      )}
     </div>
   )
 }
