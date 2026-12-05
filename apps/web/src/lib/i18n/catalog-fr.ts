@@ -6226,6 +6226,7 @@ export const fr: Catalog = {
   'error.policy_capacity_unavailable': 'Le service de vérification des règles est temporairement indisponible.',
   'error.inference_hook_denied': 'Un hook configuré a refusé la requête au modèle.',
   'error.sandbox_required_unavailable': 'Le bac à sable Bash de Claude Code ne peut pas tourner sur cette machine. Coupe-le pour cette conversation, ou installe ce que le CLI indique.',
+  'error.auto_mode_unchecked': 'Le mode Automatique n’a pas pu vérifier ces actions : Claude Code les a refusées sans les juger. Redemande, ou choisis un autre mode de permission.',
   'error.resume_target_not_found': 'Claude Code ne trouve pas la conversation à reprendre : sa transcription a disparu ou est inaccessible. Ouvre une nouvelle conversation, ou restaure la transcription.',
   'error.consumer_terms_review_in_terminal': 'Ce compte Claude doit répondre aux nouvelles conditions d’utilisation, et Claude Code ne peut le demander que dans un terminal. Lance claude une fois dans un terminal connecté à ce compte, puis renvoie ton message.',
   'error.consumer_terms_accept_on_web': 'Ce compte Claude doit accepter les nouvelles conditions d’utilisation sur claude.ai, à l’adresse ci-dessous. Renvoie ensuite ton message.',

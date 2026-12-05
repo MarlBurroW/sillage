@@ -161,3 +161,43 @@ test('a background shell\'s end carries its run time, which only agent tasks rep
   const durations = f.events.flatMap((event) => event.type === 'task.completed' ? [[event.taskId, event.durationMs]] : [])
   assert.deepEqual(durations, [['b1', 4200], ['a1', 900], ['c1', null]])
 })
+
+// Shape documented by SDK 0.3.337: `success` with `is_error`, `result` holding the final reply.
+const unchecked = (denials: Record<string, unknown>[], extra: Record<string, unknown> = {}) => ({
+  type: 'result', subtype: 'success', is_error: true, num_turns: 2, total_cost_usd: 0.01,
+  result: 'I could not run the tests: the command was refused.', permission_denials: denials,
+  usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+  ...extra,
+})
+
+test('calls auto mode could not check end the turn with a titled error naming them, not the reply (2.1.337)', async (t) => {
+  const f = runner()
+  t.after(() => f.instance.stop())
+  f.translate(ping(null))
+  f.translate(unchecked([
+    { tool_name: 'Bash', tool_use_id: 't1', tool_input: {}, auto_mode_unchecked: 'no_verdict' },
+    { tool_name: 'Bash', tool_use_id: 't2', tool_input: {}, auto_mode_unchecked: 'no_verdict' },
+    { tool_name: 'Edit', tool_use_id: 't3', tool_input: {}, auto_mode_unchecked: 'no_check_in_session' },
+    // Judged and refused: not part of the unchecked list.
+    { tool_name: 'Write', tool_use_id: 't4', tool_input: {} },
+  ]))
+  const failure = f.events.find((event) => event.type === 'error')
+  assert.ok(failure?.type === 'error')
+  assert.equal(failure.code, 'auto_mode_unchecked')
+  assert.equal(failure.message, 'Refused without a safety check: Bash, Edit.')
+  assert.equal((closing(f.events) as { stopReason?: string } | undefined)?.stopReason, 'success')
+})
+
+test('an API error stays a failed turn even when auto mode left calls unchecked earlier', async (t) => {
+  const f = runner()
+  t.after(() => f.instance.stop())
+  f.translate(ping(null))
+  f.translate(unchecked(
+    [{ tool_name: 'Bash', tool_use_id: 't1', tool_input: {}, auto_mode_unchecked: 'no_verdict' }],
+    { result: 'API Error: 529 Overloaded', api_error_status: 529 },
+  ))
+  const failure = f.events.find((event) => event.type === 'error')
+  assert.ok(failure?.type === 'error')
+  assert.equal(failure.code, 'turn_failed')
+  assert.equal(failure.message, 'API Error: 529 Overloaded')
+})

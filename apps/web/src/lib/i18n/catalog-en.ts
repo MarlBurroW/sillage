@@ -6235,6 +6235,7 @@ export const en = {
   'error.policy_capacity_unavailable': 'The policy review service is temporarily unavailable.',
   'error.inference_hook_denied': 'A configured hook refused the model request.',
   'error.sandbox_required_unavailable': 'Claude Code’s Bash sandbox cannot run on this machine. Turn the Bash sandbox off for this conversation, or install what the CLI names.',
+  'error.auto_mode_unchecked': 'Automatic mode could not check these actions, so Claude Code refused them without judging them. Ask again, or choose another permission mode.',
   'error.resume_target_not_found': 'Claude Code cannot find the conversation to resume: its transcript is gone or out of reach. Start a new conversation, or restore the transcript.',
   'error.consumer_terms_review_in_terminal': 'This Claude account must answer the updated Consumer Terms, and Claude Code can only ask in a terminal. Run claude once in a terminal signed in to this account, then send your message again.',
   'error.consumer_terms_accept_on_web': 'This Claude account must accept the updated Consumer Terms on claude.ai, at the address below. Then send your message again.',

@@ -12,6 +12,7 @@ import {
   type OnElicitation,
   type PermissionMode,
   type PermissionResult,
+  type SDKPermissionDenial,
   type Query,
   type SDKMessage,
   type SDKUserMessage,
@@ -195,6 +196,14 @@ export function authFailureCode(
   // fix is a new sign-in, worded in text the pattern does not know.
   if (assistantError !== 'authentication_failed' && startupFailureReason !== 'org_signin_ended' && !AUTH_FAILURE.test(text)) return undefined
   return hostLogin ? 'claude_host_auth_failed' : 'claude_account_auth_failed'
+}
+
+/**
+ * Calls auto mode refused because its safety check gave no verdict or does not run for the session
+ * (2.1.337), as opposed to calls it judged unsafe. A missing list (old CLIs) reads as none.
+ */
+export function uncheckedAutoDenials(denials: readonly SDKPermissionDenial[] | undefined): SDKPermissionDenial[] {
+  return (denials ?? []).filter((denial) => denial.auto_mode_unchecked !== undefined)
 }
 
 export class ClaudeRunner implements AgentRunner {
@@ -841,6 +850,7 @@ export class ClaudeRunner implements AgentRunner {
         this.assistantError = null
         const authFailure = (text: string, startupFailureReason?: string) =>
           authFailureCode(assistantError, text, claudeCredentialOfEnv(this.ctx.processEnv) === undefined, startupFailureReason)
+        const unchecked = uncheckedAutoDenials(message.permission_denials)
         // Failed turns explain before closing. CLI emits either error subtype with causes or
         // `is_error` “success” containing error text, such as exhausted quota. Without forwarding
         // both ended silently.
@@ -865,6 +875,20 @@ export class ClaudeRunner implements AgentRunner {
               type: 'error',
               code: titledStartupFailure(message.startup_failure_reason) ?? authFailure(text, message.startup_failure_reason) ?? message.subtype,
               message: text || `The turn stopped: ${message.subtype}.`,
+              recoverable: true,
+            },
+            message,
+          )
+        } else if (message.is_error && unchecked.length > 0 && !message.api_error_status) {
+          // Since 2.1.337 a turn whose auto mode could not check some calls ends `is_error`, but
+          // `result` is then Claude's final reply, already shown: titled by a code and naming the
+          // refused tools, it does not repeat the reply as a failure.
+          const tools = [...new Set(unchecked.map((denial) => denial.tool_name))]
+          this.ctx.emit(
+            {
+              type: 'error',
+              code: 'auto_mode_unchecked',
+              message: `Refused without a safety check: ${tools.join(', ')}.`,
               recoverable: true,
             },
             message,
