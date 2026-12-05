@@ -117,11 +117,15 @@ import { registerPushRoutes } from './routes/push.js'
 import { registerDecisionRoutes } from './routes/decisions.js'
 import { registerNotificationRoutes } from './routes/notifications.js'
 import type { DecisionService } from '../decisions/service.js'
+import { NotificationActions } from '../notifications/actions.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { registerSearchRoutes } from './routes/search.js'
 import { registerSettingsRoutes } from './routes/settings.js'
 import { registerSttRoutes } from './routes/stt.js'
 import { registerSystemRoutes } from './routes/system.js'
+import { detectChannel } from '../update/channel.js'
+import { UpdateNotices } from '../update/notices.js'
+import { ReleaseChecker } from '../update/release-checker.js'
 import { registerServiceRoutes } from './routes/services.js'
 import { registerResourceRoutes } from './routes/resources.js'
 import { registerStorageRoutes } from './routes/storage.js'
@@ -370,7 +374,7 @@ export async function buildApp(
   registerAttachmentRoutes(app, attachments, ctx)
   registerPushRoutes(app, push)
   registerDecisionRoutes(app, decisions)
-  registerNotificationRoutes(app, notifications)
+  registerNotificationRoutes(app, notifications, new NotificationActions(ctx.db, notifications, decisions, tasks))
   registerSearchRoutes(app, ctx)
   registerPaletteRoutes(app, ctx, skillLibrary)
   registerSettingsRoutes(app, ctx, scheduler)
@@ -384,7 +388,12 @@ export async function buildApp(
   registerUserSettingsRoutes(app, ctx, { appearanceChanged: (userId) => userBrowsers?.hub.themeChanged(userId) })
   registerNewsRoutes(app, ctx)
   registerRadioRoutes(app, ctx)
-  registerSystemRoutes(app, ctx)
+  // One release check shared by About and the update notice: GitHub allows 60 unauthenticated requests an hour.
+  const releases = new ReleaseChecker()
+  registerSystemRoutes(app, ctx, releases)
+  const updateNotices = new UpdateNotices(ctx.db, releases, notifications, detectChannel())
+  app.addHook('onReady', async () => { updateNotices.start(app.log) })
+  app.addHook('onClose', async () => { updateNotices.stop() })
   if (remoteAccess) registerRemoteAccessRoutes(app, remoteAccess)
   // Agents' background shells stop through their CLI, which then does not wake the agent.
   const stopCliTask = (conversationId: string, taskId: string) => sessions.stopBackgroundTask(conversationId, taskId)

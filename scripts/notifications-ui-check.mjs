@@ -12,7 +12,9 @@ import { chromium } from 'playwright'
 
 // Notification history end to end on the demo database: Activity lists only what has no row of
 // its own, a dismissed row stays in the history, pages load, everything can be marked read, and a
-// notification from a newer server falls back to its own text. Records are written straight into
+// notification from a newer server falls back to its own text. Buttons: a decision answers from
+// its row, a refused run says why, the update button opens About's confirmation, and a button
+// pressed on a system notification is confirmed in the app. Records are written straight into
 // the database before the server starts: producers have their own checks
 // (claude-login-expiry-ui-check covers a real one, live over the WebSocket).
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -48,26 +50,37 @@ async function ready(url, child) {
   throw new Error(`Fixture did not start: ${child.diagnostics}`)
 }
 
-/** Writes the history the page will show: two Activity rows, history-only sources, an unknown kind and old read entries. */
+/** Writes the history the page will show: three Activity rows, history-only sources, pending decisions, an unknown kind and old read entries. */
 function seedHistory(databasePath) {
   const db = new DatabaseSync(databasePath)
   const user = db.prepare("select id from users where username = 'alex'").get()
   const project = db.prepare('select id from projects order by created_at limit 1').get()
   assert.ok(user && project, 'demo account and project')
   const insert = db.prepare(`insert into notification_records
-    (id, user_id, project_id, kind, source_type, source_id, tag, title, body, url, data, created_at, updated_at, read_at, resolved_at)
-    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    (id, user_id, project_id, kind, source_type, source_id, tag, title, body, url, data, actions, created_at, updated_at, read_at, resolved_at)
+    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
   const now = Date.now()
-  const add = (id, kind, source, data, { at = now, read = null, resolved = null, title = 'Fallback title', body = 'Fallback body', url = '/', projectId = project.id } = {}) =>
-    insert.run(id, user.id, projectId, kind, source[0], source[1], id, title, body, url, data ? JSON.stringify(data) : null, at, at, read, resolved)
+  const add = (id, kind, source, data, { at = now, read = null, resolved = null, title = 'Fallback title', body = 'Fallback body', url = '/', projectId = project.id, actions = [] } = {}) =>
+    insert.run(id, user.id, projectId, kind, source[0], source[1], id, title, body, url, data ? JSON.stringify(data) : null, JSON.stringify(actions), at, at, read, resolved)
+  // Real pending decisions, on a live session of the project, so their buttons answer them.
+  const session = db.prepare('select id from conversations where project_id = ? and archived_at is null limit 1').get(project.id)
+  assert.ok(session, 'a live demo session')
+  const decide = (id, question) => {
+    db.prepare(`insert into decisions (id, project_id, conversation_id, user_id, source_kind, source_label, question, context, options, expires_at, status, created_at)
+      values (?, ?, ?, ?, 'schedule', 'Veille du store', ?, '', '["Oui","Non"]', ?, 'pending', ?)`).run(id, project.id, session.id, user.id, question, now + 86_400_000, now)
+    return { kind: 'decision', decisionId: id, question, sourceLabel: 'Veille du store', sourceKind: 'schedule', projectName: 'Nimbus' }
+  }
+  const options = [{ id: 'option-0', kind: 'reply', option: 'Oui' }, { id: 'option-1', kind: 'reply', option: 'Non' }]
 
+  add('update', 'update', ['system', 'update'], { kind: 'update', version: '9.9.9' },
+    { at: now - 30_000, projectId: null, actions: [{ id: 'update', kind: 'open', label: 'update', to: '/settings/a-propos?update=1' }] })
+  // The task does not exist: running it again is refused, and the row says why.
   add('failing', 'scheduleFailed', ['schedule', 'nightly'],
     { kind: 'scheduleFailed', taskId: 'nightly', projectId: project.id, taskName: 'Veille du store', error: 'The CLI ended in error.' },
-    { at: now - 60_000 })
+    { at: now - 60_000, actions: [{ id: 'retry', kind: 'run', label: 'retry', operation: { type: 'schedule.rerun', taskId: 'nightly' } }] })
   add('disk', 'storage', ['system', 'storage-disk'], { kind: 'storage', reason: 'disk', bytes: 3 * 1024 ** 3 }, { at: now - 120_000, projectId: null })
-  add('decision', 'decision', ['decision', 'd1'],
-    { kind: 'decision', decisionId: 'd1', question: 'Publier la nouvelle version ?', sourceLabel: 'Veille du store', sourceKind: 'schedule', projectName: 'Nimbus' },
-    { at: now - 180_000 })
+  add('decision', 'decision', ['decision', 'd1'], decide('d1', 'Publier la nouvelle version ?'), { at: now - 180_000, actions: options })
+  add('decision-push', 'decision', ['decision', 'd2'], decide('d2', 'Supprimer les anciennes branches ?'), { at: now - 190_000, actions: options })
   add('request', 'cliRequest', ['conversation', 'c1'],
     { kind: 'cliRequest', request: 'permission', conversationId: 'c1', projectId: project.id, conversationTitle: 'Corriger le build', detail: 'Bash : pnpm test' },
     { at: now - 240_000, resolved: now - 200_000 })
@@ -94,6 +107,10 @@ try {
     ...process.env, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1',
     SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(dir, 'data'), SILLAGE_WEB_ROOT: join(dir, 'web'),
   }
+  // An agent's shell inherits the daemon's install directory: left in, this scratch server would
+  // pass for an installer instance and check GitHub for releases, settling the seeded notice.
+  delete env.SILLAGE_INSTALL_DIR
+  delete env.SILLAGE_UPDATE_CHANNEL
   const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
   const [seedCode] = await once(seed, 'exit')
   assert.equal(seedCode, 0, seed.diagnostics)
@@ -118,7 +135,7 @@ try {
   const activity = page.locator('[data-nav-activity]')
   const rows = activity.locator('[data-activity-notification]')
   await rows.first().waitFor()
-  assert.deepEqual(await rows.evaluateAll((items) => items.map((item) => item.getAttribute('data-activity-notification'))), ['scheduleFailed', 'storage'])
+  assert.deepEqual(await rows.evaluateAll((items) => items.map((item) => item.getAttribute('data-activity-notification'))), ['update', 'scheduleFailed', 'storage'])
   const failing = activity.locator('[data-activity-notification="scheduleFailed"]')
   await failing.getByText('Une tâche planifiée échoue').waitFor()
   await failing.getByText('Veille du store').waitFor()
@@ -137,6 +154,7 @@ try {
   const history = page.locator('[data-notification-history] > li')
   await history.first().waitFor()
   assert.equal(await history.count(), 50, 'One page at a time')
+  const total = 57
   const diskEntry = page.locator('[data-notification-row="storage"]').filter({ hasText: 'sur le disque des données' })
   await diskEntry.waitFor()
   assert.equal(await diskEntry.getAttribute('data-unread'), null, 'Dismissed: read, still listed')
@@ -147,12 +165,68 @@ try {
   await page.locator('[data-notification-row="decision"]').getByText('Publier la nouvelle version ?').waitFor()
   await page.getByText('Extension publiée', { exact: true }).waitFor()
   await page.getByText('Sillage est en ligne sur le Chrome Web Store.', { exact: true }).waitFor()
-  assert.equal(await page.locator('[data-notification-row="decision"]').count(), 1, 'History-only sources are listed here')
+  assert.equal(await page.locator('[data-notification-row="decision"]').count(), 2, 'History-only sources are listed here')
   if (shots) await page.screenshot({ path: join(shots, 'history-wide.png'), animations: 'disabled', fullPage: false })
 
+  // A decision answers from its row: the result replaces the buttons, and the decision is closed.
+  const decisionEntry = page.locator('[data-notification-row="decision"]').filter({ hasText: 'Publier la nouvelle version ?' })
+  await decisionEntry.getByRole('button', { name: 'Oui', exact: true }).click()
+  await decisionEntry.getByText('Répondu : Oui', { exact: true }).waitFor()
+  await decisionEntry.getByText('Résolue', { exact: true }).waitFor()
+  assert.equal(await decisionEntry.getByRole('button', { name: 'Non', exact: true }).count(), 0)
+  const answered = await (await context.request.get(`${base}/api/decisions/d1`)).json()
+  assert.deepEqual([answered.status, answered.answer?.option], ['answered', 'Oui'])
+
+  // A refused run says why and keeps its button.
+  await failingEntry.getByRole('button', { name: 'Relancer', exact: true }).click()
+  await failingEntry.getByRole('alert').waitFor()
+  await failingEntry.getByRole('button', { name: 'Relancer', exact: true }).waitFor()
+  if (shots) await page.screenshot({ path: join(shots, 'history-actions-wide.png'), animations: 'disabled', fullPage: false })
+
+  // A button pressed on a system notification opens here and asks before acting.
+  await page.goto(`${base}/notifications?act=${encodeURIComponent('decision-push:option-1')}`)
+  const confirm = page.getByRole('dialog', { name: 'Décision à prendre' })
+  await confirm.getByText('Supprimer les anciennes branches ?').waitFor()
+  if (shots) await page.screenshot({ path: join(shots, 'pressed-confirm-wide.png'), animations: 'disabled' })
+  await confirm.getByRole('button', { name: 'Non', exact: true }).click()
+  await confirm.waitFor({ state: 'hidden' })
+  await page.locator('[data-notification-row="decision"]').filter({ hasText: 'Supprimer les anciennes branches ?' }).getByText('Répondu : Non', { exact: true }).waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('act'), null, 'The pressed button is consumed')
+  assert.equal((await (await context.request.get(`${base}/api/decisions/d2`)).json()).answer?.option, 'Non')
+
+  // The update button opens About's own confirmation. This checkout has no update channel, so the
+  // version check says what an installer instance would.
+  // Only the release facts change: a different version would make the page believe Sillage was
+  // just updated and open its notes window.
+  await page.route('**/api/system/version*', async (route) => {
+    const real = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...real, channel: 'installer', latest: '9.9.9', updateAvailable: true, releases: [] } })
+  })
+  // Restarting the demo leaves no session at work: say two are, as the server would count them.
+  await page.route('**/api/system/update/status', async (route) => {
+    const real = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...real, workingSessions: 2 } })
+  })
+  // A fresh load: the version answer is cached for the session otherwise.
+  await page.goto(`${base}/notifications`)
+  await history.first().waitFor()
+  await page.locator('[data-notification-row="update"]').getByRole('button', { name: 'Mettre à jour', exact: true }).click()
+  const updateConfirm = page.getByRole('dialog', { name: 'Mettre à jour vers 9.9.9 ?' })
+  await updateConfirm.waitFor()
+  await updateConfirm.getByText('2 sessions travaillent en ce moment.', { exact: true }).waitFor()
+  assert.equal(new URL(page.url()).pathname, '/settings/a-propos')
+  assert.equal(new URL(page.url()).searchParams.get('update'), null, 'Asked once: a reload does not ask again')
+  if (shots) await page.screenshot({ path: join(shots, 'update-confirm-wide.png'), animations: 'disabled' })
+  await updateConfirm.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await updateConfirm.waitFor({ state: 'hidden' })
+  await page.unroute('**/api/system/version*')
+  await page.unroute('**/api/system/update/status')
+  await page.goto(`${base}/notifications`)
+  await history.first().waitFor()
+
   await page.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).click()
-  await history.nth(54).waitFor()
-  assert.equal(await history.count(), 55)
+  await history.nth(total - 1).waitFor()
+  assert.equal(await history.count(), total)
   await page.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).waitFor({ state: 'hidden' })
 
   // Marking everything read empties Activity's rows and leaves no unread entry.
@@ -176,7 +250,7 @@ try {
 
   assert.deepEqual(errors, [])
   await context.close()
-  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, mark all read, decisions link, 1440px and 390px.')
+  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, buttons (reply, refused run, pressed on a push, update), mark all read, decisions link, 1440px and 390px.')
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

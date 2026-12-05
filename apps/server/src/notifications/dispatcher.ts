@@ -1,8 +1,31 @@
 import type { Db } from '@sillage/db'
-import type { ConversationStatus, InAppNotification, NotificationDto, NotificationKind, NotificationPageDto, NotificationSource, PushPayload } from '@sillage/protocol'
+import type {
+  ConversationStatus,
+  InAppNotification,
+  NotificationAction,
+  NotificationActionResult,
+  NotificationDto,
+  NotificationKind,
+  NotificationPageDto,
+  NotificationRecordRef,
+  NotificationSource,
+  PushPayload,
+} from '@sillage/protocol'
 import type { PushService } from '../push/push-service.js'
 import { readUserSettings } from '../settings/user-settings.js'
-import { listNotifications, markNotificationsRead, notificationInbox, purgeNotifications, recordNotification, resolveNotifications } from './store.js'
+import {
+  getNotification,
+  listNotifications,
+  markNotificationsRead,
+  notificationInbox,
+  purgeNotifications,
+  recordActionResult,
+  recordNotification,
+  resolveNotifications,
+} from './store.js'
+
+/** System notifications show at most two buttons where they show any (Chrome's `Notification.maxActions`). */
+const PUSH_ACTIONS = 2
 
 /** Open-tab state known only by the WebSocket hub: visibility, viewed content and the push subscription corresponding to each device. */
 export interface Presence {
@@ -10,8 +33,8 @@ export interface Presence {
   visibleEndpoints(userId: string): Set<string>
   /** A visible tab belonging to this account is viewing this conversation. */
   watchesVisibly(conversationId: string, userId: string): boolean
-  /** One toast per visible tab belonging to this account. */
-  toast(userId: string, notification: InAppNotification): void
+  /** One toast per visible tab belonging to this account, with the record its buttons act on. */
+  toast(userId: string, notification: InAppNotification, record?: NotificationRecordRef): void
   /** This account's decisions changed: its tabs reload the list. */
   decisionsChanged(userId: string): void
   /** This account's notification history changed: its tabs reload Activity's rows and the history. */
@@ -34,6 +57,8 @@ export interface OutgoingNotification {
    */
   source: NotificationSource | null
   projectId?: string | null
+  /** Buttons, kept with the notification: only a kept one can carry them. */
+  actions?: NotificationAction[]
 }
 
 /** Routes notifications: toast on devices with the app visible, system notification on others, never both on the same device, and nothing when the conversation is being viewed. Accounts may disable each kind. Filter here rather than in the service worker: Safari requires every push to display a notification and unsubscribes apps that suppress them. */
@@ -58,12 +83,14 @@ export class Notifications {
     // Someone watching the conversation was told nothing, so there is nothing to keep either.
     if (notification.conversationId && presence?.watchesVisibly(notification.conversationId, userId)) return
     // Kept before the account's switches: they decide what interrupts, not what the history holds.
-    if (notification.source) this.keep(userId, notification, notification.source)
+    const id = notification.source ? this.keep(userId, notification, notification.source) : null
+    const actions = id ? notification.actions ?? [] : []
     // Before the account's notification switches: sounds have their own, per device.
     presence?.chime?.(userId, notification.kind, notification.conversationId ?? null)
     if (!readUserSettings(this.db, userId).notifications[notification.kind]) return
-    if (notification.toast) presence?.toast(userId, notification.toast)
-    await this.push.notify(userId, notification.push, { except: presence?.visibleEndpoints(userId) })
+    if (notification.toast) presence?.toast(userId, notification.toast, id ? { id, actions } : undefined)
+    const push: PushPayload = id ? { ...notification.push, notificationId: id, ...(actions.length ? { actions: pushActions(actions) } : {}) } : notification.push
+    await this.push.notify(userId, push, { except: presence?.visibleEndpoints(userId) })
   }
 
   /** The source was settled: its open notifications leave Activity and show as resolved in the history. */
@@ -95,6 +122,16 @@ export class Notifications {
     return notificationInbox(this.db, userId)
   }
 
+  get(userId: string, id: string): NotificationDto | null {
+    return getNotification(this.db, userId, id)
+  }
+
+  /** A button acted: its result replaces the buttons on every tab of the account. */
+  acted(userId: string, id: string, result: NotificationActionResult): void {
+    recordActionResult(this.db, userId, id, result)
+    this.presence?.notificationsChanged?.(userId)
+  }
+
   markRead(userId: string, ids: string[] | 'all'): void {
     if (markNotificationsRead(this.db, userId, ids)) this.presence?.notificationsChanged?.(userId)
   }
@@ -103,9 +140,9 @@ export class Notifications {
     return purgeNotifications(this.db)
   }
 
-  private keep(userId: string, notification: OutgoingNotification, source: NotificationSource): void {
+  private keep(userId: string, notification: OutgoingNotification, source: NotificationSource): string | null {
     try {
-      recordNotification(this.db, userId, {
+      const id = recordNotification(this.db, userId, {
         kind: notification.kind,
         source,
         projectId: notification.projectId ?? null,
@@ -114,11 +151,19 @@ export class Notifications {
         body: notification.push.body,
         url: notification.push.url,
         data: notification.toast ?? null,
+        actions: notification.actions ?? [],
       })
       this.presence?.notificationsChanged?.(userId)
+      return id
     } catch (err) {
       // A history that failed to record must not swallow the toast and push themselves.
       process.stderr.write(`[notifications] not kept for ${userId}: ${err instanceof Error ? err.message : String(err)}\n`)
+      return null
     }
   }
+}
+
+/** Buttons as the service worker shows them: Sillage's labels by name, a decision's options as they are. */
+function pushActions(actions: NotificationAction[]): NonNullable<PushPayload['actions']> {
+  return actions.slice(0, PUSH_ACTIONS).map((action) => action.kind === 'reply' ? { id: action.id, text: action.option } : { id: action.id, label: action.label })
 }

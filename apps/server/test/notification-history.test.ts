@@ -12,6 +12,7 @@ import type { Config } from '../src/config.js'
 import { DecisionService } from '../src/decisions/service.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerNotificationRoutes } from '../src/http/routes/notifications.js'
+import { NotificationActions } from '../src/notifications/actions.js'
 import { Notifications, type OutgoingNotification } from '../src/notifications/dispatcher.js'
 import type { PushService } from '../src/push/push-service.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -154,7 +155,7 @@ test('notification routes: each account reads, pages and marks only its own', as
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
   })
   registerErrorHandler(app)
-  registerNotificationRoutes(app, notifications)
+  registerNotificationRoutes(app, notifications, new NotificationActions(db, notifications, { answer: async () => { throw new Error('unused') } }, { runNow: async () => { throw new Error('unused') } }))
   t.after(() => app.close())
 
   for (let index = 0; index < 55; index++) await notifications.dispatch('owner', failure(`task-${index}`))

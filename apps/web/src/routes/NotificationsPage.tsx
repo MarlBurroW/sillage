@@ -1,14 +1,16 @@
 import { CheckCheck, CircleHelp } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { NOTIFICATION_RETENTION_DAYS, type NotificationDto } from '@sillage/protocol'
 import { MobileNavigationButton } from '../components/MobileNavigation'
-import { describeKeptNotification } from '../components/notifications/describe'
+import { actionLabel, describeKeptNotification } from '../components/notifications/describe'
+import { NotificationActionButtons } from '../components/notifications/NotificationActionButtons'
 import { NotificationTargetLink } from '../components/notifications/NotificationTargetLink'
-import { Badge, Button, EmptyState, cx } from '../components/ui'
+import { Badge, Button, ConfirmDialog, EmptyState, cx } from '../components/ui'
 import { Tooltip } from '../components/ui/Tooltip'
 import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
-import { useMarkNotificationsRead, useNotificationHistory } from '../lib/notifications'
+import { useMarkNotificationsRead, useNotification, useNotificationAction, useNotificationHistory } from '../lib/notifications'
 
 /**
  * Everything Sillage told the account, latest first, whatever its notification settings: the place
@@ -20,6 +22,14 @@ export function NotificationsPage() {
   const markRead = useMarkNotificationsRead()
   const entries = history.data?.pages.flatMap((page) => page.notifications) ?? []
   const unread = entries.some(isUnread)
+  // `?act=<notification>:<button>`: a button pressed on a system notification, confirmed here.
+  const [params, setParams] = useSearchParams()
+  const pressed = params.get('act')
+  const clearPressed = () => {
+    const next = new URLSearchParams(params)
+    next.delete('act')
+    setParams(next, { replace: true })
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 md:px-8">
@@ -55,7 +65,48 @@ export function NotificationsPage() {
           {t('notifications.page.more')}
         </Button>
       ) : null}
+      {pressed ? <PressedAction pressed={pressed} onDone={clearPressed} /> : null}
     </div>
+  )
+}
+
+/**
+ * A button pressed on a system notification lands here, never acting from the lock screen alone:
+ * a page opens, anything else asks once. A button already used or a settled source has nothing to
+ * confirm, and its row says why.
+ */
+function PressedAction({ pressed, onDone }: { pressed: string; onDone: () => void }) {
+  const t = useTranslate()
+  const navigate = useNavigate()
+  const at = pressed.indexOf(':')
+  const id = at > 0 ? pressed.slice(0, at) : pressed
+  const actionId = at > 0 ? pressed.slice(at + 1) : ''
+  const { data: notification, isError } = useNotification(id)
+  const act = useNotificationAction()
+  const action = notification?.actions.find((entry) => entry.id === actionId)
+  const idle = !notification || !action || action.kind === 'open' || notification.actionResult !== null || notification.resolvedAt !== null
+
+  useEffect(() => {
+    if (isError) return onDone()
+    if (!notification) return
+    if (action?.kind === 'open') navigate(action.to, { replace: true })
+    else if (idle) onDone()
+  }, [notification, action, idle, isError, navigate, onDone])
+
+  if (idle) return null
+  const view = describeKeptNotification(notification, t)
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => { if (!open) onDone() }}
+      title={view.title}
+      confirmLabel={actionLabel(action, t)}
+      busy={act.isPending}
+      onConfirm={() => act.mutate({ id, actionId }, { onSuccess: onDone })}
+    >
+      <p className="text-ink">{view.headline}</p>
+      {act.error ? <p role="alert" className="text-critical">{act.error.message}</p> : null}
+    </ConfirmDialog>
   )
 }
 
@@ -70,12 +121,13 @@ function NotificationRow({ notification, onOpen }: { notification: NotificationD
   const Icon = view.icon
   const unread = isUnread(notification)
   return (
-    <li data-notification-row={notification.kind} data-unread={unread || undefined}>
-      <NotificationTargetLink
-        target={view.target}
-        onOpen={onOpen}
-        className={cx('surface flex w-full gap-3 rounded-xl border px-4 py-3 text-left hover:border-line-strong', unread ? 'border-accent/40' : 'border-line')}
-      >
+    <li
+      data-notification-row={notification.kind}
+      data-unread={unread || undefined}
+      className={cx('surface flex flex-col rounded-xl border hover:border-line-strong', unread ? 'border-accent/40' : 'border-line')}
+    >
+      {/* Buttons sit beside the link, never inside it: a link holding buttons is invalid and swallows their clicks. */}
+      <NotificationTargetLink target={view.target} onOpen={onOpen} className="flex w-full gap-3 rounded-xl px-4 py-3 text-left">
         <Icon size={18} className={cx('mt-0.5 shrink-0', unread ? 'text-accent' : 'text-ink-faint')} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-start gap-2">
@@ -89,6 +141,13 @@ function NotificationRow({ notification, onOpen }: { notification: NotificationD
           </span>
         </span>
       </NotificationTargetLink>
+      <NotificationActionButtons
+        notificationId={notification.id}
+        actions={notification.actions}
+        result={notification.actionResult}
+        resolved={notification.resolvedAt !== null}
+        className="-mt-1 pr-4 pb-3 pl-[2.875rem]"
+      />
     </li>
   )
 }

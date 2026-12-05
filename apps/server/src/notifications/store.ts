@@ -5,6 +5,8 @@ import {
   NOTIFICATION_RETENTION_DAYS,
   NOTIFICATION_SOURCES_WITH_OWN_ROW,
   type InAppNotification,
+  type NotificationAction,
+  type NotificationActionResult,
   type NotificationDto,
   type NotificationKind,
   type NotificationPageDto,
@@ -22,6 +24,7 @@ export interface NotificationRecordInput {
   body: string
   url: string
   data: InAppNotification | null
+  actions: NotificationAction[]
 }
 
 const PAGE_SIZE = 50
@@ -45,6 +48,7 @@ export function recordNotification(db: Db, userId: string, input: NotificationRe
     body: input.body,
     url: input.url,
     data: input.data ? JSON.stringify(input.data) : null,
+    actions: JSON.stringify(input.actions),
     updatedAt: now,
   }
   const open = db
@@ -120,6 +124,21 @@ export function notificationInbox(db: Db, userId: string): NotificationDto[] {
     .map(toDto)
 }
 
+/** One of the account's notifications, or null for another account's or a purged one. */
+export function getNotification(db: Db, userId: string, id: string): NotificationDto | null {
+  const row = db.select().from(notificationRecords).where(and(eq(notificationRecords.id, id), eq(notificationRecords.userId, userId))).get()
+  return row ? toDto(row) : null
+}
+
+/** Keeps what a button did, which retires the buttons, and marks the notification read: acting on it is reading it. */
+export function recordActionResult(db: Db, userId: string, id: string, result: NotificationActionResult): void {
+  db.update(notificationRecords)
+    .set({ actionResult: JSON.stringify(result) })
+    .where(and(eq(notificationRecords.id, id), eq(notificationRecords.userId, userId)))
+    .run()
+  markNotificationsRead(db, userId, [id], result.at)
+}
+
 /** Marks the account's own notifications read; another account's IDs are ignored. Returns whether anything changed. */
 export function markNotificationsRead(db: Db, userId: string, ids: string[] | 'all', now = Date.now()): boolean {
   const scope: SQL | undefined = ids === 'all' ? undefined : inArray(notificationRecords.id, ids)
@@ -152,7 +171,7 @@ function toDto(row: NotificationRow): NotificationDto {
     kind: row.kind,
     source: { type: row.sourceType, id: row.sourceId },
     projectId: row.projectId,
-    data: parseData(row.data),
+    data: parseJson<InAppNotification>(row.data),
     title: row.title,
     body: row.body,
     url: row.url,
@@ -160,13 +179,15 @@ function toDto(row: NotificationRow): NotificationDto {
     updatedAt: row.updatedAt,
     readAt: row.readAt,
     resolvedAt: row.resolvedAt,
+    actions: parseJson<NotificationAction[]>(row.actions) ?? [],
+    actionResult: parseJson<NotificationActionResult>(row.actionResult),
   }
 }
 
-function parseData(value: string | null): InAppNotification | null {
+function parseJson<T>(value: string | null): T | null {
   if (!value) return null
   try {
-    return JSON.parse(value) as InAppNotification
+    return JSON.parse(value) as T
   } catch {
     return null
   }

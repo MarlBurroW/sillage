@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import {
   automationWebhooks,
   conversations,
+  projects,
   scheduledRuns,
   scheduledTasks,
   type Db,
@@ -24,8 +25,28 @@ import {
   type ScheduledTaskDto,
 } from '@sillage/protocol'
 import { webhookToDto } from '../automations/webhooks.js'
-import { badRequest, conflict, notFound } from '../http/errors.js'
+import { badRequest, conflict, forbidden, notFound } from '../http/errors.js'
 import { resolveNotifications } from '../notifications/store.js'
+
+/** A project this account may see tasks in: its own, or a shared one. */
+export function readableProject(db: Db, projectId: string, userId: string) {
+  const project = db.select().from(projects).where(eq(projects.id, projectId)).get()
+  if (!project || (project.ownerId !== userId && project.visibility !== 'shared')) {
+    throw notFound('project_not_found', 'Project not found.')
+  }
+  return project
+}
+
+/** A task this account may change or run by hand: the task's creator or the project's owner. */
+export function writableTask(db: Db, taskId: string, userId: string): ScheduledTaskRow {
+  const task = db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
+  if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
+  const project = readableProject(db, task.projectId, userId)
+  if (task.userId !== userId && project.ownerId !== userId) {
+    throw forbidden('schedule_write_forbidden', 'Only the task creator or the project owner can change it.')
+  }
+  return task
+}
 
 /** Scheduled-task reads and writes shared by interface routes and MCP `schedule_task`; duplicate implementations would arm tasks differently. */
 

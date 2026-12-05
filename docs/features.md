@@ -233,6 +233,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   opened from Activity's history button, including what your settings keep silent.
   A failing task, a full disk or a sign-in about to expire also stays in Activity
   until you dismiss it or it settles by itself.
+- **Buttons on notifications.** Answer a decision with one of its options, run a
+  failing task again, sign the Claude CLI back in, or start the update a new
+  release announces, from the toast or the history. A button pressed on a phone's
+  system notification opens Sillage and asks before acting.
 - **Dictation** biased with a lexicon read from the project itself plus the
   current branch, then an optional cleanup pass. Any OpenAI-format endpoint.
 - **Continue a conversation in another CLI.** From Claude Code to Codex, OpenCode or

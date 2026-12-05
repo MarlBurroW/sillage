@@ -1,5 +1,5 @@
-import { Bell, CalendarX2, CircleHelp, Database, Hourglass, KeyRound, ShieldQuestion, type LucideIcon } from 'lucide-react'
-import { conversationPath, type CliRequestKind, type InAppNotification, type NotificationDto } from '@sillage/protocol'
+import { Bell, CalendarX2, CircleArrowUp, CircleHelp, Database, Hourglass, KeyRound, ShieldQuestion, type LucideIcon } from 'lucide-react'
+import { conversationPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/attachments'
 import { openDecision } from '../../lib/decisions'
@@ -75,6 +75,15 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         openLabel: t('claudeAccounts.host.open'),
         target: { to: '/settings/comptes-claude' },
       }
+    case 'update':
+      return {
+        icon: CircleArrowUp,
+        title: t('notifications.update.title'),
+        headline: t('notifications.update.version', { version: notification.version }),
+        detail: t('notifications.update.detail'),
+        openLabel: t('notifications.update.open'),
+        target: { to: '/settings/a-propos' },
+      }
     case 'scheduleFailed':
       return {
         icon: CalendarX2,
@@ -111,6 +120,29 @@ export function describeKeptNotification(notification: NotificationDto, t: typeo
     openLabel: t('notifications.open'),
     target: { to: notification.url },
   }
+}
+
+const ACTION_LABELS: Record<NotificationActionLabel, MessageKey> = {
+  update: 'notifications.action.update',
+  retry: 'notifications.action.retry',
+  // The same words as the accounts page's own button, which this one presses.
+  reconnect: 'claudeAccounts.hostLogin.open',
+}
+
+/** A button's text: Sillage's own labels in the reader's language, a decision's option as written. */
+export function actionLabel(action: NotificationAction, t: typeof translate): string {
+  if (action.kind === 'reply') return action.option
+  const key = ACTION_LABELS[action.label] as MessageKey | undefined
+  return key ? t(key) : action.label
+}
+
+/** What a button did, in place of the buttons. */
+export function actionResultText(result: NotificationActionResult, actions: NotificationAction[], t: typeof translate): string {
+  if (result.outcome === 'already') return t('notifications.result.already')
+  const action = actions.find((entry) => entry.id === result.actionId)
+  if (action?.kind === 'reply') return t('notifications.result.answered', { option: action.option })
+  if (action?.kind === 'run' && action.operation.type === 'schedule.rerun') return t('notifications.result.retried')
+  return t('notifications.result.done')
 }
 
 export function openNotificationTarget(target: NotificationTarget, navigate: NavigateFunction): void {

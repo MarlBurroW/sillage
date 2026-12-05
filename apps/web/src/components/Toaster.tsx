@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { InAppNotification } from '@sillage/protocol'
+import type { InAppNotification, NotificationRecordRef } from '@sillage/protocol'
 import { useDecisions } from '../lib/decisions'
 import { useTranslate } from '../lib/i18n'
 import { dismissDecisionToasts, dismissToast, pushToast, useToasts } from '../lib/toasts'
@@ -11,6 +11,7 @@ import { ActionRunToast } from './actions/ActionRunNotices'
 import { CardLaunchToast } from './board/CardLaunchToast'
 import { AppUpdatedToast } from './whats-new/AppUpdatedToast'
 import { describeNotification, openNotificationTarget } from './notifications/describe'
+import { NotificationActionButtons } from './notifications/NotificationActionButtons'
 
 /** Summarize beyond this count: screen-covering stacks are unreadable. */
 const VISIBLE = 2
@@ -25,7 +26,7 @@ export function Toaster() {
   const toasts = useToasts()
   const { data: pending } = useDecisions('pending')
 
-  useEffect(() => wsClient.onNotify((notification) => pushToast(notification)), [])
+  useEffect(() => wsClient.onNotify((notification, record) => pushToast(notification, { record })), [])
   // Remove decisions resolved elsewhere through tabs, phones, or deadlines.
   useEffect(() => {
     if (pending) dismissDecisionToasts(new Set(pending.map((decision) => decision.id)))
@@ -48,7 +49,7 @@ export function Toaster() {
         ) : toast.notification.kind === 'appUpdated' ? (
           <AppUpdatedToast key={toast.id} id={toast.id} notice={toast.notification} />
         ) : (
-          <ToastCard key={toast.id} id={toast.id} notification={toast.notification} />
+          <ToastCard key={toast.id} id={toast.id} notification={toast.notification} record={toast.record} />
         ),
       )}
       {hidden > 0 ? (
@@ -60,7 +61,7 @@ export function Toaster() {
   )
 }
 
-function ToastCard({ id, notification }: { id: string; notification: InAppNotification }) {
+function ToastCard({ id, notification, record }: { id: string; notification: InAppNotification; record?: NotificationRecordRef }) {
   const t = useTranslate()
   const navigate = useNavigate()
   const view = describeNotification(notification, t)
@@ -77,7 +78,7 @@ function ToastCard({ id, notification }: { id: string; notification: InAppNotifi
         <p className="text-xs font-medium text-accent">{view.title}</p>
         <p className="mt-0.5 line-clamp-2 text-sm font-medium text-ink">{view.headline}</p>
         <p className="mt-0.5 truncate text-xs text-ink-faint">{view.detail}</p>
-        <div className="mt-2.5 flex gap-2">
+        <div className="mt-2.5 flex flex-wrap items-start gap-2">
           <Button
             size="sm"
             onClick={() => {
@@ -87,6 +88,11 @@ function ToastCard({ id, notification }: { id: string; notification: InAppNotifi
           >
             {view.openLabel}
           </Button>
+          {/* A decision with many options answers from its dialog: a toast is no place for a row of six. */}
+          {record?.actions.length ? (
+            <NotificationActionButtons notificationId={record.id} actions={record.actions} result={null} resolved={false} maxReplies={3}
+              onActed={() => dismissToast(id)} onOpen={() => dismissToast(id)} />
+          ) : null}
           <Button size="sm" variant="ghost" onClick={() => dismissToast(id)}>
             {t('toast.later')}
           </Button>

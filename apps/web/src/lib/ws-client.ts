@@ -9,6 +9,7 @@ import {
   type SillageEvent,
   type InAppNotification,
   type NotificationKind,
+  type NotificationRecordRef,
 } from '@sillage/protocol'
 import { decodeScope, encodeScope, type WorkspaceScope } from './workspace-scope'
 
@@ -83,7 +84,7 @@ class WsClient {
   private readonly cursors = new Map<string, number>()
   private readonly statusWatchers = new Set<StatusWatcher>()
   /** Server-pushed toasts for this browser tab while visible. */
-  private readonly notifyListeners = new Set<(notification: InAppNotification) => void>()
+  private readonly notifyListeners = new Set<(notification: InAppNotification, record?: NotificationRecordRef) => void>()
   private readonly decisionListeners = new Set<() => void>()
   private readonly notificationListeners = new Set<() => void>()
   private readonly chimeListeners = new Set<(kind: NotificationKind, conversationId: string | null) => void>()
@@ -150,7 +151,7 @@ class WsClient {
     if (this.isOpen) this.send({ t: 'presence', visible, endpoint: this.pushEndpoint })
   }
 
-  onNotify(listener: (notification: InAppNotification) => void): () => void {
+  onNotify(listener: (notification: InAppNotification, record?: NotificationRecordRef) => void): () => void {
     this.notifyListeners.add(listener)
     return () => this.notifyListeners.delete(listener)
   }
@@ -388,7 +389,7 @@ class WsClient {
     }
 
     if (message.t === 'notify') {
-      for (const listener of this.notifyListeners) listener(message.notification)
+      for (const listener of this.notifyListeners) listener(message.notification, message.record)
       return
     }
 

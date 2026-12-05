@@ -9,6 +9,7 @@ import type { ModelListPrice } from './consumption.js'
 import { elicitationActionSchema, elicitationContentSchema } from './elicitation.js'
 import { agentKindSchema, type AgentKind } from './events.js'
 import { mcpInstallScopeSchema, mcpServerNameSchema, mcpTransportSchema, type McpServer } from './mcp.js'
+import type { NotificationActionLabel } from './notifications.js'
 import { secretNameSchema } from './secrets.js'
 import { instructionsModeSchema, type InstructionsMode } from './instructions.js'
 import { memoryModeSchema, type MemoryMode } from './memory.js'
@@ -1113,7 +1114,7 @@ export interface PushPayload {
    * What the notification announces, so the service worker can compose a title in the device
    * language; `title` remains the fallback.
    */
-  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'storage'
+  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'storage' | 'update'
   /** Host CLI sign-in expiry, for a warning composed in the device language. */
   loginExpiresAt?: string
   /** `usageLimit` only: when the limit lifts and when the session resumes, for a body composed in the device language. */
@@ -1121,6 +1122,16 @@ export interface PushPayload {
   resumeAt?: number | null
   /** Pending decisions, for the installed app icon badge. */
   badge?: number
+  /** `update` only: the new version, for a body composed in the device language. */
+  version?: string
+  /** The kept record, so a button pressed on the system notification opens Sillage on it. */
+  notificationId?: string
+  /**
+   * Buttons the system notification may show where the platform supports them (not Safari or
+   * iOS): Sillage's own labels by name, a decision's options as text. Pressing one opens Sillage,
+   * which confirms before acting.
+   */
+  actions?: Array<{ id: string; label?: NotificationActionLabel; text?: string }>
 }
 
 export const pushSubscribeBodySchema = z.object({

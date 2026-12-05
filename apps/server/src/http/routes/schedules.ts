@@ -23,13 +23,15 @@ import {
   createScheduledTask,
   deleteScheduledTask,
   readCadence,
+  readableProject,
   runToDto,
   tasksToDto,
   updateScheduledTask,
+  writableTask,
 } from '../../scheduler/tasks.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import type { AppContext } from '../context.js'
-import { badRequest, forbidden, notFound } from '../errors.js'
+import { badRequest, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
 /** Project scheduled tasks. Project viewers may read them, like conversations. Only their creator or project owner may edit: runs use the creator's identity and selected permissions, which another account must not expand on their behalf. */
@@ -43,23 +45,9 @@ export function registerScheduleRoutes(
 ): void {
   // Read on every call: configuration may be missing at registration time.
   const publicUrl = () => publicUrlOf(ctx.db, ctx.config)
-  const loadProject = (projectId: string, userId: string) => {
-    const project = ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-    if (!project || (project.ownerId !== userId && project.visibility !== 'shared')) {
-      throw notFound('project_not_found', 'Project not found.')
-    }
-    return project
-  }
-
-  const loadWritable = (taskId: string, userId: string): ScheduledTaskRow => {
-    const task = ctx.db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
-    if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
-    const project = loadProject(task.projectId, userId)
-    if (task.userId !== userId && project.ownerId !== userId) {
-      throw forbidden('schedule_write_forbidden', 'Only the task creator or the project owner can change it.')
-    }
-    return task
-  }
+  // Shared with notification buttons, which run a task through the same rule.
+  const loadProject = (projectId: string, userId: string) => readableProject(ctx.db, projectId, userId)
+  const loadWritable = (taskId: string, userId: string): ScheduledTaskRow => writableTask(ctx.db, taskId, userId)
 
   const one = (row: ScheduledTaskRow): ScheduledTaskDto => tasksToDto(ctx.db, [row], publicUrl())[0]!
 

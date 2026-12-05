@@ -584,6 +584,8 @@ export class TaskScheduler {
         kind: 'scheduleFailed',
         source: { type: 'schedule', id: task.id },
         projectId: task.projectId,
+        // An automation runs from a received call: it is replayed from its log, not run again bare.
+        actions: readCadence(task.cadence).kind === 'webhook' ? [] : [{ id: 'retry', kind: 'run', label: 'retry', operation: { type: 'schedule.rerun', taskId: task.id } }],
         push: { title: 'Une tâche planifiée échoue', body: task.name, url, tag: `schedule-${task.id}`, kind: 'scheduleFailed' },
         toast: { kind: 'scheduleFailed', taskId: task.id, projectId: task.projectId, taskName: task.name, error },
       }), 'scheduled task failure notification')

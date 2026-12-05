@@ -334,9 +334,9 @@ export async function registerWebSocketHub(
       new Set([...connections].map((connection) => connection.visibleEndpoint(userId)).filter((endpoint): endpoint is string => endpoint !== null)),
     watchesVisibly: (conversationId, userId) =>
       [...connections].some((connection) => connection.isVisibleFor(userId) && connection.watches(conversationId, userId)),
-    toast: (userId, notification) => {
+    toast: (userId, notification, record) => {
       for (const connection of connections) {
-        if (connection.isVisibleFor(userId)) connection.send({ t: 'notify', notification })
+        if (connection.isVisibleFor(userId)) connection.send({ t: 'notify', notification, ...(record ? { record } : {}) })
       }
     },
     decisionsChanged: (userId) => {

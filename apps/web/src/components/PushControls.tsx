@@ -212,14 +212,16 @@ function Deliveries({ deliveries }: { deliveries: PushDeliveryDto[] }) {
   )
 }
 
-const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey }> = [
+/** `admin`: only administrators receive this kind, so only they see its switch. */
+const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey; admin?: boolean }> = [
   { kind: 'decision', label: 'push.prefs.decision', hint: 'push.prefs.decision.hint' },
   { kind: 'cliRequest', label: 'push.prefs.cliRequest', hint: 'push.prefs.cliRequest.hint' },
   { kind: 'turnCompleted', label: 'push.prefs.turnCompleted', hint: 'push.prefs.turnCompleted.hint' },
   { kind: 'usageLimit', label: 'push.prefs.usageLimit', hint: 'push.prefs.usageLimit.hint' },
-  { kind: 'credentialExpiry', label: 'push.prefs.credentialExpiry', hint: 'push.prefs.credentialExpiry.hint' },
+  { kind: 'credentialExpiry', label: 'push.prefs.credentialExpiry', hint: 'push.prefs.credentialExpiry.hint', admin: true },
   { kind: 'scheduleFailed', label: 'push.prefs.scheduleFailed', hint: 'push.prefs.scheduleFailed.hint' },
-  { kind: 'storage', label: 'push.prefs.storage', hint: 'push.prefs.storage.hint' },
+  { kind: 'storage', label: 'push.prefs.storage', hint: 'push.prefs.storage.hint', admin: true },
+  { kind: 'update', label: 'push.prefs.update', hint: 'push.prefs.update.hint', admin: true },
 ]
 
 function Preferences() {
@@ -231,7 +233,7 @@ function Preferences() {
   const prefs = settings.notifications
   return (
     <SettingsGroup title={t('push.prefs.title')} hint={t('push.prefs.hint')}>
-      {KINDS.filter((entry) => (entry.kind !== 'credentialExpiry' && entry.kind !== 'storage') || user?.isAdmin).map((entry) => (
+      {KINDS.filter((entry) => !entry.admin || user?.isAdmin).map((entry) => (
         <SettingsRow key={entry.kind} title={t(entry.label)} hint={t(entry.hint)}>
           <Switch checked={prefs[entry.kind]} label={t(entry.label)} onCheckedChange={(value) => update.mutate({ ...prefs, [entry.kind]: value })} />
         </SettingsRow>

@@ -8,6 +8,7 @@ import { STORAGE_DELETE_DAYS, STORAGE_RETENTION_DAYS, type NotificationSource, t
 import type { FastifyBaseLogger } from 'fastify'
 import type { JournalMediaMaintenance } from '../events/journal-media-maintenance.js'
 import { moveFreeFloor } from '../events/journal-media-maintenance.js'
+import { workingSessions } from '../conversations/working.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { diskMargin, mountPoint } from '../resources/readings.js'
 import { restartService } from '../restart.js'
@@ -220,9 +221,7 @@ export class StorageService {
     let calmSince: number | null = null
     this.idleTimer = setInterval(() => {
       if (!pendingCompaction(this.deps.dataDir)) return this.stop()
-      const busy = this.deps.db.select({ id: conversations.id }).from(conversations).where(sql`${conversations.status} in ('running', 'awaiting_input')
-        or ${conversations.backgroundCount} > 0 or ${conversations.loopCount} > 0`).limit(1).get()
-      if (busy) { calmSince = null; return }
+      if (workingSessions(this.deps.db) > 0) { calmSince = null; return }
       calmSince ??= Date.now()
       if (Date.now() - calmSince >= IDLE_CHECK_MS) { this.stop(); restartService() }
     }, 5_000)

@@ -413,6 +413,8 @@ export class DecisionService {
         kind: 'decision',
         source: { type: 'decision', id: row.id },
         projectId: row.projectId,
+        // The options answer from the toast or the history; worktree proposals are retired on sight.
+        actions: row.sourceKind === 'worktree' ? [] : parseOptions(row.options).map((option, index) => ({ id: `option-${index}`, kind: 'reply' as const, option })),
         push: {
           title: 'Décision à prendre',
           body: `${row.sourceLabel} — ${row.question}`,

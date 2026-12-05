@@ -2211,6 +2211,26 @@ decision, scheduled task, or a `system` name such as `storage-disk`):
 The stored `data` is the toast's facts, so text is composed in the reader's language;
 a client that does not know them falls back to the producer's own title and body.
 
+**Notification buttons.** Shipped. A notification carries `actions`, kept with it:
+
+- `open` leads to a page with an intent the page acts on: `?update=1` opens About's
+  update confirmation (which counts the sessions a restart would interrupt),
+  `?reconnect=1` starts the host Claude sign-in. Nothing runs on the server.
+- `reply` answers the notification's decision with one of its options.
+- `run` names an operation from a closed list (`schedule.rerun` for now) and never
+  carries code or an address. `NotificationActions` runs it through the operation's
+  own rights check (`writableTask`, the same rule as the task's run-now route).
+
+A button acts once: its result (`done`, or `already` when the source was settled
+elsewhere) replaces the buttons on every device and marks the notification read. A
+refused press keeps them and says why. Toasts receive the record with the WebSocket
+`notify` message; pushes carry at most two buttons where the platform shows them (not
+Safari or iOS), and pressing one opens `/notifications?act=<id>:<button>`, which asks
+before acting. Producers: decisions (their options; worktree proposals are retired),
+failing scheduled tasks (run again; webhook automations replay from their log
+instead), the host sign-in warning (sign in again), and `UpdateNotices`, which tells
+administrators of each new release once, on installer and Docker instances.
+
 **Conversation fork.** Shipped. Forking at thread point creates new conversation
 inheriting history through that point without touching original.
 

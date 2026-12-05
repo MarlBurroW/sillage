@@ -20,6 +20,8 @@ const TITLES = {
     usageLimit: "Limite d'usage atteinte",
     credentialExpiry: 'Connexion Claude à renouveler',
     scheduleFailed: 'Une tâche planifiée échoue',
+    storage: 'Stockage',
+    update: 'Mise à jour disponible',
     test: 'Notification de test',
   },
   en: {
@@ -32,13 +34,32 @@ const TITLES = {
     usageLimit: 'Usage limit reached',
     credentialExpiry: 'Claude sign-in needs attention',
     scheduleFailed: 'A scheduled task is failing',
+    storage: 'Storage',
+    update: 'Update available',
     test: 'Test notification',
   },
 }
 
+/** Sillage's own button labels by name; a decision's options arrive as text. */
+const ACTION_LABELS = {
+  fr: { update: 'Mettre à jour', retry: 'Relancer', reconnect: 'Se reconnecter' },
+  en: { update: 'Update', retry: 'Run again', reconnect: 'Sign in again' },
+}
+
+function language() {
+  return (self.navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en'
+}
+
 function titleOf(payload) {
-  const language = (self.navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en'
-  return (payload.kind && TITLES[language][payload.kind]) || payload.title
+  return (payload.kind && TITLES[language()][payload.kind]) || payload.title
+}
+
+/** Buttons where the platform shows them (not Safari or iOS); pressing one opens Sillage, which confirms. */
+function actionsOf(payload) {
+  if (!payload.notificationId || !Array.isArray(payload.actions)) return []
+  return payload.actions
+    .map((action) => ({ action: action.id, title: (action.label && ACTION_LABELS[language()][action.label]) || action.text || '' }))
+    .filter((action) => action.title)
 }
 
 function clock(ms) {
@@ -58,6 +79,9 @@ function bodyOf(payload) {
         ? french ? `reprise à ${clock(payload.resumeAt)}` : `resumes at ${clock(payload.resumeAt)}`
         : french ? 'pas de reprise automatique' : 'no automatic resume'
     return [payload.body, [lifted, resume].filter(Boolean).join(' · ')].join('\n')
+  }
+  if (payload.kind === 'update' && typeof payload.version === 'string') {
+    return french ? `Sillage ${payload.version} est disponible. Les nouveautés sont dans Réglages › À propos.` : `Sillage ${payload.version} is out. See what changed in Settings › About.`
   }
   if (payload.kind === 'credentialExpiry' && typeof payload.loginExpiresAt === 'string') {
     const date = new Date(payload.loginExpiresAt).toLocaleDateString(self.navigator.language || 'en')
@@ -93,14 +117,19 @@ self.addEventListener('push', (event) => {
       // Keep one displayed notification per conversation using the server-supplied tag.
       tag: payload.tag,
       renotify: true,
-      data: { url: payload.url },
+      actions: actionsOf(payload),
+      data: { url: payload.url, notificationId: payload.notificationId },
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = event.notification.data?.url
+  const data = event.notification.data || {}
+  // A button opens the history on that notification, where Sillage confirms before acting.
+  const url = event.action && data.notificationId
+    ? `/notifications?act=${encodeURIComponent(`${data.notificationId}:${event.action}`)}`
+    : data.url
   if (!url) return
 
   event.waitUntil(

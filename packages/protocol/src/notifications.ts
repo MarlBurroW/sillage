@@ -9,7 +9,7 @@ import type { UsageLimitResumeReason } from './usage-limit-resume.js'
  */
 
 /** Notification kinds, individually disableable by each account. */
-export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage'])
+export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage', 'update'])
 export type NotificationKind = z.infer<typeof notificationKindSchema>
 
 export const notificationPrefsSchema = z.object({
@@ -21,10 +21,11 @@ export const notificationPrefsSchema = z.object({
   credentialExpiry: z.boolean().default(true),
   scheduleFailed: z.boolean().default(true),
   storage: z.boolean().default(true),
+  update: z.boolean().default(true),
 })
 export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>
 
-export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true }
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true, update: true }
 
 /** What a CLI is waiting for, used in toast labels. */
 export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer'
@@ -38,6 +39,11 @@ export type InAppNotification =
       kind: 'storage'
       reason: 'database' | 'disk'
       bytes: number
+    }
+  | {
+      /** Administrators: a newer Sillage release is out. */
+      kind: 'update'
+      version: string
     }
   | {
       kind: 'credentialExpiry'
@@ -107,6 +113,38 @@ export const NOTIFICATION_SOURCES_WITH_OWN_ROW: readonly NotificationSourceType[
 
 export const NOTIFICATION_RETENTION_DAYS = 90
 
+/** Labels of the buttons Sillage puts on its own notifications, composed in the reader's language. */
+export const notificationActionLabelSchema = z.enum(['update', 'retry', 'reconnect'])
+export type NotificationActionLabel = z.infer<typeof notificationActionLabelSchema>
+
+/**
+ * What a notification button runs on the server. A closed list: a button names an operation and
+ * never carries code or an address to call, and the server re-checks the clicker's rights.
+ */
+export type NotificationOperation = { type: 'schedule.rerun'; taskId: string }
+
+export type NotificationAction =
+  /** Opens a page: nothing runs on the server. */
+  | { id: string; kind: 'open'; label: NotificationActionLabel; to: string }
+  /** Answers the source that waits, the notification's decision: the option is its label. */
+  | { id: string; kind: 'reply'; option: string }
+  /** Runs an operation once. A heavy one (an update) opens its own page and confirmation instead. */
+  | { id: string; kind: 'run'; label: NotificationActionLabel; operation: NotificationOperation }
+
+/** What a button did. Kept on the notification, whose buttons then give way to it. */
+export interface NotificationActionResult {
+  actionId: string
+  /** `already`: someone settled the source first, here or elsewhere. */
+  outcome: 'done' | 'already'
+  at: number
+}
+
+/** The record a toast belongs to, so its buttons can act on it. */
+export interface NotificationRecordRef {
+  id: string
+  actions: NotificationAction[]
+}
+
 export interface NotificationDto {
   id: string
   kind: NotificationKind
@@ -127,6 +165,9 @@ export interface NotificationDto {
   readAt: number | null
   /** The source was settled (decision answered, session running again, disk freed). */
   resolvedAt: number | null
+  /** Buttons, shown until one acts or the source settles. */
+  actions: NotificationAction[]
+  actionResult: NotificationActionResult | null
 }
 
 export interface NotificationPageDto {

@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { ExternalLink, IdCard, KeyRound, LogIn } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ClaudeLoginStatusDto } from '@sillage/protocol'
 import { Banner, Button, Card, CardBody, CardHeader, Field } from './ui'
 import { ApiRequestError } from '../lib/api'
@@ -141,7 +141,14 @@ export function GuidedLogin({ initial, onClose }: { initial: ClaudeLoginStatusDt
  * "Sign in again" for the host CLI: starts `claude auth login` on the server and follows it in a
  * dialog. Administrators only; callers hide it from others, whom the server would refuse.
  */
-export function HostSignInButton({ size = 'sm', variant = 'secondary' }: { size?: 'sm' | 'md'; variant?: 'primary' | 'secondary' }) {
+export function HostSignInButton({ size = 'sm', variant = 'secondary', startNow = false, onStarted }: {
+  size?: 'sm' | 'md'
+  variant?: 'primary' | 'secondary'
+  /** Press it on mount: the expiry notification's button lands here to sign in, not to look. */
+  startNow?: boolean
+  /** Called once a mount-time start happened, so the caller can drop what asked for it. */
+  onStarted?: () => void
+}) {
   const t = useTranslate()
   const start = useStartClaudeHostLogin()
   const [login, setLogin] = useState<ClaudeLoginStatusDto | null>(null)
@@ -153,6 +160,15 @@ export function HostSignInButton({ size = 'sm', variant = 'secondary' }: { size?
     setOpen(true)
     start.mutate(undefined, { onSuccess: setLogin })
   }
+  const startedRef = useRef(false)
+  useEffect(() => {
+    if (!startNow || startedRef.current) return
+    startedRef.current = true
+    begin()
+    onStarted?.()
+    // Once per mount: `begin` is a fresh closure on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNow])
   const close = () => {
     setOpen(false)
     setLogin(null)

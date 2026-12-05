@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { MarkNotificationsReadBody, NotificationInboxDto, NotificationPageDto } from '@sillage/protocol'
+import type { MarkNotificationsReadBody, NotificationDto, NotificationInboxDto, NotificationPageDto } from '@sillage/protocol'
 import { api } from './api'
 import { useCurrentUser } from './session'
 import { wsClient } from './ws-client'
@@ -41,6 +41,29 @@ export function useMarkNotificationsRead() {
   return useMutation({
     mutationFn: (body: MarkNotificationsReadBody) => api.post<void>('/api/notifications/read', body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+  })
+}
+
+/** Presses a notification's button on the server. A reply answers a decision, so decisions reread too. */
+export function useNotificationAction() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, actionId }: { id: string; actionId: string }) => api.post<NotificationDto>(`/api/notifications/${encodeURIComponent(id)}/actions/${encodeURIComponent(actionId)}`),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      queryClient.invalidateQueries({ queryKey: ['decisions'] }),
+    ]),
+  })
+}
+
+/** One notification, for a button pressed on a system notification: it may sit past the history's first page. */
+export function useNotification(id: string | null) {
+  const { data: user } = useCurrentUser()
+  return useQuery({
+    queryKey: [...notificationsKey(user?.id), 'one', id],
+    queryFn: () => api.get<NotificationDto>(`/api/notifications/${encodeURIComponent(id!)}`),
+    enabled: Boolean(user && id),
+    retry: false,
   })
 }
 

@@ -127,9 +127,18 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.locator('[data-nav-space="activity"]').click()
   await activity.waitFor()
   assert.equal(await expiryRow.count(), 0, 'the dismissal survives a reload')
-  // …and stays in the notification history.
+  // …and stays in the notification history, whose button lands on the accounts page with the
+  // sign-in already started.
   await page.goto(`${base}/notifications`)
-  await page.locator('[data-notification-row="credentialExpiry"]').getByText('Connexion Claude à renouveler').waitFor()
+  const historyRow = page.locator('[data-notification-row="credentialExpiry"]')
+  await historyRow.getByText('Connexion Claude à renouveler').waitFor()
+  await historyRow.getByRole('button', { name: 'Se reconnecter', exact: true }).click()
+  const signIn = page.getByRole('dialog', { name: 'Reconnecter le CLI Claude' })
+  await signIn.waitFor()
+  assert.equal(new URL(page.url()).pathname, '/settings/comptes-claude')
+  assert.equal(new URL(page.url()).searchParams.get('reconnect'), null, 'Started once: a reload starts nothing')
+  await signIn.getByRole('button', { name: /^(Annuler|Fermer)$/ }).first().click()
+  await signIn.waitFor({ state: 'hidden' })
 
   // With an extra account, a session preview says which account it runs on, the CLI sign-in by its address.
   await context.route('**/api/claude-accounts', (route) => route.fulfill({ json: { accounts: [{ id: 'acc-pro', label: 'pro', kind: 'oauth', createdAt: 1, updatedAt: 1 }] } }))
@@ -159,6 +168,9 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.getByRole('button', { name: 'Revérifier la connexion de l’hôte', exact: true }).click()
   await page.getByText('Renouvelle la connexion maintenant', { exact: false }).waitFor()
   await page.getByRole('button', { name: 'Voir les comptes Claude', exact: true }).waitFor()
+  // The toast carries the notification's own button beside the page link.
+  await page.getByRole('status').getByRole('button', { name: 'Se reconnecter', exact: true }).waitFor()
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${profile}-expiry-toast.png`), animations: 'disabled' })
   await page.getByRole('button', { name: 'Voir les comptes Claude', exact: true }).click()
   // …and comes back once the expiry gets closer.
   await page.locator('[data-nav-space="activity"]').click()

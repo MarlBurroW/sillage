@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Gauge, IdCard, KeyRound, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { claudeLoginExpiry, type ClaudeAccount, type ClaudeLoginStatusDto } from '@sillage/protocol'
 import {
   Badge,
@@ -91,6 +92,15 @@ function HostLoginGroup() {
   const { data: user } = useCurrentUser()
   const { data, isPending } = useClaudeHostLogin()
   const refresh = useRefreshClaudeHostLogin()
+  // `?reconnect=1`: the expiry notification's button, which starts the sign-in on arrival. Dropped
+  // once started, so a reload does not start another.
+  const [params, setParams] = useSearchParams()
+  const reconnect = params.get('reconnect') === '1'
+  const dropReconnect = () => {
+    const next = new URLSearchParams(params)
+    next.delete('reconnect')
+    setParams(next, { replace: true })
+  }
   if (!user?.isAdmin) return null
   const expiry = claudeLoginExpiry(data?.loginExpiresAt)
   const state = data?.state ?? 'unavailable'
@@ -122,7 +132,7 @@ function HostLoginGroup() {
           <RefreshCw size={15} />
         </IconButton>
         {/* The renewal leads when the sign-in is gone or ending. */}
-        <HostSignInButton variant={state === 'disconnected' || expiry ? 'primary' : 'secondary'} />
+        <HostSignInButton variant={state === 'disconnected' || expiry ? 'primary' : 'secondary'} startNow={reconnect} onStarted={dropReconnect} />
       </SettingsRow>
       {expiry ? (
         <li className="px-5 py-3">

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { InAppNotification } from '@sillage/protocol'
+import type { InAppNotification, NotificationRecordRef } from '@sillage/protocol'
 import type { WhatsNewRange } from './whats-new'
 
 /**
@@ -43,6 +43,8 @@ export type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice
 export interface Toast {
   id: string
   notification: ToastNotice
+  /** The kept notification behind a server toast, whose buttons act on it. */
+  record?: NotificationRecordRef
   at: number
 }
 
@@ -63,12 +65,13 @@ function keyOf(notification: ToastNotice): string {
   if (notification.kind === 'credentialExpiry') return `expiry:${notification.agent}`
   if (notification.kind === 'scheduleFailed') return `schedule:${notification.taskId}`
   if (notification.kind === 'storage') return `storage:${notification.reason}`
+  if (notification.kind === 'update') return 'update'
   return `cli:${notification.conversationId}`
 }
 
-export function pushToast(notification: ToastNotice, options?: { ttlMs?: number }): void {
+export function pushToast(notification: ToastNotice, options?: { ttlMs?: number; record?: NotificationRecordRef }): void {
   const id = keyOf(notification)
-  const toast = { id, notification, at: Date.now() }
+  const toast: Toast = { id, notification, at: Date.now(), ...(options?.record ? { record: options.record } : {}) }
   toasts = [...toasts.filter((existing) => existing.id !== id), toast]
   emit()
   if (options?.ttlMs) {

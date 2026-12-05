@@ -61,6 +61,7 @@ test('host checks share probes, notify administrators once per threshold, and su
   assert.ok(sent.every((entry) => entry.notification.kind === 'credentialExpiry' && entry.notification.push.url === '/settings/comptes-claude'))
   assert.deepEqual(sent[0]?.notification.toast, { kind: 'credentialExpiry', agent: 'claude', loginExpiresAt: expiresAt })
   assert.deepEqual(sent[0]?.notification.source, { type: 'system', id: 'claude-host-login' }, 'One history source for the instance')
+  assert.deepEqual(sent[0]?.notification.actions, [{ id: 'reconnect', kind: 'open', label: 'reconnect', to: '/settings/comptes-claude?reconnect=1' }], 'Its button starts the sign-in')
   await service.check()
   assert.equal(sent.length, 2)
   const restarted = new ClaudeHostStatus(db, async () => 'fixture', notifications, probe)

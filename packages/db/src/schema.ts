@@ -1734,10 +1734,14 @@ export const notificationRecords = sqliteTable(
     url: text('url').notNull(),
     /** JSON `InAppNotification`: facts the client turns into text in the reader's language. */
     data: text('data'),
+    /** JSON `NotificationAction[]`: the buttons, replaced with the content when a repeat merges. */
+    actions: text('actions').notNull().default('[]'),
     createdAt: timestamp('created_at').notNull(),
     updatedAt: timestamp('updated_at').notNull(),
     readAt: timestamp('read_at'),
     resolvedAt: timestamp('resolved_at'),
+    /** JSON `NotificationActionResult`: set once a button acted, which retires the buttons. */
+    actionResult: text('action_result'),
   },
   (t) => [
     index('idx_notification_records_user').on(t.userId, t.updatedAt),

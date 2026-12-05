@@ -99,6 +99,11 @@ export interface UpdateStatus {
   /** Progress lines, displayed verbatim. */
   log: string[]
   error: string | null
+  /**
+   * Sessions at work across the instance (a turn running or waiting, background jobs, loops):
+   * what a restart would interrupt. Absent from servers predating it.
+   */
+  workingSessions?: number
 }
 
 /** The main process updates the entire desktop app, including Electron and Node. */

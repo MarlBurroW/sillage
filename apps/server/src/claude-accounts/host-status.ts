@@ -114,6 +114,8 @@ export class ClaudeHostStatus {
       await this.notifications.dispatch(admin.id, {
         kind: 'credentialExpiry',
         source: HOST_LOGIN_SOURCE,
+        // Opens the accounts page with its sign-in already started; the row itself just opens the page.
+        actions: [{ id: 'reconnect', kind: 'open', label: 'reconnect', to: '/settings/comptes-claude?reconnect=1' }],
         push: {
           kind: 'credentialExpiry', title: 'Claude sign-in needs attention',
           body: `The host sign-in expires around ${status.loginExpiresAt}. Review Claude accounts in Sillage.`,

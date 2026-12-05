@@ -3,6 +3,7 @@ import { count } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { users } from '@sillage/db'
 import type { InstanceInfo, ReleaseHistory, UpdateStatus, VersionInfo } from '@sillage/protocol'
+import { workingSessions } from '../../conversations/working.js'
 import { instanceInfo } from '../../instance/profile.js'
 import type { AppContext } from '../context.js'
 import { UpdateError, UpdateExecutor } from '../../update/executor.js'
@@ -12,9 +13,8 @@ import { HttpError } from '../errors.js'
 import { requireAdmin, requireUser } from '../require-user.js'
 
 /** Installed version, update availability and update controls. Any signed-in user can check; only administrators can force a refresh or start an update. */
-export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): void {
+export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext, checker = new ReleaseChecker()): void {
   const contributors = new ContributorsChecker()
-  const checker = new ReleaseChecker()
   const executor = new UpdateExecutor(checker, app.log)
 
   // Public like health checks: the interface needs this before login, and the profile
@@ -72,6 +72,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
   app.get('/api/system/update/status', async (request): Promise<UpdateStatus> => {
     requireUser(request)
-    return executor.getStatus()
+    // Read live: the confirmation says how many sessions an update would interrupt now.
+    return { ...executor.getStatus(), workingSessions: workingSessions(ctx.db) }
   })
 }

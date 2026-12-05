@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Calendar, ChevronRight, Compass, ExternalLink, Code2, Globe, Gauge, MousePointerClick, Package, Play, RefreshCw, ScrollText, Sparkles } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { DEFAULT_ONBOARDING, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
 import { TOUR_REPLAY_PATH } from '../components/tour/steps'
@@ -53,7 +53,8 @@ export function AboutSection() {
   const [confirming, setConfirming] = useState(false)
   const [confirmingDesktop, setConfirmingDesktop] = useState(false)
   const [tracking, setTracking] = useState(false)
-  const { data: status } = useUpdateStatus(tracking)
+  // Polled while confirming too: the dialog counts the sessions an update would interrupt, live.
+  const { data: status } = useUpdateStatus(tracking || confirming)
 
   const { data: settings } = useUserSettings()
   const replay = useUpdateOnboarding()
@@ -85,6 +86,17 @@ export function AboutSection() {
   }, [tracking])
 
   useRestartWatch(tracking, status?.targetVersion ?? null)
+
+  // `?update=1`: the update notification's button, which asks here like the page's own button.
+  const [params, setParams] = useSearchParams()
+  const askedUpdate = params.get('update') === '1'
+  useEffect(() => {
+    if (!askedUpdate || !info) return
+    if (isAdmin && info.channel === 'installer' && info.updateAvailable && !updating) setConfirming(true)
+    const next = new URLSearchParams(params)
+    next.delete('update')
+    setParams(next, { replace: true })
+  }, [askedUpdate, info, isAdmin, updating, params, setParams])
 
   const startNow = () => {
     setConfirming(false)
@@ -270,6 +282,9 @@ export function AboutSection() {
         busy={startUpdate.isPending}
       >
         <p>{t('about.confirm.body')}</p>
+        {status?.workingSessions ? (
+          <p className="font-medium text-ink" data-update-working>{t(status.workingSessions === 1 ? 'about.confirm.working.one' : 'about.confirm.working.many', { count: status.workingSessions })}</p>
+        ) : null}
       </ConfirmDialog>
 
       {desktopState?.status === 'ready' ? (
