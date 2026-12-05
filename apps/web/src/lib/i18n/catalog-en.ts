@@ -1612,6 +1612,8 @@ export const en = {
   'browser.view': 'Live page: {title}',
   'browser.control.banner': 'You are driving the page: clicks and keys go to it. The agent can still act too; hand back when done.',
   'browser.waitingFrame': 'Waiting for the page…',
+  "browser.keyboard": "Keyboard",
+  "browser.keyboard.field": "Text typed into the page",
   // Browser profiles (card #215)
   "browser.profile.starting": "Starting the browser…",
   "browser.closeTab": "Close this tab",

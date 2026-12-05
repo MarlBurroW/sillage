@@ -1,8 +1,10 @@
-import { ArrowLeft, ArrowRight, Globe, Hand, RotateCw, SquareX, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Globe, Hand, Keyboard, RotateCw, SquareX, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react'
 import type { BrowserClientMessage } from '@sillage/protocol'
 import { useBrowserLive, useCloseBrowser, type BrowserTarget } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
+import { useMediaQuery } from '../../lib/viewport'
+import { PhoneKeyboard, useFitViewport, useTouchGesture } from './touch-driving'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
 import { Badge, Banner, EmptyState, IconButton, Select, cx } from '../ui'
 
@@ -49,6 +51,18 @@ export function BrowserPane({ target }: { target: BrowserTarget }) {
     if (shown && (active === document.body || active?.hasAttribute('data-panel-initial-focus'))) surface.current?.focus({ preventScroll: true })
   }, [shown])
 
+  // Phones: the page fits the view while driven, a finger taps and scrolls, and the keyboard
+  // opens when a tap lands in a text field (or from the toolbar, where a browser refuses that).
+  const coarse = useMediaQuery('(pointer: coarse)')
+  const keyboard = useRef<HTMLTextAreaElement | null>(null)
+  const touch = useTouchGesture(live.send)
+  useFitViewport(surface, control && shown, live.send, `${live.connected}:${shown}`)
+  useEffect(() => {
+    if (!coarse || !control || !live.editable) return
+    if (live.editable.value) keyboard.current?.focus({ preventScroll: true })
+    else keyboard.current?.blur()
+  }, [live.editable, coarse, control])
+
   if (!live.browser) {
     // A profile's browser is starting (opening the view launches it), unless it could not.
     return (
@@ -60,7 +74,7 @@ export function BrowserPane({ target }: { target: BrowserTarget }) {
     )
   }
 
-  /** Pointer position in page CSS pixels, from the displayed (letterboxed) image. */
+  /** Pointer position in page CSS pixels, from the displayed (letterboxed) image, and page pixels per screen pixel. */
   const pagePoint = (event: { clientX: number; clientY: number }) => {
     const img = image.current
     if (!img || !live.frame) return null
@@ -71,26 +85,34 @@ export function BrowserPane({ target }: { target: BrowserTarget }) {
     const x = (event.clientX - left) / scale
     const y = (event.clientY - top) / scale
     if (x < 0 || y < 0 || x > live.frame.width || y > live.frame.height) return null
-    return { x, y }
+    return { x, y, ratio: 1 / scale }
   }
 
   const pointer = (type: 'mousePressed' | 'mouseReleased' | 'mouseMoved') => (event: PointerEvent<HTMLDivElement>) => {
     if (!control) return
+    if (event.pointerType === 'touch') {
+      event.preventDefault()
+      touch(type === 'mousePressed' ? 'down' : type === 'mouseReleased' ? 'up' : 'move', event, pagePoint)
+      return
+    }
     const point = pagePoint(event)
     if (!point) return
     // Moves only matter while a button is down (drags) or for hover menus; throttle the rest by
     // sending them without click counts.
     if (type === 'mouseMoved' && event.buttons === 0 && event.pointerType !== 'mouse') return
     event.preventDefault()
+    // Preventing the press also prevents the focus it would give: keys typed after clicking into
+    // the page (say, once an address was entered) would otherwise go nowhere.
+    if (type === 'mousePressed') surface.current?.focus({ preventScroll: true })
     const button = type === 'mouseMoved' ? (event.buttons === 0 ? 'none' : 'left') : BUTTONS[event.button] ?? 'left'
-    live.send({ t: 'mouse', type, ...point, button, clickCount: type === 'mouseMoved' ? 0 : 1, modifiers: modifiersOf(event) })
+    live.send({ t: 'mouse', type, x: point.x, y: point.y, button, clickCount: type === 'mouseMoved' ? 0 : 1, modifiers: modifiersOf(event) })
   }
 
   const wheel = (event: WheelEvent<HTMLDivElement>) => {
     if (!control) return
     const point = pagePoint(event)
     if (!point) return
-    live.send({ t: 'wheel', ...point, deltaX: event.deltaX, deltaY: event.deltaY, modifiers: modifiersOf(event) })
+    live.send({ t: 'wheel', x: point.x, y: point.y, deltaX: event.deltaX, deltaY: event.deltaY, modifiers: modifiersOf(event) })
   }
 
   const key = (type: 'keyDown' | 'keyUp') => (event: KeyboardEvent<HTMLDivElement>) => {
@@ -122,6 +144,23 @@ export function BrowserPane({ target }: { target: BrowserTarget }) {
           <IconButton label={t('browser.forward')} size="sm" onClick={() => live.send({ t: 'history', action: 'forward' })}><ArrowRight size={15} /></IconButton>
           <IconButton label={t('browser.reload')} size="sm" onClick={() => live.send({ t: 'history', action: 'reload' })}><RotateCw size={14} /></IconButton>
           <span className="flex-1" />
+          {coarse && control ? (
+            <IconButton
+              label={t('browser.keyboard')}
+              size="sm"
+              // Keeps the field focused through the press, so a second press closes the keyboard.
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => {
+                const field = keyboard.current
+                if (!field) return
+                if (document.activeElement === field) field.blur()
+                else field.focus({ preventScroll: true })
+              }}
+              data-browser-keyboard-toggle
+            >
+              <Keyboard size={15} />
+            </IconButton>
+          ) : null}
           <IconButton
             label={control ? t('browser.release') : t('browser.takeOver')}
             size="sm"
@@ -187,10 +226,11 @@ export function BrowserPane({ target }: { target: BrowserTarget }) {
         role="application"
         aria-label={t('browser.view', { title: current?.title || current?.url || '' })}
         data-browser-view
-        className={cx('relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-sunken p-2 outline-none', control && 'ring-2 ring-inset ring-accent')}
+        className={cx('relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-sunken p-2 outline-none', control && 'touch-none ring-2 ring-inset ring-accent')}
         onPointerDown={pointer('mousePressed')}
         onPointerUp={pointer('mouseReleased')}
         onPointerMove={pointer('mouseMoved')}
+        onPointerCancel={(event) => touch('cancel', event, pagePoint)}
         onWheel={wheel}
         onKeyDown={key('keyDown')}
         onKeyUp={key('keyUp')}
@@ -202,6 +242,7 @@ export function BrowserPane({ target }: { target: BrowserTarget }) {
         }}
         onContextMenu={(event) => { if (control) event.preventDefault() }}
       >
+        {coarse && control ? <PhoneKeyboard ref={keyboard} send={live.send} label={t('browser.keyboard.field')} /> : null}
         {live.frame ? (
           <img
             ref={image}

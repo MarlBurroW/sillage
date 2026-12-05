@@ -1603,6 +1603,8 @@ export const fr: Catalog = {
   'browser.view': 'Page en direct : {title}',
   'browser.control.banner': "Tu pilotes la page : clics et touches lui sont envoyés. L'agent peut toujours agir aussi ; rends-lui la main quand tu as fini.",
   'browser.waitingFrame': 'En attente de la page…',
+  "browser.keyboard": "Clavier",
+  "browser.keyboard.field": "Texte tapé dans la page",
   // Browser profiles (card #215)
   "browser.profile.starting": "Démarrage du navigateur…",
   "browser.closeTab": "Fermer cet onglet",

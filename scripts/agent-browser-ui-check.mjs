@@ -168,6 +168,12 @@ try {
           // The view takes the panel's initial focus, so the close button's tooltip does not cover the toolbar.
           assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-browser-view')), true)
           await page.getByRole('button', { name: 'Prendre la main' }).click()
+          // Driven from a panel narrower than the page, the page is laid out at the panel's width.
+          await page.waitForFunction(() => {
+            const img = document.querySelector('[data-browser-view] img')
+            return img instanceof HTMLImageElement && img.naturalWidth > 0 && img.naturalWidth / devicePixelRatio < 700
+          }, null, { timeout: 10000 })
+          await page.waitForTimeout(300)
           const box = await view.boundingBox()
           const frame = await view.evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight }))
           // The page places its field at fixed page pixels; map them through the letterboxed image.

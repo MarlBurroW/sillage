@@ -92,8 +92,22 @@ interface RunningBrowser {
   pinnedTargetId: string | null
   /** Target and flat session currently screencast. */
   cast: { targetId: string; sessionId: string } | null
+  /** Size a viewer driving from a narrow screen asked the watched page to be laid out at. */
+  viewport: { width: number; height: number; scale: number } | null
   lastActivity: number
 }
+
+/**
+ * Whether the focused element takes typed text, for a phone to open its keyboard. A frame counts
+ * as not: tapping a captcha inside one should not raise the keyboard (the view has a button).
+ */
+const EDITABLE_FOCUS = `(() => {
+  const element = document.activeElement
+  if (!element) return false
+  if (element.isContentEditable || element.tagName === 'TEXTAREA') return true
+  if (element.tagName !== 'INPUT') return false
+  return !['button', 'checkbox', 'radio', 'submit', 'reset', 'file', 'image', 'range', 'color', 'hidden'].includes(element.type)
+})()`
 
 /**
  * Daemon-owned browsers. One per conversation for agents (isolation: a session never sees
@@ -360,7 +374,11 @@ export class BrowserManager {
         if (!browser) return
         browser.viewers.delete(viewer)
         browser.lastActivity = Date.now()
-        if (browser.viewers.size === 0) this.stopCast(browser).catch(ignore)
+        if (browser.viewers.size === 0) {
+          // Nobody left driving from a phone: the page goes back to its own size.
+          this.stopCast(browser).catch(ignore)
+          browser.viewport = null
+        }
         this.broadcastState(browser)
       },
     }
@@ -515,6 +533,7 @@ export class BrowserManager {
       viewers: new Set(),
       pinnedTargetId: null,
       cast: null,
+      viewport: null,
       lastActivity: Date.now(),
     }
     cdp.on('event', (method: string, params: Record<string, unknown>, sessionId: string | null) => this.onEvent(browser, method, params, sessionId))
@@ -620,6 +639,7 @@ export class BrowserManager {
     if (!target) return
     const { sessionId } = await browser.cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId: target, flatten: true })
     browser.cast = { targetId: target, sessionId }
+    if (browser.viewport) await this.applyViewport(browser, sessionId)
     await browser.cdp.send('Page.startScreencast', { format: 'jpeg', quality: 70, maxWidth: 1600, maxHeight: 1200 }, sessionId)
     // A still page sends no frame until it repaints: show its current state at once.
     const shot = await browser.cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 70 }, sessionId)
@@ -634,8 +654,27 @@ export class BrowserManager {
     const cast = browser.cast
     if (!cast) return
     browser.cast = null
+    // A narrowed page would stay narrow for the agent once nobody watches it.
+    if (browser.viewport) await browser.cdp.send('Emulation.clearDeviceMetricsOverride', {}, cast.sessionId).catch(() => {})
     await browser.cdp.send('Page.stopScreencast', {}, cast.sessionId).catch(() => {})
     await browser.cdp.send('Target.detachFromTarget', { sessionId: cast.sessionId }).catch(() => {})
+  }
+
+  /**
+   * Lays the watched page out at the viewer's size, or back at its own. A narrow desktop window to
+   * the site (`mobile: false`), consistent with the desktop user agent: responsive sites adapt.
+   */
+  private async applyViewport(browser: RunningBrowser, sessionId: string): Promise<void> {
+    const size = browser.viewport
+    if (size) await browser.cdp.send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.scale, mobile: false }, sessionId)
+    else await browser.cdp.send('Emulation.clearDeviceMetricsOverride', {}, sessionId)
+  }
+
+  /** Tells viewers whether the click left a text field focused, so a phone opens its keyboard. */
+  private async reportEditable(browser: RunningBrowser, sessionId: string): Promise<void> {
+    await delay(60)
+    const result = await browser.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression: EDITABLE_FOCUS, returnByValue: true }, sessionId)
+    for (const viewer of browser.viewers) viewer.send({ t: 'editable', value: result.result.value === true })
   }
 
   private async handle(browser: RunningBrowser, message: BrowserClientMessage): Promise<void> {
@@ -643,6 +682,11 @@ export class BrowserManager {
       browser.pinnedTargetId = message.targetId
       await this.refreshCast(browser)
       this.broadcastState(browser)
+      return
+    }
+    if (message.t === 'viewport') {
+      browser.viewport = message.size
+      if (browser.cast) await this.applyViewport(browser, browser.cast.sessionId)
       return
     }
     if (message.t === 'closeTab') {
@@ -658,6 +702,7 @@ export class BrowserManager {
     switch (message.t) {
       case 'mouse':
         await send('Input.dispatchMouseEvent', { type: message.type, x: message.x, y: message.y, button: message.button, clickCount: message.clickCount, modifiers: message.modifiers })
+        if (message.type === 'mouseReleased') this.reportEditable(browser, session).catch(ignore)
         return
       case 'wheel':
         await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: message.x, y: message.y, deltaX: message.deltaX, deltaY: message.deltaY, modifiers: message.modifiers })

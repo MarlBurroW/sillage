@@ -14,7 +14,8 @@ import { chromium } from 'playwright'
 // Browser profiles interface (card #215) on a temporary demo instance: the Profiles tab of
 // Settings › Browser (create, list), the profile screen (live view in control: typing reaches the
 // page), the project page tab, and the Browsers tab of Services, on a large screen in French and a
-// phone in English.
+// phone in English. On the phone, the page is laid out at the screen's width, a tap in a field
+// opens the keyboard field whose typing reaches the page, and a finger drag scrolls it.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -50,11 +51,14 @@ async function ready(url, child) {
   throw new Error(`Server did not start: ${child.diagnostics}`)
 }
 
-// A sign-in form whose title echoes what is typed, so the check can read it from the list API.
+// A sign-in form whose title reports the layout width, what is typed and the scroll, so the check
+// can read them from the list API. The field spans the top; the page is tall enough to scroll.
 const site = createHttpServer((request, response) => {
   response.setHeader('content-type', 'text/html')
-  response.end(`<title>login</title><body style="font:20px system-ui;padding:40px"><h1>Example sign-in</h1>
-    <input id="user" placeholder="Email" autofocus style="font-size:20px;padding:8px;width:320px" oninput="document.title = 'typed:' + this.value"></body>`)
+  response.end(`<title>login</title><body style="font:20px system-ui;margin:0">
+    <input id="user" placeholder="Email" style="position:fixed;top:0;left:0;right:0;height:80px;font-size:20px;padding:8px;box-sizing:border-box" oninput="document.title = 'typed:' + this.value">
+    <div style="height:4000px;padding:120px 20px;background:linear-gradient(#fff,#88c)"><h1>Example sign-in</h1></div>
+    <script>document.title = 'w:' + innerWidth; addEventListener('resize', () => { document.title = 'w:' + innerWidth }); addEventListener('scroll', () => { document.title = 'scrolled:' + Math.round(scrollY) })</script></body>`)
 }).listen(0, '127.0.0.1')
 await once(site, 'listening')
 const siteUrl = `http://127.0.0.1:${site.address().port}/`
@@ -129,14 +133,46 @@ try {
       await address.press('Enter')
       const profileId = page.url().split('/').at(-1)
       const titles = async () => ((await call('GET', '/api/browsers')).browsers.find((browser) => browser.profile?.id === profileId)?.tabs ?? []).map((tab) => tab.title)
-      for (let i = 0; i < 100 && !(await titles()).includes('login'); i++) await delay(100)
-      assert.ok((await titles()).includes('login'), 'the site loaded in the profile browser')
+      const waitTitle = async (what, test) => {
+        for (let i = 0; i < 100; i++) {
+          const found = (await titles()).find(test)
+          if (found) return found
+          await delay(100)
+        }
+        throw new Error(`${what}: ${await titles()}`)
+      }
+      const width = Number((await waitTitle('the site loaded', (title) => title.startsWith('w:'))).slice(2))
       await delay(800)
-      const view = page.locator('[data-browser-view]')
-      await view.focus()
-      await page.keyboard.type('alex', { delay: 30 })
-      for (let i = 0; i < 50 && !(await titles()).includes('typed:alex'); i++) await delay(100)
-      assert.ok((await titles()).includes('typed:alex'), `typing reached the page: ${await titles()}`)
+      if (mobile) {
+        // Laid out at the screen's width rather than shrunk from 1280 pixels.
+        const fitted = Number((await waitTitle('the page fitted to the phone', (title) => title.startsWith('w:') && Number(title.slice(2)) < 700)).slice(2))
+        assert.ok(fitted > 300, `fitted width ${fitted}`)
+        await delay(800)
+        const box = await page.locator('[data-browser-view] img').boundingBox()
+        // A tap in the field opens the keyboard field; what the keyboard types reaches the page.
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + 30)
+        await page.waitForFunction(() => document.activeElement?.hasAttribute('data-browser-keyboard'), null, { timeout: 10000 })
+        await page.keyboard.type('alex', { delay: 30 })
+        await waitTitle('typing reached the page', (title) => title === 'typed:alex')
+        await page.keyboard.press('Backspace')
+        await waitTitle('a backspace reached the page', (title) => title === 'typed:ale')
+        await page.screenshot({ path: join(shots, `${name}-profile-keyboard.png`) })
+        // A finger drag scrolls the page.
+        const touch = await context.newCDPSession(page)
+        const x = box.x + box.width / 2
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: box.y + box.height - 60 }] })
+        for (let step = 1; step <= 10; step++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: box.y + box.height - 60 - step * 30 }] })
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        const scrolled = Number((await waitTitle('the drag scrolled the page', (title) => title.startsWith('scrolled:') && Number(title.slice(9)) > 100)).slice(9))
+        console.log(`phone: page ${fitted} px wide, scrolled ${scrolled} px`)
+      } else {
+        assert.equal(width, 1280, 'a wide view keeps the page at its own size')
+        const box = await page.locator('[data-browser-view] img').boundingBox()
+        await page.mouse.click(box.x + box.width / 2, box.y + 20)
+        await delay(300)
+        await page.keyboard.type('alex', { delay: 30 })
+        await waitTitle('typing reached the page', (title) => title === 'typed:alex')
+      }
       await delay(500)
       await page.screenshot({ path: join(shots, `${name}-profile-screen.png`) })
 

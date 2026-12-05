@@ -136,6 +136,15 @@ export const browserClientMessageSchema = z.discriminatedUnion('t', [
    * abandoned login; the view falls back to another tab. The last tab is kept.
    */
   z.object({ t: z.literal('closeTab'), targetId: z.string().min(1) }),
+  /**
+   * Lays the watched page out at the viewer's size while they drive it from a narrow screen (a
+   * phone), instead of a 1280-pixel page shrunk to illegible; null returns it to its own size.
+   * CSS pixels, and the screen's pixel ratio for sharp frames.
+   */
+  z.object({
+    t: z.literal('viewport'),
+    size: z.object({ width: z.number().int().min(200).max(2000), height: z.number().int().min(200).max(2000), scale: z.number().min(1).max(3) }).nullable(),
+  }),
 ])
 export type BrowserClientMessage = z.infer<typeof browserClientMessageSchema>
 
@@ -144,4 +153,6 @@ export type BrowserServerMessage =
   | { t: 'state'; browser: BrowserDto | null; watching: string | null }
   /** JPEG frame (base64) with the page size it was drawn at, for mapping pointer coordinates. */
   | { t: 'frame'; data: string; width: number; height: number }
+  /** After a tap or click: whether the page now has a text field focused, for a phone to open its keyboard. */
+  | { t: 'editable'; value: boolean }
   | { t: 'error'; code: string; message: string }

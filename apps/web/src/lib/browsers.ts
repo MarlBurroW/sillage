@@ -149,6 +149,8 @@ export interface BrowserLive {
   watching: string | null
   frame: BrowserFrame | null
   error: string | null
+  /** Whether the last click left a text field focused; `seq` changes on every report. */
+  editable: { value: boolean; seq: number } | null
   send: (message: BrowserClientMessage) => void
 }
 
@@ -164,6 +166,7 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
   const [watching, setWatching] = useState<string | null>(null)
   const [frame, setFrame] = useState<BrowserFrame | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [editable, setEditable] = useState<BrowserLive['editable']>(null)
   const socket = useRef<WebSocket | null>(null)
 
   useEffect(() => {
@@ -188,6 +191,8 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
           current = url
           setFrame({ url, width: message.width, height: message.height })
           setError(null)
+        } else if (message.t === 'editable') {
+          setEditable((previous) => ({ value: message.value, seq: (previous?.seq ?? 0) + 1 }))
         } else {
           setError(message.message)
         }
@@ -214,5 +219,5 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message))
   }, [])
 
-  return { connected, browser, watching, frame, error, send }
+  return { connected, browser, watching, frame, error, editable, send }
 }
