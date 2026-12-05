@@ -691,3 +691,27 @@ answer was repeated in a transcript over 5 MB; typed `/mcp__server__prompt` comm
 as plain text while the server was still connecting; HTTP MCP servers whose change stream is
 never acknowledged no longer delay their tools by up to 25 seconds; lower memory use in
 long SDK sessions.
+
+## December 5, 2026 addendum: target 2.1.337
+
+The scheduled watch bumps the target to 2.1.337 and the SDK to `^0.3.337`. The host's native
+binary is still **2.1.334** and the managed prefix 2.1.332. Probe: the downloaded 2.1.337
+binary under `/var/tmp`, SDK 0.3.337, empty `CLAUDE_CONFIG_DIR`, permission mode `auto`:
+initialize answers with 48 commands and the same model aliases, and `getSettings().applied`
+reads as before. `mcpServersDelivery` still names 2.1.326, so the MCP delivery floor is
+unchanged.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| SDK runs end `is_error: true` when auto mode could not check an action; `result` is then the final reply and `permission_denials[].auto_mode_unchecked` says why (`no_check_in_session`, `no_verdict`). Opt-out: `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` | Kept on: the turn really left actions undone. Coded `auto_mode_unchecked` and titled in the thread with the refused tool names, instead of repeating the reply as “The turn failed”. A result with `api_error_status` stays `turn_failed` | Unit tests |
+| Auto mode with a permission prompt surface now asks for most actions its safety check cannot judge, instead of refusing them | Nothing to do: they arrive through `canUseTool` like any other prompt | Changelog |
+| `task_notification.reason` gains `unfinished_at_resume` (with `task_type`): a resumed process closes tasks its transcript left open | Already mapped to `task.completed`, so task cards left running by an earlier process now close on resume | Read of the runner |
+| `built_in` on MCP server details given to tool hooks | Not used: Sillage registers no tool hooks that read it | Type diff |
+| Warnings and notices start with a `∷` mark | Terminal rendering only: the mark is a figure constant of the TUI, absent from stream messages, so no pattern over CLI text changes | Binary grep |
+
+Fixes that explain behaviour seen in Sillage: launches stopping when `--allowedTools` or
+`--tools` held an old tool name or a bare `*` (regression in 2.1.333); conversations failing
+on every message when the API rejected the advisor's model (now retried without the advisor);
+later messages blocked because an earlier one was flagged; fewer tool calls run on damaged
+streamed input; MCP tools reloaded after compaction with feature flags off; lower memory use
+of `claude -p` and SDK sessions.
