@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { attachments as attachmentRows, conversationHandoffs, conversations, openDatabase, personalWorkspaces, projects, runMigrations, users } from '@sillage/db'
-import { conversationPath, defaultConfigFor, sessionReferenceRanges, type AgentConfig, type ConversationDto, type PersonalMemoryDto, type PersonalWorkspaceDto } from '@sillage/protocol'
+import { conversationPath, defaultConfigFor, sessionReferenceRanges, type AgentConfig, type ConversationDto, type PersonalMemoryDto, type PersonalWorkspaceDto, type SillageEvent } from '@sillage/protocol'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import { AttachmentStore } from '../src/attachments/store.js'
 import { EventLog } from '../src/events/event-log.js'
@@ -355,8 +355,10 @@ for (const legacyOrphan of [false, true]) {
     t.after(() => sqlite.close())
     runMigrations(db, before)
     sqlite.exec("INSERT INTO users(id,username,display_name,password_hash,created_at) VALUES('u','u','u','',1); INSERT INTO projects(id,name,workspace_path,owner_id,visibility,created_at) VALUES('p','p','/unused','u','private',1); INSERT INTO conversations(id,project_id,user_id,title,agent,config,status,created_at,updated_at) VALUES('c','p','u','c','codex','{}','idle',1,1)")
-    const log = new EventLog(db)
-    log.append('c', { type: 'message.completed', messageId: 'm', role: 'user', parentToolCallId: null, blocks: [{ type: 'text', text: 'Preserve me' }] })
+    // Raw SQL rather than today's journal writer, which also fills columns this old schema lacks.
+    const message: SillageEvent = { type: 'message.completed', messageId: 'm', role: 'user', parentToolCallId: null, blocks: [{ type: 'text', text: 'Preserve me' }] }
+    sqlite.prepare("INSERT INTO events(conversation_id,seq,ts,type,payload) VALUES('c',1,1,'message.completed',?)").run(JSON.stringify(message))
+    sqlite.exec("UPDATE conversations SET last_seq = 1 WHERE id = 'c'")
     sqlite.exec("INSERT INTO conversation_reads(conversation_id,user_id,last_read_seq,updated_at) VALUES('c','u',1,1)")
     if (legacyOrphan) {
       // Older databases can contain references to deleted users; migration must retain them.

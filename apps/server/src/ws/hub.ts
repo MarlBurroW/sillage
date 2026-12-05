@@ -126,7 +126,7 @@ class Connection {
   }
 
   sendStatus(conversationId: string): void {
-    const state = readConversationState(this.ctx, conversationId)
+    const state = readConversationState(this.ctx, conversationId, this.sessions.prices)
     if (!state) return
     this.send({
       t: 'status',

@@ -468,6 +468,18 @@ export interface ConversationMetrics {
   context: { usedTokens: number; maxTokens: number } | null
   /** Model of the latest opened session; null before the first launch. */
   model: string | null
+  /**
+   * What the recorded turns would cost at today's public API prices, priced on read like the
+   * session's details and the consumption page, so all three agree. Null when nothing was recorded
+   * or a model has no public price.
+   */
+  costUsd: number | null
+  /** Tokens the recorded turns processed, cache reads and writes included; null when none were recorded. */
+  tokens: number | null
+  /** When the status last changed; null on rows older than the column, where readers use `updatedAt`. */
+  statusChangedAt: number | null
+  /** Start of the latest main-thread message in plain text, and its author; null before the first. */
+  lastMessage: { role: 'user' | 'assistant'; text: string } | null
 }
 
 /**
@@ -502,6 +514,11 @@ export interface ConversationDto {
   title: string
   /** True if the user renamed it: the CLI will no longer suggest a title. */
   titleSetByUser: boolean
+  /**
+   * Display name of the account that owns it, so a shared project's list can say whose session it
+   * is. Null where the server did not look it up (a single conversation's own routes).
+   */
+  ownerName: string | null
   agent: AgentKind
   /** Original conversation if this is a fork; otherwise null. */
   forkedFromId: string | null

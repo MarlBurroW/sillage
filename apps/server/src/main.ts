@@ -40,6 +40,7 @@ import { TaskScheduler } from './scheduler/task-scheduler.js'
 import { BenchmarkRunner } from './benchmarks/runner.js'
 import { TurnUsageRecorder } from './consumption/recorder.js'
 import { PriceCatalog } from './pricing/catalog.js'
+import { backfillExcerpts } from './conversations/excerpt.js'
 import { AgentRequests } from './sessions/agent-requests.js'
 import { SessionRelay } from './sessions/session-relay.js'
 import { GitCredentialStore } from './git-credentials/store.js'
@@ -133,7 +134,7 @@ async function main(): Promise<void> {
   // What each turn consumed, and the public prices the dashboard applies to it.
   const turnUsage = new TurnUsageRecorder(db, undefined, { accounts: config.paths.antigravityAccounts, user: userAntigravityHome() })
   const prices = new PriceCatalog(db)
-  const sessions = new SessionManager(db, log, config, registry, secrets, claudeAccounts, codexAccounts, grokAccounts, antigravityAccounts, copilotAccounts, turnUsage)
+  const sessions = new SessionManager(db, log, config, registry, secrets, claudeAccounts, codexAccounts, grokAccounts, antigravityAccounts, copilotAccounts, turnUsage, prices)
   claudeLogin.onHostSignedIn(() => sessions.releaseHostRunners('claude'))
   codexLogin.onHostSignedIn(() => sessions.releaseHostRunners('codex'))
   grokLogin.onHostSignedIn(() => sessions.releaseHostRunners('grok'))
@@ -294,6 +295,13 @@ async function main(): Promise<void> {
   }
   // After listening: reading years of journals must not delay the first page.
   void turnUsage.importHistory().catch((err: unknown) => app.log.warn({ err }, 'Turn usage history import failed'))
+  // Once, for conversations journaled before rows kept an excerpt: one grouped read of the message index.
+  try {
+    const excerpts = backfillExcerpts(db)
+    if (excerpts) app.log.info({ excerpts }, 'Session excerpts backfilled')
+  } catch (err) {
+    app.log.warn({ err }, 'Session excerpt backfill failed')
+  }
 
   // Desktop waits for this announcement before opening windows: servers already
   // respond and user sessions are ready for cookies.

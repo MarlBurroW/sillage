@@ -20,6 +20,7 @@ import { bodyPayload, bodyWeight, prepareBodyPayload } from './event-bodies.js'
 import { replayPayload, replayWeight } from './tool-output.js'
 import { touchedPaths } from './touched-paths.js'
 import { restoreMedia, type JournalMedia } from './journal-media.js'
+import { messageExcerpt } from '../conversations/excerpt.js'
 
 /** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. `seq` strictly increases per conversation but may have gaps after delta compaction: always read `seq > cursor`, never assume increments. */
 function isLifecycle(type: string): boolean {
@@ -80,6 +81,13 @@ const NOTABLE = new Set<SillageEvent['type']>([
   // Held session messages await human delivery or dismissal.
   'session_message.held',
 ])
+
+/** Row columns a message gives the session list: its plain-text start and author, or nothing. */
+function excerptOf(event: SillageEvent): { lastExcerpt?: string; lastExcerptRole?: 'user' | 'assistant' } {
+  if (event.type !== 'message.completed') return {}
+  const excerpt = messageExcerpt(event)
+  return excerpt === null ? {} : { lastExcerpt: excerpt, lastExcerptRole: event.role }
+}
 
 /** Disk entry weight in bytes rather than characters: accents and emoji weigh more than `String.length` suggests. */
 function byteSize(payload: string, raw: string | null): number {
@@ -150,10 +158,12 @@ export class EventLog {
         })
         .run()
 
+      const excerpt = excerptOf(event)
       tx.update(conversations)
         .set({
           lastSeq: seq,
           ...(NOTABLE.has(event.type) ? { lastNotableSeq: seq } : {}),
+          ...excerpt,
           updatedAt: ts,
           journalBytes: sql`${conversations.journalBytes} + ${byteSize(payload, storedRaw)}`,
         })
@@ -198,9 +208,11 @@ export class EventLog {
 
       let bytes = 0
       let notableSeq = 0
+      let excerpt: ReturnType<typeof excerptOf> = {}
       const appended = batch.map((item, index): JournalEntry => {
         const seq = row.lastSeq + index + 1
         if (NOTABLE.has(item.event.type)) notableSeq = seq
+        excerpt = { ...excerpt, ...excerptOf(item.event) }
         const { payload, storedRaw } = this.serialize(tx, conversationId, item.event, item.raw)
         bytes += byteSize(payload, storedRaw)
 
@@ -227,6 +239,7 @@ export class EventLog {
         .set({
           lastSeq: row.lastSeq + batch.length,
           ...(notableSeq > 0 ? { lastNotableSeq: notableSeq } : {}),
+          ...excerpt,
           updatedAt: Date.now(),
           journalBytes: sql`${conversations.journalBytes} + ${bytes}`,
           ...(recountTurns ? { turnCount: TURN_COUNT } : {}),

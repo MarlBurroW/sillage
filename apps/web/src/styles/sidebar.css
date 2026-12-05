@@ -174,6 +174,50 @@ img.nav-project-mark { background: none; }
 .sidebar-session-project > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.sidebar-session-link { text-align: left; }
 
+/*
+ * Rows of several lines (Settings › Appearance › Session list). The title leads, a size up; the
+ * lines under it step back. Air parts one session from the next more than the lines of one
+ * session, as padding inside the row so hover and the open session's background take it in.
+ */
+.sidebar-session-multiline .sidebar-session-link { align-items: flex-start; padding-block: 13px; }
+.sidebar-session-multiline .sidebar-session-link > svg { margin-top: 1px; }
+.sidebar-session-multiline .sidebar-session-text { gap: 3px; }
+.sidebar-session-multiline .sidebar-session-title { font-size: 12.5px; }
+.sidebar-session-multiline .sidebar-session-actions { align-self: flex-start; place-items: start center; height: 44px; padding-top: 13px; }
+.sidebar-session-multiline .sidebar-session-details { align-self: flex-start; margin-top: 6px; }
+.sidebar-session-line { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 1px; }
+.sidebar-session-line > .sidebar-session-title { min-width: 0; }
+.sidebar-session-place { display: inline-flex; flex-shrink: 0; }
+.sidebar-session-meta { display: flex; align-items: center; min-width: 0; overflow: hidden; color: var(--sg-ink-faint); font-size: 10.5px; font-weight: 400; white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
+.sidebar-session-sep { flex-shrink: 0; width: 3px; height: 3px; margin: 0 6px; border-radius: 50%; background: currentColor; opacity: .5; }
+.sidebar-session-item { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; }
+.sidebar-session-item > svg { flex-shrink: 0; }
+.sidebar-session-item[data-tone='positive'] { color: var(--sg-positive); }
+.sidebar-session-item[data-tone='caution'] { color: var(--sg-caution); }
+.sidebar-session-item[data-tone='critical'] { color: var(--sg-critical); }
+.sidebar-session-item[data-tone='ink'] { color: var(--sg-ink); font-weight: 500; }
+/* Branch, model, card title: they shrink first, but stay readable; what no longer fits fades at the edge. */
+.sidebar-session-grow { flex-shrink: 1; min-width: 11ch; }
+.sidebar-session-grow > code, .sidebar-session-grow > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-session-meta code { font-family: var(--font-mono); font-size: 10px; }
+.sidebar-session-meta .sidebar-session-card { padding: 0 3px; font-size: 9.5px; line-height: 13px; }
+.sidebar-session-since { margin-left: 4px; color: var(--sg-ink-faint); font-weight: 400; }
+.sidebar-session-counts { gap: 7px; }
+.sidebar-session-unread-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+/* Another member's session in a shared project: their initials. */
+.sidebar-session-owner { display: inline-grid; place-items: center; flex-shrink: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--sg-surface-high); color: var(--sg-ink-soft); font-size: 7.5px; font-weight: 700; }
+/* The context meter in miniature, with its thresholds. */
+.sidebar-session-gauge { display: inline-block; flex-shrink: 0; width: 26px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in oklch, var(--sg-ink) 12%, transparent); }
+.sidebar-session-gauge > span { display: block; height: 100%; border-radius: inherit; background: var(--sg-accent); }
+.sidebar-session-gauge[data-tone='caution'] > span { background: var(--sg-caution); }
+.sidebar-session-gauge[data-tone='critical'] > span { background: var(--sg-critical); }
+.sidebar-session-excerpt { display: -webkit-box; overflow: hidden; color: var(--sg-ink-faint); font-size: 11px; font-weight: 400; line-height: 1.42; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.sidebar-session.sidebar-unread .sidebar-session-excerpt { color: var(--sg-ink-soft); }
+.sidebar-session-excerpt-lead > span { display: inline-flex; margin-right: 5px; vertical-align: -2px; }
+.sidebar-session-you { color: var(--sg-ink-soft); font-weight: 500; }
+/* Settings › Appearance: real rows at the column's width, on its surface. */
+.sidebar-rows-preview { width: min(100%, var(--sidebar-desktop-width)); padding: 4px; border: 1px solid var(--sg-line); border-radius: 8px; background: var(--sg-surface); container-type: inline-size; }
+
 /* The same content serves hover/focus and the pinned, touch-accessible preview. */
 .session-preview-tooltip, .session-preview-popover { width: 360px; max-width: calc(100vw - 24px); padding: 16px; color: var(--sg-ink-faint); font-size: 12px; line-height: 1.5; background: var(--sg-surface); border: 1px solid var(--sg-line-strong); border-radius: 10px; box-shadow: var(--sg-shadow-lg); }
 .session-preview-tooltip { max-height: var(--radix-tooltip-content-available-height); overflow-y: auto; }
@@ -231,6 +275,9 @@ a.session-preview-card:hover { border-color: var(--sg-line-strong); }
   .nav-column-head { min-height: 56px; }
   .sidebar-add-session { width: 44px; height: 44px; }
   .sidebar-session { min-height: 48px; }
+  .sidebar-session-meta { font-size: 11.5px; }
+  .sidebar-session-excerpt { font-size: 12px; }
+  .sidebar-session-multiline .sidebar-session-details { margin-top: 0; }
   .sidebar-session-link { font-size: 13px; }
   .sidebar-session-actions, .sidebar-session-details { width: 44px; height: 44px; }
   .sidebar-session-age { visibility: hidden; }

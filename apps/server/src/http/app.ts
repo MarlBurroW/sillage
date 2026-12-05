@@ -283,7 +283,7 @@ export async function buildApp(
   registerHealthRoutes(app)
   registerAuthRoutes(app, ctx)
   registerProjectRoutes(app, ctx, attachments, new CloneJobs(), terminals, sessions)
-  registerConversationRoutes(app, ctx, log, sessions, registry, attachments, webhooks)
+  registerConversationRoutes(app, ctx, log, sessions, registry, attachments, webhooks, prices)
   registerExportRoutes(app, ctx, log)
   registerCheckpointRoutes(app, ctx, sessions)
   registerSessionMessageRoutes(app, ctx, relay)

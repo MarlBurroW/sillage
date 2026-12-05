@@ -1032,6 +1032,19 @@ export const conversations = sqliteTable(
       .$type<'idle' | 'running' | 'awaiting_input' | 'interrupted' | 'error'>()
       .notNull(),
     /**
+     * When `status` last took a different value, for the session list's "running for 4 min" or
+     * "idle for 2 h". Null on conversations whose status has not changed since the column was
+     * added: readers fall back to `updatedAt`.
+     */
+    statusChangedAt: timestamp('status_changed_at'),
+    /**
+     * Start of the latest main-thread message in plain text, and who wrote it, so the session list
+     * can quote it without reading journals. Written with the message's journal entry; null before
+     * the first message.
+     */
+    lastExcerpt: text('last_excerpt'),
+    lastExcerptRole: text('last_excerpt_role').$type<'user' | 'assistant'>(),
+    /**
      * Active background jobs and loops, as described by the latest `background.updated` and
      * `loops.updated`.
      *

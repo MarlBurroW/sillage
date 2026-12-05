@@ -62,7 +62,12 @@ function sameMetrics(a: ConversationMetrics | undefined, b: ConversationMetrics)
     a.journalBytes === b.journalBytes &&
     a.model === b.model &&
     a.context?.usedTokens === b.context?.usedTokens &&
-    a.context?.maxTokens === b.context?.maxTokens
+    a.context?.maxTokens === b.context?.maxTokens &&
+    a.costUsd === b.costUsd &&
+    a.tokens === b.tokens &&
+    a.statusChangedAt === b.statusChangedAt &&
+    a.lastMessage?.role === b.lastMessage?.role &&
+    a.lastMessage?.text === b.lastMessage?.text
   )
 }
 

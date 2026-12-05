@@ -1,5 +1,6 @@
 import { ToolStyleControls } from '../components/ToolStyleControls'
 import { ThinkingDisplayControls } from '../components/ThinkingDisplayControls'
+import { SessionRowsControls } from '../components/SessionRowsControls'
 import { Bot, Code, Contrast, Languages, Loader, Moon, Palette, Sun, TextQuote, Type } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -141,6 +142,10 @@ export function AppearanceSection() {
                 </details>
               </>
             )}
+        </SettingsGroup>
+
+        <SettingsGroup plain title={t('sessionRows.title')} hint={t('sessionRows.description')}>
+          <SessionRowsControls />
         </SettingsGroup>
 
         </div>

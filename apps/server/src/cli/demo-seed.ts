@@ -25,6 +25,7 @@ import {
 import { hashPassword } from '../auth/passwords.js'
 import { loadConfig } from '../config.js'
 import { migrationsFolder, runPendingMigrations } from '../migrations.js'
+import { messageExcerpt } from '../conversations/excerpt.js'
 
 /**
  * Seeds dedicated site-screenshot instances with one account, three projects, replayable conversations and cards, all in English. Use SILLAGE_DATA_DIR outside production: clears tables before writing. Can run before or after server startup; afterward running/waiting statuses survive until restart, exactly the screenshot window.
@@ -1750,6 +1751,13 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
     const turnCount = seed.events.filter(
       (entry) => entry.event.type === 'message.completed' && entry.event.role === 'user',
     ).length
+    // What the journal writer keeps on the row for the session list: the latest message's start.
+    let excerpt: { lastExcerpt: string; lastExcerptRole: 'user' | 'assistant' } | null = null
+    for (const entry of seed.events) {
+      if (entry.event.type !== 'message.completed') continue
+      const text = messageExcerpt(entry.event)
+      if (text !== null) excerpt = { lastExcerpt: text, lastExcerptRole: entry.event.role }
+    }
 
     await db.insert(conversations).values({
       id: conversationId,
@@ -1776,6 +1784,8 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
       outputTokens: seed.outputTokens,
       scheduleId: seed.scheduleId ?? null,
       position: position++,
+      ...excerpt,
+      statusChangedAt: start + seed.spanSec * 1000,
       createdAt: start,
       updatedAt: start + seed.spanSec * 1000,
     })

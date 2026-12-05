@@ -28,6 +28,8 @@ import { useSetConversationTopic, useTopics } from '../../lib/topics'
 import { TopicMark } from '../TopicMark'
 import { RenameInput, useContextMenuEnabled } from './shared'
 import { TopicCreationContext } from './topic-creation'
+import { SESSION_ROW_FIELDS, sessionRowFields, sessionRowLines, useSessionRows } from '../../lib/session-rows'
+import { SessionRowLines } from './SessionRowLines'
 
 export type FavoriteMutation = ReturnType<typeof useToggleFavorite>
 
@@ -84,6 +86,11 @@ export function SessionRow({
   const present = presentSignal(signals)
   const loop = signals.find((signal) => signal.kind === 'loop') ?? null
   const sortable = draggable && !isArchived
+  // What the reader chose rows to say (Settings › Appearance): fields on the title's line, and the
+  // lines under it when the preset has any.
+  const [preset] = useSessionRows()
+  const fields = sessionRowFields(preset)
+  const multiLine = sessionRowLines(SESSION_ROW_FIELDS[preset]) > 1
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: conversation.id,
@@ -123,30 +130,52 @@ export function SessionRow({
    * cursor is sent later.
    */
   const unread = !isActive && isUnread(conversation, pushedSeq)
+  const title = <span className="sidebar-session-title">{conversation.title}</span>
+  const marks = (
+    <>
+      {/* The card number stays visible: it tells which board work a session carries. The preview names it. */}
+      {fields.has('card') && conversation.card && <span className="sidebar-session-card" aria-label={t('shell.conversation.card', { number: conversation.card.number, title: conversation.card.title })}>#{conversation.card.number}</span>}
+      {fields.has('star') && conversation.favorite && <Star size={10} aria-label={t('shell.favorites.heading')} className="shrink-0 text-ink-faint" />}
+      {/* State in words under the title replaces the dots. */}
+      {fields.has('state') ? null : <span className="sidebar-session-signals">{present && <SignalDot signal={present} />}{loop && <SignalDot signal={loop} />}</span>}
+    </>
+  )
 
   return (
     <ContextMenu disabled={!contextMenu} onOpenChange={setContextOpen} trigger={
       <li ref={setNodeRef} style={style} {...(sortable ? attributes : {})} {...(sortable ? listeners : {})}
         data-sidebar-session={conversation.id}
-        className={cx('group/row sidebar-session', project !== undefined && 'sidebar-session-wide', isDragging && 'relative z-10 bg-surface-high opacity-90', isActive && 'sidebar-current', unread && 'sidebar-unread')}>
-        <SessionPreview conversation={conversation} metrics={metrics} signals={signals} disabled={menuOpen || contextOpen} trigger={
+        data-session-rows={preset}
+        className={cx('group/row sidebar-session', project !== undefined && !multiLine && 'sidebar-session-wide', multiLine && 'sidebar-session-multiline', isDragging && 'relative z-10 bg-surface-high opacity-90', isActive && 'sidebar-current', unread && 'sidebar-unread')}>
+        <SessionPreview conversation={conversation} metrics={metrics} signals={signals} disabled={menuOpen || contextOpen} treeInRow={fields.has('branch')} trigger={
           <NavLink to={to ?? conversationPath(conversation)} onClick={onNavigate}
             onDoubleClick={event => { event.preventDefault(); if (conversation.isOwner) setEditing(true) }}
             className="sidebar-session-link">
             <AgentIcon agent={conversation.agent} size={16} />
-            {project === undefined ? <span className="sidebar-session-title">{conversation.title}</span> : (
+            {multiLine ? (
               <span className="sidebar-session-text">
-                <span className="sidebar-session-title">{conversation.title}</span>
-                <span className="sidebar-session-project">{project ? <ProjectAvatar project={project} className="size-3" /> : null}<span>{project?.name ?? t('discussions.title')}</span></span>
+                <span className="sidebar-session-line">
+                  {title}
+                  {/* Across projects, the project's mark beside the title: the lines below are the session's. */}
+                  {project ? <span className="sidebar-session-place" aria-label={project.name}><ProjectAvatar project={project} className="size-3" /></span> : null}
+                  {marks}
+                </span>
+                <SessionRowLines conversation={conversation} fields={fields} signals={signals} metrics={metrics} unread={unread} />
               </span>
+            ) : (
+              <>
+                {project === undefined ? title : (
+                  <span className="sidebar-session-text">
+                    {title}
+                    <span className="sidebar-session-project">{project ? <ProjectAvatar project={project} className="size-3" /> : null}<span>{project?.name ?? t('discussions.title')}</span></span>
+                  </span>
+                )}
+                {marks}
+              </>
             )}
-            {/* The card number stays visible: it tells which board work a session carries. The preview names it. */}
-            {conversation.card && <span className="sidebar-session-card" aria-label={t('shell.conversation.card', { number: conversation.card.number, title: conversation.card.title })}>#{conversation.card.number}</span>}
-            {conversation.favorite && <Star size={10} aria-label={t('shell.favorites.heading')} className="shrink-0 text-ink-faint" />}
-            <span className="sidebar-session-signals">{present && <SignalDot signal={present} />}{loop && <SignalDot signal={loop} />}</span>
           </NavLink>}>
           <span className="sidebar-session-actions">
-            <time className="sidebar-session-age" dateTime={new Date(conversation.updatedAt).toISOString()} title={relativeDate(conversation.updatedAt)}>{compactRelativeDate(conversation.updatedAt)}</time>
+            {fields.has('age') ? <time className="sidebar-session-age" dateTime={new Date(conversation.updatedAt).toISOString()} title={relativeDate(conversation.updatedAt)}>{compactRelativeDate(conversation.updatedAt)}</time> : null}
             <Menu onOpenChange={setMenuOpen} trigger={<button type="button" aria-label={t('shell.conversation.actions')} className="sidebar-session-menu" onPointerDown={event => event.stopPropagation()}><MoreHorizontal size={15} /></button>}>
               <ConversationMenuItems variant="dropdown" conversation={conversation} toggleFavorite={toggleFavorite} onRename={() => setEditing(true)} />
             </Menu>

@@ -19,6 +19,8 @@ import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerConsumptionRoutes } from '../src/http/routes/consumption.js'
 import { PriceCatalog, PRICE_SOURCES } from '../src/pricing/catalog.js'
+import { conversationsUsage, usageSummary } from '../src/pricing/conversation-usage.js'
+import { conversationStats } from '../src/conversations/stats.js'
 import { costOf, findPrice, priceKeys, reduceLitellm, reduceModelsDev } from '../src/pricing/prices.js'
 
 const litellm = {
@@ -548,4 +550,28 @@ test('a conversation\'s details count distinct tool calls and price its turns, b
   const empty = (await app.inject({ url: '/api/conversations/hidden/stats', headers: { 'x-user': 'admin' } })).json() as ConversationStatsDto
   assert.equal(empty.costUsd, null)
   assert.equal(empty.toolCalls, 0)
+})
+
+test('list rows and status pushes price a conversation like its details', (t) => {
+  const db = database(t)
+  const prices = catalog(db)
+  conversation(db, 'c', 'claude')
+  conversation(db, 'unpriced', 'codex')
+  conversation(db, 'quiet', 'claude')
+  db.insert(turnUsage).values([
+    { conversationId: 'c', seq: 1, model: 'claude-opus-5-5', ts: 1, userId: 'alice', projectId: 'p', agent: 'claude', inputTokens: 1_000, outputTokens: 200, cacheReadTokens: 5_000 },
+    { conversationId: 'c', seq: 2, model: 'claude-opus-5-5', ts: 2, userId: 'alice', projectId: 'p', agent: 'claude', inputTokens: 500, cacheWriteTokens: 300 },
+    { conversationId: 'unpriced', seq: 1, model: 'gpt-6-astra', ts: 1, userId: 'alice', projectId: 'p', agent: 'codex', inputTokens: 10 },
+    { conversationId: 'unpriced', seq: 2, model: 'no-such-model', ts: 2, userId: 'alice', projectId: 'p', agent: 'codex', inputTokens: 10 },
+  ]).run()
+
+  const listed = conversationsUsage(db, prices, ['c', 'unpriced', 'quiet'])
+  const details = conversationStats(db, prices, 'c')
+  assert.equal(listed.get('c')?.costUsd, details.costUsd)
+  assert.equal(listed.get('c')?.tokens, 1_000 + 200 + 5_000 + 500 + 300)
+  assert.deepEqual(usageSummary(db, prices, 'c'), listed.get('c'))
+  // One model without a public price: no cost rather than a partial sum, tokens still counted.
+  assert.deepEqual(listed.get('unpriced'), { costUsd: null, tokens: 20 })
+  assert.equal(listed.has('quiet'), false)
+  assert.equal(usageSummary(db, prices, 'quiet'), null)
 })

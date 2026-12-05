@@ -25,13 +25,15 @@ import { WORKTREE_STATE_TEXT, WorktreeStateIcon, type WorktreePreviewState } fro
 import { WorktreePullRequest } from './WorktreePullRequest'
 
 /** Keep Git details independent of navigation, including when opening them on a touch device. */
-export function SessionPreview({ conversation, metrics, signals, trigger, children, disabled = false }: {
+export function SessionPreview({ conversation, metrics, signals, trigger, children, disabled = false, treeInRow = false }: {
   conversation: ConversationDto
   metrics: ConversationMetrics
   signals: Signal[]
   trigger: ReactElement
   children?: ReactNode
   disabled?: boolean
+  /** The row already shows the worktree's glyph with its branch: the details button turns to ⓘ rather than repeat it. */
+  treeInRow?: boolean
 }) {
   const t = useTranslate()
   const narrow = useMediaQuery('(max-width: 767px)')
@@ -60,8 +62,8 @@ export function SessionPreview({ conversation, metrics, signals, trigger, childr
         onFocus={(event) => { if (returningFocus.current) event.preventDefault() }}
         aria-label={git ? `${label}. ${t(`worktrees.state.${git}`)}` : label}
         onPointerDown={(event) => event.stopPropagation()}
-        className={cx('sidebar-session-details', !git && 'sidebar-session-info')}>
-        {git ? <WorktreeStateIcon state={git} /> : <Info size={15} />}
+        className={cx('sidebar-session-details', (!git || treeInRow) && 'sidebar-session-info')}>
+        {git && !treeInRow ? <WorktreeStateIcon state={git} /> : <Info size={15} />}
       </DetailsTrigger>}>
       <div className="session-preview-close"><IconButton label={t('common.close')} onClick={() => setPinned(false)}><X size={15} /></IconButton></div>
       {details}

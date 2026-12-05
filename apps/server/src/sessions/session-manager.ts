@@ -6,6 +6,7 @@ import { isUnder } from '../agents/paths.js'
 import { detach } from '../detach.js'
 import { EventEmitter } from 'node:events'
 import { and, eq } from 'drizzle-orm'
+import { statusPatch } from '../conversations/status-change.js'
 import { conversations, permissionRequests, type ConversationRow, type Db } from '@sillage/db'
 import type {
   AgentConfig,
@@ -54,6 +55,7 @@ import { RunnerPool } from './runner-pool.js'
 import { MessageDelivery } from './message-delivery.js'
 import { LiveConfig } from './live-config.js'
 import { CliGate } from './cli-gate.js'
+import type { PriceCatalog } from '../pricing/catalog.js'
 
 export type { ConversationNotifier } from './session-notifications.js'
 
@@ -123,6 +125,8 @@ export class SessionManager {
     copilotAccounts: { store: CopilotAccountStore; homes: CopilotAccountHomes },
     /** Absent in tests that do not look at consumption. */
     usage: TurnUsageRecorder | null = null,
+    /** Prices status pushes' cost like list rows; absent in tests, where pushes carry none. */
+    readonly prices: PriceCatalog | null = null,
   ) {
     this.statusBus.setMaxListeners(200)
     this.cliGate = new CliGate(registry)
@@ -235,7 +239,7 @@ export class SessionManager {
     const managed = this.runners.get(conversationId)
     if (managed) managed.status = status
 
-    this.db.update(conversations).set({ status }).where(eq(conversations.id, conversationId)).run()
+    this.db.update(conversations).set(statusPatch(status)).where(eq(conversations.id, conversationId)).run()
     this.broadcastStatus(conversationId, status, this.isWarm(conversationId))
 
     // Turn just finished: the only point when queued messages can leave without
@@ -262,7 +266,7 @@ export class SessionManager {
       background: warm ? this.backgroundCount(conversationId) : 0,
       loops: warm ? this.loopCount(conversationId) : 0,
       appliedConfig: warm ? this.appliedConfig(conversationId) : null,
-      ...statusSnapshot(this.db, conversationId),
+      ...statusSnapshot(this.db, conversationId, this.prices),
     }
     this.statusBus.emit('status', update)
   }

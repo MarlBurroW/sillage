@@ -1,8 +1,11 @@
 import { and, eq, gt, or } from 'drizzle-orm'
+import { statusPatch } from '../conversations/status-change.js'
 import { conversations, messageDeliveries, permissionRequests, type Db } from '@sillage/db'
 import type { ConversationMetrics } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { conversationMetrics } from '../conversations/metrics.js'
+import type { PriceCatalog } from '../pricing/catalog.js'
+import { usageSummary } from '../pricing/conversation-usage.js'
 
 /**
  * Journal and row bookkeeping shared by the session manager and its collaborators: closing what a
@@ -102,7 +105,7 @@ export function closeInterruptedTurn(db: Db, log: EventLog, conversationId: stri
   expireOpenPrompts(log, conversationId)
   expireLegacyQueuedMessages(db, log, conversationId)
   log.append(conversationId, { type: 'session.ended', reason: 'interrupted' })
-  db.update(conversations).set({ status: 'interrupted' }).where(eq(conversations.id, conversationId)).run()
+  db.update(conversations).set(statusPatch('interrupted')).where(eq(conversations.id, conversationId)).run()
 }
 
 /** At startup no conversations can legitimately run: runners died with the previous process. Leaving `running` would misrepresent state and block messages. */
@@ -146,7 +149,7 @@ export function recoverInterrupted(db: Db, log: EventLog): string[] {
     log.append(row.id, { type: 'session.ended', reason: 'interrupted' })
     db
       .update(conversations)
-      .set({ status: 'interrupted' })
+      .set(statusPatch('interrupted'))
       .where(eq(conversations.id, row.id))
       .run()
   }
@@ -182,8 +185,11 @@ export function recoverInterrupted(db: Db, log: EventLog): string[] {
   return [...stale, ...awaiting].map((row) => row.id)
 }
 
-/** The row-backed part of a status broadcast: last notable event and metrics. */
-export function statusSnapshot(db: Db, conversationId: string): { lastNotableSeq: number; metrics: ConversationMetrics } {
+/**
+ * The row-backed part of a status broadcast: last notable event and metrics. With `prices`, the
+ * metrics carry the conversation's cost, priced like its list row.
+ */
+export function statusSnapshot(db: Db, conversationId: string, prices: PriceCatalog | null = null): { lastNotableSeq: number; metrics: ConversationMetrics } {
   // Reread `lastNotableSeq` and metrics on every broadcast: journals are written
   // before status changes so values are fresh, and transitions occur only a few
   // times per turn. No additional
@@ -196,6 +202,9 @@ export function statusSnapshot(db: Db, conversationId: string): { lastNotableSeq
       contextUsedTokens: conversations.contextUsedTokens,
       contextMaxTokens: conversations.contextMaxTokens,
       model: conversations.model,
+      statusChangedAt: conversations.statusChangedAt,
+      lastExcerpt: conversations.lastExcerpt,
+      lastExcerptRole: conversations.lastExcerptRole,
     })
     .from(conversations)
     .where(eq(conversations.id, conversationId))
@@ -210,7 +219,11 @@ export function statusSnapshot(db: Db, conversationId: string): { lastNotableSeq
         contextUsedTokens: null,
         contextMaxTokens: null,
         model: null,
+        statusChangedAt: null,
+        lastExcerpt: null,
+        lastExcerptRole: null,
       },
+      prices && row ? usageSummary(db, prices, conversationId) : null,
     ),
   }
 }

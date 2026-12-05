@@ -13,6 +13,7 @@ import {
   conversationReads,
   conversations,
   projects,
+  users,
   writeTransaction,
   type ConversationRow,
 } from '@sillage/db'
@@ -57,7 +58,10 @@ import {
   HandoffError,
   readHandoffItems,
 } from '../../conversations/handoff.js'
-import { conversationMetrics } from '../../conversations/metrics.js'
+import { conversationMetrics, type UsageSummary } from '../../conversations/metrics.js'
+import { statusSnapshot } from '../../sessions/session-journal.js'
+import type { PriceCatalog } from '../../pricing/catalog.js'
+import { conversationsUsage } from '../../pricing/conversation-usage.js'
 import type { WebhookService } from '../../webhooks/service.js'
 import { assertWorktreeBelongs } from '../v1/access.js'
 import { advanceCardOnLaunch, assertCardInProject, readCardLink } from './cards.js'
@@ -85,13 +89,18 @@ function draftConversationId(userId: string, projectId: string | null, clientMes
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
-/** Pass `lastReadSeq`, `card` and `favorite` instead of rereading: list routes fetch them in one join, while reading each row would make sidebar work quadratic. */
+/**
+ * Pass `lastReadSeq`, `card` and `favorite` instead of rereading: list routes fetch them in one
+ * join, while reading each row would make sidebar work quadratic. Lists also pass the owner's name
+ * and the priced usage they read for every row at once.
+ */
 export function conversationToDto(
   row: ConversationRow,
   userId: string,
   lastReadSeq: number,
   card: CardLinkDto | null,
   favorite: boolean,
+  listed: { ownerName: string | null; usage: UsageSummary | null } = { ownerName: null, usage: null },
 ): ConversationDto {
   return {
     id: row.id,
@@ -102,6 +111,7 @@ export function conversationToDto(
     userId: row.userId,
     title: row.title,
     titleSetByUser: row.titleSetByUser,
+    ownerName: listed.ownerName,
     agent: row.agent,
     forkedFromId: row.forkedFromId,
     handoffFromId: row.handoffFromId,
@@ -113,7 +123,7 @@ export function conversationToDto(
     costUsd: row.costUsd,
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
-    metrics: conversationMetrics(row),
+    metrics: conversationMetrics(row, listed.usage),
     pinned: row.pinned,
     favorite,
     position: row.position,
@@ -137,6 +147,8 @@ export function registerConversationRoutes(
   registry: AgentRegistry,
   attachments: AttachmentStore,
   webhooks: WebhookService,
+  /** Prices list rows' usage; absent in tests, where rows carry none. */
+  prices: PriceCatalog | null = null,
 ): void {
   /** Resolves outgoing attachments in client-selected order. Unknown IDs, other users' files and already-sent files reject the whole request: silently omitting files would be worse, since users would assume the agent received everything. */
   const resolveAttachments = (userId: string, ids: string[]): OutgoingAttachment[] => {
@@ -201,6 +213,20 @@ export function registerConversationRoutes(
     return conversation
   }
 
+  /** List rows as DTOs, with their usage priced in one read for all of them. */
+  const listedDtos = (
+    rows: { conversation: ConversationRow; ownerName: string | null; lastReadSeq: number | null; favoritedAt: number | null; card: CardLinkDto | null }[],
+    userId: string,
+  ): ConversationDto[] => {
+    const usage = prices ? conversationsUsage(ctx.db, prices, rows.map((row) => row.conversation.id)) : new Map<string, UsageSummary>()
+    return rows.map((row) =>
+      conversationToDto(row.conversation, userId, row.lastReadSeq ?? 0, row.card, row.favoritedAt !== null, {
+        ownerName: row.ownerName,
+        usage: usage.get(row.conversation.id) ?? null,
+      }),
+    )
+  }
+
   /** All visible conversations across projects. The sidebar groups them by project; one request replaces one per project. */
   app.get('/api/conversations', async (request) => {
     const user = requireUser(request)
@@ -208,6 +234,7 @@ export function registerConversationRoutes(
     const rows = ctx.db
       .select({
         conversation: conversations,
+        ownerName: users.displayName,
         lastReadSeq: conversationReads.lastReadSeq,
         favoritedAt: conversationFavorites.createdAt,
         card: {
@@ -218,6 +245,7 @@ export function registerConversationRoutes(
         },
       })
       .from(conversations)
+      .leftJoin(users, eq(users.id, conversations.userId))
       .leftJoin(cards, eq(cards.id, conversations.cardId))
       .leftJoin(projects, eq(projects.id, conversations.projectId))
       .leftJoin(
@@ -241,15 +269,7 @@ export function registerConversationRoutes(
       .orderBy(desc(conversations.pinned), asc(conversations.position))
       .all()
 
-    return rows.map((row) =>
-      conversationToDto(
-        row.conversation,
-        user.id,
-        row.lastReadSeq ?? 0,
-        row.card,
-        row.favoritedAt !== null,
-      ),
-    )
+    return listedDtos(rows, user.id)
   })
 
   app.get('/api/projects/:id/conversations', async (request) => {
@@ -266,6 +286,7 @@ export function registerConversationRoutes(
     const rows = ctx.db
       .select({
         conversation: conversations,
+        ownerName: users.displayName,
         lastReadSeq: conversationReads.lastReadSeq,
         favoritedAt: conversationFavorites.createdAt,
         card: {
@@ -276,6 +297,7 @@ export function registerConversationRoutes(
         },
       })
       .from(conversations)
+      .leftJoin(users, eq(users.id, conversations.userId))
       .leftJoin(cards, eq(cards.id, conversations.cardId))
       .leftJoin(
         conversationReads,
@@ -299,15 +321,7 @@ export function registerConversationRoutes(
       .orderBy(desc(conversations.pinned), asc(conversations.position))
       .all()
 
-    return rows.map((row) =>
-      conversationToDto(
-        row.conversation,
-        user.id,
-        row.lastReadSeq ?? 0,
-        row.card,
-        row.favoritedAt !== null,
-      ),
-    )
+    return listedDtos(rows, user.id)
   })
 
   const creatingDrafts = new Map<string, Promise<ConversationRow>>()
@@ -1086,31 +1100,23 @@ export function registerConversationRoutes(
   })
 }
 
-/** Current status and progress for the WebSocket subscription snapshot. */
+/**
+ * Current status and progress for the WebSocket subscription snapshot: the same row-backed part as
+ * status pushes, so a snapshot never takes back what a push gave (the cost, with `prices`).
+ */
 export function readConversationState(
   ctx: AppContext,
   conversationId: string,
+  prices: PriceCatalog | null = null,
 ): { status: ConversationStatus; lastNotableSeq: number; metrics: ConversationMetrics } | null {
   const row = ctx.db
-    .select({
-      status: conversations.status,
-      lastNotableSeq: conversations.lastNotableSeq,
-      turnCount: conversations.turnCount,
-      journalBytes: conversations.journalBytes,
-      contextUsedTokens: conversations.contextUsedTokens,
-      contextMaxTokens: conversations.contextMaxTokens,
-      model: conversations.model,
-    })
+    .select({ status: conversations.status })
     .from(conversations)
     .where(eq(conversations.id, conversationId))
     .get()
 
   if (!row) return null
-  return {
-    status: row.status,
-    lastNotableSeq: row.lastNotableSeq,
-    metrics: conversationMetrics(row),
-  }
+  return { status: row.status, ...statusSnapshot(ctx.db, conversationId, prices) }
 }
 
 /** Conversations visible to a user for WebSocket subscriptions. */

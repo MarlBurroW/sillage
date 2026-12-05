@@ -1,5 +1,6 @@
 import { applyToolStyle, currentToolStyle, resolveToolStyle, subscribeToolStyle } from './tool-style'
 import { applyThinkingDisplay, currentThinkingDisplay, resolveThinkingDisplay, subscribeThinkingDisplay } from './thinking-display'
+import { applySessionRows, currentSessionRows, resolveSessionRows, subscribeSessionRows } from './session-rows'
 import { useEffect } from 'react'
 import type { AppearancePrefs } from '@sillage/protocol'
 import {
@@ -17,7 +18,7 @@ import { useUserSettings } from './user-settings'
 import { applyTypingIndicator, currentTypingIndicator, resolveTypingIndicator, subscribeTypingIndicator } from './typing-indicator'
 
 /**
- * Theme, code palette, fonts, indicator, and appearance sliders stored on the account. `localStorage`
+ * Theme, code palette, fonts, indicator, session rows and appearance sliders stored on the account. `localStorage`
  * remains the pre-hydration cache read by `index.html` to prevent default-color flashes. The
  * account is authoritative: apply its copy when received and send every local change back.
  */
@@ -37,6 +38,7 @@ function snapshot(): AppearancePrefs {
     typingIndicator: currentTypingIndicator(),
     toolStyle: currentToolStyle(),
     thinkingDisplay: currentThinkingDisplay(),
+    sessionRows: currentSessionRows(),
     fonts: { ...currentFonts() },
     values: { ...currentAppearance() },
   }
@@ -72,6 +74,8 @@ function adopt(prefs: AppearancePrefs): void {
     if (toolStyle !== currentToolStyle()) applyToolStyle(toolStyle)
     const thinkingDisplay = resolveThinkingDisplay(prefs.thinkingDisplay)
     if (thinkingDisplay !== currentThinkingDisplay()) applyThinkingDisplay(thinkingDisplay)
+    const sessionRows = resolveSessionRows(prefs.sessionRows)
+    if (sessionRows !== currentSessionRows()) applySessionRows(sessionRows)
     const typingIndicator = resolveTypingIndicator(prefs.typingIndicator)
     if (typingIndicator !== currentTypingIndicator()) applyTypingIndicator(typingIndicator)
     // A missing or unknown family means the system stack, like a reset on another device.
@@ -118,6 +122,7 @@ export function useAppearanceSync(): void {
       subscribeTypingIndicator(schedulePush),
       subscribeToolStyle(schedulePush),
       subscribeThinkingDisplay(schedulePush),
+      subscribeSessionRows(schedulePush),
       subscribeFonts(schedulePush),
       subscribeAppearance(schedulePush),
     ]
