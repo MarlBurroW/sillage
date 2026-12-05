@@ -357,13 +357,14 @@ test('OpenCode 2 : une session reprise ne recompte pas ce qu’elle avait dépen
   assert.equal(f.count('usage.consumed'), 0)
 })
 
-test('OpenCode 2 : appairage push et espaces ignorés, événement inconnu signalé une fois', async (t) => {
+test('OpenCode 2 : appairage push, espaces et reprise d’outil ignorés, événement inconnu signalé une fois', async (t) => {
   const f = await runner2Fixture(t)
   await f.turn([
     started(),
     { type: 'experimental.push.updated', data: { devices: [] } },
     { type: 'experimental.space.updated', data: { space: 'ui', key: 'k', value: 'v', revision: 1 } },
     { type: 'experimental.space.resync', data: { space: 'ui' } },
+    { type: 'session.tool.durable', data: { sessionID: 'ses_fixture', assistantMessageID: 'msg_a', id: 'call_1', data: { job: 'j1' } } },
     { type: 'experimental.future.thing', data: {} },
     { type: 'experimental.future.thing', data: {} },
     succeeded(),

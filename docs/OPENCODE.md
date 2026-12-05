@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.4.4**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.4.5**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.4.4). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.4.5). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › CLI versions offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -220,6 +220,18 @@ panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown
 one call.
 
 ## Verification
+
+On December 5, 2026, OpenCode **2.4.5** (Linux x64, data directories isolated)
+passed `opencode:types:check` (additions apart from experimental routes: run an
+automation now, machine file reads, a blob `mime` filter; `requireSignature` on
+model compatibility; the `mcp_resilience` flag is gone, Sillage never set it). The
+new `session.tool.durable` event only stores a durable tool's resume handle for
+OpenCode's own restarts, so the runner ignores it. Two real turns on the free
+`opencode/big-pickle` (shell, read, edit; then a declined shell permission) emitted
+no other event the runner does not know. A declined permission now ends the turn
+with `session.execution.interrupted` (reason `user`) after a step failed as
+`aborted`: Sillage closes it as interrupted, without an error. The port-taken error
+still reads `Is port N in use?`.
 
 On December 3, 2026, OpenCode **2.4.4** (Linux x64, data directories isolated)
 passed `opencode:types:check` (additions only, apart from experimental routes:

@@ -2297,7 +2297,7 @@ export interface paths {
         };
         /**
          * List blobs
-         * @description List stored blobs newest first, one session's or every blob. Use cursor.next or cursor.previous to move through the pages. Experimental: may change without compatibility guarantees.
+         * @description List stored blobs newest first, one session's or every blob, or those whose mime type starts with a prefix. Use cursor.next or cursor.previous to move through the pages. Experimental: may change without compatibility guarantees.
          */
         get: operations["experimental.blob.list"];
         put?: never;
@@ -2462,6 +2462,26 @@ export interface paths {
          * @description Resume a paused automation. A missed `at` runs once; repeating timers resume at their next slot. Event watches request replay from their saved cursor. Experimental: may change without compatibility guarantees. Set automations to false in the directory's config to disable access.
          */
         post: operations["experimental.automation.resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/automation/{automationID}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run automation now
+         * @description Run an active timer automation once now. Its schedule stays as it was, so it still runs at its next slot. Event automations run only when their event arrives. Experimental: may change without compatibility guarantees. Set automations to false in the directory's config to disable access.
+         */
+        post: operations["experimental.automation.run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2678,6 +2698,66 @@ export interface paths {
          * @description Ask an online machine's worker to update itself to a version, fetched and verified from its own update source, and return its first answer. `drain` (the default) waits for running commands and port forwards to finish; `force` stops them. The machine lists the new version once it reconnects. An invalid version is a 400 InvalidRequestError, a worker that refuses is a 409 ConflictError, and an offline machine or one that does not answer is a 503 ServiceUnavailableError. Behind the machines flag. Experimental: may change without compatibility guarantees.
          */
         post: operations["experimental.machine.update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/machine/file/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a machine file URL
+         * @description Create a read URL for one machine path that media elements can load without credentials. With a server password it carries a ticket valid for an hour, across any number of range requests, for that exact path only; changing the password revokes it. A path that is not a machine path is a 400 InvalidRequestError; the machine need not be online. Behind the machines flag. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.machine.file.ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/machine/file/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a machine file
+         * @description Stream one file on a paired machine or in a workspace with the same ETag, Last-Modified and single-range support as fs.read. A workspace is woken by the read. A relative path is a 400 InvalidRequestError, a ticket that is invalid, expired or for another path a 401 UnauthorizedError, a file the machine may not open a 403 ForbiddenError, an unknown machine or workspace or a missing file a 404, any other refusal by the machine a 409 ConflictError with its reason, and an offline machine or a workspace that cannot be woken a 503 ServiceUnavailableError. Behind the machines flag. Experimental: may change without compatibility guarantees.
+         */
+        get: operations["experimental.machine.file.read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/machine/file/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a machine directory
+         * @description List the files and directories directly in a directory on a paired machine or in a workspace, directories first. A symlink is listed as what it points to, and a dangling one is left out. Errors as in file.read. Behind the machines flag. Experimental: may change without compatibility guarantees.
+         */
+        get: operations["experimental.machine.file.list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3515,7 +3595,6 @@ export interface components {
                 home_memory?: boolean;
                 project_overlay?: boolean;
                 opencode_api?: boolean;
-                mcp_resilience?: boolean;
                 mcp_skills?: boolean;
                 compaction_jobs?: boolean;
                 sqlite_fts?: boolean;
@@ -3670,6 +3749,7 @@ export interface components {
             supportsPromptCacheKey?: boolean;
             streamUsage?: boolean;
             cacheFormat?: components["schemas"]["Model.CacheFormat"];
+            requireSignature?: boolean;
             supportsThinkingBlockBinding?: boolean;
             supportsEffortUpdates?: boolean;
             supportsSystemUpdates?: boolean;
@@ -3713,6 +3793,7 @@ export interface components {
             supportsPromptCacheKey?: boolean;
             streamUsage?: boolean;
             cacheFormat?: components["schemas"]["Model.CacheFormat"];
+            requireSignature?: boolean;
             mediaInput?: components["schemas"]["Model.MediaInput"];
         };
         "Provider.ID": string;
@@ -4164,6 +4245,12 @@ export interface components {
                 [key: string]: components["schemas"]["Push.Bell"];
             };
         };
+        FileNotFoundErrorEncoded: {
+            /** @enum {string} */
+            _tag: "FileNotFoundError";
+            path: string;
+            message: string;
+        };
         MachineNotFoundErrorEncoded: {
             /** @enum {string} */
             _tag: "MachineNotFoundError";
@@ -4174,6 +4261,18 @@ export interface components {
             /** @enum {string} */
             _tag: "ForbiddenError";
             message: string;
+        };
+        "Machine.FileEntry": {
+            /** @description The entry's machine path; Windows drive paths use forward slashes. */
+            path: string;
+            /** @enum {string} */
+            type: "file" | "directory";
+        };
+        "Machine.FileTicket": {
+            /** @description The server-relative read URL, carrying the ticket when the server has a password. */
+            url: string;
+            /** @description When the ticket expires, in milliseconds. */
+            expires?: number | null;
         };
         "Machine.UpdateResult": {
             machine: string;
@@ -4326,12 +4425,6 @@ export interface components {
             /** @enum {string} */
             _tag: "ArtifactNotFoundError";
             artifactID: string;
-            message: string;
-        };
-        FileNotFoundErrorEncoded: {
-            /** @enum {string} */
-            _tag: "FileNotFoundError";
-            path: string;
             message: string;
         };
         "Artifact.ID": string;
@@ -4714,7 +4807,7 @@ export interface components {
             exitCode?: number;
         };
         V2EventEncoded: string;
-        V2Event: components["schemas"]["location.shutdown"] | components["schemas"]["models-dev.refreshed"] | components["schemas"]["credential.updated"] | components["schemas"]["credential.switched"] | components["schemas"]["integration.updated"] | components["schemas"]["provider.updated"] | components["schemas"]["model.updated"] | components["schemas"]["agent.updated"] | components["schemas"]["session.created"] | components["schemas"]["session.agent.selected"] | components["schemas"]["session.model.selected"] | components["schemas"]["session.moved"] | components["schemas"]["session.renamed"] | components["schemas"]["session.metadata.updated"] | components["schemas"]["session.permissions"] | components["schemas"]["session.viewed"] | components["schemas"]["session.archived"] | components["schemas"]["session.unarchived"] | components["schemas"]["session.usage.updated"] | components["schemas"]["session.deleted"] | components["schemas"]["session.forked"] | components["schemas"]["session.inbox.delivered"] | components["schemas"]["session.inbox.enqueued"] | components["schemas"]["session.inbox.cancelled"] | components["schemas"]["session.inbox.delivery.changed"] | components["schemas"]["session.execution.started"] | components["schemas"]["session.execution.succeeded"] | components["schemas"]["session.execution.failed"] | components["schemas"]["session.execution.interrupted"] | components["schemas"]["session.instructions.updated"] | components["schemas"]["session.synthetic"] | components["schemas"]["session.skill.activated"] | components["schemas"]["session.shell.started"] | components["schemas"]["session.shell.ended"] | components["schemas"]["session.step.started"] | components["schemas"]["session.step.first-token"] | components["schemas"]["session.step.streamed"] | components["schemas"]["session.step.ended"] | components["schemas"]["session.step.failed"] | components["schemas"]["session.text.started"] | components["schemas"]["session.text.delta"] | components["schemas"]["session.text.ended"] | components["schemas"]["session.reasoning.started"] | components["schemas"]["session.reasoning.delta"] | components["schemas"]["session.reasoning.ended"] | components["schemas"]["session.tool.input.started"] | components["schemas"]["session.tool.input.delta"] | components["schemas"]["session.tool.input.ended"] | components["schemas"]["session.tool.called"] | components["schemas"]["session.tool.progress"] | components["schemas"]["session.tool.success"] | components["schemas"]["session.tool.failed"] | components["schemas"]["session.retry.scheduled"] | components["schemas"]["session.compaction.started"] | components["schemas"]["session.compaction.delta"] | components["schemas"]["session.compaction.ended"] | components["schemas"]["session.compaction.failed"] | components["schemas"]["session.revert.staged"] | components["schemas"]["session.revert.cleared"] | components["schemas"]["session.revert.committed"] | components["schemas"]["filesystem.changed"] | components["schemas"]["reference.updated"] | components["schemas"]["permission.asked"] | components["schemas"]["permission.replied"] | components["schemas"]["plugin.updated"] | components["schemas"]["project.updated"] | components["schemas"]["worktree.updated"] | components["schemas"]["worktree.resolved"] | components["schemas"]["command.updated"] | components["schemas"]["config.updated"] | components["schemas"]["skill.updated"] | components["schemas"]["pty.created"] | components["schemas"]["pty.updated"] | components["schemas"]["pty.exited"] | components["schemas"]["pty.deleted"] | components["schemas"]["persistent-pty.added"] | components["schemas"]["persistent-pty.removed"] | components["schemas"]["persistent-pty.updated"] | components["schemas"]["shell.created"] | components["schemas"]["shell.exited"] | components["schemas"]["shell.deleted"] | components["schemas"]["experimental.job.updated"] | components["schemas"]["form.created"] | components["schemas"]["form.replied"] | components["schemas"]["form.cancelled"] | components["schemas"]["websearch.updated"] | components["schemas"]["experimental.push.updated"] | components["schemas"]["artifact.updated"] | components["schemas"]["SessionStatusUpdated"] | components["schemas"]["session.idle"] | components["schemas"]["tui.prompt.append"] | components["schemas"]["tui.command.execute"] | components["schemas"]["tui.toast.show"] | components["schemas"]["tui.session.select"] | components["schemas"]["installation.updated"] | components["schemas"]["installation.update-available"] | components["schemas"]["vcs.branch.updated"] | components["schemas"]["mcp.status.changed"] | components["schemas"]["mcp.resources.changed"] | components["schemas"]["experimental.mcp.event"] | components["schemas"]["experimental.space.resync"] | components["schemas"]["experimental.space.updated"] | components["schemas"]["experimental.space.deleted"] | components["schemas"]["V2Event.rpc"] | components["schemas"]["V2Event.server.connected"];
+        V2Event: components["schemas"]["location.shutdown"] | components["schemas"]["models-dev.refreshed"] | components["schemas"]["credential.updated"] | components["schemas"]["credential.switched"] | components["schemas"]["integration.updated"] | components["schemas"]["provider.updated"] | components["schemas"]["model.updated"] | components["schemas"]["agent.updated"] | components["schemas"]["session.created"] | components["schemas"]["session.agent.selected"] | components["schemas"]["session.model.selected"] | components["schemas"]["session.moved"] | components["schemas"]["session.renamed"] | components["schemas"]["session.metadata.updated"] | components["schemas"]["session.permissions"] | components["schemas"]["session.viewed"] | components["schemas"]["session.archived"] | components["schemas"]["session.unarchived"] | components["schemas"]["session.usage.updated"] | components["schemas"]["session.deleted"] | components["schemas"]["session.forked"] | components["schemas"]["session.inbox.delivered"] | components["schemas"]["session.inbox.enqueued"] | components["schemas"]["session.inbox.cancelled"] | components["schemas"]["session.inbox.delivery.changed"] | components["schemas"]["session.execution.started"] | components["schemas"]["session.execution.succeeded"] | components["schemas"]["session.execution.failed"] | components["schemas"]["session.execution.interrupted"] | components["schemas"]["session.instructions.updated"] | components["schemas"]["session.synthetic"] | components["schemas"]["session.skill.activated"] | components["schemas"]["session.shell.started"] | components["schemas"]["session.shell.ended"] | components["schemas"]["session.step.started"] | components["schemas"]["session.step.first-token"] | components["schemas"]["session.step.streamed"] | components["schemas"]["session.step.ended"] | components["schemas"]["session.step.failed"] | components["schemas"]["session.text.started"] | components["schemas"]["session.text.delta"] | components["schemas"]["session.text.ended"] | components["schemas"]["session.reasoning.started"] | components["schemas"]["session.reasoning.delta"] | components["schemas"]["session.reasoning.ended"] | components["schemas"]["session.tool.input.started"] | components["schemas"]["session.tool.input.delta"] | components["schemas"]["session.tool.input.ended"] | components["schemas"]["session.tool.called"] | components["schemas"]["session.tool.durable"] | components["schemas"]["session.tool.progress"] | components["schemas"]["session.tool.success"] | components["schemas"]["session.tool.failed"] | components["schemas"]["session.retry.scheduled"] | components["schemas"]["session.compaction.started"] | components["schemas"]["session.compaction.delta"] | components["schemas"]["session.compaction.ended"] | components["schemas"]["session.compaction.failed"] | components["schemas"]["session.revert.staged"] | components["schemas"]["session.revert.cleared"] | components["schemas"]["session.revert.committed"] | components["schemas"]["filesystem.changed"] | components["schemas"]["reference.updated"] | components["schemas"]["permission.asked"] | components["schemas"]["permission.replied"] | components["schemas"]["plugin.updated"] | components["schemas"]["project.updated"] | components["schemas"]["worktree.updated"] | components["schemas"]["worktree.resolved"] | components["schemas"]["command.updated"] | components["schemas"]["config.updated"] | components["schemas"]["skill.updated"] | components["schemas"]["pty.created"] | components["schemas"]["pty.updated"] | components["schemas"]["pty.exited"] | components["schemas"]["pty.deleted"] | components["schemas"]["persistent-pty.added"] | components["schemas"]["persistent-pty.removed"] | components["schemas"]["persistent-pty.updated"] | components["schemas"]["shell.created"] | components["schemas"]["shell.exited"] | components["schemas"]["shell.deleted"] | components["schemas"]["experimental.job.updated"] | components["schemas"]["form.created"] | components["schemas"]["form.replied"] | components["schemas"]["form.cancelled"] | components["schemas"]["websearch.updated"] | components["schemas"]["experimental.push.updated"] | components["schemas"]["artifact.updated"] | components["schemas"]["SessionStatusUpdated"] | components["schemas"]["session.idle"] | components["schemas"]["tui.prompt.append"] | components["schemas"]["tui.command.execute"] | components["schemas"]["tui.toast.show"] | components["schemas"]["tui.session.select"] | components["schemas"]["installation.updated"] | components["schemas"]["installation.update-available"] | components["schemas"]["vcs.branch.updated"] | components["schemas"]["mcp.status.changed"] | components["schemas"]["mcp.resources.changed"] | components["schemas"]["experimental.mcp.event"] | components["schemas"]["experimental.space.resync"] | components["schemas"]["experimental.space.updated"] | components["schemas"]["experimental.space.deleted"] | components["schemas"]["V2Event.rpc"] | components["schemas"]["V2Event.server.connected"];
         "V2Event.server.connected": {
             id: components["schemas"]["Event.ID"];
             metadata?: Record<string, unknown> | null;
@@ -5295,7 +5388,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5306,7 +5399,7 @@ export interface components {
             };
         };
         /** @enum {number} */
-        "Event.VersionEncoded_48": 1;
+        "Event.VersionEncoded_49": 1;
         "Event.Seq": number;
         "worktree.updated": {
             id: components["schemas"]["Event.ID"];
@@ -5433,7 +5526,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5451,7 +5544,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5467,7 +5560,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5491,7 +5584,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5531,7 +5624,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5572,7 +5665,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5591,7 +5684,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5611,7 +5704,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_38"];
+                version: components["schemas"]["Event.VersionEncoded_39"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5641,7 +5734,7 @@ export interface components {
             text: string;
         };
         /** @enum {number} */
-        "Event.VersionEncoded_38": 2;
+        "Event.VersionEncoded_39": 2;
         "session.tool.success": {
             id: components["schemas"]["Event.ID"];
             created: number;
@@ -5651,7 +5744,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_38"];
+                version: components["schemas"]["Event.VersionEncoded_39"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5680,6 +5773,25 @@ export interface components {
                 metadata: Record<string, unknown>;
             };
         };
+        "session.tool.durable": {
+            id: components["schemas"]["Event.ID"];
+            created: number;
+            metadata?: Record<string, unknown>;
+            /** @enum {string} */
+            type: "session.tool.durable";
+            durable: {
+                aggregateID: string;
+                seq: components["schemas"]["Event.Seq"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
+            };
+            location?: components["schemas"]["Location.Ref"];
+            data: {
+                sessionID: components["schemas"]["Session.ID"];
+                assistantMessageID: components["schemas"]["Session.Message.ID"];
+                id: string;
+                data: unknown;
+            };
+        };
         "session.tool.called": {
             id: components["schemas"]["Event.ID"];
             created: number;
@@ -5689,7 +5801,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5710,7 +5822,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5743,7 +5855,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5762,7 +5874,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5796,7 +5908,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5815,7 +5927,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5849,7 +5961,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5867,7 +5979,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5893,7 +6005,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5918,7 +6030,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5935,7 +6047,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5952,7 +6064,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5973,7 +6085,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -5996,7 +6108,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6013,7 +6125,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6034,7 +6146,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6053,7 +6165,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_38"];
+                version: components["schemas"]["Event.VersionEncoded_39"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6074,7 +6186,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6092,7 +6204,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6109,7 +6221,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6125,7 +6237,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6141,7 +6253,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6164,7 +6276,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6181,7 +6293,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6271,7 +6383,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6288,7 +6400,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_38"];
+                version: components["schemas"]["Event.VersionEncoded_39"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6328,7 +6440,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_38"];
+                version: components["schemas"]["Event.VersionEncoded_39"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6357,7 +6469,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6373,7 +6485,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6389,7 +6501,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6406,7 +6518,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6423,7 +6535,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6441,7 +6553,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6458,7 +6570,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6477,7 +6589,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6495,7 +6607,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -6513,7 +6625,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -7594,6 +7706,7 @@ export interface components {
             status: "running";
             input: Record<string, unknown>;
             metadata: Record<string, unknown>;
+            data?: unknown;
         };
         "Session.Message.ToolState.Streaming": {
             /** @enum {string} */
@@ -7790,7 +7903,7 @@ export interface components {
             aggregateID: string;
             seq?: components["schemas"]["Event.Seq"];
         };
-        "Session.Event.Durable": components["schemas"]["session.created"] | components["schemas"]["session.agent.selected"] | components["schemas"]["session.model.selected"] | components["schemas"]["session.moved"] | components["schemas"]["session.renamed"] | components["schemas"]["session.metadata.updated"] | components["schemas"]["session.permissions"] | components["schemas"]["session.viewed"] | components["schemas"]["session.archived"] | components["schemas"]["session.unarchived"] | components["schemas"]["session.deleted"] | components["schemas"]["session.forked"] | components["schemas"]["session.inbox.delivered"] | components["schemas"]["session.inbox.enqueued"] | components["schemas"]["session.inbox.cancelled"] | components["schemas"]["session.inbox.delivery.changed"] | components["schemas"]["session.execution.started"] | components["schemas"]["session.execution.succeeded"] | components["schemas"]["session.execution.failed"] | components["schemas"]["session.execution.interrupted"] | components["schemas"]["session.instructions.updated"] | components["schemas"]["session.synthetic"] | components["schemas"]["session.skill.activated"] | components["schemas"]["session.shell.started"] | components["schemas"]["session.shell.ended"] | components["schemas"]["session.step.started"] | components["schemas"]["session.step.first-token"] | components["schemas"]["session.step.streamed"] | components["schemas"]["session.step.ended"] | components["schemas"]["session.step.failed"] | components["schemas"]["session.text.started"] | components["schemas"]["session.text.ended"] | components["schemas"]["session.reasoning.started"] | components["schemas"]["session.reasoning.ended"] | components["schemas"]["session.tool.input.started"] | components["schemas"]["session.tool.input.ended"] | components["schemas"]["session.tool.called"] | components["schemas"]["session.tool.success"] | components["schemas"]["session.tool.failed"] | components["schemas"]["session.retry.scheduled"] | components["schemas"]["session.compaction.started"] | components["schemas"]["session.compaction.ended"] | components["schemas"]["session.compaction.failed"] | components["schemas"]["session.revert.staged"] | components["schemas"]["session.revert.cleared"] | components["schemas"]["session.revert.committed"] | components["schemas"]["session.usage.recorded"] | components["schemas"]["session.message.content.updated"];
+        "Session.Event.Durable": components["schemas"]["session.created"] | components["schemas"]["session.agent.selected"] | components["schemas"]["session.model.selected"] | components["schemas"]["session.moved"] | components["schemas"]["session.renamed"] | components["schemas"]["session.metadata.updated"] | components["schemas"]["session.permissions"] | components["schemas"]["session.viewed"] | components["schemas"]["session.archived"] | components["schemas"]["session.unarchived"] | components["schemas"]["session.deleted"] | components["schemas"]["session.forked"] | components["schemas"]["session.inbox.delivered"] | components["schemas"]["session.inbox.enqueued"] | components["schemas"]["session.inbox.cancelled"] | components["schemas"]["session.inbox.delivery.changed"] | components["schemas"]["session.execution.started"] | components["schemas"]["session.execution.succeeded"] | components["schemas"]["session.execution.failed"] | components["schemas"]["session.execution.interrupted"] | components["schemas"]["session.instructions.updated"] | components["schemas"]["session.synthetic"] | components["schemas"]["session.skill.activated"] | components["schemas"]["session.shell.started"] | components["schemas"]["session.shell.ended"] | components["schemas"]["session.step.started"] | components["schemas"]["session.step.first-token"] | components["schemas"]["session.step.streamed"] | components["schemas"]["session.step.ended"] | components["schemas"]["session.step.failed"] | components["schemas"]["session.text.started"] | components["schemas"]["session.text.ended"] | components["schemas"]["session.reasoning.started"] | components["schemas"]["session.reasoning.ended"] | components["schemas"]["session.tool.input.started"] | components["schemas"]["session.tool.input.ended"] | components["schemas"]["session.tool.called"] | components["schemas"]["session.tool.durable"] | components["schemas"]["session.tool.success"] | components["schemas"]["session.tool.failed"] | components["schemas"]["session.retry.scheduled"] | components["schemas"]["session.compaction.started"] | components["schemas"]["session.compaction.ended"] | components["schemas"]["session.compaction.failed"] | components["schemas"]["session.revert.staged"] | components["schemas"]["session.revert.cleared"] | components["schemas"]["session.revert.committed"] | components["schemas"]["session.usage.recorded"] | components["schemas"]["session.message.content.updated"];
         "session.message.content.updated": {
             id: components["schemas"]["Event.ID"];
             created: number;
@@ -7800,7 +7913,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -7857,6 +7970,7 @@ export interface components {
             status: "running";
             input: Record<string, unknown>;
             metadata: Record<string, unknown>;
+            data?: unknown;
         };
         "Session.Message.Assistant.Reasoning_1": {
             /** @enum {string} */
@@ -7883,7 +7997,7 @@ export interface components {
             durable: {
                 aggregateID: string;
                 seq: components["schemas"]["Event.Seq"];
-                version: components["schemas"]["Event.VersionEncoded_48"];
+                version: components["schemas"]["Event.VersionEncoded_49"];
             };
             location?: components["schemas"]["Location.Ref"];
             data: {
@@ -14031,6 +14145,15 @@ export interface operations {
                     "application/json": components["schemas"]["SessionNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
                 };
             };
+            /** @description ConflictError */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictErrorEncoded"];
+                };
+            };
         };
     };
     "session.permission.get": {
@@ -14769,7 +14892,7 @@ export interface operations {
     "event.subscribe": {
         parameters: {
             query?: {
-                types?: ("location.shutdown" | "models-dev.refreshed" | "credential.updated" | "credential.switched" | "integration.updated" | "provider.updated" | "model.updated" | "agent.updated" | "session.created" | "session.agent.selected" | "session.model.selected" | "session.moved" | "session.renamed" | "session.metadata.updated" | "session.permissions" | "session.viewed" | "session.archived" | "session.unarchived" | "session.usage.updated" | "session.deleted" | "session.forked" | "session.inbox.delivered" | "session.inbox.enqueued" | "session.inbox.cancelled" | "session.inbox.delivery.changed" | "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.instructions.updated" | "session.synthetic" | "session.skill.activated" | "session.shell.started" | "session.shell.ended" | "session.step.started" | "session.step.first-token" | "session.step.streamed" | "session.step.ended" | "session.step.failed" | "session.text.started" | "session.text.delta" | "session.text.ended" | "session.reasoning.started" | "session.reasoning.delta" | "session.reasoning.ended" | "session.tool.input.started" | "session.tool.input.delta" | "session.tool.input.ended" | "session.tool.called" | "session.tool.progress" | "session.tool.success" | "session.tool.failed" | "session.retry.scheduled" | "session.compaction.started" | "session.compaction.delta" | "session.compaction.ended" | "session.compaction.failed" | "session.revert.staged" | "session.revert.cleared" | "session.revert.committed" | "filesystem.changed" | "reference.updated" | "permission.asked" | "permission.replied" | "plugin.updated" | "project.updated" | "worktree.updated" | "worktree.resolved" | "command.updated" | "config.updated" | "skill.updated" | "pty.created" | "pty.updated" | "pty.exited" | "pty.deleted" | "persistent-pty.added" | "persistent-pty.removed" | "persistent-pty.updated" | "shell.created" | "shell.exited" | "shell.deleted" | "experimental.job.updated" | "form.created" | "form.replied" | "form.cancelled" | "websearch.updated" | "experimental.push.updated" | "artifact.updated" | "session.status" | "session.idle" | "tui.prompt.append" | "tui.command.execute" | "tui.toast.show" | "tui.session.select" | "installation.updated" | "installation.update-available" | "vcs.branch.updated" | "mcp.status.changed" | "mcp.resources.changed" | "experimental.mcp.event") | string | (("location.shutdown" | "models-dev.refreshed" | "credential.updated" | "credential.switched" | "integration.updated" | "provider.updated" | "model.updated" | "agent.updated" | "session.created" | "session.agent.selected" | "session.model.selected" | "session.moved" | "session.renamed" | "session.metadata.updated" | "session.permissions" | "session.viewed" | "session.archived" | "session.unarchived" | "session.usage.updated" | "session.deleted" | "session.forked" | "session.inbox.delivered" | "session.inbox.enqueued" | "session.inbox.cancelled" | "session.inbox.delivery.changed" | "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.instructions.updated" | "session.synthetic" | "session.skill.activated" | "session.shell.started" | "session.shell.ended" | "session.step.started" | "session.step.first-token" | "session.step.streamed" | "session.step.ended" | "session.step.failed" | "session.text.started" | "session.text.delta" | "session.text.ended" | "session.reasoning.started" | "session.reasoning.delta" | "session.reasoning.ended" | "session.tool.input.started" | "session.tool.input.delta" | "session.tool.input.ended" | "session.tool.called" | "session.tool.progress" | "session.tool.success" | "session.tool.failed" | "session.retry.scheduled" | "session.compaction.started" | "session.compaction.delta" | "session.compaction.ended" | "session.compaction.failed" | "session.revert.staged" | "session.revert.cleared" | "session.revert.committed" | "filesystem.changed" | "reference.updated" | "permission.asked" | "permission.replied" | "plugin.updated" | "project.updated" | "worktree.updated" | "worktree.resolved" | "command.updated" | "config.updated" | "skill.updated" | "pty.created" | "pty.updated" | "pty.exited" | "pty.deleted" | "persistent-pty.added" | "persistent-pty.removed" | "persistent-pty.updated" | "shell.created" | "shell.exited" | "shell.deleted" | "experimental.job.updated" | "form.created" | "form.replied" | "form.cancelled" | "websearch.updated" | "experimental.push.updated" | "artifact.updated" | "session.status" | "session.idle" | "tui.prompt.append" | "tui.command.execute" | "tui.toast.show" | "tui.session.select" | "installation.updated" | "installation.update-available" | "vcs.branch.updated" | "mcp.status.changed" | "mcp.resources.changed" | "experimental.mcp.event") | string)[];
+                types?: ("location.shutdown" | "models-dev.refreshed" | "credential.updated" | "credential.switched" | "integration.updated" | "provider.updated" | "model.updated" | "agent.updated" | "session.created" | "session.agent.selected" | "session.model.selected" | "session.moved" | "session.renamed" | "session.metadata.updated" | "session.permissions" | "session.viewed" | "session.archived" | "session.unarchived" | "session.usage.updated" | "session.deleted" | "session.forked" | "session.inbox.delivered" | "session.inbox.enqueued" | "session.inbox.cancelled" | "session.inbox.delivery.changed" | "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.instructions.updated" | "session.synthetic" | "session.skill.activated" | "session.shell.started" | "session.shell.ended" | "session.step.started" | "session.step.first-token" | "session.step.streamed" | "session.step.ended" | "session.step.failed" | "session.text.started" | "session.text.delta" | "session.text.ended" | "session.reasoning.started" | "session.reasoning.delta" | "session.reasoning.ended" | "session.tool.input.started" | "session.tool.input.delta" | "session.tool.input.ended" | "session.tool.called" | "session.tool.durable" | "session.tool.progress" | "session.tool.success" | "session.tool.failed" | "session.retry.scheduled" | "session.compaction.started" | "session.compaction.delta" | "session.compaction.ended" | "session.compaction.failed" | "session.revert.staged" | "session.revert.cleared" | "session.revert.committed" | "filesystem.changed" | "reference.updated" | "permission.asked" | "permission.replied" | "plugin.updated" | "project.updated" | "worktree.updated" | "worktree.resolved" | "command.updated" | "config.updated" | "skill.updated" | "pty.created" | "pty.updated" | "pty.exited" | "pty.deleted" | "persistent-pty.added" | "persistent-pty.removed" | "persistent-pty.updated" | "shell.created" | "shell.exited" | "shell.deleted" | "experimental.job.updated" | "form.created" | "form.replied" | "form.cancelled" | "websearch.updated" | "experimental.push.updated" | "artifact.updated" | "session.status" | "session.idle" | "tui.prompt.append" | "tui.command.execute" | "tui.toast.show" | "tui.session.select" | "installation.updated" | "installation.update-available" | "vcs.branch.updated" | "mcp.status.changed" | "mcp.resources.changed" | "experimental.mcp.event") | string | (("location.shutdown" | "models-dev.refreshed" | "credential.updated" | "credential.switched" | "integration.updated" | "provider.updated" | "model.updated" | "agent.updated" | "session.created" | "session.agent.selected" | "session.model.selected" | "session.moved" | "session.renamed" | "session.metadata.updated" | "session.permissions" | "session.viewed" | "session.archived" | "session.unarchived" | "session.usage.updated" | "session.deleted" | "session.forked" | "session.inbox.delivered" | "session.inbox.enqueued" | "session.inbox.cancelled" | "session.inbox.delivery.changed" | "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.instructions.updated" | "session.synthetic" | "session.skill.activated" | "session.shell.started" | "session.shell.ended" | "session.step.started" | "session.step.first-token" | "session.step.streamed" | "session.step.ended" | "session.step.failed" | "session.text.started" | "session.text.delta" | "session.text.ended" | "session.reasoning.started" | "session.reasoning.delta" | "session.reasoning.ended" | "session.tool.input.started" | "session.tool.input.delta" | "session.tool.input.ended" | "session.tool.called" | "session.tool.durable" | "session.tool.progress" | "session.tool.success" | "session.tool.failed" | "session.retry.scheduled" | "session.compaction.started" | "session.compaction.delta" | "session.compaction.ended" | "session.compaction.failed" | "session.revert.staged" | "session.revert.cleared" | "session.revert.committed" | "filesystem.changed" | "reference.updated" | "permission.asked" | "permission.replied" | "plugin.updated" | "project.updated" | "worktree.updated" | "worktree.resolved" | "command.updated" | "config.updated" | "skill.updated" | "pty.created" | "pty.updated" | "pty.exited" | "pty.deleted" | "persistent-pty.added" | "persistent-pty.removed" | "persistent-pty.updated" | "shell.created" | "shell.exited" | "shell.deleted" | "experimental.job.updated" | "form.created" | "form.replied" | "form.cancelled" | "websearch.updated" | "experimental.push.updated" | "artifact.updated" | "session.status" | "session.idle" | "tui.prompt.append" | "tui.command.execute" | "tui.toast.show" | "tui.session.select" | "installation.updated" | "installation.update-available" | "vcs.branch.updated" | "mcp.status.changed" | "mcp.resources.changed" | "experimental.mcp.event") | string)[];
             };
             header?: never;
             path?: never;
@@ -15955,6 +16078,7 @@ export interface operations {
         parameters: {
             query?: {
                 sessionID?: components["schemas"]["Session.ID"];
+                mime?: string;
                 limit?: string;
                 cursor?: components["schemas"]["Blob.ListCursor"];
             };
@@ -16607,6 +16731,66 @@ export interface operations {
         };
     };
     "experimental.automation.resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationID: components["schemas"]["Automation.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Automation.Info"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
+                };
+            };
+            /** @description AutomationNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.automation.run": {
         parameters: {
             query?: never;
             header?: never;
@@ -17553,6 +17737,212 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MachineNotFoundErrorEncoded"];
+                };
+            };
+            /** @description ConflictError */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.machine.file.ticket": {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Machine.FileTicket"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.machine.file.read": {
+        parameters: {
+            query: {
+                path: string;
+                ticket?: string & unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
+                };
+            };
+            /** @description MachineNotFoundError | FileNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineNotFoundErrorEncoded"] | components["schemas"]["FileNotFoundErrorEncoded"];
+                };
+            };
+            /** @description ConflictError */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.machine.file.list": {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Machine.FileEntry"][];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
+                };
+            };
+            /** @description MachineNotFoundError | FileNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineNotFoundErrorEncoded"] | components["schemas"]["FileNotFoundErrorEncoded"];
                 };
             };
             /** @description ConflictError */

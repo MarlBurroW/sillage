@@ -109,6 +109,9 @@ const NOISE = [
   'experimental.push.',
   // Client key-value spaces (2.4.3): only streams that subscribe get them, Sillage never does.
   'experimental.space.',
+  // Resume handle of a durable tool (2.4.5), kept for OpenCode's own restarts; the call's
+  // input and result still arrive through called/success/failed.
+  'session.tool.durable',
   'session.status', 'session.idle', 'V2Event.',
 ]
 
