@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.120**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.121**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,9 +8,9 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117**, **1.0.118**, **1.0.119** and **1.0.120** were then
-compared with it on the scripted provider only (see [1.0.117](#10117),
-[1.0.118](#10118), [1.0.119](#10119) and [1.0.120](#10120)):
+cover the same ground; **1.0.117** to **1.0.121** were then compared with it on the
+scripted provider only (see [1.0.117](#10117), [1.0.118](#10118), [1.0.119](#10119),
+[1.0.120](#10120) and [1.0.121](#10121)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -389,6 +389,26 @@ with its Plan mode, so accounts keep their history across the upgrade. What diff
 - The release notes say Copilot now recovers by itself from authorization errors caused
   by a plan change, which should spare a re-sign-in in Sillage after a plan switch; not
   probed (it needs a signed-in account changing plans).
+
+## 1.0.121
+
+Compared with 1.0.120 on the scripted provider (5 Dec 2026), with fresh `COPILOT_HOME`
+and `COPILOT_CACHE_HOME` folders; no signed-in turn. The help topics, the `initialize`
+and `session/new` answers (models, modes, the three session options), the command list,
+the frames of a turn with a shell call in Plan mode, and a `session/load` followed by a
+turn are identical. Sessions written by 1.0.120 and by 1.0.116 both resume under 1.0.121
+with their Plan mode and history. What differs:
+
+- The model is offered one more tool, `lexical_code_search` (`query`, `limit`): a search of
+  code indexed on GitHub, next to the existing `semantic_code_search`. Sillage shows both
+  under their own name with Copilot's title, as for any tool without a canonical one.
+- `session-events.schema.json` adds only optional `hostInstructionsBefore` and
+  `hostInstructionsAfter` arrays on `user.message`, filled by the SDK's
+  `session.sendMessages`, which ACP does not expose. `api.schema.json` adds only
+  experimental, internal SDK methods.
+- The release notes' permission changes (Git branch and tag commands follow normal shell
+  approval rules; saved MCP tool approvals no longer approve sampling) reach Sillage as
+  ordinary permission requests; nothing to adapt.
 
 ## Sources
 

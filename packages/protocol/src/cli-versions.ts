@@ -40,7 +40,7 @@ export const PREFERRED_CLI_RELEASES: Record<AgentKind, PreferredCliRelease> = {
   opencode: { package: '@opencode/cli', version: '2.4.5', alsoSupported: ['1.19.5'], replaces: ['opencode-ai'] },
   antigravity: { package: 'antigravity-acp', version: '1.5.2' },
   grok: { package: '@xai-official/grok', version: '1.0.104' },
-  copilot: { package: '@github/copilot', version: '1.0.120' },
+  copilot: { package: '@github/copilot', version: '1.0.121' },
 }
 
 interface Parsed {
