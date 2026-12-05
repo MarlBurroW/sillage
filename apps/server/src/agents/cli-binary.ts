@@ -86,13 +86,14 @@ function pathExt(env: NodeJS.ProcessEnv): string | undefined {
   return env.PATHEXT ?? Object.entries(env).find(([key]) => key.toUpperCase() === 'PATHEXT')?.[1]
 }
 
-/** Version number from `--version`. CLI wrappers differ ('2.1.0 (Claude Code)', 'codex-cli 0.5.1'); retain the first version-like group, otherwise the line. Null for unusable responses: present without version is better than missing. */
-async function probeVersion(binary: string): Promise<string | null> {
+/** Version number from `--version`. CLI wrappers differ ('2.1.0 (Claude Code)', 'codex-cli 0.5.1'); retain the first version-like group, otherwise the line. Null for unusable responses: present without version is better than missing. `env` replaces the daemon's environment for CLIs whose answer depends on it: it must be the one their sessions get, or the version shown is not the one that runs. */
+export async function probeVersion(binary: string, env?: NodeJS.ProcessEnv): Promise<string | null> {
   try {
     const launch = launchOf(binary)
     const { stdout } = await run(launch.command, [...launch.args, '--version'], {
       timeout: VERSION_TIMEOUT_MS,
       windowsHide: true,
+      ...(env ? { env } : {}),
     })
     const line = stdout.trim().split('\n')[0]?.trim()
     if (!line) return null

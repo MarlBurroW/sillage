@@ -111,6 +111,18 @@ test('Copilot launch passes the Auto profile only for Auto, skills one by one an
   assert.equal(fixed.env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS, undefined)
 })
 
+test('Copilot version probe reports the installed build, not a newer one left in the package cache', async (t) => {
+  // The real binary runs the newest build unpacked in its cache unless auto-update is off, as it
+  // is for sessions: the probe must ask under the same environment (seen on 1.0.116 / 1.0.120).
+  const root = await mkdtemp(join(tmpdir(), 'sillage-copilot-version-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const binary = join(root, 'copilot')
+  await writeFile(binary, '#!/bin/sh\nif [ "$COPILOT_AUTO_UPDATE" = false ]; then echo "GitHub Copilot CLI 1.0.116."; else echo "GitHub Copilot CLI 1.0.120."; fi\n')
+  await chmod(binary, 0o755)
+  const adapter = new CopilotAdapter({ agents: { copilot: { binary, enabled: true } }, paths: { agents: join(root, 'agents'), copilot: join(root, 'state') } } as unknown as Config)
+  assert.equal((await adapter.cli.describe()).version, '1.0.116')
+})
+
 test('Copilot tools take their native name when announced, and their shape otherwise', () => {
   const native = (name: string) => ({ name, mcpServer: null, mcpTool: null })
   // Named by `assistant.message`, with Claude-style arguments.

@@ -2,10 +2,11 @@ import { AGENT_CAPABILITIES, CLI_DEFAULT, type AgentConfig, type AgentModelsDto,
 import { join } from 'node:path'
 import type { Config } from '../../config.js'
 import { describeEdit } from '../acp/content.js'
-import { CliBinary } from '../cli-binary.js'
+import { CliBinary, probeVersion } from '../cli-binary.js'
 import { ForkError, type AgentAdapter, type DescribeEditArgs } from '../registry.js'
 import type { AgentRunner, RunnerContext } from '../types.js'
 import { CopilotCatalog } from './catalog.js'
+import { COPILOT_ISOLATION_ENV, copilotProcessEnv } from './launch.js'
 import { CopilotRunner } from './runner.js'
 import { copilotUsage, readObservedQuotas, saveObservedQuotas, type ObservedQuota } from './usage.js'
 
@@ -29,7 +30,11 @@ export class CopilotAdapter implements AgentAdapter {
 
   constructor(config: Config) {
     this.binary = config.agents.copilot.binary
-    this.cli = new CliBinary(this.kind, this.label, this.binary, config.agents.copilot.enabled, config.paths.agents)
+    // Without the sessions' isolation, the binary reports the newest build left in its package
+    // cache rather than the installed one it runs under `COPILOT_AUTO_UPDATE=false`: Settings
+    // showed the target as installed while sessions ran an older release (1.0.120 over 1.0.116).
+    this.cli = new CliBinary(this.kind, this.label, this.binary, config.agents.copilot.enabled, config.paths.agents,
+      (binary) => probeVersion(binary, copilotProcessEnv(COPILOT_ISOLATION_ENV)))
     this.stateDir = config.paths.copilot
     this.catalog = new CopilotCatalog(() => this.cli.executable(), join(this.stateDir, 'catalog'))
     this.observedFile = join(this.stateDir, 'quota.json')
