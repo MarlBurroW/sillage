@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import Fastify from 'fastify'
+import { eq } from 'drizzle-orm'
+import { conversations, notificationRecords, openDatabase, projects, runMigrations, scheduledTasks, userSettings, users } from '@sillage/db'
+import { NOTIFICATION_RETENTION_DAYS, type NotificationDto, type NotificationPageDto, type PushPayload } from '@sillage/protocol'
+import type { Config } from '../src/config.js'
+import { DecisionService } from '../src/decisions/service.js'
+import { registerErrorHandler } from '../src/http/errors.js'
+import { registerNotificationRoutes } from '../src/http/routes/notifications.js'
+import { Notifications, type OutgoingNotification } from '../src/notifications/dispatcher.js'
+import type { PushService } from '../src/push/push-service.js'
+import type { SessionManager } from '../src/sessions/session-manager.js'
+
+async function harness(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-notification-history-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  t.after(() => sqlite.close())
+  for (const id of ['owner', 'other']) db.insert(users).values({ id, username: id, displayName: id, passwordHash: '', createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'project', name: 'Nimbus', workspacePath: dir, ownerId: 'owner', visibility: 'private', createdAt: 1 }).run()
+
+  const pushed: PushPayload[] = []
+  const push = { notify: async (_userId: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService
+  const changed: string[] = []
+  let watching = false
+  const notifications = new Notifications(db, push)
+  notifications.setPresence({
+    visibleEndpoints: () => new Set(),
+    watchesVisibly: () => watching,
+    toast: () => {},
+    decisionsChanged: () => {},
+    notificationsChanged: (userId) => { changed.push(userId) },
+  })
+  const watch = (value: boolean) => { watching = value }
+  const rows = () => db.select().from(notificationRecords).all()
+  return { db, notifications, pushed, changed, watch, rows }
+}
+
+const request = (conversationId: string, detail: string): OutgoingNotification => ({
+  kind: 'cliRequest',
+  conversationId,
+  source: { type: 'conversation', id: conversationId },
+  projectId: 'project',
+  push: { title: 'Approval', body: 'Session', url: `/p/project/c/${conversationId}`, tag: conversationId, kind: 'permission' },
+  toast: { kind: 'cliRequest', request: 'permission', conversationId, projectId: 'project', conversationTitle: 'Session', detail },
+})
+
+const failure = (taskId: string): OutgoingNotification => ({
+  kind: 'scheduleFailed',
+  source: { type: 'schedule', id: taskId },
+  projectId: 'project',
+  push: { title: 'A scheduled task is failing', body: 'Nightly', url: `/p/project/schedules/${taskId}`, tag: `schedule-${taskId}`, kind: 'scheduleFailed' },
+  toast: { kind: 'scheduleFailed', taskId, projectId: 'project', taskName: 'Nightly', error: 'boom' },
+})
+
+test('notification history: kept whatever the switches, never when watched, never for turn completions', async (t) => {
+  const { db, notifications, pushed, changed, watch, rows } = await harness(t)
+
+  await notifications.dispatch('owner', request('c1', 'Bash : npm test'))
+  assert.equal(rows().length, 1)
+  assert.equal(pushed.length, 1)
+  assert.deepEqual(changed, ['owner'], 'Open tabs reread the history')
+  const [kept] = rows()
+  assert.equal(kept!.projectId, 'project')
+  assert.equal(JSON.parse(kept!.data!).detail, 'Bash : npm test', 'The toast facts are kept for text in the reader’s language')
+
+  watch(true)
+  await notifications.dispatch('owner', request('c2', 'Bash : ls'))
+  assert.equal(rows().length, 1, 'Nobody was told anything, so there is nothing to keep')
+  watch(false)
+
+  await notifications.dispatch('owner', {
+    kind: 'turnCompleted', conversationId: 'c3', source: null,
+    push: { title: 'Done', body: 'Session', url: '/c/c3', tag: 'c3', kind: 'turnCompleted' },
+  })
+  assert.equal(rows().length, 1, 'Activity’s unread section already shows finished turns')
+  assert.equal(pushed.length, 2, 'Not kept, still pushed')
+
+  db.insert(userSettings).values({ userId: 'owner', data: JSON.stringify({ notifications: { decision: true, cliRequest: true, turnCompleted: true, scheduleFailed: false } }) }).run()
+  await notifications.dispatch('owner', failure('task'))
+  assert.equal(pushed.length, 2, 'Turned off: no push')
+  assert.equal(rows().length, 2, 'Switches decide what interrupts, not what is kept')
+})
+
+test('notification history: repeats merge until read or resolved, then start a new entry', async (t) => {
+  const { notifications, rows } = await harness(t)
+
+  await notifications.dispatch('owner', request('c1', 'Bash : npm test'))
+  await notifications.dispatch('owner', request('c1', 'Edit : README.md'))
+  assert.equal(rows().length, 1, 'A second request in the same session updates the open row')
+  assert.equal(JSON.parse(rows()[0]!.data!).detail, 'Edit : README.md')
+
+  notifications.markRead('owner', [rows()[0]!.id])
+  await notifications.dispatch('owner', request('c1', 'Bash : git push'))
+  assert.equal(rows().length, 2, 'Once read, the next occurrence is a new episode')
+
+  notifications.resolve({ type: 'conversation', id: 'c1' }, 'cliRequest')
+  await notifications.dispatch('owner', request('c1', 'Bash : rm -rf dist'))
+  assert.equal(rows().length, 3, 'Once resolved, too')
+
+  await notifications.dispatch('other', request('c1', 'Bash : npm test'))
+  assert.equal(rows().length, 4, 'Each account keeps its own rows')
+})
+
+test('notification history: sources settle their notifications, and Activity lists only the rest', async (t) => {
+  const { notifications, changed } = await harness(t)
+
+  await notifications.dispatch('owner', request('c1', 'Bash : npm test'))
+  await notifications.dispatch('owner', {
+    kind: 'usageLimit', conversationId: 'c1', source: { type: 'conversation', id: 'c1' }, projectId: 'project',
+    push: { title: 'Limit', body: 'Session', url: '/p/project/c/c1', tag: 'usage-limit-c1', kind: 'usageLimit' },
+    toast: { kind: 'usageLimit', conversationId: 'c1', projectId: 'project', conversationTitle: 'Session', resetsAt: null, resumeAt: null, reason: null },
+  })
+  await notifications.dispatch('owner', failure('task'))
+  await notifications.dispatch('owner', {
+    kind: 'storage', source: { type: 'system', id: 'storage-disk' },
+    push: { title: 'Disk almost full', body: 'Review Settings › Storage in Sillage.', url: '/settings/stockage', tag: 'storage-disk', kind: 'storage' },
+    toast: { kind: 'storage', reason: 'disk', bytes: 1024 },
+  })
+
+  const state = () => Object.fromEntries(notifications.list('owner', null).notifications.map((entry) => [entry.kind, entry.resolvedAt !== null]))
+  assert.deepEqual(notifications.inbox('owner').map((entry) => entry.kind).sort(), ['scheduleFailed', 'storage'],
+    'A conversation already has its row in Activity: its notifications stay in the history')
+
+  changed.length = 0
+  notifications.conversationStatus('c1', 'awaiting_input')
+  assert.deepEqual(state(), { cliRequest: false, usageLimit: false, scheduleFailed: false, storage: false }, 'Still waiting: nothing settles')
+  assert.deepEqual(changed, [], 'Nothing changed, nobody rereads')
+
+  notifications.conversationStatus('c1', 'idle')
+  assert.equal(state().cliRequest, true, 'No longer waiting: the request was answered somewhere')
+  assert.equal(state().usageLimit, false, 'A limit settles only when a turn runs again')
+  notifications.conversationStatus('c1', 'running')
+  assert.equal(state().usageLimit, true)
+  assert.deepEqual(changed, ['owner', 'owner'])
+
+  notifications.resolve({ type: 'schedule', id: 'task' })
+  assert.deepEqual(notifications.inbox('owner').map((entry) => entry.kind), ['storage'], 'Resolved: out of Activity')
+  notifications.markRead('owner', [notifications.inbox('owner')[0]!.id])
+  assert.deepEqual(notifications.inbox('owner'), [], 'Dismissed: out of Activity')
+  assert.equal(notifications.list('owner', null).notifications.length, 4, 'Everything stays in the history')
+})
+
+test('notification routes: each account reads, pages and marks only its own', async (t) => {
+  const { db, notifications } = await harness(t)
+  const app = Fastify()
+  app.addHook('preHandler', async (request) => {
+    request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
+  })
+  registerErrorHandler(app)
+  registerNotificationRoutes(app, notifications)
+  t.after(() => app.close())
+
+  for (let index = 0; index < 55; index++) await notifications.dispatch('owner', failure(`task-${index}`))
+  await notifications.dispatch('other', failure('theirs'))
+
+  const first = (await app.inject({ url: '/api/notifications' })).json() as NotificationPageDto
+  assert.equal(first.notifications.length, 50)
+  assert.ok(first.nextCursor)
+  const second = (await app.inject({ url: `/api/notifications?cursor=${encodeURIComponent(first.nextCursor)}` })).json() as NotificationPageDto
+  assert.equal(second.notifications.length, 5)
+  assert.equal(second.nextCursor, null)
+  const ids = new Set([...first.notifications, ...second.notifications].map((entry) => entry.id))
+  assert.equal(ids.size, 55, 'Pages neither repeat nor skip')
+
+  const theirs = (await app.inject({ url: '/api/notifications', headers: { 'x-user': 'other' } })).json() as NotificationPageDto
+  assert.equal(theirs.notifications.length, 1)
+  const theirId = theirs.notifications[0]!.id
+
+  assert.equal((await app.inject({ method: 'POST', url: '/api/notifications/read', payload: { ids: [theirId] } })).statusCode, 204)
+  assert.equal(db.select().from(notificationRecords).where(eq(notificationRecords.id, theirId)).get()!.readAt, null, 'Another account’s IDs are ignored')
+  assert.equal((await app.inject({ method: 'POST', url: '/api/notifications/read', payload: {} })).statusCode, 400)
+
+  const inbox = () => (app.inject({ url: '/api/notifications/inbox' })).then((response) => (response.json() as { notifications: NotificationDto[] }).notifications)
+  assert.equal((await inbox()).length, 20, 'Activity shows a glance, the history the rest')
+  await app.inject({ method: 'POST', url: '/api/notifications/read', payload: { all: true } })
+  assert.equal((await inbox()).length, 0)
+  const after = (await app.inject({ url: '/api/notifications', headers: { 'x-user': 'other' } })).json() as NotificationPageDto
+  assert.equal(after.notifications[0]!.readAt, null, 'Marking all read stays within the account')
+})
+
+test('notification history: purged after the retention period, and with its project', async (t) => {
+  const { db, notifications, rows } = await harness(t)
+  await notifications.dispatch('owner', failure('old'))
+  await notifications.dispatch('owner', failure('recent'))
+  const old = Date.now() - (NOTIFICATION_RETENTION_DAYS + 1) * 86_400_000
+  db.update(notificationRecords).set({ updatedAt: old }).where(eq(notificationRecords.sourceId, 'old')).run()
+  assert.equal(notifications.purge(), 1)
+  assert.deepEqual(rows().map((row) => row.sourceId), ['recent'])
+
+  db.delete(projects).where(eq(projects.id, 'project')).run()
+  assert.equal(rows().length, 0, 'The project’s sessions, decisions and tasks are gone: so are their notifications')
+})
+
+test('notification history: a decision’s notification resolves when the decision closes', async (t) => {
+  const { db, notifications, rows } = await harness(t)
+  const now = Date.now()
+  db.insert(scheduledTasks).values({
+    id: 'task', projectId: 'project', userId: 'owner', name: 'Veille', agent: 'claude', config: '{}', prompt: 'p',
+    cadence: JSON.stringify({ kind: 'interval', minutes: 60 }), executionMode: 'fresh', overlapPolicy: 'skip', maxDurationMinutes: 30,
+    enabled: true, decisionsEnabled: true, createdAt: now, updatedAt: now,
+  }).run()
+  db.insert(conversations).values({ id: 'run', projectId: 'project', userId: 'owner', title: 'Run', agent: 'claude', config: '{}', status: 'idle', scheduleId: 'task', createdAt: now, updatedAt: now }).run()
+  const sessions = { sendMessage: async () => {} } as unknown as SessionManager
+  const service = new DecisionService({ db, config: {} as Config }, sessions, notifications)
+
+  await service.request(db.select().from(conversations).where(eq(conversations.id, 'run')).get()!, { question: 'Publish?', options: ['Yes', 'No'] })
+  assert.equal(rows().length, 1)
+  assert.deepEqual([rows()[0]!.sourceType, rows()[0]!.resolvedAt], ['decision', null])
+  assert.deepEqual(notifications.inbox('owner'), [], 'The decision has its own row in Activity')
+
+  await service.answer('owner', rows()[0]!.sourceId, { option: 'Yes', text: '' })
+  assert.notEqual(rows()[0]!.resolvedAt, null)
+})

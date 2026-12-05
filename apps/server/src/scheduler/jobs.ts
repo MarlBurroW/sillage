@@ -1,6 +1,7 @@
 import type { Db } from '@sillage/db'
 import type { FastifyBaseLogger } from 'fastify'
 import type { AttachmentStore } from '../attachments/store.js'
+import type { Notifications } from '../notifications/dispatcher.js'
 import { purgeIdempotencyKeys } from '../auth/api-tokens.js'
 import { purgeExpiredSessions } from '../auth/sessions.js'
 import type { Config } from '../config.js'
@@ -15,7 +16,7 @@ export const ARCHIVE_JOB = 'archive-stale-conversations'
 /** Housekeeping also performed by `main` at startup, registered here for repetition. Offset schedules: simultaneous deletions would serialize behind SQLite's sole writer precisely when active turns need it. */
 export function registerMaintenanceJobs(
   scheduler: Scheduler,
-  deps: { db: Db; attachments: AttachmentStore; log: FastifyBaseLogger; config: Config; storage: StorageService },
+  deps: { db: Db; attachments: AttachmentStore; log: FastifyBaseLogger; config: Config; storage: StorageService; notifications: Notifications },
 ): void {
   scheduler.register({
     name: 'purge-expired-sessions',
@@ -37,6 +38,15 @@ export function registerMaintenanceJobs(
       if (orphans > 0) deps.log.info({ orphans }, 'pieces jointes orphelines supprimees')
       const media = await deps.attachments.purgeOrphanMedia()
       if (media > 0) deps.log.info({ media }, 'orphan conversation media folders removed')
+    },
+  })
+
+  scheduler.register({
+    name: 'purge-old-notifications',
+    schedule: '45 4 * * *',
+    run: () => {
+      const purged = deps.notifications.purge()
+      if (purged > 0) deps.log.info({ purged }, 'old notifications removed from the history')
     },
   })
 

@@ -115,6 +115,7 @@ import { registerPaletteRoutes } from './routes/palette.js'
 import { registerProjectRoutes } from './routes/projects.js'
 import { registerPushRoutes } from './routes/push.js'
 import { registerDecisionRoutes } from './routes/decisions.js'
+import { registerNotificationRoutes } from './routes/notifications.js'
 import type { DecisionService } from '../decisions/service.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { registerSearchRoutes } from './routes/search.js'
@@ -369,6 +370,7 @@ export async function buildApp(
   registerAttachmentRoutes(app, attachments, ctx)
   registerPushRoutes(app, push)
   registerDecisionRoutes(app, decisions)
+  registerNotificationRoutes(app, notifications)
   registerSearchRoutes(app, ctx)
   registerPaletteRoutes(app, ctx, skillLibrary)
   registerSettingsRoutes(app, ctx, scheduler)

@@ -99,7 +99,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(`${base}/settings/comptes-claude`)
-  await page.getByRole('heading', { name: 'Connexion du CLI hôte', exact: true }).waitFor()
+  await page.getByText('Connexion du CLI hôte', { exact: true }).first().waitFor()
   await page.getByText('Renouvelle la connexion avant que', { exact: false }).waitFor()
   // The host card names the account it is signed into.
   await page.getByText('host@example.test', { exact: true }).waitFor()
@@ -107,25 +107,29 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   const activity = page.locator('[data-nav-activity]')
   await activity.getByRole('link', { name: /Connexion Claude à renouveler/ }).waitFor()
   await activity.getByRole('link', { name: /Connexion Claude à renouveler/ }).click()
-  await page.getByRole('button', { name: 'Connecter un compte personnel', exact: true }).click()
+  await page.getByRole('button', { name: 'Ajouter un compte', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Nouveau compte', exact: true })
   await dialog.waitFor()
   await dialog.getByRole('textbox', { name: 'Nom', exact: true }).waitFor()
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
 
-  // The Activity row can be dismissed for this date and level…
+  // The Activity row can be dismissed for this date and level: it is the warning's notification,
+  // marked read on the server…
   const expiryRow = activity.getByRole('link', { name: /Connexion Claude à renouveler/ })
   await page.locator('[data-nav-space="activity"]').click()
   await expiryRow.hover()
-  await activity.getByRole('button', { name: 'Masquer jusqu’à l’approche de l’échéance', exact: true }).click()
+  await activity.getByRole('button', { name: 'Retirer d’Activité', exact: true }).click()
   await expiryRow.waitFor({ state: 'hidden' })
-  const reloaded = page.waitForResponse((response) => response.url().includes('/api/claude-accounts/host-login'))
+  const reloaded = page.waitForResponse((response) => response.url().includes('/api/notifications/inbox'))
   await page.goto(`${base}/settings/comptes-claude`)
   await reloaded
   await page.locator('[data-nav-space="activity"]').click()
   await activity.waitFor()
   assert.equal(await expiryRow.count(), 0, 'the dismissal survives a reload')
+  // …and stays in the notification history.
+  await page.goto(`${base}/notifications`)
+  await page.locator('[data-notification-row="credentialExpiry"]').getByText('Connexion Claude à renouveler').waitFor()
 
   // With an extra account, a session preview says which account it runs on, the CLI sign-in by its address.
   await context.route('**/api/claude-accounts', (route) => route.fulfill({ json: { accounts: [{ id: 'acc-pro', label: 'pro', kind: 'oauth', createdAt: 1, updatedAt: 1 }] } }))
@@ -148,7 +152,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await context.unroute('**/api/claude-accounts')
 
   await page.goto(`${base}/settings/comptes-claude`)
-  await page.getByRole('heading', { name: 'Connexion du CLI hôte', exact: true }).waitFor()
+  await page.getByText('Connexion du CLI hôte', { exact: true }).first().waitFor()
 
   // A new native expiry causes a real server notification, delivered over /api/ws.
   await setDate(2)
@@ -160,7 +164,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.locator('[data-nav-space="activity"]').click()
   await expiryRow.waitFor()
   await expiryRow.click()
-  await page.getByRole('heading', { name: 'Connexion du CLI hôte', exact: true }).waitFor()
+  await page.getByText('Connexion du CLI hôte', { exact: true }).first().waitFor()
   if (process.env.SHOTS) {
     await mkdir(process.env.SHOTS, { recursive: true })
     await page.screenshot({ path: join(process.env.SHOTS, `${profile}-host-expiry-wide.png`), animations: 'disabled' })
@@ -168,7 +172,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
 
   await page.setViewportSize({ width: 390, height: 844 })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
-  await page.getByRole('button', { name: 'Connecter un compte personnel', exact: true }).click()
+  await page.getByRole('button', { name: 'Ajouter un compte', exact: true }).click()
   await dialog.waitFor()
   const box = await dialog.boundingBox()
   assert.ok(box.width <= 390 && box.x >= 0, 'the account flow must fit a phone')
@@ -184,6 +188,9 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.locator('[data-nav-space="activity"]').click()
   await activity.waitFor()
   assert.equal(await activity.getByRole('link', { name: /Connexion Claude à renouveler/ }).count(), 0)
+  // The renewal settled the warning: the history says so.
+  await page.goto(`${base}/notifications`)
+  await page.locator('[data-notification-row="credentialExpiry"]').first().getByText('Résolue', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   await context.close()
   console.log(`OK ${profile}: actual CLI fixture, admin status, Activity, notification WebSocket, account dialog, renewal, 1440px and 390px.`)

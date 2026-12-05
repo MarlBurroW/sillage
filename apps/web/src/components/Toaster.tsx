@@ -1,32 +1,19 @@
-import { formatBytes } from '../lib/attachments'
-import { conversationPath } from '@sillage/protocol'
-import { CalendarX2, CircleHelp, Database, Hourglass, KeyRound, ShieldQuestion, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { CliRequestKind, InAppNotification } from '@sillage/protocol'
-import { openDecision, useDecisions } from '../lib/decisions'
-import { locale, useTranslate, type MessageKey } from '../lib/i18n'
+import type { InAppNotification } from '@sillage/protocol'
+import { useDecisions } from '../lib/decisions'
+import { useTranslate } from '../lib/i18n'
 import { dismissDecisionToasts, dismissToast, pushToast, useToasts } from '../lib/toasts'
-import { describeUsageLimitStop } from '../lib/usage-limit'
 import { wsClient } from '../lib/ws-client'
 import { Button, IconButton } from './ui'
 import { ActionRunToast } from './actions/ActionRunNotices'
 import { CardLaunchToast } from './board/CardLaunchToast'
 import { AppUpdatedToast } from './whats-new/AppUpdatedToast'
-import { toastQuestion } from './decisions/decision-text'
+import { describeNotification, openNotificationTarget } from './notifications/describe'
 
 /** Summarize beyond this count: screen-covering stacks are unreadable. */
 const VISIBLE = 2
-
-const REQUEST_TITLES: Record<CliRequestKind, MessageKey> = {
-  permission: 'toast.cli.permission',
-  question: 'toast.cli.question',
-  elicitation: 'toast.cli.elicitation',
-  plan: 'toast.cli.plan',
-  mcpInstall: 'toast.cli.mcpInstall',
-  skillInstall: 'toast.cli.skillInstall',
-  browserOffer: 'toast.cli.browserOffer',
-}
 
 /**
  * App toasts bottom-right on desktop, top on phones. Only actionable decisions, CLIs waiting
@@ -76,50 +63,29 @@ export function Toaster() {
 function ToastCard({ id, notification }: { id: string; notification: InAppNotification }) {
   const t = useTranslate()
   const navigate = useNavigate()
-  const decision = notification.kind === 'decision'
-  const limit = notification.kind === 'usageLimit'
-  const expiry = notification.kind === 'credentialExpiry'
-  const schedule = notification.kind === 'scheduleFailed'
-  const storage = notification.kind === 'storage'
+  const view = describeNotification(notification, t)
+  // Facts from a newer server: the system notification and the history still carry its text.
+  if (!view) return null
+  const Icon = view.icon
 
   return (
     <div role="status" className="surface pointer-events-auto flex gap-3 rounded-xl border border-accent/40 p-3.5 shadow-pop">
       <span className="mt-0.5 shrink-0 text-accent">
-        {storage ? <Database size={18} /> : decision ? <CircleHelp size={18} /> : limit ? <Hourglass size={18} /> : expiry ? <KeyRound size={18} /> : schedule ? <CalendarX2 size={18} /> : <ShieldQuestion size={18} />}
+        <Icon size={18} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium text-accent">
-          {storage ? t('toast.storage.title') : decision ? t('toast.decision.title') : limit ? t('toast.usageLimit.title') : expiry ? t('claudeAccounts.host.attention') : schedule ? t('toast.scheduleFailed.title') : t(REQUEST_TITLES[notification.request])}
-        </p>
-        <p className="mt-0.5 line-clamp-2 text-sm font-medium text-ink">
-          {notification.kind === 'storage' ? t(notification.reason === 'database' ? 'toast.storage.database' : 'toast.storage.disk', { size: formatBytes(notification.bytes) }) : decision ? toastQuestion(notification, t) : expiry ? t('claudeAccounts.host.expires', { date: new Date(notification.loginExpiresAt).toLocaleDateString(locale()) }) : schedule ? notification.taskName : notification.conversationTitle}
-        </p>
-        <p className="mt-0.5 truncate text-xs text-ink-faint">
-          {storage
-            ? t('toast.storage.detail')
-            : decision
-            ? [notification.sourceLabel, notification.projectName].filter(Boolean).join(' · ')
-            : expiry
-              ? t('claudeAccounts.host.estimate')
-              : schedule
-              ? notification.error
-              : limit
-              ? describeUsageLimitStop(notification)
-              : notification.detail}
-        </p>
+        <p className="text-xs font-medium text-accent">{view.title}</p>
+        <p className="mt-0.5 line-clamp-2 text-sm font-medium text-ink">{view.headline}</p>
+        <p className="mt-0.5 truncate text-xs text-ink-faint">{view.detail}</p>
         <div className="mt-2.5 flex gap-2">
           <Button
             size="sm"
             onClick={() => {
               dismissToast(id)
-              if (notification.kind === 'decision') openDecision(notification.decisionId)
-              else if (notification.kind === 'credentialExpiry') navigate('/settings/comptes-claude')
-              else if (notification.kind === 'storage') navigate('/settings/stockage')
-              else if (notification.kind === 'scheduleFailed') navigate(`/p/${notification.projectId}/schedules/${notification.taskId}`)
-              else navigate(conversationPath({ projectId: notification.projectId, id: notification.conversationId }))
+              openNotificationTarget(view.target, navigate)
             }}
           >
-            {t(storage ? 'toast.storage.open' : decision ? 'toast.decision.answer' : expiry ? 'claudeAccounts.host.open' : schedule ? 'toast.scheduleFailed.open' : 'toast.cli.open')}
+            {view.openLabel}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => dismissToast(id)}>
             {t('toast.later')}

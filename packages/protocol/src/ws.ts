@@ -138,6 +138,8 @@ export type ServerMessage =
   | { t: 'chime'; kind: NotificationKind; conversationId: string | null }
   /** This account's decisions changed: the client rereads the list. */
   | { t: 'decisions-changed' }
+  /** This account's notification history changed (new, read, resolved): the client rereads it. */
+  | { t: 'notifications-changed' }
   /**
    * A watched directory changed on disk: the client rereads that level.
    *

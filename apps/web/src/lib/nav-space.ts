@@ -35,8 +35,8 @@ export function routeSpace(pathname: string): NavSpace | null {
   if (head === 'discussions' || head === 'benchmarks' || head === 'services' || head === 'resources' || head === 'consumption') return head
   // The skill editor is opened from the settings library and returns to it.
   if (head === 'settings' || head === 'skills') return 'settings'
-  // Activity's own pages: the wall its list fills, and the decision history.
-  if (head === 'wall' || head === 'decisions') return 'activity'
+  // Activity's own pages: the wall its list fills, and the notification and decision histories.
+  if (head === 'wall' || head === 'notifications' || head === 'decisions') return 'activity'
   return null
 }
 

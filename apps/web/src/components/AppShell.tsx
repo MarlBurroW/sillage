@@ -5,6 +5,7 @@ import { useAppearanceSync } from '../lib/appearance-sync'
 import { useConcentration } from '../lib/concentration'
 import { useRevalidateLists } from '../lib/conversation-status'
 import { useDecisionsLive } from '../lib/decisions'
+import { useNotificationsLive } from '../lib/notifications'
 import { useChimes } from '../lib/sounds'
 import { useFileDropGuard } from '../lib/file-drop'
 import { useTranslate } from '../lib/i18n'
@@ -44,6 +45,7 @@ const CommandPalette = lazyWithReload(loadPalette)
  */
 export function AppShell() {
   useDecisionsLive()
+  useNotificationsLive()
   useChimes()
   const t = useTranslate()
   const location = useLocation()
@@ -73,9 +75,12 @@ export function AppShell() {
   const consumptionRoute = useMatch('/consumption')
   const resourcesRoute = useMatch('/resources')
   const wallRoute = useMatch('/wall')
+  // Activity's history pages carry their own header and menu button, like the wall.
+  const notificationsRoute = useMatch('/notifications')
+  const decisionsRoute = useMatch('/decisions')
   const schedulesRoute = useMatch('/p/:projectId/schedules')
   const automationRoute = useMatch('/p/:projectId/schedules/:taskId')
-  const contextualHeader = Boolean(conversationRoute || discussionRoute || boardRoute || servicesRoute || resourcesRoute || consumptionRoute || wallRoute || schedulesRoute || automationRoute)
+  const contextualHeader = Boolean(conversationRoute || discussionRoute || boardRoute || servicesRoute || resourcesRoute || consumptionRoute || wallRoute || notificationsRoute || decisionsRoute || schedulesRoute || automationRoute)
   const navInactive = concentration || (!wide && !navOpen)
   // Drafts match these too: the panel opens beside a new conversation as well.
   useGlobalShortcuts({ wide, panelRoute: Boolean(conversationRoute || discussionRoute) })

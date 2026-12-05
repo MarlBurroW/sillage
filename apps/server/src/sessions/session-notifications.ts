@@ -79,6 +79,9 @@ export async function notifyIfAway(
     await notifier.dispatch(conversation.userId, {
       kind: request ? 'cliRequest' : 'turnCompleted',
       conversationId,
+      // Turn completions stay out of the history: Activity's unread section already shows them.
+      source: request ? { type: 'conversation', id: conversationId } : null,
+      projectId: conversation.projectId,
       push: {
         title,
         body: conversation.title,

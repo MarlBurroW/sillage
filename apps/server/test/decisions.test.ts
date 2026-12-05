@@ -73,6 +73,7 @@ async function harness(t: TestContext) {
   const notifications = {
     dispatch: async (userId: string, notification: OutgoingNotification) => { dispatched.push({ userId, notification }) },
     decisionsChanged: (userId: string) => { changed.push(userId) },
+    resolve: () => {},
   }
   const ctx = { db, config: {} as Config }
   const service = new DecisionService(ctx, sessions, notifications)
@@ -224,6 +225,7 @@ test('notifications: toast where the app is visible, push elsewhere, nothing whe
   const request = {
     kind: 'cliRequest' as const,
     conversationId: 'c1',
+    source: { type: 'conversation' as const, id: 'c1' },
     push: { title: 'Approval', body: 'Session', url: '/p/x/c/c1', tag: 'c1', kind: 'permission' as const },
     toast: { kind: 'cliRequest' as const, request: 'permission' as const, conversationId: 'c1', projectId: 'x', conversationTitle: 'Session', detail: 'Bash : npm test' },
   }

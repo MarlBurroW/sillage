@@ -2192,6 +2192,25 @@ Verified end to end against fake push service: VAPID-header send when unwatched,
 **none** while socket follows thread, resumes after closure, subscription removed
 on 410. Learned detail: web-push enforces TLS, correct for real push services.
 
+**Notification history.** Shipped. `Notifications.dispatch` writes each notification
+to `notification_records` before any toast or push, so the account's switches decide
+what interrupts and never what is kept. Turn completions stay out: Activity's unread
+section already shows them. Each record names its **source** (conversation,
+decision, scheduled task, or a `system` name such as `storage-disk`):
+
+- **Repeats merge** into the latest row with the same push tag while it is unread
+  and unresolved; once read or resolved, the next occurrence starts a new row.
+- **Sources settle their notifications**: a decision when it closes, a session's
+  requests when its status leaves `awaiting_input` (Activity's own waiting test), a
+  usage limit when a turn runs again, a failing task at its next success or
+  deletion, storage and sign-in warnings when the condition clears.
+- **Activity lists a notification as a row** only when its source has no row there
+  already (sessions and decisions do); dismissing marks it read. The history page
+  (`/notifications`) shows everything, 90 days, purged nightly.
+
+The stored `data` is the toast's facts, so text is composed in the reader's language;
+a client that does not know them falls back to the producer's own title and body.
+
 **Conversation fork.** Shipped. Forking at thread point creates new conversation
 inheriting history through that point without touching original.
 

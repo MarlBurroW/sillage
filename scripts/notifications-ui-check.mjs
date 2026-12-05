@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+
+// Notification history end to end on the demo database: Activity lists only what has no row of
+// its own, a dismissed row stays in the history, pages load, everything can be marked read, and a
+// notification from a newer server falls back to its own text. Records are written straight into
+// the database before the server starts: producers have their own checks
+// (claude-login-expiry-ui-check covers a real one, live over the WebSocket).
+const root = fileURLToPath(new URL('../', import.meta.url))
+const serverDir = join(root, 'apps/server')
+const webDir = join(root, 'apps/web')
+const scratch = await mkdtemp(join(tmpdir(), 'sillage-notifications-ui-'))
+const shots = process.env.SHOTS
+const children = []
+let browser
+
+async function freePort() {
+  const server = createServer().listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const port = server.address().port
+  await new Promise((resolve) => server.close(resolve))
+  return port
+}
+
+function run(args, cwd, env) {
+  const child = spawn(process.execPath, args, { cwd, env, stdio: 'pipe' })
+  children.push(child)
+  child.diagnostics = ''
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { child.diagnostics = (child.diagnostics + chunk).slice(-6000) })
+  return child
+}
+
+async function ready(url, child) {
+  for (let i = 0; i < 200; i++) {
+    if (child.exitCode !== null) throw new Error(child.diagnostics)
+    if (await fetch(url).then((response) => response.ok).catch(() => false)) return
+    await delay(100)
+  }
+  throw new Error(`Fixture did not start: ${child.diagnostics}`)
+}
+
+/** Writes the history the page will show: two Activity rows, history-only sources, an unknown kind and old read entries. */
+function seedHistory(databasePath) {
+  const db = new DatabaseSync(databasePath)
+  const user = db.prepare("select id from users where username = 'alex'").get()
+  const project = db.prepare('select id from projects order by created_at limit 1').get()
+  assert.ok(user && project, 'demo account and project')
+  const insert = db.prepare(`insert into notification_records
+    (id, user_id, project_id, kind, source_type, source_id, tag, title, body, url, data, created_at, updated_at, read_at, resolved_at)
+    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+  const now = Date.now()
+  const add = (id, kind, source, data, { at = now, read = null, resolved = null, title = 'Fallback title', body = 'Fallback body', url = '/', projectId = project.id } = {}) =>
+    insert.run(id, user.id, projectId, kind, source[0], source[1], id, title, body, url, data ? JSON.stringify(data) : null, at, at, read, resolved)
+
+  add('failing', 'scheduleFailed', ['schedule', 'nightly'],
+    { kind: 'scheduleFailed', taskId: 'nightly', projectId: project.id, taskName: 'Veille du store', error: 'The CLI ended in error.' },
+    { at: now - 60_000 })
+  add('disk', 'storage', ['system', 'storage-disk'], { kind: 'storage', reason: 'disk', bytes: 3 * 1024 ** 3 }, { at: now - 120_000, projectId: null })
+  add('decision', 'decision', ['decision', 'd1'],
+    { kind: 'decision', decisionId: 'd1', question: 'Publier la nouvelle version ?', sourceLabel: 'Veille du store', sourceKind: 'schedule', projectName: 'Nimbus' },
+    { at: now - 180_000 })
+  add('request', 'cliRequest', ['conversation', 'c1'],
+    { kind: 'cliRequest', request: 'permission', conversationId: 'c1', projectId: project.id, conversationTitle: 'Corriger le build', detail: 'Bash : pnpm test' },
+    { at: now - 240_000, resolved: now - 200_000 })
+  // A newer server's facts this client cannot read: the producer's own text shows instead.
+  add('future', 'storage', ['system', 'future'], { kind: 'somethingNew', value: 1 },
+    { at: now - 300_000, read: now, title: 'Extension publiée', body: 'Sillage est en ligne sur le Chrome Web Store.', projectId: null })
+  for (let index = 0; index < 50; index++) {
+    add(`old-${index}`, 'storage', ['system', `old-${index}`], { kind: 'storage', reason: 'database', bytes: 50 * 1024 ** 3 },
+      { at: now - (index + 10) * 86_400_000, read: now - (index + 10) * 86_400_000, projectId: null })
+  }
+  db.close()
+  return { projectId: project.id }
+}
+
+try {
+  browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
+  const dir = join(scratch, 'server')
+  await mkdir(dir)
+  const apiPort = await freePort()
+  const webPort = await freePort()
+  const config = join(dir, 'config.toml')
+  await writeFile(config, ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'].map((kind) => `[agents.${kind}]\nenabled = false\n`).join(''))
+  const env = {
+    ...process.env, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1',
+    SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(dir, 'data'), SILLAGE_WEB_ROOT: join(dir, 'web'),
+  }
+  const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
+  const [seedCode] = await once(seed, 'exit')
+  assert.equal(seedCode, 0, seed.diagnostics)
+  const { projectId } = seedHistory(join(dir, 'data', 'sillage.db'))
+
+  const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
+  const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
+  const base = `http://127.0.0.1:${webPort}`
+  await Promise.all([ready(`http://127.0.0.1:${apiPort}/api/health`, server), ready(base, vite)])
+
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: 'block' })
+  await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
+  assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+
+  // Activity lists the failing task and the full disk, not the decision or the session request:
+  // those have their own rows there.
+  await page.goto(`${base}/p/${projectId}`)
+  await page.locator('[data-nav-space="activity"]').click()
+  const activity = page.locator('[data-nav-activity]')
+  const rows = activity.locator('[data-activity-notification]')
+  await rows.first().waitFor()
+  assert.deepEqual(await rows.evaluateAll((items) => items.map((item) => item.getAttribute('data-activity-notification'))), ['scheduleFailed', 'storage'])
+  const failing = activity.locator('[data-activity-notification="scheduleFailed"]')
+  await failing.getByText('Une tâche planifiée échoue').waitFor()
+  await failing.getByText('Veille du store').waitFor()
+  assert.equal(await failing.getByRole('link').getAttribute('href'), `/p/${projectId}/schedules/nightly`)
+  if (shots) await page.screenshot({ path: join(shots, 'activity-notifications-wide.png'), animations: 'disabled' })
+
+  // Dismissing takes the row out of Activity, not out of the history.
+  const disk = activity.locator('[data-activity-notification="storage"]')
+  await disk.hover()
+  await disk.getByRole('button', { name: 'Retirer d’Activité', exact: true }).click()
+  await disk.waitFor({ state: 'hidden' })
+
+  // The column head's history button, beside the wall.
+  await page.getByRole('link', { name: 'Historique des notifications', exact: true }).click()
+  await page.getByRole('heading', { name: 'Notifications', exact: true }).waitFor()
+  const history = page.locator('[data-notification-history] > li')
+  await history.first().waitFor()
+  assert.equal(await history.count(), 50, 'One page at a time')
+  const diskEntry = page.locator('[data-notification-row="storage"]').filter({ hasText: 'sur le disque des données' })
+  await diskEntry.waitFor()
+  assert.equal(await diskEntry.getAttribute('data-unread'), null, 'Dismissed: read, still listed')
+  const failingEntry = page.locator('[data-notification-row="scheduleFailed"]')
+  assert.equal(await failingEntry.getAttribute('data-unread'), 'true')
+  await failingEntry.getByText('Non lue', { exact: true }).waitFor()
+  await page.locator('[data-notification-row="cliRequest"]').getByText('Résolue', { exact: true }).waitFor()
+  await page.locator('[data-notification-row="decision"]').getByText('Publier la nouvelle version ?').waitFor()
+  await page.getByText('Extension publiée', { exact: true }).waitFor()
+  await page.getByText('Sillage est en ligne sur le Chrome Web Store.', { exact: true }).waitFor()
+  assert.equal(await page.locator('[data-notification-row="decision"]').count(), 1, 'History-only sources are listed here')
+  if (shots) await page.screenshot({ path: join(shots, 'history-wide.png'), animations: 'disabled', fullPage: false })
+
+  await page.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).click()
+  await history.nth(54).waitFor()
+  assert.equal(await history.count(), 55)
+  await page.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).waitFor({ state: 'hidden' })
+
+  // Marking everything read empties Activity's rows and leaves no unread entry.
+  await page.getByRole('button', { name: 'Tout marquer comme lu', exact: true }).click()
+  await page.locator('[data-notification-history] [data-unread]').first().waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Tout marquer comme lu', exact: true }).waitFor({ state: 'hidden' })
+  // The history belongs to the Activity space: its column stays open beside the page.
+  await activity.waitFor()
+  await rows.first().waitFor({ state: 'detached' })
+
+  // Decisions stay one click away from the history.
+  await page.goto(`${base}/notifications`)
+  await page.getByRole('link', { name: 'Toutes les décisions', exact: true }).click()
+  await page.getByRole('heading', { name: 'Décisions', exact: true }).waitFor()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`${base}/notifications`)
+  await history.first().waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'The history fits a phone')
+  if (shots) await page.screenshot({ path: join(shots, 'history-phone.png'), animations: 'disabled' })
+
+  assert.deepEqual(errors, [])
+  await context.close()
+  console.log('OK notifications: Activity rows by source, dismissal, history pages, unknown kinds, mark all read, decisions link, 1440px and 390px.')
+} finally {
+  await browser?.close()
+  await Promise.all(children.map(async (child) => {
+    if (child.exitCode !== null) return
+    const stopped = once(child, 'exit')
+    child.kill('SIGTERM')
+    await Promise.race([stopped, delay(5000)])
+    if (child.exitCode === null) child.kill('SIGKILL')
+  }))
+  await rm(scratch, { recursive: true, force: true })
+}

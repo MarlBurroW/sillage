@@ -6,10 +6,10 @@ import { useTabTitle } from '../../lib/tab-title'
 import { useFollowedActivity, type ActivityCounts } from '../../lib/activity'
 import { useCliUpdateNotice } from '../../lib/agents'
 import { benchmarkState, useBenchmarks, useWaitingRuns } from '../../lib/benchmarks'
-import { useHostExpiryNotice } from '../../lib/claude-accounts'
 import { useAllConversations, useToggleFavorite } from '../../lib/conversations'
 import { useRefreshLists, useStatusFeed } from '../../lib/conversation-status'
 import { useTranslate } from '../../lib/i18n'
+import { useMarkNotificationsRead, useNotificationInbox } from '../../lib/notifications'
 import { useCapability } from '../../lib/instance'
 import { hasColumn, projectOfSpace, routeSpace, useNavSpace, type NavSpace } from '../../lib/nav-space'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
@@ -55,7 +55,8 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const { data: user } = useCurrentUser()
   const { data: projects, isPending: projectsPending, refetch: reloadProjects } = useProjects()
   const { data: conversations } = useAllConversations()
-  const { hostExpiry, dismiss: dismissHostExpiry } = useHostExpiryNotice()
+  const { data: notices = [] } = useNotificationInbox()
+  const markRead = useMarkNotificationsRead()
   const toggleFavorite = useToggleFavorite()
   const reorderProjects = useReorderProjects()
   const logout = useLogout()
@@ -99,7 +100,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const runningBenchmarks = benchmarks?.filter((benchmark) => benchmarkState(benchmark) === 'running') ?? []
   // A run that asked something stalls its measurement: it waits on the user like any session.
   const waitingRuns = useWaitingRuns(benchmarks)
-  const total: ActivityCounts = { awaiting: activity.awaiting.length + pending.length + waitingRuns.length + (hostExpiry ? 1 : 0), running: activity.running.length + runningBenchmarks.length, unread: activity.unread.length }
+  const total: ActivityCounts = { awaiting: activity.awaiting.length + pending.length + waitingRuns.length + notices.length, running: activity.running.length + runningBenchmarks.length, unread: activity.unread.length }
   const openId = openProjectThread ?? openDiscussion
   useTabTitle({ awaiting: total.awaiting, title: conversations?.find((entry) => entry.id === openId)?.title ?? null, openId })
   const unseen = (projects ?? []).filter((project) => !rail.isKept(project.id) && project.id !== rail.visiting?.id).map((project) => countsOf(project.id))
@@ -198,7 +199,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
               <span className="mt-1 flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => { if (toggleFavorite.variables) toggleFavorite.mutate(toggleFavorite.variables) }}>{t('editor.retry')}</Button><IconButton size="sm" label={t('common.close')} onClick={() => toggleFavorite.reset()}><X size={14} /></IconButton></span>
             </Banner></div>}
             {listed === 'activity' ? (
-              <ActivityColumn runningBenchmarks={runningBenchmarks} waitingRuns={waitingRuns} awaiting={activity.awaiting} running={activity.running} unread={activity.unread} decisions={pending} hostExpiry={hostExpiry} dismissHostExpiry={dismissHostExpiry} favorites={activity.favorites} projects={projects ?? []} toggleFavorite={toggleFavorite} />
+              <ActivityColumn runningBenchmarks={runningBenchmarks} waitingRuns={waitingRuns} awaiting={activity.awaiting} running={activity.running} unread={activity.unread} decisions={pending} notices={notices} dismissNotice={(id) => markRead.mutate({ ids: [id] })} favorites={activity.favorites} projects={projects ?? []} toggleFavorite={toggleFavorite} />
             ) : listed === 'discussions' ? (
               <DiscussionsColumn conversations={conversations ?? []} toggleFavorite={toggleFavorite} />
             ) : listed === 'benchmarks' ? (

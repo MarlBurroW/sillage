@@ -74,6 +74,7 @@
     "test:automations-ui": "node scripts/automations-ui-check.mjs",
     "test:board-github-ui": "node scripts/board-github-ui-check.mjs",
     "test:decisions-ui": "node scripts/decisions-ui-check.mjs",
+    "test:notifications-ui": "node scripts/notifications-ui-check.mjs",
     "test:schedule-check-ui": "node scripts/schedule-check-ui-check.mjs",
     "test:images-ui": "node scripts/image-viewer-ui-check.mjs",
     "test:typing-indicator-ui": "node scripts/typing-indicator-ui-check.mjs",

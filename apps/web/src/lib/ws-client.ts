@@ -85,6 +85,7 @@ class WsClient {
   /** Server-pushed toasts for this browser tab while visible. */
   private readonly notifyListeners = new Set<(notification: InAppNotification) => void>()
   private readonly decisionListeners = new Set<() => void>()
+  private readonly notificationListeners = new Set<() => void>()
   private readonly chimeListeners = new Set<(kind: NotificationKind, conversationId: string | null) => void>()
   private readonly connectionListeners = new Set<(connected: boolean) => void>()
   /** This device's push subscription, sent to the server with visibility state. */
@@ -163,6 +164,11 @@ class WsClient {
   onDecisionsChanged(listener: () => void): () => void {
     this.decisionListeners.add(listener)
     return () => this.decisionListeners.delete(listener)
+  }
+
+  onNotificationsChanged(listener: () => void): () => void {
+    this.notificationListeners.add(listener)
+    return () => this.notificationListeners.delete(listener)
   }
 
   private get isOpen(): boolean {
@@ -393,6 +399,11 @@ class WsClient {
 
     if (message.t === 'decisions-changed') {
       for (const listener of this.decisionListeners) listener()
+      return
+    }
+
+    if (message.t === 'notifications-changed') {
+      for (const listener of this.notificationListeners) listener()
       return
     }
 

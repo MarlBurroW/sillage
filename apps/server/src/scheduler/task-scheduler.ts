@@ -555,6 +555,8 @@ export class TaskScheduler {
       .where(eq(scheduledRuns.id, run.id))
       .run()
     if (status !== 'succeeded') this.announceFailure(run.taskId, run.id, error)
+    // A success ends the failure series: its notification leaves Activity.
+    else this.notifications?.resolve({ type: 'schedule', id: run.taskId })
   }
 
   /**
@@ -580,6 +582,8 @@ export class TaskScheduler {
       const url = `/p/${task.projectId}/schedules/${task.id}`
       detach(this.notifications.dispatch(task.userId, {
         kind: 'scheduleFailed',
+        source: { type: 'schedule', id: task.id },
+        projectId: task.projectId,
         push: { title: 'Une tâche planifiée échoue', body: task.name, url, tag: `schedule-${task.id}`, kind: 'scheduleFailed' },
         toast: { kind: 'scheduleFailed', taskId: task.id, projectId: task.projectId, taskName: task.name, error },
       }), 'scheduled task failure notification')

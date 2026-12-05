@@ -151,7 +151,7 @@ function service(db: Db, sqlite: ReturnType<typeof openDatabase>['sqlite'], dir:
   return new StorageService({
     db, sqlite, databasePath: database, dataDir: dir, mediaDir: media.dir,
     media: new JournalMediaMaintenance(db, media, async () => Infinity),
-    notifications: { dispatch: async (_user: string, notification: unknown) => { dispatched.push(notification) } } as unknown as Notifications,
+    notifications: { dispatch: async (_user: string, notification: unknown) => { dispatched.push(notification) }, resolve: () => {} } as unknown as Notifications,
     deleteConversation: async (id) => { db.delete(conversations).where(eq(conversations.id, id)).run() },
     canRestart: false,
   })

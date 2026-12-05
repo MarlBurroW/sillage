@@ -49,7 +49,8 @@ test('host checks share probes, notify administrators once per threshold, and su
   let expiresAt = new Date(Date.now() + 9 * 86_400_000).toISOString()
   const probe = async () => { calls++; return JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', loginExpiresAt: expiresAt }) }
   const sent: Array<{ userId: string; notification: OutgoingNotification }> = []
-  const notifications = { dispatch: async (userId: string, notification: OutgoingNotification) => { sent.push({ userId, notification }) } }
+  const resolved: unknown[] = []
+  const notifications = { dispatch: async (userId: string, notification: OutgoingNotification) => { sent.push({ userId, notification }) }, resolve: (source: unknown) => { resolved.push(source) } }
   const service = new ClaudeHostStatus(db, async () => 'fixture', notifications, probe)
   const [a, b] = await Promise.all([service.read(), service.read()])
   assert.equal(calls, 1)
@@ -59,6 +60,7 @@ test('host checks share probes, notify administrators once per threshold, and su
   assert.deepEqual(sent.map((entry) => entry.userId).sort(), ['admin', 'another-admin'])
   assert.ok(sent.every((entry) => entry.notification.kind === 'credentialExpiry' && entry.notification.push.url === '/settings/comptes-claude'))
   assert.deepEqual(sent[0]?.notification.toast, { kind: 'credentialExpiry', agent: 'claude', loginExpiresAt: expiresAt })
+  assert.deepEqual(sent[0]?.notification.source, { type: 'system', id: 'claude-host-login' }, 'One history source for the instance')
   await service.check()
   assert.equal(sent.length, 2)
   const restarted = new ClaudeHostStatus(db, async () => 'fixture', notifications, probe)
@@ -74,17 +76,19 @@ test('host checks share probes, notify administrators once per threshold, and su
   await service.read(true)
   await service.check()
   assert.equal(sent.length, 6)
+  assert.deepEqual(resolved, [], 'A warning stays open while it applies')
   expiresAt = new Date(Date.now() + 30 * 86_400_000).toISOString()
   await service.read(true)
   await service.check()
   assert.equal(sent.length, 6)
+  assert.deepEqual(resolved, [{ type: 'system', id: 'claude-host-login' }], 'A fresh sign-in settles the warning: Activity stops showing it')
   assert.equal(claudeLoginExpiry((await service.read()).loginExpiresAt), null)
 })
 
 test('disabled CLIs and failed probes never launch repeatedly or leak diagnostics into account state', async (t) => {
   const db = await database(t)
   let calls = 0
-  const notifications = { dispatch: async () => { assert.fail('no warning without an expiry') } }
+  const notifications = { dispatch: async () => { assert.fail('no warning without an expiry') }, resolve: () => { assert.fail('a failed probe proves nothing') } }
   const disabled = new ClaudeHostStatus(db, async () => { calls++; return 'fixture' }, notifications, async () => '', false)
   await disabled.check()
   assert.equal(calls, 0)

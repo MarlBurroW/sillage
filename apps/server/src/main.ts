@@ -64,7 +64,7 @@ import { CopilotAccountStore } from './copilot-accounts/store.js'
 import { McpOAuthService } from './mcp-oauth/service.js'
 import { loadOrCreateKey } from './secrets/cipher.js'
 import { SecretStore } from './secrets/store.js'
-import { SessionManager } from './sessions/session-manager.js'
+import { SessionManager, type StatusBroadcast } from './sessions/session-manager.js'
 import { TerminalManager } from './terminals/terminal-manager.js'
 import { backfillCommandPaths } from './worktrees/backfill.js'
 import { migrateCardReferenceSyntax } from './board/card-reference-syntax.js'
@@ -163,8 +163,10 @@ async function main(): Promise<void> {
   // but start afterward because the logger does not exist earlier.
   const relay = new SessionRelay(db, sessions, log)
   const push = new PushService(db, config.paths.data, config.server.publicUrl)
-  // Toast on visible-app devices; system notifications elsewhere.
+  // Toast on visible-app devices; system notifications elsewhere; every one kept in the history.
   const notifications = new Notifications(db, push)
+  // A session's requests and usage limits settle with its status, whoever answered and wherever.
+  sessions.statusBus.on('status', (update: StatusBroadcast) => notifications.conversationStatus(update.conversationId, update.status))
   // Human decisions requested by autonomous sessions without blocking.
   // Project worktree progress invalidated at every turn completion.
   const worktreeStatus = new WorktreeStatusService(db, log, new WorktreeRemoteStatus(db, gitCredentials, config.paths))
@@ -265,7 +267,7 @@ async function main(): Promise<void> {
   webhooks.start()
   webhooks.sessionEnded(recovered)
 
-  registerMaintenanceJobs(scheduler, { db, attachments, log: app.log, config, storage })
+  registerMaintenanceJobs(scheduler, { db, attachments, log: app.log, config, storage, notifications })
   scheduler.start(app.log)
   // After `recoverInterrupted`: statuses choosing steering versus restart
   // must describe this process's runners rather than the previous process's.

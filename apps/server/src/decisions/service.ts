@@ -70,7 +70,7 @@ export class DecisionService {
   constructor(
     private readonly ctx: AppContext,
     private readonly sessions: Pick<SessionManager, 'sendMessage'>,
-    private readonly notifications: Pick<Notifications, 'dispatch' | 'decisionsChanged'>,
+    private readonly notifications: Pick<Notifications, 'dispatch' | 'decisionsChanged' | 'resolve'>,
   ) {}
 
   start(logger: FastifyBaseLogger): void {
@@ -336,6 +336,7 @@ export class DecisionService {
     this.ctx.db.update(decisions).set({ ...patch, resolvedAt: closed.resolvedAt }).where(eq(decisions.id, row.id)).run()
     if (closed.cardId && (closed.status === 'answered' || closed.status === 'expired')) this.noteOnCard(closed)
     this.notifications.decisionsChanged(row.userId)
+    this.notifications.resolve({ type: 'decision', id: row.id })
     return closed
   }
 
@@ -410,6 +411,8 @@ export class DecisionService {
     await this.notifications
       .dispatch(row.userId, {
         kind: 'decision',
+        source: { type: 'decision', id: row.id },
+        projectId: row.projectId,
         push: {
           title: 'Décision à prendre',
           body: `${row.sourceLabel} — ${row.question}`,

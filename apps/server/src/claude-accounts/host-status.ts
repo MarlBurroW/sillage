@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { eq } from 'drizzle-orm'
 import { appSettings, users, type Db } from '@sillage/db'
-import { claudeLoginExpiry, type ClaudeHostLoginDto } from '@sillage/protocol'
+import { claudeLoginExpiry, type ClaudeHostLoginDto, type NotificationSource } from '@sillage/protocol'
 import type { FastifyBaseLogger } from 'fastify'
 import { CachedProbe } from '../agents/cached-probe.js'
 import { launchOf } from '../agents/launch.js'
@@ -13,6 +13,8 @@ const run = promisify(execFile)
 const CACHE_MS = 5 * 60_000
 const CHECK_MS = 60 * 60_000
 const UNKNOWN = { state: 'unavailable', loginExpiresAt: null, email: null } as const
+/** The host sign-in warning's history source: one per instance, shared by its admins. */
+const HOST_LOGIN_SOURCE: NotificationSource = { type: 'system', id: 'claude-host-login' }
 
 /** auth status reads the existing home in place; copying OAuth credentials can revoke the host's refresh token. */
 async function readStatus(binary: string): Promise<string> {
@@ -56,7 +58,7 @@ export class ClaudeHostStatus {
   constructor(
     private readonly db: Db,
     binary: () => Promise<string>,
-    private readonly notifications: Pick<Notifications, 'dispatch'>,
+    private readonly notifications: Pick<Notifications, 'dispatch' | 'resolve'>,
     probe: (binary: string) => Promise<string> = readStatus,
     private readonly enabled = true,
   ) {
@@ -96,15 +98,22 @@ export class ClaudeHostStatus {
   private async announce(): Promise<void> {
     const status = await this.read()
     const severity = claudeLoginExpiry(status.loginExpiresAt)
-    if (this.stopped || !severity || !status.loginExpiresAt) return
+    if (this.stopped) return
+    // A fresh sign-in (or none left to warn about) settles the warning; a failed probe proves nothing.
+    if (!severity && status.state !== 'unavailable') this.notifications.resolve(HOST_LOGIN_SOURCE)
+    if (!severity || !status.loginExpiresAt) return
     const admins = this.db.select({ id: users.id }).from(users).where(eq(users.isAdmin, true)).all()
     for (const admin of admins) {
       if (this.stopped) return
-      const key = `claudeHostExpiryNotice:${admin.id}`
+      // Renamed when warnings started being kept in the notification history, which now draws
+      // Activity's row: an install inside a warning window announces it once more, so the row
+      // the web used to compute by itself does not vanish with the upgrade.
+      const key = `claudeHostExpiryNotified:${admin.id}`
       const value = JSON.stringify({ expiresAt: status.loginExpiresAt, severity })
       if (this.db.select().from(appSettings).where(eq(appSettings.key, key)).get()?.value === value) continue
       await this.notifications.dispatch(admin.id, {
         kind: 'credentialExpiry',
+        source: HOST_LOGIN_SOURCE,
         push: {
           kind: 'credentialExpiry', title: 'Claude sign-in needs attention',
           body: `The host sign-in expires around ${status.loginExpiresAt}. Review Claude accounts in Sillage.`,

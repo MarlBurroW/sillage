@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { desc, eq, sql } from 'drizzle-orm'
 import { conversations, projects, users, type Db, type SqliteHandle } from '@sillage/db'
-import { STORAGE_DELETE_DAYS, STORAGE_RETENTION_DAYS, type StorageCompactionRequest, type StorageDto, type StoragePlaceDto, type StorageSettings } from '@sillage/protocol'
+import { STORAGE_DELETE_DAYS, STORAGE_RETENTION_DAYS, type NotificationSource, type StorageCompactionRequest, type StorageDto, type StoragePlaceDto, type StorageSettings } from '@sillage/protocol'
 import type { FastifyBaseLogger } from 'fastify'
 import type { JournalMediaMaintenance } from '../events/journal-media-maintenance.js'
 import { moveFreeFloor } from '../events/journal-media-maintenance.js'
@@ -189,9 +189,15 @@ export class StorageService {
     const due = (reason: 'database' | 'disk') => Date.now() - (last[reason] ?? 0) > ALERT_EVERY_MS
     const fire: { reason: 'database' | 'disk'; bytes: number }[] = []
     const size = statSync(databasePath).size
-    if (settings.alertDatabaseBytes !== null && size > settings.alertDatabaseBytes && due('database')) fire.push({ reason: 'database', bytes: size })
+    const databaseLarge = settings.alertDatabaseBytes !== null && size > settings.alertDatabaseBytes
+    if (databaseLarge && due('database')) fire.push({ reason: 'database', bytes: size })
     const disk = this.status().disk
-    if (settings.alertDisk && disk && disk.free < disk.margin && due('disk')) fire.push({ reason: 'disk', bytes: disk.free })
+    const diskFull = Boolean(settings.alertDisk && disk && disk.free < disk.margin)
+    if (diskFull && disk && due('disk')) fire.push({ reason: 'disk', bytes: disk.free })
+    // A condition that cleared (or whose alert was turned off) settles its notification. An
+    // unreadable disk proves nothing, so it leaves the disk one as it is.
+    if (!databaseLarge) notifications.resolve(storageSource('database'))
+    if (!diskFull && (disk || !settings.alertDisk)) notifications.resolve(storageSource('disk'))
     if (!fire.length) return
     const admins = db.select({ id: users.id }).from(users).where(eq(users.isAdmin, true)).all()
     for (const { reason, bytes } of fire) {
@@ -199,6 +205,7 @@ export class StorageService {
       for (const admin of admins) {
         await notifications.dispatch(admin.id, {
           kind: 'storage',
+          source: storageSource(reason),
           push: { kind: 'storage', title: reason === 'database' ? 'Sillage database is large' : 'Disk almost full', body: 'Review Settings › Storage in Sillage.', url: '/settings/stockage', tag: 'storage-' + reason },
           toast: { kind: 'storage', reason, bytes },
         }).catch(() => undefined)
@@ -234,4 +241,9 @@ function writableDirectory(path: string): boolean {
 function mountOf(path: string): string {
   if (process.platform !== 'linux') return path
   try { return mountPoint(readFileSync('/proc/mounts', 'utf8'), path) } catch { return path }
+}
+
+/** One history source per storage condition, so each one resolves on its own. */
+function storageSource(reason: 'database' | 'disk'): NotificationSource {
+  return { type: 'system', id: `storage-${reason}` }
 }

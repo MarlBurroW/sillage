@@ -84,6 +84,68 @@ export type InAppNotification =
       error: string | null
     }
 
+/**
+ * The notification history: what Sillage told each account, kept 90 days whatever the account's
+ * notification settings, which decide what interrupts and never what is kept.
+ */
+
+/** What a kept notification is about. The source groups repeats, resolves the notification once settled, and decides where it shows. */
+export const notificationSourceTypeSchema = z.enum(['conversation', 'decision', 'schedule', 'system'])
+export type NotificationSourceType = z.infer<typeof notificationSourceTypeSchema>
+
+export interface NotificationSource {
+  type: NotificationSourceType
+  /** Conversation, decision or scheduled task ID; for `system`, a stable name such as `storage-disk`. */
+  id: string
+}
+
+/**
+ * Sources Activity already lists through their own rows (a waiting or unread conversation, a
+ * pending decision): their notifications go to the history only, never to a second row.
+ */
+export const NOTIFICATION_SOURCES_WITH_OWN_ROW: readonly NotificationSourceType[] = ['conversation', 'decision']
+
+export const NOTIFICATION_RETENTION_DAYS = 90
+
+export interface NotificationDto {
+  id: string
+  kind: NotificationKind
+  source: NotificationSource
+  projectId: string | null
+  /**
+   * Facts for text composed in the reader's language, as in toasts. Null when the producer wrote
+   * the text itself; a client that does not know `data.kind` falls back to `title` and `body`.
+   */
+  data: InAppNotification | null
+  title: string
+  body: string
+  /** Path opened on click, relative to the origin. */
+  url: string
+  createdAt: number
+  /** Latest occurrence: a repeat of the same news updates the row it merged into. */
+  updatedAt: number
+  readAt: number | null
+  /** The source was settled (decision answered, session running again, disk freed). */
+  resolvedAt: number | null
+}
+
+export interface NotificationPageDto {
+  notifications: NotificationDto[]
+  /** Pass back as `cursor` for the next page; null on the last one. */
+  nextCursor: string | null
+}
+
+/** Unread notifications Activity lists as rows: unresolved, from sources without their own row. */
+export interface NotificationInboxDto {
+  notifications: NotificationDto[]
+}
+
+export const markNotificationsReadBodySchema = z.union([
+  z.object({ ids: z.array(z.string()).min(1).max(200) }),
+  z.object({ all: z.literal(true) }),
+])
+export type MarkNotificationsReadBody = z.infer<typeof markNotificationsReadBodySchema>
+
 /** Subscription push service inferred from its address, indicating the device type. */
 export type PushServiceKind = 'apple' | 'google' | 'mozilla' | 'microsoft' | 'other'
 

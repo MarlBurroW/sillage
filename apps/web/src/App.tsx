@@ -42,6 +42,7 @@ const ResourcesPage = lazyWithReload(() => import('./routes/ResourcesPage').then
 const ServicesPage = lazyWithReload(() => import('./routes/ServicesPage').then((module) => ({ default: module.ServicesPage })))
 const SchedulePage = lazyWithReload(() => import('./routes/SchedulePage').then((module) => ({ default: module.SchedulePage })))
 const DecisionsPage = lazyWithReload(() => import('./routes/DecisionsPage').then((module) => ({ default: module.DecisionsPage })))
+const NotificationsPage = lazyWithReload(() => import('./routes/NotificationsPage').then((module) => ({ default: module.NotificationsPage })))
 // Settings sections: only the layout and its section list stay in the main bundle. The agent
 // tools section stays eager because ProjectPage shows the same component.
 const AboutSection = lazyWithReload(() => import('./routes/AboutSection').then((module) => ({ default: module.AboutSection })))
@@ -183,6 +184,7 @@ export function App() {
           <Route path="/resources" element={<Suspense fallback={null}><ResourcesPage /></Suspense>} />
           <Route path="/consumption" element={<Suspense fallback={null}><ConsumptionPage /></Suspense>} />
           <Route path="/decisions" element={<Suspense fallback={null}><DecisionsPage /></Suspense>} />
+          <Route path="/notifications" element={<Suspense fallback={null}><NotificationsPage /></Suspense>} />
           <Route path="/wall" element={<Suspense fallback={null}><WallPage /></Suspense>} />
           <Route path="/p/:projectId" element={<ProjectPage />} />
           <Route path="/p/:projectId/board" element={<BoardPage />} />

@@ -25,6 +25,7 @@ import {
 } from '@sillage/protocol'
 import { webhookToDto } from '../automations/webhooks.js'
 import { badRequest, conflict, notFound } from '../http/errors.js'
+import { resolveNotifications } from '../notifications/store.js'
 
 /** Scheduled-task reads and writes shared by interface routes and MCP `schedule_task`; duplicate implementations would arm tasks differently. */
 
@@ -311,6 +312,9 @@ export function deleteScheduledTask(db: Db, taskId: string): string[] {
   db.update(conversations).set({ scheduleId: null }).where(eq(conversations.scheduleId, taskId)).run()
   // Runs cascade on deletion.
   db.delete(scheduledTasks).where(eq(scheduledTasks.id, taskId)).run()
+  // A failure warning about a task that no longer exists has nothing left to act on. Open tabs
+  // pick this up on their next refresh: deletion has no live channel to them here.
+  resolveNotifications(db, { type: 'schedule', id: taskId })
 
   return threads
     .filter((thread) => thread.status === 'running' || thread.status === 'awaiting_input')

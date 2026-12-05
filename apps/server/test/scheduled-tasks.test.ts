@@ -75,7 +75,8 @@ async function harness(t: TestContext) {
   } as unknown as Config
   const log = new EventLog(db)
   const notified: { userId: string; notification: OutgoingNotification }[] = []
-  const notifications = { dispatch: async (userId: string, notification: OutgoingNotification) => { notified.push({ userId, notification }) } } as unknown as Notifications
+  const resolved: unknown[] = []
+  const notifications = { dispatch: async (userId: string, notification: OutgoingNotification) => { notified.push({ userId, notification }) }, resolve: (source: unknown) => { resolved.push(source) } } as unknown as Notifications
   const scheduler = new TaskScheduler({ db, config }, sessions, registry, log, notifications)
 
   const task = (cadence: ScheduleCadence, overlapPolicy: ScheduleOverlapPolicy = 'skip', maxDurationMinutes = 30) =>
@@ -139,7 +140,7 @@ async function harness(t: TestContext) {
   const reload = (id: string) => db.select().from(scheduledTasks).where(eq(scheduledTasks.id, id)).get()!
 
   return {
-    db, dir, dbPath, sessions, registry, config, scheduler, task, checkedTask, settled, finish, runs, reload, sent, terminated, notified,
+    db, dir, dbPath, sessions, registry, config, scheduler, task, checkedTask, settled, finish, runs, reload, sent, terminated, notified, resolved,
     failNextSends: () => { failSend = true },
     restoreSends: () => { failSend = false },
   }
@@ -278,7 +279,7 @@ test('a one-off task fires once and pauses itself; a failed launch is recorded, 
 })
 
 test('the owner hears when a task starts failing, once per series of failures', async (t) => {
-  const { scheduler, task, runs, finish, notified, failNextSends, restoreSends } = await harness(t)
+  const { scheduler, task, runs, finish, notified, resolved, failNextSends, restoreSends } = await harness(t)
   const nightly = task({ kind: 'interval', minutes: 60 })
 
   // The CLI is gone: three runs fail in a row, one notification.
@@ -291,6 +292,8 @@ test('the owner hears when a task starts failing, once per series of failures', 
   assert.equal(toast?.kind === 'scheduleFailed' ? toast.taskName : null, 'Veille')
   assert.match(toast?.kind === 'scheduleFailed' ? toast.error ?? '' : '', /CLI introuvable/)
   assert.equal(notified[0]!.notification.push.url, `/p/project/schedules/${nightly.id}`)
+  assert.deepEqual(notified[0]!.notification.source, { type: 'schedule', id: nightly.id })
+  assert.deepEqual(resolved, [])
 
   // It works again, then breaks again: a new series, a new notification.
   restoreSends()
@@ -298,6 +301,7 @@ test('the owner hears when a task starts failing, once per series of failures', 
   finish(run.conversationId!, 'Rien de neuf.')
   await scheduler.tick(Date.now())
   assert.equal(runs().at(-1)!.status, 'succeeded')
+  assert.deepEqual(resolved, [{ type: 'schedule', id: nightly.id }], 'The success settles the warning: Activity stops showing it')
   failNextSends()
   await scheduler.runNow(nightly.id)
   assert.equal(notified.length, 2)

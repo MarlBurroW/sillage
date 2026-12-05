@@ -229,6 +229,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
 - **Installable PWA with notifications.** In-app toasts for questions and decisions,
   push notifications on other devices, and silence while you already have the
   conversation open. Manage subscribed devices and send a test from Settings.
+- **Notification history.** Everything Sillage told you stays 90 days in a history,
+  opened from Activity's history button, including what your settings keep silent.
+  A failing task, a full disk or a sign-in about to expire also stays in Activity
+  until you dismiss it or it settles by itself.
 - **Dictation** biased with a lexicon read from the project itself plus the
   current branch, then an optional cleanup pass. Any OpenAI-format endpoint.
 - **Continue a conversation in another CLI.** From Claude Code to Codex, OpenCode or

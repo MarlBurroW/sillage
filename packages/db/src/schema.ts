@@ -11,6 +11,8 @@ import type {
   DecisionSourceKind,
   DecisionStatus,
   InstructionsMode, MemoryMode,
+  NotificationKind,
+  NotificationSourceType,
   UsageLimitResumeReason,
   UsageLimitResumeStatus,
 } from '@sillage/protocol'
@@ -1702,6 +1704,45 @@ export const decisions = sqliteTable(
   (t) => [
     index('idx_decisions_user_status').on(t.userId, t.status),
     index('idx_decisions_conversation').on(t.conversationId, t.status),
+  ],
+)
+
+/**
+ * What Sillage told each account, for the notification history and Activity's rows. Written by
+ * `Notifications.dispatch` before any toast or push and whatever the account's notification
+ * settings: those decide what interrupts, not what is kept. Purged after
+ * `NOTIFICATION_RETENTION_DAYS`.
+ */
+export const notificationRecords = sqliteTable(
+  'notification_records',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Goes with its project, like the conversations, decisions and tasks it points to. */
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<NotificationKind>().notNull(),
+    sourceType: text('source_type').$type<NotificationSourceType>().notNull(),
+    /** No foreign key: the record outlives a deleted conversation or task, as history should. */
+    sourceId: text('source_id').notNull(),
+    /** The push tag: a repeat merges into the latest unread, unresolved row with the same tag. */
+    tag: text('tag').notNull(),
+    /** The producer's own text, shown when `data` is null or unknown to the client. */
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    url: text('url').notNull(),
+    /** JSON `InAppNotification`: facts the client turns into text in the reader's language. */
+    data: text('data'),
+    createdAt: timestamp('created_at').notNull(),
+    updatedAt: timestamp('updated_at').notNull(),
+    readAt: timestamp('read_at'),
+    resolvedAt: timestamp('resolved_at'),
+  },
+  (t) => [
+    index('idx_notification_records_user').on(t.userId, t.updatedAt),
+    index('idx_notification_records_tag').on(t.userId, t.tag),
+    index('idx_notification_records_source').on(t.sourceType, t.sourceId),
   ],
 )
 

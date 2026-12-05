@@ -188,6 +188,8 @@ export class UsageLimitResumeService {
       .dispatch(conversation.userId, {
         kind: 'usageLimit',
         conversationId,
+        source: { type: 'conversation', id: conversationId },
+        projectId: conversation.projectId,
         push: {
           title: "Limite d'usage atteinte",
           body: conversation.title,
