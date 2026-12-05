@@ -235,8 +235,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   automations send you: a failing task, a full disk, a sign-in about to expire, a new
   release, a task's report. Its column lists them for 90 days, unread ones marked,
   including what your settings keep silent, and each opens in full with its text,
-  files and buttons. What waits on your answer, a session's request or a decision,
-  stays in Activity, where you answer it.
+  files and buttons. The same message sent again folds into one row with a count,
+  and you can delete a message, everything a task sent, or everything already read.
+  What waits on your answer, a session's request or a decision, stays in Activity,
+  where you answer it.
 - **Buttons on notifications.** Answer a decision with one of its options, run a
   failing task again, sign the Claude CLI back in, or start the update a new
   release announces, from the toast or the message. A button pressed on a phone's

@@ -2,8 +2,11 @@ import type { FastifyInstance } from 'fastify'
 import { eq } from 'drizzle-orm'
 import { scheduledTasks } from '@sillage/db'
 import {
+  deleteNotificationsBodySchema,
   markNotificationsReadBodySchema,
   muteNotificationsBodySchema,
+  type DeleteNotificationsResult,
+  type NotificationDetailDto,
   type NotificationDto,
   type NotificationInboxDto,
   type NotificationMutesDto,
@@ -15,7 +18,7 @@ import type { AppContext } from '../context.js'
 import { notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
-/** The account's notification history, Activity's unread rows and the buttons. Personal: each account reads, marks and acts only on its own. */
+/** The account's messages, the rail's unread count and the buttons. Personal: each account reads, marks, deletes and acts only on its own. */
 export function registerNotificationRoutes(app: FastifyInstance, ctx: AppContext, notifications: Notifications, actions: NotificationActions): void {
   app.get('/api/notifications', async (request) => {
     const user = requireUser(request)
@@ -44,11 +47,11 @@ export function registerNotificationRoutes(app: FastifyInstance, ctx: AppContext
     return reply.code(204).send()
   })
 
-  // A button pressed on a system notification opens Sillage on this one, wherever it sits in the history.
-  app.get('/api/notifications/:id', async (request): Promise<NotificationDto> => {
+  // A message's page, and a button pressed on a system notification, wherever it sits in the list.
+  app.get('/api/notifications/:id', async (request): Promise<NotificationDetailDto> => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const notification = notifications.get(user.id, id)
+    const notification = notifications.detail(user.id, id)
     if (!notification) throw notFound('notification_not_found', 'Notification not found.')
     return notification
   })
@@ -64,5 +67,10 @@ export function registerNotificationRoutes(app: FastifyInstance, ctx: AppContext
     const body = markNotificationsReadBodySchema.parse(request.body)
     notifications.markRead(user.id, 'all' in body ? 'all' : body.ids)
     return reply.code(204).send()
+  })
+
+  app.post('/api/notifications/delete', async (request): Promise<DeleteNotificationsResult> => {
+    const user = requireUser(request)
+    return { deleted: await notifications.delete(user.id, deleteNotificationsBodySchema.parse(request.body)) }
   })
 }

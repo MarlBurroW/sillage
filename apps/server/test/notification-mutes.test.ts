@@ -78,7 +78,8 @@ test('a muted source is kept for the history and interrupts nothing, for that ac
   await mute('owner', 'watch', false)
   await notifications.dispatch(...failure('owner', 'schedule-watch-2'))
   assert.deepEqual([pushed.length, toasts.length, chimes.length], [1, 1, 1])
-  assert.deepEqual(notifications.inbox('owner').map((entry) => entry.source.id), ['watch', 'watch'], 'Restored: the rows kept meanwhile come back too')
+  assert.deepEqual(notifications.inbox('owner').map((entry) => [entry.source.id, entry.repeatCount]), [['watch', 2]],
+    'Restored: the row kept meanwhile comes back, the same failure sent again counted on it')
 })
 
 test('mute routes: personal, limited to tasks one can see, gone with the task', async (t) => {

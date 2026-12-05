@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, inArray, isNull, lt, notExists, notInArray, or, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNotNull, isNull, lt, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { attachments, notificationMutes, notificationRecords, type Db } from '@sillage/db'
 import {
   NOTIFICATION_INBOX_SIZE,
@@ -14,6 +14,7 @@ import {
   type NotificationSource,
   type NotificationMuteDto,
   type AttachmentDto,
+  type DeleteNotificationsBody,
 } from '@sillage/protocol'
 import { toAttachmentDto } from '../attachments/store.js'
 
@@ -30,6 +31,19 @@ export interface NotificationRecordInput {
   data: InAppNotification | null
   actions: NotificationAction[]
   markdown: string | null
+  /** The files it carries, as they will be kept: a message sent again is the same only with the same files. */
+  files: { filename: string; size: number }[]
+}
+
+/**
+ * How a record was kept: a new row; merged by tag, the same news whose latest content replaces the
+ * row's, files included; or merged as the same message sent again, whose row keeps its content and
+ * files. `tag` is the row's own, which the push reuses so a device replaces what it shows.
+ */
+export interface RecordedNotification {
+  id: string
+  merged: false | 'tag' | 'content'
+  tag: string
 }
 
 const PAGE_SIZE = 50
@@ -38,10 +52,11 @@ const DAY_MS = 86_400_000
 /**
  * Keeps one notification. A repeat of the same news (another request in the same session, a disk
  * still full) updates the latest row with its tag while that row is unread and unresolved, rather
- * than stacking copies; once read or resolved, the next occurrence starts a new row, so the
- * history keeps each episode.
+ * than stacking copies. So does the same message sent again under another tag, a check that
+ * repeats itself run after run: same source, kind, text and files. Either way the row counts the
+ * occurrence; once read or resolved, the next one starts a new row, so the list keeps each episode.
  */
-export function recordNotification(db: Db, userId: string, input: NotificationRecordInput, now = Date.now()): { id: string; merged: boolean } {
+export function recordNotification(db: Db, userId: string, input: NotificationRecordInput, now = Date.now()): RecordedNotification {
   const values = {
     kind: input.kind,
     sourceType: input.source.type,
@@ -55,20 +70,52 @@ export function recordNotification(db: Db, userId: string, input: NotificationRe
     markdown: input.markdown,
     updatedAt: now,
   }
+  const unread = and(eq(notificationRecords.userId, userId), isNull(notificationRecords.readAt), isNull(notificationRecords.resolvedAt))
+  const repeat = sql`${notificationRecords.repeatCount} + 1`
   const open = db
-    .select({ id: notificationRecords.id })
+    .select({ id: notificationRecords.id, tag: notificationRecords.tag })
     .from(notificationRecords)
-    .where(and(eq(notificationRecords.userId, userId), eq(notificationRecords.tag, input.tag), isNull(notificationRecords.readAt), isNull(notificationRecords.resolvedAt)))
+    .where(and(unread, eq(notificationRecords.tag, input.tag)))
     .orderBy(desc(notificationRecords.updatedAt))
     .limit(1)
     .get()
   if (open) {
-    db.update(notificationRecords).set(values).where(eq(notificationRecords.id, open.id)).run()
-    return { id: open.id, merged: true }
+    db.update(notificationRecords).set({ ...values, repeatCount: repeat }).where(eq(notificationRecords.id, open.id)).run()
+    return { id: open.id, merged: 'tag', tag: open.tag }
+  }
+  const same = db
+    .select({ id: notificationRecords.id, tag: notificationRecords.tag })
+    .from(notificationRecords)
+    .where(and(
+      unread,
+      eq(notificationRecords.sourceType, input.source.type),
+      eq(notificationRecords.sourceId, input.source.id),
+      eq(notificationRecords.kind, input.kind),
+      eq(notificationRecords.title, input.title),
+      eq(notificationRecords.body, input.body),
+      input.markdown === null ? isNull(notificationRecords.markdown) : eq(notificationRecords.markdown, input.markdown),
+    ))
+    .orderBy(desc(notificationRecords.updatedAt))
+    .limit(1)
+    .get()
+  if (same && sameFiles(db, same.id, input.files)) {
+    // The text and files are already there: only what points elsewhere (the run, its session) follows the latest.
+    db.update(notificationRecords)
+      .set({ url: input.url, data: values.data, actions: values.actions, updatedAt: now, repeatCount: repeat })
+      .where(eq(notificationRecords.id, same.id))
+      .run()
+    return { id: same.id, merged: 'content', tag: same.tag }
   }
   const id = randomUUID()
   db.insert(notificationRecords).values({ id, userId, tag: input.tag, createdAt: now, ...values }).run()
-  return { id, merged: false }
+  return { id, merged: false, tag: input.tag }
+}
+
+/** Same names and sizes: a report regenerated with other figures is another message, not a repeat. */
+function sameFiles(db: Db, notificationId: string, files: { filename: string; size: number }[]): boolean {
+  const kept = db.select({ filename: attachments.filename, size: attachments.sizeBytes }).from(attachments).where(eq(attachments.notificationId, notificationId)).all()
+  const key = (list: { filename: string; size: number }[]) => JSON.stringify(list.map((file) => [file.filename, file.size]).sort())
+  return key(kept) === key(files)
 }
 
 /** Marks a source's open notifications settled, optionally only one kind. Returns the accounts whose history changed. */
@@ -199,6 +246,52 @@ export function setMute(db: Db, userId: string, source: NotificationSource, mute
     .run().changes > 0
 }
 
+/**
+ * Messages of the account a deletion covers, questions never among them. Returned before the rows go,
+ * so their files can be removed first: once a row is gone its files no longer name it.
+ */
+export function notificationsToDelete(db: Db, userId: string, target: DeleteNotificationsBody): string[] {
+  const scope = 'ids' in target
+    ? inArray(notificationRecords.id, target.ids)
+    : 'source' in target
+      ? and(eq(notificationRecords.sourceType, target.source.type), eq(notificationRecords.sourceId, target.source.id))
+      // Read or settled: what the list shows without the unread mark.
+      : or(isNotNull(notificationRecords.readAt), isNotNull(notificationRecords.resolvedAt))
+  return db
+    .select({ id: notificationRecords.id })
+    .from(notificationRecords)
+    .where(and(eq(notificationRecords.userId, userId), notInArray(notificationRecords.kind, [...QUESTION_NOTIFICATION_KINDS]), scope))
+    .all()
+    .map((row) => row.id)
+}
+
+export function deleteNotificationRows(db: Db, userId: string, ids: string[]): number {
+  if (ids.length === 0) return 0
+  let deleted = 0
+  // Bounded batches: a source gone wrong can have sent thousands.
+  for (let start = 0; start < ids.length; start += 500) {
+    deleted += db
+      .delete(notificationRecords)
+      .where(and(eq(notificationRecords.userId, userId), inArray(notificationRecords.id, ids.slice(start, start + 500))))
+      .run().changes
+  }
+  return deleted
+}
+
+/** The account's listed messages from a source: what deleting them all would remove. */
+export function countFromSource(db: Db, userId: string, source: NotificationSource): number {
+  return db
+    .select({ n: count() })
+    .from(notificationRecords)
+    .where(and(
+      eq(notificationRecords.userId, userId),
+      eq(notificationRecords.sourceType, source.type),
+      eq(notificationRecords.sourceId, source.id),
+      notInArray(notificationRecords.kind, [...QUESTION_NOTIFICATION_KINDS]),
+    ))
+    .get()?.n ?? 0
+}
+
 /** A deleted source has nothing left to silence. */
 export function removeMutes(db: Db, source: NotificationSource): void {
   db.delete(notificationMutes).where(and(eq(notificationMutes.sourceType, source.type), eq(notificationMutes.sourceId, source.id))).run()
@@ -241,6 +334,7 @@ function toDto(row: NotificationRow, files: AttachmentDto[]): NotificationDto {
     url: row.url,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    repeatCount: row.repeatCount,
     readAt: row.readAt,
     resolvedAt: row.resolvedAt,
     actions: parseJson<NotificationAction[]>(row.actions) ?? [],

@@ -8,9 +8,11 @@ import {
   notificationPath,
   type AttachmentDto,
   type ConversationStatus,
+  type DeleteNotificationsBody,
   type InAppNotification,
   type NotificationAction,
   type NotificationActionResult,
+  type NotificationDetailDto,
   type NotificationDto,
   type NotificationKind,
   type NotificationMuteDto,
@@ -23,12 +25,15 @@ import type { AttachmentStore } from '../attachments/store.js'
 import type { PushService } from '../push/push-service.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import {
+  countFromSource,
+  deleteNotificationRows,
   getNotification,
   isMuted,
   listMutes,
   listNotifications,
   markNotificationsRead,
   notificationInbox,
+  notificationsToDelete,
   purgeNotifications,
   recordActionResult,
   recordNotification,
@@ -139,11 +144,13 @@ export class Notifications {
     if (notification.toast) presence?.toast(userId, notification.toast, kept ? { id: kept.id, actions, attachments: kept.attachments } : undefined)
     // A push stays plain text: the service worker has no session to fetch a file with. A message
     // whose producer pointed at the Notifications space opens on itself there, now that it has an ID.
-    const push: PushPayload = id
+    // A repeat carries its row's tag, so a device replaces what it shows instead of stacking copies.
+    const push: PushPayload = kept
       ? {
           ...notification.push,
-          ...(notification.push.url === NOTIFICATIONS_PATH ? { url: notificationPath(id) } : {}),
-          notificationId: id,
+          tag: kept.tag,
+          ...(notification.push.url === NOTIFICATIONS_PATH ? { url: notificationPath(kept.id) } : {}),
+          notificationId: kept.id,
           ...(actions.length ? { actions: pushActions(actions) } : {}),
         }
       : notification.push
@@ -183,6 +190,21 @@ export class Notifications {
     return getNotification(this.db, userId, id)
   }
 
+  /** One notification for its page, with how many listed messages its source sent. */
+  detail(userId: string, id: string): NotificationDetailDto | null {
+    const notification = getNotification(this.db, userId, id)
+    return notification ? { ...notification, sameSource: countFromSource(this.db, userId, notification.source) } : null
+  }
+
+  /** Deletes messages from the account's list, files first: once a row is gone, its files no longer name it. */
+  async delete(userId: string, target: DeleteNotificationsBody): Promise<number> {
+    const ids = notificationsToDelete(this.db, userId, target)
+    for (const id of ids) await this.attachments?.removeForNotification(id)
+    const deleted = deleteNotificationRows(this.db, userId, ids)
+    if (deleted > 0) this.presence?.notificationsChanged?.(userId)
+    return deleted
+  }
+
   /** A button acted: its result replaces the buttons on every tab of the account. */
   acted(userId: string, id: string, result: NotificationActionResult): void {
     recordActionResult(this.db, userId, id, result)
@@ -206,10 +228,12 @@ export class Notifications {
     if (setMute(this.db, userId, source, muted)) this.presence?.notificationsChanged?.(userId)
   }
 
-  private async keep(userId: string, notification: OutgoingNotification, source: NotificationSource): Promise<{ id: string; attachments: AttachmentDto[] } | null> {
-    let id: string
+  private async keep(userId: string, notification: OutgoingNotification, source: NotificationSource): Promise<{ id: string; attachments: AttachmentDto[]; tag: string } | null> {
+    // `basename`: a name is shown and downloaded, never a path into someone's tree.
+    const files = (notification.attachments ?? []).map((file) => ({ filename: basename(file.filename).slice(0, 200) || 'file', content: file.content }))
+    let recorded: ReturnType<typeof recordNotification>
     try {
-      const recorded = recordNotification(this.db, userId, {
+      recorded = recordNotification(this.db, userId, {
         kind: notification.kind,
         source,
         projectId: notification.projectId ?? null,
@@ -220,28 +244,33 @@ export class Notifications {
         data: notification.toast ?? null,
         actions: notification.actions ?? [],
         markdown: notification.markdown ?? null,
+        files: files.map((file) => ({ filename: file.filename, size: file.content.byteLength })),
       })
-      id = recorded.id
-      // A repeat replaces the content it merges into, files included.
-      if (recorded.merged) await this.attachments?.removeForNotification(id)
+      // The same news replaces the content it merges into, files included.
+      if (recorded.merged === 'tag') await this.attachments?.removeForNotification(recorded.id)
     } catch (err) {
       // A history that failed to record must not swallow the toast and push themselves.
       process.stderr.write(`[notifications] not kept for ${userId}: ${err instanceof Error ? err.message : String(err)}\n`)
       return null
     }
-    const files: AttachmentDto[] = []
-    for (const file of notification.attachments ?? []) {
+    const { id, tag } = recorded
+    // The same message sent again keeps the files it already has: a check repeating itself costs no disk.
+    if (recorded.merged === 'content') {
+      this.presence?.notificationsChanged?.(userId)
+      return { id, tag, attachments: getNotification(this.db, userId, id)?.attachments ?? [] }
+    }
+    const saved: AttachmentDto[] = []
+    for (const file of files) {
       try {
-        // `basename`: a name is shown and downloaded, never a path into someone's tree.
-        const saved = await this.attachments?.save({ userId, notificationId: id, filename: basename(file.filename).slice(0, 200) || 'file', content: file.content })
-        if (saved) files.push(saved)
+        const kept = await this.attachments?.save({ userId, notificationId: id, filename: file.filename, content: file.content })
+        if (kept) saved.push(kept)
       } catch (err) {
         // A full disk loses the file, not the notification.
         process.stderr.write(`[notifications] file ${file.filename} not kept for ${userId}: ${err instanceof Error ? err.message : String(err)}\n`)
       }
     }
     this.presence?.notificationsChanged?.(userId)
-    return { id, attachments: files }
+    return { id, tag, attachments: saved }
   }
 }
 

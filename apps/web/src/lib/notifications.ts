@@ -1,6 +1,8 @@
 import { useCallback, useEffect } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { MarkNotificationsReadBody, MuteNotificationsBody, NotificationDto, NotificationInboxDto, NotificationMutesDto, NotificationPageDto, NotificationSource } from '@sillage/protocol'
+import type { NavigateFunction } from 'react-router-dom'
+import { NOTIFICATIONS_PATH } from '@sillage/protocol'
+import type { DeleteNotificationsBody, DeleteNotificationsResult, MarkNotificationsReadBody, MuteNotificationsBody, NotificationDetailDto, NotificationDto, NotificationInboxDto, NotificationMutesDto, NotificationPageDto, NotificationSource } from '@sillage/protocol'
 import { api } from './api'
 import { useCurrentUser } from './session'
 import { wsClient } from './ws-client'
@@ -57,15 +59,32 @@ export function useNotificationAction() {
   })
 }
 
-/** One notification, for a button pressed on a system notification: it may sit past the history's first page. */
+/** One notification for its page, with how many listed messages its source sent; it may sit past the list's first page. */
 export function useNotification(id: string | null) {
   const { data: user } = useCurrentUser()
   return useQuery({
     queryKey: [...notificationsKey(user?.id), 'one', id],
-    queryFn: () => api.get<NotificationDto>(`/api/notifications/${encodeURIComponent(id!)}`),
+    queryFn: () => api.get<NotificationDetailDto>(`/api/notifications/${encodeURIComponent(id!)}`),
     enabled: Boolean(user && id),
     retry: false,
   })
+}
+
+/** Deletes messages from the account's list, their files with them. */
+export function useDeleteNotifications() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: DeleteNotificationsBody) => api.post<DeleteNotificationsResult>('/api/notifications/delete', body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+  })
+}
+
+/**
+ * Where a deletion leaves: the Notifications space with nothing opened. Entering it opens the newest
+ * unread message, which would then be read without being chosen.
+ */
+export function leaveAfterDelete(navigate: NavigateFunction): void {
+  navigate(NOTIFICATIONS_PATH, { replace: true, state: { picked: false } })
 }
 
 /** Sources this account silenced: their notifications stay in the history and interrupt nothing. */

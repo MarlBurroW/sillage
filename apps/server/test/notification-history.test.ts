@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { conversations, notificationRecords, openDatabase, projects, runMigrations, scheduledTasks, userSettings, users } from '@sillage/db'
-import { NOTIFICATION_INBOX_SIZE, NOTIFICATION_RETENTION_DAYS, type NotificationDto, type NotificationPageDto, type PushPayload } from '@sillage/protocol'
+import { NOTIFICATION_INBOX_SIZE, NOTIFICATION_RETENTION_DAYS, NOTIFICATIONS_PATH, type NotificationDetailDto, type NotificationDto, type NotificationPageDto, type PushPayload } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { DecisionService } from '../src/decisions/service.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -109,6 +109,44 @@ test('notification history: repeats merge until read or resolved, then start a n
   assert.equal(rows().length, 4, 'Each account keeps its own rows')
 })
 
+/** A task's message, as a check script sends one per run: its tag names the run. */
+const notice = (taskId: string, run: string, body = 'La revue Google est passée.', markdown?: string): OutgoingNotification => ({
+  kind: 'notice',
+  source: { type: 'schedule', id: taskId },
+  projectId: 'project',
+  ...(markdown ? { markdown } : {}),
+  push: { title: 'Fiche validée', body, url: NOTIFICATIONS_PATH, tag: `notice-check-${run}`, kind: 'notice' },
+  toast: { kind: 'notice', title: 'Fiche validée', body, conversationId: null, taskId, projectId: 'project', projectName: 'Nimbus', sourceLabel: 'Veille', sourceKind: 'schedule' },
+})
+
+test('notification history: the same message sent again counts on its unread row', async (t) => {
+  const { notifications, pushed, rows } = await harness(t)
+  for (const run of ['r1', 'r2', 'r3']) await notifications.dispatch('owner', notice('watch', run))
+  assert.equal(rows().length, 1, 'Three runs saying the same thing: one row')
+  const [row] = rows()
+  assert.equal(row!.repeatCount, 3)
+  assert.equal(row!.tag, 'notice-check-r1', 'The row keeps its tag')
+  assert.deepEqual(pushed.map((payload) => [payload.tag, payload.url]), Array(3).fill(['notice-check-r1', `/notifications/${row!.id}`]),
+    'Each push carries the row’s tag: a device replaces what it shows instead of stacking copies')
+  assert.equal(notifications.inbox('owner').length, 1)
+
+  await notifications.dispatch('owner', notice('watch', 'r4', 'La revue a échoué.'))
+  assert.equal(rows().length, 2, 'Another text is another message')
+  await notifications.dispatch('owner', notice('watch', 'r5', 'La revue Google est passée.', 'Rapport du jour'))
+  assert.equal(rows().length, 3, 'So are other details: today’s report never swallows yesterday’s')
+  await notifications.dispatch('owner', notice('other-task', 'r6'))
+  assert.equal(rows().length, 4, 'And the same words from another task')
+
+  notifications.markRead('owner', 'all')
+  await notifications.dispatch('owner', notice('watch', 'r7'))
+  assert.equal(rows().length, 5, 'Once read, the next one starts a new episode')
+
+  // The same news under its tag counts too: a task failing again while its warning is unread.
+  for (let index = 0; index < 3; index++) await notifications.dispatch('owner', failure('nightly'))
+  assert.equal(rows().find((entry) => entry.kind === 'scheduleFailed')!.repeatCount, 3)
+  assert.equal(notifications.list('owner', null).notifications.find((entry) => entry.kind === 'scheduleFailed')!.repeatCount, 3)
+})
+
 test('notification history: sources settle their notifications, and the list keeps only messages', async (t) => {
   const { notifications, changed, rows } = await harness(t)
 
@@ -188,6 +226,48 @@ test('notification routes: each account reads, pages and marks only its own', as
   assert.equal((await inbox()).length, 0)
   const after = (await app.inject({ url: '/api/notifications', headers: { 'x-user': 'other' } })).json() as NotificationPageDto
   assert.equal(after.notifications[0]!.readAt, null, 'Marking all read stays within the account')
+})
+
+test('notification routes: each account deletes its own messages, by ID, by source or once read, and never questions', async (t) => {
+  const { db, notifications, rows } = await harness(t)
+  const app = Fastify()
+  app.addHook('preHandler', async (request) => {
+    request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
+  })
+  registerErrorHandler(app)
+  registerNotificationRoutes(app, { db, config: {} as Config }, notifications, new NotificationActions({ db, config: {} as Config }, notifications, { answer: async () => { throw new Error('unused') } }, { runNow: async () => { throw new Error('unused') } }))
+  t.after(() => app.close())
+
+  await notifications.dispatch('owner', failure('a'))
+  await notifications.dispatch('owner', failure('b'))
+  await notifications.dispatch('owner', notice('b', 'r1'))
+  await notifications.dispatch('owner', {
+    kind: 'storage', source: { type: 'system', id: 'storage-disk' },
+    push: { title: 'Disk almost full', body: 'Review Settings › Storage in Sillage.', url: '/settings/stockage', tag: 'storage-disk', kind: 'storage' },
+    toast: { kind: 'storage', reason: 'disk', bytes: 1024 },
+  })
+  await notifications.dispatch('owner', request('c1', 'Bash : npm test'))
+  await notifications.dispatch('other', failure('a'))
+  const idOf = (userId: string, kind: string, sourceId: string) => rows().find((row) => row.userId === userId && row.kind === kind && row.sourceId === sourceId)!.id
+  const remove = async (payload: unknown, user = 'owner') => {
+    const response = await app.inject({ method: 'POST', url: '/api/notifications/delete', payload: payload as object, headers: { 'x-user': user } })
+    return { status: response.statusCode, deleted: response.statusCode === 200 ? (response.json() as { deleted: number }).deleted : null }
+  }
+
+  // A message's page says how many its source sent: what deleting them all would remove.
+  const detail = (await app.inject({ url: `/api/notifications/${idOf('owner', 'scheduleFailed', 'b')}` })).json() as NotificationDetailDto
+  assert.equal(detail.sameSource, 2)
+
+  assert.deepEqual(await remove({ ids: [idOf('owner', 'scheduleFailed', 'a'), idOf('other', 'scheduleFailed', 'a'), idOf('owner', 'cliRequest', 'c1')] }), { status: 200, deleted: 1 },
+    'Only the account’s own messages: another account’s ID and a question are ignored')
+  assert.deepEqual(await remove({ source: { type: 'schedule', id: 'b' } }), { status: 200, deleted: 2 }, 'Everything a task sent')
+  assert.deepEqual(await remove({ read: true }), { status: 200, deleted: 0 }, 'Nothing read yet')
+  notifications.markRead('owner', [idOf('owner', 'storage', 'storage-disk')])
+  assert.deepEqual(await remove({ read: true }), { status: 200, deleted: 1 }, 'Read ones go')
+  assert.deepEqual(rows().map((row) => [row.userId, row.kind]).sort(), [['other', 'scheduleFailed'], ['owner', 'cliRequest']],
+    'The question waits in Activity; the other account keeps its own')
+  assert.equal((await remove({})).status, 400)
+  assert.equal((await remove({ source: { type: 'nowhere', id: 'x' } })).status, 400)
 })
 
 test('notification history: purged after the retention period, and with its project', async (t) => {

@@ -1737,7 +1737,7 @@ export const notificationRecords = sqliteTable(
     sourceType: text('source_type').$type<NotificationSourceType>().notNull(),
     /** No foreign key: the record outlives a deleted conversation or task, as history should. */
     sourceId: text('source_id').notNull(),
-    /** The push tag: a repeat merges into the latest unread, unresolved row with the same tag. */
+    /** The push tag: a repeat merges into the latest unread, unresolved row with the same tag, which keeps its own. */
     tag: text('tag').notNull(),
     /** The producer's own text, shown when `data` is null or unknown to the client. */
     title: text('title').notNull(),
@@ -1755,6 +1755,8 @@ export const notificationRecords = sqliteTable(
     resolvedAt: timestamp('resolved_at'),
     /** JSON `NotificationActionResult`: set once a button acted, which retires the buttons. */
     actionResult: text('action_result'),
+    /** Occurrences merged into the row while it stayed unread: by tag, or as the same message sent again. */
+    repeatCount: integer('repeat_count').notNull().default(1),
   },
   (t) => [
     index('idx_notification_records_user').on(t.userId, t.updatedAt),

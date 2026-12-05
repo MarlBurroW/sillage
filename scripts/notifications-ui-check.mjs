@@ -110,6 +110,8 @@ async function seedHistory(dataDir) {
     projectName: 'Nimbus', sourceLabel: 'Veille du store', sourceKind: 'schedule',
   }, { at: now - 20_000, actions: [{ id: 'link-0', kind: 'open', to: 'https://example.test/store', text: 'Voir le store' }] })
   db.prepare('update notification_records set markdown = ? where id = ?').run('Validée **après deux jours** de revue.', 'notice')
+  // Sent again run after run while unread: one row counting them, the first two hours ago.
+  db.prepare('update notification_records set repeat_count = 30, created_at = ? where id = ?').run(now - 2 * 3_600_000, 'notice')
   // A check script's notify exit (no session): a title alone, its task's run marked notified.
   const watch = db.prepare("select id, project_id as projectId from scheduled_tasks where name = 'CLI release watch'").get()
   assert.ok(watch, 'the demo watch task')
@@ -117,6 +119,11 @@ async function seedHistory(dataDir) {
     kind: 'notice', title: 'Codex 0.175.0 est sorti', body: '', conversationId: null, taskId: watch.id, projectId: watch.projectId,
     projectName: 'Nimbus', sourceLabel: 'CLI release watch', sourceKind: 'schedule',
   }, { at: now - 210_000, read: now, projectId: watch.projectId })
+  // Another message from the same task: deleting what a source sent takes both.
+  add('check-notice-2', 'notice', ['schedule', watch.id], {
+    kind: 'notice', title: 'Codex 0.174.1 est sorti', body: '', conversationId: null, taskId: watch.id, projectId: watch.projectId,
+    projectName: 'Nimbus', sourceLabel: 'CLI release watch', sourceKind: 'schedule',
+  }, { at: now - 220_000, read: now, projectId: watch.projectId })
   db.prepare(`insert into scheduled_runs (id, task_id, trigger, status, scheduled_for, started_at, finished_at, summary, check_exit_code, check_output)
     values ('run-notified', ?, 'schedule', 'notified', ?, ?, ?, 'Codex 0.175.0 est sorti', 11, 'Codex 0.175.0 est sorti')`).run(watch.id, now - 50_000, now - 50_000, now - 49_000)
   db.prepare(`insert into attachments (id, notification_id, user_id, filename, mime_type, size_bytes, storage_path, created_at) values ('notice-image', 'notice', ?, 'capture.png', 'image/png', ?, ?, ?)`)
@@ -194,7 +201,10 @@ try {
   await detail.locator('strong', { hasText: 'après deux jours' }).waitFor()
   await detail.getByRole('img', { name: 'capture.png' }).waitFor()
   assert.equal(await detail.getByRole('link', { name: 'Ouvrir la session qui l’a envoyé' }).getAttribute('href'), `/p/${projectId}/c/${sessionId}`)
+  // Sent thirty times while unread: one row says so, the page says since when.
+  assert.equal(await detail.locator('[data-notification-repeats]').innerText(), 'Reçue 30 fois, la première il y a 2 heures')
   const noticeRow = column.locator('[data-notification-row="notice"]').filter({ hasText: 'Fiche du store validée' })
+  assert.equal(await noticeRow.locator('[data-notification-repeats]').innerText(), '×30')
   assert.equal(await noticeRow.getAttribute('aria-current'), 'page')
   await noticeRow.and(page.locator(':not([data-unread])')).waitFor()
   await bellSays('3 non lues')
@@ -208,7 +218,7 @@ try {
   assert.equal(await column.locator('[data-notification-row="decision"], [data-notification-row="cliRequest"]').count(), 0, 'Questions stay in Activity')
   await column.getByText('Extension publiée', { exact: true }).waitFor()
   await column.getByText('Sillage est en ligne sur le Chrome Web Store.', { exact: true }).waitFor()
-  const total = 57
+  const total = 58
   await column.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).click()
   await list.nth(total - 1).waitFor()
   assert.equal(await list.count(), total)
@@ -226,6 +236,18 @@ try {
   await detail.getByRole('button', { name: 'Relancer', exact: true }).waitFor()
   await bellSays('2 non lues')
   if (shots) await page.screenshot({ path: join(shots, 'failing-wide.png'), animations: 'disabled' })
+  // Deleted from its page: the row is gone.
+  const deleted = page.waitForResponse((response) => response.url().endsWith('/api/notifications/delete'))
+  await page.locator('[data-notification-delete]').click()
+  const deleteResponse = await deleted
+  if (!deleteResponse.ok()) throw new Error(`delete answered ${deleteResponse.status()}: ${await deleteResponse.text()}`)
+  // Nothing else opens, so no other message is read unasked.
+  await page.waitForFunction(() => location.pathname === '/notifications')
+  await page.getByText('Choisis une notification', { exact: true }).waitFor()
+  assert.equal(await page.getByText('Cette notification n’existe plus').count(), 0, 'Gone without saying so')
+  await bellSays('2 non lues')
+  await failingRow.waitFor({ state: 'detached' })
+  assert.equal(await list.count(), total - 1)
 
   // A producer's rich content, in full on its page: Markdown with its card reference as a link, the
   // image opening in the viewer, and the report one click away.
@@ -259,6 +281,16 @@ try {
   assert.equal(await silenced.getAttribute('aria-pressed'), 'true')
   const mutes = await (await context.request.get(`${base}/api/notifications/mutes`)).json()
   assert.deepEqual(mutes.mutes.map((entry) => entry.source), [{ type: 'schedule', id: watch.id }])
+  // Everything the task sent goes in one go, after a confirmation that counts it.
+  await detail.getByRole('button', { name: 'Supprimer les 2 de « CLI release watch »', exact: true }).click()
+  const sourceConfirm = page.getByRole('dialog', { name: 'Supprimer ces 2 notifications ?' })
+  await sourceConfirm.getByText('Leurs fichiers partent avec elles.').waitFor()
+  if (shots) await page.screenshot({ path: join(shots, 'delete-source-wide.png'), animations: 'disabled' })
+  await sourceConfirm.getByRole('button', { name: 'Supprimer', exact: true }).click()
+  await sourceConfirm.waitFor({ state: 'hidden' })
+  await column.locator('[data-notification-row="notice"]').filter({ hasText: 'Codex 0.17' }).first().waitFor({ state: 'detached' })
+  assert.equal(await list.count(), total - 3)
+  assert.equal(new URL(page.url()).pathname, '/notifications')
 
   // Addresses from before the space had pages lead to the message they name.
   await page.goto(`${base}/notifications?focus=disk`)
@@ -347,10 +379,20 @@ try {
   await page.locator('[data-nav-notifications] [data-notification-list] > li').first().waitFor()
   assert.equal(new URL(page.url()).pathname, '/notifications/notice', 'Choosing the space keeps the open message')
   if (shots) await page.screenshot({ path: join(shots, 'drawer-phone.png'), animations: 'disabled' })
+  // Everything is read by now: deleting read ones empties the list, and questions stay in Activity.
+  await page.locator('[data-nav-column="notifications"] [data-notification-delete-read]').click()
+  const readConfirm = page.getByRole('dialog', { name: 'Supprimer les notifications lues ?' })
+  await readConfirm.getByText('Les non lues restent.', { exact: false }).waitFor()
+  await readConfirm.getByRole('button', { name: 'Supprimer', exact: true }).click()
+  await readConfirm.waitFor({ state: 'hidden' })
+  await page.locator('[data-nav-notifications]').getByText('Aucune notification pour l’instant.').waitFor()
+  assert.equal((await (await context.request.get(`${base}/api/notifications`)).json()).notifications.length, 0)
+  assert.equal((await context.request.get(`${base}/api/notifications/decision-push`)).status(), 200, 'A question is never deleted from here')
+  if (shots) await page.screenshot({ path: join(shots, 'emptied-phone.png'), animations: 'disabled' })
 
   assert.deepEqual(errors, [])
   await context.close()
-  console.log('OK notifications: Activity keeps questions, bell count and unread dot, column of messages only (pages, unknown kind), newest unread opened and read on arrival, message pages (Markdown, card link, image viewer, file, session and task links, outside link), refused run, mute from a message, legacy addresses, mark all read, push button confirmed, update button, notified run, decisions link, 1440px and 390px (list page, message, drawer).')
+  console.log('OK notifications: Activity keeps questions, bell count and unread dot, column of messages only (pages, unknown kind), newest unread opened and read on arrival, message pages (Markdown, card link, image viewer, file, session and task links, outside link), refused run, repeats counted, deletion (one, by source, read ones), mute from a message, legacy addresses, mark all read, push button confirmed, update button, notified run, decisions link, 1440px and 390px (list page, message, drawer).')
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

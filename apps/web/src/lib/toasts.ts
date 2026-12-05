@@ -55,8 +55,11 @@ function emit(): void {
   for (const listener of listeners) listener()
 }
 
-/** Key identifying the announced item: keep only one toast per decision or conversation. */
-function keyOf(notification: ToastNotice): string {
+/**
+ * Key identifying the announced item: keep only one toast per decision or conversation, and one
+ * per kept message, which a repeat sent again updates instead of stacking.
+ */
+function keyOf(notification: ToastNotice, record?: NotificationRecordRef): string {
   if (notification.kind === 'actionRun') return `action:${notification.actionId}`
   if (notification.kind === 'cardLaunch') return `launch:${notification.id}`
   if (notification.kind === 'appUpdated') return `updated:${notification.range.to}`
@@ -67,11 +70,12 @@ function keyOf(notification: ToastNotice): string {
   if (notification.kind === 'scheduleFailed') return `schedule:${notification.taskId}`
   if (notification.kind === 'storage') return `storage:${notification.reason}`
   if (notification.kind === 'update') return 'update'
+  if (notification.kind === 'notice') return `notice:${record?.id ?? notification.taskId ?? notification.conversationId}`
   return `cli:${notification.conversationId}`
 }
 
 export function pushToast(notification: ToastNotice, options?: { ttlMs?: number; record?: NotificationRecordRef }): void {
-  const id = keyOf(notification)
+  const id = keyOf(notification, options?.record)
   const toast: Toast = { id, notification, at: Date.now(), ...(options?.record ? { record: options.record } : {}) }
   toasts = [...toasts.filter((existing) => existing.id !== id), toast]
   emit()

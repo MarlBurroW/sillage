@@ -2201,7 +2201,19 @@ section already shows them. Each record names its **source** (conversation,
 decision, scheduled task, or a `system` name such as `storage-disk`):
 
 - **Repeats merge** into the latest row with the same push tag while it is unread
-  and unresolved; once read or resolved, the next occurrence starts a new row.
+  and unresolved; once read or resolved, the next occurrence starts a new row. So
+  does the same message sent again under another tag (same source, kind, title,
+  body, Markdown, and file names and sizes), such as a check repeating itself run
+  after run. Either merge counts the occurrence (`repeat_count`, shown as ×N with
+  the first occurrence's date), the push reuses the row's tag so a device replaces
+  what it shows, a repeat sent again keeps the row's files rather than copying them
+  again, and a kept message's toast is keyed by its row, so a repeat updates it.
+- **Deletion** (`POST /api/notifications/delete`): an account deletes its own
+  messages by ID (the trash on a message's page), everything a source sent (from
+  any of its messages, the count coming from `sameSource` on `GET
+  /api/notifications/:id`), or everything read or settled (the column's head).
+  Files go first, then the rows; questions are never deleted this way. A deletion
+  leaves for the space with nothing opened, so no other message is read unasked.
 - **Sources settle their notifications**: a decision when it closes, a session's
   requests when its status leaves `awaiting_input` (Activity's own waiting test), a
   usage limit when a turn runs again, a failing task at its next success or

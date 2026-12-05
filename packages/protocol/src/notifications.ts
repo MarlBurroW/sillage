@@ -226,9 +226,15 @@ export interface NotificationDto {
   body: string
   /** Path opened on click, relative to the origin. */
   url: string
+  /** First occurrence. */
   createdAt: number
   /** Latest occurrence: a repeat of the same news updates the row it merged into. */
   updatedAt: number
+  /**
+   * Occurrences merged into this row while it stayed unread: the same news under its tag (a task
+   * failing again), or the same message sent again (a check that repeats itself). 1 for one.
+   */
+  repeatCount: number
   readAt: number | null
   /** The source was settled (decision answered, session running again, disk freed). */
   resolvedAt: number | null
@@ -247,9 +253,14 @@ export interface NotificationPageDto {
   nextCursor: string | null
 }
 
-/** Unread notifications Activity lists as rows: unresolved, from sources without their own row. */
+/** Unread messages the rail counts: unresolved, not questions, from sources the account did not silence. */
 export interface NotificationInboxDto {
   notifications: NotificationDto[]
+}
+
+/** One notification for its page: with how many messages its source sent that are still listed, itself included. */
+export interface NotificationDetailDto extends NotificationDto {
+  sameSource: number
 }
 
 /**
@@ -277,6 +288,22 @@ export const markNotificationsReadBodySchema = z.union([
   z.object({ all: z.literal(true) }),
 ])
 export type MarkNotificationsReadBody = z.infer<typeof markNotificationsReadBodySchema>
+
+/**
+ * Messages an account deletes from its own list, their files with them: some by ID, everything a
+ * source sent (a task gone wrong), or everything read or settled, what the list shows without the
+ * unread mark. Questions are never deleted this way: Activity settles them.
+ */
+export const deleteNotificationsBodySchema = z.union([
+  z.object({ ids: z.array(z.string().min(1).max(100)).min(1).max(200) }),
+  z.object({ source: z.object({ type: notificationSourceTypeSchema, id: z.string().min(1).max(200) }) }),
+  z.object({ read: z.literal(true) }),
+])
+export type DeleteNotificationsBody = z.infer<typeof deleteNotificationsBodySchema>
+
+export interface DeleteNotificationsResult {
+  deleted: number
+}
 
 /** Subscription push service inferred from its address, indicating the device type. */
 export type PushServiceKind = 'apple' | 'google' | 'mozilla' | 'microsoft' | 'other'

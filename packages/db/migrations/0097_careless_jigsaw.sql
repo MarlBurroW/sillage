@@ -1,0 +1,1 @@
+ALTER TABLE `notification_records` ADD `repeat_count` integer DEFAULT 1 NOT NULL;

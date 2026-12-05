@@ -56,7 +56,11 @@ function NotificationListRow({ notification, unread, onOpen }: { notification: N
         <span className="sidebar-session-link">
           <Icon size={16} className="text-ink-faint" />
           <span className="sidebar-session-text">
-            <span className="sidebar-session-title">{view.title}</span>
+            <span className="flex min-w-0 items-baseline gap-1">
+              <span className="sidebar-session-title">{view.title}</span>
+              {/* A repeat sent again counts here rather than stacking rows. */}
+              {notification.repeatCount > 1 ? <span aria-label={t('notifications.repeats.short', { count: notification.repeatCount })} className="shrink-0 text-[10px] font-normal tabular-nums text-ink-faint" data-notification-repeats>×{notification.repeatCount}</span> : null}
+            </span>
             <span className="sidebar-session-project"><span>{view.headline}</span></span>
           </span>
         </span>

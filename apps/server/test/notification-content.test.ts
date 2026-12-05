@@ -137,3 +137,28 @@ test('rich notifications: files leave the disk with their notification, purged o
   assert.equal(db.select().from(notificationRecords).all().length, 0)
   assert.equal(files()[0]!.notificationId, null, 'Deleting the project frees the file for collection rather than failing on it')
 })
+
+test('rich notifications: a message sent again keeps its files, and deleting it removes them', async (t) => {
+  const { notifications, pushed, records, files } = await harness(t)
+  const sent = () => [{ filename: 'listing.png', content: PNG }]
+  // A check repeating itself: each run its own tag, the same text and files.
+  await notifications.dispatch('owner', report(sent(), 'notice-check-1'))
+  const [first] = files()
+  await notifications.dispatch('owner', report(sent(), 'notice-check-2'))
+  const [kept] = notifications.list('owner', null).notifications
+  assert.equal(kept!.repeatCount, 2)
+  assert.deepEqual(files().map((row) => row.id), [first!.id], 'The repeat costs no copy')
+  assert.deepEqual(records.map((record) => record.attachments?.map((file) => file.id)), [[first!.id], [first!.id]], 'Its toast shows the files already kept')
+  assert.equal(pushed[1]!.tag, 'notice-check-1')
+
+  // Another file is another message, whatever the text.
+  await notifications.dispatch('owner', report([{ filename: 'listing.png', content: Buffer.concat([PNG, Buffer.from('more')]) }], 'notice-check-3'))
+  assert.equal(notifications.list('owner', null).notifications.length, 2)
+  const paths = files().map((row) => row.storagePath)
+  assert.equal(paths.length, 2)
+
+  assert.equal(await notifications.delete('owner', { source: { type: 'schedule', id: 'watch' } }), 2)
+  assert.equal(files().length, 0, 'Their files go with them')
+  for (const path of paths) assert.equal(existsSync(path), false, path)
+})
+
