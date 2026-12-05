@@ -1,16 +1,37 @@
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
+import { join, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { UpdateChannel } from '@sillage/protocol'
 import { INSTANCE_PROFILE } from '../instance/profile.js'
 
+/** Real path of this module: inside `<install>/releases/<version>/` when started through the `current` link. */
+const MODULE_PATH = fileURLToPath(import.meta.url)
+
+function realpathOrNull(path: string): string | null {
+  try {
+    return realpathSync(path)
+  } catch {
+    return null
+  }
+}
+
+/** Whether the code at `modulePath` is one of the installer's releases. Agent shells inherit the daemon's SILLAGE_INSTALL_DIR, so a server started from a checkout or worktree must not trust the variable alone, or its update would swap production's `current` link. */
+export function runsFromInstall(dir: string, modulePath: string = MODULE_PATH): boolean {
+  const releases = realpathOrNull(join(dir, 'releases'))
+  const self = realpathOrNull(modulePath)
+  return releases !== null && self !== null && self.startsWith(releases + sep)
+}
+
 /** install.sh systemd units set SILLAGE_INSTALL_DIR; Docker images set SILLAGE_UPDATE_CHANNEL=docker. Check /.dockerenv for derived images missing that variable. Never permit built-in updates for other layouts (development checkouts or unknown installations), which would overwrite unmanaged files. */
-export function detectChannel(): UpdateChannel {
+export function detectChannel(modulePath: string = MODULE_PATH): UpdateChannel {
   // Desktop replaces the entire app with its new version; its bundled server
   // bundles never modifies its own files.
   if (INSTANCE_PROFILE === 'desktop') return 'desktop'
   if (process.env.SILLAGE_UPDATE_CHANNEL === 'docker' || existsSync('/.dockerenv')) {
     return 'docker'
   }
-  if (process.env.SILLAGE_INSTALL_DIR) return 'installer'
+  const dir = process.env.SILLAGE_INSTALL_DIR
+  if (dir && runsFromInstall(dir, modulePath)) return 'installer'
   return 'none'
 }
 

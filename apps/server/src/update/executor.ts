@@ -218,7 +218,7 @@ export class UpdateExecutor {
   }
 
   private scheduleRestart(): void {
-    restartService()
+    restartService((message) => this.append(message))
   }
 
   private append(line: string): void {

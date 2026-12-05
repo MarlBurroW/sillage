@@ -27,6 +27,7 @@ import { deleteConversation } from './conversations/delete.js'
 import { buildApp, createSkillLibrary } from './http/app.js'
 import { announceToLauncher, openDesktopSession, scrubLauncherEnv } from './instance/desktop.js'
 import { INSTANCE_PROFILE } from './instance/profile.js'
+import { canRestartService } from './restart.js'
 import { acquireInstanceLock } from './instance/lock.js'
 import { CURRENT_VERSION } from './update/version.js'
 import { migrationsFolder, runPendingMigrations } from './migrations.js'
@@ -197,8 +198,9 @@ async function main(): Promise<void> {
   const storage = new StorageService({
     db, sqlite, databasePath: config.paths.database, dataDir: config.paths.data, mediaDir: journalMediaStore.dir,
     media: journalMedia, notifications, deleteConversation: (id) => deleteConversation(db, sessions, attachments, id),
-    // Desktop's server is started by the app: a conversion waits for its next launch.
-    canRestart: INSTANCE_PROFILE !== 'desktop',
+    // Desktop's server is started by the app, and a scratch server must not restart the
+    // production unit: either way a conversion waits for the next launch.
+    canRestart: INSTANCE_PROFILE !== 'desktop' && canRestartService(),
   })
 
   // Otherwise uploads never sent would accumulate indefinitely.
