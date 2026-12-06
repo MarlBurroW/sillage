@@ -50,6 +50,13 @@ the session started in its thread, with a title and the page to open; the thread
 no server the agent did not present (see [previews](previews.md)). It
 acts on the calling conversation only and is unavailable in global mode.
 
+`search_guide({ query, language? })` and `read_guide({ page?, language? })` read the user
+guide (`docs/guide`, published at usesillage.dev/docs.html) as bundled with the running
+version: `site/guide/index.json`, copied beside the server in a build. Results name where
+each feature lives, who may change it and the editions offering it, with the instance's
+addresses filled in (the current project, and the public address when one is set). They
+are always on, in every mode, and read nothing of the user's.
+
 **Global mode.** Without `SILLAGE_MCP_PROJECT`, the server serves the entire instance:
 
 - an extra tool, `list_projects`, returns projects with their directory, working

@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { createInterface } from 'node:readline'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import Database from 'better-sqlite3'
 
@@ -1367,6 +1367,125 @@ const PERSONAL_TOOLS = [
   { name: 'delete_project', description: 'Delete a project owned by this account from Sillage, including its conversations and board. Its disk workspace is preserved. Use an exact project name or ID; resolve ambiguous requests before deleting.', annotations: { destructiveHint: true, readOnlyHint: false }, inputSchema: { type: 'object', properties: { project: { type: 'string' } }, required: ['project'] } },
   { name: 'find_files', description: 'Find filenames in accessible Sillage project folders; optionally target one project. Returns absolute directory and relative file paths. To search elsewhere, use native CLI tools subject to their permissions and the user request.', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { query: { type: 'string', minLength: 2 }, project: { type: 'string' } }, required: ['query'] } },
 ]
+/**
+ * The user guide (usesillage.dev/guide), bundled with this version as `guide/index.json` beside
+ * this file in a build, read from `site/guide/` in a source checkout. Same pages as the website,
+ * but those of the installed version: an agent asked what Sillage can do, or where a setting
+ * lives, answers from them rather than from what it remembers. Always on, in every mode: they
+ * read nothing of the user's.
+ */
+const GUIDE_LANGUAGE = { type: 'string', enum: ['en', 'fr'], description: 'Language of the pages, which also sets the interface labels they name. Defaults to English; use the user\'s language when it is one of these.' }
+const GUIDE_TOOLS = [
+  {
+    name: 'search_guide',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    description: "Search Sillage's user guide, for the version installed here. Use it when the user asks what Sillage can do, how to do something in Sillage, or where a setting lives, before answering from memory: then tell them where to go in the interface, with the labels the guide names, and who may change it. Returns the best matching pages with their summary, where each feature lives, who may use it and the editions (Desktop, Server) that offer it; read_guide gives a whole page.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', minLength: 2, description: 'What the user wants to do or know, in a few words, e.g. "schedule a nightly task" or "share a project with a colleague".' },
+        language: GUIDE_LANGUAGE,
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'read_guide',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    description: "Read a page of Sillage's user guide, for the version installed here, by its name from search_guide (e.g. `mcp-servers`). Without a page, lists every page by section.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        page: { type: 'string', description: 'Page name, as search_guide returns it. Omit for the list of pages.' },
+        language: GUIDE_LANGUAGE,
+      },
+      additionalProperties: false,
+    },
+  },
+]
+const GUIDE_TOOL_NAMES = new Set(GUIDE_TOOLS.map((tool) => tool.name))
+
+let guideIndex
+function loadGuide() {
+  if (guideIndex !== undefined) return guideIndex
+  const candidates = [join(import.meta.dirname, 'guide/index.json'), join(import.meta.dirname, '../../../../site/guide/index.json')]
+  const found = candidates.find((path) => existsSync(path))
+  guideIndex = found ? JSON.parse(readFileSync(found, 'utf8')) : null
+  return guideIndex
+}
+
+const foldText = (value) => String(value ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const GUIDE_STOPWORDS = new Set(['a', 'an', 'the', 'to', 'of', 'in', 'on', 'for', 'and', 'or', 'is', 'how', 'do', 'i', 'my', 'can', 'what', 'where', 'with', 'le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'et', 'ou', 'en', 'comment', 'mon', 'ma', 'mes', 'je', 'est', 'pour', 'dans', 'sur', 'avec', 'que', 'quoi', 'ou'])
+
+/** The address a page names inside the instance: the current project filled in, the public address in front when the administrator set one. */
+function guideAddress(path) {
+  if (!path) return ''
+  const filled = HOME_PROJECT_ID ? path.replace(':project', HOME_PROJECT_ID) : path
+  let base = ''
+  try {
+    const raw = db.prepare("SELECT value FROM app_settings WHERE key = 'publicUrl'").get()?.value
+    const value = raw ? JSON.parse(raw) : ''
+    if (typeof value === 'string' && /^https?:\/\//.test(value)) base = value.replace(/\/+$/, '')
+  } catch { /* An unreadable setting leaves the path relative. */ }
+  return `${base}${filled}`
+}
+
+function guideFacts(entry) {
+  const lines = entry.where.map((where) => `  Where: ${where.label}${where.path ? ` (${guideAddress(where.path)})` : ''}`)
+  if (entry.who) lines.push(`  Who: ${entry.who}`)
+  lines.push(`  Editions: ${entry.editions.map((edition) => edition === 'desktop' ? 'Desktop' : 'Server').join(', ')}`)
+  return lines
+}
+
+function guideTool(name, args) {
+  const index = loadGuide()
+  if (!index) return { ...text('The user guide is not bundled with this build. It is online at https://usesillage.dev/docs.html.'), isError: true }
+  const language = args?.language === 'fr' ? 'fr' : 'en'
+  const entryOf = (page) => page[language] ?? page.en
+  if (name === 'read_guide') {
+    const wanted = typeof args?.page === 'string' ? args.page.trim().replace(/\.(md|html)$/, '') : ''
+    if (!wanted) {
+      const sections = index.sections.map((section) => [`## ${section.title[language] ?? section.title.en}`, ...section.pages.map((slug) => {
+        const page = index.pages.find((candidate) => candidate.slug === slug)
+        return page ? `- ${slug}: ${entryOf(page).title}. ${entryOf(page).summary}` : null
+      }).filter(Boolean)].join('\n'))
+      return text(`Sillage user guide, ${index.pages.length} pages. Read one with read_guide({ page }).\n\n${sections.join('\n\n')}`)
+    }
+    const page = index.pages.find((candidate) => candidate.slug === wanted)
+    if (!page) return { ...text(`No guide page “${wanted}”. Call read_guide without a page for the list, or search_guide.`), isError: true }
+    const entry = entryOf(page)
+    const addresses = entry.where.filter((where) => where.path).map((where) => `${where.label}: ${guideAddress(where.path)}`)
+    const note = addresses.length ? `\n\nAddresses in this instance: ${addresses.join('; ')}.` : ''
+    return text(`${entry.markdown.trim()}${note}\n\nOnline: https://usesillage.dev/${language === 'fr' ? 'fr/' : ''}guide/${page.slug}.html`)
+  }
+  const query = typeof args?.query === 'string' ? args.query : ''
+  const terms = [...new Set(foldText(query).split(/[^a-z0-9]+/).filter((term) => term.length > 1 && !GUIDE_STOPWORDS.has(term)))]
+  if (!terms.length) return { ...text('The `query` parameter needs at least one meaningful word.'), isError: true }
+  // Both languages' words count, so a French question finds an English page and the reverse.
+  const scored = index.pages.map((page) => {
+    let score = 0
+    for (const entry of [page.en, page.fr].filter(Boolean)) {
+      const fields = [[entry.title, 6], [entry.keywords.join(' '), 4], [entry.summary, 3], [entry.where.map((where) => where.label).join(' '), 3]]
+      const body = foldText(entry.markdown)
+      for (const term of terms) {
+        for (const [field, weight] of fields) if (foldText(field).includes(term)) score += weight
+        const hits = body.split(term).length - 1
+        score += Math.min(hits, 6) * 0.5
+      }
+    }
+    return { page, score }
+  }).filter((result) => result.score > 0).sort((a, b) => b.score - a.score).slice(0, 5)
+  if (!scored.length) return text(`No guide page matches “${query}”. Call read_guide without a page for the list of pages.`)
+  const blocks = scored.map(({ page }) => {
+    const entry = entryOf(page)
+    const lines = entry.markdown.split('\n').filter((line) => line.trim() && !line.startsWith('#') && !line.startsWith('- ') && !line.startsWith('>'))
+    const best = lines.map((line) => ({ line, hits: terms.filter((term) => foldText(line).includes(term)).length })).sort((a, b) => b.hits - a.hits)[0]
+    return [`- ${page.slug}: ${entry.title}`, `  ${entry.summary}`, ...guideFacts(entry), ...(best?.hits ? [`  Excerpt: ${best.line.trim().slice(0, 300)}`] : [])].join('\n')
+  })
+  return text(`Guide pages for “${query}” (read one with read_guide):\n\n${blocks.join('\n\n')}`)
+}
+
 const PERSONAL_DEFAULT_TOOLS = new Set(['rename_session', 'work_log', 'search_history', 'read_conversation', 'list_sessions', 'read_memory', 'write_memory', 'delete_memory', 'create_project', 'continue_in_project', 'find_files', 'list_models'])
 
 function personalTools() {
@@ -3841,11 +3960,11 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
     const notices = noticesAllowed()
     // Without memory directories (native project mode), memory tools have nothing
     // to act on: omit them instead of returning errors.
-    const tools = PERSONAL
+    const tools = [...(PERSONAL
       ? personalTools()
       : GLOBAL
       ? globalTools()
-      : [LIST_PROJECTS, ...projectTools(TOOLS.filter((tool) => (decisions || !DECISION_TOOLS.has(tool.name)) && (notices || !NOTICE_TOOLS.has(tool.name)) && (callScope().memoryDir || !MEMORY_TOOLS.has(tool.name))))]
+      : [LIST_PROJECTS, ...projectTools(TOOLS.filter((tool) => (decisions || !DECISION_TOOLS.has(tool.name)) && (notices || !NOTICE_TOOLS.has(tool.name)) && (callScope().memoryDir || !MEMORY_TOOLS.has(tool.name))))]), ...GUIDE_TOOLS]
     send({ jsonrpc: '2.0', id: msg.id, result: { tools: tools.filter((tool) => !TOOLS_OFF.has(tool.name)) } })
     return
   }
@@ -3858,7 +3977,9 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       const args = msg.params?.arguments ?? {}
       let result
       try {
-        result = TOOLS_OFF.has(name)
+        result = GUIDE_TOOL_NAMES.has(name)
+          ? guideTool(name, args)
+          : TOOLS_OFF.has(name)
           ? { ...text(TOOL_FAMILY_OFF), isError: true }
           : GLOBAL && SESSION_ONLY_TOOLS.has(name) && !(PERSONAL && PERSONAL_SESSION_TOOLS.has(name))
           ? { ...text(`Tool ${name} is unavailable outside a session: no session identity or turn to receive messages.`), isError: true }

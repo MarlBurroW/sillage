@@ -70,11 +70,12 @@ export const SILLAGE_TOOL_FAMILIES: Record<AgentToolFamily, readonly string[]> =
 
 /**
  * Never switched off: the session title and topic, its dev servers' thread cards, project discovery, memory (how CLIs other than Claude
- * write it), decisions (already opted into per automation), autonomous sessions' notifications, and personal discussions' own tools.
+ * write it), decisions (already opted into per automation), autonomous sessions' notifications, personal discussions' own tools, and
+ * the user guide (read-only, the installed version's own pages).
  */
 export const ALWAYS_ON_SILLAGE_TOOLS: readonly string[] = [
   'rename_session', 'set_topic', 'describe_preview', 'list_projects', 'read_memory', 'write_memory', 'delete_memory', 'request_decision', 'withdraw_decision', 'notify_user',
-  'create_project', 'continue_in_project', 'delete_project', 'find_files',
+  'create_project', 'continue_in_project', 'delete_project', 'find_files', 'search_guide', 'read_guide',
 ]
 
 /** Tool names the `sillage` server must hide for these effective families. */

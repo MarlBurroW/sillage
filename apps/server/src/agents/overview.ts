@@ -256,6 +256,7 @@ const TOOL_CLAUSES: [AgentToolFamily | null, string][] = [
   [null, '`describe_preview` to show the user a dev server you started for them to look at, with a title and the page to open (servers you do not present get no card in the thread)'],
   ['project', '`list_mcp_servers` and `install_mcp_server` to propose an MCP server the user confirms, typing any secret themselves'],
   ['project', '`search_skills` and `install_skill` to find a skill and propose it for the user to review and install'],
+  [null, '`search_guide` and `read_guide` to answer from this version\'s user guide when the user asks what Sillage can do or where a setting lives'],
 ]
 
 export function toolsGuidance(input: { families?: Families | null }): string | null {
