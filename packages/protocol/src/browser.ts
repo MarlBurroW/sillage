@@ -106,7 +106,8 @@ export const setConversationBrowserProfileBodySchema = z.object({
 })
 
 export const BROWSER_PROFILE_NAME_MAX = 60
-export const BROWSER_PROFILE_DESCRIPTION_MAX = 300
+/** A few words, optional: what the profile is for, for people and for agents choosing between two. */
+export const BROWSER_PROFILE_DESCRIPTION_MAX = 80
 export const BROWSER_PROFILE_HOME_DEFAULT = 'https://www.google.com/'
 
 /** A web page (`https://` added when typed without one): the home page is never `about:blank`, nor a local file. */

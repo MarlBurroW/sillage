@@ -2486,7 +2486,7 @@ export const browserProfiles = sqliteTable(
   {
     id: text('id').primaryKey(),
     name: text('name').notNull(),
-    /** Which accounts it holds, for people and later for agents choosing between two profiles. */
+    /** A few words, optional, on what it is for: for people, and for agents choosing between two profiles. */
     description: text('description').notNull().default(''),
     /**
      * JSON list of hosts a person stopped following: signing in to a common site follows it by

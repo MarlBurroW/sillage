@@ -136,7 +136,8 @@ export function BrowserProfileDialog({ projectId, profile, onClose }: { projectI
   const update = useUpdateBrowserProfile()
   const save = profile ? update : create
   const [name, setName] = useState(profile?.name ?? '')
-  const [description, setDescription] = useState(profile?.description ?? '')
+  // Descriptions were longer before they became a few words: cut, rather than refused at saving.
+  const [description, setDescription] = useState((profile?.description ?? '').slice(0, BROWSER_PROFILE_DESCRIPTION_MAX))
   const [homeUrl, setHomeUrl] = useState(profile?.homeUrl ?? BROWSER_PROFILE_HOME_DEFAULT)
   const failure = profileSaveFailure(save.error)
   const submit = () => {
