@@ -7,6 +7,7 @@ import { BrowserWindow, app, dialog, ipcMain, nativeTheme, powerSaveBlocker, ses
 import { REMOTE_ACCESS_CHANNELS } from './ipc'
 import { releaseInstallDir } from './install-dir'
 import { stablePort } from './port'
+import { allowPreviewFrames } from './preview-frames'
 import { ServerStartError, startServer, type RunningServer } from './server'
 import { loginShellEnv, pathKey } from './shell-env'
 import { text } from './texts'
@@ -133,6 +134,7 @@ async function boot(): Promise<void> {
     if (isAppUrl(event.senderFrame?.url ?? '')) keepAwake(enabled === true)
   })
   diagnostics = setupDiagnostics({ logDir: dirname(logFile), serverPid: () => server?.pid, origin: () => origin, isAppUrl })
+  allowPreviewFrames(session.defaultSession, () => origin)
   // Show the window at once: Node, the server and its first page take seconds on
   // Windows, during which a launch with nothing on screen looks ignored.
   openWindow()

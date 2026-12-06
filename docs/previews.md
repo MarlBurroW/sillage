@@ -176,8 +176,9 @@ Wildcard certificates need a DNS-01 issuer (cert-manager) or a secret you create
   helmet or Sillage itself send) still show in the Preview tab: for previews opened from Sillage,
   the origin of the Sillage page that opened it is added to the app's `frame-ancestors`, and
   `X-Frame-Options` becomes the equivalent `frame-ancestors`. The rest of the app's policy stays,
-  so a foreign page still cannot frame it. Demo links relay the app's headers unchanged. On
-  Desktop the frame loads the port directly, without this relay: such an app stays blank there.
+  so a foreign page still cannot frame it. Demo links relay the app's headers unchanged. Desktop,
+  whose frame loads the port directly, applies the same rewrite in its window, to loopback frames
+  of the interface only (`apps/desktop/src/preview-frames.ts`).
 - **Demo links** need no sign-in. They expire (an hour to 30 days), can be revoked, and serve the
   app only while its dev server still runs for its owner (checked at least every 30 seconds).
   Responses ask search engines not to index them.

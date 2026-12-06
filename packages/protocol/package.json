@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./chat-state": "./src/chat-state.ts"
+    "./chat-state": "./src/chat-state.ts",
+    "./frame-policy": "./src/frame-policy.ts"
   },
   "scripts": {
     "build": "tsc -b",
