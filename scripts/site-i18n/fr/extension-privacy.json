@@ -40,7 +40,7 @@
   "One tab at a time": "Un onglet à la fois",
   "The button on a framed tab, or in the extension, takes that tab back from its agent.": "Le bouton d’un onglet encadré, ou celui de l’extension, reprend cet onglet à son agent.",
   "For good": "Pour de bon",
-  "Unlink the browser in Sillage, under Settings › Browser, or uninstall the extension.": "Délie le navigateur dans Sillage, sous Réglages › Navigateur, ou désinstalle l’extension.",
+  "Unlink the browser in Sillage, under Settings › Your browser, or uninstall the extension.": "Délie le navigateur dans Sillage, sous Réglages › Ton navigateur, ou désinstalle l’extension.",
   "Contact": "Contact",
   "Questions about this policy go to the project’s GitHub issues. Security problems go through GitHub’s private vulnerability reporting, as the <0>security page</0> explains.": "Les questions sur cette politique vont dans les issues GitHub du projet. Les problèmes de sécurité passent par le signalement privé de vulnérabilités de GitHub, comme l’explique la <0>page sécurité</0>.",
   "GitHub issues": "Issues GitHub",
