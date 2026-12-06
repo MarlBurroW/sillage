@@ -1,0 +1,69 @@
+# Retrouver conversations, fichiers et commandes
+
+> Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.
+
+- Où : **Rechercher**
+- Où : **Raccourcis clavier**
+- Où : **Réglages › Apparence › Interface** (adresse dans Sillage `/settings/apparence`)
+- Qui : Tout le monde, dans les projets qu'il peut ouvrir. L'apparence de la liste des sessions est personnelle à chaque compte.
+- Éditions : Desktop et Server
+
+![La palette de recherche qui trouve une carte, une conversation et des extraits de messages](https://usesillage.dev/screenshots/search-light.webp)
+
+## Ouvrir la palette
+
+Appuie sur <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> sur Mac), ou clique sur **Rechercher** en haut du rail. **Tape pour chercher dans les projets, conversations, fichiers, cartes, skills et réglages.**
+
+Avant de taper, la palette place en premier ce qui t'attend (**À traiter**) : les sessions qui demandent une réponse, celles qui ont échoué sans que tu l'aies vu, et les décisions ouvertes. Viennent ensuite tes conversations récentes et des raccourcis.
+
+Tape pour filtrer. Les résultats sont classés par nature : d'abord les éléments nommés (projets, conversations, cartes, automatisations, skills, serveurs MCP, réglages, actions, commandes), puis les fichiers, puis les extraits de messages.
+
+- **Messages** : à partir de trois caractères, la palette cherche dans le texte de tes conversations, le dernier mot étant pris comme début de mot. Les extraits montrent la correspondance ; ouvre-en un pour aller dans le fil. La recherche couvre ce que toi et les agents avez écrit, pas les titres de conversations (ceux-ci se filtrent pendant que tu tapes), et laisse de côté les conversations archivées.
+- **Portée** : dans un projet, la palette cherche d'abord dans ce projet et affiche une pastille à son nom. Appuie sur <kbd>Tab</kbd> quand le texte tapé nomme un projet pour restreindre la recherche à lui ; sinon, <kbd>Tab</kbd> passe d'un groupe de résultats au suivant. Appuie sur <kbd>Retour arrière</kbd> au début du champ, ou de nouveau sur <kbd>Ctrl</kbd> <kbd>K</kbd>, pour chercher partout ; **Chercher partout** liste les résultats des autres projets quand rien ne correspond ici.
+- **Préfixes** : commence par `>` pour les commandes, `#` pour les cartes et `/` pour les fichiers.
+- **Ouvrir à côté** : <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ouvre le résultat dans un nouvel onglet (une nouvelle fenêtre sur Desktop).
+- **Créer** : dans un projet, un texte de trois caractères ou plus propose **Nouvelle session** et **Nouvelle carte** à partir de lui.
+- **Actions sur la conversation ouverte** : quand une conversation est ouverte, la palette liste ses actions : la renommer, l'archiver, la lier à une carte, la ranger dans un topic, l'exporter, ouvrir un onglet du panneau, etc. Elle lance aussi les actions du projet et applique un thème d’apparence.
+
+La recherche de messages ne voit que ce que tu peux ouvrir : tes discussions personnelles, et les conversations de tes propres projets et des projets partagés.
+
+## Chercher dans une conversation
+
+Clique sur **Rechercher dans la conversation** dans l'en-tête, ou appuie sur <kbd>Ctrl</kbd> <kbd>F</kbd>. Tape dans **Rechercher dans la conversation...**, puis utilise **Occurrence suivante** et **Occurrence précédente** ; le champ indique sur quelle correspondance tu es.
+
+## Utiliser le clavier
+
+Appuie sur <kbd>?</kbd>, ou cherche « **Raccourcis clavier** » dans la palette, pour la liste. Sur Mac, <kbd>Ctrl</kbd> devient <kbd>Cmd</kbd> et <kbd>Alt</kbd> devient <kbd>Option</kbd>.
+
+| Touches | Fait |
+| --- | --- |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> | **Ouvrir la palette** |
+| <kbd>Ctrl</kbd> <kbd>F</kbd> | **Chercher dans le fil** |
+| <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd> | **Nouvelle conversation** |
+| <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>Alt</kbd> <kbd>↓</kbd> | **Session précédente** / **Session suivante** |
+| <kbd>Ctrl</kbd> <kbd>.</kbd> | **Ouvrir ou fermer le panneau** |
+| <kbd>Ctrl</kbd> <kbd>B</kbd> | **Replier ou déplier la colonne** |
+| <kbd>/</kbd> | **Écrire un message** |
+| <kbd>?</kbd> | **Afficher les raccourcis** |
+
+<kbd>/</kbd> et <kbd>?</kbd> ne font rien quand tu tapes dans un champ. Les terminaux et l'éditeur de code gardent ces touches pour eux. La session suivante et la précédente suivent l'ordre et le filtre de la colonne.
+
+## Parcourir et filtrer la liste des sessions
+
+Sélectionner un projet dans le rail liste ses sessions dans la colonne. Activité rassemble, tous projets confondus, les sessions qui attendent une réponse (**À débloquer**), celles qui tournent (**En cours**), celles qui ont du nouveau (**Non lues**) et tes **Favoris**. Vois [activité et notifications](activity-and-notifications.md) et le [mur de sessions](session-wall.md).
+
+Dans la colonne d'un projet :
+
+1. Clique sur **Filtrer les sessions** (la loupe à côté du titre), puis tape dans **Rechercher une session…**. Le filtre porte sur les titres et sur les noms de worktree ou de branche. **Effacer le filtre** le vide, <kbd>Échap</kbd> le ferme.
+2. Les sessions rangées sous des topics se replient et se déplient ; le filtre ouvre les groupes qui correspondent. Vois les [topics](topics.md).
+3. Les sessions archivées sont au bas de la colonne sous « Archivées », repliées. Ouvre ce pli pour les lire, et utilise **Désarchiver** sur une ligne pour en ramener une.
+4. **Rafraîchir la liste** recharge la liste depuis le menu `…` de la colonne.
+
+Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son menu `…` pour renommer, mettre en favori, classer dans un topic ou archiver (vois les [conversations](conversations.md)).
+
+### Choisir ce que chaque ligne montre
+
+1. Ouvre **Réglages › Apparence** et la catégorie **Interface**.
+2. Sous **Liste des sessions**, choisis un préréglage. Un aperçu en dessous montre tes dernières sessions dessinées avec lui.
+
+Les préréglages vont de **Minimale** (titre, état et worktree) à **Complète** : **Standard** (par défaut) ajoute l'âge, la carte et le favori ; **État en clair** dit ce que fait une session et depuis combien de temps ; **Modèle et compte** montre le modèle, l'effort et le compte ; **Git** montre la branche, les commits, les fichiers et la pull request ; **Usage** montre le coût, les tokens, le contexte et les tours ; **Organisation** montre la carte, l'origine, le propriétaire et la création ; **Dernier message** montre le début du dernier message. Ce choix suit ton compte sur tous tes appareils.

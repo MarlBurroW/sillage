@@ -55,7 +55,7 @@
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Changelog</h1>
       <p class="lede">What changed in each release, newest first. Desktop and Server are built from the same code and ship together.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->62 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.53.0, came out on <time datetime="2026-12-04">4 December 2026</time>.<!-- /changelog:stats --></p>
+      <p class="changelog-stats"><!-- changelog:stats -->64 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.55.0, came out on <time datetime="2026-12-05">5 December 2026</time>.<!-- /changelog:stats --></p>
       <div class="page-intro-meta">
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Follow releases with the Atom feed</a>
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases">Packages for every version</a>
@@ -70,11 +70,45 @@
       <div class="changelog-list" id="changelog-list">
         <!-- changelog:releases -->
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
-          <h2 class="month-heading" id="month-2026-12-title">December 2026 <span>5 releases</span></h2>
+          <h2 class="month-heading" id="month-2026-12-title">December 2026 <span>7 releases</span></h2>
+          <article class="release-entry" id="v0.55.0" aria-labelledby="v0.55.0-title">
+            <header class="release-meta">
+              <h3 id="v0.55.0-title"><a href="#v0.55.0">Version 0.55.0</a></h3>
+              <time datetime="2026-12-05">5 December 2026</time><span class="release-latest">Latest</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Each account now chooses what the session list says: nine presets in Settings › Appearance, from a minimal row to one with state, Git, model and usage.</p>
+              <div class="release-notes">
+                <h4>Session list</h4>
+                <ul><li>Settings › Appearance › Interface › Session list offers nine presets, from the least to the most information: Minimal, Standard (today’s row, still the default), Status in words, Model and account, Git, Usage, Organization, Last message and Complete. The choice follows your account on every device, and the group previews your latest sessions as the list will show them.</li><li>Under the title, a row can say what the session does and for how long; its model, reasoning effort and account; its branch, commits to merge or behind, modified files, conflicts, and pull request with its checks; its cost at public API prices, as in its details and on the Consumption page, with the context used, turns and tokens; its card, where it comes from (an API key, another CLI’s session it continues, a fork) and, in a shared project, whose it is; or the start of its last message, such as the question an agent is waiting on.</li><li>Every preset keeps the CLI logo and the worktree state in sight. Rows of several lines leave air between sessions, and in a narrow column the end of a line fades instead of being cut.</li></ul>
+                <h4>Server</h4>
+                <ul><li>A migration adds three columns to conversations. On its first start, the server gives existing sessions the start of their last message once, from the search index.</li></ul>
+              </div>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.55.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.54.0...v0.55.0">Changes since v0.54.0</a></p>
+            </div>
+          </article>
+          <article class="release-entry" id="v0.54.0" aria-labelledby="v0.54.0-title">
+            <header class="release-meta">
+              <h3 id="v0.54.0-title"><a href="#v0.54.0">Version 0.54.0</a></h3>
+              <time datetime="2026-12-05">5 December 2026</time>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">The browser extension gets ready for the Chrome Web Store: Chrome’s “Allow User Scripts” switch is no longer needed, and a browser that already has the extension links without downloading anything.</p>
+              <div class="release-notes">
+                <h4>Browser extension</h4>
+                <ul><li>Extension 0.7.0, the version submitted to the Chrome Web Store, carries its page engine inside it. Chrome’s “Allow User Scripts” switch is no longer needed, and the extension takes the Web Store’s ID.</li><li>When the extension is installed in the browser you use Sillage from, “Link a browser” in Settings › Browser finds it: “Link this browser” opens the extension’s page, which shows the address of your Sillage and links once you confirm. The extension’s popup can start from the other end: enter the address of your Sillage there.</li><li>JavaScript that an agent evaluates in a page now runs through Chrome’s debugger, so Chrome shows its debugging banner for the length of the call. Everything else still happens in the background.</li><li>Extensions older than 0.7.0 show “Update required” in Settings › Browser and stay disconnected. Update installs 0.7.0, which arrives as a new extension because its ID changed: once it is linked, remove the old one from chrome://extensions and from the list.</li><li>An extension newer than its Sillage says so in its popup, and reconnects on its own once Sillage is updated.</li></ul>
+                <h4>Agents</h4>
+                <ul><li>With Grok, “Allow” no longer grants a permission for the whole session when the CLI offers no one-time choice: Sillage cancels the request instead.</li></ul>
+                <h4>Website</h4>
+                <ul><li>The website moved to usesillage.dev, and the old addresses redirect there. It also publishes a privacy policy for the extension.</li></ul>
+              </div>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.54.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.53.0...v0.54.0">Changes since v0.53.0</a></p>
+            </div>
+          </article>
           <article class="release-entry" id="v0.53.0" aria-labelledby="v0.53.0-title">
             <header class="release-meta">
               <h3 id="v0.53.0-title"><a href="#v0.53.0">Version 0.53.0</a></h3>
-              <time datetime="2026-12-04">4 December 2026</time><span class="release-latest">Latest</span>
+              <time datetime="2026-12-04">4 December 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Settings that all read the same way, a “Sign in again” for Codex, Grok and Copilot, and a server that keeps secrets out of its logs.</p>
@@ -100,7 +134,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Let your agents work in your own browser with the Sillage extension, sort a project’s sessions and cards into topics, and see what each update brings.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>All notes for v0.52.0</summary><div class="release-notes">
                 <h4>Your browser</h4>
                 <ul><li>The Sillage extension lets agents open and take tabs in your own Chrome, already signed in to your accounts, while the switch in its popup allows it. They work in background tabs framed in Sillage’s colours, and “Take back” hands a tab back to you.</li><li>It is not on the Chrome Web Store: “Link a browser” in Settings › Browser downloads it already linked to your Sillage, with nothing to type, and you load it in Chrome as an unpacked extension. In the Desktop app, Sillage writes it to a folder and shows it to you. Chrome’s “Allow user scripts” setting must be on: the popup says so and opens it.</li><li>Until a browser is linked, an agent that needs one can offer the extension; its card walks you through the install.</li><li>Each linked browser has a name (“MacBook Pro”, “Office PC”) that agents use to pick one. Settings › Browser renames and unlinks them.</li><li>The popup follows your account’s theme, and Sillage tells you, there and in Settings › Browser, when a newer extension is available.</li><li>After a click or a key that leaves the page, browser tools wait for the next page instead of reading the old one.</li></ul>
                 <h4>Topics</h4>
@@ -111,7 +145,7 @@
                 <ul><li>Choose how the agent’s thinking shows in Appearance › Agent: Hidden, Folded (the new default, one line with its duration) or Live.</li><li>Admins renew the host’s Claude sign-in from Sillage with “Sign in again” when it expires, on the settings card or under the turn that failed, including in the Desktop app, where <code>claude</code> is not on the PATH.</li><li>Cards are cited as <code>card:12</code>; a bare <code>#12</code> stays plain text, for pull requests and issues. Existing card descriptions are converted once, except on boards linked to GitHub, where <code>#12</code> is the issue.</li><li>Agents reply in the language you write in, even when memories, titles or cards are in another.</li><li>OpenCode permissions that a managed policy marks as required are asked every time, never answered by an earlier “Allow for the session”.</li><li>Targets Claude Code 2.1.335 (SDK 0.3.335), OpenCode 2.4.4, Grok Build 1.0.100 and GitHub Copilot CLI 1.0.119.</li></ul>
                 <h4>Fixes</h4>
                 <ul><li>Resize handles keep following the pointer over the Preview tab and the agent browser, and the panel no longer stores a width it cannot show.</li><li>English interfaces no longer show “lignes” above Markdown tables or download “tableau.csv”.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.52.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.51.0...v0.52.0">Changes since v0.51.0</a></p>
             </div>
           </article>
@@ -122,14 +156,14 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Find your way faster with a new project column and keyboard shortcuts, see which Claude account each session uses, and keep messages safe across restarts.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>All notes for v0.51.0</summary><div class="release-notes">
                 <h4>Navigation</h4>
                 <ul><li>The project column head is now a banner, tinted with the hue of the project’s logo, above one bar of views: board, worktrees, automations and settings, each with the one figure worth a glance and the detail in its tooltip.</li><li>Keyboard shortcuts: ⌘⇧O new conversation, ⌥↑/↓ previous and next session, ⌘. panel, ⌘B column, / composer. Press ? or search “Keyboard shortcuts” in the palette to see them all.</li><li>The worktrees view is a table with In progress and Done tabs, and the French interface calls them Worktrees too.</li><li>Dead links show a proper not-found page instead of an endless loading state.</li></ul>
                 <h4>Agents</h4>
                 <ul><li>Agent sessions get the GitHub token connected in Sillage for <code>git</code> and <code>gh</code>, without overriding a login you already have.</li><li>With several Claude accounts, the agent is told which Sillage account it runs under (Claude Code shows it the host’s email). For admins, the host sign-in is named by its account’s address instead of “CLI sign-in”, and the session preview names the account a session runs on.</li><li>An added account whose replies carry no plan limits now reads “limits not reported” instead of being called pay-as-you-go.</li><li>The host sign-in expiry row in Activity can be dismissed until the expiry gets closer.</li><li>Background shell cards show their duration, and Claude start-up refusals (a conversation to resume that is gone, updated terms to accept) get a clear title.</li><li>Targets Claude Code 2.1.334, Codex 0.173.0 and GitHub Copilot CLI 1.0.118.</li></ul>
                 <h4>Reliability</h4>
                 <ul><li>Messages sent while an agent is busy are stored with their attachments and delivered once, even across a restart.</li><li>A checkpoint restore waits for writes in progress and leaves out live sessions working in the same folder.</li><li>Codex and ACP agents shut down more cleanly, and malformed Codex events no longer corrupt a turn.</li><li><code>list_cards</code> paginates on large boards.</li><li>French interface text consistently says « tu » and « carte ».</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.51.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.50.0...v0.51.0">Changes since v0.50.0</a></p>
             </div>
           </article>
@@ -1273,7 +1307,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.53.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.53.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-04">4 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>

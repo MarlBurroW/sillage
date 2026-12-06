@@ -1,0 +1,71 @@
+# Gérer les comptes et savoir qui peut changer quoi
+
+> Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.
+
+- Où : **Réglages › Comptes** (adresse dans Sillage `/settings/comptes`)
+- Où : **Réglages › Compte** (adresse dans Sillage `/settings/compte`)
+- Où : **Réglages du projet › Général** (adresse dans Sillage `/p/:project?section=general`)
+- Qui : Créer des comptes, changer les rôles et les réglages globaux, un administrateur. La configuration d’un projet, son propriétaire. Les préférences personnelles, chaque compte. Les membres d’un projet partagé lisent sa configuration et y travaillent.
+- Éditions : Desktop et Server
+
+Sur Server, plusieurs personnes peuvent utiliser une même instance de Sillage, chacune avec son compte. Les administrateurs gèrent l’instance, les propriétaires gèrent leurs projets, et chacun gère ses préférences. Cette page dit qui peut faire quoi, comment ajouter des gens et comment partager un projet.
+
+> [!NOTE]
+> Un compte ouvre l’accès à l’instance, pas une isolation entre comptes. Tous les agents et terminaux tournent sous le même utilisateur système sur l’hôte et partagent les mêmes identifiants de CLI. Les permissions de Sillage évitent les accidents et disent qui décide ; elles ne sont pas une frontière de sécurité entre des gens à qui tu ne fais pas confiance.
+
+## Server et Desktop
+
+Server est un service sur un hôte que tu contrôles, avec autant de comptes que tu en crées. Le premier compte, créé par la visite de configuration au démarrage de l’instance, est administrateur. Il n’y a pas d’inscription libre.
+
+Desktop est pensé pour une seule personne. Il a un compte unique, administrateur, ouvert par le lanceur : pas de mot de passe, pas de page de connexion, pas de liste de comptes, et pas de partage de projets. Tout ce que cette page dit sur la création de comptes et le partage ne vaut que pour Server. Voir [desktop-or-server](desktop-or-server.md).
+
+## Qui peut changer quoi
+
+Sillage applique une seule règle à tout ce qui a une portée :
+
+| Portée | Revient à | Exemples |
+| --- | --- | --- |
+| Globale : toute l’instance | Les administrateurs | Comptes, dictée, archivage et stockage, outils des agents, secrets, fournisseurs OpenCode, limite de sessions, consignes globales, serveurs MCP et skills globaux, installation et mise à jour des CLI d’agents et renouvellement de leur connexion d’hôte |
+| Projet | Le propriétaire du projet, administrateur ou non | Le nom, le dossier, la visibilité et les valeurs par défaut du projet, ses consignes, sa mémoire, ses skills, ses serveurs MCP et ses profils de navigateur, ses réglages de worktrees |
+| Personnelle | Chaque compte | Apparence, langue, notifications, sons, valeurs par défaut des nouvelles conversations, comptes d’agents supplémentaires, identifiants git, barre d’état |
+
+Les membres d’un projet partagé lisent sa configuration et y travaillent : ils démarrent des sessions, utilisent le board, lancent des actions, ouvrent des terminaux et des fichiers, utilisent les worktrees et les tâches planifiées. Ils ne changent pas les réglages du projet. Un administrateur n’a aucun droit particulier dans un projet qui n’est pas le sien, et ne voit même pas le projet privé d’un autre compte.
+
+Les sections de réglages que seuls les administrateurs peuvent utiliser, comme le stockage ou les comptes, ne sont pas listées pour les autres comptes. Les pages globales que tout le monde peut lire, comme les serveurs MCP, les skills et les consignes globales, s’affichent en lecture seule pour les autres comptes.
+
+## Créer un compte
+
+1. Ouvre **Réglages › Comptes**.
+2. Clique sur **Créer un compte**.
+3. Remplis le **Nom d'utilisateur**, le **Nom affiché** et le **Mot de passe**. Le nom d’utilisateur sert à se connecter : lettres, chiffres, point, tiret et tiret bas, 64 caractères au plus. Le mot de passe fait au moins 8 caractères.
+4. Choisis le **Rôle** : **Membre** (accès aux projets partagés) ou **Administrateur**.
+5. Clique sur **Créer le compte** et transmets à la personne son nom d’utilisateur et son mot de passe.
+
+À sa première connexion, la personne passe par sa propre visite de démarrage. Elle s’ouvre sur **Ton compte**, où elle peut remplacer le mot de passe provisoire par le sien.
+
+## Modifier, promouvoir ou supprimer un compte
+
+La liste **Comptes de l'instance** montre le rôle de chaque compte, ainsi que son nombre de projets, de conversations et de sessions ouvertes.
+
+- **Modifier** change le nom affiché, le nom d’utilisateur ou définit un nouveau mot de passe. Un nouveau mot de passe ferme toutes les sessions du compte.
+- **Nommer admin** ou **Retirer le rôle** change le rôle. Tu ne peux pas retirer ton propre rôle, et le dernier administrateur ne peut pas perdre le sien : retire-le depuis un autre compte administrateur.
+- **Supprimer** supprime un compte. C’est refusé tant que le compte possède encore des projets ou des conversations, et tu ne peux pas te supprimer toi-même.
+
+## Changer ton profil et ton mot de passe
+
+Ouvre **Réglages › Compte**. Change le nom affiché ou le nom d’utilisateur, ou le mot de passe : saisis d’abord l’actuel. Tes autres appareils sont déconnectés quand tu changes de mot de passe ; celui que tu utilises reste connecté. Ton nom affiché et ton nom d’utilisateur sont ce que les autres comptes voient de toi.
+
+## Partager un projet
+
+Un projet est **Privé** (visible pour toi seul) ou **Partagé** (visible par tous les comptes de l’instance). Le partage est tout ou rien : il n’y a pas de liste par personne.
+
+1. Choisis la **Visibilité** à la création du projet, ou ouvre plus tard **Réglages du projet › Général** sur la page du projet.
+2. Règle-la sur **Partagé** et enregistre.
+
+Un projet partagé affiche une icône de partage dans la navigation. Les autres comptes le voient alors, avec son board, ses fichiers et ses conversations, et peuvent y démarrer leurs propres sessions. Ils voient ses réglages en lecture seule, avec un avis qui nomme le propriétaire. Chaque compte n’écrit que dans ses propres conversations : celles des autres dans le projet se lisent, mais on ne peut pas y écrire. Le propriétaire reste celui qui change la configuration du projet.
+
+Repasse le projet en **Privé** pour le masquer de nouveau. Pour confier à quelqu’un une seule conversation ou un lien en lecture seule plutôt qu’un projet, voir [export-and-share](export-and-share.md).
+
+## Où vit le travail de chaque compte
+
+Les sessions, les comptes d’agents supplémentaires, les identifiants git et les préférences suivent le compte qui les a créés. Un autre compte, même administrateur, ne peut pas choisir les comptes d’agents supplémentaires de quelqu’un ni se servir de ses identifiants : voir [agent-accounts](agent-accounts.md) et [secrets-and-git](secrets-and-git.md). Les chiffres de consommation, eux, couvrent toute l’instance pour chaque compte : voir [consumption](consumption.md).

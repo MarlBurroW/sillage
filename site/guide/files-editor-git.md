@@ -1,0 +1,107 @@
+# Browse files, edit code and review Git changes
+
+> The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.
+
+- Where: **The panel › Files**
+- Where: **The panel › Git**
+- Where: **The panel › History**
+- Where: **Project settings › General › Turn checkpoints** (address in Sillage `/p/:project?section=general`)
+- Who: Anyone who can open the project, including members of a shared project. Turn checkpoints are switched on or off by the project's owner, and only the conversation's owner reverts one.
+- Editions: Desktop and Server
+
+The panel opens beside the conversation, with the panel button in the conversation header; project views such as the board have it too. In a conversation it works in the session's own folder, a worktree included; from a project view it works in the project's folder. Its tabs for this page are **Files**, **Git** and **History**.
+
+![The Files tab: explorer on the left, an open file in the editor, changed files marked](https://usesillage.dev/screenshots/panel-files-light.webp)
+
+The panel can sit beside the thread or over it (**Show beside conversation**, **Show over conversation**), take the full screen (**Show IDE in full screen**), and be resized by dragging its edge.
+
+## Find and manage files
+
+The **Files** tab shows the explorer (**Explorer**) next to the editor. **Hide the file tree** and **Show the file tree** fold the explorer.
+
+- **Search names**: type in **Search files...**. The toggle **Search file contents** searches inside files instead and lists **Matching lines**; opening a result jumps to the line.
+- **Open by name**: <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd> on macOS) opens **Open a file**; type at least two characters.
+- **Act on an entry**: the menu of a file or folder offers **New file**, **New folder**, **Upload files here...**, **Rename**, **Duplicate**, **Cut**, **Copy**, **Paste**, **Download** (a folder as **Download as .zip**), **Copy path** and **Delete**. You can also drag entries between folders.
+- **Select several**: choose **Select** to act on many at once: **Reference files in prompt**, **Copy relative paths** or delete.
+- **Mention in a message**: **Reference in prompt** adds the file to the composer.
+
+> [!WARNING]
+> Deleting goes straight to disk, with no trash. Only Git can bring a file back, and only if it was tracked.
+
+Symbolic links inside the working folder open normally; one that leads outside it does not open. Very large folders show their first entries: search for a name to find the others.
+
+### Switch folder
+
+The folder name under the panel title opens a switcher. **Session folder** (or **Project folder** from a project view) is the default. It also lists **Project folders** (see [projects](projects.md#folders-beyond-the-repository)) and **Recently opened**, and **Open a folder…** browses the host. This changes what Files shows, not the agent's working directory.
+
+## Edit a file
+
+Click a file to open it in a tab of the editor. **Open files** lists the open tabs; **Close others** and **Close all** tidy them.
+
+- **Save** with **Save** or <kbd>Ctrl</kbd> + <kbd>S</kbd>. A dot on the tab marks unsaved changes.
+- **Find and replace** with **Find in file**; **Wrap long lines** wraps long lines; the position at the bottom opens **Go to line**.
+- Markdown and SVG files toggle between **Preview** and **Source**. Images, PDFs, audio, video and 3D models open in a viewer.
+- A file that is not UTF-8 text opens read-only so its characters are not altered.
+
+### It follows the agent
+
+While a file is shown, the editor re-reads it when it changes on disk, so you see what the agent writes during a turn. The file explorer refreshes when a turn ends.
+
+If you have unsaved edits and the file changes on disk, the editor keeps your draft and asks:
+
+1. Click **Compare** to see your draft against the disk version (green only in your draft, red only on disk). **Keep** or **Restore** each chunk.
+2. Or click **Use disk version** to drop your draft, or **Replace with my draft** to replace the disk version.
+
+Drafts are kept on the device until saved, and a button lists the saved drafts of closed tabs. **Discard changes** reloads the file from disk.
+
+## Review and use Git
+
+The **Git** tab works on the repository of the current folder. If the folder is not a repository, it offers **Initialize a repository**.
+
+The header shows the branch, what it tracks, and how many commits are to push or pull. Its buttons **Fetch**, **Pull**, **Push** (or **Publish branch** for a new branch) and the menu **More git actions** (pull with merge or rebase, force push with lease, stash) talk to the remote with the credentials described in [secrets and Git access](secrets-and-git.md).
+
+![The Git tab: changes, branches and stashes beside the commit graph and a diff](https://usesillage.dev/screenshots/panel-git-light.webp)
+
+### Commit changes
+
+1. Under **Changes**, open a file to read its diff. **Stage** and **Unstage** move files between **Not staged** and **Staged**; **Discard changes** throws a file's changes away, with confirmation.
+2. Write the **Commit message**, then click **Commit** (or **Stage all and commit** when nothing is staged). <kbd>Ctrl</kbd> + <kbd>Enter</kbd> also commits.
+3. **Amend the last commit** rewrites the last commit instead.
+
+During a merge, rebase, cherry-pick or revert, a banner lists the files in conflict. Fix them, mark each with **Mark as resolved**, then **Continue** or **Abort**.
+
+### Branches and stashes
+
+**Branches** lists local and remote branches. A branch's menu switches to it, merges it into the current one, copies its name or deletes it; **New branch** creates one. A branch used by a worktree is marked **in a worktree**. **Stashes** keeps uncommitted work aside: stash, then apply, pop or drop it.
+
+### Read the history
+
+The commit graph draws branches and merges, for **Current branch** or **All branches**. Search with **Find a commit…**, select a commit to read its changes file by file. A commit's menu can create a branch from it, revert it with a new commit, or reset the branch to it (**Soft**, **Mixed** or **Hard**, the last discarding uncommitted work for good). On a narrow panel, **Graph** and **Working tree** switch between the two halves.
+
+### What the agent wrote
+
+The **History** tab (conversations only) lists, turn by turn, the files this agent edited and the edits themselves, from the conversation log rather than from the repository. It answers "what did the agent do", while **Git** answers "what is the state now".
+
+## Checkpoints around each turn
+
+In a Git repository, Sillage captures the workspace before and after each agent turn, in hidden Git references: your branch, index and commits are not touched. Each turn that changed files gets a line under it in the thread, "N files changed in this turn", with the added and removed lines; its tooltip reads **Show what this turn changed in the repository**. A folder that is not a Git repository has no checkpoints.
+
+### Turn them on or off
+
+Open **Project settings › General** and use the **Turn checkpoints** switch. It applies to the whole project and only its owner can change it. The switch exists for repositories so large that capture slows sending a message down. Checkpoints are on by default.
+
+### Inspect a turn
+
+Click the turn's line to open **Changes of the turn** in the **Git** tab: each file with its diff, taken from the snapshots, so later turns do not alter it. Files brought by a pull, merge or rebase during the turn are hidden and counted separately. **Back to the repository** returns to the repository.
+
+### Revert a turn
+
+1. Click **Revert to before this turn** on the turn's line, or in the diff view.
+2. Read the confirmation. The files go back to their state before the turn, and so does anything changed in the workspace since. Commits made during the turn stay as uncommitted changes. The current state is saved first. The agent is not told its files were reverted.
+3. Optionally tick **Also fork the conversation from before this turn** to branch the conversation from an agent that never saw those changes, with the turn's message back in the composer.
+4. Click **Revert**.
+
+**Undo revert** on the same line puts the workspace back as it was just before the revert.
+
+> [!NOTE]
+> Only the conversation's owner can revert, not another member who reads it. Ignored files and untracked files over 5 MiB are neither captured nor deleted by a revert.

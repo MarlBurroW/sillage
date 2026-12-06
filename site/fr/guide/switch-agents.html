@@ -1,0 +1,172 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/switch-agents.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Changer d'agent, forker et relier des conversations: guide de Sillage</title>
+  <meta name="description" content="Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/switch-agents.html">
+  <link rel="alternate" type="text/markdown" href="switch-agents.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/switch-agents.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/switch-agents.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/switch-agents.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Changer d'agent, forker et relier des conversations">
+  <meta property="og:description" content="Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/switch-agents.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/switch-agents.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
+          <h1>Changer d'agent, forker et relier des conversations</h1>
+          <p class="lede">Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui ui-long">Continuer dans un autre CLI...</span></span></li><li><span class="ui-path"><span class="ui ui-long">Déplacer vers un autre projet</span></span></li><li><span class="ui-path"><span class="ui">Forker</span></span></li><li><span class="ui-path"><span class="ui">Raccourcis</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Session</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Toute personne qui peut lire une conversation peut la continuer dans un autre CLI ou copier sa référence ; la nouvelle conversation lui appartient. Forker et déplacer reviennent au propriétaire de la conversation.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html" aria-current="page">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html" aria-current="page">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>La session d'un agent appartient à son CLI : tu ne peux pas changer l'agent d'une conversation. Sillage te donne quatre façons de contourner cela, chacune démarrant un nouveau fil ou déplaçant un fil sans perdre l'historique : continuer dans un autre CLI, forker depuis un message, pointer vers une autre conversation, ou déplacer une conversation vers un autre projet.</p>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : La fenêtre qui continue une conversation dans un autre CLI"><picture><source srcset="../../screenshots/handoff-dark.webp 1600w, ../../screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/handoff-light.webp" srcset="../../screenshots/handoff-light.webp 1600w, ../../screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="La fenêtre qui continue une conversation dans un autre CLI" loading="lazy" decoding="async"></picture></button><figcaption>La fenêtre qui continue une conversation dans un autre CLI</figcaption></figure>
+<h2 id="continuer-dans-un-autre-cli">Continuer dans un autre CLI<a class="anchor" href="#continuer-dans-un-autre-cli" aria-label="Lien vers cette section">#</a></h2>
+<p>Utilise-le quand un autre agent convient mieux à l'étape suivante, ou quand le premier a atteint sa limite.</p>
+<ol>
+<li>Ouvre la conversation et clique sur <span class="ui-path"><span class="ui ui-long">Continuer dans un autre CLI...</span></span> dans l'en-tête.</li>
+<li>Sous <span class="ui-path"><span class="ui">Continuer avec</span></span>, choisis un CLI. Celui en cours n'est pas proposé.</li>
+<li>Choisis son <span class="ui-path"><span class="ui">Modèle</span></span> et, si tu en as plusieurs, son <span class="ui-path"><span class="ui">Compte</span></span>.</li>
+<li>Choisis <span class="ui-path"><span class="ui">Contexte transmis</span></span> : 8k, 16k (par défaut), 32k ou 64k tokens.</li>
+<li>Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.</li>
+</ol>
+<p>La nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche <span class="ui-path"><span class="ui">Prêt à continuer</span></span> avec le <span class="ui-path"><span class="ui">Contexte transmis</span></span> : clique sur <span class="ui-path"><span class="ui">Continuer avec ce contexte</span></span> pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.</p>
+<h3 id="ce-que-recoit-le-nouvel-agent">Ce que reçoit le nouvel agent<a class="anchor" href="#ce-que-recoit-le-nouvel-agent" aria-label="Lien vers cette section">#</a></h3>
+<p>L'agent ne reçoit pas de résumé. Il reçoit une sélection de l'ancien fil, en texte intégral, avec les rôles, dans cet ordre de priorité :</p>
+<ol>
+<li>la demande d'origine ;</li>
+<li>les derniers échanges, en remontant depuis la fin sans sauter de message (les tours interrompus sont signalés comme partiels) ;</li>
+<li>les appels d'outils de cette fenêtre, les plus récents d'abord, avec les longues entrées et sorties tronquées.</li>
+</ol>
+<p>Ce qui ne tient pas est remplacé par une référence qui dit quels messages manquent, et l'agent peut les relire avec l'outil <code>read_conversation</code> du serveur MCP de Sillage. La réflexion, les pièces jointes et l'état natif des outils de chaque CLI ne sont pas transférés. Le budget est compté de façon prudente, un token par octet : un budget plus grand laisse moins de place au travail à venir.</p>
+<p>Ce bloc reste dans les consignes de la nouvelle conversation pendant toute sa vie. <span class="ui-path"><span class="ui">Détails de la session</span></span>, dans l'en-tête, montre le texte exact sous <span class="ui-path"><span class="ui ui-long">Contexte transmis depuis la source</span></span>, avec une pastille qui renvoie à la source.</p>
+<p>La mémoire du projet est partagée entre les CLI et peut contredire le fil transféré quand une session antérieure a écrit autre chose : l'agent est prévenu que le fil continué prime.</p>
+<h2 id="forker-depuis-un-message">Forker depuis un message<a class="anchor" href="#forker-depuis-un-message" aria-label="Lien vers cette section">#</a></h2>
+<p>Un fork démarre une nouvelle conversation avec le même CLI, qui reprend l'historique jusqu'au message précédant celui que tu as choisi.</p>
+<ol>
+<li>Pointe l'un de tes messages et clique sur <span class="ui-path"><span class="ui">Forker</span></span>.</li>
+<li>Lis la confirmation (<span class="ui-path"><span class="ui ui-long">Forker à partir de ce message ?</span></span>) et clique sur <span class="ui-path"><span class="ui">Forker</span></span>.</li>
+</ol>
+<p>L'original n'est pas touché. Le message choisi revient dans le composeur de la branche pour que tu le reformules. La branche garde la carte et porte le titre de l'original avec « (branche) » ajouté. Pour Claude Code, Codex, OpenCode et Grok Build, le fork est natif : le CLI branche sa propre session. Antigravity et Copilot n'ont pas de fork natif : la branche démarre une nouvelle session qui reçoit l'historique comme contexte portable, comme dans un passage de relais. Il en va de même pour une conversation qui a été déplacée vers un autre projet.</p>
+<h2 id="referencer-une-autre-conversation">Référencer une autre conversation<a class="anchor" href="#referencer-une-autre-conversation" aria-label="Lien vers cette section">#</a></h2>
+<p>Tape <code>@@</code> dans le composeur pour chercher des sessions par titre, agent ou identifiant. Choisis-en une avec <kbd>Entrée</kbd> ou <kbd>Tab</kbd> : une référence <code>session:</code> est insérée, et le message envoyé l'affiche comme un lien avec un aperçu. Les sessions archivées apparaissent dès que tu tapes une recherche. Dans une conversation de projet, le menu <span class="ui-path"><span class="ui">Raccourcis</span></span> sous le composeur propose aussi <span class="ui-path"><span class="ui">Session</span></span>. <span class="ui-path"><span class="ui">Copier la référence</span></span>, dans le menu d'une session, copie sa référence pour la coller où tu veux, et une adresse de conversation Sillage collée fonctionne aussi.</p>
+<p>Les références dans tes messages et dans les réponses de l'agent montrent le titre, l'agent et l'état de la session, et ouvrent le fil d'origine. Un agent qui reçoit une référence peut lire cette conversation avec ses outils Sillage.</p>
+<p>Dans un projet, le sélecteur propose <span class="ui-path"><span class="ui">Sessions de ce projet</span></span>. Si le projet a activé <span class="ui-path"><span class="ui">Agir sur mes autres projets</span></span> (<span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span></span>), il propose <span class="ui-path"><span class="ui">Sessions de tes projets</span></span> à la place, et les références vers ces projets fonctionnent. Dans une discussion personnelle, il liste toutes les sessions que tu peux lire. Une session que tu ne peux pas lire affiche <span class="ui-path"><span class="ui">Session indisponible</span></span>.</p>
+<h2 id="deplacer-une-conversation-vers-un-autre-projet">Déplacer une conversation vers un autre projet<a class="anchor" href="#deplacer-une-conversation-vers-un-autre-projet" aria-label="Lien vers cette section">#</a></h2>
+<p>Utilise-le quand une session a été démarrée dans le mauvais projet.</p>
+<ol>
+<li>Clique sur <span class="ui-path"><span class="ui ui-long">Déplacer vers un autre projet</span></span> dans l'en-tête.</li>
+<li>Choisis le <span class="ui-path"><span class="ui">Projet de destination</span></span> (tout projet qui t'appartient ou qui est partagé, sauf s'il est archivé) et clique sur <span class="ui-path"><span class="ui">Déplacer la session</span></span>.</li>
+</ol>
+<p>La conversation garde son identifiant, son titre, son historique, ses pièces jointes et sa marque de favori, et son ancien lien l'ouvre toujours. Si l'agent travaille, le déplacement attend la fin du tour et du travail de fond. Le message suivant démarre un nouveau fil natif dans le dossier de destination, avec les consignes, la mémoire, les skills et les serveurs MCP de ce projet ; l'agent reçoit une sélection de messages passés et peut relire le reste. Les fichiers et la mémoire du projet ne sont pas déplacés. La carte, le sujet et le worktree sont détachés, et les anciens points de retour en arrière ne s'appliquent plus. Déplacer vers un projet partagé rend la conversation lisible par ses membres (<span class="ui-path"><span class="ui ui-long">Ce projet est partagé : ses membres pourront lire cette conversation.</span></span>).</p>
+<p>Seul le propriétaire peut déplacer une conversation. Les discussions personnelles, les exécutions planifiées et les exécutions de benchmark ne se déplacent pas ; une discussion devient un projet avec <span class="ui-path"><span class="ui">Créer un projet</span></span> (vois les <a href="personal-discussions.html">discussions personnelles</a>). Un agent peut faire de même avec son outil <code>move_session</code>, après t'avoir demandé la destination.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a><a href="agent-accounts.html"><strong>Utiliser plusieurs comptes par agent</strong><span>Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.</span></a><a href="projects.html"><strong>Créer et gérer des projets</strong><span>Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</span></a><a href="personal-discussions.html"><strong>Utiliser les discussions hors projet</strong><span>Parle à un agent sans choisir de projet, garde ses fichiers et ta mémoire personnelle, et transforme une idée en projet quand elle est mûre.</span></a><a href="coordinate-sessions.html"><strong>Faire travailler des sessions ensemble</strong><span>Laisse une session écrire à une autre, attendre qu’elle ait fini, déléguer du travail à une nouvelle session et atteindre tes autres projets.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="tool-activity.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Lire ce que fait l'agent</strong></a><a class="guide-pager-next" href="find-your-work.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Retrouver conversations, fichiers et commandes</strong></a></nav>
+          <p class="guide-tools"><a href="switch-agents.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/switch-agents.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#continuer-dans-un-autre-cli">Continuer dans un autre CLI</a></li><li><a href="#forker-depuis-un-message">Forker depuis un message</a></li><li><a href="#referencer-une-autre-conversation">Référencer une autre conversation</a></li><li><a href="#deplacer-une-conversation-vers-un-autre-projet">Déplacer une conversation vers un autre projet</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/switch-agents.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture du produit">
+    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Agrandir</button><button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  </dialog>
+</body>
+</html>

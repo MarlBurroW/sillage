@@ -1,0 +1,90 @@
+# Store secrets and give agents Git access
+
+> Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.
+
+- Where: **Settings › Secrets** (address in Sillage `/settings/secrets`)
+- Where: **Settings › Git access** (address in Sillage `/settings/git`)
+- Who: Secrets, an administrator, because declaring one grants access to what it unlocks. Git access, each account for its own tokens.
+- Editions: Desktop and Server
+
+Sillage keeps two kinds of credentials, in two places. **Secrets** are values an MCP server needs,
+such as an API key or a bearer token, stored once for the instance. **Git access** is your own token
+for a forge such as GitHub, used to clone private repositories, push, and reach the GitHub API.
+Neither is ever shown again after you save it, and neither is sent to the agent.
+
+## Store a secret
+
+Secrets are global, so only administrators see this section in the settings; opened by its address
+from another account, it says it is for administrators. On Desktop, the single account is an
+administrator.
+
+1. Open **Settings › Secrets**.
+2. Click **Add a secret**.
+3. Give it a **Name**: letters, digits and underscores.
+4. Paste the **Value** and click **Save the secret**.
+
+Each stored secret lists the MCP servers that use it (**Not referenced by any MCP server** when none does) and
+the date it was updated. A secret is write-only: to fix a typo, write the whole value again under the
+same name. Deleting one makes the servers that reference it refuse to start, naming the missing
+secret.
+
+Values are encrypted at rest with a key stored next to the database, so a leaked copy of the database
+or of a backup alone does not expose them. Anyone who can read the server's disk reads the key too:
+this is encryption at rest, not a vault.
+
+## Use a secret in an MCP server
+
+In a header or an environment variable of an MCP server, write `{{secret.NAME}}` instead of the
+value. Sillage substitutes the real value when the CLI starts. The value never reaches the agent, the
+conversation or the journal. See [MCP servers](mcp-servers.md).
+
+A token typed directly into a field is stored as plain text. When an agent proposes an MCP server that
+needs a token, you type it in the confirmation form: Sillage stores it as a secret and the model never
+sees it.
+
+## Add Git access
+
+Git access belongs to your account: everyone sees and edits only their own, administrators included.
+You add one access per forge host.
+
+1. Open **Settings › Git access**.
+2. Click **Add an access**.
+3. Enter the **Host** as a bare hostname, such as `github.com`.
+4. Leave the **Username** as it is when unsure: GitHub ignores it for a
+   personal token and GitLab expects `oauth2`.
+5. Paste the **Token**, a personal access token with the `repo` scope, and
+   click **Save access**.
+
+The token is encrypted at rest. Without one, only public repositories clone and no push goes
+through. Deleting an access (**Delete**) leaves the repositories already
+cloned where they are, but their fetches and pushes stop authenticating.
+
+> [!WARNING]
+> Agents run under the same account as the server, so an agent can reach whatever git can reach.
+> Prefer a token limited to the repositories you need over one that opens the whole account.
+
+## What your tokens do for agents
+
+For every host you added:
+
+- **Private repositories.** Sillage uses the token to clone when you create a project from a
+  repository, and to fetch and push in the repositories it cloned.
+- **The agent's own git.** `git push` and `git fetch` in a session ask Sillage for the token the moment
+  they need it, after the repository's own and your own credential helpers. A session opened before you
+  added the token can push right away. If you have set up git yourself (a keychain, `gh auth
+  setup-git`), your helpers answer first.
+- **Skill sources.** An administrator who adds or refreshes a private source fetches it with their own
+  tokens ([skills](skills.md)).
+
+The token for `github.com` also serves:
+
+- **The agent's `gh`.** The token is handed to `gh` as `GH_TOKEN` when the session starts, unless the
+  machine already provides one (`GH_TOKEN`, `GITHUB_TOKEN` or a `gh auth login`): those stay in charge.
+  A session started before you connected GitHub gets it at its next start.
+- **GitHub Copilot sessions never receive it as `gh` access**, because Copilot would take it for its own
+  sign-in and change which plan pays.
+- **The board.** A board linked to a repository reads and writes its issues with the token of the
+  owner who linked it, see [the board](board.md).
+
+The token follows the session's owner: a session acts with the Git access of the account that started
+it.

@@ -1,0 +1,109 @@
+---
+source: 5f82047c6077
+title: Parcourir les fichiers, éditer le code et relire les changements Git
+nav: Fichiers, éditeur et Git
+summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
+who: Toute personne qui peut ouvrir le projet, y compris les membres d’un projet partagé. Les checkpoints sont activés ou coupés par le propriétaire du projet, et seul le propriétaire de la conversation en annule un.
+editions: [desktop, server]
+where: ["{{ui:tour.step.panel.title > panel.tab.files}}", "{{ui:tour.step.panel.title > panel.tab.git}}", "{{ui:tour.step.panel.title > panel.tab.history}}", "{{ui:project.settings.title > project.section.general > project.settings.checkpoints}} | /p/:project?section=general"]
+keywords: [explorateur, éditeur, diff, commit, branche, stash, push, pull, historique, annuler, revenir en arrière, ouverture rapide, téléverser, télécharger, lien symbolique, revue de code]
+features: [file-explorer, editor, git, checkpoints]
+related: [conversations, worktrees, projects, terminals-and-actions, secrets-and-git]
+---
+
+Le panneau s’ouvre à côté de la conversation, avec le bouton du panneau dans l’en-tête de la conversation ; les vues de projet comme le board l’ont aussi. Dans une conversation, il travaille dans le dossier propre à la session, worktree compris ; depuis une vue de projet, dans le dossier du projet. Les onglets de cette page sont {{ui:panel.tab.files}}, {{ui:panel.tab.git}} et {{ui:panel.tab.history}}.
+
+![L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués](screenshot:panel-files)
+
+Le panneau peut se placer à côté du fil ou par-dessus ({{ui:panel.dock}}, {{ui:panel.expand}}), prendre tout l’écran ({{ui:panel.fullscreen.enter}}) et se redimensionner en tirant sur son bord.
+
+## Trouver et gérer les fichiers
+
+L’onglet {{ui:panel.tab.files}} montre l’explorateur ({{ui:filetree.title}}) à côté de l’éditeur. {{ui:panel.tree.hide}} et {{ui:panel.tree.show}} le replient.
+
+- **Chercher un nom** : tape dans {{ui:filetree.search.placeholder}}. Le bouton {{ui:filetree.content.toggle}} cherche à l’intérieur des fichiers et liste les {{ui:filetree.content.results}} ; ouvrir un résultat saute à la ligne.
+- **Ouvrir par le nom** : <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd> sur macOS) ouvre {{ui:editor.quickOpen.title}} ; tape au moins deux caractères.
+- **Agir sur une entrée** : le menu d’un fichier ou d’un dossier propose {{ui:filetree.entry.newFile}}, {{ui:filetree.entry.newFolder}}, {{ui:filetree.entry.upload}}, {{ui:filetree.entry.rename}}, {{ui:filetree.entry.duplicate}}, {{ui:filetree.entry.cut}}, {{ui:filetree.entry.copy}}, {{ui:filetree.entry.paste}}, {{ui:filetree.entry.download}} (un dossier en {{ui:filetree.entry.downloadZip}}), {{ui:filetree.entry.copyPath}} et {{ui:filetree.entry.delete}}. Tu peux aussi glisser des entrées d’un dossier à l’autre.
+- **Sélectionner plusieurs entrées** : choisis {{ui:filetree.entry.select}} pour agir sur plusieurs à la fois : {{ui:filetree.selection.reference}}, {{ui:filetree.selection.copyPaths}} ou suppression.
+- **Citer dans un message** : {{ui:filetree.entry.reference}} ajoute le fichier au composeur.
+
+> [!WARNING]
+> La suppression va droit sur le disque, sans corbeille. Seul Git peut ramener un fichier, et seulement s’il était suivi.
+
+Les liens symboliques qui restent dans le dossier de travail s’ouvrent normalement ; un lien qui mène en dehors ne s’ouvre pas. Les très gros dossiers n’affichent que leurs premières entrées : cherche un nom pour trouver les autres.
+
+### Changer de dossier
+
+Le nom du dossier sous le titre du panneau ouvre un sélecteur. {{ui:panel.folder.session}} (ou {{ui:panel.folder.project}} depuis une vue de projet) est le choix par défaut. Il liste aussi les {{ui:panel.folder.attached}} (vois [projets](projects.md#dossiers-hors-du-depot)) et {{ui:panel.folder.recent}}, et {{ui:panel.folder.open}} parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent.
+
+## Éditer un fichier
+
+Clique sur un fichier pour l’ouvrir dans un onglet de l’éditeur. {{ui:editor.tabs.open}} liste les onglets ouverts ; {{ui:editor.tabs.closeOthers}} et {{ui:editor.tabs.closeAll}} font le ménage.
+
+- **Enregistre** avec {{ui:editor.save}} ou <kbd>Ctrl</kbd> + <kbd>S</kbd>. Un point sur l’onglet marque les changements non enregistrés.
+- **Cherche et remplace** avec {{ui:editor.find}} ; {{ui:editor.wrap}} replie les longues lignes ; la position en bas ouvre {{ui:editor.goToLine}}.
+- Les fichiers Markdown et SVG basculent entre {{ui:editor.view.preview}} et {{ui:editor.view.source}}. Les images, PDF, sons, vidéos et modèles 3D s’ouvrent dans une visionneuse.
+- Un fichier qui n’est pas du texte UTF-8 s’ouvre en lecture seule, pour que ses caractères ne soient pas altérés.
+
+### Il suit l’agent
+
+Tant qu’un fichier est affiché, l’éditeur le relit quand il change sur le disque : tu vois ce que l’agent écrit pendant un tour. L’explorateur se rafraîchit à la fin d’un tour.
+
+Si tu as des modifications non enregistrées et que le fichier change sur le disque, l’éditeur garde ton brouillon et te demande :
+
+1. Clique sur {{ui:editor.conflict.compare}} pour voir ton brouillon face à la version du disque (en vert ce qui n’existe que dans ton brouillon, en rouge ce qui n’existe que sur le disque). {{ui:editor.compare.keep}} ou {{ui:editor.compare.restore}} chaque bloc.
+2. Ou clique sur {{ui:editor.conflict.reload}} pour abandonner ton brouillon, ou sur {{ui:editor.conflict.overwrite}} pour remplacer la version du disque.
+
+Les brouillons restent sur l’appareil tant qu’ils ne sont pas enregistrés, et un bouton liste ceux des onglets fermés. {{ui:editor.discard}} recharge le fichier depuis le disque.
+
+## Relire et utiliser Git
+
+L’onglet {{ui:panel.tab.git}} travaille sur le dépôt du dossier courant. Si le dossier n’est pas un dépôt, il propose {{ui:git.init.action}}.
+
+L’en-tête montre la branche, ce qu’elle suit et le nombre de commits à pousser ou à tirer. Ses boutons {{ui:git.action.fetch}}, {{ui:git.action.pull}}, {{ui:git.action.push}} (ou {{ui:git.action.publish}} pour une nouvelle branche) et le menu {{ui:git.action.more}} (pull avec merge ou rebase, force push avec lease, stash) parlent au dépôt distant avec les identifiants décrits dans [secrets et accès Git](secrets-and-git.md).
+
+![L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff](screenshot:panel-git)
+
+### Valider des changements
+
+1. Sous {{ui:git.changes.title}}, ouvre un fichier pour lire son diff. {{ui:git.changes.stage}} et {{ui:git.changes.unstage}} déplacent les fichiers entre {{ui:git.changes.unstaged}} et {{ui:git.changes.staged}} ; {{ui:git.changes.discard}} jette les changements d’un fichier, après confirmation.
+2. Écris le {{ui:git.commit.message}}, puis clique sur {{ui:git.commit.submit}} (ou {{ui:git.commit.submitAll}} quand rien n’est indexé). <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> valide aussi.
+3. {{ui:git.commit.amend}} réécrit le dernier commit à la place.
+
+Pendant un merge, un rebase, un cherry-pick ou un revert, un bandeau liste les fichiers en conflit. Corrige-les, marque chacun avec {{ui:git.changes.resolve}}, puis {{ui:git.operation.continue}} ou {{ui:git.operation.abort}}.
+
+### Branches et stashes
+
+{{ui:git.branches.title}} liste les branches locales et distantes. Le menu d’une branche permet de basculer dessus, de la fusionner dans la branche courante, de copier son nom ou de la supprimer ; {{ui:git.action.newBranch}} en crée une. Une branche utilisée par un worktree est marquée {{ui:git.branches.inWorktree}}. {{ui:git.stash.title}} met le travail non validé de côté : mets-le en stash, puis applique-le, retire-le (pop) ou abandonne-le.
+
+### Lire l’historique
+
+Le graphe des commits dessine les branches et les merges, pour {{ui:git.graph.current}} ou {{ui:git.graph.all}}. Cherche avec {{ui:git.graph.search}}, sélectionne un commit pour lire ses changements fichier par fichier. Le menu d’un commit permet de créer une branche à partir de lui, de l’annuler par un nouveau commit, ou de remettre la branche à son niveau ({{ui:git.commits.reset.soft}}, {{ui:git.commits.reset.mixed}} ou {{ui:git.commits.reset.hard}}, ce dernier jetant définitivement le travail non validé). Sur un panneau étroit, {{ui:git.graph.title}} et {{ui:git.graph.work}} basculent entre les deux moitiés.
+
+### Ce que l’agent a écrit
+
+L’onglet {{ui:panel.tab.history}} (conversations seulement) liste, tour par tour, les fichiers que cet agent a modifiés et les modifications elles-mêmes, d’après le journal de la conversation et non d’après le dépôt. Il répond à « qu’a fait l’agent », là où {{ui:panel.tab.git}} répond à « quel est l’état maintenant ».
+
+## Checkpoints autour de chaque tour
+
+Dans un dépôt Git, Sillage capture le workspace avant et après chaque tour de l’agent, dans des références Git cachées : ta branche, ton index et tes commits ne sont pas touchés. Chaque tour qui a changé des fichiers reçoit une ligne sous lui dans le fil, « N fichiers changés par ce tour », avec les lignes ajoutées et retirées ; son info-bulle indique {{ui:checkpoint.show.title}}. Un dossier qui n’est pas un dépôt Git n’a pas de checkpoints.
+
+### Les activer ou les couper
+
+Ouvre {{ui:project.settings.title > project.section.general}} et utilise l’interrupteur {{ui:project.settings.checkpoints}}. Il vaut pour tout le projet et seul son propriétaire peut le changer. Il existe pour les dépôts si gros que la capture ralentit l’envoi d’un message. Les checkpoints sont activés par défaut.
+
+### Inspecter un tour
+
+Clique sur la ligne du tour pour ouvrir {{ui:checkpoint.view.title}} dans l’onglet {{ui:panel.tab.git}} : chaque fichier avec son diff, tiré des instantanés, donc les tours suivants ne le modifient pas. Les fichiers apportés par un pull, un merge ou un rebase pendant le tour sont masqués et comptés à part. {{ui:checkpoint.view.close}} ramène au dépôt.
+
+### Annuler un tour
+
+1. Clique sur {{ui:checkpoint.restore.action}} sur la ligne du tour, ou dans la vue du diff.
+2. Lis la confirmation. Les fichiers reviennent à leur état d’avant le tour, tout comme ce qui a changé dans le workspace depuis. Les commits faits pendant le tour restent, et leurs fichiers reviennent en modifications non commitées. L’état actuel est sauvegardé d’abord. L’agent n’est pas prévenu que ses fichiers ont été rétablis.
+3. Coche si tu veux {{ui:checkpoint.restore.fork.label}} : la conversation repart d’un agent qui n’a jamais vu ces changements, avec le message du tour de retour dans le composeur.
+4. Clique sur {{ui:checkpoint.restore.confirm.action}}.
+
+{{ui:checkpoint.undo.action}}, sur la même ligne, remet le workspace comme il était juste avant le retour en arrière.
+
+> [!NOTE]
+> Seul le propriétaire de la conversation peut revenir en arrière, pas un autre membre qui la lit. Les fichiers ignorés et les fichiers non suivis de plus de 5 Mio ne sont ni capturés ni supprimés par un retour en arrière.

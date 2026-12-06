@@ -60,6 +60,7 @@
   "Containers": "Conteneurs",
   "An image for amd64 and arm64 at ghcr.io/marlburrow/sillage, and a Helm chart in the repository.": "Une image pour amd64 et arm64 sur ghcr.io/marlburrow/sillage, et un chart Helm dans le dépôt.",
   "About 110 MB for Sillage, plus 400 to 500 MB per running Claude Code session.": "Environ 110 Mo pour Sillage, plus 400 à 500 Mo par session Claude Code en cours.",
+  "Guides": "Guides",
   "Other ways to install Server, and how to reach it from your devices.": "Les autres façons d’installer Server, et comment y accéder depuis tes appareils.",
   "<0><1>Installation and updates</1><2>The script, its options, updates</2></0> <3><4>Remote access</4><5>Tailscale or HTTPS</5></3> <6><7>Docker</7><8>amd64 and arm64 image</8></6> <9><10>Windows</10><11>Through WSL2</11></9> <12><13>Kubernetes</13><14>Helm chart</14></12>": "<0><1>Installation et mises à jour</1><2>Le script, ses options, les mises à jour</2></0> <3><4>Accès distant</4><5>Tailscale ou HTTPS</5></3> <6><7>Docker</7><8>Image amd64 et arm64</8></6> <9><10>Windows</10><11>Par WSL2</11></9> <12><13>Kubernetes</13><14>Chart Helm</14></12>",
   "Desktop or Server": "Desktop ou Server",

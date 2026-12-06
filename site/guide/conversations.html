@@ -1,0 +1,200 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/conversations.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Work in a conversation: Sillage guide</title>
+  <meta name="description" content="Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.">
+  <link rel="canonical" href="https://usesillage.dev/guide/conversations.html">
+  <link rel="alternate" type="text/markdown" href="conversations.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/conversations.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/conversations.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/conversations.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Work in a conversation">
+  <meta property="og:description" content="Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.">
+  <meta property="og:url" content="https://usesillage.dev/guide/conversations.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/conversations.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
+          <h1>Work in a conversation</h1>
+          <p class="lede">Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Sessions</span></span></li><li><span class="ui-path"><span class="ui">Discussions</span></span></li><li><span class="ui-path"><span class="ui">Conversation settings</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Anyone who can open the project starts conversations in it. Only a conversation's owner writes to it; other members of a shared project read it.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html" aria-current="page">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html" aria-current="page">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>A conversation is one session of one agent: Claude Code, Codex, OpenCode, Grok Build, Google Antigravity or GitHub Copilot CLI. Sillage runs the agent's own CLI with your account and tools, and keeps the whole thread in a journal on the host. You can close the browser, come back later or open the thread from another device: the replies and the tool activity are still there. The work continues as long as the host is awake and Sillage is running.</p>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: An agent asking for a permission in a conversation"><picture><source srcset="../screenshots/permission-dark.webp 1600w, ../screenshots/permission-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/permission-light.webp" srcset="../screenshots/permission-light.webp 1600w, ../screenshots/permission-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="An agent asking for a permission in a conversation" loading="lazy" decoding="async"></picture></button><figcaption>An agent asking for a permission in a conversation</figcaption></figure>
+<h2 id="start-a-conversation">Start a conversation<a class="anchor" href="#start-a-conversation" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Open a project, then click <span class="ui-path"><span class="ui">New session</span></span> in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see <a href="personal-discussions.html">personal discussions</a>.</li>
+<li>Under <span class="ui-path"><span class="ui">Agent</span></span>, pick the agent. A tile shows when you last used it in this project. An agent whose CLI is missing offers an install button; <span class="ui-path"><span class="ui">Don't offer again</span></span> hides it.</li>
+<li>Under <span class="ui-path"><span class="ui">Account</span></span>, pick the account the session starts on, if you have several. See <a href="agent-accounts.html">agent accounts</a>.</li>
+<li>Under <span class="ui-path"><span class="ui">Working directory</span></span>, choose where the agent works (see below). This list appears only when the project is a Git repository.</li>
+<li>Optional: pick a topic, or detach the card shown when you came from the board.</li>
+<li>Set the model, effort and permissions from the composer's chip and settings, then write your request and send it.</li>
+</ol>
+<p>Nothing exists until you send the first message: leaving the page creates no empty conversation. The first turn gives the conversation its title, or the card's title when it starts from a card. The new conversation takes its starting model and permissions from the project's defaults (<span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span></span>) when it has some for that agent, otherwise from yours (<span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">CLI defaults</span></span>).</p>
+<h3 id="choose-where-it-works">Choose where it works<a class="anchor" href="#choose-where-it-works" aria-label="Link to this section">#</a></h3>
+<p><span class="ui-path"><span class="ui">Working directory</span></span> offers:</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Project folder</span></span>: the project's own folder, on its current branch.</li>
+<li>An existing worktree, listed by name. It is marked <span class="ui-path"><span class="ui">Uncommitted changes</span></span> when it holds changes.</li>
+<li><span class="ui-path"><span class="ui">New worktree...</span></span>: type a <span class="ui-path"><span class="ui">Branch name</span></span> (an existing branch is reused as is), optionally the branch to start <span class="ui-path"><span class="ui">From</span></span>, then click <span class="ui-path"><span class="ui">Create</span></span>.</li>
+</ul>
+<p>Starting from a board card suggests the card's worktree, or a branch named after the card. See <a href="worktrees.html">worktrees</a>.</p>
+<h3 id="resume-a-session-started-in-a-terminal">Resume a session started in a terminal<a class="anchor" href="#resume-a-session-started-in-a-terminal" aria-label="Link to this section">#</a></h3>
+<p>For Claude Code, OpenCode, Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under &quot;Or resume a … session&quot;. Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.</p>
+<h2 id="send-queue-and-steer">Send, queue and steer<a class="anchor" href="#send-queue-and-steer" aria-label="Link to this section">#</a></h2>
+<p>Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. While the agent works you can keep writing:</p>
+<ul>
+<li><strong>Queue</strong>: the send button reads <span class="ui-path"><span class="ui">Queue the message</span></span>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under <span class="ui-path"><span class="ui">Message queue</span></span>.</li>
+<li><strong>Steer</strong>: click <span class="ui-path"><span class="ui">Steer the current turn</span></span> next to the send button, or <span class="ui-path"><span class="ui ui-long">Steer now, without waiting for the turn to end</span></span> on a message already queued. The message enters the running turn instead of waiting.</li>
+<li><strong>Take back or remove</strong>: on a queued message, <span class="ui-path"><span class="ui ui-long">Edit: take it back into the composer</span></span> puts it back in the composer, and <span class="ui-path"><span class="ui ui-long">Remove this message from the queue</span></span> drops it.</li>
+<li><strong>Interrupt</strong>: click <span class="ui-path"><span class="ui">Interrupt the agent</span></span>. Text you typed stays in the field.</li>
+</ul>
+<p>Steering needs the CLI's support: Claude Code, Codex, OpenCode and Grok Build have it. Google Antigravity and GitHub Copilot CLI do not, so their composer offers only queueing and interrupting.</p>
+<p>After a restart, a message whose delivery could not be confirmed shows <span class="ui-path"><span class="ui">Delivery unconfirmed</span></span> (or <span class="ui-path"><span class="ui">Delivery paused</span></span>). Use <span class="ui-path"><span class="ui">Resume delivery</span></span> or <span class="ui-path"><span class="ui">Resend message</span></span> to deliver it; resending may make the agent act twice on the same request.</p>
+<p>Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.</p>
+<h2 id="answer-the-agent">Answer the agent<a class="anchor" href="#answer-the-agent" aria-label="Link to this section">#</a></h2>
+<p>When the agent needs you, the conversation shows <span class="ui-path"><span class="ui">Waiting for you</span></span> and the same request appears in Activity. See <a href="activity-and-notifications.html">activity and notifications</a>.</p>
+<ul>
+<li><strong>Permission</strong>: a card titled &quot;… is requesting a permission&quot; shows the command or path. Click <span class="ui-path"><span class="ui">Allow</span></span>, <span class="ui-path"><span class="ui">Allow for the session</span></span> or <span class="ui-path"><span class="ui">Deny</span></span>.</li>
+<li><strong>Question</strong>: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. <span class="ui-path"><span class="ui">Don't answer</span></span> declines.</li>
+<li><strong>Plan</strong>: for CLIs that submit plans (Claude Code and Grok Build), click <span class="ui-path"><span class="ui">Approve plan</span></span> or <span class="ui-path"><span class="ui">Keep planning</span></span>.</li>
+<li><strong>Service input</strong>: an MCP server may ask for information; answer or <span class="ui-path"><span class="ui">Decline</span></span>.</li>
+</ul>
+<p>Only the owner of a conversation can decide. Other members see <span class="ui-path"><span class="ui ui-long">Only the conversation owner can decide.</span></span>.</p>
+<h2 id="attach-files-images-and-media">Attach files, images and media<a class="anchor" href="#attach-files-images-and-media" aria-label="Link to this section">#</a></h2>
+<p>Click <span class="ui-path"><span class="ui">Attach a file</span></span>, drop files on the conversation (<span class="ui-path"><span class="ui ui-long">Drop to attach to the message</span></span>), or paste images. A message takes up to 5 attachments of 20 MB each. A long paste (40 lines or 4,000 characters) becomes a text attachment; <span class="ui-path"><span class="ui ui-long">Put this paste back into the message as text</span></span> turns it back into text.</p>
+<p>Images in the thread open in a viewer with zoom, rotation, <span class="ui-path"><span class="ui">Copy image</span></span> and <span class="ui-path"><span class="ui">Download original</span></span>. Audio and video attachments play inline. Each conversation also has a media folder outside every repository, where its agent puts the screenshots and renders it shows you.</p>
+<h2 id="keep-your-conversations-tidy">Keep your conversations tidy<a class="anchor" href="#keep-your-conversations-tidy" aria-label="Link to this section">#</a></h2>
+<p>In a project's column, point at a conversation and click the <code>…</code> button (<span class="ui-path"><span class="ui">Conversation actions</span></span>), or right-click it:</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Rename</span></span>, or double-click the title. A name you set is never replaced by the agent's suggestion.</li>
+<li><span class="ui-path"><span class="ui">Add to favorites</span></span>, to find it under <span class="ui-path"><span class="ui">Favorites</span></span> in Activity.</li>
+<li><span class="ui-path"><span class="ui">Copy reference</span></span>: copies a <code>session:</code> reference to paste in a message or a card. It stays valid after a rename or an archive.</li>
+<li><span class="ui-path"><span class="ui">Move to</span></span>, to file it under a topic. See <a href="topics.html">topics</a>.</li>
+<li><span class="ui-path"><span class="ui">Archive</span></span>: the conversation leaves the list and moves under the &quot;Archived&quot; fold at the bottom of the column. Archiving also removes its revert points.</li>
+<li><span class="ui-path"><span class="ui">Delete</span></span>: removes the conversation after a confirmation. For a personal discussion, its folder and your personal memory are kept.</li>
+</ul>
+<p>Only the owner can rename, archive or delete. Other members of a shared project can open the conversation read-only (<span class="ui-path"><span class="ui">Read-only conversation</span></span>).</p>
+<p>An administrator can also have inactive conversations archived on a schedule, in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Archiving</span></span>: a conversation is filed only once its owner has read it through, and never while it is running, waiting for an answer or still carrying background work. See <a href="storage-and-backup.html#archive-conversations">storage-and-backup</a>.</p>
+<h2 id="what-the-header-offers">What the header offers<a class="anchor" href="#what-the-header-offers" aria-label="Link to this section">#</a></h2>
+<p>The bar at the top of a conversation holds <span class="ui-path"><span class="ui">Account usage</span></span>, instructions, <span class="ui-path"><span class="ui">Search the conversation</span></span>, <span class="ui-path"><span class="ui">Export and share</span></span> for the owner (see <a href="export-and-share.html">export and share</a>), <span class="ui-path"><span class="ui">Compact the context</span></span> for CLIs that support it (only between turns), <span class="ui-path"><span class="ui">Session details</span></span>, <span class="ui-path"><span class="ui">Continue in another CLI...</span></span> and <span class="ui-path"><span class="ui">Move to another project</span></span> (see <a href="switch-agents.html">switch agents</a>), the link to a card, the actions launcher and the focus mode button. A personal discussion has <span class="ui-path"><span class="ui">Create a project</span></span> instead of the project actions. The panel button opens the side panel beside the thread.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>Settings changed during a turn that need a restart apply when the turn ends; the line <span class="ui-path"><span class="ui">Setting not in force yet</span></span> says so.</p>
+</aside>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="composer-and-status-line.html"><strong>Set up the composer and the status line</strong><span>Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.</span></a><a href="tool-activity.html"><strong>Read what the agent is doing</strong><span>Choose how tool calls and thinking appear in a conversation, and follow sub-agents, workflows and background shells from the panel.</span></a><a href="switch-agents.html"><strong>Switch agents, fork and link conversations</strong><span>Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.</span></a><a href="find-your-work.html"><strong>Find your conversations, files and commands</strong><span>Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.</span></a><a href="worktrees.html"><strong>Work in parallel with worktrees</strong><span>Give each conversation its own folder and branch so several agents can work on one repository at once, see what remains to merge, and clean up what is delivered.</span></a><a href="personal-discussions.html"><strong>Use discussions outside any project</strong><span>Talk to an agent without choosing a project, keep its files and your personal memory, and turn an idea into a project when it is ready.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="usage-limits.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Handle subscription limits and resume after them</strong></a><a class="guide-pager-next" href="composer-and-status-line.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Set up the composer and the status line</strong></a></nav>
+          <p class="guide-tools"><a href="conversations.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/conversations.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#start-a-conversation">Start a conversation</a></li><li><a href="#send-queue-and-steer">Send, queue and steer</a></li><li><a href="#answer-the-agent">Answer the agent</a></li><li><a href="#attach-files-images-and-media">Attach files, images and media</a></li><li><a href="#keep-your-conversations-tidy">Keep your conversations tidy</a></li><li><a href="#what-the-header-offers">What the header offers</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/conversations.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Product screenshot">
+    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Zoom in</button><button class="icon-button" type="button" data-dialog-close aria-label="Close screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  </dialog>
+</body>
+</html>

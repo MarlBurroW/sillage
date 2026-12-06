@@ -1,0 +1,89 @@
+---
+title: Use several accounts per agent
+nav: Accounts per agent
+summary: Add extra subscriptions or API keys for an agent, then choose which one each conversation runs on.
+who: Each account adds, renames and deletes its own agent accounts, administrators included. OpenCode providers are global, so an administrator connects them.
+editions: [desktop, server]
+where: ["{{ui:settings.title > settings.section.claudeAccounts}} | /settings/comptes-claude", "{{ui:settings.title > settings.section.codexAccounts}} | /settings/comptes-codex", "{{ui:settings.title > settings.section.grokAccounts}} | /settings/comptes-grok", "{{ui:settings.title > settings.section.copilotAccounts}} | /settings/comptes-copilot", "{{ui:settings.title > settings.section.antigravityAccounts}} | /settings/comptes-antigravity", "{{ui:settings.title > settings.section.opencodeProviders}} | /settings/fournisseurs-opencode", "{{ui:composer.settings.title > composer.setting.account}}"]
+keywords: [subscription, api key, billing, work, personal, token, device code, provider, chatgpt, supergrok, gemini, github, quota]
+features: [accounts]
+related: [connect-agents, usage-limits, composer-and-status-line, consumption, users-and-permissions]
+---
+
+A CLI signs in to one account per machine. Sillage lets you register more: a work and a personal subscription, a second seat when the first one runs out of quota, or an API key billed per use. You then pick the account when you start a conversation, or change it later from the conversation's settings.
+
+Accounts belong to the Sillage account that registered them. Nobody else sees them or can pick them, administrators included, because a token or key charges a subscription or a bill. This holds on Server as on Desktop, where there is one account.
+
+## What each agent offers
+
+| Agent | Extra accounts | How you sign in |
+| --- | --- | --- |
+| Claude Code | {{ui:settings.section.claudeAccounts}} | A subscription through a guided sign-in, or a pasted token or API key |
+| Codex | {{ui:settings.section.codexAccounts}} | A ChatGPT subscription through a device code, or an OpenAI API key |
+| Grok Build | {{ui:settings.section.grokAccounts}} | A Grok subscription through a device code, or an xAI API key |
+| GitHub Copilot CLI | {{ui:settings.section.copilotAccounts}} | A GitHub account through a device code |
+| Google Antigravity | {{ui:settings.section.antigravityAccounts}} | A Google account, a Gemini API key, or Google Cloud credentials |
+| OpenCode | {{ui:settings.section.opencodeProviders}} | An API key per provider, connected by an administrator |
+
+Conversations that do not pick an account use the CLI's own sign-in on the machine: see [connect-agents](connect-agents.md).
+
+## Add a Claude account
+
+1. Open {{ui:settings.title > settings.section.claudeAccounts}} and click {{ui:claudeAccounts.create.open}}.
+2. Give it a {{ui:claudeAccounts.label.label}}, such as Work or Personal. It is the name shown in the composer.
+3. Under {{ui:claudeAccounts.mode.label}}, choose:
+   - {{ui:claudeAccounts.mode.guided}}: click {{ui:claudeAccounts.guided.start}}, open the authorization page signed in to the Claude account you want, authorize Claude Code, paste the code the page shows and click {{ui:claudeAccounts.guided.submit}}. The account comes with its usage gauge.
+   - {{ui:claudeAccounts.mode.paste}}: paste a subscription token or a Console API key into {{ui:claudeAccounts.token.label}}, then click {{ui:claudeAccounts.create.action}}. An API key is billed per use and has no plan limits to read.
+
+Secrets are stored encrypted and never shown again. A subscription token expires after a year; use {{ui:claudeAccounts.action.edit}} to replace it with a new one. Leave the field empty to keep the current token.
+
+## Add a Codex, Grok or Copilot account
+
+1. Open the agent's section in {{ui:settings.title}} and click {{ui:codexAccounts.create.open}} (the button is called the same way in each).
+2. Enter a name and click {{ui:codexAccounts.create.action}}. The sign-in opens straight away: an account that is not signed in is of no use yet.
+3. Choose how to sign in:
+   - {{ui:codexAccounts.device.action}}: open the page shown, signed in to the account you want, enter the code, and wait. The code stays valid for fifteen minutes.
+   - {{ui:codexAccounts.apiKey.open}} (Codex and Grok): paste the key. Sillage hands it to the CLI, which stores it in the account's own home. It is never shown again.
+
+Copilot only has the device code. Codex refuses device codes until the ChatGPT account allows them in its security settings. An extra account gets a home of its own where only the sign-in differs: settings, skills and conversation history stay shared with the CLI's own, so a conversation can resume whichever account opened it.
+
+Each account row shows {{ui:codexAccounts.status.ready}} or {{ui:codexAccounts.status.pending}}. Use {{ui:codexAccounts.login.open}} on a pending account, {{ui:codexAccounts.action.logout}} to sign it out, {{ui:codexAccounts.action.edit}} to rename it and {{ui:codexAccounts.action.delete}} to remove it.
+
+## Add an Antigravity account
+
+1. Open {{ui:settings.title > settings.section.antigravityAccounts}} and click {{ui:antigravityAccounts.create.open}}.
+2. Enter a name and create the account. The sign-in opens straight away; later, {{ui:antigravityAccounts.login.open}} on its row reopens it.
+3. Pick the {{ui:antigravityAccounts.method}} and fill in what it asks:
+   - {{ui:antigravityAccounts.method.personal}}: nothing more.
+   - {{ui:antigravityAccounts.method.business}}: the {{ui:antigravityAccounts.project}} and the {{ui:antigravityAccounts.location}}.
+   - {{ui:antigravityAccounts.method.key}}: the key.
+   - {{ui:antigravityAccounts.method.platform}}: an optional key; without one, the Google Cloud project and location, with the Application Default Credentials set up on the machine.
+4. Click {{ui:antigravityAccounts.apiKey.action}}.
+5. For a Google account, click {{ui:antigravityAccounts.oauth.open}} and sign in within fifteen minutes. On a remote server, your browser may show an unreachable page after Google approves: copy its complete address into {{ui:antigravityAccounts.callback.label}} and click {{ui:antigravityAccounts.callback.action}}. On Desktop, the sign-in normally completes by itself.
+
+Deleting an Antigravity account stops its running sessions and removes its sign-in. Histories and artifacts stay: pick another connected account to continue those conversations.
+
+## Connect an OpenCode provider
+
+OpenCode works with providers rather than accounts, and a provider serves every conversation on the machine. Only an administrator sees this page.
+
+1. Open {{ui:settings.title > settings.section.opencodeProviders}} and click {{ui:opencodeProviders.connect.open}}.
+2. Search for the {{ui:opencodeProviders.provider.label}}, paste the {{ui:opencodeProviders.key.label}} and optionally a {{ui:opencodeProviders.name.label}} to tell several keys apart. Click {{ui:opencodeProviders.connect.action}}.
+
+OpenCode keeps the key on the machine, for every conversation and for its own terminal interface; Sillage passes it on once and does not keep it. Sign-in methods other than an API key (ChatGPT, GitHub Copilot, an OpenCode account) go through `opencode auth login` in a terminal. {{ui:opencodeProviders.disconnect.action}} makes OpenCode forget a key: its models disappear from every conversation. Without any provider, OpenCode only offers its free models.
+
+## Choose the account of a conversation
+
+When you start a conversation, the {{ui:draft.account.legend}} choice appears right below the agent choice as soon as you have an extra account for that agent; with none, a single card shows the quota of the CLI's own sign-in once it can be read. The CLI's own sign-in is listed first, then your accounts. Each shows a ring for its most loaded quota window, and a note when there is no gauge: {{ui:draft.account.apiKey}}, {{ui:draft.account.noGauge}}, or {{ui:draft.account.copilotUnread}}. When the selected account passes 75 % and another is at least 20 points freer, the freer one is labelled {{ui:draft.account.moreRoom}}.
+
+To change it later, open {{ui:composer.settings.title}} and pick another {{ui:composer.setting.account}}. The change applies when the session next restarts, like the permission mode. Only accounts that are signed in are listed. A conversation set to an account you later deleted falls back to the CLI's sign-in on its next launch, with a notice in the thread.
+
+OpenCode has no account choice: its models come from the connected providers.
+
+## Set a default account
+
+Choose the agent in {{ui:settings.title > settings.section.cli}} and set its {{ui:composer.setting.account}}: every new conversation you start with that agent begins on it. The setting follows your Sillage account, so two people in one project can start on different accounts. Conversations already open keep their own choice.
+
+## Compare usage across accounts
+
+The status line shows the quota of the account a conversation runs on, and its panel lists every window: see [usage-limits](usage-limits.md) and [composer-and-status-line](composer-and-status-line.md). The {{ui:consumption.title}} page breaks tokens and cost down by agent, model, project and Sillage account, not by agent account: see [consumption](consumption.md).

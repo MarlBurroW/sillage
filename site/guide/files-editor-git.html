@@ -1,0 +1,206 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/files-editor-git.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browse files, edit code and review Git changes: Sillage guide</title>
+  <meta name="description" content="The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.">
+  <link rel="canonical" href="https://usesillage.dev/guide/files-editor-git.html">
+  <link rel="alternate" type="text/markdown" href="files-editor-git.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/files-editor-git.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/files-editor-git.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/files-editor-git.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Browse files, edit code and review Git changes">
+  <meta property="og:description" content="The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.">
+  <meta property="og:url" content="https://usesillage.dev/guide/files-editor-git.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/files-editor-git.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-projects">Projects and code</a></p>
+          <h1>Browse files, edit code and review Git changes</h1>
+          <p class="lede">The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">The panel</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Files</span></span></li><li><span class="ui-path"><span class="ui">The panel</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Git</span></span></li><li><span class="ui-path"><span class="ui">The panel</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">History</span></span></li><li><span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">General</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Turn checkpoints</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Anyone who can open the project, including members of a shared project. Turn checkpoints are switched on or off by the project's owner, and only the conversation's owner reverts one.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group" open><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html" aria-current="page">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group" open><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html" aria-current="page">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>The panel opens beside the conversation, with the panel button in the conversation header; project views such as the board have it too. In a conversation it works in the session's own folder, a worktree included; from a project view it works in the project's folder. Its tabs for this page are <span class="ui-path"><span class="ui">Files</span></span>, <span class="ui-path"><span class="ui">Git</span></span> and <span class="ui-path"><span class="ui">History</span></span>.</p>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: The Files tab: explorer on the left, an open file in the editor, changed files marked"><picture><source srcset="../screenshots/panel-files-dark.webp 1840w, ../screenshots/panel-files-2x-dark.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/panel-files-light.webp" srcset="../screenshots/panel-files-light.webp 1840w, ../screenshots/panel-files-2x-light.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" width="1840" height="1100" alt="The Files tab: explorer on the left, an open file in the editor, changed files marked" loading="lazy" decoding="async"></picture></button><figcaption>The Files tab: explorer on the left, an open file in the editor, changed files marked</figcaption></figure>
+<p>The panel can sit beside the thread or over it (<span class="ui-path"><span class="ui">Show beside conversation</span></span>, <span class="ui-path"><span class="ui">Show over conversation</span></span>), take the full screen (<span class="ui-path"><span class="ui">Show IDE in full screen</span></span>), and be resized by dragging its edge.</p>
+<h2 id="find-and-manage-files">Find and manage files<a class="anchor" href="#find-and-manage-files" aria-label="Link to this section">#</a></h2>
+<p>The <span class="ui-path"><span class="ui">Files</span></span> tab shows the explorer (<span class="ui-path"><span class="ui">Explorer</span></span>) next to the editor. <span class="ui-path"><span class="ui">Hide the file tree</span></span> and <span class="ui-path"><span class="ui">Show the file tree</span></span> fold the explorer.</p>
+<ul>
+<li><strong>Search names</strong>: type in <span class="ui-path"><span class="ui">Search files...</span></span>. The toggle <span class="ui-path"><span class="ui">Search file contents</span></span> searches inside files instead and lists <span class="ui-path"><span class="ui">Matching lines</span></span>; opening a result jumps to the line.</li>
+<li><strong>Open by name</strong>: <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd> on macOS) opens <span class="ui-path"><span class="ui">Open a file</span></span>; type at least two characters.</li>
+<li><strong>Act on an entry</strong>: the menu of a file or folder offers <span class="ui-path"><span class="ui">New file</span></span>, <span class="ui-path"><span class="ui">New folder</span></span>, <span class="ui-path"><span class="ui">Upload files here...</span></span>, <span class="ui-path"><span class="ui">Rename</span></span>, <span class="ui-path"><span class="ui">Duplicate</span></span>, <span class="ui-path"><span class="ui">Cut</span></span>, <span class="ui-path"><span class="ui">Copy</span></span>, <span class="ui-path"><span class="ui">Paste</span></span>, <span class="ui-path"><span class="ui">Download</span></span> (a folder as <span class="ui-path"><span class="ui">Download as .zip</span></span>), <span class="ui-path"><span class="ui">Copy path</span></span> and <span class="ui-path"><span class="ui">Delete</span></span>. You can also drag entries between folders.</li>
+<li><strong>Select several</strong>: choose <span class="ui-path"><span class="ui">Select</span></span> to act on many at once: <span class="ui-path"><span class="ui">Reference files in prompt</span></span>, <span class="ui-path"><span class="ui">Copy relative paths</span></span> or delete.</li>
+<li><strong>Mention in a message</strong>: <span class="ui-path"><span class="ui">Reference in prompt</span></span> adds the file to the composer.</li>
+</ul>
+<aside class="callout callout-warning" data-label="Watch out">
+<p>Deleting goes straight to disk, with no trash. Only Git can bring a file back, and only if it was tracked.</p>
+</aside>
+<p>Symbolic links inside the working folder open normally; one that leads outside it does not open. Very large folders show their first entries: search for a name to find the others.</p>
+<h3 id="switch-folder">Switch folder<a class="anchor" href="#switch-folder" aria-label="Link to this section">#</a></h3>
+<p>The folder name under the panel title opens a switcher. <span class="ui-path"><span class="ui">Session folder</span></span> (or <span class="ui-path"><span class="ui">Project folder</span></span> from a project view) is the default. It also lists <span class="ui-path"><span class="ui">Project folders</span></span> (see <a href="projects.html#folders-beyond-the-repository">projects</a>) and <span class="ui-path"><span class="ui">Recently opened</span></span>, and <span class="ui-path"><span class="ui">Open a folder…</span></span> browses the host. This changes what Files shows, not the agent's working directory.</p>
+<h2 id="edit-a-file">Edit a file<a class="anchor" href="#edit-a-file" aria-label="Link to this section">#</a></h2>
+<p>Click a file to open it in a tab of the editor. <span class="ui-path"><span class="ui">Open files</span></span> lists the open tabs; <span class="ui-path"><span class="ui">Close others</span></span> and <span class="ui-path"><span class="ui">Close all</span></span> tidy them.</p>
+<ul>
+<li><strong>Save</strong> with <span class="ui-path"><span class="ui">Save</span></span> or <kbd>Ctrl</kbd> + <kbd>S</kbd>. A dot on the tab marks unsaved changes.</li>
+<li><strong>Find and replace</strong> with <span class="ui-path"><span class="ui">Find in file</span></span>; <span class="ui-path"><span class="ui">Wrap long lines</span></span> wraps long lines; the position at the bottom opens <span class="ui-path"><span class="ui">Go to line</span></span>.</li>
+<li>Markdown and SVG files toggle between <span class="ui-path"><span class="ui">Preview</span></span> and <span class="ui-path"><span class="ui">Source</span></span>. Images, PDFs, audio, video and 3D models open in a viewer.</li>
+<li>A file that is not UTF-8 text opens read-only so its characters are not altered.</li>
+</ul>
+<h3 id="it-follows-the-agent">It follows the agent<a class="anchor" href="#it-follows-the-agent" aria-label="Link to this section">#</a></h3>
+<p>While a file is shown, the editor re-reads it when it changes on disk, so you see what the agent writes during a turn. The file explorer refreshes when a turn ends.</p>
+<p>If you have unsaved edits and the file changes on disk, the editor keeps your draft and asks:</p>
+<ol>
+<li>Click <span class="ui-path"><span class="ui">Compare</span></span> to see your draft against the disk version (green only in your draft, red only on disk). <span class="ui-path"><span class="ui">Keep</span></span> or <span class="ui-path"><span class="ui">Restore</span></span> each chunk.</li>
+<li>Or click <span class="ui-path"><span class="ui">Use disk version</span></span> to drop your draft, or <span class="ui-path"><span class="ui">Replace with my draft</span></span> to replace the disk version.</li>
+</ol>
+<p>Drafts are kept on the device until saved, and a button lists the saved drafts of closed tabs. <span class="ui-path"><span class="ui">Discard changes</span></span> reloads the file from disk.</p>
+<h2 id="review-and-use-git">Review and use Git<a class="anchor" href="#review-and-use-git" aria-label="Link to this section">#</a></h2>
+<p>The <span class="ui-path"><span class="ui">Git</span></span> tab works on the repository of the current folder. If the folder is not a repository, it offers <span class="ui-path"><span class="ui">Initialize a repository</span></span>.</p>
+<p>The header shows the branch, what it tracks, and how many commits are to push or pull. Its buttons <span class="ui-path"><span class="ui">Fetch</span></span>, <span class="ui-path"><span class="ui">Pull</span></span>, <span class="ui-path"><span class="ui">Push</span></span> (or <span class="ui-path"><span class="ui">Publish branch</span></span> for a new branch) and the menu <span class="ui-path"><span class="ui">More git actions</span></span> (pull with merge or rebase, force push with lease, stash) talk to the remote with the credentials described in <a href="secrets-and-git.html">secrets and Git access</a>.</p>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: The Git tab: changes, branches and stashes beside the commit graph and a diff"><picture><source srcset="../screenshots/panel-git-dark.webp 1840w, ../screenshots/panel-git-2x-dark.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/panel-git-light.webp" srcset="../screenshots/panel-git-light.webp 1840w, ../screenshots/panel-git-2x-light.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" width="1840" height="1100" alt="The Git tab: changes, branches and stashes beside the commit graph and a diff" loading="lazy" decoding="async"></picture></button><figcaption>The Git tab: changes, branches and stashes beside the commit graph and a diff</figcaption></figure>
+<h3 id="commit-changes">Commit changes<a class="anchor" href="#commit-changes" aria-label="Link to this section">#</a></h3>
+<ol>
+<li>Under <span class="ui-path"><span class="ui">Changes</span></span>, open a file to read its diff. <span class="ui-path"><span class="ui">Stage</span></span> and <span class="ui-path"><span class="ui">Unstage</span></span> move files between <span class="ui-path"><span class="ui">Not staged</span></span> and <span class="ui-path"><span class="ui">Staged</span></span>; <span class="ui-path"><span class="ui">Discard changes</span></span> throws a file's changes away, with confirmation.</li>
+<li>Write the <span class="ui-path"><span class="ui">Commit message</span></span>, then click <span class="ui-path"><span class="ui">Commit</span></span> (or <span class="ui-path"><span class="ui">Stage all and commit</span></span> when nothing is staged). <kbd>Ctrl</kbd> + <kbd>Enter</kbd> also commits.</li>
+<li><span class="ui-path"><span class="ui">Amend the last commit</span></span> rewrites the last commit instead.</li>
+</ol>
+<p>During a merge, rebase, cherry-pick or revert, a banner lists the files in conflict. Fix them, mark each with <span class="ui-path"><span class="ui">Mark as resolved</span></span>, then <span class="ui-path"><span class="ui">Continue</span></span> or <span class="ui-path"><span class="ui">Abort</span></span>.</p>
+<h3 id="branches-and-stashes">Branches and stashes<a class="anchor" href="#branches-and-stashes" aria-label="Link to this section">#</a></h3>
+<p><span class="ui-path"><span class="ui">Branches</span></span> lists local and remote branches. A branch's menu switches to it, merges it into the current one, copies its name or deletes it; <span class="ui-path"><span class="ui">New branch</span></span> creates one. A branch used by a worktree is marked <span class="ui-path"><span class="ui">in a worktree</span></span>. <span class="ui-path"><span class="ui">Stashes</span></span> keeps uncommitted work aside: stash, then apply, pop or drop it.</p>
+<h3 id="read-the-history">Read the history<a class="anchor" href="#read-the-history" aria-label="Link to this section">#</a></h3>
+<p>The commit graph draws branches and merges, for <span class="ui-path"><span class="ui">Current branch</span></span> or <span class="ui-path"><span class="ui">All branches</span></span>. Search with <span class="ui-path"><span class="ui">Find a commit…</span></span>, select a commit to read its changes file by file. A commit's menu can create a branch from it, revert it with a new commit, or reset the branch to it (<span class="ui-path"><span class="ui">Soft</span></span>, <span class="ui-path"><span class="ui">Mixed</span></span> or <span class="ui-path"><span class="ui">Hard</span></span>, the last discarding uncommitted work for good). On a narrow panel, <span class="ui-path"><span class="ui">Graph</span></span> and <span class="ui-path"><span class="ui">Working tree</span></span> switch between the two halves.</p>
+<h3 id="what-the-agent-wrote">What the agent wrote<a class="anchor" href="#what-the-agent-wrote" aria-label="Link to this section">#</a></h3>
+<p>The <span class="ui-path"><span class="ui">History</span></span> tab (conversations only) lists, turn by turn, the files this agent edited and the edits themselves, from the conversation log rather than from the repository. It answers &quot;what did the agent do&quot;, while <span class="ui-path"><span class="ui">Git</span></span> answers &quot;what is the state now&quot;.</p>
+<h2 id="checkpoints-around-each-turn">Checkpoints around each turn<a class="anchor" href="#checkpoints-around-each-turn" aria-label="Link to this section">#</a></h2>
+<p>In a Git repository, Sillage captures the workspace before and after each agent turn, in hidden Git references: your branch, index and commits are not touched. Each turn that changed files gets a line under it in the thread, &quot;N files changed in this turn&quot;, with the added and removed lines; its tooltip reads <span class="ui-path"><span class="ui ui-long">Show what this turn changed in the repository</span></span>. A folder that is not a Git repository has no checkpoints.</p>
+<h3 id="turn-them-on-or-off">Turn them on or off<a class="anchor" href="#turn-them-on-or-off" aria-label="Link to this section">#</a></h3>
+<p>Open <span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">General</span></span> and use the <span class="ui-path"><span class="ui">Turn checkpoints</span></span> switch. It applies to the whole project and only its owner can change it. The switch exists for repositories so large that capture slows sending a message down. Checkpoints are on by default.</p>
+<h3 id="inspect-a-turn">Inspect a turn<a class="anchor" href="#inspect-a-turn" aria-label="Link to this section">#</a></h3>
+<p>Click the turn's line to open <span class="ui-path"><span class="ui">Changes of the turn</span></span> in the <span class="ui-path"><span class="ui">Git</span></span> tab: each file with its diff, taken from the snapshots, so later turns do not alter it. Files brought by a pull, merge or rebase during the turn are hidden and counted separately. <span class="ui-path"><span class="ui">Back to the repository</span></span> returns to the repository.</p>
+<h3 id="revert-a-turn">Revert a turn<a class="anchor" href="#revert-a-turn" aria-label="Link to this section">#</a></h3>
+<ol>
+<li>Click <span class="ui-path"><span class="ui">Revert to before this turn</span></span> on the turn's line, or in the diff view.</li>
+<li>Read the confirmation. The files go back to their state before the turn, and so does anything changed in the workspace since. Commits made during the turn stay as uncommitted changes. The current state is saved first. The agent is not told its files were reverted.</li>
+<li>Optionally tick <span class="ui-path"><span class="ui ui-long">Also fork the conversation from before this turn</span></span> to branch the conversation from an agent that never saw those changes, with the turn's message back in the composer.</li>
+<li>Click <span class="ui-path"><span class="ui">Revert</span></span>.</li>
+</ol>
+<p><span class="ui-path"><span class="ui">Undo revert</span></span> on the same line puts the workspace back as it was just before the revert.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>Only the conversation's owner can revert, not another member who reads it. Ignored files and untracked files over 5 MiB are neither captured nor deleted by a revert.</p>
+</aside>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="conversations.html"><strong>Work in a conversation</strong><span>Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.</span></a><a href="worktrees.html"><strong>Work in parallel with worktrees</strong><span>Give each conversation its own folder and branch so several agents can work on one repository at once, see what remains to merge, and clean up what is delivered.</span></a><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a><a href="terminals-and-actions.html"><strong>Use terminals and project actions</strong><span>Open shells beside the conversation, and save recurring commands (tests, dev servers, scripts) as project actions you run in one click, including ones agents propose for your review.</span></a><a href="secrets-and-git.html"><strong>Store secrets and give agents Git access</strong><span>Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="projects.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Create and manage projects</strong></a><a class="guide-pager-next" href="worktrees.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Work in parallel with worktrees</strong></a></nav>
+          <p class="guide-tools"><a href="files-editor-git.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/files-editor-git.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#find-and-manage-files">Find and manage files</a></li><li><a href="#edit-a-file">Edit a file</a></li><li><a href="#review-and-use-git">Review and use Git</a></li><li><a href="#checkpoints-around-each-turn">Checkpoints around each turn</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/files-editor-git.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Product screenshot">
+    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Zoom in</button><button class="icon-button" type="button" data-dialog-close aria-label="Close screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  </dialog>
+</body>
+</html>

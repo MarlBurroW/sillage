@@ -1,0 +1,248 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/composer-and-status-line.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Régler le composeur et la barre d'état: guide de Sillage</title>
+  <meta name="description" content="Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/composer-and-status-line.html">
+  <link rel="alternate" type="text/markdown" href="composer-and-status-line.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/composer-and-status-line.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/composer-and-status-line.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/composer-and-status-line.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Régler le composeur et la barre d'état">
+  <meta property="og:description" content="Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/composer-and-status-line.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/composer-and-status-line.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
+          <h1>Régler le composeur et la barre d'état</h1>
+          <p class="lede">Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages de la conversation</span></span></li><li><span class="ui-path"><span class="ui">Barre d’état</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Dictée</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Les réglages d'une conversation, son propriétaire. Les contrôles épinglés et la barre d'état suivent chaque compte. La dictée est configurée par un administrateur et utilisée par tout le monde.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html" aria-current="page">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html" aria-current="page">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Le composeur est le champ où tu écris à l'agent. Sous le texte, il porte les réglages de cette conversation ; en dessous, une barre d'état montre le quota, le contexte et ce que fait l'agent. Chaque agent garde ses propres réglages, car chaque CLI en expose de différents.</p>
+<h2 id="choisir-le-modele-et-l-effort">Choisir le modèle et l'effort<a class="anchor" href="#choisir-le-modele-et-l-effort" aria-label="Lien vers cette section">#</a></h2>
+<p>La pastille qui suit le trombone et le micro affiche le modèle et, quand le CLI en a un, l'effort de réflexion (par exemple « Sonnet 5 · Medium »).</p>
+<ol>
+<li>Clique sur la pastille.</li>
+<li>Choisis un modèle dans la liste. Dans le panneau complet des réglages, <span class="ui-path"><span class="ui">Rechercher un modèle</span></span> filtre la liste.</li>
+<li>Règle l'effort avec le curseur sous la liste. Il dépend du modèle.</li>
+</ol>
+<p><span class="ui-path"><span class="ui ui-long">Les choix s’appliquent au fur et à mesure.</span></span> Certains changements demandent un redémarrage de la session ; ils prennent effet à la fin du tour, et la ligne <span class="ui-path"><span class="ui">Réglage en attente</span></span> s'affiche d'ici là. Quand le CLI ne peut pas lister ses modèles, <span class="ui-path"><span class="ui ui-long">Liste des modèles indisponible, le réglage enregistré est conservé.</span></span></p>
+<p>Dans une nouvelle conversation, les valeurs par défaut viennent de <span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span></span> quand le projet en fixe pour cet agent, sinon de tes <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Défauts des CLI</span></span>.</p>
+<h2 id="ouvrir-tous-les-reglages-de-la-conversation">Ouvrir tous les réglages de la conversation<a class="anchor" href="#ouvrir-tous-les-reglages-de-la-conversation" aria-label="Lien vers cette section">#</a></h2>
+<p>Clique sur le bouton à curseurs à droite du composeur, avant le bouton d'envoi : <span class="ui-path"><span class="ui">Réglages de la conversation</span></span> liste tous les réglages du CLI. Un point sur le bouton signale le mode plan, ou, dans la couleur d'avertissement, un réglage qui retire une protection, quand il n'est pas déjà épinglé sous le texte. Ceux que tu croiseras le plus :</p>
+<ul>
+<li><strong>Permissions</strong> ou approbations : à quelle fréquence l'agent demande avant d'agir. Les niveaux varient selon le CLI, de la demande pour chaque outil à l'autorisation de tout. Les valeurs qui retirent une protection sont marquées d'une couleur d'avertissement.</li>
+<li><strong>Compte</strong> : le compte sur lequel la session est facturée.</li>
+<li><strong>Réglages propres à un CLI</strong> : vitesse, sandbox et réseau pour Codex, confinement de bash, budget, style de réponse ou conseiller pour Claude Code, recherche web pour Grok Build, etc.</li>
+<li><strong>Serveurs MCP et skills</strong> : les serveurs de l'instance et la bibliothèque de skills que la session reçoit. Vois les <a href="mcp-servers.html">serveurs MCP</a> et les <a href="skills.html">skills</a>.</li>
+</ul>
+<p>Sur téléphone, la pastille du modèle ouvre tout le panneau. Quand une liste d'options dépend d'une connexion que tu viens de changer, un bouton de rechargement interroge de nouveau le CLI.</p>
+<h2 id="epingler-les-controles-les-plus-utiles">Épingler les contrôles les plus utiles<a class="anchor" href="#epingler-les-controles-les-plus-utiles" aria-label="Lien vers cette section">#</a></h2>
+<p>Quand le composeur est assez large (pas sur téléphone), tout réglage sauf le modèle, l'effort et les serveurs MCP peut se placer directement sous le texte.</p>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages de la conversation</span></span>.</li>
+<li>Clique sur l'épingle à côté d'un réglage. Il passe sous <span class="ui-path"><span class="ui">Sous le composeur</span></span> ; un nouveau clic sur l'épingle le détache.</li>
+<li>Fais glisser les réglages épinglés pour les réordonner, ou appuie sur <kbd>Espace</kbd> sur l'un d'eux, déplace-le avec les flèches et rappuie sur <kbd>Espace</kbd>.</li>
+</ol>
+<p>Un réglage à deux états (par exemple la recherche web) devient un interrupteur sur lequel tu cliques. Les autres ouvrent un court menu. Les épingles appartiennent à ton compte et sont gardées par agent : Claude Code et Codex peuvent en montrer de différentes. Rien n'est épinglé par défaut.</p>
+<h2 id="choisir-ce-que-montre-la-barre-d-etat">Choisir ce que montre la barre d'état<a class="anchor" href="#choisir-ce-que-montre-la-barre-d-etat" aria-label="Lien vers cette section">#</a></h2>
+<p>La barre d'état est la bande sous le composeur. Elle ne montre que ce que le CLI rapporte : un élément que le CLI ne rapporte pas se masque seul. Survole un chiffre pour son détail, ou clique dessus pour ouvrir sa source (consommation, détails, onglet des agents du panneau). Quand la barre est trop étroite, un badge +N liste le reste ; sur écran tactile, toucher la barre ouvre la liste complète.</p>
+<ol>
+<li>Clique sur l'icône à curseurs au bout de la barre (<span class="ui-path"><span class="ui ui-long">Personnaliser la barre d’état</span></span>), ou sur <span class="ui-path"><span class="ui">Personnaliser la barre</span></span> sur téléphone.</li>
+<li>Active ou désactive les éléments, et fais-les glisser pour les réordonner.</li>
+<li>Pour le quota du compte et le contexte, choisis le format (<span class="ui-path"><span class="ui">Barre</span></span>, <span class="ui-path"><span class="ui">Anneau</span></span> ou <span class="ui-path"><span class="ui">Texte</span></span>). Pour le quota, choisis d'afficher la fenêtre <span class="ui-path"><span class="ui">La plus chargée</span></span> ou <span class="ui-path"><span class="ui">Toutes</span></span>.</li>
+<li>Utilise le sélecteur d'agent de l'aperçu pour voir ce que chaque CLI rapporterait. Une ligne indique quels éléments choisis un agent ne rapporte pas.</li>
+<li><span class="ui-path"><span class="ui">Rétablir les défauts</span></span> rétablit la barre par défaut.</li>
+</ol>
+<p>Les changements s'appliquent aussitôt, à ton compte et à toutes tes sessions. Les éléments :</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Montre</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="ui-path"><span class="ui">CLI et état de la session</span></span></td>
+<td>Logo du CLI, session chargée ou inactive</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Quota du compte</span></span></td>
+<td>Fenêtres d'usage rapportées par le CLI (pas pour OpenCode)</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Contexte</span></span></td>
+<td>Le remplissage de la fenêtre de contexte</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Tokens de la session</span></span></td>
+<td>Entrée, sortie et cache</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Tokens du dernier tour</span></span></td>
+<td>Ce qu'a coûté le dernier message</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Coût équivalent API</span></span></td>
+<td>Coût aux prix publics ; rien n'est facturé sur un abonnement</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui ui-long">Sous-agents et tâches de fond</span></span></td>
+<td>Masqué quand rien ne tourne</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Durée du tour</span></span></td>
+<td>Pendant qu'un tour s'exécute</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Modèle réel</span></span></td>
+<td>Le modèle résolu, pas l'alias</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Version du CLI</span></span></td>
+<td>Claude Code seulement</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Worktree</span></span></td>
+<td>État, commits d'avance et pull request</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Fichiers modifiés</span></span></td>
+<td>Par cette session</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Appels d’outils</span></span></td>
+<td>Avec les erreurs</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Aperçus actifs</span></span></td>
+<td>Serveurs de dev lancés par la session</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Rappel des raccourcis</span></span></td>
+<td>Sur ordinateur seulement ; le premier à disparaître quand la place manque</td>
+</tr>
+</tbody>
+</table></div>
+<p>Par défaut, la barre montre le CLI, le quota, les tokens, les agents en cours et le rappel des raccourcis. Pour les quotas et les limites, vois les <a href="usage-limits.html">limites d'usage</a> et la <a href="consumption.html">consommation</a>.</p>
+<h2 id="dicter-un-prompt">Dicter un prompt<a class="anchor" href="#dicter-un-prompt" aria-label="Lien vers cette section">#</a></h2>
+<p>Clique sur <span class="ui-path"><span class="ui">Dicter un message</span></span> (le micro), parle, puis clique sur <span class="ui-path"><span class="ui">Arrêter la dictée</span></span>. Une bande montre la durée de l'enregistrement et le niveau sonore ; si aucun son n'arrive, elle te dit de vérifier le micro. Le texte transcrit est inséré au curseur : tu peux le corriger avant d'envoyer. Sur téléphone, le micro remplace le bouton d'envoi tant que le champ est vide.</p>
+<p>Ton navigateur demande l'accès au micro la première fois ; si tu refuses, la dictée le signale.</p>
+<p>Les enregistrements vont du navigateur au serveur Sillage, qui les transmet à un fournisseur de transcription. Dans un projet, Sillage envoie aussi la branche courante et, quand un modèle de nettoyage est réglé, un court glossaire du projet (noms et termes techniques lus dans des fichiers comme <code>README.md</code>, <code>CLAUDE.md</code> ou <code>package.json</code>) pour que le vocabulaire de ton code soit bien écrit.</p>
+<h3 id="configurer-la-dictee">Configurer la dictée<a class="anchor" href="#configurer-la-dictee" aria-label="Lien vers cette section">#</a></h3>
+<p>La dictée est désactivée tant qu'un administrateur n'a pas relié un fournisseur ; sans lui, le micro affiche <span class="ui-path"><span class="ui ui-long">La dictée n'est pas configurée</span></span> et propose <span class="ui-path"><span class="ui">Ouvrir les réglages</span></span>.</p>
+<ol>
+<li>Enregistre la clé d'API du fournisseur comme secret (<span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Secrets</span></span>).</li>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Dictée</span></span>.</li>
+<li>Clique sur un préréglage (Mistral, Groq ou OpenAI) ou renseigne <span class="ui-path"><span class="ui">URL de base de l'API</span></span> (toute API compatible OpenAI ; vide, la dictée est désactivée) et <span class="ui-path"><span class="ui">Modèle de transcription</span></span>, puis choisis la <span class="ui-path"><span class="ui">Clé d'API</span></span> parmi les secrets.</li>
+<li>Facultatif : renseigne un <span class="ui-path"><span class="ui">Modèle de nettoyage</span></span>. Ce modèle de chat du même fournisseur corrige les termes et la ponctuation et construit le glossaire du projet. Vide, cette passe est désactivée.</li>
+<li>Enregistre, puis clique sur <span class="ui-path"><span class="ui">Tester la connexion</span></span>.</li>
+</ol>
+<p>Ces réglages s'appliquent à tous les comptes de l'instance. Vois <a href="secrets-and-git.html">secrets et accès Git</a>.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a><a href="usage-limits.html"><strong>Gérer les limites d’abonnement et reprendre après elles</strong><span>Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.</span></a><a href="agent-accounts.html"><strong>Utiliser plusieurs comptes par agent</strong><span>Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.</span></a><a href="consumption.html"><strong>Comprendre la consommation de tokens et le coût</strong><span>Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.</span></a><a href="secrets-and-git.html"><strong>Stocker des secrets et donner un accès Git aux agents</strong><span>Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="conversations.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Travailler dans une conversation</strong></a><a class="guide-pager-next" href="tool-activity.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Lire ce que fait l'agent</strong></a></nav>
+          <p class="guide-tools"><a href="composer-and-status-line.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/composer-and-status-line.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#choisir-le-modele-et-l-effort">Choisir le modèle et l'effort</a></li><li><a href="#ouvrir-tous-les-reglages-de-la-conversation">Ouvrir tous les réglages de la conversation</a></li><li><a href="#epingler-les-controles-les-plus-utiles">Épingler les contrôles les plus utiles</a></li><li><a href="#choisir-ce-que-montre-la-barre-d-etat">Choisir ce que montre la barre d'état</a></li><li><a href="#dicter-un-prompt">Dicter un prompt</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/composer-and-status-line.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

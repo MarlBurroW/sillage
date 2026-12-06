@@ -1,0 +1,185 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/usage-limits.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gérer les limites d’abonnement et reprendre après elles: guide de Sillage</title>
+  <meta name="description" content="Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/usage-limits.html">
+  <link rel="alternate" type="text/markdown" href="usage-limits.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/usage-limits.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/usage-limits.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/usage-limits.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Gérer les limites d’abonnement et reprendre après elles">
+  <meta property="og:description" content="Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/usage-limits.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/usage-limits.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-agents">Agents et comptes</a></p>
+          <h1>Gérer les limites d’abonnement et reprendre après elles</h1>
+          <p class="lede">Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Limites d'usage</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Tout ici est personnel : les quotas suivent le compte sur lequel tourne une conversation, et le réglage de reprise automatique suit ton compte Sillage. Dépenser une remise à zéro gratuite sur la connexion propre du CLI revient aux administrateurs.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group" open><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html" aria-current="page">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group" open><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html" aria-current="page">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Les abonnements ont des limites : une fenêtre de quelques heures, une autre hebdomadaire, parfois une par modèle. Quand l’une est épuisée, le CLI arrête le tour jusqu’à la remise à zéro de la fenêtre. Sillage te montre à quel point tes comptes sont chargés avant d’en arriver là, te dit quand une session est arrêtée et quand elle pourra continuer, et peut la reprendre tout seul.</p>
+<h2 id="voir-ou-tu-en-es">Voir où tu en es<a class="anchor" href="#voir-ou-tu-en-es" aria-label="Lien vers cette section">#</a></h2>
+<p>Les quotas s’affichent à deux endroits :</p>
+<ul>
+<li><strong>La barre d’état d’une conversation.</strong> L’élément de quota montre les fenêtres d’usage que le CLI rapporte, en barre, en anneau ou en texte. Il est actif par défaut. Clique dessus pour ouvrir le panneau d’usage : chaque fenêtre avec son pourcentage et son heure de remise à zéro, le forfait, et le moment où les chiffres ont été lus. Le bouton d’actualisation les relit. Clique sur <span class="ui-path"><span class="ui ui-long">Personnaliser la barre d’état</span></span> pour choisir les fenêtres affichées (<span class="ui-path"><span class="ui">La plus chargée</span></span> ou <span class="ui-path"><span class="ui">Toutes</span></span>) et leur format : <span class="ui-path"><span class="ui">Barre</span></span>, <span class="ui-path"><span class="ui">Anneau</span></span> ou <span class="ui-path"><span class="ui">Texte</span></span>. Voir <a href="composer-and-status-line.html">composer-and-status-line</a>.</li>
+<li><strong>La page de nouvelle conversation.</strong> Quand tu as des comptes supplémentaires, chacun montre un anneau pour sa fenêtre la plus chargée, pour que tu démarres sur le plus libre : voir <a href="agent-accounts.html">agent-accounts</a>. Avec la seule connexion propre du CLI, une carte unique apparaît dès que son quota est lisible.</li>
+</ul>
+<p>Ce qui est rapporté dépend du CLI et du compte. Un compte sans limite de forfait, comme une clé d’API facturée à l’usage, n’affiche pas de jauge (<span class="ui-path"><span class="ui">Pas de limite de forfait</span></span>). Copilot ne rapporte son budget qu’après son premier tour.</p>
+<p>Sur certains comptes, une remise à zéro gratuite apparaît dans le panneau d’usage (<span class="ui-path"><span class="ui">Réinitialisations offertes</span></span>, Codex). <span class="ui-path"><span class="ui ui-long">Utiliser une réinitialisation</span></span> remet toutes les fenêtres à zéro d’un coup, après confirmation, et c’est irréversible. Les sessions arrêtées par la limite reprennent dans la minute si la reprise automatique est active. La remise à zéro de la connexion propre du CLI revient aux administrateurs ; celle d’un compte supplémentaire, à son propriétaire.</p>
+<h2 id="quand-une-limite-arrete-un-tour">Quand une limite arrête un tour<a class="anchor" href="#quand-une-limite-arrete-un-tour" aria-label="Lien vers cette section">#</a></h2>
+<p>Le tour s’arrête et le fil affiche un avis <span class="ui-path"><span class="ui">Limite d'usage atteinte</span></span>. Il dit quand la limite saute et si Sillage reprendra la session. Quand il ne la reprendra pas, il en donne la raison :</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Raison</th>
+<th>Sens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="ui-path"><span class="ui ui-long">la reprise automatique est désactivée dans tes réglages</span></span></td>
+<td>La reprise automatique est désactivée.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui ui-long">la limite est levée au-delà de ton seuil</span></span></td>
+<td>La limite saute après l’attente maximale que tu as fixée.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui ui-long">les exécutions planifiées repartent de zéro à la suivante</span></span></td>
+<td>La session est une exécution planifiée.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui ui-long">le CLI n'a pas dit quand elle serait levée</span></span></td>
+<td>Le CLI n’a pas donné d’heure de remise à zéro.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui ui-long">déjà reprise une fois pour cette limite</span></span></td>
+<td>Elle a déjà été reprise une fois pour cette limite.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui ui-long">la session a changé avant la levée de la limite</span></span></td>
+<td>Quelqu’un a écrit dans la session, l’a interrompue ou archivée avant que la limite saute.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Tu es aussi prévenu : un message dans l’application, et sur Server une notification push (l’option <span class="ui-path"><span class="ui">Limite d'usage atteinte</span></span> sous <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span> ; le push n’existe pas sur Desktop). Quel que soit le réglage de reprise, la notification dit quand la limite saute et si la session reprend. Voir <a href="activity-and-notifications.html">activity-and-notifications</a>.</p>
+<p>Tu peux aussi écrire toi-même dans la session une fois la limite levée, ou passer la conversation sur un autre compte ou un autre agent : voir <a href="switch-agents.html">switch-agents</a>.</p>
+<h2 id="reprendre-automatiquement">Reprendre automatiquement<a class="anchor" href="#reprendre-automatiquement" aria-label="Lien vers cette section">#</a></h2>
+<p>La reprise automatique est désactivée par défaut : une reprise que personne n’a demandée dépense du quota dans ton dos.</p>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Limites d'usage</span></span>.</li>
+<li>Coche <span class="ui-path"><span class="ui ui-long">Reprendre les sessions arrêtées une fois la limite levée</span></span>.</li>
+<li>Règle <span class="ui-path"><span class="ui ui-long">Ne pas reprendre si la limite est levée dans plus de (heures)</span></span>. La valeur par défaut est de 12 heures ; elle va de 0,25 à 168. Une limite hebdomadaire levée plusieurs jours plus tard relancerait un travail que personne ne veut plus : au-delà de cette attente, la session reste arrêtée.</li>
+<li>Si tu veux, écris un <span class="ui-path"><span class="ui">Message de reprise</span></span>. Il est envoyé à l’agent comme nouveau message quand la limite saute. Laisse-le vide pour le texte par défaut, qui demande à l’agent de reprendre exactement là où il s’est arrêté.</li>
+<li>Enregistre.</li>
+</ol>
+<p>Une fois la limite levée, Sillage attend environ une minute, puis envoie le message et le fil affiche <span class="ui-path"><span class="ui ui-long">Sillage a repris la session après la levée de la limite d'usage</span></span>. Une reprise survit à un redémarrage de Sillage.</p>
+<p>Sillage ne reprend qu’une session que la limite a arrêtée en plein tour. Il ne reprend pas une session que tu as interrompue ou dans laquelle tu as écrit depuis, et il reprend une fois par limite : si la session s’arrête de nouveau sans que personne n’ait écrit entre-temps, elle reste arrêtée. Les exécutions planifiées sont seulement signalées, puisque la suivante repart de zéro.</p>
+<p>Le réglage est le tien : le travail repris dépense le quota du compte sur lequel tourne la session, et chacun choisit pour ses propres sessions.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="agent-accounts.html"><strong>Utiliser plusieurs comptes par agent</strong><span>Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.</span></a><a href="composer-and-status-line.html"><strong>Régler le composeur et la barre d'état</strong><span>Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.</span></a><a href="consumption.html"><strong>Comprendre la consommation de tokens et le coût</strong><span>Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.</span></a><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a><a href="scheduled-tasks.html"><strong>Lancer des tâches d’agent à heure fixe</strong><span>Démarre un agent à intervalle régulier, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="agent-accounts.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Utiliser plusieurs comptes par agent</strong></a><a class="guide-pager-next" href="conversations.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Travailler dans une conversation</strong></a></nav>
+          <p class="guide-tools"><a href="usage-limits.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/usage-limits.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#voir-ou-tu-en-es">Voir où tu en es</a></li><li><a href="#quand-une-limite-arrete-un-tour">Quand une limite arrête un tour</a></li><li><a href="#reprendre-automatiquement">Reprendre automatiquement</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/usage-limits.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

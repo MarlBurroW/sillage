@@ -1,0 +1,94 @@
+---
+title: Work in a conversation
+nav: Conversations
+summary: Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.
+who: Anyone who can open the project starts conversations in it. Only a conversation's owner writes to it; other members of a shared project read it.
+editions: [desktop, server]
+where: ["{{ui:shell.project.sessions}} | /p/:project/c/new", "{{ui:discussions.title}} | /discussions/new", "{{ui:composer.settings.title}}"]
+keywords: [session, thread, chat, prompt, queue, steer, interrupt, permissions, attachments, images, archive, delete, rename, resume, journal]
+features: [native-agents, persistent-sessions, queue-and-steer, media]
+related: [composer-and-status-line, tool-activity, switch-agents, find-your-work, worktrees, personal-discussions]
+---
+
+A conversation is one session of one agent: Claude Code, Codex, OpenCode, Grok Build, Google Antigravity or GitHub Copilot CLI. Sillage runs the agent's own CLI with your account and tools, and keeps the whole thread in a journal on the host. You can close the browser, come back later or open the thread from another device: the replies and the tool activity are still there. The work continues as long as the host is awake and Sillage is running.
+
+![An agent asking for a permission in a conversation](screenshot:permission)
+
+## Start a conversation
+
+1. Open a project, then click {{ui:shell.project.newSession}} in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md).
+2. Under {{ui:draft.cli.legend}}, pick the agent. A tile shows when you last used it in this project. An agent whose CLI is missing offers an install button; {{ui:agent.install.dismiss}} hides it.
+3. Under {{ui:draft.account.legend}}, pick the account the session starts on, if you have several. See [agent accounts](agent-accounts.md).
+4. Under {{ui:worktree.select.label}}, choose where the agent works (see below). This list appears only when the project is a Git repository.
+5. Optional: pick a topic, or detach the card shown when you came from the board.
+6. Set the model, effort and permissions from the composer's chip and settings, then write your request and send it.
+
+Nothing exists until you send the first message: leaving the page creates no empty conversation. The first turn gives the conversation its title, or the card's title when it starts from a card. The new conversation takes its starting model and permissions from the project's defaults ({{ui:project.settings.title > project.section.agents}}) when it has some for that agent, otherwise from yours ({{ui:settings.title > settings.section.cli}}).
+
+### Choose where it works
+
+{{ui:worktree.select.label}} offers:
+
+- {{ui:worktree.root.label}}: the project's own folder, on its current branch.
+- An existing worktree, listed by name. It is marked {{ui:worktree.dirty}} when it holds changes.
+- {{ui:worktree.new}}: type a {{ui:worktree.branch.label}} (an existing branch is reused as is), optionally the branch to start {{ui:worktree.branch.from}}, then click {{ui:worktree.create.action}}.
+
+Starting from a board card suggests the card's worktree, or a branch named after the card. See [worktrees](worktrees.md).
+
+### Resume a session started in a terminal
+
+For Claude Code, OpenCode, Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
+
+## Send, queue and steer
+
+Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. While the agent works you can keep writing:
+
+- **Queue**: the send button reads {{ui:composer.send.queue}}. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under {{ui:queued.title}}.
+- **Steer**: click {{ui:composer.steer.aria}} next to the send button, or {{ui:queued.steer}} on a message already queued. The message enters the running turn instead of waiting.
+- **Take back or remove**: on a queued message, {{ui:queued.edit}} puts it back in the composer, and {{ui:queued.remove}} drops it.
+- **Interrupt**: click {{ui:composer.interrupt}}. Text you typed stays in the field.
+
+Steering needs the CLI's support: Claude Code, Codex, OpenCode and Grok Build have it. Google Antigravity and GitHub Copilot CLI do not, so their composer offers only queueing and interrupting.
+
+After a restart, a message whose delivery could not be confirmed shows {{ui:queued.uncertain}} (or {{ui:queued.held}}). Use {{ui:queued.resume}} or {{ui:queued.resend}} to deliver it; resending may make the agent act twice on the same request.
+
+Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
+
+## Answer the agent
+
+When the agent needs you, the conversation shows {{ui:signal.awaiting}} and the same request appears in Activity. See [activity and notifications](activity-and-notifications.md).
+
+- **Permission**: a card titled "… is requesting a permission" shows the command or path. Click {{ui:permission.allow}}, {{ui:permission.allowSession}} or {{ui:permission.deny}}.
+- **Question**: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. {{ui:question.skip}} declines.
+- **Plan**: for CLIs that submit plans (Claude Code and Grok Build), click {{ui:plan.review.approve}} or {{ui:plan.review.continuePlanning}}.
+- **Service input**: an MCP server may ask for information; answer or {{ui:elicitation.action.decline}}.
+
+Only the owner of a conversation can decide. Other members see {{ui:permission.ownerOnly}}.
+
+## Attach files, images and media
+
+Click {{ui:composer.attach.label}}, drop files on the conversation ({{ui:conversation.drop.attach}}), or paste images. A message takes up to 5 attachments of 20 MB each. A long paste (40 lines or 4,000 characters) becomes a text attachment; {{ui:composer.paste.inline}} turns it back into text.
+
+Images in the thread open in a viewer with zoom, rotation, {{ui:image.copy}} and {{ui:image.download}}. Audio and video attachments play inline. Each conversation also has a media folder outside every repository, where its agent puts the screenshots and renders it shows you.
+
+## Keep your conversations tidy
+
+In a project's column, point at a conversation and click the `…` button ({{ui:shell.conversation.actions}}), or right-click it:
+
+- {{ui:shell.rename}}, or double-click the title. A name you set is never replaced by the agent's suggestion.
+- {{ui:shell.conversation.favorite}}, to find it under {{ui:shell.favorites.heading}} in Activity.
+- {{ui:sessionRef.copy}}: copies a `session:` reference to paste in a message or a card. It stays valid after a rename or an archive.
+- {{ui:shell.topics.moveTo}}, to file it under a topic. See [topics](topics.md).
+- {{ui:shell.conversation.archive}}: the conversation leaves the list and moves under the "Archived" fold at the bottom of the column. Archiving also removes its revert points.
+- {{ui:shell.delete}}: removes the conversation after a confirmation. For a personal discussion, its folder and your personal memory are kept.
+
+Only the owner can rename, archive or delete. Other members of a shared project can open the conversation read-only ({{ui:composer.placeholder.readonly}}).
+
+An administrator can also have inactive conversations archived on a schedule, in {{ui:settings.title > settings.section.archiving}}: a conversation is filed only once its owner has read it through, and never while it is running, waiting for an answer or still carrying background work. See [storage-and-backup](storage-and-backup.md#archive-conversations).
+
+## What the header offers
+
+The bar at the top of a conversation holds {{ui:conversation.usage.title}}, instructions, {{ui:conversation.search}}, {{ui:export.title}} for the owner (see [export and share](export-and-share.md)), {{ui:conversation.compact.action}} for CLIs that support it (only between turns), {{ui:conversation.meta.details}}, {{ui:conversation.handoff.menu}} and {{ui:conversation.move.title}} (see [switch agents](switch-agents.md)), the link to a card, the actions launcher and the focus mode button. A personal discussion has {{ui:discussions.project.create}} instead of the project actions. The panel button opens the side panel beside the thread.
+
+> [!NOTE]
+> Settings changed during a turn that need a restart apply when the turn ends; the line {{ui:signal.pending}} says so.

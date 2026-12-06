@@ -1,0 +1,208 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/find-your-work.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retrouver conversations, fichiers et commandes: guide de Sillage</title>
+  <meta name="description" content="Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/find-your-work.html">
+  <link rel="alternate" type="text/markdown" href="find-your-work.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/find-your-work.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/find-your-work.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/find-your-work.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Retrouver conversations, fichiers et commandes">
+  <meta property="og:description" content="Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/find-your-work.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/find-your-work.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
+          <h1>Retrouver conversations, fichiers et commandes</h1>
+          <p class="lede">Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Rechercher</span></span></li><li><span class="ui-path"><span class="ui">Raccourcis clavier</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Apparence</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Interface</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Tout le monde, dans les projets qu'il peut ouvrir. L'apparence de la liste des sessions est personnelle à chaque compte.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html" aria-current="page">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html" aria-current="page">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : La palette de recherche qui trouve une carte, une conversation et des extraits de messages"><picture><source srcset="../../screenshots/search-dark.webp 1600w, ../../screenshots/search-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/search-light.webp" srcset="../../screenshots/search-light.webp 1600w, ../../screenshots/search-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="La palette de recherche qui trouve une carte, une conversation et des extraits de messages" loading="lazy" decoding="async"></picture></button><figcaption>La palette de recherche qui trouve une carte, une conversation et des extraits de messages</figcaption></figure>
+<h2 id="ouvrir-la-palette">Ouvrir la palette<a class="anchor" href="#ouvrir-la-palette" aria-label="Lien vers cette section">#</a></h2>
+<p>Appuie sur <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> sur Mac), ou clique sur <span class="ui-path"><span class="ui">Rechercher</span></span> en haut du rail. <span class="ui-path"><span class="ui ui-long">Tape pour chercher dans les projets, conversations, fichiers, cartes, skills et réglages.</span></span></p>
+<p>Avant de taper, la palette place en premier ce qui t'attend (<span class="ui-path"><span class="ui">À traiter</span></span>) : les sessions qui demandent une réponse, celles qui ont échoué sans que tu l'aies vu, et les décisions ouvertes. Viennent ensuite tes conversations récentes et des raccourcis.</p>
+<p>Tape pour filtrer. Les résultats sont classés par nature : d'abord les éléments nommés (projets, conversations, cartes, automatisations, skills, serveurs MCP, réglages, actions, commandes), puis les fichiers, puis les extraits de messages.</p>
+<ul>
+<li><strong>Messages</strong> : à partir de trois caractères, la palette cherche dans le texte de tes conversations, le dernier mot étant pris comme début de mot. Les extraits montrent la correspondance ; ouvre-en un pour aller dans le fil. La recherche couvre ce que toi et les agents avez écrit, pas les titres de conversations (ceux-ci se filtrent pendant que tu tapes), et laisse de côté les conversations archivées.</li>
+<li><strong>Portée</strong> : dans un projet, la palette cherche d'abord dans ce projet et affiche une pastille à son nom. Appuie sur <kbd>Tab</kbd> quand le texte tapé nomme un projet pour restreindre la recherche à lui ; sinon, <kbd>Tab</kbd> passe d'un groupe de résultats au suivant. Appuie sur <kbd>Retour arrière</kbd> au début du champ, ou de nouveau sur <kbd>Ctrl</kbd> <kbd>K</kbd>, pour chercher partout ; <span class="ui-path"><span class="ui">Chercher partout</span></span> liste les résultats des autres projets quand rien ne correspond ici.</li>
+<li><strong>Préfixes</strong> : commence par <code>&gt;</code> pour les commandes, <code>#</code> pour les cartes et <code>/</code> pour les fichiers.</li>
+<li><strong>Ouvrir à côté</strong> : <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ouvre le résultat dans un nouvel onglet (une nouvelle fenêtre sur Desktop).</li>
+<li><strong>Créer</strong> : dans un projet, un texte de trois caractères ou plus propose <span class="ui-path"><span class="ui">Nouvelle session</span></span> et <span class="ui-path"><span class="ui">Nouvelle carte</span></span> à partir de lui.</li>
+<li><strong>Actions sur la conversation ouverte</strong> : quand une conversation est ouverte, la palette liste ses actions : la renommer, l'archiver, la lier à une carte, la ranger dans un topic, l'exporter, ouvrir un onglet du panneau, etc. Elle lance aussi les actions du projet et applique un thème d’apparence.</li>
+</ul>
+<p>La recherche de messages ne voit que ce que tu peux ouvrir : tes discussions personnelles, et les conversations de tes propres projets et des projets partagés.</p>
+<h2 id="chercher-dans-une-conversation">Chercher dans une conversation<a class="anchor" href="#chercher-dans-une-conversation" aria-label="Lien vers cette section">#</a></h2>
+<p>Clique sur <span class="ui-path"><span class="ui ui-long">Rechercher dans la conversation</span></span> dans l'en-tête, ou appuie sur <kbd>Ctrl</kbd> <kbd>F</kbd>. Tape dans <span class="ui-path"><span class="ui ui-long">Rechercher dans la conversation...</span></span>, puis utilise <span class="ui-path"><span class="ui">Occurrence suivante</span></span> et <span class="ui-path"><span class="ui">Occurrence précédente</span></span> ; le champ indique sur quelle correspondance tu es.</p>
+<h2 id="utiliser-le-clavier">Utiliser le clavier<a class="anchor" href="#utiliser-le-clavier" aria-label="Lien vers cette section">#</a></h2>
+<p>Appuie sur <kbd>?</kbd>, ou cherche « <span class="ui-path"><span class="ui">Raccourcis clavier</span></span> » dans la palette, pour la liste. Sur Mac, <kbd>Ctrl</kbd> devient <kbd>Cmd</kbd> et <kbd>Alt</kbd> devient <kbd>Option</kbd>.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Touches</th>
+<th>Fait</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><kbd>Ctrl</kbd> <kbd>K</kbd></td>
+<td><span class="ui-path"><span class="ui">Ouvrir la palette</span></span></td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd> <kbd>F</kbd></td>
+<td><span class="ui-path"><span class="ui">Chercher dans le fil</span></span></td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd></td>
+<td><span class="ui-path"><span class="ui">Nouvelle conversation</span></span></td>
+</tr>
+<tr>
+<td><kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>Alt</kbd> <kbd>↓</kbd></td>
+<td><span class="ui-path"><span class="ui">Session précédente</span></span> / <span class="ui-path"><span class="ui">Session suivante</span></span></td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd> <kbd>.</kbd></td>
+<td><span class="ui-path"><span class="ui">Ouvrir ou fermer le panneau</span></span></td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd> <kbd>B</kbd></td>
+<td><span class="ui-path"><span class="ui ui-long">Replier ou déplier la colonne</span></span></td>
+</tr>
+<tr>
+<td><kbd>/</kbd></td>
+<td><span class="ui-path"><span class="ui">Écrire un message</span></span></td>
+</tr>
+<tr>
+<td><kbd>?</kbd></td>
+<td><span class="ui-path"><span class="ui">Afficher les raccourcis</span></span></td>
+</tr>
+</tbody>
+</table></div>
+<p><kbd>/</kbd> et <kbd>?</kbd> ne font rien quand tu tapes dans un champ. Les terminaux et l'éditeur de code gardent ces touches pour eux. La session suivante et la précédente suivent l'ordre et le filtre de la colonne.</p>
+<h2 id="parcourir-et-filtrer-la-liste-des-sessions">Parcourir et filtrer la liste des sessions<a class="anchor" href="#parcourir-et-filtrer-la-liste-des-sessions" aria-label="Lien vers cette section">#</a></h2>
+<p>Sélectionner un projet dans le rail liste ses sessions dans la colonne. Activité rassemble, tous projets confondus, les sessions qui attendent une réponse (<span class="ui-path"><span class="ui">À débloquer</span></span>), celles qui tournent (<span class="ui-path"><span class="ui">En cours</span></span>), celles qui ont du nouveau (<span class="ui-path"><span class="ui">Non lues</span></span>) et tes <span class="ui-path"><span class="ui">Favoris</span></span>. Vois <a href="activity-and-notifications.html">activité et notifications</a> et le <a href="session-wall.html">mur de sessions</a>.</p>
+<p>Dans la colonne d'un projet :</p>
+<ol>
+<li>Clique sur <span class="ui-path"><span class="ui">Filtrer les sessions</span></span> (la loupe à côté du titre), puis tape dans <span class="ui-path"><span class="ui">Rechercher une session…</span></span>. Le filtre porte sur les titres et sur les noms de worktree ou de branche. <span class="ui-path"><span class="ui">Effacer le filtre</span></span> le vide, <kbd>Échap</kbd> le ferme.</li>
+<li>Les sessions rangées sous des topics se replient et se déplient ; le filtre ouvre les groupes qui correspondent. Vois les <a href="topics.html">topics</a>.</li>
+<li>Les sessions archivées sont au bas de la colonne sous « Archivées », repliées. Ouvre ce pli pour les lire, et utilise <span class="ui-path"><span class="ui">Désarchiver</span></span> sur une ligne pour en ramener une.</li>
+<li><span class="ui-path"><span class="ui">Rafraîchir la liste</span></span> recharge la liste depuis le menu <code>…</code> de la colonne.</li>
+</ol>
+<p>Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son menu <code>…</code> pour renommer, mettre en favori, classer dans un topic ou archiver (vois les <a href="conversations.html">conversations</a>).</p>
+<h3 id="choisir-ce-que-chaque-ligne-montre">Choisir ce que chaque ligne montre<a class="anchor" href="#choisir-ce-que-chaque-ligne-montre" aria-label="Lien vers cette section">#</a></h3>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Apparence</span></span> et la catégorie <span class="ui-path"><span class="ui">Interface</span></span>.</li>
+<li>Sous <span class="ui-path"><span class="ui">Liste des sessions</span></span>, choisis un préréglage. Un aperçu en dessous montre tes dernières sessions dessinées avec lui.</li>
+</ol>
+<p>Les préréglages vont de <span class="ui-path"><span class="ui">Minimale</span></span> (titre, état et worktree) à <span class="ui-path"><span class="ui">Complète</span></span> : <span class="ui-path"><span class="ui">Standard</span></span> (par défaut) ajoute l'âge, la carte et le favori ; <span class="ui-path"><span class="ui">État en clair</span></span> dit ce que fait une session et depuis combien de temps ; <span class="ui-path"><span class="ui">Modèle et compte</span></span> montre le modèle, l'effort et le compte ; <span class="ui-path"><span class="ui">Git</span></span> montre la branche, les commits, les fichiers et la pull request ; <span class="ui-path"><span class="ui">Usage</span></span> montre le coût, les tokens, le contexte et les tours ; <span class="ui-path"><span class="ui">Organisation</span></span> montre la carte, l'origine, le propriétaire et la création ; <span class="ui-path"><span class="ui">Dernier message</span></span> montre le début du dernier message. Ce choix suit ton compte sur tous tes appareils.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a><a href="projects.html"><strong>Créer et gérer des projets</strong><span>Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</span></a><a href="board.html"><strong>Planifier le travail sur le board du projet</strong><span>Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.</span></a><a href="session-wall.html"><strong>Suivre plusieurs sessions côte à côte</strong><span>Regarde et réponds à plusieurs sessions sur un seul mur, mets en avant celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.</span></a><a href="appearance-and-preferences.html"><strong>Régler ton apparence et tes préférences personnelles</strong><span>Change le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, la langue de l’interface, les sons, la radio, les flux d’actualités et la dictée.</span></a><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="switch-agents.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Changer d'agent, forker et relier des conversations</strong></a><a class="guide-pager-next" href="personal-discussions.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Utiliser les discussions hors projet</strong></a></nav>
+          <p class="guide-tools"><a href="find-your-work.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/find-your-work.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#ouvrir-la-palette">Ouvrir la palette</a></li><li><a href="#chercher-dans-une-conversation">Chercher dans une conversation</a></li><li><a href="#utiliser-le-clavier">Utiliser le clavier</a></li><li><a href="#parcourir-et-filtrer-la-liste-des-sessions">Parcourir et filtrer la liste des sessions</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/find-your-work.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture du produit">
+    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Agrandir</button><button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  </dialog>
+</body>
+</html>

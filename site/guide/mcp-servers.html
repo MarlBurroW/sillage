@@ -1,0 +1,233 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/mcp-servers.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect MCP servers: Sillage guide</title>
+  <meta name="description" content="Declare an integration once, for the whole instance or one project, and every agent that should use it gets it.">
+  <link rel="canonical" href="https://usesillage.dev/guide/mcp-servers.html">
+  <link rel="alternate" type="text/markdown" href="mcp-servers.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/mcp-servers.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/mcp-servers.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/mcp-servers.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Connect MCP servers">
+  <meta property="og:description" content="Declare an integration once, for the whole instance or one project, and every agent that should use it gets it.">
+  <meta property="og:url" content="https://usesillage.dev/guide/mcp-servers.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/mcp-servers.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-context">Context and tools for agents</a></p>
+          <h1>Connect MCP servers</h1>
+          <p class="lede">Declare an integration once, for the whole instance or one project, and every agent that should use it gets it.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP servers</span></span></li><li><span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP</span></span></li><li><span class="ui-path"><span class="ui">Conversation settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP servers</span></span></li><li><span class="ui-path"><span class="ui">The panel</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Global servers, an administrator. A project's servers, its owner. Anyone ticks global servers in their own conversations.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group" open><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html" aria-current="page">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group" open><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html" aria-current="page">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>An MCP server gives agents tools of their own: an issue tracker, a database, a design tool, a
+search engine. In Sillage you declare a server once, and Sillage hands it to whichever CLI a
+conversation runs, Claude Code, Codex, OpenCode, Grok Build, Antigravity or Copilot, without
+editing each CLI's configuration.</p>
+<p>Servers live at two levels:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Declared in</th>
+<th>Reaches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Global</td>
+<td><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP servers</span></span></td>
+<td>Offered to every conversation of the instance, ticked where needed</td>
+</tr>
+<tr>
+<td>Project</td>
+<td><span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP</span></span></td>
+<td>Every conversation of that project, always on</td>
+</tr>
+</tbody>
+</table></div>
+<p>A global server is off by default, because each one starts a process and takes room in the
+agent's context. A project's servers are on in all its conversations.</p>
+<h2 id="declare-a-server">Declare a server<a class="anchor" href="#declare-a-server" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP servers</span></span> for a global server, or
+<span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP</span></span> for a project server.</li>
+<li>Click <span class="ui-path"><span class="ui">Declare a server</span></span>.</li>
+<li>Give it a <span class="ui-path"><span class="ui">Name</span></span>: letters, digits, hyphens and underscores. The CLI prefixes
+the server's tools with it.</li>
+<li>Choose the <span class="ui-path"><span class="ui">Transport</span></span>:
+<ul>
+<li><span class="ui-path"><span class="ui">Local command (stdio)</span></span> runs a command on the machine, with its
+<span class="ui-path"><span class="ui">Arguments</span></span> and <span class="ui-path"><span class="ui">Environment variables</span></span>.</li>
+<li><span class="ui-path"><span class="ui">HTTP</span></span> or <span class="ui-path"><span class="ui">SSE</span></span> connects to a remote address, with its
+<span class="ui-path"><span class="ui">URL</span></span> and an <span class="ui-path"><span class="ui">Authentication</span></span> method.</li>
+</ul>
+</li>
+<li>Click <span class="ui-path"><span class="ui">Declare the server</span></span>.</li>
+</ol>
+<aside class="callout callout-warning" data-label="Watch out">
+<p>A token or key typed directly into a field is stored as plain text. Store it as a secret
+instead and write <code>{{secret.NAME}}</code> in the header or variable: Sillage substitutes it when the
+CLI starts, and the value never reaches the agent. See <a href="secrets-and-git.html">Secrets and Git access</a>.</p>
+</aside>
+<h2 id="turn-a-global-server-on">Turn a global server on<a class="anchor" href="#turn-a-global-server-on" aria-label="Link to this section">#</a></h2>
+<p>A global server reaches a conversation only where it is ticked:</p>
+<ul>
+<li><strong>In one conversation</strong>: open <span class="ui-path"><span class="ui">Conversation settings</span></span> from the composer and tick it
+under <span class="ui-path"><span class="ui">MCP servers</span></span>.</li>
+<li><strong>In every new conversation of a project</strong>:
+<span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Project defaults</span></span>.</li>
+<li><strong>In every new conversation you start</strong>: <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">CLI defaults</span></span>.</li>
+</ul>
+<p>Conversations already open keep their own choice.</p>
+<h2 id="sign-in-with-oauth">Sign in with OAuth<a class="anchor" href="#sign-in-with-oauth" aria-label="Link to this section">#</a></h2>
+<p>Hosted servers such as Linear, Notion, Sentry, Cloudflare or Atlassian sign users in through
+their own page rather than with a token.</p>
+<ol>
+<li>Declare the server with the <span class="ui-path"><span class="ui">HTTP</span></span> transport and choose
+<span class="ui-path"><span class="ui">OAuth sign-in</span></span> under <span class="ui-path"><span class="ui">Authentication</span></span>.</li>
+<li>In the list of servers, click <span class="ui-path"><span class="ui">Sign in</span></span> and complete the provider's sign-in.</li>
+</ol>
+<p>Each account signs in with its own provider account, even on a global or project server.
+Sillage keeps the tokens, renews them, and relays the agent's requests: no CLI ever holds them.
+When a sign-in expires, the server shows <span class="ui-path"><span class="ui">Sign in again</span></span>.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>On Server, the provider sends your browser back to the instance's public address. Some
+providers, Atlassian among them, ask an administrator of your organisation to allow that
+address first.</p>
+</aside>
+<h2 id="let-an-agent-propose-a-server">Let an agent propose a server<a class="anchor" href="#let-an-agent-propose-a-server" aria-label="Link to this section">#</a></h2>
+<p>When a task needs an integration, an agent can propose one in the conversation. You see a form
+with the parameters it wrote: check them, choose the <span class="ui-path"><span class="ui">Scope</span></span> (project or
+global), type any secrets yourself, then click <span class="ui-path"><span class="ui">Install</span></span> or
+<span class="ui-path"><span class="ui">Decline</span></span>. Nothing is written before you confirm, and the secrets you type never
+reach the agent or the conversation.</p>
+<p>Installing in a project's scope takes its owner; in the global scope, an administrator.</p>
+<h2 id="check-and-reconnect-a-server">Check and reconnect a server<a class="anchor" href="#check-and-reconnect-a-server" aria-label="Link to this section">#</a></h2>
+<p>The conversation panel's <span class="ui-path"><span class="ui">MCP</span></span> tab lists the servers the session received, with
+their state and tools. A server that was down when the session started can be brought back with
+<span class="ui-path"><span class="ui">Reconnect</span></span>, without restarting the session. Claude Code also retries failed
+servers at the start of each turn.</p>
+<p>Servers marked <span class="ui-path"><span class="ui">From the CLI</span></span> were declared in the CLI's own configuration, outside
+Sillage.</p>
+<aside class="callout callout-tip" data-label="Tip">
+<p>Sillage passes its servers to the CLIs in memory at each launch and writes nothing to
+<code>~/.claude.json</code>, <code>~/.codex/config.toml</code> or <code>opencode.json</code>. A conversation resumed directly in
+a CLI, outside Sillage, does not have them.</p>
+</aside>
+<h2 id="use-only-sillage-s-servers">Use only Sillage's servers<a class="anchor" href="#use-only-sillage-s-servers" aria-label="Link to this section">#</a></h2>
+<p>Claude Code also reads servers from <code>~/.claude.json</code> and the claude.ai connectors. To keep a
+conversation to the servers declared in Sillage, turn on
+<span class="ui-path"><span class="ui ui-long">Only use servers declared in Sillage</span></span> in <span class="ui-path"><span class="ui">Conversation settings</span></span>. Codex always reads its own
+<code>config.toml</code>.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="secrets-and-git.html"><strong>Store secrets and give agents Git access</strong><span>Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.</span></a><a href="agent-tools.html"><strong>Choose the tools Sillage gives your agents</strong><span>Turn Sillage's tool families on or off for the whole instance and for each project, and know which tools are always on.</span></a><a href="skills.html"><strong>Manage the skill library</strong><span>Keep skills for your agents, global or per project, install and update them from git sources and skills.sh, and let agents propose the ones they need.</span></a><a href="api-and-external-mcp.html"><strong>Drive Sillage from your own tools</strong><span>Create API tokens, call the task API or the shared tool catalog from scripts, and connect an external CLI or app to Sillage's MCP server.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="skills.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Manage the skill library</strong></a><a class="guide-pager-next" href="secrets-and-git.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Store secrets and give agents Git access</strong></a></nav>
+          <p class="guide-tools"><a href="mcp-servers.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/mcp-servers.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#declare-a-server">Declare a server</a></li><li><a href="#turn-a-global-server-on">Turn a global server on</a></li><li><a href="#sign-in-with-oauth">Sign in with OAuth</a></li><li><a href="#let-an-agent-propose-a-server">Let an agent propose a server</a></li><li><a href="#check-and-reconnect-a-server">Check and reconnect a server</a></li><li><a href="#use-only-sillage-s-servers">Use only Sillage's servers</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/mcp-servers.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,92 @@
+# Work in a conversation
+
+> Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.
+
+- Where: **Sessions** (address in Sillage `/p/:project/c/new`)
+- Where: **Discussions** (address in Sillage `/discussions/new`)
+- Where: **Conversation settings**
+- Who: Anyone who can open the project starts conversations in it. Only a conversation's owner writes to it; other members of a shared project read it.
+- Editions: Desktop and Server
+
+A conversation is one session of one agent: Claude Code, Codex, OpenCode, Grok Build, Google Antigravity or GitHub Copilot CLI. Sillage runs the agent's own CLI with your account and tools, and keeps the whole thread in a journal on the host. You can close the browser, come back later or open the thread from another device: the replies and the tool activity are still there. The work continues as long as the host is awake and Sillage is running.
+
+![An agent asking for a permission in a conversation](https://usesillage.dev/screenshots/permission-light.webp)
+
+## Start a conversation
+
+1. Open a project, then click **New session** in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md).
+2. Under **Agent**, pick the agent. A tile shows when you last used it in this project. An agent whose CLI is missing offers an install button; **Don't offer again** hides it.
+3. Under **Account**, pick the account the session starts on, if you have several. See [agent accounts](agent-accounts.md).
+4. Under **Working directory**, choose where the agent works (see below). This list appears only when the project is a Git repository.
+5. Optional: pick a topic, or detach the card shown when you came from the board.
+6. Set the model, effort and permissions from the composer's chip and settings, then write your request and send it.
+
+Nothing exists until you send the first message: leaving the page creates no empty conversation. The first turn gives the conversation its title, or the card's title when it starts from a card. The new conversation takes its starting model and permissions from the project's defaults (**Project settings › Agents**) when it has some for that agent, otherwise from yours (**Settings › CLI defaults**).
+
+### Choose where it works
+
+**Working directory** offers:
+
+- **Project folder**: the project's own folder, on its current branch.
+- An existing worktree, listed by name. It is marked **Uncommitted changes** when it holds changes.
+- **New worktree...**: type a **Branch name** (an existing branch is reused as is), optionally the branch to start **From**, then click **Create**.
+
+Starting from a board card suggests the card's worktree, or a branch named after the card. See [worktrees](worktrees.md).
+
+### Resume a session started in a terminal
+
+For Claude Code, OpenCode, Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
+
+## Send, queue and steer
+
+Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. While the agent works you can keep writing:
+
+- **Queue**: the send button reads **Queue the message**. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
+- **Steer**: click **Steer the current turn** next to the send button, or **Steer now, without waiting for the turn to end** on a message already queued. The message enters the running turn instead of waiting.
+- **Take back or remove**: on a queued message, **Edit: take it back into the composer** puts it back in the composer, and **Remove this message from the queue** drops it.
+- **Interrupt**: click **Interrupt the agent**. Text you typed stays in the field.
+
+Steering needs the CLI's support: Claude Code, Codex, OpenCode and Grok Build have it. Google Antigravity and GitHub Copilot CLI do not, so their composer offers only queueing and interrupting.
+
+After a restart, a message whose delivery could not be confirmed shows **Delivery unconfirmed** (or **Delivery paused**). Use **Resume delivery** or **Resend message** to deliver it; resending may make the agent act twice on the same request.
+
+Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
+
+## Answer the agent
+
+When the agent needs you, the conversation shows **Waiting for you** and the same request appears in Activity. See [activity and notifications](activity-and-notifications.md).
+
+- **Permission**: a card titled "… is requesting a permission" shows the command or path. Click **Allow**, **Allow for the session** or **Deny**.
+- **Question**: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. **Don't answer** declines.
+- **Plan**: for CLIs that submit plans (Claude Code and Grok Build), click **Approve plan** or **Keep planning**.
+- **Service input**: an MCP server may ask for information; answer or **Decline**.
+
+Only the owner of a conversation can decide. Other members see **Only the conversation owner can decide.**.
+
+## Attach files, images and media
+
+Click **Attach a file**, drop files on the conversation (**Drop to attach to the message**), or paste images. A message takes up to 5 attachments of 20 MB each. A long paste (40 lines or 4,000 characters) becomes a text attachment; **Put this paste back into the message as text** turns it back into text.
+
+Images in the thread open in a viewer with zoom, rotation, **Copy image** and **Download original**. Audio and video attachments play inline. Each conversation also has a media folder outside every repository, where its agent puts the screenshots and renders it shows you.
+
+## Keep your conversations tidy
+
+In a project's column, point at a conversation and click the `…` button (**Conversation actions**), or right-click it:
+
+- **Rename**, or double-click the title. A name you set is never replaced by the agent's suggestion.
+- **Add to favorites**, to find it under **Favorites** in Activity.
+- **Copy reference**: copies a `session:` reference to paste in a message or a card. It stays valid after a rename or an archive.
+- **Move to**, to file it under a topic. See [topics](topics.md).
+- **Archive**: the conversation leaves the list and moves under the "Archived" fold at the bottom of the column. Archiving also removes its revert points.
+- **Delete**: removes the conversation after a confirmation. For a personal discussion, its folder and your personal memory are kept.
+
+Only the owner can rename, archive or delete. Other members of a shared project can open the conversation read-only (**Read-only conversation**).
+
+An administrator can also have inactive conversations archived on a schedule, in **Settings › Archiving**: a conversation is filed only once its owner has read it through, and never while it is running, waiting for an answer or still carrying background work. See [storage-and-backup](storage-and-backup.md#archive-conversations).
+
+## What the header offers
+
+The bar at the top of a conversation holds **Account usage**, instructions, **Search the conversation**, **Export and share** for the owner (see [export and share](export-and-share.md)), **Compact the context** for CLIs that support it (only between turns), **Session details**, **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project actions. The panel button opens the side panel beside the thread.
+
+> [!NOTE]
+> Settings changed during a turn that need a restart apply when the turn ends; the line **Setting not in force yet** says so.

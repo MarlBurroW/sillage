@@ -1,0 +1,56 @@
+---
+source: dc19e3e598d0
+title: Garder Sillage à jour et lire ce qui change
+nav: Mises à jour et notes de version
+summary: Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.
+who: Mettre Server à jour revient aux administrateurs. Chacun lit les notes de version.
+editions: [desktop, server]
+where: ["{{ui:settings.title > settings.section.about}} | /settings/a-propos", "{{ui:settings.title > settings.section.releaseNotes}} | /settings/notes-de-version"]
+keywords: [mise à jour, upgrade, version, changelog, nouveautés, release, redémarrer, docker pull, helm upgrade, installeur]
+features: [release-notes, desktop-updates]
+related: [install-server, install-desktop, connect-agents, storage-and-backup, getting-started]
+---
+
+Sillage te dit quand une nouvelle version sort, se met à jour tout seul là où c’est possible, et montre ce qu’apporte chaque version. Les versions des CLI d’agents sont un autre sujet : voir [connect-agents](connect-agents.md).
+
+## Voir ta version et chercher une mise à jour
+
+Ouvre {{ui:settings.title > settings.section.about}}. Le groupe {{ui:about.version.card}} montre la version {{ui:about.version.installed}}, la {{ui:about.version.latest}} et la date de build. Les administrateurs peuvent cliquer sur {{ui:about.check.now}}. Quand une version plus récente existe, {{ui:about.badge.updateAvailable}} apparaît, un point marque {{ui:settings.section.about}} dans la liste des réglages et, pour les administrateurs, {{ui:shell.settings.label}} dans le rail. Sur Desktop, le point du rail attend que la nouvelle version soit téléchargée et prête.
+
+Sur Server, Sillage vérifie toutes les heures. Les administrateurs reçoivent une notification par nouvelle version ; pour une installation par script ou macOS, elle a un bouton qui mène à la mise à jour.
+
+## Mettre Server à jour
+
+La façon de faire dépend de la manière dont Sillage a été installé. {{ui:settings.title > settings.section.about}} sait laquelle, et montre la bonne action.
+
+- **Script ou installation macOS** : un administrateur clique sur le bouton « Mettre à jour vers <version> » et confirme avec {{ui:about.confirm.action}}. Sillage télécharge et passe à la nouvelle version, puis redémarre ; la page se recharge toute seule quand la nouvelle version répond. La boîte de dialogue indique combien de sessions travaillent à cet instant. Les conversations en cours sont interrompues et reprennent au message suivant, et le service est indisponible quelques secondes. En cas d’échec, la page montre le journal et {{ui:about.retry}}. Relancer le script d’installation fonctionne aussi.
+- **Docker** : la page affiche la commande de récupération, `docker pull ghcr.io/marlburrow/sillage:<version>` ; récupère la nouvelle image, puis recrée le conteneur.
+- **Kubernetes** : le chart fait tourner la même image, donc la page affiche les consignes Docker. Mets plutôt le chart à jour, avec `helm upgrade sillage ./deploy/helm/sillage --reuse-values --set image.tag=<version>`. Les migrations s’exécutent au démarrage.
+- **Autres installations** (un dépôt cloné, une disposition manuelle) : récupère la nouvelle version sur GitHub. La page le dit.
+
+Les comptes qui ne sont pas administrateurs voient {{ui:about.update.askAdmin}}.
+
+> [!TIP]
+> Sauvegarde le dossier de données avant un grand saut, et restaure sur la même version ou une plus récente : une version plus ancienne refuse une base migrée par une plus récente. Voir [storage-and-backup](storage-and-backup.md).
+
+## Mettre Desktop à jour
+
+L’app cherche des mises à jour au démarrage puis toutes les quatre heures, et télécharge une nouvelle version en arrière-plan. {{ui:settings.title > settings.section.about}} montre le téléchargement, puis la version prête. Clique sur {{ui:about.desktop.install}} et confirme : Sillage se ferme, installe et se rouvre. Les conversations en cours sont interrompues et reprennent au message suivant ; tes données restent où elles sont.
+
+- **Windows** : la version ne s’installe que depuis ce bouton, pas à la fermeture, avec une fenêtre d’installation visible.
+- **macOS** : Sillage se remplace lui-même dans le dossier Applications. Lancé depuis l’image disque ou un autre dossier, il ne peut pas, et la page le dit. Si macOS refuse, autorise Sillage dans Réglages Système, Confidentialité et sécurité, Gestion des apps.
+- **Linux** : l’AppImage est remplacée sur place. Le `.deb` ne s’installe que quand tu cliques sur {{ui:about.desktop.install}}, car il demande ton mot de passe d’administrateur.
+
+Sur macOS et avec l’AppImage, une version téléchargée s’installe aussi quand tu quittes Sillage.
+
+Si l’app ne peut pas se mettre à jour elle-même, la page renvoie vers la nouvelle version sur GitHub : télécharge-la et installe-la par-dessus l’actuelle. Si une version est publiée mais que son paquet n’est pas encore sur GitHub, la page le dit ; réessaie quelques minutes plus tard.
+
+## Recharger une page ouverte
+
+Sur Server, après une mise à jour, une page laissée ouverte fait encore tourner la version précédente. Une carte affiche {{ui:update.title}} avec {{ui:update.reload}} ; {{ui:update.later}} la replie en pastille. Si tu as un message non envoyé, la carte prévient qu’il serait perdu au rechargement.
+
+## Lire ce qu’apporte une version
+
+{{ui:settings.title > settings.section.releaseNotes}} liste les versions récentes, la plus récente d’abord. Les versions plus récentes que la tienne et celle installée s’ouvrent en entier ; les plus anciennes se replient sur leur première phrase. Quand une version plus récente existe, une carte en haut propose {{ui:releaseNotes.update.open}}, qui mène à {{ui:settings.title > settings.section.about}}. {{ui:releaseNotes.older}} mène à GitHub. Les notes elles-mêmes sont publiées en anglais.
+
+Après une mise à jour, la première fois que tu ouvres la nouvelle version, Sillage affiche une fenêtre {{ui:whatsNew.title}} avec ses temps forts, dans ta langue. Une version corrective sans temps forts n’affiche qu’une notification, {{ui:whatsNew.toast.title}}, avec {{ui:whatsNew.toast.open}}. Sur la page des notes de version, tu peux rouvrir la fenêtre avec le bouton « Revoir les nouveautés de la <version> » et la désactiver avec {{ui:whatsNew.settings.show}}.

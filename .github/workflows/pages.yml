@@ -6,7 +6,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'install.sh', 'scripts/site-changelog.mjs', 'scripts/site-changelog/**', 'scripts/site-i18n.mjs', 'scripts/site-i18n/**', 'scripts/site-currents.mjs', '.github/workflows/pages.yml']
+    paths: ['site/**', 'install.sh', 'scripts/site-changelog.mjs', 'scripts/site-changelog/**', 'scripts/site-i18n.mjs', 'scripts/site-i18n/**', 'scripts/site-currents.mjs', 'scripts/site-guide.mjs', '.github/workflows/pages.yml']
   # Release notes are written once the release exists, with `gh release edit`: that edit
   # refreshes the changelog and the latest version shown on the site.
   release:
@@ -53,6 +53,10 @@ jobs:
       # rather than blocking the deployment (the UI check is where a missing one fails).
       - name: Build the translated pages
         run: node scripts/site-i18n.mjs --lenient
+      # The user guide's pages are committed (their build needs markdown-it); the French docs page
+      # just rebuilt lost its index of the guide, which the committed index.json refills.
+      - name: Refill the docs page's guide index
+        run: node scripts/site-guide.mjs --index
       # The home page names every feature of the catalog, in each language.
       - name: Fill the home page's currents from the catalog
         run: node scripts/site-currents.mjs

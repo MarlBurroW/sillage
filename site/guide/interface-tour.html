@@ -1,0 +1,317 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/interface-tour.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Find your way around the interface: Sillage guide</title>
+  <meta name="description" content="The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.">
+  <link rel="canonical" href="https://usesillage.dev/guide/interface-tour.html">
+  <link rel="alternate" type="text/markdown" href="interface-tour.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/interface-tour.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/interface-tour.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/interface-tour.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Find your way around the interface">
+  <meta property="og:description" content="The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.">
+  <meta property="og:url" content="https://usesillage.dev/guide/interface-tour.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/interface-tour.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Get started</a></p>
+          <h1>Find your way around the interface</h1>
+          <p class="lede">The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">The rail: your spaces</span></span></li><li><span class="ui-path"><span class="ui ui-long">The column: what the space holds</span></span></li><li><span class="ui-path"><span class="ui">The panel</span></span></li><li><span class="ui-path"><span class="ui">The palette</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Replay the interface tour</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group" open><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html" aria-current="page">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group" open><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html" aria-current="page">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Sillage's navigation has two levels. The <strong>rail</strong>, a narrow strip on the left, picks a space. The <strong>column</strong> next to it lists what that space holds. The page itself, usually a conversation, fills the rest, with an optional <strong>panel</strong> on its right. This page names each part, as the first-run interface tour does.</p>
+<h2 id="the-rail">The rail<a class="anchor" href="#the-rail" aria-label="Link to this section">#</a></h2>
+<p>Every rail entry does one thing: it selects a space. Hover an entry for its name and state. From top to bottom:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Entry</th>
+<th>What it opens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="ui-path"><span class="ui">Search</span></span></td>
+<td>The command palette (see below).</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Activity</span></span></td>
+<td>Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall (<a href="session-wall.html">session-wall</a>).</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Notifications</span></span></td>
+<td>Messages from Sillage and from your automations, read or not.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Discussions</span></span></td>
+<td>Conversations held outside any project.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Benchmarks</span></span></td>
+<td>Model comparisons.</td>
+</tr>
+<tr>
+<td>Your projects</td>
+<td>One mark per project. Right-click a mark for <span class="ui-path"><span class="ui">Project settings</span></span> and <span class="ui-path"><span class="ui">Remove from the rail</span></span>. Drag marks to reorder them.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Add to the rail</span></span></td>
+<td>Choose which projects the rail keeps, or create one (<span class="ui-path"><span class="ui">New project</span></span>). A project opened this way and not kept stays in the rail until you pick another space.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Radio</span></span></td>
+<td>A switch for the radio player, not a space.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Services</span></span>, <span class="ui-path"><span class="ui">Resources</span></span>, <span class="ui-path"><span class="ui">Consumption</span></span></td>
+<td>Full-width tool pages: <a href="services-and-resources.html">services-and-resources</a> and <a href="consumption.html">consumption</a>.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Settings</span></span></td>
+<td>All settings (see below). A dot shows an available update.</td>
+</tr>
+<tr>
+<td>Your initial</td>
+<td>On Server, the account menu with <span class="ui-path"><span class="ui">Log out</span></span>. Desktop has no account to sign out of.</td>
+</tr>
+</tbody>
+</table></div>
+<p>On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.</p>
+<h2 id="the-column">The column<a class="anchor" href="#the-column" aria-label="Link to this section">#</a></h2>
+<p>The column lists what the selected space holds. <span class="ui-path"><span class="ui">Services</span></span>, <span class="ui-path"><span class="ui">Resources</span></span>, <span class="ui-path"><span class="ui">Consumption</span></span> and <span class="ui-path"><span class="ui">Settings</span></span> have none: they use the full width.</p>
+<ul>
+<li><strong><span class="ui-path"><span class="ui">Activity</span></span></strong>: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row brings that session's tile forward on the wall (<a href="session-wall.html">session-wall</a>). Waiting questions and decisions are answered here: see <a href="activity-and-notifications.html">activity-and-notifications</a>.</li>
+<li><strong><span class="ui-path"><span class="ui">Notifications</span></span></strong>: the messages, with buttons to mark all read, delete read ones and open the notification settings.</li>
+<li><strong><span class="ui-path"><span class="ui">Discussions</span></span></strong>: personal conversations, plus <span class="ui-path"><span class="ui">Personal memory</span></span> and <span class="ui-path"><span class="ui">Discussion folders</span></span>.</li>
+<li><strong><span class="ui-path"><span class="ui">Benchmarks</span></span></strong>: your model comparisons (<a href="benchmarks.html">benchmarks</a>).</li>
+<li><strong>A project</strong>: its name and folder at the top, a menu of project actions, then the <strong>views bar</strong>, then the sessions.</li>
+</ul>
+<h3 id="a-project-s-views-bar">A project's views bar<a class="anchor" href="#a-project-s-views-bar" aria-label="Link to this section">#</a></h3>
+<p>A row of icons under the project name. Each has a tooltip, and most show a count.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>View</th>
+<th>Opens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="ui-path"><span class="ui">Board</span></span></td>
+<td>The project's cards: <a href="board.html">board</a>. The figure counts open cards, in amber when some await review.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Worktrees</span></span></td>
+<td>Appears once the project has extra worktrees: <a href="worktrees.html">worktrees</a>.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Automations</span></span></td>
+<td>The project's scheduled tasks and automations: <a href="scheduled-tasks.html">scheduled-tasks</a>.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Settings</span></span></td>
+<td>The project's settings. Members see them read-only.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="the-sessions-list">The sessions list<a class="anchor" href="#the-sessions-list" aria-label="Link to this section">#</a></h3>
+<p>Under the bar, <span class="ui-path"><span class="ui">Sessions</span></span> lists the project's conversations, grouped under topics when you use them (<a href="topics.html">topics</a>). Three buttons sit in its heading: <span class="ui-path"><span class="ui">Filter sessions</span></span>, <span class="ui-path"><span class="ui">New topic</span></span> and <span class="ui-path"><span class="ui">New session</span></span>. Archived sessions are in a folded section below, headed by their count. How a row looks is a setting (<a href="appearance-and-preferences.html">appearance-and-preferences</a>).</p>
+<h2 id="the-conversation">The conversation<a class="anchor" href="#the-conversation" aria-label="Link to this section">#</a></h2>
+<p>A conversation has three parts.</p>
+<p><strong>The header</strong> carries the title and, on the right, an action bar. Depending on the conversation, it holds:</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Account usage</span></span>, the project instructions (or <span class="ui-path"><span class="ui">Memory and instructions</span></span> in a personal conversation) and <span class="ui-path"><span class="ui">Search the conversation</span></span>.</li>
+<li><span class="ui-path"><span class="ui">Export and share</span></span> (the conversation's owner only), <span class="ui-path"><span class="ui">Compact the context</span></span> and <span class="ui-path"><span class="ui">Session details</span></span>.</li>
+<li><span class="ui-path"><span class="ui">Create a project</span></span> in a personal conversation, <span class="ui-path"><span class="ui">Continue in another CLI...</span></span> to hand it to another agent (<a href="switch-agents.html">switch-agents</a>), and <span class="ui-path"><span class="ui">Move to another project</span></span> where moving is allowed.</li>
+<li>In a project conversation, <span class="ui-path"><span class="ui">Link to a card</span></span> (or, once a card is linked, a button that shows or hides it in the panel), and <span class="ui-path"><span class="ui">Actions</span></span> for the project's actions (<a href="terminals-and-actions.html">terminals-and-actions</a>).</li>
+<li><span class="ui-path"><span class="ui">Enter focus mode</span></span>, which keeps only the conversation on screen (<a href="appearance-and-preferences.html">appearance-and-preferences</a>).</li>
+<li>At the far right corner, <span class="ui-path"><span class="ui">Open the panel</span></span> or <span class="ui-path"><span class="ui">Close the panel</span></span>.</li>
+</ul>
+<p><strong>The thread</strong> shows messages, tool calls and what the agent changed.</p>
+<p><strong>The composer</strong> is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See <a href="composer-and-status-line.html">composer-and-status-line</a>. On a new conversation, you choose the agent first, under <span class="ui-path"><span class="ui">Agent</span></span>.</p>
+<h2 id="the-panel">The panel<a class="anchor" href="#the-panel" aria-label="Link to this section">#</a></h2>
+<p>The panel sits beside the conversation. It opens and closes with the header's panel button or <kbd>Ctrl</kbd> <kbd>.</kbd>. Its tabs run down a narrow strip on its left edge:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>Shown</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="ui-path"><span class="ui">Files</span></span></td>
+<td>Always</td>
+<td>The project's files and editor: <a href="files-editor-git.html">files-editor-git</a>.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Git</span></span></td>
+<td>Always</td>
+<td>Diff, commits, branches.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">History</span></span></td>
+<td>In a conversation</td>
+<td>What the agent changed, turn by turn.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Terminals</span></span></td>
+<td>In a project</td>
+<td>Terminals: <a href="terminals-and-actions.html">terminals-and-actions</a>.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Actions</span></span></td>
+<td>In a project</td>
+<td>The project's actions.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Preview</span></span></td>
+<td>In a project, while a dev server listens (always on Desktop)</td>
+<td><a href="previews.html">previews</a>.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Card</span></span></td>
+<td>When the conversation has a card</td>
+<td>The card, beside the thread.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Agents and background work</span></span></td>
+<td>In a conversation</td>
+<td>Sub-agents and background work.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Browser</span></span></td>
+<td>Where agents may use a browser</td>
+<td><a href="browsers.html">browsers</a>.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">MCP</span></span></td>
+<td>In a conversation</td>
+<td>The MCP servers the session received: <a href="mcp-servers.html">mcp-servers</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Personal conversations have no project, so they lack the project-only tabs.</p>
+<h2 id="the-command-palette">The command palette<a class="anchor" href="#the-command-palette" aria-label="Link to this section">#</a></h2>
+<p><span class="ui-path"><span class="ui">Search</span></span> in the rail, or <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) from anywhere, opens a search over projects, conversations and their messages, files, cards, automations, skills, MCP servers, settings and commands, ranked and grouped by project. Type to filter, <kbd>↑</kbd> and <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. In a project, the palette starts in that project; press the shortcut again to search everywhere. See <a href="find-your-work.html">find-your-work</a>.</p>
+<p>Press <kbd>?</kbd> outside a text field for the list of keyboard shortcuts (<span class="ui-path"><span class="ui">Keyboard shortcuts</span></span>).</p>
+<h2 id="settings">Settings<a class="anchor" href="#settings" aria-label="Link to this section">#</a></h2>
+<p><span class="ui-path"><span class="ui">Settings</span></span> is a page of its own with a list of sections on the left (a list you drill into on a phone), grouped under <span class="ui-path"><span class="ui">Personal</span></span>, <span class="ui-path"><span class="ui">Agents</span></span>, <span class="ui-path"><span class="ui">Projects and tools</span></span> and <span class="ui-path"><span class="ui">Administration</span></span>, plus a search field. Administrators see more sections than other accounts, and some depend on the edition: Desktop has no <span class="ui-path"><span class="ui">Account</span></span>, <span class="ui-path"><span class="ui">Notifications</span></span> or <span class="ui-path"><span class="ui">Accounts</span></span> section, and only Desktop has <span class="ui-path"><span class="ui">Remote access</span></span>. Each section's address is <code>/settings/&lt;section&gt;</code>.</p>
+<p>A project's settings are separate: open the project's <span class="ui-path"><span class="ui">Settings</span></span> view, or <span class="ui-path"><span class="ui">Project settings</span></span> from its menu.</p>
+<h2 id="on-a-phone">On a phone<a class="anchor" href="#on-a-phone" aria-label="Link to this section">#</a></h2>
+<p>There is no rail on screen. The menu button at the top left (<span class="ui-path"><span class="ui">Open navigation</span></span>) opens a drawer holding the rail and the column. Choosing a space with a list keeps the drawer open on it; choosing a session or a tool page closes it. The panel covers the page instead of sitting beside it.</p>
+<h2 id="replay-the-tours">Replay the tours<a class="anchor" href="#replay-the-tours" aria-label="Link to this section">#</a></h2>
+<p><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">First-run tour</span></span> has two buttons: <span class="ui-path"><span class="ui">Replay the tour</span></span> for the guided setup, and <span class="ui-path"><span class="ui">Replay the interface tour</span></span> for the bubbles that point at the rail, the column, the agent choice, the composer, the panel and the palette. Neither undoes anything you set. The bubbles show once, the first time a conversation's composer is on screen after the setup; a step whose element is not on screen is left out.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="getting-started.html"><strong>Get started with Sillage</strong><span>From nothing to a first conversation with an agent, then picking it up from another device.</span></a><a href="conversations.html"><strong>Work in a conversation</strong><span>Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.</span></a><a href="composer-and-status-line.html"><strong>Set up the composer and the status line</strong><span>Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.</span></a><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a><a href="find-your-work.html"><strong>Find your conversations, files and commands</strong><span>Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.</span></a><a href="activity-and-notifications.html"><strong>Know when Sillage needs you</strong><span>See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.</span></a><a href="files-editor-git.html"><strong>Browse files, edit code and review Git changes</strong><span>The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.</span></a><a href="appearance-and-preferences.html"><strong>Set your appearance and personal preferences</strong><span>Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="getting-started.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Get started with Sillage</strong></a><a class="guide-pager-next" href="desktop-or-server.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Choose between Desktop and Server</strong></a></nav>
+          <p class="guide-tools"><a href="interface-tour.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/interface-tour.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#the-rail">The rail</a></li><li><a href="#the-column">The column</a></li><li><a href="#the-conversation">The conversation</a></li><li><a href="#the-panel">The panel</a></li><li><a href="#the-command-palette">The command palette</a></li><li><a href="#settings">Settings</a></li><li><a href="#on-a-phone">On a phone</a></li><li><a href="#replay-the-tours">Replay the tours</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/interface-tour.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

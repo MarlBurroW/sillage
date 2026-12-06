@@ -1,0 +1,108 @@
+---
+title: Browse files, edit code and review Git changes
+nav: Files, editor and Git
+summary: The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.
+who: Anyone who can open the project, including members of a shared project. Turn checkpoints are switched on or off by the project's owner, and only the conversation's owner reverts one.
+editions: [desktop, server]
+where: ["{{ui:tour.step.panel.title > panel.tab.files}}", "{{ui:tour.step.panel.title > panel.tab.git}}", "{{ui:tour.step.panel.title > panel.tab.history}}", "{{ui:project.settings.title > project.section.general > project.settings.checkpoints}} | /p/:project?section=general"]
+keywords: [explorer, editor, diff, commit, branch, stash, push, pull, history, revert, undo, rollback, quick open, upload, download, symlink, code review]
+features: [file-explorer, editor, git, checkpoints]
+related: [conversations, worktrees, projects, terminals-and-actions, secrets-and-git]
+---
+
+The panel opens beside the conversation, with the panel button in the conversation header; project views such as the board have it too. In a conversation it works in the session's own folder, a worktree included; from a project view it works in the project's folder. Its tabs for this page are {{ui:panel.tab.files}}, {{ui:panel.tab.git}} and {{ui:panel.tab.history}}.
+
+![The Files tab: explorer on the left, an open file in the editor, changed files marked](screenshot:panel-files)
+
+The panel can sit beside the thread or over it ({{ui:panel.dock}}, {{ui:panel.expand}}), take the full screen ({{ui:panel.fullscreen.enter}}), and be resized by dragging its edge.
+
+## Find and manage files
+
+The {{ui:panel.tab.files}} tab shows the explorer ({{ui:filetree.title}}) next to the editor. {{ui:panel.tree.hide}} and {{ui:panel.tree.show}} fold the explorer.
+
+- **Search names**: type in {{ui:filetree.search.placeholder}}. The toggle {{ui:filetree.content.toggle}} searches inside files instead and lists {{ui:filetree.content.results}}; opening a result jumps to the line.
+- **Open by name**: <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd> on macOS) opens {{ui:editor.quickOpen.title}}; type at least two characters.
+- **Act on an entry**: the menu of a file or folder offers {{ui:filetree.entry.newFile}}, {{ui:filetree.entry.newFolder}}, {{ui:filetree.entry.upload}}, {{ui:filetree.entry.rename}}, {{ui:filetree.entry.duplicate}}, {{ui:filetree.entry.cut}}, {{ui:filetree.entry.copy}}, {{ui:filetree.entry.paste}}, {{ui:filetree.entry.download}} (a folder as {{ui:filetree.entry.downloadZip}}), {{ui:filetree.entry.copyPath}} and {{ui:filetree.entry.delete}}. You can also drag entries between folders.
+- **Select several**: choose {{ui:filetree.entry.select}} to act on many at once: {{ui:filetree.selection.reference}}, {{ui:filetree.selection.copyPaths}} or delete.
+- **Mention in a message**: {{ui:filetree.entry.reference}} adds the file to the composer.
+
+> [!WARNING]
+> Deleting goes straight to disk, with no trash. Only Git can bring a file back, and only if it was tracked.
+
+Symbolic links inside the working folder open normally; one that leads outside it does not open. Very large folders show their first entries: search for a name to find the others.
+
+### Switch folder
+
+The folder name under the panel title opens a switcher. {{ui:panel.folder.session}} (or {{ui:panel.folder.project}} from a project view) is the default. It also lists {{ui:panel.folder.attached}} (see [projects](projects.md#folders-beyond-the-repository)) and {{ui:panel.folder.recent}}, and {{ui:panel.folder.open}} browses the host. This changes what Files shows, not the agent's working directory.
+
+## Edit a file
+
+Click a file to open it in a tab of the editor. {{ui:editor.tabs.open}} lists the open tabs; {{ui:editor.tabs.closeOthers}} and {{ui:editor.tabs.closeAll}} tidy them.
+
+- **Save** with {{ui:editor.save}} or <kbd>Ctrl</kbd> + <kbd>S</kbd>. A dot on the tab marks unsaved changes.
+- **Find and replace** with {{ui:editor.find}}; {{ui:editor.wrap}} wraps long lines; the position at the bottom opens {{ui:editor.goToLine}}.
+- Markdown and SVG files toggle between {{ui:editor.view.preview}} and {{ui:editor.view.source}}. Images, PDFs, audio, video and 3D models open in a viewer.
+- A file that is not UTF-8 text opens read-only so its characters are not altered.
+
+### It follows the agent
+
+While a file is shown, the editor re-reads it when it changes on disk, so you see what the agent writes during a turn. The file explorer refreshes when a turn ends.
+
+If you have unsaved edits and the file changes on disk, the editor keeps your draft and asks:
+
+1. Click {{ui:editor.conflict.compare}} to see your draft against the disk version (green only in your draft, red only on disk). {{ui:editor.compare.keep}} or {{ui:editor.compare.restore}} each chunk.
+2. Or click {{ui:editor.conflict.reload}} to drop your draft, or {{ui:editor.conflict.overwrite}} to replace the disk version.
+
+Drafts are kept on the device until saved, and a button lists the saved drafts of closed tabs. {{ui:editor.discard}} reloads the file from disk.
+
+## Review and use Git
+
+The {{ui:panel.tab.git}} tab works on the repository of the current folder. If the folder is not a repository, it offers {{ui:git.init.action}}.
+
+The header shows the branch, what it tracks, and how many commits are to push or pull. Its buttons {{ui:git.action.fetch}}, {{ui:git.action.pull}}, {{ui:git.action.push}} (or {{ui:git.action.publish}} for a new branch) and the menu {{ui:git.action.more}} (pull with merge or rebase, force push with lease, stash) talk to the remote with the credentials described in [secrets and Git access](secrets-and-git.md).
+
+![The Git tab: changes, branches and stashes beside the commit graph and a diff](screenshot:panel-git)
+
+### Commit changes
+
+1. Under {{ui:git.changes.title}}, open a file to read its diff. {{ui:git.changes.stage}} and {{ui:git.changes.unstage}} move files between {{ui:git.changes.unstaged}} and {{ui:git.changes.staged}}; {{ui:git.changes.discard}} throws a file's changes away, with confirmation.
+2. Write the {{ui:git.commit.message}}, then click {{ui:git.commit.submit}} (or {{ui:git.commit.submitAll}} when nothing is staged). <kbd>Ctrl</kbd> + <kbd>Enter</kbd> also commits.
+3. {{ui:git.commit.amend}} rewrites the last commit instead.
+
+During a merge, rebase, cherry-pick or revert, a banner lists the files in conflict. Fix them, mark each with {{ui:git.changes.resolve}}, then {{ui:git.operation.continue}} or {{ui:git.operation.abort}}.
+
+### Branches and stashes
+
+{{ui:git.branches.title}} lists local and remote branches. A branch's menu switches to it, merges it into the current one, copies its name or deletes it; {{ui:git.action.newBranch}} creates one. A branch used by a worktree is marked {{ui:git.branches.inWorktree}}. {{ui:git.stash.title}} keeps uncommitted work aside: stash, then apply, pop or drop it.
+
+### Read the history
+
+The commit graph draws branches and merges, for {{ui:git.graph.current}} or {{ui:git.graph.all}}. Search with {{ui:git.graph.search}}, select a commit to read its changes file by file. A commit's menu can create a branch from it, revert it with a new commit, or reset the branch to it ({{ui:git.commits.reset.soft}}, {{ui:git.commits.reset.mixed}} or {{ui:git.commits.reset.hard}}, the last discarding uncommitted work for good). On a narrow panel, {{ui:git.graph.title}} and {{ui:git.graph.work}} switch between the two halves.
+
+### What the agent wrote
+
+The {{ui:panel.tab.history}} tab (conversations only) lists, turn by turn, the files this agent edited and the edits themselves, from the conversation log rather than from the repository. It answers "what did the agent do", while {{ui:panel.tab.git}} answers "what is the state now".
+
+## Checkpoints around each turn
+
+In a Git repository, Sillage captures the workspace before and after each agent turn, in hidden Git references: your branch, index and commits are not touched. Each turn that changed files gets a line under it in the thread, "N files changed in this turn", with the added and removed lines; its tooltip reads {{ui:checkpoint.show.title}}. A folder that is not a Git repository has no checkpoints.
+
+### Turn them on or off
+
+Open {{ui:project.settings.title > project.section.general}} and use the {{ui:project.settings.checkpoints}} switch. It applies to the whole project and only its owner can change it. The switch exists for repositories so large that capture slows sending a message down. Checkpoints are on by default.
+
+### Inspect a turn
+
+Click the turn's line to open {{ui:checkpoint.view.title}} in the {{ui:panel.tab.git}} tab: each file with its diff, taken from the snapshots, so later turns do not alter it. Files brought by a pull, merge or rebase during the turn are hidden and counted separately. {{ui:checkpoint.view.close}} returns to the repository.
+
+### Revert a turn
+
+1. Click {{ui:checkpoint.restore.action}} on the turn's line, or in the diff view.
+2. Read the confirmation. The files go back to their state before the turn, and so does anything changed in the workspace since. Commits made during the turn stay as uncommitted changes. The current state is saved first. The agent is not told its files were reverted.
+3. Optionally tick {{ui:checkpoint.restore.fork.label}} to branch the conversation from an agent that never saw those changes, with the turn's message back in the composer.
+4. Click {{ui:checkpoint.restore.confirm.action}}.
+
+{{ui:checkpoint.undo.action}} on the same line puts the workspace back as it was just before the revert.
+
+> [!NOTE]
+> Only the conversation's owner can revert, not another member who reads it. Ignored files and untracked files over 5 MiB are neither captured nor deleted by a revert.

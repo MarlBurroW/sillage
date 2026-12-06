@@ -1,0 +1,48 @@
+# See what runs on the host and what it costs
+
+> The Services page lists the processes Sillage started, with their ports, and lets you stop them; the Resources page shows processor, memory, disk and network, and which sessions use them.
+
+- Where: **Services** (address in Sillage `/services`)
+- Where: **Resources** (address in Sillage `/resources`)
+- Who: Every account sees and stops the entries of the projects it can open (its own and shared ones) and of its personal discussions. Entries of unknown origin, processes outside Sillage and folder sizes are for administrators.
+- Editions: Desktop and Server
+
+Agents start dev servers, test runs and background commands, and some outlive their conversation. Two entries at the bottom of the rail show what that costs: **Services** for the processes and their ports, **Resources** for the machine's load and who causes it. Both read the host, so they are complete on Linux. Elsewhere, Services shows **Service discovery is available on Linux.** and Resources shows the machine figures the host provides, without the per-session breakdown.
+
+## See and stop what Sillage started
+
+Open **Services** in the rail. The page refreshes every five seconds (**Refresh services** forces it) and has a project filter, set to **All projects** by default. The **Processes** tab holds three lists:
+
+- ****Permanent apps****: systemd user units named `sillage-app-*`, which agents create for what must stay online. They survive conversations and Sillage restarts. Each shows its state (running, starting, failed with its cause, stopped), ports, folder, memory, start time and whether it starts with the machine.
+- ****Agents and terminals****: every agent and terminal Sillage runs, with the commands each started. A command is one entry with its whole process tree folded in (`npm run dev` and its ten workers make one line), with the number of processes, listening ports and memory. An agent's MCP servers are counted as tools, never listed as commands and never stopped here.
+- ****Detached processes****: commands whose launcher has ended but which the Sillage service still holds.
+
+An entry shows a shortened command line, the process ID, elapsed time, memory, ports, and a link to the project's conversation or terminal that started it (**Open conversation**). Command lines are reduced for reading: the CLI's wrapping is removed, and values that look like secrets (tokens, passwords, authorization headers) are masked.
+
+The **Browsers** tab lists the browsers agents have open, with their profile, tabs and conversation: **Watch live** shows one, **Close the browser** closes it. See [browsers](browsers.md).
+
+### Stop something
+
+- On a command, click **Stop**: it sends SIGTERM to the command and to every process under it. If the entry stays in the list, it is still running, since a process can ignore SIGTERM or a watcher can restart its child.
+- On a permanent app, use **Stop**, **Restart** or **Start**, and **Dismiss** to clear a failed one.
+
+> [!NOTE]
+> A permanent app marked **Starts with the machine** comes back after a reboot even if you stop it here; run `systemctl --user disable <unit>` to prevent that.
+
+Entries marked **View only** cannot be stopped from here: their origin is not known to Sillage (a permanent app of unknown origin can still be managed by an administrator). Launchers and tools cannot be stopped here either: stop the conversation or close the terminal instead. Closing the browser stops nothing.
+
+### What is listed
+
+The view follows process ancestry, not folders: only descendants of the Sillage server appear, plus the `sillage-app-*` units. Services started on their own, processes under tmux or screen and other systemd units are not shown. A project's members stop its entries; an entry of unknown origin is for administrators; a private project's entries are never shown to someone who cannot open the project, administrators included. Ports are information only: Sillage does not expose or proxy them. To look at a dev server, see [previews](previews.md).
+
+## See what the machine is doing
+
+Open **Resources** in the rail. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
+
+- ****Machine****: gauges for **Processor**, **Memory** (used, cache, free, swap), disk and **Network** (received and sent), each with two minutes of history. Hover a graph for the value under the pointer.
+- ****Sillage and its sessions****: the server, the CLIs and everything they start share one memory envelope. When it nears its ceiling, the system slows everything inside, agent shells included. A banner warns when the ceiling is close.
+- ****Who uses what****: each session counts its CLI and everything it started (shells, tests, browsers), next to apps, terminals and Sillage itself. Filter by **Sessions**, **Apps** or **Outside Sillage**, and sort by clicking the **Memory** or **Processor** column.
+
+A banner warns when the disk is almost full: keep room, since logs, backups and builds fail below the margin shown. Administrators get **See what fills it**, which measures what fills the disk (Sillage's database, worktrees, attachments, installed CLIs, the largest folders of the home) and links to storage management; see [storage and backup](storage-and-backup.md).
+
+Per-session figures need Linux. Everyone sees the sessions and apps of projects they can open; **Outside Sillage** (services of the host that Sillage did not start) and disk analysis are for administrators.

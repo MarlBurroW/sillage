@@ -227,6 +227,29 @@ if (!document.querySelector('.hero')) {
   })
 }
 
+// Guide pages: "On this page" marks the section being read, the last heading above a third of the screen.
+const guideToc = document.querySelector('[data-guide-toc]')
+if (guideToc) {
+  const entries = [...guideToc.querySelectorAll('a[href^="#"]')]
+    .map((link) => ({ link, heading: document.getElementById(decodeURIComponent(link.hash.slice(1))) }))
+    .filter(({ heading }) => heading)
+  let queued = false
+  const mark = () => {
+    queued = false
+    const line = innerHeight / 3
+    const current = entries.filter(({ heading }) => heading.getBoundingClientRect().top <= line).at(-1)
+    for (const entry of entries) {
+      if (entry === current) entry.link.setAttribute('aria-current', 'true')
+      else entry.link.removeAttribute('aria-current')
+    }
+  }
+  addEventListener('scroll', () => {
+    if (!queued) requestAnimationFrame(mark)
+    queued = true
+  }, { passive: true })
+  mark()
+}
+
 function enhanceDialog(dialog, onClose) {
   if (!dialog || typeof dialog.showModal !== 'function') return false
   dialog.querySelectorAll('[data-dialog-close], [data-dialog-close-link]').forEach((control) => {

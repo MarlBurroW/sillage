@@ -1,0 +1,180 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/topics.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Regrouper sessions et cartes par topic: guide de Sillage</title>
+  <meta name="description" content="Range les sessions et les cartes d’un projet par topic, avec un nom et une couleur, et filtre le board sur un topic.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/topics.html">
+  <link rel="alternate" type="text/markdown" href="topics.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/topics.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/topics.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/topics.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Regrouper sessions et cartes par topic">
+  <meta property="og:description" content="Range les sessions et les cartes d’un projet par topic, avec un nom et une couleur, et filtre le board sur un topic.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/topics.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/topics.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-planning">Planification et coordination</a></p>
+          <h1>Regrouper sessions et cartes par topic</h1>
+          <p class="lede">Range les sessions et les cartes d’un projet par topic, avec un nom et une couleur, et filtre le board sur un topic.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Nouveau topic</span></span></li><li><span class="ui-path"><span class="ui">Board</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Filtrer par topic</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Toute personne qui travaille dans le projet (propriétaire ou membre) crée, modifie et utilise les topics. Replier un topic est un choix personnel.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group" open><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html" aria-current="page">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group" open><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html" aria-current="page">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Un topic est un groupe nommé et coloré, à l’intérieur d’un projet. Il regroupe les sessions du projet
+dans la liste des sessions et ses cartes sur le board, pour que le travail sur un sujet reste
+ensemble. Les topics appartiennent au projet et sont partagés par tous ceux qui y travaillent : ils
+organisent le travail et ne configurent rien, donc les membres n’ont pas besoin d’être propriétaires.
+Les sessions sans topic restent en haut de la liste.</p>
+<h2 id="creer-un-topic">Créer un topic<a class="anchor" href="#creer-un-topic" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Dans la colonne du projet, clique sur le bouton de nouveau topic (<span class="ui-path"><span class="ui">Nouveau topic</span></span>) à côté
+de l’en-tête <span class="ui-path"><span class="ui">Sessions</span></span>.</li>
+<li>Tape un nom et appuie sur <kbd>Entrée</kbd>. Un nom fait 60 caractères au plus.</li>
+</ol>
+<p>Tu peux aussi en créer un là où tu ranges quelque chose : <span class="ui-path"><span class="ui">Nouveau topic…</span></span> dans le choix
+<span class="ui-path"><span class="ui">Topic</span></span> d’une nouvelle conversation, ou dans le menu <span class="ui-path"><span class="ui">Déplacer vers</span></span> d’une
+session, qui range cette session dans le nouveau topic.</p>
+<h2 id="mettre-une-session-dans-un-topic">Mettre une session dans un topic<a class="anchor" href="#mettre-une-session-dans-un-topic" aria-label="Lien vers cette section">#</a></h2>
+<ul>
+<li>Fais glisser la session sur l’en-tête d’un topic ou parmi ses sessions. Pour la sortir de tout
+topic, fais-la glisser parmi les sessions sans topic, en haut ; s’il n’y en a aucune, une zone
+<span class="ui-path"><span class="ui">Sans topic</span></span> apparaît à cet endroit pendant le glisser. Le glisser est coupé quand la
+liste est filtrée.</li>
+<li>Ou ouvre le menu de la session et choisis <span class="ui-path"><span class="ui">Déplacer vers</span></span>, puis le topic.</li>
+<li>Ou, au moment de lancer une session, choisis le <span class="ui-path"><span class="ui">Topic</span></span>. Une session lancée depuis une
+carte commence dans le topic de la carte.</li>
+</ul>
+<h2 id="gerer-un-topic">Gérer un topic<a class="anchor" href="#gerer-un-topic" aria-label="Lien vers cette section">#</a></h2>
+<p>Le plus à droite de l’en-tête d’un topic démarre une conversation déjà rangée dedans. Le menu à côté
+contient le reste :</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Nouvelle session ici</span></span> démarre une conversation déjà rangée dedans.</li>
+<li><span class="ui-path"><span class="ui">Voir ses cartes</span></span> ouvre le board filtré sur ce topic.</li>
+<li><span class="ui-path"><span class="ui">Renommer</span></span> change son nom.</li>
+<li><span class="ui-path"><span class="ui">Monter</span></span> et <span class="ui-path"><span class="ui">Descendre</span></span> réordonnent les topics.</li>
+<li><span class="ui-path"><span class="ui">Couleur</span></span> change sa couleur.</li>
+<li><span class="ui-path"><span class="ui">Supprimer le topic</span></span> supprime le topic seulement : ses sessions et ses cartes restent, hors de
+tout topic.</li>
+</ul>
+<p>Clique sur un en-tête pour le replier ou le déplier ; double-clique sur son nom pour le renommer. Un
+topic replié montre quand même la session que tu as ouverte, et un point quand une session qu’il
+cache t’attend, travaille ou a du nouveau. Replier est personnel et ne change rien pour les autres
+membres.</p>
+<h2 id="utiliser-les-topics-sur-le-board">Utiliser les topics sur le board<a class="anchor" href="#utiliser-les-topics-sur-le-board" aria-label="Lien vers cette section">#</a></h2>
+<p>Chaque carte peut avoir un topic : clique sur la pastille de topic à côté de la colonne, en haut de
+son panneau (<span class="ui-path"><span class="ui">Topic</span></span> quand elle n’en a pas). Quand des topics existent, la barre
+d’outils du board a un filtre (<span class="ui-path"><span class="ui">Filtrer par topic</span></span>) : choisis <span class="ui-path"><span class="ui">Tous les topics</span></span>, un
+topic ou <span class="ui-path"><span class="ui">Sans topic</span></span>. Une carte créée pendant qu’un topic est filtré rejoint ce topic.</p>
+<p>Quand tu lances une session depuis une ou plusieurs cartes, le choix <span class="ui-path"><span class="ui">Topic</span></span> décide
+où elle va : le topic de la carte, un autre, ou aucun.</p>
+<h2 id="laisser-un-agent-ranger-une-session">Laisser un agent ranger une session<a class="anchor" href="#laisser-un-agent-ranger-une-session" aria-label="Lien vers cette section">#</a></h2>
+<p>Un agent peut ranger sa propre session avec son outil <code>set_topic</code> : il réutilise un topic existant par
+son nom (la casse ne compte pas), en crée un si le nom est nouveau, ou sort la session des topics. Les
+agents le font quand tu le demandes, pas de leur propre initiative. Une session lancée par une autre
+session (voir <a href="coordinate-sessions.html">coordonner des sessions</a>) peut aussi démarrer dans un topic.
+L’outil est toujours actif : il ne fait pas partie d’une famille que tu peux couper dans
+<a href="agent-tools.html">outils des agents</a>.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="board.html"><strong>Planifier le travail sur le board du projet</strong><span>Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.</span></a><a href="find-your-work.html"><strong>Retrouver conversations, fichiers et commandes</strong><span>Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</span></a><a href="coordinate-sessions.html"><strong>Faire travailler des sessions ensemble</strong><span>Laisse une session écrire à une autre, attendre qu’elle ait fini, déléguer du travail à une nouvelle session et atteindre tes autres projets.</span></a><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="board.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Planifier le travail sur le board du projet</strong></a><a class="guide-pager-next" href="coordinate-sessions.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Faire travailler des sessions ensemble</strong></a></nav>
+          <p class="guide-tools"><a href="topics.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/topics.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#creer-un-topic">Créer un topic</a></li><li><a href="#mettre-une-session-dans-un-topic">Mettre une session dans un topic</a></li><li><a href="#gerer-un-topic">Gérer un topic</a></li><li><a href="#utiliser-les-topics-sur-le-board">Utiliser les topics sur le board</a></li><li><a href="#laisser-un-agent-ranger-une-session">Laisser un agent ranger une session</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/topics.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

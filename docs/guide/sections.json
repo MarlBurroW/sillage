@@ -1,0 +1,163 @@
+{
+  "sections": [
+    {
+      "id": "start",
+      "title": {
+        "en": "Get started",
+        "fr": "Premiers pas"
+      },
+      "summary": {
+        "en": "Choose an edition, install it, and learn the layout the other pages refer to.",
+        "fr": "Choisis une édition, installe-la et découvre l’interface dont parlent les autres pages."
+      },
+      "pages": [
+        "getting-started",
+        "interface-tour",
+        "desktop-or-server",
+        "install-desktop",
+        "install-server",
+        "remote-access"
+      ]
+    },
+    {
+      "id": "agents",
+      "title": {
+        "en": "Agents and accounts",
+        "fr": "Agents et comptes"
+      },
+      "summary": {
+        "en": "The six agent CLIs, the accounts they run on, and their usage limits.",
+        "fr": "Les six CLI d’agents, les comptes qu’ils utilisent et leurs limites d’usage."
+      },
+      "pages": [
+        "connect-agents",
+        "agent-accounts",
+        "usage-limits"
+      ]
+    },
+    {
+      "id": "conversations",
+      "title": {
+        "en": "Conversations",
+        "fr": "Conversations"
+      },
+      "summary": {
+        "en": "Talk to an agent, follow what it does, and find or share the thread later.",
+        "fr": "Parle à un agent, suis ce qu’il fait, puis retrouve ou partage le fil."
+      },
+      "pages": [
+        "conversations",
+        "composer-and-status-line",
+        "tool-activity",
+        "switch-agents",
+        "find-your-work",
+        "personal-discussions"
+      ]
+    },
+    {
+      "id": "projects",
+      "title": {
+        "en": "Projects and code",
+        "fr": "Projets et code"
+      },
+      "summary": {
+        "en": "A project’s folder, its files and Git history, worktrees, terminals and previews.",
+        "fr": "Le dossier d’un projet, ses fichiers et son historique Git, ses worktrees, ses terminaux et ses aperçus."
+      },
+      "pages": [
+        "projects",
+        "files-editor-git",
+        "worktrees",
+        "terminals-and-actions",
+        "previews",
+        "services-and-resources"
+      ]
+    },
+    {
+      "id": "planning",
+      "title": {
+        "en": "Planning and coordination",
+        "fr": "Planification et coordination"
+      },
+      "summary": {
+        "en": "Plan on the board, group work under topics, and let sessions work together.",
+        "fr": "Planifie sur le board, regroupe le travail par topic et fais coopérer les sessions."
+      },
+      "pages": [
+        "board",
+        "topics",
+        "coordinate-sessions"
+      ]
+    },
+    {
+      "id": "context",
+      "title": {
+        "en": "Context and tools for agents",
+        "fr": "Contexte et outils des agents"
+      },
+      "summary": {
+        "en": "What agents know and can use: instructions, memory, skills, MCP servers, secrets, browsers.",
+        "fr": "Ce que les agents savent et peuvent utiliser : consignes, mémoire, skills, serveurs MCP, secrets, navigateurs."
+      },
+      "pages": [
+        "instructions-and-memory",
+        "skills",
+        "mcp-servers",
+        "secrets-and-git",
+        "agent-tools",
+        "browsers"
+      ]
+    },
+    {
+      "id": "automation",
+      "title": {
+        "en": "Automation",
+        "fr": "Automatisation"
+      },
+      "summary": {
+        "en": "Work that starts without you, and how Sillage tells you when it needs you.",
+        "fr": "Le travail qui démarre sans toi, et comment Sillage te prévient quand il a besoin de toi."
+      },
+      "pages": [
+        "scheduled-tasks",
+        "webhooks-and-issues",
+        "activity-and-notifications",
+        "api-and-external-mcp"
+      ]
+    },
+    {
+      "id": "insights",
+      "title": {
+        "en": "Insights and sharing",
+        "fr": "Suivi et partage"
+      },
+      "summary": {
+        "en": "Watch sessions side by side, measure what they cost, compare models, share results.",
+        "fr": "Suis les sessions côte à côte, mesure ce qu’elles coûtent, compare les modèles, partage les résultats."
+      },
+      "pages": [
+        "session-wall",
+        "consumption",
+        "benchmarks",
+        "export-and-share"
+      ]
+    },
+    {
+      "id": "admin",
+      "title": {
+        "en": "Administration",
+        "fr": "Administration"
+      },
+      "summary": {
+        "en": "Accounts and rights, your preferences, the database, backups and updates.",
+        "fr": "Comptes et droits, tes préférences, la base de données, les sauvegardes et les mises à jour."
+      },
+      "pages": [
+        "users-and-permissions",
+        "appearance-and-preferences",
+        "storage-and-backup",
+        "updates-and-release-notes"
+      ]
+    }
+  ]
+}

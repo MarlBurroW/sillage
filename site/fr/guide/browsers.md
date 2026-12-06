@@ -1,0 +1,177 @@
+# Donner un navigateur aux agents
+
+> Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
+
+- Où : **Réglages › Outils des agents** (adresse dans Sillage `/settings/outils-agents`)
+- Où : **Réglages du projet › Agents › Outils des agents** (adresse dans Sillage `/p/:project?section=agents`)
+- Où : **Le panneau › Navigateur**
+- Où : **Réglages › Navigateurs Sillage** (adresse dans Sillage `/settings/navigateurs-sillage`)
+- Où : **Réglages du projet › Navigateurs** (adresse dans Sillage `/p/:project?section=browsers`)
+- Où : **Réglages › Ton navigateur** (adresse dans Sillage `/settings/navigateur`)
+- Qui : La famille d’outils navigateur est activée par un administrateur pour l’instance, et par le propriétaire d’un projet pour ce projet. Les profils personnels et les navigateurs liés appartiennent à chaque compte. Les profils d’un projet sont créés par son propriétaire et utilisés par ses membres.
+- Éditions : Desktop et Server
+
+Les agents peuvent piloter un navigateur web : ouvrir des pages, cliquer, remplir des formulaires,
+lire la console, prendre des captures. Sillage propose trois façons de le faire, à choisir par
+conversation :
+
+| Navigateur | Connecté à | Tourne |
+| --- | --- | --- |
+| Le navigateur propre à la conversation | Rien : il est effacé à sa fermeture | Sur l’hôte de Sillage, un par conversation |
+| Un profil de navigateur Sillage | Les sites où tu t’es connecté dans ce profil | Sur l’hôte de Sillage, même ordinateur éteint |
+| Ton propre Chrome, via l’extension | Tes comptes, comme dans ton navigateur de tous les jours | Sur ton ordinateur, tant que l’extension l’autorise |
+
+Les deux premiers sont le même navigateur sans interface, que tu suis depuis la conversation. Le
+troisième utilise le Chrome que tu as déjà.
+
+## Activer les outils navigateur
+
+Le navigateur est une famille d’outils d’agent, éteinte par défaut : les sessions ne portent pas
+d’outils navigateur dont elles n’ont pas besoin.
+
+1. Un administrateur ouvre **Réglages › Outils des agents** et active
+   **Navigateur** pour toute l’instance. Pour l’extension, la famille s’appelle
+   **Ton navigateur**.
+2. En bas de la même page, sous **Outils de navigation**, clique sur
+   **Installer** si les outils ne sont pas prêts. Il télécharge Playwright MCP
+   (quelques Mo) et réutilise un Chrome, un Chromium ou un Edge trouvé sur la machine ; s’il n’y en a
+   aucun, il télécharge aussi un Chromium (environ 170 Mo). **Prêt**
+   s’affiche quand les deux éléments sont là.
+3. Le propriétaire d’un projet peut choisir autrement pour ce projet, sous
+   **Réglages du projet › Agents › Outils des agents** : chaque
+   famille suit le réglage de l’instance, ou est forcée sur **Activé** ou
+   **Désactivé**.
+
+Les changements s’appliquent au prochain démarrage du CLI d’une session ; les sessions en cours
+gardent ce qu’elles ont reçu.
+
+## Suivre le navigateur en direct
+
+Quand la famille est active pour le projet, le panneau d’une conversation a un onglet
+**Navigateur**. Il montre la page sur laquelle l’agent travaille, avec ses onglets et sa
+barre d’adresse.
+
+1. Ouvre **Le panneau › Navigateur**. Tant qu’aucun navigateur n’est ouvert,
+   clique sur **Ouvrir le navigateur**. L’agent l’ouvre lui-même à sa première navigation.
+2. Suis l’agent. Un appel d’outil dans le fil propose **Voir le navigateur**.
+3. Pour te connecter, passer un contrôle anti-robot ou remplir quelque chose à la place de
+   l’agent, clique sur **Prendre la main**. Tes clics et tes touches vont à la page. L’agent
+   peut encore agir lui aussi.
+4. Clique sur **Rendre la main à l'agent** quand tu as terminé.
+5. **Fermer le navigateur** arrête le navigateur.
+
+Un navigateur que personne ne regarde et qu’aucun agent n’utilise se ferme tout seul après dix
+minutes. Tu peux aussi ouvrir une page toi-même avant que l’agent ne commence, pour la préparer :
+te connecter, ouvrir un formulaire, puis demander à l’agent de continuer là. L’onglet
+**Navigateurs** de la vue **Services** liste les navigateurs d’agent qui
+tournent sur l’hôte et que tu peux voir (ceux des conversations que tu peux lire et des profils que tu
+peux utiliser), avec **Regarder en direct**.
+
+## Se connecter une fois avec un profil de navigateur
+
+Un profil est un navigateur à part que Sillage fait tourner sur l’hôte : ce n’est pas un profil de
+ton propre navigateur, et aucune extension n’est nécessaire. Tu t’y connectes toi-même, et ses
+connexions survivent aux redémarrages : les agents atteignent ces sites déjà connectés, même
+ordinateur éteint. Un profil contient plusieurs sites, un compte par site. Pour un second compte
+sur le même site, crée un second profil.
+
+Il en existe deux sortes :
+
+- **Les profils personnels**, à toi seul, administrateurs compris. Crée-les dans
+  **Réglages › Navigateurs Sillage**.
+- **Les profils de projet**, pour les comptes qui appartiennent à un projet, comme un compte de
+  test. Le propriétaire du projet les crée dans
+  **Réglages du projet › Navigateurs** ; les membres du projet les utilisent et
+  s’y connectent, mais ne les modifient pas.
+
+Pour créer un profil et t’y connecter :
+
+1. Ouvre **Réglages › Navigateurs Sillage**, ou la section
+   **Navigateurs** du projet, et clique sur **Nouveau profil**.
+2. Donne-lui un **Nom** et, si tu veux, une description, puis clique sur
+   **Créer**.
+3. Clique sur **Ouvrir le navigateur**. La vue **Navigateur** démarre le
+   navigateur du profil et te donne la main. Connecte-toi aux sites que les agents doivent
+   utiliser, en tapant ou en collant comme dans n’importe quel navigateur.
+4. Quitte la page. Le navigateur se ferme tout seul quand personne ne s’en sert, et garde ses
+   connexions.
+
+> [!NOTE]
+> Si la page dit qu’aucun moteur de navigateur n’est installé, un administrateur l’installe sous
+> **Réglages › Outils des agents**.
+
+Un profil peut aussi avoir une **Page d'accueil**, et la barre d’adresse suggère des
+pages de son **Historique de navigation**, que tu peux effacer. **Importer des cookies**
+charge des cookies depuis un fichier JSON (Cookie-Editor, EditThisCookie ou un état de stockage
+Playwright), et **Exporter les cookies** les enregistre. Une session ouverte ailleurs peut être
+refusée : certains sites la lient à l’adresse ou à l’appareil qui s’est connecté.
+**Supprimer** efface les connexions d’un profil.
+
+### Garder les connexions en vie
+
+La vue **Sites suivis** d’un profil liste les sites que Sillage suit. Se connecter
+à un site courant (GitHub, LinkedIn, Reddit, Google, X et d’autres) dans le profil suffit à le
+suivre ; les autres apparaissent sous **Détectés dans ce profil** et tu cliques sur
+**Suivre**. Tu peux aussi utiliser **Suivre un site**.
+
+Sillage visite chaque site suivi à la fréquence choisie, depuis un onglet que personne ne voit. Sur
+la plupart des sites, la visite prolonge la session, et les cookies lus ensuite disent si tu es
+toujours connecté et jusqu’à quand. Chaque site affiche **Connecté**,
+**Déconnecté**, **Vérification requise** ou
+**Visite en échec**. **Vérifier maintenant** en vérifie un tout de suite. Quand un
+site te déconnecte ou qu’un contrôle anti-robot bloque la visite, tu reçois une notification avec
+un lien pour te reconnecter (voir [activité et notifications](activity-and-notifications.md)).
+Certains sites coupent les sessions après un délai fixe quoi qu’il arrive : tu te reconnectes alors.
+
+**Retirer le site** arrête de suivre un site. Choisis **Déconnecter et retirer**
+pour supprimer aussi les cookies et les données stockées du profil pour ce site.
+
+## Choisir le profil d’une conversation
+
+1. Ouvre l’onglet **Navigateur** de la conversation.
+2. Avant l’ouverture du navigateur, choisis un **Profil** à côté de
+   **Ouvrir le navigateur** : **Sans profil**, un de tes profils personnels, ou un de ceux du
+   projet.
+3. Une fois ouvert, le badge de profil dans la barre de l’onglet ouvre un menu pour faire passer le
+   navigateur, et celui de l’agent, sur un autre profil.
+
+L’agent sait quels profils il peut utiliser, avec leurs descriptions et les sites où ils sont
+connectés, et peut changer de profil lui-même. Il n’atteint que tes profils personnels et ceux du
+projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil : le
+fermer ferme aussi leurs onglets, et une confirmation t’est demandée. Tes connexions restent.
+
+## Prêter ton propre Chrome aux agents
+
+Avec l’extension Sillage pour Chrome, les agents ouvrent des onglets dans ton propre navigateur,
+connecté à tes comptes, tant que tu l’autorises. Ils travaillent dans des onglets en arrière-plan,
+encadrés aux couleurs de Sillage. Il faut que ton ordinateur soit allumé et Chrome ouvert ; pour
+les sites que les agents doivent atteindre ordinateur éteint, utilise un profil.
+
+1. Vérifie que **Ton navigateur** est active (voir plus haut).
+2. Ouvre **Réglages › Ton navigateur** et clique sur
+   **Lier un navigateur**.
+3. Clique sur **Télécharger**, décompresse le dossier dans un endroit où il
+   restera, puis dans Chrome ouvre la page des extensions, active le mode développeur et choisis
+   « Charger l’extension non empaquetée ». Sur Desktop, l’app écrit le dossier pour toi : utilise
+   **Afficher le dossier**.
+4. Dans la fenêtre de l’extension Sillage, active l’interrupteur.
+5. Donne un nom au navigateur. La page confirme quand le navigateur est lié.
+
+Le téléchargement porte un ticket de liaison valable 30 minutes : charge-le à temps, ou
+télécharge-le de nouveau. Quand l’extension est déjà installée dans le Chrome d’où tu
+utilises Sillage, **Lier ce navigateur** le lie depuis là : vérifie l’adresse dans
+l’onglet qui s’ouvre et confirme. Pour un
+navigateur sur un autre ordinateur, ouvre Sillage dedans par l’[accès à distance](remote-access.md)
+et lie-le depuis là.
+
+Chaque navigateur lié affiche son état : **Disponible**,
+**Éteint**, **Hors ligne** ou des onglets en cours d’usage.
+L’interrupteur de l’extension décide quand les agents peuvent agir. Sur un onglet ouvert par un
+agent, « Reprendre » te le rend. Avec plusieurs navigateurs, les agents les distinguent par leur
+nom ; **Renommer** le change et **Délier** coupe le
+lien. Une extension trop ancienne affiche **Mettre à jour**.
+
+Un agent qui a besoin de ton navigateur peut proposer l’extension dans la conversation
+(**L’agent propose d’utiliser ton navigateur**) : **Installer l’extension** ou
+**Pas maintenant**. Seul le propriétaire de la conversation peut lier un navigateur
+depuis cette carte.

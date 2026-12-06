@@ -1,0 +1,92 @@
+# Travailler dans une conversation
+
+> Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
+
+- Où : **Sessions** (adresse dans Sillage `/p/:project/c/new`)
+- Où : **Discussions** (adresse dans Sillage `/discussions/new`)
+- Où : **Réglages de la conversation**
+- Qui : Toute personne qui peut ouvrir le projet y démarre des conversations. Seul le propriétaire d'une conversation y écrit ; les autres membres d'un projet partagé la lisent.
+- Éditions : Desktop et Server
+
+Une conversation est une session d'un agent : Claude Code, Codex, OpenCode, Grok Build, Google Antigravity ou GitHub Copilot CLI. Sillage lance le CLI de l'agent avec ton compte et tes outils, et garde tout le fil dans un journal sur l'hôte. Tu peux fermer le navigateur, revenir plus tard ou ouvrir le fil depuis un autre appareil : les réponses et l'activité des outils sont toujours là. Le travail continue tant que l'hôte est allumé et que Sillage tourne.
+
+![Un agent qui demande une autorisation dans une conversation](https://usesillage.dev/screenshots/permission-light.webp)
+
+## Démarrer une conversation
+
+1. Ouvre un projet, puis clique sur **Nouvelle session** dans sa colonne (ou appuie sur <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>O</kbd> sur Mac). Pour une conversation hors de tout projet, vois les [discussions personnelles](personal-discussions.md).
+2. Sous **Agent**, choisis l'agent. Une tuile indique quand tu l'as utilisé pour la dernière fois dans ce projet. Si le CLI d'un agent manque, un bouton propose de l'installer ; **Ne plus proposer** le masque.
+3. Sous **Compte**, choisis le compte avec lequel la session démarre, si tu en as plusieurs. Vois les [comptes des agents](agent-accounts.md).
+4. Sous **Répertoire de travail**, choisis où l'agent travaille (voir plus bas). Cette liste n'apparaît que si le projet est un dépôt Git.
+5. Facultatif : choisis un topic, ou détache la carte affichée quand tu viens du board.
+6. Règle le modèle, l'effort et les permissions depuis la pastille et les réglages du composeur, puis écris ta demande et envoie-la.
+
+Rien n'existe tant que tu n'as pas envoyé le premier message : quitter la page ne laisse aucune conversation vide. Le premier tour donne son titre à la conversation, ou le titre de la carte quand elle part d'une carte. La nouvelle conversation reprend le modèle et les permissions des valeurs par défaut du projet (**Réglages du projet › Agents**) quand il en a pour cet agent, sinon des tiennes (**Réglages › Défauts des CLI**).
+
+### Choisir où l'agent travaille
+
+**Répertoire de travail** propose :
+
+- **Dossier du projet** : le dossier du projet lui-même, sur sa branche courante.
+- Un worktree existant, listé par son nom. Il est marqué **Modifications non commitées** quand il contient des changements.
+- **Nouveau worktree...** : saisis un **Nom de branche** (une branche existante est reprise telle quelle), éventuellement la branche de départ **Depuis**, puis clique sur **Créer**.
+
+Partir d'une carte du board suggère le worktree de la carte, ou une branche nommée d'après elle. Vois les [worktrees](worktrees.md).
+
+### Reprendre une session lancée dans un terminal
+
+Pour Claude Code, OpenCode, Antigravity et Copilot, un brouillon dans le dossier du projet liste les sessions antérieures du CLI sous « Ou reprendre une session … ». Clique sur l'une d'elles pour l'adopter : Sillage ne copie rien et la conversation continue la même session. Évite de l'utiliser des deux côtés en même temps. La liste est masquée quand un worktree est sélectionné.
+
+## Envoyer, mettre en file et infléchir
+
+Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> pour un retour à la ligne. Pendant que l'agent travaille, tu peux continuer à écrire :
+
+- **Mettre en file** : le bouton d'envoi indique **Mettre le message en file**. Le message est gardé sur le serveur avec ses pièces jointes et livré à la fin du tour, même après un redémarrage. Il apparaît sous **File d’envoi**.
+- **Infléchir** : clique sur **Infléchir le tour en cours** à côté du bouton d'envoi, ou sur **Infléchir maintenant, sans attendre la fin du tour** pour un message déjà en file. Le message entre dans le tour en cours au lieu d'attendre.
+- **Reprendre ou retirer** : sur un message en file, **Modifier : le reprendre dans le composeur** le remet dans le composeur, et **Retirer ce message de la file** l'enlève.
+- **Interrompre** : clique sur **Interrompre l'agent**. Le texte que tu as tapé reste dans le champ.
+
+Infléchir un tour dépend du CLI : Claude Code, Codex, OpenCode et Grok Build le gèrent. Google Antigravity et GitHub Copilot CLI non : leur composeur ne propose que la file et l'interruption.
+
+Après un redémarrage, un message dont la livraison n'a pas pu être confirmée affiche **Réception non confirmée** (ou **Envoi suspendu**). Utilise **Reprendre l’envoi** ou **Renvoyer le message** pour le livrer ; le renvoyer peut faire agir l'agent deux fois sur la même demande.
+
+Appuie sur <kbd>↑</kbd> dans un composeur vide pour rappeler tes messages précédents, <kbd>↓</kbd> pour avancer. Écrire dans une conversation archivée la désarchive.
+
+## Répondre à l'agent
+
+Quand l'agent a besoin de toi, la conversation affiche **Attente de réponse** et la même demande apparaît dans Activité. Vois [activité et notifications](activity-and-notifications.md).
+
+- **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur **Autoriser**, **Autoriser pour la session** ou **Refuser**.
+- **Question** : choisis une option ou écris ta propre réponse, puis envoie. Certaines questions ne suspendent pas le tour : tu réponds pendant que l'agent continue, et rien n'est choisi à ta place. **Ne pas répondre** refuse de répondre.
+- **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), clique sur **Valider le plan** ou **Continuer à planifier**.
+- **Saisie d'un service** : un serveur MCP peut demander une information ; réponds ou **Refuser**.
+
+Seul le propriétaire d'une conversation peut décider. Les autres membres voient **Seul le propriétaire de la conversation peut décider.**.
+
+## Joindre des fichiers, des images et des médias
+
+Clique sur **Joindre un fichier**, dépose des fichiers sur la conversation (**Déposer pour joindre au message**), ou colle des images. Un message accepte jusqu'à 5 pièces jointes de 20 Mo chacune. Un long collage (40 lignes ou 4 000 caractères) devient une pièce jointe texte ; **Remettre ce collage dans le message, en texte** le remet en texte.
+
+Les images du fil s'ouvrent dans une visionneuse avec zoom, rotation, **Copier l’image** et **Télécharger l’original**. Les pièces jointes audio et vidéo se lisent directement dans le fil. Chaque conversation a aussi un dossier de médias en dehors de tout dépôt, où l'agent range les captures et les rendus qu'il te montre.
+
+## Garder ses conversations en ordre
+
+Dans la colonne d'un projet, survole une conversation et clique sur le bouton `…` (**Actions de la conversation**), ou fais un clic droit :
+
+- **Renommer**, ou double-clique sur le titre. Un nom que tu as choisi n'est jamais remplacé par la suggestion de l'agent.
+- **Mettre en favori**, pour la retrouver sous **Favoris** dans Activité.
+- **Copier la référence** : copie une référence `session:` à coller dans un message ou une carte. Elle reste valable après un renommage ou un archivage.
+- **Déplacer vers**, pour la classer dans un topic. Vois les [topics](topics.md).
+- **Archiver** : la conversation quitte la liste et passe sous le pli « Archivées » au bas de la colonne. Archiver supprime aussi ses points de retour en arrière.
+- **Supprimer** : supprime la conversation après confirmation. Pour une discussion personnelle, son dossier et ta mémoire personnelle sont conservés.
+
+Seul le propriétaire peut renommer, archiver ou supprimer. Les autres membres d'un projet partagé ouvrent la conversation en lecture seule (**Conversation en lecture seule**).
+
+Un administrateur peut aussi faire archiver les conversations inactives selon un horaire, dans **Réglages › Archivage** : une conversation n'est classée qu'une fois lue jusqu'au bout par son propriétaire, et jamais tant qu'elle tourne, attend une réponse ou porte encore du travail en arrière-plan. Vois [stockage et sauvegarde](storage-and-backup.md#archiver-des-conversations).
+
+## Ce que propose l'en-tête
+
+La barre en haut d'une conversation contient **Consommation du compte**, les consignes, **Rechercher dans la conversation**, **Exporter et partager** pour le propriétaire (vois [exporter et partager](export-and-share.md)), **Compacter le contexte** pour les CLI qui le gèrent (seulement entre deux tours), **Détails de la session**, **Continuer dans un autre CLI...** et **Déplacer vers un autre projet** (vois [changer d'agent](switch-agents.md)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose **Créer un projet** à la place des actions du projet. Le bouton du panneau ouvre le panneau latéral à côté du fil.
+
+> [!NOTE]
+> Un réglage modifié pendant un tour et qui exige un redémarrage s'applique à la fin du tour ; la ligne **Réglage en attente** l'indique.

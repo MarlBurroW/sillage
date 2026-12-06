@@ -1,0 +1,195 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/coordinate-sessions.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faire travailler des sessions ensemble: guide de Sillage</title>
+  <meta name="description" content="Laisse une session écrire à une autre, attendre qu’elle ait fini, déléguer du travail à une nouvelle session et atteindre tes autres projets.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/coordinate-sessions.html">
+  <link rel="alternate" type="text/markdown" href="coordinate-sessions.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/coordinate-sessions.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/coordinate-sessions.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/coordinate-sessions.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Faire travailler des sessions ensemble">
+  <meta property="og:description" content="Laisse une session écrire à une autre, attendre qu’elle ait fini, déléguer du travail à une nouvelle session et atteindre tes autres projets.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/coordinate-sessions.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/coordinate-sessions.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-planning">Planification et coordination</a></p>
+          <h1>Faire travailler des sessions ensemble</h1>
+          <p class="lede">Laisse une session écrire à une autre, attendre qu’elle ait fini, déléguer du travail à une nouvelle session et atteindre tes autres projets.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Toute personne qui travaille dans un projet. L’interrupteur qui laisse les agents d’un projet agir sur tes autres projets, et les familles d’outils du projet, sont réglés par le propriétaire du projet ; les défauts de l’instance, par un administrateur. Seul le propriétaire d’une conversation livre ou écarte un message retenu pour elle.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group" open><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html" aria-current="page">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group" open><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html" aria-current="page">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Les sessions d’un projet peuvent se parler. Un agent peut écrire à une autre session, demander à être
+repris quand une autre a fini, ou lancer une nouvelle session pour un morceau de travail. Tu n’as rien
+à configurer : tu demandes à un agent avec tes mots (« confie les tests à une session Codex »,
+« attends l’autre session avant de fusionner »), et il utilise les outils que Sillage lui donne. Tout
+reste visible et reprenable, comme une session que tu as lancée toi-même.</p>
+<h2 id="ce-que-les-agents-peuvent-faire">Ce que les agents peuvent faire<a class="anchor" href="#ce-que-les-agents-peuvent-faire" aria-label="Lien vers cette section">#</a></h2>
+<ul>
+<li><strong>Écrire à une autre session.</strong> Un agent écrit à une session du même projet grâce à son
+identifiant. Sillage la livre en quelques secondes : dans le tour en cours si la session travaille,
+en la reprenant sinon. La réponse revient de la même façon. C’est fait pour la coordination qui ne
+peut pas attendre que tu sois là : prévenir avant de modifier des fichiers partagés, demander de
+libérer une branche ou un worktree, annoncer qu’une dépendance est prête.</li>
+<li><strong>Prévenir toutes les sessions qui travaillent.</strong> Pour ce qui les concerne toutes (redémarrer un
+serveur de dev partagé, rebaser un arbre partagé), un agent peut diffuser un message aux autres
+sessions du projet qui travaillent à cet instant. Les sessions au repos ne sont pas reprises et
+personne ne répond.</li>
+<li><strong>Être prévenu quand une session a fini.</strong> Un agent qui dépend du travail d’une autre demande à
+être notifié, puis termine son tour au lieu d’interroger sans cesse. Quand l’autre session n’a plus
+rien en cours, Sillage reprend la première avec l’état de l’autre et son dernier message. La
+surveillance expire au bout de 24 heures.</li>
+<li><strong>Déléguer à une nouvelle session.</strong> Un agent peut lancer une conversation dans le projet avec son
+propre CLI, son modèle et son effort, un worktree facultatif et une carte à rattacher, facultative
+aussi. La nouvelle session ne garde aucun souvenir du fil qui l’a lancée : l’agent écrit donc une
+consigne autonome. Elle démarre avec les réglages par défaut du projet pour ce CLI, permissions
+comprises.</li>
+<li><strong>Se déplacer vers un autre projet.</strong> Quand tu t’aperçois qu’une session a démarré dans le mauvais
+projet, demande-lui de se déplacer : elle garde son historique et continue dans le projet de
+destination après le tour en cours.</li>
+</ul>
+<p>Pour les aides qui ne servent que la tâche en cours, les agents utilisent plutôt les sous-agents de
+leur CLI ; une session lancée sert au travail que tu veux voir, suivre et reprendre.</p>
+<h2 id="ce-que-tu-vois">Ce que tu vois<a class="anchor" href="#ce-que-tu-vois" aria-label="Lien vers cette section">#</a></h2>
+<p>Une session lancée par un agent apparaît dans la liste des sessions comme les autres, sous le projet
+(et le topic ou la carte qu’on lui a donnés). Son premier message porte la mention
+<span class="ui-path"><span class="ui ui-long">Mission confiée par la session</span></span>, avec un lien vers la session qui a écrit la consigne.</p>
+<p>Dans le fil du destinataire, un message d’une autre session porte la mention <span class="ui-path"><span class="ui">Message de la session</span></span>,
+une annonce <span class="ui-path"><span class="ui">Annonce de la session</span></span>, et un avis de fin <span class="ui-path"><span class="ui">Fin de travail de la session</span></span>. Un message qui
+attend la fin d’un tour en cours s’affiche dans la file avec le titre de l’expéditeur.</p>
+<p>Sillage arrête les conversations qui s’emballent. Un message qui réveillerait une session au repos est
+retenu quand il répond à une chaîne de six réponses ou plus, ou quand d’autres sessions ont déjà
+réveillé cette session six fois dans l’heure. Les messages à une session qui travaille et les avis de
+fin ne sont pas retenus, et les messages non livrés expirent au bout de 24 heures. Un message retenu
+s’affiche dans le fil du destinataire avec sa raison, et le propriétaire de la conversation choisit
+<span class="ui-path"><span class="ui">Remettre</span></span> ou <span class="ui-path"><span class="ui">Écarter</span></span>.</p>
+<h2 id="activer-ou-couper-les-outils">Activer ou couper les outils<a class="anchor" href="#activer-ou-couper-les-outils" aria-label="Lien vers cette section">#</a></h2>
+<p>Les outils de coordination appartiennent à une famille d’outils qu’on peut couper, voir
+<a href="agent-tools.html">outils des agents</a> : un administrateur règle le défaut dans
+<span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span>, et le propriétaire du projet choisit pour son
+projet dans <span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span>, sur la
+famille <span class="ui-path"><span class="ui">Coordination</span></span>. Les changements s’appliquent au prochain démarrage du
+CLI d’une session.</p>
+<h2 id="travailler-sur-tes-autres-projets">Travailler sur tes autres projets<a class="anchor" href="#travailler-sur-tes-autres-projets" aria-label="Lien vers cette section">#</a></h2>
+<p>Par défaut, un agent ne voit que son projet. Le propriétaire d’un projet peut l’ouvrir à ses autres
+projets :</p>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span></span>.</li>
+<li>Dans la carte <span class="ui-path"><span class="ui">Outils des agents</span></span>, sous <span class="ui-path"><span class="ui">Portée</span></span>, active
+<span class="ui-path"><span class="ui">Agir sur mes autres projets</span></span>.</li>
+</ol>
+<p>Les agents du projet peuvent alors travailler dans tes autres projets en les nommant : chercher dans
+leur historique, lire et mettre à jour leurs cartes, lancer leurs actions, gérer leurs worktrees et
+leurs tâches planifiées, lire leurs instructions et leur mémoire, et lister, lancer et contacter des
+sessions dedans. Chaque session agit avec les droits de son propre compte : elle n’atteint que les
+projets que ce compte possède ou qui lui sont partagés, et les familles d’outils de chaque projet s’y
+appliquent toujours. La session garde les instructions, les skills et les serveurs de son projet
+d’origine. Un destinataire sait de quel projet vient un message. L’interrupteur est éteint par
+défaut, et un agent à qui tu parles d’un autre projet pendant qu’il est éteint t’indique que le réglage
+existe. Il convient à un projet qui suit ou coordonne les autres, comme des feuilles de temps, où
+l’outil de journal de travail additionne le temps par jour et par projet.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="agent-tools.html"><strong>Choisir les outils que Sillage donne à tes agents</strong><span>Active ou coupe les familles d’outils de Sillage pour toute l’instance et pour chaque projet, et sache quels outils restent toujours actifs.</span></a><a href="worktrees.html"><strong>Travailler en parallèle avec les worktrees</strong><span>Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.</span></a><a href="board.html"><strong>Planifier le travail sur le board du projet</strong><span>Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.</span></a><a href="topics.html"><strong>Regrouper sessions et cartes par topic</strong><span>Range les sessions et les cartes d’un projet par topic, avec un nom et une couleur, et filtre le board sur un topic.</span></a><a href="find-your-work.html"><strong>Retrouver conversations, fichiers et commandes</strong><span>Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</span></a><a href="scheduled-tasks.html"><strong>Lancer des tâches d’agent à heure fixe</strong><span>Démarre un agent à intervalle régulier, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="topics.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Regrouper sessions et cartes par topic</strong></a><a class="guide-pager-next" href="instructions-and-memory.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Donner aux agents des consignes partagées et une mémoire de projet</strong></a></nav>
+          <p class="guide-tools"><a href="coordinate-sessions.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/coordinate-sessions.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#ce-que-les-agents-peuvent-faire">Ce que les agents peuvent faire</a></li><li><a href="#ce-que-tu-vois">Ce que tu vois</a></li><li><a href="#activer-ou-couper-les-outils">Activer ou couper les outils</a></li><li><a href="#travailler-sur-tes-autres-projets">Travailler sur tes autres projets</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/coordinate-sessions.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

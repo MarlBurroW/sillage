@@ -1,0 +1,156 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/updates-and-release-notes.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garder Sillage à jour et lire ce qui change: guide de Sillage</title>
+  <meta name="description" content="Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/updates-and-release-notes.html">
+  <link rel="alternate" type="text/markdown" href="updates-and-release-notes.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/updates-and-release-notes.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/updates-and-release-notes.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/updates-and-release-notes.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Garder Sillage à jour et lire ce qui change">
+  <meta property="og:description" content="Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/updates-and-release-notes.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/updates-and-release-notes.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-admin">Administration</a></p>
+          <h1>Garder Sillage à jour et lire ce qui change</h1>
+          <p class="lede">Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notes de version</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Mettre Server à jour revient aux administrateurs. Chacun lit les notes de version.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group" open><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html" aria-current="page">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group" open><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html" aria-current="page">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Sillage te dit quand une nouvelle version sort, se met à jour tout seul là où c’est possible, et montre ce qu’apporte chaque version. Les versions des CLI d’agents sont un autre sujet : voir <a href="connect-agents.html">connect-agents</a>.</p>
+<h2 id="voir-ta-version-et-chercher-une-mise-a-jour">Voir ta version et chercher une mise à jour<a class="anchor" href="#voir-ta-version-et-chercher-une-mise-a-jour" aria-label="Lien vers cette section">#</a></h2>
+<p>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span></span>. Le groupe <span class="ui-path"><span class="ui">Version</span></span> montre la version <span class="ui-path"><span class="ui">Installée</span></span>, la <span class="ui-path"><span class="ui">Dernière publiée</span></span> et la date de build. Les administrateurs peuvent cliquer sur <span class="ui-path"><span class="ui">Vérifier maintenant</span></span>. Quand une version plus récente existe, <span class="ui-path"><span class="ui">Mise à jour disponible</span></span> apparaît, un point marque <span class="ui-path"><span class="ui">À propos</span></span> dans la liste des réglages et, pour les administrateurs, <span class="ui-path"><span class="ui">Paramètres</span></span> dans le rail. Sur Desktop, le point du rail attend que la nouvelle version soit téléchargée et prête.</p>
+<p>Sur Server, Sillage vérifie toutes les heures. Les administrateurs reçoivent une notification par nouvelle version ; pour une installation par script ou macOS, elle a un bouton qui mène à la mise à jour.</p>
+<h2 id="mettre-server-a-jour">Mettre Server à jour<a class="anchor" href="#mettre-server-a-jour" aria-label="Lien vers cette section">#</a></h2>
+<p>La façon de faire dépend de la manière dont Sillage a été installé. <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span></span> sait laquelle, et montre la bonne action.</p>
+<ul>
+<li><strong>Script ou installation macOS</strong> : un administrateur clique sur le bouton « Mettre à jour vers <version> » et confirme avec <span class="ui-path"><span class="ui">Mettre à jour</span></span>. Sillage télécharge et passe à la nouvelle version, puis redémarre ; la page se recharge toute seule quand la nouvelle version répond. La boîte de dialogue indique combien de sessions travaillent à cet instant. Les conversations en cours sont interrompues et reprennent au message suivant, et le service est indisponible quelques secondes. En cas d’échec, la page montre le journal et <span class="ui-path"><span class="ui">Réessayer</span></span>. Relancer le script d’installation fonctionne aussi.</li>
+<li><strong>Docker</strong> : la page affiche la commande de récupération, <code>docker pull ghcr.io/marlburrow/sillage:&lt;version&gt;</code> ; récupère la nouvelle image, puis recrée le conteneur.</li>
+<li><strong>Kubernetes</strong> : le chart fait tourner la même image, donc la page affiche les consignes Docker. Mets plutôt le chart à jour, avec <code>helm upgrade sillage ./deploy/helm/sillage --reuse-values --set image.tag=&lt;version&gt;</code>. Les migrations s’exécutent au démarrage.</li>
+<li><strong>Autres installations</strong> (un dépôt cloné, une disposition manuelle) : récupère la nouvelle version sur GitHub. La page le dit.</li>
+</ul>
+<p>Les comptes qui ne sont pas administrateurs voient <span class="ui-path"><span class="ui ui-long">Demande à un administrateur d'effectuer la mise à jour.</span></span>.</p>
+<aside class="callout callout-tip" data-label="Astuce">
+<p>Sauvegarde le dossier de données avant un grand saut, et restaure sur la même version ou une plus récente : une version plus ancienne refuse une base migrée par une plus récente. Voir <a href="storage-and-backup.html">storage-and-backup</a>.</p>
+</aside>
+<h2 id="mettre-desktop-a-jour">Mettre Desktop à jour<a class="anchor" href="#mettre-desktop-a-jour" aria-label="Lien vers cette section">#</a></h2>
+<p>L’app cherche des mises à jour au démarrage puis toutes les quatre heures, et télécharge une nouvelle version en arrière-plan. <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span></span> montre le téléchargement, puis la version prête. Clique sur <span class="ui-path"><span class="ui">Redémarrer et mettre à jour</span></span> et confirme : Sillage se ferme, installe et se rouvre. Les conversations en cours sont interrompues et reprennent au message suivant ; tes données restent où elles sont.</p>
+<ul>
+<li><strong>Windows</strong> : la version ne s’installe que depuis ce bouton, pas à la fermeture, avec une fenêtre d’installation visible.</li>
+<li><strong>macOS</strong> : Sillage se remplace lui-même dans le dossier Applications. Lancé depuis l’image disque ou un autre dossier, il ne peut pas, et la page le dit. Si macOS refuse, autorise Sillage dans Réglages Système, Confidentialité et sécurité, Gestion des apps.</li>
+<li><strong>Linux</strong> : l’AppImage est remplacée sur place. Le <code>.deb</code> ne s’installe que quand tu cliques sur <span class="ui-path"><span class="ui">Redémarrer et mettre à jour</span></span>, car il demande ton mot de passe d’administrateur.</li>
+</ul>
+<p>Sur macOS et avec l’AppImage, une version téléchargée s’installe aussi quand tu quittes Sillage.</p>
+<p>Si l’app ne peut pas se mettre à jour elle-même, la page renvoie vers la nouvelle version sur GitHub : télécharge-la et installe-la par-dessus l’actuelle. Si une version est publiée mais que son paquet n’est pas encore sur GitHub, la page le dit ; réessaie quelques minutes plus tard.</p>
+<h2 id="recharger-une-page-ouverte">Recharger une page ouverte<a class="anchor" href="#recharger-une-page-ouverte" aria-label="Lien vers cette section">#</a></h2>
+<p>Sur Server, après une mise à jour, une page laissée ouverte fait encore tourner la version précédente. Une carte affiche <span class="ui-path"><span class="ui">Sillage a été mis à jour</span></span> avec <span class="ui-path"><span class="ui">Recharger</span></span> ; <span class="ui-path"><span class="ui">Plus tard</span></span> la replie en pastille. Si tu as un message non envoyé, la carte prévient qu’il serait perdu au rechargement.</p>
+<h2 id="lire-ce-qu-apporte-une-version">Lire ce qu’apporte une version<a class="anchor" href="#lire-ce-qu-apporte-une-version" aria-label="Lien vers cette section">#</a></h2>
+<p><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notes de version</span></span> liste les versions récentes, la plus récente d’abord. Les versions plus récentes que la tienne et celle installée s’ouvrent en entier ; les plus anciennes se replient sur leur première phrase. Quand une version plus récente existe, une carte en haut propose <span class="ui-path"><span class="ui">Aller à la mise à jour</span></span>, qui mène à <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span></span>. <span class="ui-path"><span class="ui ui-long">Versions plus anciennes sur GitHub</span></span> mène à GitHub. Les notes elles-mêmes sont publiées en anglais.</p>
+<p>Après une mise à jour, la première fois que tu ouvres la nouvelle version, Sillage affiche une fenêtre <span class="ui-path"><span class="ui">Nouveautés</span></span> avec ses temps forts, dans ta langue. Une version corrective sans temps forts n’affiche qu’une notification, <span class="ui-path"><span class="ui">Mise à jour installée</span></span>, avec <span class="ui-path"><span class="ui">Voir les notes</span></span>. Sur la page des notes de version, tu peux rouvrir la fenêtre avec le bouton « Revoir les nouveautés de la <version> » et la désactiver avec <span class="ui-path"><span class="ui ui-long">Montrer les nouveautés après une mise à jour</span></span>.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="install-server.html"><strong>Installer Sillage Server</strong><span>Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.</span></a><a href="install-desktop.html"><strong>Installer Sillage Desktop</strong><span>Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.</span></a><a href="connect-agents.html"><strong>Installer et connecter tes agents</strong><span>Installe les six CLI d’agents depuis les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.</span></a><a href="storage-and-backup.html"><strong>Garder la base légère et sauvegarder ton espace de travail</strong><span>Lis le poids de la base de données, allège ou supprime les conversations archivées, archive automatiquement les inactives, et sauvegarde et restaure tout l’espace de travail.</span></a><a href="getting-started.html"><strong>Démarrer avec Sillage</strong><span>De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="storage-and-backup.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Garder la base légère et sauvegarder ton espace de travail</strong></a><span></span></nav>
+          <p class="guide-tools"><a href="updates-and-release-notes.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/updates-and-release-notes.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#voir-ta-version-et-chercher-une-mise-a-jour">Voir ta version et chercher une mise à jour</a></li><li><a href="#mettre-server-a-jour">Mettre Server à jour</a></li><li><a href="#mettre-desktop-a-jour">Mettre Desktop à jour</a></li><li><a href="#recharger-une-page-ouverte">Recharger une page ouverte</a></li><li><a href="#lire-ce-qu-apporte-une-version">Lire ce qu’apporte une version</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/updates-and-release-notes.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

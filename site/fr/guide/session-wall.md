@@ -1,0 +1,93 @@
+# Suivre plusieurs sessions côte à côte
+
+> Regarde et réponds à plusieurs sessions sur un seul mur, mets en avant celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
+
+- Où : **Le rail : tes espaces › Activité** (adresse dans Sillage `/wall`)
+- Où : **Mur des sessions** (adresse dans Sillage `/wall`)
+- Qui : Chaque compte voit ses propres sessions, et celles des projets partagés qu’il peut lire. Les vues enregistrées sont personnelles et suivent le compte d’un appareil à l’autre.
+- Éditions : Desktop et Server
+
+Le mur de sessions est la page de l’Activité. Il affiche plusieurs conversations en tuiles, côte à
+côte, chacune avec son fil en direct et une zone de réponse : tu suis des travaux parallèles et tu
+réponds à une permission ou à une question sans ouvrir chaque session à tour de rôle.
+
+![Le mur avec deux sessions côte à côte : l’une attend une permission, l’autre travaille](https://usesillage.dev/screenshots/wall-light.webp)
+
+## Ouvrir le mur
+
+Choisis **Activité** dans le rail. La page est le mur, et la colonne à côté liste
+les mêmes sessions par section. Cliquer sur le titre d’une section dans la colonne remplit le mur
+avec cette section ; cliquer sur une ligne met sa tuile au premier plan. Sur téléphone, le mur ne
+peut pas tenir à côté de la liste : utilise **Voir les sessions côte à côte**, ou ouvre une ligne pour lire
+la conversation.
+
+Les onglets du haut choisissent ce que le mur affiche :
+
+- **En direct** : les sessions qui t’attendent ou qui travaillent.
+- **À débloquer**, **En cours**, **Non lues** et
+  **Favoris** : les listes correspondantes de la colonne.
+- Tes vues enregistrées, à commencer par une vue **Récentes** fournie (les sessions
+  actives dans les 30 dernières minutes).
+
+Le mur affiche 16 tuiles au plus. **Colonnes** propose **Auto**, 2, 3 ou
+4 colonnes. **Tout est calme** s’affiche quand rien n’attend ni ne tourne.
+
+## Travailler depuis les tuiles
+
+Chaque tuile montre l’état de la session (**Travaille**, **Attend ta réponse**,
+**Arrêtée sur une erreur**, ou le moment où elle s’est terminée), son projet, son worktree et son fil.
+Une session qui t’attend montre sa demande dans la tuile, avec les boutons pour autoriser ou
+refuser, ou **Répondre** pour une décision.
+
+- Clique sur une tuile, ou appuie sur son numéro, pour lui donner le focus : pour tes propres
+  sessions, une zone de réponse (**Message à cette session**) apparaît sous le fil. Pendant que la
+  session travaille, le message est mis en file pour la fin du tour ; **Arrêter le tour**
+  arrête le tour.
+- **Ouvrir la conversation** ouvre la conversation complète.
+- Dans une vue enregistrée, **Épingler à cette vue** garde une tuile dans la vue même quand elle ne
+  correspond plus. **Désépingler** la libère.
+- **Retirer du mur jusqu’à sa prochaine activité** : la tuile part jusqu’à la prochaine activité de la session.
+- Une tuile qui ne correspond plus alors qu’elle a encore du non-lu reste à sa place, marquée
+  **Hors vue**, jusqu’à ce que tu l’aies lue. **Ranger** efface celles qui sont
+  hors de vue.
+
+Clavier : <kbd>1</kbd> à <kbd>9</kbd> donnent le focus à une tuile, <kbd>Échap</kbd> la quitte, et
+dans une vue enregistrée <kbd>/</kbd> va à la requête.
+
+## Filtrer avec une requête
+
+Dans une vue enregistrée, un champ de requête choisit les sessions que le mur affiche. Écris-la à la
+main ou laisse les boutons **Filtres** l’écrire : **En cours**,
+**À débloquer**, **En erreur**, **Non lues**,
+**Projet**, **CLI**, **Worktree**,
+**Actives depuis**, **Nombre** et **Ordre**. La requête est la
+seule source de vérité, et **Syntaxe des requêtes** en liste la syntaxe :
+
+| Jeton | Sens |
+| --- | --- |
+| `is:running`, `is:attention`, `is:error`, `is:idle`, `is:unread`, `is:favorite` | État de la session |
+| `project:sillage` | Un projet, par son nom sans accents ni espaces |
+| `cli:claude,codex` | Un ou plusieurs CLI |
+| `worktree:dirty` | État du worktree (dirty, unmerged, leftovers, merged, missing, any, none) |
+| `active:30m` | Activité des 30 dernières minutes (m, h, d), une fenêtre qui glisse avec le temps |
+| `limit:4` | Les quatre premières, dans l’ordre choisi |
+| `sort:activity`, `sort:created`, `sort:title` | L’ordre d’arrivée des nouvelles tuiles |
+| un mot seul | Cherche dans les titres |
+
+Une virgule veut dire « ou », un tiret au début exclut. Un jeton invalide est souligné et ignoré.
+
+## Enregistrer une vue
+
+1. Clique sur le bouton plus au bout des onglets (**Nouvelle vue**). Depuis une section,
+   la nouvelle vue part de la requête de cette section ; depuis une vue, de sa requête actuelle
+   (**Nouvelle vue depuis cette requête**).
+2. Donne un **Nom** à la vue et écris ou construis la requête que tu utilises
+   souvent, par exemple `is:attention,running project:sillage`.
+3. Clique sur **Créer la vue**.
+
+Une vue est un onglet personnel, retrouvé sur tous tes appareils ; les sessions y entrent et en
+sortent toutes seules selon qu’elles correspondent. Tu peux en avoir 30 au plus. Si tu changes la
+requête d’une vue, **Enregistrer la vue** garde le changement et **Rétablir** l’abandonne.
+Le menu de la vue propose **Renommer** et **Supprimer**, qui ne supprime que
+la vue, pas ses sessions. Une vue enregistrée qui contient des sessions qui t’attendent est
+signalée, et les vues sont accessibles par leur nom depuis la palette de commandes.

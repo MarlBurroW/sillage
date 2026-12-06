@@ -1929,41 +1929,56 @@ main:not(:has(.hero))::before {
   .requirements { grid-template-columns: 1fr; }
 }
 
-/* Docs: six steps on a band, then the guides as ruled rows that open on GitHub. */
+/* Docs: six steps on a band, then the user guide (filled by site-guide.mjs): each section's name
+   beside its pages, on the site's shared split, the name staying in view along its list. */
 .start-steps .link { white-space: nowrap; }
-.guide-group + .guide-group { margin-top: clamp(3.5rem, 6vw, 5rem); }
-
-.guide-head {
-  display: grid;
-  grid-template-columns: var(--cols);
-  gap: 0.75rem 4rem;
-  align-items: end;
-  margin-bottom: 1.75rem;
-}
-
+.guide-group { display: grid; grid-template-columns: var(--cols); gap: 1rem 4rem; align-items: start; }
+.guide-group + .guide-group { margin-top: clamp(3rem, 5vw, 4.5rem); }
+.guide-head { position: sticky; top: calc(var(--topbar) + 1.5rem); display: grid; gap: 0.35rem; padding-top: 1.1rem; border-top: 1px solid var(--ink); }
 .guide-head h2 { font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.2rem); }
-.guide-head p { color: var(--muted); font-size: 1.0625rem; }
-
-/* Each guide carries the mark of links that leave the site, where chapters carry a count. */
-.guide::after {
+.guide-head p { max-width: 26em; color: var(--muted); font-size: 1.0625rem; }
+.guide-head .guide-head-count { margin-top: 0.35rem; font-size: 0.875rem; }
+.guide-group .chapters { grid-template-columns: minmax(0, 1fr); }
+.guide-entry strong { font-size: 1.1875rem; }
+.guide-entry::after {
   content: "";
   grid-row: 1 / span 2;
   grid-column: 2;
   align-self: center;
-  width: 0.75rem;
-  height: 0.75rem;
-  background: var(--muted);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 1.5h7v7M10.5 1.5 1.5 10.5'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 1.5h7v7M10.5 1.5 1.5 10.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.35rem;
+  border-top: 1.5px solid var(--muted);
+  border-right: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.15s, border-color 0.15s;
+}
+.guide-entry:hover::after { border-color: var(--wake); transform: translateX(3px) rotate(45deg); }
+.guides-notes { margin-top: clamp(3rem, 5vw, 4rem); }
+.guides-notes a { color: var(--wake); }
+
+/* Docs: what agents can read, under the index. */
+.guide-agents {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 0.75rem 4rem;
+  margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--ink);
+}
+.guide-agents h2 { font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.75rem); }
+.guide-agents p { color: var(--muted); }
+.guide-agents code { color: var(--ink); }
+
+@media (max-width: 850px) {
+  .guide-agents { grid-template-columns: 1fr; }
 }
 
-.guide strong { font-size: 1.1875rem; }
-.guide:hover::after { background: var(--wake); }
-.guides-notes a { color: var(--wake); }
 .next-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
 @media (max-width: 850px) {
-  .guide-head { grid-template-columns: 1fr; }
+  .guide-group { grid-template-columns: 1fr; }
+  .guide-head { position: static; }
 }
 
 /* Missing pages: the home page's water, then the four places to start again. */
@@ -2536,4 +2551,313 @@ main:not(:has(.hero))::before {
   .tile-wide .tile-art svg { left: -32%; width: 164%; max-width: none; }
   .tile-catalog .tile-art { aspect-ratio: 280 / 130; }
   .currents { gap: 0.6rem; }
+}
+
+/*
+ * User guide pages (site-guide.mjs). A band of water carries the title and, floating on it like
+ * the site's other sheets, the card saying where the feature lives: what a reader (or an agent)
+ * comes for. Below, the guide's list, the page in a reading column, and its sections.
+ */
+main:has(.guide-hero)::before { content: none; }
+
+.guide-hero {
+  position: relative;
+  background: var(--sunken);
+  border-bottom: 1px solid var(--line);
+  overflow: clip;
+}
+.guide-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--water);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, transparent 25%, #000 105%);
+  mask-image: linear-gradient(100deg, transparent 25%, #000 105%);
+}
+.guide-hero-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 2rem 4rem;
+  align-items: start;
+  padding-block: clamp(2.25rem, 5vw, 3.75rem) clamp(2.25rem, 4vw, 3.25rem);
+}
+.guide-heading { display: grid; gap: 1rem; padding-top: 0.25rem; }
+.guide-heading h1 { font-size: clamp(2.2rem, 1.25rem + 2.9vw, 3.6rem); line-height: 1.02; }
+.guide-heading .lede { font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem); max-width: 34em; }
+.guide-crumbs { display: flex; flex-wrap: wrap; gap: 0.45rem; font-size: 0.9375rem; color: var(--muted); }
+.guide-crumbs a { color: var(--wake); font-weight: 550; text-decoration: none; }
+.guide-crumbs a:hover { text-decoration: underline; }
+.guide-untranslated { padding: 0.65rem 0.9rem; border-left: 3px solid var(--line-strong); background: var(--surface); color: var(--muted); font-size: 0.9375rem; }
+
+/* Where to find it: a sheet on the water, the wake's mark beside its title. */
+.guide-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--lift);
+  font-size: 0.9375rem;
+}
+.guide-card-where { padding: 1.05rem 1.25rem 1.15rem; }
+.guide-card-title { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.75rem; font-weight: 650; }
+.guide-card-title svg { width: 1.2rem; height: 1.2rem; flex: none; color: var(--wake); }
+.guide-card-where ul { display: grid; gap: 0.55rem; }
+.guide-card-where li { font-size: 1rem; line-height: 1.5; }
+.guide-card-meta { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
+.guide-card-meta:first-child { border-top: 0; }
+.guide-card-meta > div { padding: 0.85rem 1.25rem 0.95rem; }
+.guide-card-meta > div + div { border-left: 1px solid var(--line); }
+.guide-card-meta > div:only-child { grid-column: 1 / -1; }
+.guide-card-meta dt { margin-bottom: 0.2rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.guide-card-meta dd { margin: 0; line-height: 1.45; }
+.guide-card-only { color: var(--wake); font-weight: 620; }
+
+/* Interface labels: ink on a faint tint, like a control at rest; the wake's colour stays for links. */
+.ui {
+  display: inline;
+  padding: 0.07em 0.34em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+  font-size: 0.95em;
+  font-weight: 600;
+  white-space: nowrap;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* A sentence-long label wraps like text, and on a phone any label may, rather than widen the
+   page; each line keeps the tint's edges. */
+.ui-long { white-space: normal; }
+@media (max-width: 600px) {
+  .ui { white-space: normal; }
+}
+.ui-sep { margin-inline: 0.3em; color: var(--muted); font-weight: 400; }
+
+/* Below the band: the guide's list, the reading column, its sections. */
+.guide-page {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 44rem) 12rem;
+  justify-content: space-between;
+  gap: 3rem;
+  padding-block: clamp(2.25rem, 4vw, 3.25rem) var(--section);
+}
+
+.guide-nav { font-size: 0.9375rem; }
+.guide-nav-side {
+  position: sticky;
+  top: calc(var(--topbar) + 1.25rem);
+  max-height: calc(100vh - var(--topbar) - 2.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 0.25rem;
+  scrollbar-width: thin;
+}
+.guide-nav-fold { display: none; }
+.guide-nav-group { border-top: 1px solid var(--line); }
+.guide-nav-group:first-child { border-top: 0; }
+.guide-nav-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0;
+  font-weight: 620;
+  cursor: pointer;
+  list-style: none;
+}
+.guide-nav-group summary::-webkit-details-marker { display: none; }
+.guide-nav-group summary::after {
+  content: "";
+  flex: none;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-right: 0.3rem;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.guide-nav-group[open] summary::after { transform: rotate(45deg) translate(-2px, -2px); }
+.guide-nav-group summary:hover::after { border-color: var(--ink); }
+.guide-nav-group ul { margin: 0 0 0.7rem; border-left: 1px solid var(--line); }
+.guide-nav-group a {
+  display: block;
+  margin-left: -1px;
+  padding: 0.28rem 0 0.28rem 0.85rem;
+  border-left: 2px solid transparent;
+  color: var(--muted);
+  line-height: 1.35;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.guide-nav-group a:hover { color: var(--ink); }
+/* The current page: the wake's rule, square like every edge mark in Sillage. */
+.guide-nav-group a[aria-current="page"] { color: var(--ink); font-weight: 620; border-left-color: var(--wake); }
+
+/* Reading column */
+.guide-body { font-size: 1.0625rem; line-height: 1.7; }
+.guide-body > * + * { margin-top: 1.1em; }
+.guide-body h2 {
+  margin-top: 2.4em;
+  padding-top: 1.15em;
+  border-top: 1px solid var(--line);
+  font-size: clamp(1.5rem, 1.25rem + 0.7vw, 1.875rem);
+  line-height: 1.15;
+}
+.guide-body > h2:first-child { margin-top: 0.5em; }
+.guide-body h3 { margin-top: 1.9em; font-size: 1.1875rem; }
+.guide-body h4 { margin-top: 1.5em; font-size: 1rem; }
+.guide-body :is(h2, h3, h4) + * { margin-top: 0.65em; }
+.guide-body :is(h2, h3) .anchor { margin-left: 0.35em; color: var(--line-strong); font-weight: 400; text-decoration: none; opacity: 0; transition: opacity 0.15s; }
+.guide-body :is(h2, h3):hover .anchor, .guide-body .anchor:focus-visible { opacity: 1; }
+.guide-body a:not(.anchor) { color: var(--wake); font-weight: 550; text-decoration-color: color-mix(in srgb, var(--wake) 35%, transparent); }
+.guide-body a:not(.anchor):hover { text-decoration-color: currentColor; }
+.guide-body strong { font-weight: 650; }
+
+.guide-body ul > li { position: relative; padding-left: 1.25em; }
+.guide-body ul > li::before { content: ""; position: absolute; left: 0.15em; top: 0.72em; width: 0.38em; height: 0.38em; border-radius: 50%; background: color-mix(in srgb, var(--wake) 65%, var(--muted)); }
+.guide-body ul > li + li { margin-top: 0.45em; }
+.guide-body li > :is(ul, ol) { margin-top: 0.5em; }
+
+/* Numbered lists are procedures: each step a stop on a line, like a route to follow. */
+.guide-body ol { counter-reset: guide-step; }
+.guide-body ol > li { position: relative; counter-increment: guide-step; padding-left: 2.65rem; }
+.guide-body ol > li + li { margin-top: 0.9em; }
+.guide-body ol > li::before {
+  content: counter(guide-step);
+  position: absolute;
+  left: 0;
+  top: 0.15em;
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: var(--wake);
+  color: var(--paper);
+  font: 650 0.8125rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.guide-body ol > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(0.85rem - 0.5px);
+  top: calc(0.15em + 1.9rem);
+  bottom: calc(-0.9em + 0.2rem);
+  width: 1px;
+  background: color-mix(in srgb, var(--wake) 40%, var(--line));
+}
+
+.guide-body :not(pre) > code { padding: 0.1em 0.35em; border-radius: 4px; background: var(--sunken); font-size: 0.86em; }
+.guide-body pre {
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--lift);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+.guide-body pre code { font-size: inherit; }
+.guide-body kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.1em 0.42em;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.78em/1.35 var(--sans);
+  text-align: center;
+  vertical-align: 0.08em;
+}
+
+/* Callouts: GitHub's > [!TIP] syntax, a light sheet with a square edge mark in its tone. */
+.callout {
+  --tone: var(--muted);
+  padding: 0.9rem 1.15rem 1rem;
+  border-left: 3px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 6%, var(--surface));
+}
+.callout-tip { --tone: var(--wake); }
+.callout-warning { --tone: var(--warn); }
+.callout::before { content: attr(data-label); display: block; margin-bottom: 0.2rem; color: var(--tone); font-size: 0.875rem; font-weight: 650; }
+.callout > * + * { margin-top: 0.6em; }
+.guide-body .callout { font-size: 1rem; }
+
+.table-scroll { overflow-x: auto; }
+/* The comparison tables elsewhere on the site set large headers; a guide's tables are reference rows. */
+.guide-body table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 0.95rem; line-height: 1.5; }
+.guide-body thead th, .guide-body thead th:first-child { padding: 0.55rem 1rem 0.55rem 0; border-bottom: 1px solid var(--ink); font-size: 0.875rem; font-weight: 620; font-stretch: 100%; letter-spacing: 0; color: var(--muted); vertical-align: bottom; }
+.guide-body td { padding: 0.7rem 1rem 0.7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.guide-body td:first-child { font-weight: 600; color: var(--ink); }
+
+.guide-shot { margin-block: 2rem 2.25rem; }
+.guide-shot figcaption { margin-top: 0.7rem; font-size: 0.875rem; color: var(--muted); }
+
+/* After the page: related pages and the way on, as ruled rows; then the sources, quietly. */
+.guide-footer { display: grid; gap: 2.75rem; margin-top: clamp(3.5rem, 6vw, 4.5rem); }
+.guide-related h2 { margin-bottom: 0.8rem; font-size: 1.125rem; font-stretch: 100%; letter-spacing: -0.01em; }
+.guide-related-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; border-top: 1px solid var(--ink); }
+.guide-related-list a { display: grid; gap: 0.15rem; padding: 0.9rem 0.2rem; border-bottom: 1px solid var(--line); text-decoration: none; }
+.guide-related-list strong { font-weight: 620; }
+.guide-related-list span { color: var(--muted); font-size: 0.9375rem; line-height: 1.45; }
+.guide-related-list a:hover strong { color: var(--wake); }
+
+.guide-pager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; border-top: 1px solid var(--ink); }
+.guide-pager a { display: grid; gap: 0.2rem; padding: 1rem 0.2rem; text-decoration: none; }
+.guide-pager span { display: flex; align-items: center; gap: 0.3rem; font-size: 0.8125rem; color: var(--muted); }
+.guide-pager span svg { width: 1rem; height: 1rem; }
+.guide-pager strong { font-size: 1.1875rem; font-weight: 640; font-stretch: 108%; letter-spacing: -0.015em; }
+.guide-pager a:hover strong { color: var(--wake); }
+.guide-pager-next { text-align: right; }
+.guide-pager-next span { justify-content: flex-end; }
+
+.guide-tools { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; font-size: 0.875rem; }
+.guide-tools a { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); text-decoration: none; }
+.guide-tools a:hover { color: var(--wake); }
+.guide-tools svg { width: 1.05rem; height: 1.05rem; }
+
+/* On this page: follows the reading (main.js marks the section in view). */
+.guide-toc { font-size: 0.875rem; }
+.guide-toc-inner { position: sticky; top: calc(var(--topbar) + 1.25rem); }
+.guide-toc p { margin-bottom: 0.6rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.guide-toc ol { border-left: 1px solid var(--line); }
+.guide-toc a { display: block; margin-left: -1px; padding: 0.28rem 0 0.28rem 0.85rem; border-left: 2px solid transparent; color: var(--muted); line-height: 1.35; text-decoration: none; transition: color 0.15s, border-color 0.15s; }
+.guide-toc a:hover { color: var(--ink); }
+.guide-toc a[aria-current="true"] { color: var(--ink); border-left-color: var(--wake); }
+
+.guide-page { --warn: #8a5300; }
+:root[data-theme="dark"] .guide-page { --warn: #f2b45c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .guide-page { --warn: #f2b45c; }
+}
+
+@media (max-width: 1180px) {
+  .guide-page { grid-template-columns: 13rem minmax(0, 44rem); gap: 2.75rem; justify-content: start; }
+  .guide-toc { display: none; }
+}
+
+@media (max-width: 960px) {
+  .guide-hero-inner { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .guide-card { max-width: 36rem; }
+}
+
+@media (max-width: 850px) {
+  .guide-page { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; padding-top: 1.25rem; }
+  .guide-nav-side { display: none; }
+  .guide-nav-fold { display: block; border-block: 1px solid var(--line); }
+  .guide-nav-fold > summary { display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 0.1rem; font-weight: 600; cursor: pointer; list-style: none; }
+  .guide-nav-fold > summary::-webkit-details-marker { display: none; }
+  .guide-nav-fold > summary::after { content: "+"; font: 400 1.25rem/1 var(--sans); color: var(--muted); }
+  .guide-nav-fold[open] > summary::after { content: "−"; }
+  .guide-nav-fold .guide-nav-groups { padding: 0 0 0.75rem; }
+  .guide-card-meta { grid-template-columns: minmax(0, 1fr); }
+  .guide-card-meta > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  .guide-related-list, .guide-pager { grid-template-columns: 1fr; gap: 0; }
+  .guide-pager-next { text-align: left; }
+  .guide-pager-next span { justify-content: flex-start; }
 }

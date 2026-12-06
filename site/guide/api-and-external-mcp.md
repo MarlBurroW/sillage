@@ -1,0 +1,132 @@
+# Drive Sillage from your own tools
+
+> Create API tokens, call the task API or the shared tool catalog from scripts, and connect an external CLI or app to Sillage's MCP server.
+
+- Where: **Settings › API & MCP** (address in Sillage `/settings/api`)
+- Who: Each account creates and revokes its own tokens. A token acts as its owner, inside the projects the owner can see and the project restrictions chosen for the token.
+- Editions: Desktop and Server
+
+Sillage has a front door for your own tools. A script or a service can create work, follow its
+events, answer an agent's question, steer or interrupt a session. An external agent, in Claude Code
+or Codex on another machine, can read a project's history, board, instructions and memory through
+Sillage's MCP server. Both use the same keys, the same permissions and the same catalog of
+actions.
+
+| Door | For | Address |
+| --- | --- | --- |
+| REST API | Scripts, CI, services | `/api/v1` |
+| MCP over HTTP | An agent or app that speaks MCP | `POST /api/v1/mcp` (streamable HTTP) |
+| MCP over stdio | A CLI on the Sillage machine, or through SSH | the `sillage-mcp.mjs` server |
+
+The full reference lives in the repository: the
+[API reference](https://github.com/MarlBurroW/sillage/blob/main/docs/api.md) and the
+[MCP guide](https://github.com/MarlBurroW/sillage/blob/main/docs/mcp.md). On Desktop the app
+listens on the loopback address only: keys connect clients on that computer and do not expose
+the app.
+
+## Create a token
+
+1. Open **Settings › API & MCP**.
+2. Click **Create a key**. The same token serves a script and an MCP client.
+3. Give it a **Name**: what uses it. The name is shown on the tasks it
+   launches.
+4. Tick the **Allowed actions**. All but the project creation and the unattended scope
+   are ticked at first:
+
+   | Scope | Allows |
+   | --- | --- |
+   | **Browse projects** | List the projects and conversations the token can see, and the available CLIs |
+   | **Create projects** | Create projects (only for a token without project restrictions) |
+   | **Read sessions** | Read tasks, their status and their results |
+   | **Control sessions** | Launch, answer and stop tasks |
+   | **Run without approval** | Allow a configuration without guardrails |
+   | **Project tools** | Project tools: history, board, memory, instructions, worktrees, scheduling, session launches, through REST and MCP |
+
+5. Under **Projects**, set **Project access** to
+   **Every project** (every project you can see) or **Only selected projects**.
+   A token restricted this way cannot create projects, and reaches less if it leaks.
+6. Choose its **Lifetime**: **Until revoked**, or an expiry of 30,
+   90 or 365 days.
+7. Set what sessions it launches may use: allowed CLIs, models and effort, an optional budget cap
+   per session (Claude only, **Maximum budget per session (USD)**), and, under
+   **Defaults for new sessions**, the CLI, model, effort and **Permissions** used
+   when the client omits a choice.
+8. When the token can launch sessions, optionally open **Webhook URL**: the address is
+   called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
+   at creation.
+9. Click **Create the token** and copy the token now. Only its fingerprint is stored, so
+   it cannot be shown again.
+
+**Edit permissions** changes a token's permissions and defaults without replacing the
+secret, for the next calls, including clients already connected. Sessions already running are not
+interrupted. **Revoke** stops a token at once; the tasks it launched keep their
+history.
+
+> [!WARNING]
+> A token acts on your behalf. Treat it like a password, restrict it to the projects it needs, and
+> give it an expiry when a script runs only for a while. Tokens cannot create other tokens: that
+> stays a human action in the interface.
+
+## Call the task API
+
+Send the token as `Authorization: Bearer <token>`. The paths are under `/api/v1`:
+
+| Do | Call |
+| --- | --- |
+| See what the token may do | `GET /access` |
+| List projects and CLIs | `GET /projects`, `GET /agents` |
+| Create a project | `POST /projects` (needs the project-creation scope) |
+| Start work | `POST /projects/:id/tasks`, with `prompt`, and optionally `agent`, `model`, `effort` |
+| List and read tasks | `GET /tasks`, `GET /tasks/:id` |
+| Follow events | `GET /tasks/:id/events` |
+| Send a message | `POST /tasks/:id/messages` |
+| Steer a running turn | `POST /tasks/:id/steer` |
+| Interrupt | `POST /tasks/:id/interrupt` |
+| Answer a permission or a question | `POST /tasks/:id/replies/:requestId` |
+
+Instead of waiting in a loop, give the token a **Webhook URL** and receive a call
+when work finishes or needs an answer.
+
+The same actions, and the project tools, are also available as a catalog: `GET /api/v1/tools`
+lists what the token may call, with JSON schemas, and `POST /api/v1/tools/:name` calls one with its
+arguments as the JSON body. Check `isError` in the result even on an HTTP 200.
+
+A request that asks for a CLI, model or effort the token does not allow is refused
+(`token_agent_denied`, `token_model_denied`, `token_effort_denied`, `token_budget_denied`). Allowed
+values apply after defaults resolve, request first, then the token, the project and the account. A
+session cannot run unattended without the **Run without approval** scope.
+
+## Connect an external CLI to Sillage's MCP server
+
+This is the reverse of [connecting MCP servers](mcp-servers.md): an agent elsewhere uses Sillage as
+its server. Tools are filtered by the token's scopes and restricted to its projects.
+
+**Over HTTP**, for a client on another machine. Under **Settings › API & MCP**,
+**How to connect an MCP client** shows the three settings any client needs: the transport
+(streamable HTTP, not stdio or SSE), the URL, `https://<your-address>/api/v1/mcp`, and the
+authentication, an `Authorization: Bearer <token>` header. For Claude Code:
+
+```bash
+claude mcp add --transport http sillage https://<your-address>/api/v1/mcp \
+  --header "Authorization: Bearer <token>"
+```
+
+For Codex, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.sillage]
+url = "https://<your-address>/api/v1/mcp"
+bearer_token_env_var = "SILLAGE_TOKEN"
+```
+
+At most four MCP sessions stay open per token; the oldest closes beyond that.
+
+**Over stdio**, for a CLI on the Sillage machine, or from another workstation through SSH. The
+server, `sillage-mcp.mjs` in the installed release, runs with `node`, reads the database
+directly and trusts whoever can launch it: there is no token. The environment variable
+`SILLAGE_MCP_DB` points to the database, and `SILLAGE_MCP_PROJECT` limits it to one project.
+Details and paths are in the MCP guide linked above.
+
+> [!NOTE]
+> Messages between sessions stay inside Sillage: an external client has no session to receive
+> them. Instead it can read, steer, interrupt, reply to and message the sessions of its account.

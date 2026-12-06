@@ -1,0 +1,194 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/projects.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Créer et gérer des projets: guide de Sillage</title>
+  <meta name="description" content="Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/projects.html">
+  <link rel="alternate" type="text/markdown" href="projects.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/projects.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/projects.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/projects.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Créer et gérer des projets">
+  <meta property="og:description" content="Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/projects.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/projects.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-projects">Projets et code</a></p>
+          <h1>Créer et gérer des projets</h1>
+          <p class="lede">Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Ajouter au rail</span></span> > <span class="ui-path"><span class="ui">Nouveau projet</span></span></li><li><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Général</span></span></li><li><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Les réglages d’un projet, son propriétaire. Les membres d’un projet partagé (Server) y travaillent et lisent ses réglages. Chacun crée ses propres projets.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group" open><summary>Projets et code</summary><ul><li><a href="projects.html" aria-current="page">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group" open><summary>Projets et code</summary><ul><li><a href="projects.html" aria-current="page">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Un projet relie un dossier de l’hôte à tout ce que Sillage garde autour : conversations, board, tâches planifiées, fichiers, worktrees, consignes, mémoire et réglages. Les agents travaillent dans ce dossier. Chaque projet a son espace dans le rail, et sa colonne liste ses vues et ses sessions.</p>
+<h2 id="creer-un-projet">Créer un projet<a class="anchor" href="#creer-un-projet" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Clique sur <span class="ui-path"><span class="ui">Ajouter au rail</span></span> (le plus sous les marques de projets du rail), puis sur <span class="ui-path"><span class="ui">Nouveau projet</span></span>. Dans la palette, la commande s’appelle <span class="ui-path"><span class="ui">Ajouter un projet</span></span>.</li>
+<li>Sous <span class="ui-path"><span class="ui">Origine du workspace</span></span>, choisis d’où vient le dossier :
+<ul>
+<li><span class="ui-path"><span class="ui">Nouveau dossier</span></span> crée un dossier vide.</li>
+<li><span class="ui-path"><span class="ui">Dossier existant</span></span> pointe vers un dossier déjà présent sur l’hôte.</li>
+<li><span class="ui-path"><span class="ui">Cloner un dépôt</span></span> récupère un dépôt distant, puis crée le projet dessus.</li>
+<li><span class="ui-path"><span class="ui">Projet d’essai</span></span> écrit un petit dépôt avec des tests qui échouent exprès, pour essayer un agent sans risque.</li>
+</ul>
+</li>
+<li>Remplis le formulaire, puis clique sur le bouton en bas (<span class="ui-path"><span class="ui">Créer le projet</span></span> pour un dossier). Sillage ouvre une nouvelle conversation dans le projet ; après un clonage, <span class="ui-path"><span class="ui">Ouvrir le projet</span></span> t’y emmène.</li>
+</ol>
+<h3 id="nouveau-dossier">Nouveau dossier<a class="anchor" href="#nouveau-dossier" aria-label="Lien vers cette section">#</a></h3>
+<p>Donne le <span class="ui-path"><span class="ui">Nom</span></span>. Le <span class="ui-path"><span class="ui">Nom du dossier</span></span> le suit tant que tu ne le modifies pas, et se place dans le <span class="ui-path"><span class="ui">Dossier des projets</span></span>, que Sillage retient pour le projet suivant. <span class="ui-path"><span class="ui">Dossier qui sera créé</span></span> montre le chemin final.</p>
+<aside class="callout callout-warning" data-label="Attention">
+<p>Si le dossier des projets est lui-même un projet, ou porte le nom du nouveau dossier, Sillage prévient que le dossier serait imbriqué dedans (<span class="ui-path"><span class="ui">Ajouter ce dossier tel quel</span></span> enregistre le dossier tel quel).</p>
+</aside>
+<h3 id="dossier-existant">Dossier existant<a class="anchor" href="#dossier-existant" aria-label="Lien vers cette section">#</a></h3>
+<p>Saisis le <span class="ui-path"><span class="ui">Dossier principal</span></span> absolu, ou parcours l’arborescence. Rien n’est créé ni modifié dans le dossier.</p>
+<h3 id="cloner-un-depot">Cloner un dépôt<a class="anchor" href="#cloner-un-depot" aria-label="Lien vers cette section">#</a></h3>
+<p>Colle l’adresse du dépôt, ou choisis-en un dans ton compte GitHub quand un accès Git à GitHub est enregistré. Sillage propose le nom et le dossier à partir de l’adresse. Une barre de progression suit le clonage. Les dépôts privés demandent un accès Git enregistré : vois <a href="secrets-and-git.html">secrets et accès Git</a>.</p>
+<h3 id="options-des-formulaires">Options des formulaires<a class="anchor" href="#options-des-formulaires" aria-label="Lien vers cette section">#</a></h3>
+<ul>
+<li><strong>Dossiers liés</strong> : rattache d’autres dossiers dès le départ (voir plus bas).</li>
+<li><span class="ui-path"><span class="ui">Visibilité</span></span> (Server seulement) : <span class="ui-path"><span class="ui">Privé</span></span> ou <span class="ui-path"><span class="ui">Partagé</span></span>.</li>
+<li><span class="ui-path"><span class="ui">Consignes du projet</span></span> (sauf pour le projet d’essai) : où vivent les consignes du projet. Vois <a href="instructions-and-memory.html">consignes et mémoire</a>.</li>
+</ul>
+<h2 id="garder-des-projets-dans-le-rail">Garder des projets dans le rail<a class="anchor" href="#garder-des-projets-dans-le-rail" aria-label="Lien vers cette section">#</a></h2>
+<p>Le rail montre les projets que tu y gardes. <span class="ui-path"><span class="ui">Ajouter au rail</span></span> liste les autres sous <span class="ui-path"><span class="ui">Autres projets</span></span> : ouvre-en un, ou garde-le dans le rail. <span class="ui-path"><span class="ui">Gérer les projets</span></span> liste tous les projets que tu peux ouvrir, les tiens et les partagés. Pour sortir un projet du rail, fais un clic droit sur sa marque, ou passe par le menu <code>…</code> de sa colonne, et choisis <span class="ui-path"><span class="ui">Retirer du rail</span></span>. Fais glisser les marques pour les réordonner. Cela ne change que ton rail, jamais le projet.</p>
+<h2 id="reglages-du-projet">Réglages du projet<a class="anchor" href="#reglages-du-projet" aria-label="Lien vers cette section">#</a></h2>
+<p>Ouvre <span class="ui-path"><span class="ui">Réglages du projet</span></span> depuis la marque du projet dans sa colonne, ou depuis la vue <span class="ui-path"><span class="ui">Réglages</span></span>. La page a une section par sujet : <span class="ui-path"><span class="ui">Général</span></span>, <span class="ui-path"><span class="ui">Agents</span></span>, <span class="ui-path"><span class="ui">Consignes</span></span>, <span class="ui-path"><span class="ui">Mémoire</span></span>, <span class="ui-path"><span class="ui">Skills</span></span>, <span class="ui-path"><span class="ui">MCP</span></span>, <span class="ui-path"><span class="ui">Navigateurs</span></span> et <span class="ui-path"><span class="ui">Worktrees</span></span> (seulement pour un dépôt Git). L’adresse <code>/p/:project?section=&lt;nom&gt;</code> ouvre directement une section.</p>
+<p>Le propriétaire les voit toutes et les modifie. Un membre d’un projet partagé les lit sans rien changer, et ne voit pas <span class="ui-path"><span class="ui">Agents</span></span> ; <span class="ui-path"><span class="ui">Général</span></span> affiche le nom du propriétaire et le dossier.</p>
+<h3 id="general">Général<a class="anchor" href="#general" aria-label="Lien vers cette section">#</a></h3>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Général</span></span>.</li>
+<li>Modifie le <span class="ui-path"><span class="ui">Nom</span></span>, le <span class="ui-path"><span class="ui">Dossier principal</span></span> ou la <span class="ui-path"><span class="ui">Visibilité</span></span>.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Enregistrer</span></span>, ou sur <span class="ui-path"><span class="ui">Annuler</span></span> pour abandonner les modifications.</li>
+</ol>
+<p>Si des conversations existent, un changement de chemin est signalé : elles reprennent dans le nouveau dossier, tandis qu’un agent en cours garde l’ancien jusqu’à son prochain démarrage.</p>
+<p>L’interrupteur <span class="ui-path"><span class="ui">Points de reprise par tour</span></span> s’applique tout de suite. Vois <a href="files-editor-git.html#checkpoints-autour-de-chaque-tour">fichiers, éditeur et Git</a>.</p>
+<h3 id="image">Image<a class="anchor" href="#image" aria-label="Lien vers cette section">#</a></h3>
+<p>Sous <span class="ui-path"><span class="ui">Image du projet</span></span>, clique sur <span class="ui-path"><span class="ui">Choisir une image</span></span> (PNG, JPEG, GIF, WebP ou SVG), puis plus tard sur <span class="ui-path"><span class="ui">Remplacer l'image</span></span> ou <span class="ui-path"><span class="ui">Retirer</span></span>. L’image repère le projet dans le rail. Sans image, les agents sont invités à trouver un logo dans le dépôt ou à dessiner un substitut ; il est remplacé dès que le projet a une vraie image.</p>
+<h3 id="dossiers-hors-du-depot">Dossiers hors du dépôt<a class="anchor" href="#dossiers-hors-du-depot" aria-label="Lien vers cette section">#</a></h3>
+<p><span class="ui-path"><span class="ui">Dossiers liés</span></span> liste des dossiers en plus, comme une expérience à côté du dépôt.</p>
+<ol>
+<li>Dans <span class="ui-path"><span class="ui">Général</span></span>, clique sur le bouton <span class="ui-path"><span class="ui">Dossiers liés</span></span>.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Lier un dossier</span></span> et choisis un dossier de l’hôte.</li>
+<li>Pour en retirer un, clique sur le bouton de déliaison à côté de son chemin.</li>
+</ol>
+<p>Les dossiers liés apparaissent dans le panneau Fichiers de chaque session du projet, sur tous tes appareils, et le sélecteur de dossier les range sous <span class="ui-path"><span class="ui">Dossiers du projet</span></span>. Le dossier de travail de l’agent ne change pas. Un agent qui travaille pour le propriétaire du projet peut aussi lier un dossier qu’il a créé. Les membres voient la liste sans pouvoir la modifier.</p>
+<h2 id="partager-un-projet">Partager un projet<a class="anchor" href="#partager-un-projet" aria-label="Lien vers cette section">#</a></h2>
+<p>Sur Server, un projet est <span class="ui-path"><span class="ui">Privé</span></span> (visible par toi seul) ou <span class="ui-path"><span class="ui">Partagé</span></span> (visible par tous les comptes). Change-le sous <span class="ui-path"><span class="ui">Général</span></span>. Desktop n’a qu’un compte et pas ce choix.</p>
+<p>Les membres d’un projet partagé lancent des conversations et utilisent le board, les actions, les terminaux, les fichiers, les worktrees et les tâches planifiées. Ils lisent les réglages, consignes, mémoire, skills et serveurs MCP du projet sans les modifier. Un administrateur n’a aucun droit de plus dans un projet qui n’est pas le sien. Vois <a href="users-and-permissions.html">utilisateurs et permissions</a>.</p>
+<h2 id="laisser-un-projet-agir-sur-tes-autres-projets">Laisser un projet agir sur tes autres projets<a class="anchor" href="#laisser-un-projet-agir-sur-tes-autres-projets" aria-label="Lien vers cette section">#</a></h2>
+<p>Par défaut, les sessions d’un projet restent dedans. Pour qu’elles puissent chercher dans l’historique de tes autres projets, lire et modifier des cartes, lancer des actions et y démarrer des sessions :</p>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span></span>.</li>
+<li>Dans <span class="ui-path"><span class="ui">Outils des agents</span></span>, sous <span class="ui-path"><span class="ui">Portée</span></span>, active <span class="ui-path"><span class="ui">Agir sur mes autres projets</span></span>.</li>
+</ol>
+<p>Seul le propriétaire le peut. Le réglage joue aussi dans les sessions déjà en cours. Chaque session agit avec les droits de son propre compte, et les interrupteurs d’outils de chaque projet continuent de s’y appliquer. Réglage coupé, un agent interrogé sur un autre projet t’indique que le réglage existe.</p>
+<h2 id="supprimer-un-projet">Supprimer un projet<a class="anchor" href="#supprimer-un-projet" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Général</span></span>.</li>
+<li>En bas, clique sur <span class="ui-path"><span class="ui">Retirer</span></span> et confirme.</li>
+</ol>
+<p>La suppression arrête les sessions et les terminaux du projet et efface de Sillage ses conversations, son board, ses pièces jointes, ses skills de projet et ses réglages. Le dossier sur disque n’est pas touché. Seul le propriétaire peut retirer un projet, projet d’essai compris.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="interface-tour.html"><strong>S’orienter dans l’interface</strong><span>Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).</span></a><a href="users-and-permissions.html"><strong>Gérer les comptes et savoir qui peut changer quoi</strong><span>Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.</span></a><a href="files-editor-git.html"><strong>Parcourir les fichiers, éditer le code et relire les changements Git</strong><span>Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.</span></a><a href="worktrees.html"><strong>Travailler en parallèle avec les worktrees</strong><span>Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.</span></a><a href="board.html"><strong>Planifier le travail sur le board du projet</strong><span>Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.</span></a><a href="instructions-and-memory.html"><strong>Donner aux agents des consignes partagées et une mémoire de projet</strong><span>Écris les règles que suivent tous les agents, globales et par projet, et relis ce que les agents ont appris sur un projet.</span></a><a href="secrets-and-git.html"><strong>Stocker des secrets et donner un accès Git aux agents</strong><span>Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="personal-discussions.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Utiliser les discussions hors projet</strong></a><a class="guide-pager-next" href="files-editor-git.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Parcourir les fichiers, éditer le code et relire les changements Git</strong></a></nav>
+          <p class="guide-tools"><a href="projects.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/projects.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#creer-un-projet">Créer un projet</a></li><li><a href="#garder-des-projets-dans-le-rail">Garder des projets dans le rail</a></li><li><a href="#reglages-du-projet">Réglages du projet</a></li><li><a href="#partager-un-projet">Partager un projet</a></li><li><a href="#laisser-un-projet-agir-sur-tes-autres-projets">Laisser un projet agir sur tes autres projets</a></li><li><a href="#supprimer-un-projet">Supprimer un projet</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/projects.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

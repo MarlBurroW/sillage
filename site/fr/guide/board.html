@@ -1,0 +1,272 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/board.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planifier le travail sur le board du projet: guide de Sillage</title>
+  <meta name="description" content="Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/board.html">
+  <link rel="alternate" type="text/markdown" href="board.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/board.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/board.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/board.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Planifier le travail sur le board du projet">
+  <meta property="og:description" content="Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/board.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/board.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-planning">Planification et coordination</a></p>
+          <h1>Planifier le travail sur le board du projet</h1>
+          <p class="lede">Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Vues du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Board</span></span></li><li><span class="ui-path"><span class="ui">Le panneau</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Carte</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Toute personne qui travaille dans le projet (propriétaire ou membre) crée et modifie les cartes et lance des sessions depuis elles. Relier un dépôt GitHub et autoriser les agents à créer des tags, le propriétaire du projet.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group" open><summary>Planification et coordination</summary><ul><li><a href="board.html" aria-current="page">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group" open><summary>Planification et coordination</summary><ul><li><a href="board.html" aria-current="page">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Le board est la liste du travail d’un projet. Chaque tâche est une carte, avec un numéro, une
+description, des notes, des pièces jointes et les sessions qui ont travaillé dessus. Les cartes
+sont rangées en colonnes : tu les fais glisser de l’une à l’autre, ou tu laisses un agent les
+déplacer. Ouvre-le depuis la barre des vues du projet, sous <span class="ui-path"><span class="ui">Board</span></span>.</p>
+<h2 id="les-colonnes">Les colonnes<a class="anchor" href="#les-colonnes" aria-label="Lien vers cette section">#</a></h2>
+<p>Une carte est toujours dans l’une de cinq colonnes : <span class="ui-path"><span class="ui">À faire</span></span>,
+<span class="ui-path"><span class="ui">En cours</span></span>, <span class="ui-path"><span class="ui">À vérifier</span></span>, <span class="ui-path"><span class="ui">Terminé</span></span> et
+<span class="ui-path"><span class="ui">Abandonné</span></span>. Les deux dernières sont des colonnes de sortie, affichées par
+défaut ; <span class="ui-path"><span class="ui">Abandonné</span></span> n’apparaît que si elle contient des cartes. Dès qu’elles en
+contiennent, <span class="ui-path"><span class="ui">Terminées</span></span> dans l’en-tête du board les replie et les rouvre. Sur un écran
+étroit, le board montre une colonne à la fois, avec des onglets.</p>
+<p>Déplace une carte en la faisant glisser (un appui long sur un écran tactile), ou en choisissant la
+colonne dans le menu en haut de son panneau. Dans une colonne, <span class="ui-path"><span class="ui">Ordre des cartes</span></span> choisit
+l’ordre : <span class="ui-path"><span class="ui">Ordre manuel</span></span> (celui où tu poses les cartes), <span class="ui-path"><span class="ui">Arrivées récentes en tête</span></span> ou
+<span class="ui-path"><span class="ui">Arrivées anciennes en tête</span></span>. Ce choix n’appartient qu’à toi. Réordonner dans une colonne marche en
+ordre manuel ; glisser une carte vers une autre colonne marche dans tous les ordres. Le glisser est
+coupé tant qu’une recherche ou un filtre est actif.</p>
+<p>La recherche trouve les cartes par numéro, titre ou description ; <code>#18</code> trouve la carte 18 et, sur
+un board relié à GitHub, l’issue 18 aussi.</p>
+<h2 id="creer-et-modifier-une-carte">Créer et modifier une carte<a class="anchor" href="#creer-et-modifier-une-carte" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Clique sur <span class="ui-path"><span class="ui">Nouvelle carte</span></span> dans l’en-tête du board, ou sur le plus en haut d’une
+colonne pour en ajouter une directement dedans.</li>
+<li>Donne-lui un <span class="ui-path"><span class="ui">Titre</span></span>, et si tu veux une <span class="ui-path"><span class="ui">Description</span></span> et une
+<span class="ui-path"><span class="ui">Colonne</span></span>. Sur un board relié à GitHub, <span class="ui-path"><span class="ui">Où</span></span> choisit
+entre une carte locale et une issue.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Créer la carte</span></span>. Les fichiers s’ajoutent une fois la carte créée.</li>
+</ol>
+<p>Clique sur une carte pour l’ouvrir dans un panneau à droite, avec trois onglets :
+<span class="ui-path"><span class="ui">Détails</span></span> (description, tags, relations, pièces jointes),
+<span class="ui-path"><span class="ui">Activité</span></span> (notes) et <span class="ui-path"><span class="ui">Sessions</span></span>. Clique sur
+<span class="ui-path"><span class="ui">Modifier la carte</span></span> pour changer le titre ou la description, puis sur <span class="ui-path"><span class="ui">Enregistrer</span></span> (ou
+<kbd>Ctrl</kbd>+<kbd>Entrée</kbd>). La description est en Markdown. Écris <code>card:12</code> pour référencer
+une autre carte : la référence devient un lien, et la carte visée la liste sous
+<span class="ui-path"><span class="ui">Référencée par</span></span>.</p>
+<p>Les notes de l’onglet <span class="ui-path"><span class="ui">Activité</span></span> gardent ce que la session suivante ne retrouvera pas
+seule : une décision, une contrainte, une impasse. Toi et les agents les ajoutez avec
+<span class="ui-path"><span class="ui">Ajouter une note</span></span>. Les pièces jointes vont jusqu’à 20 Mo par fichier et les agents peuvent
+les lire.</p>
+<p>Supprimer une carte garde ses conversations. Le propriétaire du projet peut supprimer n’importe quelle
+carte ; les autres membres suppriment celles qu’ils ont créées.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>Les cartes n’ont pas de champ de priorité. Dis ce qui passe en premier avec la colonne, l’ordre
+manuel et les tags.</p>
+</aside>
+<h2 id="les-tags">Les tags<a class="anchor" href="#les-tags" aria-label="Lien vers cette section">#</a></h2>
+<p>Les tags classent les cartes. Chacun a un nom, une couleur et une description que les agents
+lisent pour savoir quand l’appliquer. Une carte en porte huit au plus.</p>
+<ol>
+<li>Ouvre une carte et clique sur <span class="ui-path"><span class="ui">Ajouter des tags</span></span> (ou <span class="ui-path"><span class="ui">Modifier les tags</span></span>).</li>
+<li>Choisis un tag, ou tape un nouveau nom et crée-le.</li>
+</ol>
+<p>Pour filtrer le board, ouvre le menu des tags dans la barre d’outils (<span class="ui-path"><span class="ui">Tags</span></span>) et
+coche un ou plusieurs tags. <span class="ui-path"><span class="ui">Tags du board</span></span>, dans le même menu, ouvre le catalogue :
+renomme un tag, change sa couleur, fusionne-le dans un autre (<span class="ui-path"><span class="ui">Fusionner dans</span></span>) ou
+supprime-le. Le supprimer l’enlève de ses cartes ; les cartes restent.</p>
+<p>Les agents taguent les cartes qu’ils créent ou modifient. Dans <span class="ui-path"><span class="ui">Tags du board</span></span>, le
+propriétaire du projet peut désactiver <span class="ui-path"><span class="ui ui-long">Les agents peuvent créer des tags</span></span> : les agents ne réutilisent alors que
+les tags existants.</p>
+<h2 id="relier-des-cartes-entre-elles">Relier des cartes entre elles<a class="anchor" href="#relier-des-cartes-entre-elles" aria-label="Lien vers cette section">#</a></h2>
+<p>Les relations disent comment deux cartes dépendent l’une de l’autre. Ouvre une carte, va à la section
+<span class="ui-path"><span class="ui">Relations</span></span> de <span class="ui-path"><span class="ui">Détails</span></span>, clique sur <span class="ui-path"><span class="ui">Ajouter une relation</span></span>,
+choisis le type, trouve l’autre carte par son numéro ou son titre, puis clique sur
+<span class="ui-path"><span class="ui">Ajouter le lien</span></span>.</p>
+<p>Les types : <span class="ui-path"><span class="ui">Bloque</span></span> et <span class="ui-path"><span class="ui">Est bloqué par</span></span>,
+<span class="ui-path"><span class="ui">Est lié à</span></span>, <span class="ui-path"><span class="ui">Est un doublon de</span></span> et
+<span class="ui-path"><span class="ui">A pour doublon</span></span>, <span class="ui-path"><span class="ui">Contient la sous-carte</span></span> et <span class="ui-path"><span class="ui">Est une sous-carte de</span></span>,
+<span class="ui-path"><span class="ui">Remplace</span></span> et <span class="ui-path"><span class="ui">Est remplacé par</span></span>. Une relation apparaît sur les
+deux cartes, chacune avec le sens correspondant. Les relations sont informatives : elles restent dans
+Sillage, même pour les cartes issues de GitHub, et elles ne bloquent rien.</p>
+<h2 id="afficher-les-issues-github-d-un-depot">Afficher les issues GitHub d’un dépôt<a class="anchor" href="#afficher-les-issues-github-d-un-depot" aria-label="Lien vers cette section">#</a></h2>
+<p>Tu peux relier le board à un dépôt GitHub. Ses issues apparaissent alors comme des cartes à côté
+de tes cartes locales ; les commentaires arrivent dans le fil de chaque carte, et déplacer une carte
+met à jour son issue.</p>
+<ol>
+<li>Ajoute d’abord un jeton GitHub dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accès git</span></span> (voir
+<a href="secrets-and-git.html">Secrets et accès Git</a>). Sillage lit et écrit les issues avec lui.</li>
+<li>Sur le board, clique sur <span class="ui-path"><span class="ui">Relier à GitHub</span></span>. Seul le propriétaire du projet voit le
+bouton.</li>
+<li>Saisis le <span class="ui-path"><span class="ui">Dépôt</span></span> sous la forme <code>owner/name</code> (il est prérempli depuis le remote
+origin du projet quand il y en a un).</li>
+<li>Choisis ce que deviennent les <span class="ui-path"><span class="ui">Nouvelles cartes</span></span> : <span class="ui-path"><span class="ui">Locales</span></span>
+(une carte reste dans Sillage jusqu’à ce que tu la publies) ou
+<span class="ui-path"><span class="ui">Sur GitHub</span></span> (chaque carte créée ici, par toi ou par un agent, devient une
+issue).</li>
+<li>Si tu veux, limite à <span class="ui-path"><span class="ui ui-long">Seulement les issues avec le label</span></span>, et règle <span class="ui-path"><span class="ui ui-long">Garder les issues fermées (jours)</span></span>,
+la durée pendant laquelle les issues fermées restent sur le board.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Relier</span></span>.</li>
+</ol>
+<p>Sous <span class="ui-path"><span class="ui">Colonnes et labels</span></span>, règle les labels qui marquent En cours et À vérifier côté GitHub,
+qui ne connaît que ouvert et fermé. <span class="ui-path"><span class="ui">Terminé</span></span> ferme l’issue,
+<span class="ui-path"><span class="ui">Abandonné</span></span> la ferme comme non planifiée.</p>
+<p>Une fois relié, un filtre (<span class="ui-path"><span class="ui">Origine des cartes</span></span>) montre les cartes
+<span class="ui-path"><span class="ui">Toutes</span></span>, <span class="ui-path"><span class="ui">Locales</span></span> ou <span class="ui-path"><span class="ui">GitHub</span></span>.
+Clique sur le bouton du dépôt dans l’en-tête pour rouvrir la boîte de dialogue,
+<span class="ui-path"><span class="ui">Synchroniser</span></span> ou (le propriétaire) <span class="ui-path"><span class="ui">Délier</span></span>. Délier ne change rien
+sur GitHub : les cartes GitHub sans sessions, fichiers ni notes locales quittent le board, les autres
+restent comme cartes locales, et <span class="ui-path"><span class="ui ui-long">Garder toutes les cartes GitHub, en cartes locales</span></span> les garde toutes.</p>
+<p>Sur une carte issue d’une issue, le menu <span class="ui-path"><span class="ui">GitHub</span></span> propose un lien vers l’issue sur
+GitHub et <span class="ui-path"><span class="ui">Ne plus suivre l'issue</span></span>. Une carte locale peut être envoyée avec
+<span class="ui-path"><span class="ui">Publier sur GitHub</span></span> : elle devient une issue, publique si le dépôt l’est. Une note sur une
+carte liée à une issue peut aussi être publiée en commentaire de l’issue, publique si le dépôt l’est.</p>
+<p>L’onglet <span class="ui-path"><span class="ui">Maintenance</span></span> de la même boîte de dialogue fait ouvrir des sessions par
+les nouvelles issues et les commentaires ; il est traité dans
+<a href="webhooks-and-issues.html">webhooks et issues</a>.</p>
+<h2 id="lancer-une-session-depuis-une-carte">Lancer une session depuis une carte<a class="anchor" href="#lancer-une-session-depuis-une-carte" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Clique sur le bouton de lancement d’une carte (ou sur <span class="ui-path"><span class="ui">Lancer une session</span></span> /
+<span class="ui-path"><span class="ui">Nouvelle session</span></span> dans le panneau de la carte). Les colonnes de sortie ne le proposent
+que dans le panneau.</li>
+<li>Choisis le <span class="ui-path"><span class="ui">CLI</span></span> (quand plusieurs sont installés), puis le modèle et l’effort.
+Le panneau se rouvre sur tes derniers choix.</li>
+<li>Dans un projet Git, choisis le <span class="ui-path"><span class="ui">Dossier de travail</span></span> : <span class="ui-path"><span class="ui">Worktree de la carte</span></span>
+(par défaut : un <a href="worktrees.html">worktree</a> par carte, pour que les sessions en parallèle ne
+partagent pas de dossier ; une carte qui en a déjà un le reprend) ou
+<span class="ui-path"><span class="ui">Dossier du projet</span></span>.</li>
+<li>Écris si tu veux une <span class="ui-path"><span class="ui">Consigne en plus</span></span> ; les dernières sont proposées sous
+<span class="ui-path"><span class="ui">Consignes récentes</span></span>. Quand le projet a des topics, choisis aussi le
+<span class="ui-path"><span class="ui">Topic</span></span>, voir <a href="topics.html">topics</a>.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Lancer</span></span>. Le board reste ouvert, et une notification mène à la
+nouvelle session.</li>
+</ol>
+<p>Une carte en <span class="ui-path"><span class="ui">À faire</span></span> passe en <span class="ui-path"><span class="ui">En cours</span></span> quand une session
+démarre depuis elle. <span class="ui-path"><span class="ui">Plus d'options</span></span> ouvre plutôt la page complète de nouvelle conversation,
+pour les pièces jointes et les mentions. Une fois que la carte a des sessions,
+<span class="ui-path"><span class="ui">Reprendre la session</span></span> dans son panneau rouvre la plus récente.</p>
+<p>Pour lancer plusieurs cartes d’un coup, clique sur <span class="ui-path"><span class="ui">Sélectionner</span></span>, choisis les cartes (ou
+<kbd>Maj</kbd>-clic), puis <span class="ui-path"><span class="ui">Lancer</span></span>. Chaque carte a sa propre session ; un refus
+n’arrête pas les autres, et les échecs sont listés.</p>
+<p>Une carte indique quand une session y travaille, combien de sessions et de cartes liées elle a, et
+l’état des worktrees utilisés. Enregistre d’abord les modifications en attente : le bouton de lancement
+les attend.</p>
+<h2 id="rattacher-une-session-a-une-carte">Rattacher une session à une carte<a class="anchor" href="#rattacher-une-session-a-une-carte" aria-label="Lien vers cette section">#</a></h2>
+<p>Les sessions lancées depuis une carte lui sont rattachées. Pour toute autre session du projet, ouvre
+la conversation et utilise le bouton carte de son en-tête : <span class="ui-path"><span class="ui">Lier à une carte</span></span>. Cherche par
+numéro, titre ou tag, choisis la carte, et le board compte la session comme du travail sur elle.
+Seul le propriétaire de la conversation peut la rattacher ou la détacher
+(<span class="ui-path"><span class="ui">Détacher</span></span>). Les agents peuvent faire de même avec leurs outils du board et,
+dans le projet, modifier des cartes, laisser des notes, créer des cartes et fermer ou rouvrir des
+issues liées ; le propriétaire du projet peut désactiver cette famille d’outils, voir
+<a href="agent-tools.html">outils des agents</a>.</p>
+<h2 id="voir-la-carte-a-cote-de-la-conversation">Voir la carte à côté de la conversation<a class="anchor" href="#voir-la-carte-a-cote-de-la-conversation" aria-label="Lien vers cette section">#</a></h2>
+<p>Une session rattachée affiche le numéro et le titre de la carte dans son en-tête, et l’onglet
+<span class="ui-path"><span class="ui">Carte</span></span> du panneau latéral contient la carte entière : modifie-la, ajoute des notes,
+change sa colonne. Le bouton carte de l’en-tête l’affiche ou la masque, et <span class="ui-path"><span class="ui">Changer</span></span>
+la remplace par une autre.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="topics.html"><strong>Regrouper sessions et cartes par topic</strong><span>Range les sessions et les cartes d’un projet par topic, avec un nom et une couleur, et filtre le board sur un topic.</span></a><a href="worktrees.html"><strong>Travailler en parallèle avec les worktrees</strong><span>Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.</span></a><a href="coordinate-sessions.html"><strong>Faire travailler des sessions ensemble</strong><span>Laisse une session écrire à une autre, attendre qu’elle ait fini, déléguer du travail à une nouvelle session et atteindre tes autres projets.</span></a><a href="webhooks-and-issues.html"><strong>Démarrer du travail depuis des événements extérieurs</strong><span>Démarre une session quand un service appelle un webhook ou quand une issue GitHub arrive, et laisse les agents sans surveillance te poser une question à laquelle répondre plus tard.</span></a><a href="secrets-and-git.html"><strong>Stocker des secrets et donner un accès Git aux agents</strong><span>Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.</span></a><a href="agent-tools.html"><strong>Choisir les outils que Sillage donne à tes agents</strong><span>Active ou coupe les familles d’outils de Sillage pour toute l’instance et pour chaque projet, et sache quels outils restent toujours actifs.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="services-and-resources.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Voir ce qui tourne sur l’hôte et ce que ça coûte</strong></a><a class="guide-pager-next" href="topics.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Regrouper sessions et cartes par topic</strong></a></nav>
+          <p class="guide-tools"><a href="board.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/board.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#les-colonnes">Les colonnes</a></li><li><a href="#creer-et-modifier-une-carte">Créer et modifier une carte</a></li><li><a href="#les-tags">Les tags</a></li><li><a href="#relier-des-cartes-entre-elles">Relier des cartes entre elles</a></li><li><a href="#afficher-les-issues-github-d-un-depot">Afficher les issues GitHub d’un dépôt</a></li><li><a href="#lancer-une-session-depuis-une-carte">Lancer une session depuis une carte</a></li><li><a href="#rattacher-une-session-a-une-carte">Rattacher une session à une carte</a></li><li><a href="#voir-la-carte-a-cote-de-la-conversation">Voir la carte à côté de la conversation</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/board.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

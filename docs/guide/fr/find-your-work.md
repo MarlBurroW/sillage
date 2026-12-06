@@ -1,0 +1,72 @@
+---
+source: 7425f52240c5
+title: Retrouver conversations, fichiers et commandes
+nav: Recherche et palette
+summary: Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.
+who: Tout le monde, dans les projets qu'il peut ouvrir. L'apparence de la liste des sessions est personnelle à chaque compte.
+editions: [desktop, server]
+where: ["{{ui:shell.search}}", "{{ui:shortcuts.title}}", "{{ui:settings.title > settings.section.appearance > appearance.category.interface}} | /settings/apparence"]
+keywords: [recherche, texte intégral, palette, palette de commandes, ctrl k, cmd k, raccourcis, clavier, filtre, archivées, favoris, préréglages, liste des sessions, retrouver]
+features: [search, command-palette, keyboard-shortcuts]
+related: [conversations, projects, board, session-wall, appearance-and-preferences, activity-and-notifications]
+---
+
+![La palette de recherche qui trouve une carte, une conversation et des extraits de messages](screenshot:search)
+
+## Ouvrir la palette
+
+Appuie sur <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> sur Mac), ou clique sur {{ui:shell.search}} en haut du rail. {{ui:search.empty.start}}
+
+Avant de taper, la palette place en premier ce qui t'attend ({{ui:search.group.attention}}) : les sessions qui demandent une réponse, celles qui ont échoué sans que tu l'aies vu, et les décisions ouvertes. Viennent ensuite tes conversations récentes et des raccourcis.
+
+Tape pour filtrer. Les résultats sont classés par nature : d'abord les éléments nommés (projets, conversations, cartes, automatisations, skills, serveurs MCP, réglages, actions, commandes), puis les fichiers, puis les extraits de messages.
+
+- **Messages** : à partir de trois caractères, la palette cherche dans le texte de tes conversations, le dernier mot étant pris comme début de mot. Les extraits montrent la correspondance ; ouvre-en un pour aller dans le fil. La recherche couvre ce que toi et les agents avez écrit, pas les titres de conversations (ceux-ci se filtrent pendant que tu tapes), et laisse de côté les conversations archivées.
+- **Portée** : dans un projet, la palette cherche d'abord dans ce projet et affiche une pastille à son nom. Appuie sur <kbd>Tab</kbd> quand le texte tapé nomme un projet pour restreindre la recherche à lui ; sinon, <kbd>Tab</kbd> passe d'un groupe de résultats au suivant. Appuie sur <kbd>Retour arrière</kbd> au début du champ, ou de nouveau sur <kbd>Ctrl</kbd> <kbd>K</kbd>, pour chercher partout ; {{ui:search.widen}} liste les résultats des autres projets quand rien ne correspond ici.
+- **Préfixes** : commence par `>` pour les commandes, `#` pour les cartes et `/` pour les fichiers.
+- **Ouvrir à côté** : <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ouvre le résultat dans un nouvel onglet (une nouvelle fenêtre sur Desktop).
+- **Créer** : dans un projet, un texte de trois caractères ou plus propose {{ui:search.create.session}} et {{ui:search.create.card}} à partir de lui.
+- **Actions sur la conversation ouverte** : quand une conversation est ouverte, la palette liste ses actions : la renommer, l'archiver, la lier à une carte, la ranger dans un topic, l'exporter, ouvrir un onglet du panneau, etc. Elle lance aussi les actions du projet et applique un thème d’apparence.
+
+La recherche de messages ne voit que ce que tu peux ouvrir : tes discussions personnelles, et les conversations de tes propres projets et des projets partagés.
+
+## Chercher dans une conversation
+
+Clique sur {{ui:conversation.search}} dans l'en-tête, ou appuie sur <kbd>Ctrl</kbd> <kbd>F</kbd>. Tape dans {{ui:thread.search.placeholder}}, puis utilise {{ui:thread.search.next}} et {{ui:thread.search.previous}} ; le champ indique sur quelle correspondance tu es.
+
+## Utiliser le clavier
+
+Appuie sur <kbd>?</kbd>, ou cherche « {{ui:shortcuts.title}} » dans la palette, pour la liste. Sur Mac, <kbd>Ctrl</kbd> devient <kbd>Cmd</kbd> et <kbd>Alt</kbd> devient <kbd>Option</kbd>.
+
+| Touches | Fait |
+| --- | --- |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> | {{ui:shortcuts.palette}} |
+| <kbd>Ctrl</kbd> <kbd>F</kbd> | {{ui:shortcuts.find}} |
+| <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd> | {{ui:shortcuts.newConversation}} |
+| <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>Alt</kbd> <kbd>↓</kbd> | {{ui:shortcuts.previousSession}} / {{ui:shortcuts.nextSession}} |
+| <kbd>Ctrl</kbd> <kbd>.</kbd> | {{ui:shortcuts.togglePanel}} |
+| <kbd>Ctrl</kbd> <kbd>B</kbd> | {{ui:shortcuts.toggleColumn}} |
+| <kbd>/</kbd> | {{ui:shortcuts.focusComposer}} |
+| <kbd>?</kbd> | {{ui:shortcuts.help}} |
+
+<kbd>/</kbd> et <kbd>?</kbd> ne font rien quand tu tapes dans un champ. Les terminaux et l'éditeur de code gardent ces touches pour eux. La session suivante et la précédente suivent l'ordre et le filtre de la colonne.
+
+## Parcourir et filtrer la liste des sessions
+
+Sélectionner un projet dans le rail liste ses sessions dans la colonne. Activité rassemble, tous projets confondus, les sessions qui attendent une réponse ({{ui:shell.activity.awaiting}}), celles qui tournent ({{ui:shell.activity.running}}), celles qui ont du nouveau ({{ui:shell.activity.unread}}) et tes {{ui:shell.favorites.heading}}. Vois [activité et notifications](activity-and-notifications.md) et le [mur de sessions](session-wall.md).
+
+Dans la colonne d'un projet :
+
+1. Clique sur {{ui:shell.sessions.filter}} (la loupe à côté du titre), puis tape dans {{ui:shell.sessions.search}}. Le filtre porte sur les titres et sur les noms de worktree ou de branche. {{ui:shell.sessions.clear}} le vide, <kbd>Échap</kbd> le ferme.
+2. Les sessions rangées sous des topics se replient et se déplient ; le filtre ouvre les groupes qui correspondent. Vois les [topics](topics.md).
+3. Les sessions archivées sont au bas de la colonne sous « Archivées », repliées. Ouvre ce pli pour les lire, et utilise {{ui:shell.conversation.unarchive}} sur une ligne pour en ramener une.
+4. {{ui:shell.refresh}} recharge la liste depuis le menu `…` de la colonne.
+
+Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son menu `…` pour renommer, mettre en favori, classer dans un topic ou archiver (vois les [conversations](conversations.md)).
+
+### Choisir ce que chaque ligne montre
+
+1. Ouvre {{ui:settings.title > settings.section.appearance}} et la catégorie {{ui:appearance.category.interface}}.
+2. Sous {{ui:sessionRows.title}}, choisis un préréglage. Un aperçu en dessous montre tes dernières sessions dessinées avec lui.
+
+Les préréglages vont de {{ui:sessionRows.minimal}} (titre, état et worktree) à {{ui:sessionRows.complete}} : {{ui:sessionRows.standard}} (par défaut) ajoute l'âge, la carte et le favori ; {{ui:sessionRows.status}} dit ce que fait une session et depuis combien de temps ; {{ui:sessionRows.model}} montre le modèle, l'effort et le compte ; {{ui:sessionRows.git}} montre la branche, les commits, les fichiers et la pull request ; {{ui:sessionRows.usage}} montre le coût, les tokens, le contexte et les tours ; {{ui:sessionRows.organisation}} montre la carte, l'origine, le propriétaire et la création ; {{ui:sessionRows.message}} montre le début du dernier message. Ce choix suit ton compte sur tous tes appareils.

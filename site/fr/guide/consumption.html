@@ -1,0 +1,195 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/consumption.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comprendre la consommation de tokens et le coût: guide de Sillage</title>
+  <meta name="description" content="Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/consumption.html">
+  <link rel="alternate" type="text/markdown" href="consumption.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/consumption.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/consumption.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/consumption.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Comprendre la consommation de tokens et le coût">
+  <meta property="og:description" content="Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/consumption.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/consumption.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-insights">Suivi et partage</a></p>
+          <h1>Comprendre la consommation de tokens et le coût</h1>
+          <p class="lede">Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Consommation</span></span></li><li><span class="ui-path"><span class="ui ui-long">Personnaliser la barre d’état</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Chacun voit la page de consommation, qui couvre toute l’instance. Seul un administrateur actualise la liste des prix.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group" open><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html" aria-current="page">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group" open><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html" aria-current="page">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Les agents tournent sur des abonnements ou des clés d’API, et ni les uns ni les autres ne disent grand-chose de ce qu’un travail a consommé. Sillage enregistre les tokens de chaque tour terminé et les valorise aux prix publics de l’API, pour que tu voies où part l’usage : quel agent, quel modèle, quel projet, quel compte Sillage ou quelle session.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>Le coût est un équivalent, pas une facture. Il applique le prix public standard de chaque modèle aux tokens qu’il a traités, que tu paies par abonnement ou par clé. Sur un abonnement, rien de tout cela n’est facturé : c’est ce que le même travail coûterait par l’API.</p>
+</aside>
+<h2 id="ouvrir-la-page-de-consommation">Ouvrir la page de consommation<a class="anchor" href="#ouvrir-la-page-de-consommation" aria-label="Lien vers cette section">#</a></h2>
+<p>Clique sur <span class="ui-path"><span class="ui">Consommation</span></span> dans le rail, ou passe par la palette de commandes. La page montre toute l’instance, pour tous les comptes : elle répond à « que consomme cette machine », et elle nomme les projets sans les ouvrir. Desktop n’a qu’un compte : elle ne montre alors que ta propre consommation.</p>
+<p>Choisis la <span class="ui-path"><span class="ui">Période</span></span> en haut : <span class="ui-path"><span class="ui">7 jours</span></span>, <span class="ui-path"><span class="ui">30 jours</span></span> (par défaut), <span class="ui-path"><span class="ui">90 jours</span></span>, <span class="ui-path"><span class="ui">12 mois</span></span> ou <span class="ui-path"><span class="ui">Tout</span></span>. Le choix est gardé dans l’adresse : tu peux la mettre en favori ou la partager.</p>
+<h2 id="lire-les-chiffres">Lire les chiffres<a class="anchor" href="#lire-les-chiffres" aria-label="Lien vers cette section">#</a></h2>
+<p>Quatre tuiles ouvrent la page :</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Coût équivalent API</span></span> : le total aux prix publics.</li>
+<li><span class="ui-path"><span class="ui">Tokens traités</span></span> : tout ce qui a été traité, avec la part lue depuis le cache.</li>
+<li><span class="ui-path"><span class="ui">Tokens générés</span></span> : ce que les modèles ont écrit, face à l’entrée fraîche.</li>
+<li><span class="ui-path"><span class="ui">Sessions</span></span> : le nombre de sessions, avec le coût moyen.</li>
+</ul>
+<p>Un graphique en dessous montre la période <span class="ui-path"><span class="ui">Par jour</span></span>, ou <span class="ui-path"><span class="ui">Par mois</span></span> quand elle dépasse environ trois mois, une couleur par CLI. Fais basculer sa <span class="ui-path"><span class="ui">Mesure</span></span> entre <span class="ui-path"><span class="ui">Coût</span></span> et <span class="ui-path"><span class="ui">Tokens</span></span>. Les flèches du clavier passent d’une barre à l’autre, et les tableaux dessous reprennent les mêmes chiffres.</p>
+<p>Sous le graphique, un tableau à la fois, choisi avec les onglets <span class="ui-path"><span class="ui">Répartition</span></span> :</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Onglet</th>
+<th>Lignes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="ui-path"><span class="ui">CLI</span></span></td>
+<td>Une par CLI d’agent</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Modèle</span></span></td>
+<td>Une par modèle, avec son prix par million de tokens en entrée et en sortie</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Projet</span></span></td>
+<td>Une par projet, avec un lien vers lui, plus le travail hors de tout projet</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Compte</span></span></td>
+<td>Une par compte Sillage (pas par compte d’agent), affiché seulement quand plus d’un compte a consommé sur la période</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Session</span></span></td>
+<td>Les sessions les plus coûteuses de la période, avec un lien vers leur conversation</td>
+</tr>
+</tbody>
+</table></div>
+<p>Chaque ligne donne <span class="ui-path"><span class="ui">Entrée</span></span>, <span class="ui-path"><span class="ui">Sortie</span></span>, <span class="ui-path"><span class="ui">Lecture cache</span></span>, <span class="ui-path"><span class="ui">Écriture cache</span></span> et le coût, avec une barre qui montre sa part de la ligne la plus coûteuse. Les chiffres incluent les modèles auxiliaires et les sous-agents que les CLI rapportent.</p>
+<p>À savoir :</p>
+<ul>
+<li>Les lectures et écritures de cache sont facturées à leurs propres tarifs, et le prix d’aujourd’hui s’applique aux tokens passés : une correction de prix corrige aussi le passé.</li>
+<li>Le calcul laisse de côté les paliers de long contexte, le traitement prioritaire et les outils facturés à la requête, comme la recherche web. <span class="ui-path"><span class="ui">Comment c’est calculé</span></span>, au bas de la page, le détaille.</li>
+<li>Un modèle sans prix public voit ses tokens comptés mais n’affiche pas de coût, et un avis le nomme (<span class="ui-path"><span class="ui">Pas de prix public</span></span>).</li>
+<li>Juste après une mise à jour, les sessions passées peuvent être encore en cours de lecture, et les chiffres grossissent un moment.</li>
+<li>Les prix viennent de listes publiques (LiteLLM et models.dev) et d’une copie livrée avec Sillage en secours. La page indique laquelle est utilisée et la date de la dernière vérification. Un administrateur peut cliquer sur <span class="ui-path"><span class="ui">Mettre à jour les prix</span></span>.</li>
+</ul>
+<h2 id="voir-ce-qu-une-session-a-coute">Voir ce qu’une session a coûté<a class="anchor" href="#voir-ce-qu-une-session-a-coute" aria-label="Lien vers cette section">#</a></h2>
+<p>Survole une session dans la colonne de navigation pour ouvrir ses détails, ou clique sur le bouton d’information de sa ligne (la seule façon sur un écran tactile, où il ouvre le même résumé, épinglé). Les détails montrent :</p>
+<ul>
+<li><strong><span class="ui-path"><span class="ui">Coût</span></span></strong> : le coût équivalent API aux prix publics. Survole le chiffre pour voir les tokens d’entrée, de sortie et en cache.</li>
+<li><strong><span class="ui-path"><span class="ui">Outils</span></span></strong> : le nombre d’appels d’outils, avec combien ont échoué, et <strong><span class="ui-path"><span class="ui">Outils les plus utilisés</span></span></strong> classés en dessous.</li>
+<li><strong><span class="ui-path"><span class="ui">Tours</span></span></strong> : le nombre de tours de la session.</li>
+<li>La jauge de la fenêtre de contexte, l’état du worktree et la carte liée, s’il y en a une.</li>
+<li>Le modèle, le compte sur lequel la session tourne et la taille de son historique.</li>
+</ul>
+<p>Le coût est calculé exactement comme sur la page de consommation. La liste des sessions peut aussi afficher coût, tokens, contexte et tours sur chaque ligne : choisis le préréglage <span class="ui-path"><span class="ui">Usage</span></span> ou <span class="ui-path"><span class="ui">Complète</span></span> dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Apparence</span></span>, voir <a href="appearance-and-preferences.html">appearance-and-preferences</a>.</p>
+<h2 id="afficher-le-cout-dans-la-barre-d-etat">Afficher le coût dans la barre d’état<a class="anchor" href="#afficher-le-cout-dans-la-barre-d-etat" aria-label="Lien vers cette section">#</a></h2>
+<p>Dans une conversation, la barre d’état peut montrer le coût de la session. Clique sur <span class="ui-path"><span class="ui ui-long">Personnaliser la barre d’état</span></span>, active <span class="ui-path"><span class="ui">Coût équivalent API</span></span> et fais-le glisser où tu veux. <span class="ui-path"><span class="ui">Tokens de la session</span></span> (actif par défaut) et <span class="ui-path"><span class="ui">Tokens du dernier tour</span></span> se placent à côté. L’élément de coût se masque quand il vaut zéro. Voir <a href="composer-and-status-line.html">composer-and-status-line</a>.</p>
+<p>Pour les quotas d’abonnement plutôt que le coût, voir <a href="usage-limits.html">usage-limits</a>.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="usage-limits.html"><strong>Gérer les limites d’abonnement et reprendre après elles</strong><span>Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.</span></a><a href="agent-accounts.html"><strong>Utiliser plusieurs comptes par agent</strong><span>Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.</span></a><a href="composer-and-status-line.html"><strong>Régler le composeur et la barre d'état</strong><span>Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.</span></a><a href="find-your-work.html"><strong>Retrouver conversations, fichiers et commandes</strong><span>Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</span></a><a href="appearance-and-preferences.html"><strong>Régler ton apparence et tes préférences personnelles</strong><span>Change le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, la langue de l’interface, les sons, la radio, les flux d’actualités et la dictée.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="session-wall.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Suivre plusieurs sessions côte à côte</strong></a><a class="guide-pager-next" href="benchmarks.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Comparer des agents et des modèles sur le même prompt</strong></a></nav>
+          <p class="guide-tools"><a href="consumption.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/consumption.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#ouvrir-la-page-de-consommation">Ouvrir la page de consommation</a></li><li><a href="#lire-les-chiffres">Lire les chiffres</a></li><li><a href="#voir-ce-qu-une-session-a-coute">Voir ce qu’une session a coûté</a></li><li><a href="#afficher-le-cout-dans-la-barre-d-etat">Afficher le coût dans la barre d’état</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/consumption.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

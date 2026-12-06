@@ -1,0 +1,235 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/activity-and-notifications.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Savoir quand Sillage a besoin de toi: guide de Sillage</title>
+  <meta name="description" content="Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/activity-and-notifications.html">
+  <link rel="alternate" type="text/markdown" href="activity-and-notifications.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/activity-and-notifications.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/activity-and-notifications.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/activity-and-notifications.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Savoir quand Sillage a besoin de toi">
+  <meta property="og:description" content="Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/activity-and-notifications.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/activity-and-notifications.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-automation">Automatisation</a></p>
+          <h1>Savoir quand Sillage a besoin de toi</h1>
+          <p class="lede">Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Le rail : tes espaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Activité</span></span></li><li><span class="ui-path"><span class="ui">Le rail : tes espaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span></li><li><span class="ui-path"><span class="ui">Décisions</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Sons</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Chaque compte voit et traite ses propres sessions, décisions et notifications. Les sons se règlent par appareil ; le push s’active par appareil, et ce qui te notifie vaut pour tous tes appareils. Les notifications push n’existent que sur Server.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group" open><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html" aria-current="page">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group" open><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html" aria-current="page">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Les agents travaillent souvent pendant que tu fais autre chose. Sillage sépare ce qui attend ta
+réponse de ce qui t’informe seulement, pour que tu puisses partir et revenir au bon moment.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Où</th>
+<th>Ce que ça contient</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Activité</strong></td>
+<td>Les sessions qui t’attendent (une permission, une question, un plan), les décisions à prendre, les sessions en cours et les conversations avec des changements non lus. Tout ce qui appelle une réponse.</td>
+</tr>
+<tr>
+<td><strong>Notifications</strong></td>
+<td>Les messages qui n’attendent personne : le résultat d’une tâche planifiée, une mise à jour, un site qui a déconnecté un profil de navigateur.</td>
+</tr>
+<tr>
+<td>Titre de l’onglet, favicon, sons, push</td>
+<td>Les mêmes événements, hors de la fenêtre de Sillage.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="voir-ce-qui-t-attend-dans-l-activite">Voir ce qui t’attend dans l’Activité<a class="anchor" href="#voir-ce-qui-t-attend-dans-l-activite" aria-label="Lien vers cette section">#</a></h2>
+<p>Choisis <span class="ui-path"><span class="ui">Activité</span></span> dans le rail. Sa colonne regroupe les conversations de tous
+les projets :</p>
+<ul>
+<li><span class="ui-path"><span class="ui">À débloquer</span></span> : les sessions bloquées sur une demande, les décisions à prendre et
+les exécutions de benchmark bloquées sur une demande. Réponds depuis la conversation ; la ligne
+quitte la liste une fois traitée.</li>
+<li><span class="ui-path"><span class="ui">En cours</span></span> : les sessions qui travaillent.</li>
+<li><span class="ui-path"><span class="ui">Non lues</span></span> : les conversations qui ont changé pendant que tu étais ailleurs.</li>
+<li><span class="ui-path"><span class="ui">Favoris</span></span> et tes <span class="ui-path"><span class="ui">Vues</span></span> enregistrées.</li>
+</ul>
+<p>À côté de la colonne, la page est le mur de sessions : cliquer sur un titre le remplit avec cette
+section, et cliquer sur une ligne met sa tuile au premier plan. Voir <a href="session-wall.html">le mur de sessions</a>.
+Quand rien n’attend, la colonne le dit (<span class="ui-path"><span class="ui ui-long">Rien ne t’attend et aucune session ne tourne.</span></span>).</p>
+<p>L’entrée Activité du rail affiche une pastille avec le nombre de sessions et de décisions qui
+t’attendent : tu la vois depuis n’importe quel projet. L’entrée Notifications affiche un point tant
+que des messages ne sont pas lus.</p>
+<h2 id="repondre-a-une-decision">Répondre à une décision<a class="anchor" href="#repondre-a-une-decision" aria-label="Lien vers cette section">#</a></h2>
+<p>Une tâche planifiée, une automatisation par webhook ou la maintenance GitHub peut te demander de
+trancher sans surveillance. La question apparaît en toast (<span class="ui-path"><span class="ui">Décision à prendre</span></span>) et en ligne
+sous <span class="ui-path"><span class="ui">À décider</span></span> dans l’Activité. Clique sur <span class="ui-path"><span class="ui">Répondre</span></span>,
+choisis une réponse suggérée ou écris la tienne, puis <span class="ui-path"><span class="ui">Envoyer</span></span>.
+<span class="ui-path"><span class="ui">Plus tard</span></span> la laisse en attente. L’icône d’historique de la colonne Activité
+(<span class="ui-path"><span class="ui">Toutes les décisions</span></span>) ouvre la page <span class="ui-path"><span class="ui">Décisions</span></span>, avec
+<span class="ui-path"><span class="ui">En attente</span></span> et <span class="ui-path"><span class="ui">Toutes</span></span> (répondues, expirées, retirées). Leur mise
+en place est décrite dans <a href="webhooks-and-issues.html#laisser-un-agent-sans-surveillance-te-poser-une-question">webhooks et issues</a>.</p>
+<h2 id="lire-tes-notifications">Lire tes notifications<a class="anchor" href="#lire-tes-notifications" aria-label="Lien vers cette section">#</a></h2>
+<p>Choisis <span class="ui-path"><span class="ui">Notifications</span></span> dans le rail. Une notification est un message qui n’appelle
+pas de réponse. Ouvre-en une pour la lire, avec ses détails, les fichiers que la tâche a joints et
+les liens vers la session ou la tâche (<span class="ui-path"><span class="ui">Ouvrir la session</span></span>,
+<span class="ui-path"><span class="ui">Ouvrir la tâche</span></span>). Certaines portent un bouton d’action, comme
+<span class="ui-path"><span class="ui">Mettre à jour</span></span> ou <span class="ui-path"><span class="ui">Relancer</span></span>.</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Tout marquer comme lu</span></span> remet le compteur de non-lus à zéro.</li>
+<li>Un message qui se répète (une vérification qui échoue chaque heure, le même avertissement de
+disque) fusionne en une seule entrée qui indique combien de fois il est venu
+(<span class="ui-path"><span class="ui">Répétitions</span></span>), au lieu de s’empiler.</li>
+<li><span class="ui-path"><span class="ui">Supprimer</span></span> en supprime une. <span class="ui-path"><span class="ui ui-long">Supprimer les notifications lues</span></span> supprime celles
+que tu as lues, et une notification ouverte peut aussi supprimer tout ce qui vient de sa source.
+Les fichiers partent avec elles.</li>
+<li>Sur la carte d’une tâche ou sur sa notification, <span class="ui-path"><span class="ui">Couper ses notifications</span></span> fait taire ce
+qu’elle te dit, et <span class="ui-path"><span class="ui">Rétablir ses notifications</span></span> le rétablit. Les messages en sourdine
+arrivent quand même dans l’historique.</li>
+</ul>
+<p>Les notifications sont gardées 90 jours, même celles que tes réglages laissent silencieuses, et
+disparaissent avec leur projet.</p>
+<h2 id="le-titre-de-l-onglet-et-le-favicon">Le titre de l’onglet et le favicon<a class="anchor" href="#le-titre-de-l-onglet-et-le-favicon" aria-label="Lien vers cette section">#</a></h2>
+<p>L’onglet du navigateur dit ce qui attend sans l’ouvrir. Le titre commence par <code>(2)</code> quand deux
+sessions t’attendent, et par une coche quand la conversation ouverte s’est terminée pendant que
+l’onglet était en arrière-plan. L’icône reçoit un point coloré : ambre pour une attente, vert pour
+un tour terminé. Desktop affiche le même titre dans sa fenêtre et ignore l’icône.</p>
+<h2 id="jouer-un-son">Jouer un son<a class="anchor" href="#jouer-un-son" aria-label="Lien vers cette section">#</a></h2>
+<p>Les sons sont désactivés par défaut et se règlent par appareil : ton téléphone et ton bureau
+gardent chacun les leurs. Ils se déclenchent pour ce qui se passe hors de la conversation que tu
+regardes.</p>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Sons</span></span> et active <span class="ui-path"><span class="ui">Sons sur cet appareil</span></span>.</li>
+<li>Règle le <span class="ui-path"><span class="ui">Volume</span></span>.</li>
+<li>Sous <span class="ui-path"><span class="ui">Événements</span></span>, choisis un son pour chaque événement : <span class="ui-path"><span class="ui">Un agent a terminé</span></span>,
+<span class="ui-path"><span class="ui">Un agent a besoin de toi</span></span> et <span class="ui-path"><span class="ui">Un problème</span></span>. Prends un son intégré ou
+<span class="ui-path"><span class="ui">Mon fichier…</span></span>, un court fichier audio de moins de 512 Ko gardé dans le navigateur.
+<span class="ui-path"><span class="ui">Écouter ce son</span></span> le joue.</li>
+</ol>
+<p>La palette de commandes (<kbd>Ctrl</kbd>+<kbd>K</kbd>, puis <span class="ui-path"><span class="ui">Couper les sons</span></span>) coupe et
+rétablit tous les sons d’un seul geste.</p>
+<h2 id="recevoir-des-notifications-push-server">Recevoir des notifications push (Server)<a class="anchor" href="#recevoir-des-notifications-push-server" aria-label="Lien vers cette section">#</a></h2>
+<p>Sur Server, installé comme application web, Sillage peut te notifier quand la fenêtre est fermée.
+Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.</p>
+<ol>
+<li>Ouvre Sillage en HTTPS. Sur iPhone et iPad, ajoute-le d’abord à l’écran d’accueil, puis ouvre-le
+depuis son icône.</li>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span> et clique sur <span class="ui-path"><span class="ui">Activer sur cet appareil</span></span>, puis
+accepte la demande d’autorisation du navigateur.</li>
+<li>Sous <span class="ui-path"><span class="ui">Ce qui te notifie</span></span>, choisis ce qui te notifie, en toast ou en push, sur tous tes
+appareils : par exemple
+<span class="ui-path"><span class="ui">Décisions à prendre</span></span>, <span class="ui-path"><span class="ui">Demandes des agents</span></span>, <span class="ui-path"><span class="ui">Tours terminés</span></span>,
+<span class="ui-path"><span class="ui">Limite d'usage atteinte</span></span>, <span class="ui-path"><span class="ui">Tâche planifiée en échec</span></span> et <span class="ui-path"><span class="ui ui-long">Messages des tâches et automatisations</span></span>. Les
+administrateurs reçoivent aussi des alertes sur le stockage, les mises à jour et l’expiration des
+connexions des CLI.</li>
+<li>Utilise <span class="ui-path"><span class="ui ui-long">Envoyer une notification de test</span></span> pour vérifier, avec un délai qui te laisse fermer Sillage et
+verrouiller ton téléphone. <span class="ui-path"><span class="ui">Appareils abonnés</span></span> liste chaque appareil, et
+<span class="ui-path"><span class="ui">Retirer cet appareil</span></span> en retire un.</li>
+</ol>
+<p>Rien n’est envoyé tant que la conversation est ouverte devant toi. L’appareil où Sillage est ouvert
+affiche un toast au lieu d’un push.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="session-wall.html"><strong>Suivre plusieurs sessions côte à côte</strong><span>Regarde et réponds à plusieurs sessions sur un seul mur, mets en avant celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.</span></a><a href="webhooks-and-issues.html"><strong>Démarrer du travail depuis des événements extérieurs</strong><span>Démarre une session quand un service appelle un webhook ou quand une issue GitHub arrive, et laisse les agents sans surveillance te poser une question à laquelle répondre plus tard.</span></a><a href="scheduled-tasks.html"><strong>Lancer des tâches d’agent à heure fixe</strong><span>Démarre un agent à intervalle régulier, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.</span></a><a href="usage-limits.html"><strong>Gérer les limites d’abonnement et reprendre après elles</strong><span>Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.</span></a><a href="interface-tour.html"><strong>S’orienter dans l’interface</strong><span>Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).</span></a><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="webhooks-and-issues.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Démarrer du travail depuis des événements extérieurs</strong></a><a class="guide-pager-next" href="api-and-external-mcp.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Piloter Sillage depuis tes propres outils</strong></a></nav>
+          <p class="guide-tools"><a href="activity-and-notifications.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/activity-and-notifications.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#voir-ce-qui-t-attend-dans-l-activite">Voir ce qui t’attend dans l’Activité</a></li><li><a href="#repondre-a-une-decision">Répondre à une décision</a></li><li><a href="#lire-tes-notifications">Lire tes notifications</a></li><li><a href="#le-titre-de-l-onglet-et-le-favicon">Le titre de l’onglet et le favicon</a></li><li><a href="#jouer-un-son">Jouer un son</a></li><li><a href="#recevoir-des-notifications-push-server">Recevoir des notifications push (Server)</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/activity-and-notifications.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

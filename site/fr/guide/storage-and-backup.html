@@ -1,0 +1,161 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/storage-and-backup.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garder la base légère et sauvegarder ton espace de travail: guide de Sillage</title>
+  <meta name="description" content="Lis le poids de la base de données, allège ou supprime les conversations archivées, archive automatiquement les inactives, et sauvegarde et restaure tout l’espace de travail.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/storage-and-backup.html">
+  <link rel="alternate" type="text/markdown" href="storage-and-backup.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/storage-and-backup.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/storage-and-backup.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/storage-and-backup.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Garder la base légère et sauvegarder ton espace de travail">
+  <meta property="og:description" content="Lis le poids de la base de données, allège ou supprime les conversations archivées, archive automatiquement les inactives, et sauvegarde et restaure tout l’espace de travail.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/storage-and-backup.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/storage-and-backup.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-admin">Administration</a></p>
+          <h1>Garder la base légère et sauvegarder ton espace de travail</h1>
+          <p class="lede">Lis le poids de la base de données, allège ou supprime les conversations archivées, archive automatiquement les inactives, et sauvegarde et restaure tout l’espace de travail.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Stockage</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Archivage</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Stockage, archivage et sauvegardes, un administrateur (sur Desktop, le compte unique en est un). Chacun archive à la main ses propres conversations.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group" open><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html" aria-current="page">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group" open><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html" aria-current="page">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Sillage garde toutes les conversations dans une seule base SQLite, qui grossit avec l’usage : les longues sorties d’outils et les données brutes des CLI pèsent le plus. Deux réglages la tiennent en bride : <span class="ui-path"><span class="ui">Stockage</span></span>, qui montre ce qui remplit la base et propose des moyens de l’alléger, et <span class="ui-path"><span class="ui">Archivage</span></span>, qui range les conversations que personne n’utilise. La sauvegarde est à part : tu copies les fichiers toi-même.</p>
+<p>Ces deux pages de réglages valent pour toute l’instance : seuls les administrateurs les voient. Sur Desktop, le compte unique est administrateur.</p>
+<h2 id="voir-la-place-utilisee">Voir la place utilisée<a class="anchor" href="#voir-la-place-utilisee" aria-label="Lien vers cette section">#</a></h2>
+<p>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Stockage</span></span>.</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Base</span></span> montre la taille du fichier de la base, et le disque qui la contient indique l’espace libre. Le chiffre passe au rouge quand l’espace libre tombe sous la marge que Sillage garde.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Mesurer le contenu</span></span> pour voir ce qui remplit la base : <span class="ui-path"><span class="ui">Images</span></span>, <span class="ui-path"><span class="ui">Données brutes des CLI</span></span>, <span class="ui-path"><span class="ui">Résultats d'outils</span></span> et <span class="ui-path"><span class="ui">Messages</span></span>. Survole un libellé pour savoir ce qu’il contient. La mesure peut prendre un moment sur une grosse base.</li>
+<li><span class="ui-path"><span class="ui">Sessions les plus lourdes</span></span> liste les cinq sessions les plus lourdes, chacune avec un lien vers la conversation.</li>
+</ul>
+<h2 id="alleger-la-base">Alléger la base<a class="anchor" href="#alleger-la-base" aria-label="Lien vers cette section">#</a></h2>
+<p>La page tient une ligne par action, avec la place qu’elle libérerait.</p>
+<ul>
+<li><strong><span class="ui-path"><span class="ui">Images hors de la base</span></span>.</strong> Automatique. Chaque image devient un fichier, gardé une seule fois même si plusieurs sessions l’affichent, et les fils ne changent pas d’aspect. L’opération attend quand le disque manque de place et reprend dès qu’il en reste assez.</li>
+<li><strong><span class="ui-path"><span class="ui">Alléger les archives</span></span>.</strong> Choisis un délai : <span class="ui-path"><span class="ui">Jamais</span></span>, <span class="ui-path"><span class="ui">Dès l'archivage</span></span>, ou après 30 ou 90 jours. Les sessions archivées gardent leurs messages et le début de chaque résultat d’outil ; les résultats complets et les données brutes du CLI sont retirés. Les diffs exacts et les forks de ces sessions sont perdus. Clique sur <span class="ui-path"><span class="ui">Appliquer maintenant</span></span> pour appliquer la règle à ce qui est déjà archivé. Désactivé par défaut.</li>
+<li><strong><span class="ui-path"><span class="ui">Supprimer les archives</span></span>.</strong> Choisis <span class="ui-path"><span class="ui">Jamais</span></span>, ou après 90 jours, 180 jours ou un an. Les sessions archivées sont effacées définitivement. Les cartes, les worktrees et les fichiers des projets sont conservés. Désactivé par défaut.</li>
+<li><strong><span class="ui-path"><span class="ui">Compacter la base</span></span>.</strong> SQLite garde l’espace libéré à l’intérieur de son fichier. Compacter une fois réduit le fichier et passe la base en mode automatique : ensuite, l’espace libéré retourne au disque chaque nuit (les nouvelles installations démarrent dans ce mode). Dans la fenêtre, choisis où Sillage écrit une copie temporaire de la base, qui demande la place de la copie, et quand lancer l’opération : <span class="ui-path"><span class="ui">Au calme</span></span> ou <span class="ui-path"><span class="ui">Maintenant</span></span>. Sillage redémarre, copie la base et ne remplace l’original qu’une fois la copie vérifiée. Là où Sillage ne peut pas redémarrer tout seul, comme sur Desktop, le compactage se fait plutôt au prochain lancement. Garde quand même une sauvegarde si tu choisis un emplacement marqué <span class="ui-path"><span class="ui">mémoire</span></span> : un arrêt de la machine pendant la copie en aurait besoin.</li>
+</ul>
+<p>Sous <span class="ui-path"><span class="ui">Alerte : taille de la base</span></span> et <span class="ui-path"><span class="ui ui-long">Alerte : disque presque plein</span></span>, choisis quand les administrateurs sont prévenus, une fois par jour au plus : quand la base dépasse une taille, et quand le disque approche de la saturation.</p>
+<h2 id="archiver-des-conversations">Archiver des conversations<a class="anchor" href="#archiver-des-conversations" aria-label="Lien vers cette section">#</a></h2>
+<p>Les conversations archivées quittent les listes principales et gardent leurs liens. Chacun peut archiver une conversation à la main avec <span class="ui-path"><span class="ui">Archiver</span></span> dans son menu de la navigation, et <span class="ui-path"><span class="ui">Désarchiver</span></span> la ramène. Écrire dans une conversation archivée la ramène aussi.</p>
+<p>Sillage peut aussi archiver les conversations inactives pour toute l’instance. Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Archivage</span></span> :</p>
+<ol>
+<li>Règle <span class="ui-path"><span class="ui ui-long">Jours d'inactivité avant rangement</span></span>. La valeur par défaut est de 14 jours ; 0 désactive l’archivage automatique (l’archivage à la main continue de fonctionner).</li>
+<li>Choisis <span class="ui-path"><span class="ui">Heure de passage</span></span> : un préréglage (<span class="ui-path"><span class="ui">Toutes les heures</span></span>, <span class="ui-path"><span class="ui">Au petit matin</span></span>, <span class="ui-path"><span class="ui">À midi</span></span>, <span class="ui-path"><span class="ui">Le lundi matin</span></span>) ou une expression cron. Par défaut, tous les jours à 04 h 45. Les prochains passages s’affichent dessous, à l’heure de ton appareil.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Lancer maintenant</span></span> pour lancer un passage tout de suite.</li>
+</ol>
+<p>Une conversation n’est rangée qu’une fois lue jusqu’au bout par son propriétaire, et jamais tant qu’elle est en cours, en attente d’une réponse ou chargée de travail en arrière-plan. Les favorites sont archivées comme les autres conversations et restent listées parmi les favorites dans <span class="ui-path"><span class="ui">Activité</span></span>.</p>
+<h2 id="sauvegarder-et-restaurer">Sauvegarder et restaurer<a class="anchor" href="#sauvegarder-et-restaurer" aria-label="Lien vers cette section">#</a></h2>
+<p>Les sauvegardes sont à ta charge. Tout vit dans le dossier de données : <code>~/.local/share/sillage</code> pour les installations par script et macOS, le volume de données pour Docker et Helm (monté sur <code>/home/node/.local/share/sillage</code> dans le conteneur). L’application Desktop garde le sien, dans le dossier <code>data</code> de <code>~/Library/Application Support/Sillage</code> sur macOS, <code>%LOCALAPPDATA%\Sillage</code> sur Windows et <code>~/.config/Sillage</code> sur Linux.</p>
+<p>Sauvegarde ensemble la base (<code>sillage.db</code>), la clé de chiffrement des secrets et des identifiants git (<code>secret.key</code> : sans elle, les secrets sont illisibles même avec la base), les clés de push (<code>vapid.json</code>), les dossiers auxquels la base renvoie (pièces jointes, médias de conversation, mémoire, bibliothèque de skills et worktrees) et les connexions des comptes Codex, Grok, Antigravity et Copilot supplémentaires.</p>
+<aside class="callout callout-warning" data-label="Attention">
+<p>Ne copie pas <code>sillage.db</code> pendant que le serveur y écrit : la copie peut être corrompue. Arrête d’abord Sillage, ou fais une copie à chaud avec SQLite.</p>
+</aside>
+<p>Pour restaurer, arrête Sillage, remets les fichiers en place (supprime les éventuels <code>sillage.db-wal</code> et <code>sillage.db-shm</code> à côté de la base restaurée), puis démarre-le. Restaure sur la version qui a fait la sauvegarde ou une plus récente : une version plus ancienne signale la base comme migrée par une version plus récente.</p>
+<p>Les chemins exacts, la commande de copie à chaud et les étapes de restauration sont dans le <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#back-up-and-restore">guide d’installation</a>.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="find-your-work.html"><strong>Retrouver conversations, fichiers et commandes</strong><span>Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</span></a><a href="users-and-permissions.html"><strong>Gérer les comptes et savoir qui peut changer quoi</strong><span>Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.</span></a><a href="updates-and-release-notes.html"><strong>Garder Sillage à jour et lire ce qui change</strong><span>Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.</span></a><a href="install-server.html"><strong>Installer Sillage Server</strong><span>Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.</span></a><a href="install-desktop.html"><strong>Installer Sillage Desktop</strong><span>Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.</span></a><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="appearance-and-preferences.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Régler ton apparence et tes préférences personnelles</strong></a><a class="guide-pager-next" href="updates-and-release-notes.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Garder Sillage à jour et lire ce qui change</strong></a></nav>
+          <p class="guide-tools"><a href="storage-and-backup.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/storage-and-backup.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#voir-la-place-utilisee">Voir la place utilisée</a></li><li><a href="#alleger-la-base">Alléger la base</a></li><li><a href="#archiver-des-conversations">Archiver des conversations</a></li><li><a href="#sauvegarder-et-restaurer">Sauvegarder et restaurer</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/storage-and-backup.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

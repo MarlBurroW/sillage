@@ -1,0 +1,177 @@
+---
+source: 4ed5525388b8
+title: Donner un navigateur aux agents
+nav: Navigateurs
+summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
+who: La famille d’outils navigateur est activée par un administrateur pour l’instance, et par le propriétaire d’un projet pour ce projet. Les profils personnels et les navigateurs liés appartiennent à chaque compte. Les profils d’un projet sont créés par son propriétaire et utilisés par ses membres.
+editions: [desktop, server]
+where: ["{{ui:settings.title > settings.section.agentTools}} | /settings/outils-agents", "{{ui:project.settings.title > project.section.agents > agentTools.project.title}} | /p/:project?section=agents", "{{ui:tour.step.panel.title > panel.tab.browser}}", "{{ui:settings.title > browserProfiles.settings.title}} | /settings/navigateurs-sillage", "{{ui:project.settings.title > project.section.browsers}} | /p/:project?section=browsers", "{{ui:settings.title > userBrowser.settings.title}} | /settings/navigateur"]
+keywords: [chromium, playwright, headless, web, connexion, cookies, identifiants, linkedin, github, extension chrome, onglets, prendre la main]
+features: [agent-browser, user-browser]
+related: [agent-tools, secrets-and-git, previews, projects, activity-and-notifications]
+---
+
+Les agents peuvent piloter un navigateur web : ouvrir des pages, cliquer, remplir des formulaires,
+lire la console, prendre des captures. Sillage propose trois façons de le faire, à choisir par
+conversation :
+
+| Navigateur | Connecté à | Tourne |
+| --- | --- | --- |
+| Le navigateur propre à la conversation | Rien : il est effacé à sa fermeture | Sur l’hôte de Sillage, un par conversation |
+| Un profil de navigateur Sillage | Les sites où tu t’es connecté dans ce profil | Sur l’hôte de Sillage, même ordinateur éteint |
+| Ton propre Chrome, via l’extension | Tes comptes, comme dans ton navigateur de tous les jours | Sur ton ordinateur, tant que l’extension l’autorise |
+
+Les deux premiers sont le même navigateur sans interface, que tu suis depuis la conversation. Le
+troisième utilise le Chrome que tu as déjà.
+
+## Activer les outils navigateur
+
+Le navigateur est une famille d’outils d’agent, éteinte par défaut : les sessions ne portent pas
+d’outils navigateur dont elles n’ont pas besoin.
+
+1. Un administrateur ouvre {{ui:settings.title > settings.section.agentTools}} et active
+   {{ui:agentTools.family.browser}} pour toute l’instance. Pour l’extension, la famille s’appelle
+   {{ui:agentTools.family.userBrowser}}.
+2. En bas de la même page, sous {{ui:agentTools.browser.title}}, clique sur
+   {{ui:agentTools.browser.install}} si les outils ne sont pas prêts. Il télécharge Playwright MCP
+   (quelques Mo) et réutilise un Chrome, un Chromium ou un Edge trouvé sur la machine ; s’il n’y en a
+   aucun, il télécharge aussi un Chromium (environ 170 Mo). {{ui:agentTools.browser.readyShort}}
+   s’affiche quand les deux éléments sont là.
+3. Le propriétaire d’un projet peut choisir autrement pour ce projet, sous
+   {{ui:project.settings.title > project.section.agents > agentTools.project.title}} : chaque
+   famille suit le réglage de l’instance, ou est forcée sur {{ui:agentTools.project.on}} ou
+   {{ui:agentTools.project.off}}.
+
+Les changements s’appliquent au prochain démarrage du CLI d’une session ; les sessions en cours
+gardent ce qu’elles ont reçu.
+
+## Suivre le navigateur en direct
+
+Quand la famille est active pour le projet, le panneau d’une conversation a un onglet
+{{ui:panel.tab.browser}}. Il montre la page sur laquelle l’agent travaille, avec ses onglets et sa
+barre d’adresse.
+
+1. Ouvre {{ui:tour.step.panel.title > panel.tab.browser}}. Tant qu’aucun navigateur n’est ouvert,
+   clique sur {{ui:browser.open}}. L’agent l’ouvre lui-même à sa première navigation.
+2. Suis l’agent. Un appel d’outil dans le fil propose {{ui:toolcall.browser.view}}.
+3. Pour te connecter, passer un contrôle anti-robot ou remplir quelque chose à la place de
+   l’agent, clique sur {{ui:browser.takeOver}}. Tes clics et tes touches vont à la page. L’agent
+   peut encore agir lui aussi.
+4. Clique sur {{ui:browser.release}} quand tu as terminé.
+5. {{ui:browser.close}} arrête le navigateur.
+
+Un navigateur que personne ne regarde et qu’aucun agent n’utilise se ferme tout seul après dix
+minutes. Tu peux aussi ouvrir une page toi-même avant que l’agent ne commence, pour la préparer :
+te connecter, ouvrir un formulaire, puis demander à l’agent de continuer là. L’onglet
+{{ui:services.tab.browsers}} de la vue {{ui:services.title}} liste les navigateurs d’agent qui
+tournent sur l’hôte et que tu peux voir (ceux des conversations que tu peux lire et des profils que tu
+peux utiliser), avec {{ui:browsers.watch}}.
+
+## Se connecter une fois avec un profil de navigateur
+
+Un profil est un navigateur à part que Sillage fait tourner sur l’hôte : ce n’est pas un profil de
+ton propre navigateur, et aucune extension n’est nécessaire. Tu t’y connectes toi-même, et ses
+connexions survivent aux redémarrages : les agents atteignent ces sites déjà connectés, même
+ordinateur éteint. Un profil contient plusieurs sites, un compte par site. Pour un second compte
+sur le même site, crée un second profil.
+
+Il en existe deux sortes :
+
+- **Les profils personnels**, à toi seul, administrateurs compris. Crée-les dans
+  {{ui:settings.title > browserProfiles.settings.title}}.
+- **Les profils de projet**, pour les comptes qui appartiennent à un projet, comme un compte de
+  test. Le propriétaire du projet les crée dans
+  {{ui:project.settings.title > project.section.browsers}} ; les membres du projet les utilisent et
+  s’y connectent, mais ne les modifient pas.
+
+Pour créer un profil et t’y connecter :
+
+1. Ouvre {{ui:settings.title > browserProfiles.settings.title}}, ou la section
+   {{ui:project.section.browsers}} du projet, et clique sur {{ui:browserProfiles.add}}.
+2. Donne-lui un {{ui:browserProfiles.name}} et, si tu veux, une description, puis clique sur
+   {{ui:browserProfiles.create}}.
+3. Clique sur {{ui:browserProfiles.open}}. La vue {{ui:browserProfiles.view.browser}} démarre le
+   navigateur du profil et te donne la main. Connecte-toi aux sites que les agents doivent
+   utiliser, en tapant ou en collant comme dans n’importe quel navigateur.
+4. Quitte la page. Le navigateur se ferme tout seul quand personne ne s’en sert, et garde ses
+   connexions.
+
+> [!NOTE]
+> Si la page dit qu’aucun moteur de navigateur n’est installé, un administrateur l’installe sous
+> {{ui:settings.title > settings.section.agentTools}}.
+
+Un profil peut aussi avoir une {{ui:browserProfiles.homeUrl}}, et la barre d’adresse suggère des
+pages de son {{ui:browserProfiles.history}}, que tu peux effacer. {{ui:browserCookies.import}}
+charge des cookies depuis un fichier JSON (Cookie-Editor, EditThisCookie ou un état de stockage
+Playwright), et {{ui:browserCookies.export}} les enregistre. Une session ouverte ailleurs peut être
+refusée : certains sites la lient à l’adresse ou à l’appareil qui s’est connecté.
+{{ui:browserProfiles.delete}} efface les connexions d’un profil.
+
+### Garder les connexions en vie
+
+La vue {{ui:browserProfiles.view.sites}} d’un profil liste les sites que Sillage suit. Se connecter
+à un site courant (GitHub, LinkedIn, Reddit, Google, X et d’autres) dans le profil suffit à le
+suivre ; les autres apparaissent sous {{ui:browserSites.detected}} et tu cliques sur
+{{ui:browserSites.follow}}. Tu peux aussi utiliser {{ui:browserSites.add}}.
+
+Sillage visite chaque site suivi à la fréquence choisie, depuis un onglet que personne ne voit. Sur
+la plupart des sites, la visite prolonge la session, et les cookies lus ensuite disent si tu es
+toujours connecté et jusqu’à quand. Chaque site affiche {{ui:browserSites.status.signed_in}},
+{{ui:browserSites.status.signed_out}}, {{ui:browserSites.status.challenge}} ou
+{{ui:browserSites.status.error}}. {{ui:browserSites.test}} en vérifie un tout de suite. Quand un
+site te déconnecte ou qu’un contrôle anti-robot bloque la visite, tu reçois une notification avec
+un lien pour te reconnecter (voir [activité et notifications](activity-and-notifications.md)).
+Certains sites coupent les sessions après un délai fixe quoi qu’il arrive : tu te reconnectes alors.
+
+{{ui:browserSites.remove}} arrête de suivre un site. Choisis {{ui:browserSites.remove.signOut}}
+pour supprimer aussi les cookies et les données stockées du profil pour ce site.
+
+## Choisir le profil d’une conversation
+
+1. Ouvre l’onglet {{ui:panel.tab.browser}} de la conversation.
+2. Avant l’ouverture du navigateur, choisis un {{ui:browser.profile.label}} à côté de
+   {{ui:browser.open}} : {{ui:browser.profile.none}}, un de tes profils personnels, ou un de ceux du
+   projet.
+3. Une fois ouvert, le badge de profil dans la barre de l’onglet ouvre un menu pour faire passer le
+   navigateur, et celui de l’agent, sur un autre profil.
+
+L’agent sait quels profils il peut utiliser, avec leurs descriptions et les sites où ils sont
+connectés, et peut changer de profil lui-même. Il n’atteint que tes profils personnels et ceux du
+projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil : le
+fermer ferme aussi leurs onglets, et une confirmation t’est demandée. Tes connexions restent.
+
+## Prêter ton propre Chrome aux agents
+
+Avec l’extension Sillage pour Chrome, les agents ouvrent des onglets dans ton propre navigateur,
+connecté à tes comptes, tant que tu l’autorises. Ils travaillent dans des onglets en arrière-plan,
+encadrés aux couleurs de Sillage. Il faut que ton ordinateur soit allumé et Chrome ouvert ; pour
+les sites que les agents doivent atteindre ordinateur éteint, utilise un profil.
+
+1. Vérifie que {{ui:agentTools.family.userBrowser}} est active (voir plus haut).
+2. Ouvre {{ui:settings.title > userBrowser.settings.title}} et clique sur
+   {{ui:userBrowser.settings.add}}.
+3. Clique sur {{ui:userBrowser.install.downloadButton}}, décompresse le dossier dans un endroit où il
+   restera, puis dans Chrome ouvre la page des extensions, active le mode développeur et choisis
+   « Charger l’extension non empaquetée ». Sur Desktop, l’app écrit le dossier pour toi : utilise
+   {{ui:userBrowser.install.reveal}}.
+4. Dans la fenêtre de l’extension Sillage, active l’interrupteur.
+5. Donne un nom au navigateur. La page confirme quand le navigateur est lié.
+
+Le téléchargement porte un ticket de liaison valable 30 minutes : charge-le à temps, ou
+télécharge-le de nouveau. Quand l’extension est déjà installée dans le Chrome d’où tu
+utilises Sillage, {{ui:userBrowser.install.linkHere}} le lie depuis là : vérifie l’adresse dans
+l’onglet qui s’ouvre et confirme. Pour un
+navigateur sur un autre ordinateur, ouvre Sillage dedans par l’[accès à distance](remote-access.md)
+et lie-le depuis là.
+
+Chaque navigateur lié affiche son état : {{ui:userBrowser.state.available}},
+{{ui:userBrowser.state.off}}, {{ui:userBrowser.state.offline}} ou des onglets en cours d’usage.
+L’interrupteur de l’extension décide quand les agents peuvent agir. Sur un onglet ouvert par un
+agent, « Reprendre » te le rend. Avec plusieurs navigateurs, les agents les distinguent par leur
+nom ; {{ui:userBrowser.settings.rename}} le change et {{ui:userBrowser.settings.remove}} coupe le
+lien. Une extension trop ancienne affiche {{ui:userBrowser.settings.update}}.
+
+Un agent qui a besoin de ton navigateur peut proposer l’extension dans la conversation
+({{ui:userBrowser.offer.title}}) : {{ui:userBrowser.offer.install}} ou
+{{ui:userBrowser.offer.dismiss}}. Seul le propriétaire de la conversation peut lier un navigateur
+depuis cette carte.

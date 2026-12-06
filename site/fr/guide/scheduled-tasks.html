@@ -1,0 +1,286 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/scheduled-tasks.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lancer des tâches d’agent à heure fixe: guide de Sillage</title>
+  <meta name="description" content="Démarre un agent à intervalle régulier, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/scheduled-tasks.html">
+  <link rel="alternate" type="text/markdown" href="scheduled-tasks.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/scheduled-tasks.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/scheduled-tasks.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/scheduled-tasks.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Lancer des tâches d’agent à heure fixe">
+  <meta property="og:description" content="Démarre un agent à intervalle régulier, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/scheduled-tasks.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/scheduled-tasks.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-automation">Automatisation</a></p>
+          <h1>Lancer des tâches d’agent à heure fixe</h1>
+          <p class="lede">Démarre un agent à intervalle régulier, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Vues du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Automatisations</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Toute personne qui travaille dans le projet (propriétaire ou membre) crée des tâches. Une tâche est modifiée, lancée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet ; les autres membres la voient, avec son historique. Les agents peuvent créer eux-mêmes des tâches quand la famille d’outils des planifications est active.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group" open><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html" aria-current="page">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group" open><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html" aria-current="page">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Une tâche planifiée lance un prompt aux moments que tu choisis, sans personne au clavier : un coup
+d’œil quotidien aux nouvelles versions des CLI, un rapport hebdomadaire, un rappel unique pour
+vendredi. Chaque exécution ouvre une session neuve avec le CLI, le modèle, l’effort et les
+permissions que tu as réglés, et Sillage ajoute le contexte de l’exécution précédente. Un script
+de vérification peut décider avant tout si l’exécution est nécessaire.</p>
+<p>L’hôte doit être éveillé et Sillage lancé au moment où une tâche est due. Sur Desktop, quitter
+l’app ou mettre l’ordinateur en veille supprime les exécutions.</p>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique"><picture><source srcset="../../screenshots/schedule-dark.webp 1600w, ../../screenshots/schedule-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/schedule-light.webp" srcset="../../screenshots/schedule-light.webp 1600w, ../../screenshots/schedule-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique" loading="lazy" decoding="async"></picture></button><figcaption>La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique</figcaption></figure>
+<h2 id="trouver-les-automatisations-d-un-projet">Trouver les automatisations d’un projet<a class="anchor" href="#trouver-les-automatisations-d-un-projet" aria-label="Lien vers cette section">#</a></h2>
+<p>Ouvre le projet et choisis <span class="ui-path"><span class="ui">Automatisations</span></span> dans sa barre de vues. La page liste
+les tâches du projet, avec le moment de chaque exécution, la prochaine et la dernière, et leurs
+limites. Les sessions ouvertes par les exécutions restent hors de la liste des sessions du
+projet : elles sont regroupées sous leur tâche, dans son historique.</p>
+<h2 id="creer-une-tache">Créer une tâche<a class="anchor" href="#creer-une-tache" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>
+<p>Dans <span class="ui-path"><span class="ui">Automatisations</span></span>, clique sur <span class="ui-path"><span class="ui">Nouvelle automatisation</span></span>.</p>
+</li>
+<li>
+<p>Sous <span class="ui-path"><span class="ui">Démarre</span></span>, choisis <span class="ui-path"><span class="ui">À heure fixe</span></span>. L’autre
+choix, un webhook, est traité dans <a href="webhooks-and-issues.html">webhooks et issues</a>.</p>
+</li>
+<li>
+<p>Dans la section <span class="ui-path"><span class="ui">Demande</span></span>, donne-lui un <span class="ui-path"><span class="ui">Nom</span></span> et
+un <span class="ui-path"><span class="ui">Prompt</span></span>. Chaque exécution repart de zéro : dis quoi vérifier, où, et que
+faire d’une trouvaille (ouvrir une carte, écrire un rapport).</p>
+</li>
+<li>
+<p>Dans <span class="ui-path"><span class="ui">Calendrier</span></span>, choisis <span class="ui-path"><span class="ui">Cadence</span></span> :</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Intervalle</span></span> : toutes les N minutes, heures ou jours, jusqu’à un an.</li>
+<li><span class="ui-path"><span class="ui">Cron</span></span> : une expression cron, ou un préréglage comme
+<span class="ui-path"><span class="ui">En semaine, 9 h</span></span>. Elle est lue sur l’horloge du serveur.</li>
+<li><span class="ui-path"><span class="ui">Ponctuel</span></span> : une seule date et heure, forcément dans le futur.</li>
+</ul>
+<p>Une ligne affiche la prochaine exécution, pour que tu la vérifies.</p>
+</li>
+<li>
+<p>Dans <span class="ui-path"><span class="ui">Agent</span></span>, choisis le CLI, le modèle, l’effort et le mode de
+permission de la session.</p>
+</li>
+<li>
+<p>Dans <span class="ui-path"><span class="ui">Garde-fous</span></span>, règle la <span class="ui-path"><span class="ui">Durée maximale (min)</span></span> (30
+minutes par défaut, 24 heures au plus) et ce qui se passe
+<span class="ui-path"><span class="ui ui-long">Si le tir précédent tourne encore</span></span> : <span class="ui-path"><span class="ui">sauter</span></span> abandonne l’exécution, et
+<span class="ui-path"><span class="ui">attendre</span></span> la démarre quand la précédente est finie.</p>
+</li>
+<li>
+<p>Clique sur <span class="ui-path"><span class="ui">Créer la tâche</span></span>.</p>
+</li>
+</ol>
+<aside class="callout callout-warning" data-label="Attention">
+<p>Personne n’est là pour répondre à une demande de permission : une exécution qui en demande une
+attend jusqu’à sa durée maximale. Choisis un mode de permission adapté à ce que la tâche doit
+faire seule. Une tâche sans surveillance peut aussi te laisser une question à trancher plus
+tard, si tu actives <span class="ui-path"><span class="ui ui-long">L'agent peut te demander de trancher</span></span> dans <span class="ui-path"><span class="ui">Garde-fous</span></span> :
+voir <a href="webhooks-and-issues.html#laisser-un-agent-sans-surveillance-te-poser-une-question">webhooks et issues</a>.</p>
+</aside>
+<p>Sillage ajoute à chaque exécution la date, ainsi que la date, le lien et la dernière réponse de
+l’exécution précédente, sous <span class="ui-path"><span class="ui ui-long">Contexte ajouté à chaque exécution</span></span>. Écris <code>{{date}}</code>,
+<code>{{previous_run_date}}</code>, <code>{{previous_run_url}}</code> ou <code>{{previous_run_summary}}</code> dans le prompt pour
+les placer où tu veux.</p>
+<p>Un agent peut aussi créer une tâche, par la famille d’outils des planifications (voir
+<a href="agent-tools.html">outils d’agent</a>).</p>
+<h2 id="verifier-d-abord-reveiller-l-agent-si-besoin">Vérifier d’abord, réveiller l’agent si besoin<a class="anchor" href="#verifier-d-abord-reveiller-l-agent-si-besoin" aria-label="Lien vers cette section">#</a></h2>
+<p>Une vérification est un script que Sillage lance avant chaque exécution d’une tâche planifiée (les
+automatisations par webhook n’en ont pas). L’exécution ne coûte une
+session que s’il y a quelque chose à faire : une nouvelle version, un fichier modifié, un test qui
+échoue. Une veille récurrente ne consomme alors des jetons que lorsqu’elle trouve quelque chose.</p>
+<ol>
+<li>
+<p>Ouvre la section <span class="ui-path"><span class="ui">Garde-fous</span></span> de la tâche et clique sur
+<span class="ui-path"><span class="ui">Ajouter une vérification</span></span>.</p>
+</li>
+<li>
+<p>Écris le script. C’est un script shell par défaut, ou n’importe quel langage avec un shebang,
+lancé à la racine du projet. Ce qu’il affiche parvient à l’agent, ajouté au prompt, ou là où tu
+écris <code>{{check_output}}</code>. Le dossier de <code>SILLAGE_STATE_DIR</code> est conservé d’une exécution à l’autre,
+pour comparer avec la fois précédente. <code>SILLAGE_FIRED_AT</code>, <code>SILLAGE_TRIGGER</code>,
+<code>SILLAGE_PREVIOUS_RUN_AT</code> et <code>SILLAGE_PROJECT_DIR</code> sont aussi définies.</p>
+</li>
+<li>
+<p>Son code de sortie décide :</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Code de sortie</th>
+<th>Résultat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Réveille l’agent, avec la sortie du script</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Rien à faire : pas de session, la première ligne affichée est la raison</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Te notifie avec ce que le script affiche (une ligne de titre, ou du JSON), sans session</td>
+</tr>
+<tr>
+<td>Tout autre code</td>
+<td>Une erreur : rien ne tourne</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p>Règle la <span class="ui-path"><span class="ui">Délai (s)</span></span> (de 5 à 1800 secondes, 120 par défaut).</p>
+</li>
+<li>
+<p>Clique sur <span class="ui-path"><span class="ui">Tester</span></span>. Le script tourne sur le serveur, tel qu’il est écrit,
+sans rien lancer, sur une copie de l’état enregistré. Le verdict est
+<span class="ui-path"><span class="ui">Réveillerait l’agent</span></span>, <span class="ui-path"><span class="ui">Rien à faire</span></span>,
+<span class="ui-path"><span class="ui ui-long">T’enverrait une notification, sans session</span></span> ou <span class="ui-path"><span class="ui">Erreur : rien ne partirait</span></span>, avec la sortie et
+les erreurs.</p>
+</li>
+</ol>
+<p>L’historique d’une tâche affiche <span class="ui-path"><span class="ui">· rien à faire</span></span> pour une exécution que la
+vérification a écartée, et <span class="ui-path"><span class="ui">Lancer sans vérifier</span></span> en lance une à la main quel que
+soit le script.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>Un script proposé par un agent ne tourne pas tant que tu ne l’as pas approuvé. La tâche affiche
+<span class="ui-path"><span class="ui">À valider</span></span> : clique sur <span class="ui-path"><span class="ui">Relire et valider</span></span>, lis le script, teste-le,
+puis clique sur <span class="ui-path"><span class="ui">Valider</span></span>. D’ici là, les exécutions sont ignorées, et si
+l’agent modifie ensuite le script, il faut l’approuver de nouveau. Le script tourne sur le
+serveur avec les droits de ton compte, hors de toute session.</p>
+</aside>
+<h2 id="suivre-une-tache-et-ses-executions">Suivre une tâche et ses exécutions<a class="anchor" href="#suivre-une-tache-et-ses-executions" aria-label="Lien vers cette section">#</a></h2>
+<p>Chaque carte de tâche propose :</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Lancer maintenant</span></span>, pour la lancer à la main. C’est refusé tant qu’une exécution est
+en cours.</li>
+<li><span class="ui-path"><span class="ui">Mettre en pause</span></span> et <span class="ui-path"><span class="ui">Reprendre</span></span>.</li>
+<li><span class="ui-path"><span class="ui">Modifier</span></span>, qui rouvre le formulaire.</li>
+<li><span class="ui-path"><span class="ui">Supprimer</span></span>. La tâche s’arrête, une exécution en cours est interrompue, et ses
+sessions passées rejoignent les conversations archivées du projet.</li>
+<li>Pour le créateur de la tâche, <span class="ui-path"><span class="ui">Couper ses notifications</span></span>, qui laisse ses exécutions
+continuer mais coupe ce qu’elles t’envoient (voir <a href="activity-and-notifications.html">activité et notifications</a>).</li>
+</ul>
+<p>Ouvre l’historique des exécutions sur la carte d’une tâche pour voir chaque exécution avec sa
+date, son état (<span class="ui-path"><span class="ui">en cours</span></span>, <span class="ui-path"><span class="ui">terminé</span></span>,
+<span class="ui-path"><span class="ui">en échec</span></span>, <span class="ui-path"><span class="ui">coupé</span></span>, <span class="ui-path"><span class="ui">sauté</span></span>) et un lien
+vers la session qu’elle a ouverte, où se trouve le résultat. Les exécutions lancées à la main sont
+marquées <span class="ui-path"><span class="ui">· à la main</span></span>.</p>
+<p>Si un alias de modèle, comme celui par défaut d’un CLI, passe à un modèle plus récent entre deux
+exécutions, l’historique le signale, car la taille du contexte, les niveaux d’effort et les prix
+peuvent différer. Modifie la tâche pour garder l’ancien modèle.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>Quand une limite d’abonnement interrompt une exécution, les exécutions planifiées sont signalées
+mais pas reprises automatiquement. Voir <a href="usage-limits.html">limites d’usage</a>.</p>
+</aside>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="webhooks-and-issues.html"><strong>Démarrer du travail depuis des événements extérieurs</strong><span>Démarre une session quand un service appelle un webhook ou quand une issue GitHub arrive, et laisse les agents sans surveillance te poser une question à laquelle répondre plus tard.</span></a><a href="agent-tools.html"><strong>Choisir les outils que Sillage donne à tes agents</strong><span>Active ou coupe les familles d’outils de Sillage pour toute l’instance et pour chaque projet, et sache quels outils restent toujours actifs.</span></a><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a><a href="usage-limits.html"><strong>Gérer les limites d’abonnement et reprendre après elles</strong><span>Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.</span></a><a href="projects.html"><strong>Créer et gérer des projets</strong><span>Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="browsers.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Donner un navigateur aux agents</strong></a><a class="guide-pager-next" href="webhooks-and-issues.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Démarrer du travail depuis des événements extérieurs</strong></a></nav>
+          <p class="guide-tools"><a href="scheduled-tasks.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/scheduled-tasks.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#trouver-les-automatisations-d-un-projet">Trouver les automatisations d’un projet</a></li><li><a href="#creer-une-tache">Créer une tâche</a></li><li><a href="#verifier-d-abord-reveiller-l-agent-si-besoin">Vérifier d’abord, réveiller l’agent si besoin</a></li><li><a href="#suivre-une-tache-et-ses-executions">Suivre une tâche et ses exécutions</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/scheduled-tasks.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture du produit">
+    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Agrandir</button><button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  </dialog>
+</body>
+</html>

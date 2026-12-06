@@ -1,0 +1,78 @@
+# Set your appearance and personal preferences
+
+> Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.
+
+- Where: **Settings › Appearance** (address in Sillage `/settings/apparence`)
+- Where: **Settings › Sounds** (address in Sillage `/settings/sons`)
+- Where: **Settings › Radio** (address in Sillage `/settings/radio`)
+- Where: **Settings › News** (address in Sillage `/settings/veille`)
+- Where: **Settings › Dictation** (address in Sillage `/settings/dictee`)
+- Who: Appearance, language, sounds, radio and news belong to each account (language and sounds to each device). The dictation provider is global, so an administrator sets it; anyone dictates.
+- Editions: Desktop and Server
+
+Most of Sillage's look and behaviour is yours to set, and the settings follow your account, so another person on the same instance keeps their own. Two are tied to the device instead: the interface language and the sounds. This page walks through them. Notifications have their own page: see [activity-and-notifications](activity-and-notifications.md).
+
+## Appearance
+
+Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Reading**, **Fonts**, **Animations**, **Code** and **Agent**. Your visual choices follow your account on all your devices.
+
+### Interface: language, theme and session list
+
+- **Language.** **Language** offers English and Français, each named in its own language. It applies to the interface only: messages written by the agents stay in their own language. The choice is made on each device.
+- **Theme.** **Theme and colors** offers **Light**, **Dark** and **High contrast dark**. For the light and dark themes, pick a colour preset, or open **Fine-tune colors** to set the **Hue** (it drives surfaces and the accent), the **Tint** and the **Brightness**. The high contrast theme is neutral by design: only brightness changes it.
+- **Session list.** **Session list** chooses what each session shows in the navigation column. Pick one of nine presets: **Minimal**, **Standard** (the default), **Status in words**, **Model and account**, **Git**, **Usage**, **Organization**, **Last message** and **Complete**. A preview shows your latest sessions as the list will display them.
+
+### Reading: width and comfort
+
+**Reading comfort** sets the **Conversation width** (the maximum width of messages and the composer), the **Text size**, the **Line height**, the **Text softness** and the **Message contrast**. A live preview sits beside the controls.
+
+Focus mode hides the navigation and secondary controls and keeps the conversation, the composer and temporary file panels. Use the **Enter focus mode** button at the right of a conversation's header, or the command palette. **Exit focus mode** restores the previous layout with your draft and reading position.
+
+### Fonts
+
+Pick the **Interface font** (menus, buttons and messages) and the **Code font** (code, tool calls, diffs, the editor and the terminal). Fonts ship with Sillage: nothing is fetched from Google, and they work offline. Choose **System** to use your system's own.
+
+### Animations
+
+**Activity indicator** picks the animation shown while the agent thinks, writes or uses tools: **Sillage**, **Wave**, **Orbit**, **Ink**, **Constellation** or **Breath**.
+
+### Code
+
+**Syntax highlighting** picks the colour theme of code in the thread, tool calls, diffs and the editor. The high contrast theme keeps its own palette.
+
+### Agent: tools and thinking
+
+- **Tools in conversations** chooses how tools appear: **Discreet lines** (the default), **Timeline**, **By purpose**, **Useful previews**, **Compact console**, **Classic** or **Minimal**. Completed sequences fold when the agent speaks again, without interrupting your reading. See [tool-activity](tool-activity.md).
+- **Thinking** chooses how the agent's thinking appears: **Folded** keeps one line per thought with its duration, which you click to read; **Live** opens it while the agent writes it and folds it once the answer starts; **Hidden** removes it from the thread. Only the display changes, so past reasoning returns when you switch back.
+
+## Sounds
+
+Open **Settings › Sounds** and switch on **Sounds on this device**. They are off by default and set for this device only. Choose the **Volume**, then a sound for each event: **An agent finished**, **An agent needs you** and **Something went wrong**. Each choice is a built-in sound (**Chime**, **Bell**, **Pop**, **Two tones**, **Falling notes**), **No sound**, or **My own file…**, a short audio file of up to 512 KB. Play any choice with **Play this sound**.
+
+Sounds play for what happens away from the conversation you are looking at. **Mute sounds** in the command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>) turns them off and back on in one gesture.
+
+## Radio
+
+The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open **Settings › Radio**, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. **Back to Claude FM** brings Claude FM back.
+
+## News while agents work
+
+News is off until you turn it on. Open **Settings › News**:
+
+1. Switch on **Show news during turns**. One headline shows every 12 seconds while a turn runs, and pauses when you hover it or focus it with the keyboard.
+2. Under **Add an RSS or Atom feed**, paste the public address of an RSS or Atom feed, check it with **Test feed**, then click **Add source**. You can have up to 20 sources, on any topic.
+3. Turn individual sources on or off, or remove them, in **Sources**.
+
+Enabled sources are checked hourly while news is on, and **Recent articles** lists articles from the last 30 days. On a headline, **Pause news** and **Next article** control the rotation, and **Hide for this turn** hides the news for the current turn.
+
+## Dictation
+
+Dictation lets you speak a prompt: the composer's microphone button, **Dictate a message**, records, Sillage transcribes the recording and puts the text in the message box at the cursor. It needs a transcription provider, which is one setting for the whole instance, so an administrator sets it up. Until then, the button opens **Dictation is not set up**, with **Open the settings** leading to this section.
+
+1. Open **Settings › Dictation** (administrators only).
+2. Enter the **API base URL** of any OpenAI-compatible transcription API and the **Transcription model**. Leave the address empty to turn dictation off.
+3. Pick the **API key** from your secrets: store the key first in **Settings › Secrets** (see [secrets-and-git](secrets-and-git.md)).
+4. Optionally set a **Cleanup model**: a chat model from the same provider that fixes technical terms and punctuation and builds a glossary per project. Leave it empty to skip the pass.
+5. Click **Test the connection**.
+
+Recordings go from the browser to the Sillage server, which forwards them to the provider with a short glossary of the project, so names and technical terms come out right.

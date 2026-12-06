@@ -1,0 +1,216 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/install-desktop.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installer Sillage Desktop: guide de Sillage</title>
+  <meta name="description" content="Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/install-desktop.html">
+  <link rel="alternate" type="text/markdown" href="install-desktop.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/install-desktop.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/install-desktop.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/install-desktop.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Installer Sillage Desktop">
+  <meta property="og:description" content="Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/install-desktop.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/install-desktop.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Premiers pas</a></p>
+          <h1>Installer Sillage Desktop</h1>
+          <p class="lede">Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Éditions</dt><dd class="guide-card-only">Desktop seulement</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group" open><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html" aria-current="page">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group" open><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html" aria-current="page">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Sillage Desktop est une application pour une personne : elle embarque le serveur de Sillage et son propre Node, les démarre quand tu l’ouvres, et affiche l’interface dans sa propre fenêtre. Pas de serveur à installer, pas de compte à créer, pas de mot de passe.</p>
+<p>Télécharge le paquet de ton système depuis la <a href="https://github.com/MarlBurroW/sillage/releases/latest">dernière version</a> ou la <a href="../download.html">page de téléchargement</a>.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Système</th>
+<th>Paquet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>macOS, Apple Silicon (macOS 13 Ventura ou plus récent)</td>
+<td><code>Sillage-mac-arm64.dmg</code> (ou <code>.zip</code>)</td>
+</tr>
+<tr>
+<td>Windows 10 ou 11, x64</td>
+<td><code>Sillage-win-x64.exe</code></td>
+</tr>
+<tr>
+<td>Debian, Ubuntu (x64 ou arm64)</td>
+<td><code>Sillage-linux-amd64.deb</code>, <code>Sillage-linux-arm64.deb</code></td>
+</tr>
+<tr>
+<td>Autre Linux (x64 ou arm64)</td>
+<td><code>Sillage-linux-x86_64.AppImage</code>, <code>Sillage-linux-arm64.AppImage</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>La seule chose à installer toi-même est Git (le <code>.deb</code> l’installe). Les apps ne sont pas encore signées ni notarisées : chaque système avertit au premier lancement.</p>
+<h2 id="installer-sur-macos">Installer sur macOS<a class="anchor" href="#installer-sur-macos" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Ouvre le <code>.dmg</code> et glisse Sillage dans Applications. Laisse-le là : c’est là qu’il peut se mettre à jour.</li>
+<li>Ouvre Sillage. macOS le refuse la première fois : ouvre Réglages Système, Confidentialité et sécurité, puis clique sur Ouvrir quand même. Depuis le Terminal, <code>xattr -dr com.apple.quarantine /Applications/Sillage.app</code> fait la même chose.</li>
+<li>Si Git manque, lance <code>xcode-select --install</code> pour installer les Command Line Tools d’Apple.</li>
+</ol>
+<h2 id="installer-sur-windows">Installer sur Windows<a class="anchor" href="#installer-sur-windows" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Installe <a href="https://git-scm.com/download/win">Git for Windows</a>. Sillage utilise son Git et son Bash, qui exécutent les actions de projet et les vérifications des tâches planifiées ; Claude Code en a aussi besoin.</li>
+<li>Lance <code>Sillage-win-x64.exe</code>. Il s’installe pour ton utilisateur, sans droits d’administrateur.</li>
+<li>SmartScreen avertit au premier lancement : clique sur Informations complémentaires, puis sur Exécuter quand même.</li>
+</ol>
+<p>Les terminaux s’ouvrent dans PowerShell (PowerShell 7 s’il est installé).</p>
+<h2 id="installer-sur-linux">Installer sur Linux<a class="anchor" href="#installer-sur-linux" aria-label="Lien vers cette section">#</a></h2>
+<p>Sur Debian et Ubuntu, utilise le <code>.deb</code> :</p>
+<pre><code class="language-bash">sudo apt install ./Sillage-linux-amd64.deb
+</code></pre>
+<p>Il installe Git et le profil AppArmor qu’Ubuntu 24.04 et suivants exigent avant que le Chromium de la fenêtre puisse démarrer. L’AppImage convient aux autres distributions ; sous Ubuntu 24.04 et suivants, elle ne démarre pas sans un tel profil.</p>
+<h2 id="premier-lancement">Premier lancement<a class="anchor" href="#premier-lancement" aria-label="Lien vers cette section">#</a></h2>
+<p>La fenêtre s’ouvre aussitôt sur une page de démarrage pendant que le serveur démarre, puis la visite de démarrage commence : Bienvenue, apparence, agents, permissions et consignes, une étape facultative d’accès à distance, puis ton premier projet. Rejoue-la depuis <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Première visite</span></span>. Voir <a href="getting-started.html">getting-started</a>.</p>
+<p>Installe depuis l’app les CLI d’agents que tu veux ; elle apporte son propre npm. Elle lit l’environnement de ton shell de connexion au lancement (ton environnement utilisateur sous Windows) : les CLI installés avec Homebrew, npm ou nvm sont trouvés comme dans ton terminal. Voir <a href="connect-agents.html">connect-agents</a>.</p>
+<h2 id="ce-que-veut-dire-faire-tourner-l-app">Ce que veut dire faire tourner l’app<a class="anchor" href="#ce-que-veut-dire-faire-tourner-l-app" aria-label="Lien vers cette section">#</a></h2>
+<ul>
+<li>Sur macOS, fermer la fenêtre laisse l’app et ses sessions tourner ; quitte avec <kbd>⌘</kbd> <kbd>Q</kbd>. Sur Windows et Linux, fermer la dernière fenêtre quitte l’app.</li>
+<li>Quitter arrête les sessions en cours et le serveur, ce qui peut prendre quelques secondes sans rien afficher.</li>
+<li>Rien ne tourne pendant la veille de l’ordinateur. Une tâche planifiée arrivée à échéance pendant la veille s’exécute une fois au réveil. Tant que l’accès à distance est actif, l’app empêche l’ordinateur de se mettre en veille ; l’écran peut quand même s’éteindre.</li>
+<li>L’en-tête de la fenêtre suit le thème de l’app. Windows et Linux gardent les boutons natifs de fenêtre ; un bouton de menu ouvre les commandes de l’application.</li>
+</ul>
+<h2 id="ou-vivent-les-donnees">Où vivent les données<a class="anchor" href="#ou-vivent-les-donnees" aria-label="Lien vers cette section">#</a></h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Système</th>
+<th>Dossier de données</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>macOS</td>
+<td><code>~/Library/Application Support/Sillage</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%LOCALAPPDATA%\Sillage</code></td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Sillage</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>La base (projets, conversations, réglages) et les fichiers auxquels elle renvoie sont dans <code>data/</code> ; le journal du serveur est <code>logs/server.log</code>. Les dossiers de tes projets restent où ils sont, hors de ce dossier. Sauvegarde ce dossier pour garder tes conversations : voir <a href="storage-and-backup.html">storage-and-backup</a>.</p>
+<h2 id="mettre-a-jour">Mettre à jour<a class="anchor" href="#mettre-a-jour" aria-label="Lien vers cette section">#</a></h2>
+<p>L’app vérifie au démarrage puis toutes les quatre heures, télécharge une nouvelle version en arrière-plan, et propose <span class="ui-path"><span class="ui">Redémarrer et mettre à jour</span></span> dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span></span>. Sur macOS et avec l’AppImage, une version téléchargée s’installe aussi quand tu quittes l’app. Voir <a href="updates-and-release-notes.html">updates-and-release-notes</a>.</p>
+<h2 id="desinstaller">Désinstaller<a class="anchor" href="#desinstaller" aria-label="Lien vers cette section">#</a></h2>
+<ul>
+<li>macOS : quitte Sillage, puis supprime <code>/Applications/Sillage.app</code> et <code>~/Library/Application Support/Sillage</code>.</li>
+<li>Windows : désinstalle Sillage depuis Paramètres, Applications, puis supprime <code>%LOCALAPPDATA%\Sillage</code>.</li>
+<li>Linux : <code>sudo apt remove sillage</code>, ou supprime l’AppImage, puis supprime <code>~/.config/Sillage</code>.</li>
+</ul>
+<p>Supprimer le dossier de données supprime tes conversations.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="getting-started.html"><strong>Démarrer avec Sillage</strong><span>De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.</span></a><a href="desktop-or-server.html"><strong>Choisir entre Desktop et Server</strong><span>Sillage existe en deux éditions, avec les mêmes agents et les mêmes outils de projet ; cette page dit ce qui diffère, pour que tu choisisses.</span></a><a href="updates-and-release-notes.html"><strong>Garder Sillage à jour et lire ce qui change</strong><span>Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.</span></a><a href="remote-access.html"><strong>Atteindre Sillage depuis un téléphone ou un autre ordinateur</strong><span>Donne à Sillage une adresse HTTPS privée, ouvre-le depuis tes autres appareils, installe-le comme une app et active les notifications push.</span></a><a href="connect-agents.html"><strong>Installer et connecter tes agents</strong><span>Installe les six CLI d’agents depuis les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="desktop-or-server.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Choisir entre Desktop et Server</strong></a><a class="guide-pager-next" href="install-server.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Installer Sillage Server</strong></a></nav>
+          <p class="guide-tools"><a href="install-desktop.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/install-desktop.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#installer-sur-macos">Installer sur macOS</a></li><li><a href="#installer-sur-windows">Installer sur Windows</a></li><li><a href="#installer-sur-linux">Installer sur Linux</a></li><li><a href="#premier-lancement">Premier lancement</a></li><li><a href="#ce-que-veut-dire-faire-tourner-l-app">Ce que veut dire faire tourner l’app</a></li><li><a href="#ou-vivent-les-donnees">Où vivent les données</a></li><li><a href="#mettre-a-jour">Mettre à jour</a></li><li><a href="#desinstaller">Désinstaller</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/install-desktop.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,95 @@
+# Installer Sillage Server
+
+> Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.
+
+- Où : **Réglages › À propos** (adresse dans Sillage `/settings/a-propos`)
+- Où : **Réglages › Comptes** (adresse dans Sillage `/settings/comptes`)
+- Qui : Installer et mettre à jour le service revient à l’administrateur de l’hôte. Le premier compte créé dans le navigateur devient l’administrateur de Sillage.
+- Éditions : Server seulement
+
+Sillage Server est un service sur une machine que tu maîtrises : une machine Linux, un Mac, un conteneur ou un cluster. Tu l’ouvres depuis un navigateur, et les agents tournent sur cette machine sous son compte système. Par défaut, il écoute sur l’interface de boucle locale de l’hôte, port 7317 ; pour l’atteindre depuis d’autres appareils, voir [remote-access](remote-access.md).
+
+Choisis l’installation qui convient à l’hôte. Chacune s’ouvre sur la visite de démarrage dans le navigateur ; sans compte dans la base, la visite crée le premier, et ce compte est l’administrateur. Voir [getting-started](getting-started.md).
+
+## Linux, avec le script en une ligne
+
+Il faut Linux x64 ou arm64 avec systemd, plus curl, tar et Git. Dans le terminal de l’hôte :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MarlBurroW/sillage/main/install.sh | bash
+```
+
+Le script installe sous `~/.local/share/sillage`, met en place un service utilisateur systemd, active le lingering pour que le service survive à la déconnexion, puis vérifie que le serveur répond avant d’annoncer la réussite. Il utilise le Node du système s’il est en 22.14 ou plus récent ; sinon il télécharge la LTS actuelle de Node pour Sillage seul.
+
+Ouvre `http://localhost:7317` dans un navigateur sur cet hôte (ou par ton propre chemin d’accès).
+
+- Journaux : `journalctl --user -u sillage -f`.
+- Mémoire : le service et tout ce qu’il lance peuvent utiliser jusqu’à 75 % de la RAM avant que systemd le ralentisse. Change-le avec `systemctl --user edit sillage` et une ligne `MemoryHigh=` sous `[Service]` ; ce réglage survit aux réinstallations.
+
+## macOS (Apple Silicon)
+
+Lance la même commande dans le Terminal. Git doit être présent : sinon, lance d’abord `xcode-select --install`. Le script installe sous `~/.local/share/sillage` et fait tourner Sillage comme un agent launchd : il démarre avec ta session et continue Terminal fermé, mais rien ne tourne pendant la veille du Mac. Pour une app dans sa propre fenêtre, utilise plutôt [install-desktop](install-desktop.md).
+
+- Journaux : `tail -f ~/.local/share/sillage/logs/sillage.log` (non tourné).
+- Arrêt : `launchctl bootout gui/$(id -u)/io.github.marlburrow.sillage`. Relancer le script le redémarre.
+
+La vue des processus (**Services**) n’existe que sous Linux.
+
+## Windows, avec WSL2
+
+Sillage tourne dans WSL2 et tu l’utilises depuis ton navigateur Windows.
+
+1. Dans PowerShell en administrateur, lance `wsl --install`, et redémarre quand on te le demande. Ubuntu s’ouvre et demande un nom d’utilisateur et un mot de passe Linux.
+2. Dans le terminal Ubuntu, lance le même script en une ligne. Sous WSL, il active aussi systemd si besoin, demande si Sillage doit démarrer avec Windows, et ajoute une entrée Sillage au menu Démarrer qui garde WSL actif et ouvre le navigateur.
+3. Installe et connecte les agents dans Ubuntu : Sillage pilote les CLI Linux, pas ceux de Windows.
+
+Garde les projets dans le système de fichiers Linux (`~/projects`), pas sous `/mnt/c` : les lecteurs Windows sont plusieurs fois plus lents pour Git et les agents. Voir le [guide WSL2](https://github.com/MarlBurroW/sillage/blob/main/docs/windows.md).
+
+## Docker
+
+Les CLI d’agents ne sont pas dans l’image : installe ceux que tu utilises depuis l’interface et ils atterrissent dans le volume de données. Monte tes dossiers d’identifiants pour réutiliser les connexions faites sur l’hôte, ainsi que tes projets.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/docker-compose.example.yml
+mv docker-compose.example.yml docker-compose.yml   # puis adapte les chemins montés
+docker compose up -d
+```
+
+Sans navigateur sous la main, crée le premier administrateur en ligne de commande :
+
+```bash
+docker compose exec -it sillage node /app/server/cli/user-create.js
+```
+
+## Kubernetes (Helm)
+
+Un chart s’appuie sur la même image et les mêmes volumes que Compose.
+
+```bash
+helm install sillage ./deploy/helm/sillage \
+  --namespace sillage --create-namespace \
+  --set storage.data.storageClass=<a-block-storage-class> \
+  --set ingress.enabled=true --set ingress.host=sillage.example.com
+```
+
+Ouvre l’hôte de l’ingress : la visite crée le premier compte. Sans navigateur, `kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js` fait la même chose. Sillage tourne en un seul réplica : son état est une base SQLite sur un volume `ReadWriteOnce`, donne-lui donc une classe de stockage bloc plutôt que du NFS. Le [README du chart](https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md) couvre l’ingress, les délais WebSocket, les sorties réseau et ce qu’il faut sauvegarder.
+
+## Le premier compte
+
+L’étape de compte de la visite demande un **Nom affiché**, un **Identifiant** et un **Mot de passe**. Ce compte administre l’instance. Il n’y a pas d’inscription libre : un administrateur crée les autres comptes dans **Réglages › Comptes**, avec un mot de passe temporaire que chacun peut remplacer au début de sa propre visite, à sa première connexion. Voir [users-and-permissions](users-and-permissions.md).
+
+Les agents et le terminal tournent sous l’utilisateur système de l’hôte : qui se connecte peut lire et écrire les fichiers de cet utilisateur. Utilise un mot de passe solide et garde Sillage derrière un VPN ou un proxy HTTPS protégé, plutôt qu’ouvert sur Internet.
+
+## Installer les agents
+
+Les CLI sont facultatifs à l’installation. Installe et connecte ceux que tu veux depuis l’étape **Tes agents** de la visite, ou plus tard depuis **Réglages › Versions des CLI**. Sur Server, installer des CLI revient aux administrateurs. Voir [connect-agents](connect-agents.md).
+
+## Mettre à jour
+
+Sillage prévient les administrateurs quand une version sort et ce qu’elle change. Chaque installation se met à jour à sa façon : voir [updates-and-release-notes](updates-and-release-notes.md).
+
+## Sauvegarder
+
+Tout vit dans le dossier de données : `~/.local/share/sillage` pour le script et macOS, le volume de données pour Docker et Helm (monté sur `/home/node/.local/share/sillage` dans le conteneur). Voir [storage-and-backup](storage-and-backup.md) et le [guide d’installation](https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#back-up-and-restore).
+
+Pour tous les cas en détail, voir le [guide d’installation](https://github.com/MarlBurroW/sillage/blob/main/docs/install.md).

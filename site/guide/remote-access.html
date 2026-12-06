@@ -1,0 +1,229 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/remote-access.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reach Sillage from a phone or another computer: Sillage guide</title>
+  <meta name="description" content="Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.">
+  <link rel="canonical" href="https://usesillage.dev/guide/remote-access.html">
+  <link rel="alternate" type="text/markdown" href="remote-access.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/remote-access.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/remote-access.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/remote-access.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Reach Sillage from a phone or another computer">
+  <meta property="og:description" content="Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.">
+  <meta property="og:url" content="https://usesillage.dev/guide/remote-access.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/remote-access.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Get started</a></p>
+          <h1>Reach Sillage from a phone or another computer</h1>
+          <p class="lede">Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Remote access</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">First-run tour</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Setting the address and, on Desktop, remote access, is for administrators. Each account turns on notifications for its own devices.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group" open><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html" aria-current="page">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group" open><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html" aria-current="page">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Closing the browser does not stop an agent, so you can start a turn at your desk and follow it from your phone. What you need is a route from that device to the machine running Sillage, preferably over HTTPS. A VPN gives connectivity, not compute: if the host sleeps, Sillage is unavailable and agents stop.</p>
+<p>How you get there depends on the edition.</p>
+<h2 id="desktop-turn-on-remote-access">Desktop: turn on remote access<a class="anchor" href="#desktop-turn-on-remote-access" aria-label="Link to this section">#</a></h2>
+<p>Desktop listens on <code>127.0.0.1</code> only. <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Remote access</span></span> opens it to your own devices through Tailscale Serve, with nothing opened on your router. The section is for administrators and exists on Desktop only.</p>
+<ol>
+<li>Install <a href="https://tailscale.com/download">Tailscale</a> on this computer and on your devices, and sign them into the same tailnet.</li>
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Remote access</span></span> and turn on <span class="ui-path"><span class="ui ui-long">Reachable from my other devices</span></span>. The switch stays off while Tailscale is missing, not connected, or has HTTPS certificates disabled for the tailnet; the page says which.</li>
+<li>Open the address shown under <span class="ui-path"><span class="ui">Open on your phone</span></span> on your phone, or scan its QR code. Use <span class="ui-path"><span class="ui">Copy the address</span></span> to copy it.</li>
+</ol>
+<p>Sillage accepts only the Tailscale account that owns the machine. A device signed into that account is signed into Sillage at once, with no password. Others on the tailnet, and visitors through Funnel, are refused; if the page warns that Funnel is on, turn it off.</p>
+<p>If Tailscale will not let Sillage configure Serve itself (on Linux this needs <code>sudo</code> unless your account is Tailscale's operator), the page prints the one command to run. While remote access is on, the app keeps the computer from sleeping, though the screen may turn off; quitting Sillage ends the access. Desktop has no push notifications and no installable app: the phone uses the page in a browser.</p>
+<h2 id="server-pick-a-route">Server: pick a route<a class="anchor" href="#server-pick-a-route" aria-label="Link to this section">#</a></h2>
+<p>Sillage Server listens on the host's loopback by default. Choose one way to reach it, and keep Sillage's own sign-in on top of it.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Best for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tailscale with Serve (recommended)</td>
+<td>Private access from your own devices</td>
+</tr>
+<tr>
+<td>An existing VPN such as WireGuard</td>
+<td>A private network you already run: add routing and an HTTPS reverse proxy</td>
+</tr>
+<tr>
+<td>Cloudflare Tunnel with Access</td>
+<td>Browser access with no client VPN: add an Access policy, the tunnel alone is not an identity check</td>
+</tr>
+</tbody>
+</table></div>
+<p>With Tailscale, install it on the host and on each device, sign into the same tailnet, then on the host run:</p>
+<pre><code class="language-bash">tailscale serve --bg --https=443 7317
+tailscale serve status
+</code></pre>
+<p>Open the exact <code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net</code> address that Serve prints, not the numeric VPN address. Check it from the phone over mobile data. Serve stays private to your tailnet; Funnel would publish it, so do not use it. If port 443 already has a mapping, pick another HTTPS port. Windows with WSL2, macOS and Docker have their own details in the <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/remote-access.md">remote access guide</a>.</p>
+<aside class="callout callout-warning" data-label="Watch out">
+<p>Sillage accounts run agents and a terminal under the host's system account. Restrict access to people you trust with that machine.</p>
+</aside>
+<h3 id="set-the-public-address">Set the public address<a class="anchor" href="#set-the-public-address" aria-label="Link to this section">#</a></h3>
+<p>Sillage puts its address in notifications, webhook URLs and links it gives agents. An administrator confirms it in the first-run tour, on the <span class="ui-path"><span class="ui">Address and phone</span></span> step, under <span class="ui-path"><span class="ui">Public address</span></span>. It starts from the address your browser is using.</p>
+<p>Once an address is saved, Sillage answers on that host only, plus its own local address on the host itself. The tour checks that the new address responds, then takes you there to sign in again. An untouched local address is not saved. To set it later, replay the tour from <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Replay the tour</span></span>. The address can also be set as <code>public_url</code> in the <code>[server]</code> table of the configuration file; the one saved from the tour takes precedence.</p>
+<h2 id="install-sillage-as-an-app-server">Install Sillage as an app (Server)<a class="anchor" href="#install-sillage-as-an-app-server" aria-label="Link to this section">#</a></h2>
+<p>An installable web app needs HTTPS. The tour's <span class="ui-path"><span class="ui">Address and phone</span></span> step shows a QR code of the address and the way in:</p>
+<ul>
+<li>iPhone and iPad: Safari, Share, Add to Home Screen.</li>
+<li>Android: Chrome, menu, Install app.</li>
+</ul>
+<p>It runs full screen with its own icon. On iPhone, this is a condition for notifications.</p>
+<h2 id="turn-on-push-notifications-server">Turn on push notifications (Server)<a class="anchor" href="#turn-on-push-notifications-server" aria-label="Link to this section">#</a></h2>
+<p>Notifications are per device and need HTTPS.</p>
+<ol>
+<li>On the device, open the installed app (on iPhone, from the Home Screen icon).</li>
+<li>Go to <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span>.</li>
+<li>Click <span class="ui-path"><span class="ui">Turn on on this device</span></span>.</li>
+<li>Under <span class="ui-path"><span class="ui">What notifies you</span></span>, choose what notifies you: decisions, agent requests, finished turns, usage limits, failing scheduled tasks and more. These choices apply to all your devices.</li>
+<li>Check it with <span class="ui-path"><span class="ui">Test notifications</span></span>: choose a delay, click <span class="ui-path"><span class="ui">Send a test notification</span></span>, and close Sillage to see it arrive.</li>
+</ol>
+<p><span class="ui-path"><span class="ui">Subscribed devices</span></span> lists each device, with a way to remove it. Nothing is sent to the device where Sillage is open in front of you: it shows a toast instead. A notification does not make an offline host reachable.</p>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: Settings, Notifications: this device, subscribed devices, test and what notifies you"><picture><source srcset="../screenshots/editions-dark.webp 1600w, ../screenshots/editions-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/editions-light.webp" srcset="../screenshots/editions-light.webp 1600w, ../screenshots/editions-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="Settings, Notifications: this device, subscribed devices, test and what notifies you" loading="lazy" decoding="async"></picture></button><figcaption>Settings, Notifications: this device, subscribed devices, test and what notifies you</figcaption></figure>
+<h2 id="when-it-does-not-work">When it does not work<a class="anchor" href="#when-it-does-not-work" aria-label="Link to this section">#</a></h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Works on the host, not on the phone</td>
+<td>The host is awake and Sillage runs; both devices are on the VPN; your access rules allow the port</td>
+</tr>
+<tr>
+<td>HTTPS error</td>
+<td>The full hostname Serve printed; HTTPS enabled for the tailnet</td>
+</tr>
+<tr>
+<td>Notifications or install unavailable</td>
+<td>You are on HTTPS, the browser supports it, and on iPhone you opened the Home Screen app</td>
+</tr>
+<tr>
+<td>A dev server preview does not open</td>
+<td>It needs its own route: exposing Sillage does not expose other ports. See <a href="previews.html">previews</a></td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="getting-started.html"><strong>Get started with Sillage</strong><span>From nothing to a first conversation with an agent, then picking it up from another device.</span></a><a href="desktop-or-server.html"><strong>Choose between Desktop and Server</strong><span>Sillage comes in two editions with the same agents and project tools; this page says what differs, so you can pick one.</span></a><a href="install-server.html"><strong>Install Sillage Server</strong><span>Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.</span></a><a href="install-desktop.html"><strong>Install Sillage Desktop</strong><span>Download the app for your system, get past the first-launch warning, and know where its data lives.</span></a><a href="activity-and-notifications.html"><strong>Know when Sillage needs you</strong><span>See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.</span></a><a href="users-and-permissions.html"><strong>Manage accounts and who can change what</strong><span>Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="install-server.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Install Sillage Server</strong></a><a class="guide-pager-next" href="connect-agents.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Install and sign in your agents</strong></a></nav>
+          <p class="guide-tools"><a href="remote-access.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/remote-access.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#desktop-turn-on-remote-access">Desktop: turn on remote access</a></li><li><a href="#server-pick-a-route">Server: pick a route</a></li><li><a href="#install-sillage-as-an-app-server">Install Sillage as an app (Server)</a></li><li><a href="#turn-on-push-notifications-server">Turn on push notifications (Server)</a></li><li><a href="#when-it-does-not-work">When it does not work</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/remote-access.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Product screenshot">
+    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Zoom in</button><button class="icon-button" type="button" data-dialog-close aria-label="Close screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  </dialog>
+</body>
+</html>

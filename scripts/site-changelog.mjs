@@ -375,17 +375,24 @@ for (const [language, labels] of Object.entries(LANGUAGES)) {
   const time = (release) => `<time datetime="${release.published_at.slice(0, 10)}">${date(release.published_at)}</time>`
   const stats = labels.stats(releases.length, time(first), escapeHtml(latest.tag_name), time(latest))
   const jump = months.map((group) => `<a href="#month-${group.key}">${group.label}</a>`).join('')
-  const latestMention = `<a href="changelog.html#${escapeHtml(latest.tag_name)}">${escapeHtml(latest.tag_name)}</a>, ${time(latest)}`
+  const mention = `<a href="changelog.html#${escapeHtml(latest.tag_name)}">${escapeHtml(latest.tag_name)}</a>, ${time(latest)}`
   // The footer's badge: a green dot, the version, its date; the whole of it leads to the notes.
-  const releaseBadge = `<a class="release-badge" href="changelog.html#${escapeHtml(latest.tag_name)}"><span class="release-dot" aria-hidden="true"></span><span>${labels.badge}</span> <strong>${escapeHtml(latest.tag_name)}</strong><span class="release-sep" aria-hidden="true">·</span>${time(latest)}</a>`
+  const badge = `<a class="release-badge" href="changelog.html#${escapeHtml(latest.tag_name)}"><span class="release-dot" aria-hidden="true"></span><span>${labels.badge}</span> <strong>${escapeHtml(latest.tag_name)}</strong><span class="release-sep" aria-hidden="true">·</span>${time(latest)}</a>`
   const directory = new URL(labels.dir, site)
   let files = []
   try {
     files = (await readdir(directory)).filter((name) => name.endsWith('.html'))
   } catch { /* This language's pages are not built yet. */ }
+  // The user guide's pages sit one directory deeper (site-guide.mjs): same footer, links climbing one level.
+  try {
+    files.push(...(await readdir(new URL('guide/', directory))).filter((name) => name.endsWith('.html')).map((name) => `guide/${name}`))
+  } catch { /* No guide in this language yet. */ }
   for (const file of files) {
     const url = new URL(file, directory)
     const original = await readFile(url, 'utf8')
+    const up = '../'.repeat(file.split('/').length - 1)
+    const releaseBadge = badge.replace('href="changelog.html', `href="${up}changelog.html`)
+    const latestMention = mention.replace('href="changelog.html', `href="${up}changelog.html`)
     let html = original
     if (file === 'changelog.html') {
       html = replaceBetween(html, 'changelog:stats', stats, file)

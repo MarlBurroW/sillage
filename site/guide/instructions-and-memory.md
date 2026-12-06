@@ -1,0 +1,129 @@
+# Give agents shared instructions and a project memory
+
+> Write the rules every agent follows, global and per project, and review what agents have learned about a project.
+
+- Where: **Settings › Instructions** (address in Sillage `/settings/consignes`)
+- Where: **Project settings › Instructions** (address in Sillage `/p/:project?section=instructions`)
+- Where: **Project settings › Memory** (address in Sillage `/p/:project?section=memory`)
+- Where: **Instructions**
+- Where: **Personal memory** (address in Sillage `/discussions/memory`)
+- Who: Global instructions, an administrator. A project's instructions and memory, its owner; members read them. Personal memory, each account.
+- Editions: Desktop and Server
+
+Two things shape what every agent knows before it starts working. **Instructions** are the rules you
+set: conventions, commands to run, things never to do. **Memory** is what agents write down
+themselves while working: a preference, a decision and its reason, a pitfall. Both are kept by
+Sillage and handed to whichever CLI a conversation runs, so Claude Code, Codex, OpenCode, Grok Build,
+Antigravity and Copilot all receive the same text.
+
+Agents see the instructions as a file named SILLAGE.md, which gives them the weight of a CLAUDE.md or
+AGENTS.md. No such file exists in your repository or anywhere on disk: the text lives in Sillage's
+database, and nothing is added to your repository.
+
+## Write the global instructions
+
+Global instructions reach every session of every project on the instance.
+
+1. Open **Settings › Instructions**.
+2. Write in the editor (Markdown, up to 40,000 characters), with the preview to check the result.
+3. Click **Save**.
+
+Only administrators can edit them; everyone else reads them
+(**Only administrators can edit the global instructions.**). Under the editor, Sillage shows who edited last, a person or
+a session.
+
+## Write a project's instructions
+
+A project's instructions come on top of the global ones, for that project only.
+
+1. Open **Project settings › Instructions**, or click the
+   **Instructions** button in a conversation's header, which opens the same text in a
+   dialog with the tabs **This project** and **All projects**.
+2. Write the instructions and click **Save**.
+
+Only the project's owner can edit them. Members read them.
+
+### Keep them in Sillage or in the repository
+
+Each project chooses where its instructions live (**Project instructions**):
+
+- **In Sillage**: the text is kept in Sillage and injected into every CLI. The
+  repository's `CLAUDE.md` and `AGENTS.md` are ignored by agents, without being changed, so nothing
+  arrives twice.
+- **In the repository**: the project's part is the repository's `AGENTS.md` (or `CLAUDE.md`),
+  which you version with the code and which the CLIs read themselves. The editor edits that file
+  directly, and creates it on the first save. Sillage then adds only the global instructions.
+
+When you create a project, the default **Based on the folder** picks the repository if it
+already has one of these files, Sillage otherwise. To switch later, the owner clicks
+**Change** on the **This project** row at the top of the
+section, picks the place and clicks **Apply**.
+
+To move a project that reads its repository files into Sillage, use
+**Move these instructions into Sillage**: Sillage copies the files' text into the project's instructions and
+agents stop reading the files. The files stay in the repository, untouched, and you can switch back to
+repository mode at any time.
+
+> [!NOTE]
+> A few CLIs read repository files whatever Sillage does. Antigravity and Copilot load the
+> repository's `AGENTS.md` (and `GEMINI.md` or `CLAUDE.md`) themselves, with no way for Sillage to mask
+> them: if you keep instructions in Sillage and the repository holds such a file, both reach the model.
+
+## Let an agent edit the instructions
+
+Ask an agent to revise the instructions ("add that we use pnpm") and it reads and rewrites them with
+its instruction tools. A project's part can be written this way when the project keeps its
+instructions in Sillage; the global part only from an administrator's conversation. In repository
+mode the agent edits the repository file with its own tools. These tools can be switched off with the
+**Instructions** family, see [agent tools](agent-tools.md).
+
+## When a change reaches agents
+
+A change applies to sessions that start afterwards. A session already open keeps the version it
+received: Claude Code until its next compaction, Grok Build for the life of the session. Codex and
+Copilot receive the new text when their session next starts its CLI, and OpenCode with each message,
+so it sees an edit on its next one.
+
+## Review and correct a project's memory
+
+Agents write to the project's memory when they learn something later sessions will need. It is one
+folder of notes per project, shared by all CLIs and all the project's worktrees: what one learns, the
+others know. An index, `MEMORY.md`, is loaded at the start of every session.
+
+1. Open **Project settings › Memory**.
+2. Browse the notes, or search their names and content with **Search notes**.
+3. Open a note to read or edit it, then click **Save**. Delete one with its delete button
+   (**Delete note**): it leaves the memory along with its line in the index, and later
+   sessions no longer see it.
+
+Fix or delete a note that has gone wrong: otherwise it keeps steering later sessions with the
+authority of a fact. Only the project's owner can edit or delete notes; members read them.
+
+The first time, the memory Claude Code already kept for the project folder is copied in once; the
+original stays where it was.
+
+### Choose where memory lives
+
+For the project owner, the **Memory settings** button at the top of the memory section offers
+**Where it lives**:
+
+- **In Sillage**: one memory for the project, shared by every CLI and worktree, readable
+  here.
+- **In each CLI**: Sillage manages nothing for this project. Each CLI keeps its own memory
+  its own way, and the section shows no notes.
+
+How each CLI uses the shared memory: Claude Code treats the folder as its usual memory and writes
+notes without asking. The other CLIs receive the index and read notes from the folder, and they write
+through Sillage's memory tools. Memory tools stay available whatever your
+[agent tools](agent-tools.md) choice.
+
+## Personal memory
+
+Conversations outside any project ([personal discussions](personal-discussions.md)) have a memory of
+their own, shared across them and private to your account. Open **Personal memory** in the
+Discussions space, review or edit notes, create one with **Add a memory**, and read the
+**Recent changes** of recent changes, agents' included.
+
+> [!TIP]
+> Instructions or memory? Instructions are rules you set and want followed. Memory is what agents
+> learn on the way. A rule you want every agent to follow belongs in the instructions, not in memory.

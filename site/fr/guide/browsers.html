@@ -1,0 +1,293 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/browsers.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Donner un navigateur aux agents: guide de Sillage</title>
+  <meta name="description" content="Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/browsers.html">
+  <link rel="alternate" type="text/markdown" href="browsers.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/browsers.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/browsers.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/browsers.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Donner un navigateur aux agents">
+  <meta property="og:description" content="Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/browsers.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/browsers.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-context">Contexte et outils des agents</a></p>
+          <h1>Donner un navigateur aux agents</h1>
+          <p class="lede">Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span></li><li><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span></li><li><span class="ui-path"><span class="ui">Le panneau</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateur</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateurs Sillage</span></span></li><li><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateurs</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Ton navigateur</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>La famille d’outils navigateur est activée par un administrateur pour l’instance, et par le propriétaire d’un projet pour ce projet. Les profils personnels et les navigateurs liés appartiennent à chaque compte. Les profils d’un projet sont créés par son propriétaire et utilisés par ses membres.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html" aria-current="page">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html" aria-current="page">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Les agents peuvent piloter un navigateur web : ouvrir des pages, cliquer, remplir des formulaires,
+lire la console, prendre des captures. Sillage propose trois façons de le faire, à choisir par
+conversation :</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Navigateur</th>
+<th>Connecté à</th>
+<th>Tourne</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Le navigateur propre à la conversation</td>
+<td>Rien : il est effacé à sa fermeture</td>
+<td>Sur l’hôte de Sillage, un par conversation</td>
+</tr>
+<tr>
+<td>Un profil de navigateur Sillage</td>
+<td>Les sites où tu t’es connecté dans ce profil</td>
+<td>Sur l’hôte de Sillage, même ordinateur éteint</td>
+</tr>
+<tr>
+<td>Ton propre Chrome, via l’extension</td>
+<td>Tes comptes, comme dans ton navigateur de tous les jours</td>
+<td>Sur ton ordinateur, tant que l’extension l’autorise</td>
+</tr>
+</tbody>
+</table></div>
+<p>Les deux premiers sont le même navigateur sans interface, que tu suis depuis la conversation. Le
+troisième utilise le Chrome que tu as déjà.</p>
+<h2 id="activer-les-outils-navigateur">Activer les outils navigateur<a class="anchor" href="#activer-les-outils-navigateur" aria-label="Lien vers cette section">#</a></h2>
+<p>Le navigateur est une famille d’outils d’agent, éteinte par défaut : les sessions ne portent pas
+d’outils navigateur dont elles n’ont pas besoin.</p>
+<ol>
+<li>Un administrateur ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span> et active
+<span class="ui-path"><span class="ui">Navigateur</span></span> pour toute l’instance. Pour l’extension, la famille s’appelle
+<span class="ui-path"><span class="ui">Ton navigateur</span></span>.</li>
+<li>En bas de la même page, sous <span class="ui-path"><span class="ui">Outils de navigation</span></span>, clique sur
+<span class="ui-path"><span class="ui">Installer</span></span> si les outils ne sont pas prêts. Il télécharge Playwright MCP
+(quelques Mo) et réutilise un Chrome, un Chromium ou un Edge trouvé sur la machine ; s’il n’y en a
+aucun, il télécharge aussi un Chromium (environ 170 Mo). <span class="ui-path"><span class="ui">Prêt</span></span>
+s’affiche quand les deux éléments sont là.</li>
+<li>Le propriétaire d’un projet peut choisir autrement pour ce projet, sous
+<span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span> : chaque
+famille suit le réglage de l’instance, ou est forcée sur <span class="ui-path"><span class="ui">Activé</span></span> ou
+<span class="ui-path"><span class="ui">Désactivé</span></span>.</li>
+</ol>
+<p>Les changements s’appliquent au prochain démarrage du CLI d’une session ; les sessions en cours
+gardent ce qu’elles ont reçu.</p>
+<h2 id="suivre-le-navigateur-en-direct">Suivre le navigateur en direct<a class="anchor" href="#suivre-le-navigateur-en-direct" aria-label="Lien vers cette section">#</a></h2>
+<p>Quand la famille est active pour le projet, le panneau d’une conversation a un onglet
+<span class="ui-path"><span class="ui">Navigateur</span></span>. Il montre la page sur laquelle l’agent travaille, avec ses onglets et sa
+barre d’adresse.</p>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Le panneau</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateur</span></span>. Tant qu’aucun navigateur n’est ouvert,
+clique sur <span class="ui-path"><span class="ui">Ouvrir le navigateur</span></span>. L’agent l’ouvre lui-même à sa première navigation.</li>
+<li>Suis l’agent. Un appel d’outil dans le fil propose <span class="ui-path"><span class="ui">Voir le navigateur</span></span>.</li>
+<li>Pour te connecter, passer un contrôle anti-robot ou remplir quelque chose à la place de
+l’agent, clique sur <span class="ui-path"><span class="ui">Prendre la main</span></span>. Tes clics et tes touches vont à la page. L’agent
+peut encore agir lui aussi.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Rendre la main à l'agent</span></span> quand tu as terminé.</li>
+<li><span class="ui-path"><span class="ui">Fermer le navigateur</span></span> arrête le navigateur.</li>
+</ol>
+<p>Un navigateur que personne ne regarde et qu’aucun agent n’utilise se ferme tout seul après dix
+minutes. Tu peux aussi ouvrir une page toi-même avant que l’agent ne commence, pour la préparer :
+te connecter, ouvrir un formulaire, puis demander à l’agent de continuer là. L’onglet
+<span class="ui-path"><span class="ui">Navigateurs</span></span> de la vue <span class="ui-path"><span class="ui">Services</span></span> liste les navigateurs d’agent qui
+tournent sur l’hôte et que tu peux voir (ceux des conversations que tu peux lire et des profils que tu
+peux utiliser), avec <span class="ui-path"><span class="ui">Regarder en direct</span></span>.</p>
+<h2 id="se-connecter-une-fois-avec-un-profil-de-navigateur">Se connecter une fois avec un profil de navigateur<a class="anchor" href="#se-connecter-une-fois-avec-un-profil-de-navigateur" aria-label="Lien vers cette section">#</a></h2>
+<p>Un profil est un navigateur à part que Sillage fait tourner sur l’hôte : ce n’est pas un profil de
+ton propre navigateur, et aucune extension n’est nécessaire. Tu t’y connectes toi-même, et ses
+connexions survivent aux redémarrages : les agents atteignent ces sites déjà connectés, même
+ordinateur éteint. Un profil contient plusieurs sites, un compte par site. Pour un second compte
+sur le même site, crée un second profil.</p>
+<p>Il en existe deux sortes :</p>
+<ul>
+<li><strong>Les profils personnels</strong>, à toi seul, administrateurs compris. Crée-les dans
+<span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateurs Sillage</span></span>.</li>
+<li><strong>Les profils de projet</strong>, pour les comptes qui appartiennent à un projet, comme un compte de
+test. Le propriétaire du projet les crée dans
+<span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateurs</span></span> ; les membres du projet les utilisent et
+s’y connectent, mais ne les modifient pas.</li>
+</ul>
+<p>Pour créer un profil et t’y connecter :</p>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateurs Sillage</span></span>, ou la section
+<span class="ui-path"><span class="ui">Navigateurs</span></span> du projet, et clique sur <span class="ui-path"><span class="ui">Nouveau profil</span></span>.</li>
+<li>Donne-lui un <span class="ui-path"><span class="ui">Nom</span></span> et, si tu veux, une description, puis clique sur
+<span class="ui-path"><span class="ui">Créer</span></span>.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Ouvrir le navigateur</span></span>. La vue <span class="ui-path"><span class="ui">Navigateur</span></span> démarre le
+navigateur du profil et te donne la main. Connecte-toi aux sites que les agents doivent
+utiliser, en tapant ou en collant comme dans n’importe quel navigateur.</li>
+<li>Quitte la page. Le navigateur se ferme tout seul quand personne ne s’en sert, et garde ses
+connexions.</li>
+</ol>
+<aside class="callout callout-note" data-label="Note">
+<p>Si la page dit qu’aucun moteur de navigateur n’est installé, un administrateur l’installe sous
+<span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span>.</p>
+</aside>
+<p>Un profil peut aussi avoir une <span class="ui-path"><span class="ui">Page d'accueil</span></span>, et la barre d’adresse suggère des
+pages de son <span class="ui-path"><span class="ui">Historique de navigation</span></span>, que tu peux effacer. <span class="ui-path"><span class="ui">Importer des cookies</span></span>
+charge des cookies depuis un fichier JSON (Cookie-Editor, EditThisCookie ou un état de stockage
+Playwright), et <span class="ui-path"><span class="ui">Exporter les cookies</span></span> les enregistre. Une session ouverte ailleurs peut être
+refusée : certains sites la lient à l’adresse ou à l’appareil qui s’est connecté.
+<span class="ui-path"><span class="ui">Supprimer</span></span> efface les connexions d’un profil.</p>
+<h3 id="garder-les-connexions-en-vie">Garder les connexions en vie<a class="anchor" href="#garder-les-connexions-en-vie" aria-label="Lien vers cette section">#</a></h3>
+<p>La vue <span class="ui-path"><span class="ui">Sites suivis</span></span> d’un profil liste les sites que Sillage suit. Se connecter
+à un site courant (GitHub, LinkedIn, Reddit, Google, X et d’autres) dans le profil suffit à le
+suivre ; les autres apparaissent sous <span class="ui-path"><span class="ui">Détectés dans ce profil</span></span> et tu cliques sur
+<span class="ui-path"><span class="ui">Suivre</span></span>. Tu peux aussi utiliser <span class="ui-path"><span class="ui">Suivre un site</span></span>.</p>
+<p>Sillage visite chaque site suivi à la fréquence choisie, depuis un onglet que personne ne voit. Sur
+la plupart des sites, la visite prolonge la session, et les cookies lus ensuite disent si tu es
+toujours connecté et jusqu’à quand. Chaque site affiche <span class="ui-path"><span class="ui">Connecté</span></span>,
+<span class="ui-path"><span class="ui">Déconnecté</span></span>, <span class="ui-path"><span class="ui">Vérification requise</span></span> ou
+<span class="ui-path"><span class="ui">Visite en échec</span></span>. <span class="ui-path"><span class="ui">Vérifier maintenant</span></span> en vérifie un tout de suite. Quand un
+site te déconnecte ou qu’un contrôle anti-robot bloque la visite, tu reçois une notification avec
+un lien pour te reconnecter (voir <a href="activity-and-notifications.html">activité et notifications</a>).
+Certains sites coupent les sessions après un délai fixe quoi qu’il arrive : tu te reconnectes alors.</p>
+<p><span class="ui-path"><span class="ui">Retirer le site</span></span> arrête de suivre un site. Choisis <span class="ui-path"><span class="ui">Déconnecter et retirer</span></span>
+pour supprimer aussi les cookies et les données stockées du profil pour ce site.</p>
+<h2 id="choisir-le-profil-d-une-conversation">Choisir le profil d’une conversation<a class="anchor" href="#choisir-le-profil-d-une-conversation" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Ouvre l’onglet <span class="ui-path"><span class="ui">Navigateur</span></span> de la conversation.</li>
+<li>Avant l’ouverture du navigateur, choisis un <span class="ui-path"><span class="ui">Profil</span></span> à côté de
+<span class="ui-path"><span class="ui">Ouvrir le navigateur</span></span> : <span class="ui-path"><span class="ui">Sans profil</span></span>, un de tes profils personnels, ou un de ceux du
+projet.</li>
+<li>Une fois ouvert, le badge de profil dans la barre de l’onglet ouvre un menu pour faire passer le
+navigateur, et celui de l’agent, sur un autre profil.</li>
+</ol>
+<p>L’agent sait quels profils il peut utiliser, avec leurs descriptions et les sites où ils sont
+connectés, et peut changer de profil lui-même. Il n’atteint que tes profils personnels et ceux du
+projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil : le
+fermer ferme aussi leurs onglets, et une confirmation t’est demandée. Tes connexions restent.</p>
+<h2 id="preter-ton-propre-chrome-aux-agents">Prêter ton propre Chrome aux agents<a class="anchor" href="#preter-ton-propre-chrome-aux-agents" aria-label="Lien vers cette section">#</a></h2>
+<p>Avec l’extension Sillage pour Chrome, les agents ouvrent des onglets dans ton propre navigateur,
+connecté à tes comptes, tant que tu l’autorises. Ils travaillent dans des onglets en arrière-plan,
+encadrés aux couleurs de Sillage. Il faut que ton ordinateur soit allumé et Chrome ouvert ; pour
+les sites que les agents doivent atteindre ordinateur éteint, utilise un profil.</p>
+<ol>
+<li>Vérifie que <span class="ui-path"><span class="ui">Ton navigateur</span></span> est active (voir plus haut).</li>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Ton navigateur</span></span> et clique sur
+<span class="ui-path"><span class="ui">Lier un navigateur</span></span>.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Télécharger</span></span>, décompresse le dossier dans un endroit où il
+restera, puis dans Chrome ouvre la page des extensions, active le mode développeur et choisis
+« Charger l’extension non empaquetée ». Sur Desktop, l’app écrit le dossier pour toi : utilise
+<span class="ui-path"><span class="ui">Afficher le dossier</span></span>.</li>
+<li>Dans la fenêtre de l’extension Sillage, active l’interrupteur.</li>
+<li>Donne un nom au navigateur. La page confirme quand le navigateur est lié.</li>
+</ol>
+<p>Le téléchargement porte un ticket de liaison valable 30 minutes : charge-le à temps, ou
+télécharge-le de nouveau. Quand l’extension est déjà installée dans le Chrome d’où tu
+utilises Sillage, <span class="ui-path"><span class="ui">Lier ce navigateur</span></span> le lie depuis là : vérifie l’adresse dans
+l’onglet qui s’ouvre et confirme. Pour un
+navigateur sur un autre ordinateur, ouvre Sillage dedans par l’<a href="remote-access.html">accès à distance</a>
+et lie-le depuis là.</p>
+<p>Chaque navigateur lié affiche son état : <span class="ui-path"><span class="ui">Disponible</span></span>,
+<span class="ui-path"><span class="ui">Éteint</span></span>, <span class="ui-path"><span class="ui">Hors ligne</span></span> ou des onglets en cours d’usage.
+L’interrupteur de l’extension décide quand les agents peuvent agir. Sur un onglet ouvert par un
+agent, « Reprendre » te le rend. Avec plusieurs navigateurs, les agents les distinguent par leur
+nom ; <span class="ui-path"><span class="ui">Renommer</span></span> le change et <span class="ui-path"><span class="ui">Délier</span></span> coupe le
+lien. Une extension trop ancienne affiche <span class="ui-path"><span class="ui">Mettre à jour</span></span>.</p>
+<p>Un agent qui a besoin de ton navigateur peut proposer l’extension dans la conversation
+(<span class="ui-path"><span class="ui ui-long">L’agent propose d’utiliser ton navigateur</span></span>) : <span class="ui-path"><span class="ui">Installer l’extension</span></span> ou
+<span class="ui-path"><span class="ui">Pas maintenant</span></span>. Seul le propriétaire de la conversation peut lier un navigateur
+depuis cette carte.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="agent-tools.html"><strong>Choisir les outils que Sillage donne à tes agents</strong><span>Active ou coupe les familles d’outils de Sillage pour toute l’instance et pour chaque projet, et sache quels outils restent toujours actifs.</span></a><a href="secrets-and-git.html"><strong>Stocker des secrets et donner un accès Git aux agents</strong><span>Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.</span></a><a href="previews.html"><strong>Prévisualiser ce qu’un agent construit</strong><span>Ouvre le serveur de dev d’un agent dans le panneau avec rechargement à chaud, désigne un élément de la page pour l’envoyer à l’agent, et sur Server donne un lien de démo à des personnes sans compte.</span></a><a href="projects.html"><strong>Créer et gérer des projets</strong><span>Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</span></a><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="agent-tools.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Choisir les outils que Sillage donne à tes agents</strong></a><a class="guide-pager-next" href="scheduled-tasks.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Lancer des tâches d’agent à heure fixe</strong></a></nav>
+          <p class="guide-tools"><a href="browsers.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/browsers.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#activer-les-outils-navigateur">Activer les outils navigateur</a></li><li><a href="#suivre-le-navigateur-en-direct">Suivre le navigateur en direct</a></li><li><a href="#se-connecter-une-fois-avec-un-profil-de-navigateur">Se connecter une fois avec un profil de navigateur</a></li><li><a href="#choisir-le-profil-d-une-conversation">Choisir le profil d’une conversation</a></li><li><a href="#preter-ton-propre-chrome-aux-agents">Prêter ton propre Chrome aux agents</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/browsers.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

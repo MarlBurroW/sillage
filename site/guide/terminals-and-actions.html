@@ -1,0 +1,183 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/terminals-and-actions.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Use terminals and project actions: Sillage guide</title>
+  <meta name="description" content="Open shells beside the conversation, and save recurring commands (tests, dev servers, scripts) as project actions you run in one click, including ones agents propose for your review.">
+  <link rel="canonical" href="https://usesillage.dev/guide/terminals-and-actions.html">
+  <link rel="alternate" type="text/markdown" href="terminals-and-actions.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/terminals-and-actions.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/terminals-and-actions.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/terminals-and-actions.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Use terminals and project actions">
+  <meta property="og:description" content="Open shells beside the conversation, and save recurring commands (tests, dev servers, scripts) as project actions you run in one click, including ones agents propose for your review.">
+  <meta property="og:url" content="https://usesillage.dev/guide/terminals-and-actions.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/terminals-and-actions.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-projects">Projects and code</a></p>
+          <h1>Use terminals and project actions</h1>
+          <p class="lede">Open shells beside the conversation, and save recurring commands (tests, dev servers, scripts) as project actions you run in one click, including ones agents propose for your review.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">The panel</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Terminals</span></span></li><li><span class="ui-path"><span class="ui">The panel</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Actions</span></span></li><li><span class="ui-path"><span class="ui">Actions</span></span></li><li><span class="ui-path"><span class="ui">The palette</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Anyone who can open the project, including members of a shared project, uses terminals and creates, edits, runs and deletes actions. An action an agent wrote must be approved before it runs.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group" open><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html" aria-current="page">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group" open><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html" aria-current="page">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>The panel has a shell for manual checks, and a list of project actions: named commands you launch with a button instead of retyping them. Both work in the folder of the conversation, a worktree included, or in the project folder when you are outside a conversation.</p>
+<h2 id="open-a-terminal">Open a terminal<a class="anchor" href="#open-a-terminal" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Open the panel's <span class="ui-path"><span class="ui">Terminals</span></span> tab.</li>
+<li>Click <span class="ui-path"><span class="ui">New terminal</span></span>. A shell opens in the conversation's working folder, or in the project folder from a project view.</li>
+<li>Type in it. The tab names the folder (a worktree shows its directory name, the project folder shows <span class="ui-path"><span class="ui">workspace</span></span>).</li>
+</ol>
+<p>A terminal keeps running when you close the panel, switch tab or leave the page. A green dot on the tab means the shell is alive, grey that it ended, red that it ended with an error code. Close a tab with its cross.</p>
+<ul>
+<li>Select text to copy it, paste with <kbd>Ctrl</kbd> + <kbd>V</kbd> or right-click, interrupt with <kbd>Ctrl</kbd> + <kbd>C</kbd>. The line under the terminal recalls these keys.</li>
+<li>A project holds at most 6 terminals. They belong to the project: everyone who can open it sees them, and they are the same on every device.</li>
+<li>After Sillage restarts, a shell that was running is shown with its last screen; click <span class="ui-path"><span class="ui">Relaunch here</span></span> to start a new one in the same folder.</li>
+<li>Windows terminals open PowerShell, preferring PowerShell 7 when installed.</li>
+</ul>
+<aside class="callout callout-note" data-label="Note">
+<p>A terminal is a real shell on the host under the Sillage account. On Server, members of a shared project can use it as well.</p>
+</aside>
+<h2 id="save-an-action">Save an action<a class="anchor" href="#save-an-action" aria-label="Link to this section">#</a></h2>
+<p>Actions belong to the project and show for everyone who sees it. A project holds up to 30.</p>
+<ol>
+<li>Click the lightning button <span class="ui-path"><span class="ui">Actions</span></span> in the conversation header (the board and new-conversation pages have it too), then <span class="ui-path"><span class="ui">New action</span></span>. Or open the panel's <span class="ui-path"><span class="ui">Actions</span></span> tab and click <span class="ui-path"><span class="ui">New action</span></span>.</li>
+<li>Give it a <span class="ui-path"><span class="ui">Label</span></span> and choose the <span class="ui-path"><span class="ui">Kind</span></span>:
+<ul>
+<li><span class="ui-path"><span class="ui">Task</span></span>: a command that finishes. It runs in a panel terminal and keeps its output and exit code.</li>
+<li><span class="ui-path"><span class="ui">Service</span></span>: a command that keeps running, like a dev server. On Linux with systemd it runs in the background as a user unit, survives Sillage restarts and shows up under <a href="services-and-resources.html">services</a>; elsewhere it runs in a panel terminal.</li>
+</ul>
+</li>
+<li>Type the <span class="ui-path"><span class="ui">Command</span></span>. Your login shell runs it (Git Bash on Windows), and nothing is written to the repository.</li>
+<li>Optionally set a <span class="ui-path"><span class="ui">Folder</span></span> (relative to the worktree, no <code>..</code>), a <span class="ui-path"><span class="ui">Description</span></span> and, for a service, an <span class="ui-path"><span class="ui">Address</span></span> shown as a link while it runs, where <code>{port}</code> becomes the port it listens on.</li>
+<li>Click <span class="ui-path"><span class="ui">Create</span></span>.</li>
+</ol>
+<p><span class="ui-path"><span class="ui">More</span></span> on a row offers <span class="ui-path"><span class="ui">Edit</span></span> and <span class="ui-path"><span class="ui">Delete</span></span> (the button disappears for everyone; a service stops).</p>
+<h2 id="run-an-action">Run an action<a class="anchor" href="#run-an-action" aria-label="Link to this section">#</a></h2>
+<p>Run from any of:</p>
+<ul>
+<li>the <span class="ui-path"><span class="ui">Actions</span></span> button in the header, whose badge counts running services;</li>
+<li>the panel's <span class="ui-path"><span class="ui">Actions</span></span> tab;</li>
+<li>the command palette (<span class="ui-path"><span class="ui">The palette</span></span>).</li>
+</ul>
+<p>Each row has one main button that matches its state: <span class="ui-path"><span class="ui">Run</span></span>, <span class="ui-path"><span class="ui">Stop</span></span> for a running service, or a way to show the output of a running task. The row says where it stands: <span class="ui-path"><span class="ui">Not run yet</span></span>, running with its listening ports, or how the last run ended. The footer tells where it runs: <span class="ui-path"><span class="ui ui-long">Runs in this conversation’s worktree.</span></span> or <span class="ui-path"><span class="ui">Runs at the project root.</span></span>.</p>
+<p>A launch leaves you where you are. When the run ends, a notice reports it (for example <span class="ui-path"><span class="ui">Succeeded</span></span>, or the exit code) with a button to show the output; for a service, its notice offers to open the app once it listens.</p>
+<p>For a service, the menu also has <span class="ui-path"><span class="ui">Restart</span></span> and, under systemd, <span class="ui-path"><span class="ui">Follow the logs</span></span>. For a task, <span class="ui-path"><span class="ui">Show the last output</span></span> reopens its terminal.</p>
+<h2 id="review-an-action-an-agent-proposed">Review an action an agent proposed<a class="anchor" href="#review-an-action-an-agent-proposed" aria-label="Link to this section">#</a></h2>
+<p>Agents can write actions when their work shows a command you will want again, and they can run actions and read the latest output. A command they wrote cannot run until you approve it, and if an agent later changes the command, folder or address, you are asked again.</p>
+<ol>
+<li>A proposed action shows <span class="ui-path"><span class="ui">To review</span></span>, and a dot on the lightning button and a count on the <span class="ui-path"><span class="ui">Actions</span></span> tab tell you. The thread also mentions it.</li>
+<li>Click <span class="ui-path"><span class="ui">Review</span></span>.</li>
+<li>Read the command, then click <span class="ui-path"><span class="ui">Approve</span></span>.</li>
+</ol>
+<p>Approval is not execution: after it, the action runs only when you, or an agent, launch it. An action you create yourself is approved already.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="files-editor-git.html"><strong>Browse files, edit code and review Git changes</strong><span>The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.</span></a><a href="worktrees.html"><strong>Work in parallel with worktrees</strong><span>Give each conversation its own folder and branch so several agents can work on one repository at once, see what remains to merge, and clean up what is delivered.</span></a><a href="previews.html"><strong>Preview what an agent builds</strong><span>Open an agent's dev server in the panel with hot reload, pick an element of the page to send to the agent, and on Server give people without an account a demo link.</span></a><a href="services-and-resources.html"><strong>See what runs on the host and what it costs</strong><span>The Services page lists the processes Sillage started, with their ports, and lets you stop them; the Resources page shows processor, memory, disk and network, and which sessions use them.</span></a><a href="agent-tools.html"><strong>Choose the tools Sillage gives your agents</strong><span>Turn Sillage's tool families on or off for the whole instance and for each project, and know which tools are always on.</span></a><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="worktrees.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Work in parallel with worktrees</strong></a><a class="guide-pager-next" href="previews.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Preview what an agent builds</strong></a></nav>
+          <p class="guide-tools"><a href="terminals-and-actions.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/terminals-and-actions.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#open-a-terminal">Open a terminal</a></li><li><a href="#save-an-action">Save an action</a></li><li><a href="#run-an-action">Run an action</a></li><li><a href="#review-an-action-an-agent-proposed">Review an action an agent proposed</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/terminals-and-actions.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

@@ -179,7 +179,8 @@ pnpm user:create          # optional: the first account from a terminal rather t
 ## Back up and restore
 
 Everything lives in the data directory: `~/.local/share/sillage` for the script
-and macOS installs, the `/data` volume in Docker and Helm. The desktop app keeps
+and macOS installs, the data volume in Docker and Helm (mounted at
+`/home/node/.local/share/sillage` in the container). The desktop app keeps
 its own, listed in the [desktop guide](desktop.md). Back these up together:
 
 | Path | What it holds |

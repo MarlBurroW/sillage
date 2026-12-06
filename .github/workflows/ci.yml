@@ -40,6 +40,8 @@ jobs:
       - run: pnpm test
       - run: pnpm test:desktop-mac-install
       - run: pnpm lint
+      # The user guide's committed pages, Markdown and index match their sources (docs/guide).
+      - run: node scripts/site-guide.mjs --check
       - run: pnpm build
 
   macos:

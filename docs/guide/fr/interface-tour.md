@@ -1,0 +1,114 @@
+---
+source: b469a236b510
+title: S’orienter dans l’interface
+nav: L’interface
+summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
+editions: [desktop, server]
+where: ["{{ui:tour.step.rail.title}}", "{{ui:tour.step.column.title}}", "{{ui:tour.step.panel.title}}", "{{ui:tour.step.palette.title}}", "{{ui:settings.title > settings.section.about > about.tour.interface}} | /settings/a-propos"]
+keywords: [disposition, navigation, barre latérale, menu, raccourcis, clavier, téléphone, mobile, recherche, plan, où est]
+features: [command-palette, onboarding]
+related: [getting-started, conversations, composer-and-status-line, projects, find-your-work, activity-and-notifications, files-editor-git, appearance-and-preferences]
+---
+
+La navigation de Sillage a deux niveaux. Le **rail**, une bande étroite à gauche, choisit un espace. La **colonne** à côté liste ce que contient cet espace. La page elle-même, le plus souvent une conversation, occupe le reste, avec un **panneau** facultatif à sa droite. Cette page nomme chaque partie, comme le fait la visite guidée de l’interface.
+
+## Le rail
+
+Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole une entrée pour voir son nom et son état. De haut en bas :
+
+| Entrée | Ce qu’elle ouvre |
+| --- | --- |
+| {{ui:shell.search}} | La palette de commandes (voir plus bas). |
+| {{ui:shell.overview.heading}} | Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions ([session-wall](session-wall.md)). |
+| {{ui:notifications.page.title}} | Les messages de Sillage et de tes automatisations, lus ou non. |
+| {{ui:discussions.title}} | Les conversations tenues hors de tout projet. |
+| {{ui:benchmark.title}} | Les comparaisons de modèles. |
+| Tes projets | Une pastille par projet. Clic droit sur une pastille pour {{ui:shell.project.settings}} et {{ui:shell.rail.remove}}. Glisse les pastilles pour les réordonner. |
+| {{ui:shell.rail.add}} | Choisir les projets que garde le rail, ou en créer un ({{ui:projects.create.title}}). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
+| {{ui:radio.title}} | Un interrupteur pour le lecteur radio, pas un espace. |
+| {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} | Des pages d’outils en pleine largeur : [services-and-resources](services-and-resources.md) et [consumption](consumption.md). |
+| {{ui:shell.settings.label}} | Tous les réglages (voir plus bas). Un point signale une mise à jour disponible. |
+| Ton initiale | Sur Server, le menu du compte avec {{ui:shell.logout}}. Desktop n’a pas de compte dont se déconnecter. |
+
+Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ; appuie encore pour la rouvrir. Le raccourci est <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> sur Mac). On peut aussi élargir ou rétrécir la colonne en la faisant glisser.
+
+## La colonne
+
+La colonne liste ce que contient l’espace choisi. {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} et {{ui:shell.settings.label}} n’en ont pas : ils prennent toute la largeur.
+
+- **{{ui:shell.overview.heading}}** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne amène la tuile de cette session au premier plan sur le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
+- **{{ui:notifications.page.title}}** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
+- **{{ui:discussions.title}}** : les conversations personnelles, plus {{ui:discussions.memory}} et {{ui:discussions.files}}.
+- **{{ui:benchmark.title}}** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).
+- **Un projet** : son nom et son dossier en haut, un menu d’actions du projet, puis la **barre des vues**, puis les sessions.
+
+### La barre des vues d’un projet
+
+Une rangée d’icônes sous le nom du projet. Chacune a une infobulle, et la plupart affichent un nombre.
+
+| Vue | Ce qu’elle ouvre |
+| --- | --- |
+| {{ui:shell.project.board}} | Les cartes du projet : [board](board.md). Le chiffre compte les cartes ouvertes, en ambre quand certaines attendent une relecture. |
+| {{ui:shell.project.worktrees}} | Apparaît dès que le projet a des worktrees en plus : [worktrees](worktrees.md). |
+| {{ui:schedule.sidebar.heading}} | Les tâches planifiées et les automatisations du projet : [scheduled-tasks](scheduled-tasks.md). |
+| {{ui:shell.project.settingsLine}} | Les réglages du projet. Les membres les voient en lecture seule. |
+
+### La liste des sessions
+
+Sous la barre, {{ui:shell.project.sessions}} liste les conversations du projet, regroupées par topics quand tu en utilises ([topics](topics.md)). Trois boutons se trouvent dans son titre : {{ui:shell.sessions.filter}}, {{ui:shell.topics.new}} et {{ui:shell.project.newSession}}. Les sessions archivées sont dans une section repliée en dessous, titrée par leur nombre. L’aspect d’une ligne est un réglage ([appearance-and-preferences](appearance-and-preferences.md)).
+
+## La conversation
+
+Une conversation a trois parties.
+
+**L’en-tête** porte le titre et, à droite, une barre d’actions. Selon la conversation, elle contient :
+
+- {{ui:conversation.usage.title}}, les consignes du projet (ou {{ui:discussions.context}} dans une conversation personnelle) et {{ui:conversation.search}}.
+- {{ui:export.title}} (réservé au propriétaire de la conversation), {{ui:conversation.compact.action}} et {{ui:conversation.meta.details}}.
+- {{ui:discussions.project.create}} dans une conversation personnelle, {{ui:conversation.handoff.menu}} pour la passer à un autre agent ([switch-agents](switch-agents.md)), et {{ui:conversation.move.title}} là où le déplacement est permis.
+- Dans une conversation de projet, {{ui:conversation.card.link}} (ou, une fois une carte liée, un bouton qui l’affiche ou la masque dans le panneau), et {{ui:actions.launcher.label}} pour les actions du projet ([terminals-and-actions](terminals-and-actions.md)).
+- {{ui:concentration.enter}}, qui ne garde que la conversation à l’écran ([appearance-and-preferences](appearance-and-preferences.md)).
+- Dans le coin tout à droite, {{ui:conversation.panel.open}} ou {{ui:conversation.panel.close}}.
+
+**Le fil** montre les messages, les appels d’outils et ce que l’agent a modifié.
+
+**Le composeur** est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir [composer-and-status-line](composer-and-status-line.md). Dans une nouvelle conversation, tu choisis d’abord l’agent, sous {{ui:draft.cli.legend}}.
+
+## Le panneau
+
+Le panneau se tient à côté de la conversation. Il s’ouvre et se ferme avec le bouton du panneau dans l’en-tête ou <kbd>Ctrl</kbd> <kbd>.</kbd>. Ses onglets sont alignés sur une bande étroite à son bord gauche :
+
+| Onglet | Affiché | Contenu |
+| --- | --- | --- |
+| {{ui:panel.tab.files}} | Toujours | Les fichiers du projet et l’éditeur : [files-editor-git](files-editor-git.md). |
+| {{ui:panel.tab.git}} | Toujours | Diff, commits, branches. |
+| {{ui:panel.tab.history}} | Dans une conversation | Ce que l’agent a modifié, tour par tour. |
+| {{ui:panel.tab.terminals}} | Dans un projet | Les terminaux : [terminals-and-actions](terminals-and-actions.md). |
+| {{ui:panel.tab.actions}} | Dans un projet | Les actions du projet. |
+| {{ui:panel.tab.preview}} | Dans un projet, tant qu’un serveur de dev écoute (toujours sur Desktop) | [previews](previews.md). |
+| {{ui:panel.tab.card}} | Quand la conversation a une carte | La carte, à côté du fil. |
+| {{ui:panel.tab.agents}} | Dans une conversation | Les sous-agents et le travail en arrière-plan. |
+| {{ui:panel.tab.browser}} | Là où les agents peuvent utiliser un navigateur | [browsers](browsers.md). |
+| {{ui:panel.tab.mcp}} | Dans une conversation | Les serveurs MCP reçus par la session : [mcp-servers](mcp-servers.md). |
+
+Les conversations personnelles n’ont pas de projet : elles n’ont donc pas les onglets propres aux projets.
+
+## La palette de commandes
+
+{{ui:shell.search}} dans le rail, ou <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> sur Mac) depuis n’importe où, ouvre une recherche sur les projets, les conversations et leurs messages, les fichiers, cartes, automatisations, skills, serveurs MCP, réglages et commandes, classés et regroupés par projet. Tape pour filtrer, <kbd>↑</kbd> et <kbd>↓</kbd> pour te déplacer, <kbd>Entrée</kbd> pour ouvrir, <kbd>Échap</kbd> pour fermer. Dans un projet, la palette commence dans ce projet ; appuie de nouveau sur le raccourci pour chercher partout. Voir [find-your-work](find-your-work.md).
+
+Appuie sur <kbd>?</kbd> hors d’un champ de texte pour la liste des raccourcis clavier ({{ui:shortcuts.title}}).
+
+## Les réglages
+
+{{ui:shell.settings.label}} est une page à part avec la liste des sections à gauche (une liste dans laquelle on entre, sur téléphone), regroupées sous {{ui:settings.group.personal}}, {{ui:settings.group.agents}}, {{ui:settings.group.workspace}} et {{ui:settings.group.administration}}, plus un champ de recherche. Les administrateurs voient plus de sections que les autres comptes, et certaines dépendent de l’édition : Desktop n’a pas de section {{ui:settings.section.account}}, {{ui:settings.section.notifications}} ni {{ui:settings.section.accounts}}, et seul Desktop a {{ui:settings.section.remoteAccess}}. L’adresse de chaque section est `/settings/<section>`.
+
+Les réglages d’un projet sont à part : ouvre la vue {{ui:shell.project.settingsLine}} du projet, ou {{ui:shell.project.settings}} depuis son menu.
+
+## Sur téléphone
+
+Il n’y a pas de rail à l’écran. Le bouton de menu en haut à gauche ({{ui:shell.nav.open}}) ouvre un tiroir qui contient le rail et la colonne. Choisir un espace avec une liste garde le tiroir ouvert dessus ; choisir une session ou une page d’outils le ferme. Le panneau recouvre la page au lieu de se tenir à côté.
+
+## Rejouer les visites
+
+{{ui:settings.title > settings.section.about > about.tour.title}} a deux boutons : {{ui:about.tour.replay}} pour la configuration guidée, et {{ui:about.tour.interface}} pour les bulles qui pointent le rail, la colonne, le choix de l’agent, le composeur, le panneau et la palette. Aucun des deux n’annule ce que tu as réglé. Les bulles s’affichent une fois, la première fois que le composeur d’une conversation est à l’écran après la configuration ; une étape dont l’élément n’est pas à l’écran est omise.

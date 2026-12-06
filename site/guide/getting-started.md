@@ -1,0 +1,79 @@
+# Get started with Sillage
+
+> From nothing to a first conversation with an agent, then picking it up from another device.
+
+- Where: **Settings › About › First-run tour** (address in Sillage `/settings/a-propos`)
+- Where: **New project** (address in Sillage `/projects/new`)
+- Editions: Desktop and Server
+
+Sillage runs the official command-line agents (Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI) on a machine of yours and shows them in a web interface. This page takes you from nothing to a first conversation. Each step links to the page that goes deeper.
+
+## 1. Choose an edition
+
+- **Desktop** is an app for one person, on the computer where you code. No sign-in page, no password.
+- **Server** is a service on a host you control (a Linux box, a Mac, a container), reached from a browser. It has several accounts and remote access, and can notify your phone.
+
+If you are unsure, start with Desktop. [Desktop or Server](desktop-or-server.md) compares them.
+
+## 2. Install and open it
+
+1. Desktop: follow [install-desktop](install-desktop.md), then open Sillage. The window opens on its own and you are already signed in.
+2. Server: follow [install-server](install-server.md), then open its address in a browser.
+
+## 3. Go through the first-run tour
+
+The first time, Sillage opens a guided setup. Nothing in it is final: everything lives in Settings.
+
+On Server, the tour starts with **Create your account**. A database with no account has no sign-in page: you choose a **Display name**, a **Username** and a **Password**, then click **Create the account**. This first account is the administrator, and there is no open sign-up: later accounts are created from **Settings › Accounts**. An account an administrator creates for you opens on its own tour, which starts with **Your account**, where you can replace the temporary password.
+
+The steps that follow are the same on both editions, with these differences:
+
+| Step | What you do |
+| --- | --- |
+| **Welcome** | Read what Sillage is. |
+| **Appearance** | Pick a theme and reading settings. |
+| **Your agents** | See which agent CLIs are installed and signed in. |
+| **How the agent works** | Choose how much room an agent gets: permissions, checkpoints. |
+| **Instructions and memory** | Set your general instructions and where project instructions and memory live. |
+| **Address and phone** | Server only. An administrator confirms the public address; everyone can install the app on a phone and turn on notifications. |
+| **Your other devices** | Desktop only. Optional: opens Sillage to your other devices through Tailscale. |
+| **All set** | A summary, then the way out to your first project. |
+
+Click **Skip the tour** to leave the tour, or **Later** on a step to come back to it. You can replay it from **Settings › About › First-run tour**.
+
+## 4. Install and sign in an agent
+
+One signed-in agent is enough to begin. In the tour's **Your agents** step, each CLI shows whether it is installed and signed in. A missing CLI has an install button on its line, for administrators. If none is installed, the tour suggests starting with Claude Code; other accounts are asked to turn to an administrator.
+
+Sillage reuses the sign-in a CLI already keeps on the machine. To use another subscription or an API key, add an account from the same step or from **Settings**. On Server, installing a CLI is the administrator's job.
+
+Later, install and update CLIs from **Settings › CLI versions**. See [connect-agents](connect-agents.md) and [agent-accounts](agent-accounts.md).
+
+## 5. Open or create a project
+
+A project is a folder on the machine that runs Sillage. The tour ends with **Create my first project**, which opens **New project**. Choose the **Workspace origin**:
+
+- **New folder**: an empty folder named after the project.
+- **Existing directory**: a directory already on the machine.
+- **Clone a repository**: fetch a remote repository.
+- **Sample project**: a small repository written by Sillage, with tests that fail on purpose, to watch an agent read, fix and propose a commit with no risk.
+
+Give it a **Name** and click **Create project**. Later, the **Add to the rail** entry of the rail opens a list of your projects with a **New project** button. More in [projects](projects.md).
+
+## 6. Start a first conversation
+
+1. Open the project in the rail, then click the **New session** button in its column.
+2. Under **Agent**, pick the agent that will work.
+3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.
+
+The agent works in the project folder, and the conversation shows what it does. A turn keeps running with the browser closed. See [conversations](conversations.md) and [composer-and-status-line](composer-and-status-line.md). To look around the screen first, read the [interface tour](interface-tour.md).
+
+If you have no project yet, **Discussions** in the rail starts a personal conversation outside any project ([personal-discussions](personal-discussions.md)).
+
+## 7. Pick it up from another device
+
+- **Server**: open the same address from another computer or a phone and sign in. Conversations and running turns live on the instance and your settings follow your account, so you find everything where you left it. Reaching the address from outside your home needs a route: see [remote-access](remote-access.md).
+- **Desktop**: the app listens on this computer only. To follow it from a phone, turn on **Settings › Remote access**, which uses Tailscale. Phone notifications do not exist on Desktop.
+
+> [!NOTE]
+> Closing the browser does not stop an agent. Putting the host to sleep does.

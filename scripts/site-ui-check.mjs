@@ -375,11 +375,30 @@ async function checkChangelog(page) {
   assert.ok(await page.locator('[id="v0.40.0"]').isVisible(), 'Release links reach their entry')
 }
 
+const guideIndex = JSON.parse(readFileSync(resolve(site, 'guide/index.json'), 'utf8'))
+
 async function checkDocs(page) {
   assert.equal(await page.locator('#start .steps li').count(), 6)
-  const guides = await page.locator('.guide').evaluateAll((links) => links.map((link) => link.href))
-  assert.ok(guides.length >= 12, 'The documentation lists the guides')
-  for (const href of guides) assert.ok(href.startsWith('https://github.com/MarlBurroW/sillage/blob/main/'), `Guides open in the repository: ${href}`)
+  // The index of the user guide lists every page, in the order of its sections.
+  const guides = await page.locator('.guide-entry').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+  assert.deepEqual(guides, guideIndex.sections.flatMap((section) => section.pages).map((slug) => `guide/${slug}.html`), 'The docs page lists the guide')
+}
+
+/** A guide page: the guide's list marks it, its facts come first, and the switch leads to its translation. */
+async function checkGuidePage(page, slug, french, width) {
+  // On a phone the list is folded above the page: it opens from its summary.
+  if (width <= 850) {
+    assert.ok(await page.locator('.guide-nav-side').isHidden(), `guide/${slug}: one list at a time`)
+    await page.locator('.guide-nav-fold > summary').click()
+  }
+  const current = page.locator('.guide-nav-groups a[aria-current="page"]:visible')
+  assert.equal(await current.count(), 1, `guide/${slug}: the guide's list marks the page`)
+  assert.equal(await current.getAttribute('href'), `${slug}.html`)
+  assert.equal(await page.locator('.guide-card .guide-card-meta').count(), 1, `guide/${slug}: who and editions beside the title`)
+  assert.equal(await page.locator('[data-lang-switch]').getAttribute('href'), french ? `../../guide/${slug}.html` : `../fr/guide/${slug}.html`, `guide/${slug}: language switch`)
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `https://usesillage.dev/${french ? 'fr/' : ''}guide/${slug}.html`)
+  assert.equal(await page.locator('link[rel="alternate"][type="text/markdown"]').getAttribute('href'), `${slug}.md`)
+  assert.equal(await page.locator('.guide-body .ui-path').filter({ hasText: '{{' }).count(), 0, `guide/${slug}: unresolved label`)
 }
 
 async function checkSecurity(page) {
@@ -420,6 +439,12 @@ try {
     throw new Error(`site/fr is out of date or incomplete:\n${error.stdout}${error.stderr}`)
   }
   console.log('PASS French pages built from the English ones, every text translated')
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL('./site-guide.mjs', import.meta.url)), '--check'], { stdio: 'pipe' })
+  } catch (error) {
+    throw new Error(`The user guide is out of date or invalid:\n${error.stdout}${error.stderr}`)
+  }
+  console.log('PASS user guide built from its sources, translations current')
   browser = await chromium.launch({ chromiumSandbox: true })
   for (const file of pages) {
     for (const width of [1440, 390, 320]) for (const colorScheme of ['light', 'dark']) {
@@ -463,6 +488,24 @@ try {
       await page.context().close()
     }
   }
+
+  // Every guide page in both languages on a computer, a few on a phone in the dark theme.
+  const guideSlugs = guideIndex.pages.map((entry) => entry.slug)
+  for (const slug of guideSlugs) {
+    for (const french of [false, true]) {
+      const file = `${french ? 'fr/' : ''}guide/${slug}.html`
+      const phone = guideSlugs.indexOf(slug) % 9 === 0
+      for (const [width, colorScheme] of phone ? [[1440, 'light'], [390, 'dark']] : [[1440, 'light']]) {
+        const page = await openPage(file, { viewport: { width, height: 1000 }, colorScheme })
+        await checkPage(page, file, width, colorScheme)
+        await checkTheme(page, file, colorScheme)
+        await checkGuidePage(page, slug, french, width)
+        if (width === 1440) await collectResources(page)
+        await page.context().close()
+      }
+    }
+  }
+  console.log(`PASS ${guideSlugs.length} guide pages in English and French: layout, theme, list, language, links`)
 
   // The switch leads to the same page in the other language, and back.
   const switching = await openPage('download.html', { viewport: { width: 1440, height: 1000 } })

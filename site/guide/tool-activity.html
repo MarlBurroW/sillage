@@ -1,0 +1,169 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/tool-activity.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Read what the agent is doing: Sillage guide</title>
+  <meta name="description" content="Choose how tool calls and thinking appear in a conversation, and follow sub-agents, workflows and background shells from the panel.">
+  <link rel="canonical" href="https://usesillage.dev/guide/tool-activity.html">
+  <link rel="alternate" type="text/markdown" href="tool-activity.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/tool-activity.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/tool-activity.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/tool-activity.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Read what the agent is doing">
+  <meta property="og:description" content="Choose how tool calls and thinking appear in a conversation, and follow sub-agents, workflows and background shells from the panel.">
+  <meta property="og:url" content="https://usesillage.dev/guide/tool-activity.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/tool-activity.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
+          <h1>Read what the agent is doing</h1>
+          <p class="lede">Choose how tool calls and thinking appear in a conversation, and follow sub-agents, workflows and background shells from the panel.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Appearance</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agent</span></span></li><li><span class="ui-path"><span class="ui">The panel</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents and background work</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>The display settings belong to each account. Following sub-agents is open to anyone who can read the conversation; stopping background work is for its owner.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html" aria-current="page">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html" aria-current="page">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>While an agent works, its thread fills with tool calls (reading files, running commands, editing, searching, browsing) and, if you allow it, its thinking. Sillage gives all six CLIs the same presentation, so you can read a Codex thread the way you read a Claude Code one. Two settings decide how much of it you see, and a panel tab follows the agents the main agent launched.</p>
+<h2 id="choose-how-tool-calls-look">Choose how tool calls look<a class="anchor" href="#choose-how-tool-calls-look" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Appearance</span></span> and switch to the <span class="ui-path"><span class="ui">Agent</span></span> category.</li>
+<li>Under <span class="ui-path"><span class="ui">Tools in conversations</span></span>, click a style. A preview built from the real components shows it at once.</li>
+</ol>
+<p>The styles:</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Discreet lines</span></span>: the default, one quiet line per call.</li>
+<li><span class="ui-path"><span class="ui">Timeline</span></span>: calls along a vertical line.</li>
+<li><span class="ui-path"><span class="ui">By purpose</span></span>: calls grouped by purpose: checking the project, reading and exploring, making changes, running checks, browsing the web.</li>
+<li><span class="ui-path"><span class="ui">Useful previews</span></span>: previews of what each call returned.</li>
+<li><span class="ui-path"><span class="ui">Compact console</span></span>: a compact terminal-like list.</li>
+<li><span class="ui-path"><span class="ui">Classic</span></span>: one card per call.</li>
+<li><span class="ui-path"><span class="ui">Minimal</span></span>: one line per run of calls, saying what kind of work it is. It changes what is shown, not only how, for readers who do not follow the details.</li>
+</ul>
+<p>Completed sequences fold when the agent speaks again, and failures stay visible. Click a call to open its details: the <span class="ui-path"><span class="ui">Input</span></span> and <span class="ui-path"><span class="ui">Output</span></span>, a <span class="ui-path"><span class="ui">Readable</span></span> or <span class="ui-path"><span class="ui">Raw</span></span> view, and for edits a diff with the number of lines added and removed. Long outputs load in full when you open them. A call made by an MCP server shows an MCP mark, and one made by Sillage's own tools the Sillage logo, in place of the tool icon; a folded sequence counts them in its heading. A browser call offers <span class="ui-path"><span class="ui">Watch the browser</span></span>; a sub-agent call offers <span class="ui-path"><span class="ui">View the sub-agent's thread</span></span>.</p>
+<p>The setting follows your account on every device.</p>
+<h2 id="choose-how-thinking-appears">Choose how thinking appears<a class="anchor" href="#choose-how-thinking-appears" aria-label="Link to this section">#</a></h2>
+<p>Under <span class="ui-path"><span class="ui">Thinking</span></span>, in the same category:</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Folded</span></span>: the default. One line per thought with its duration; click it to read.</li>
+<li><span class="ui-path"><span class="ui">Live</span></span>: the thinking opens while the agent writes it and folds when the answer starts.</li>
+<li><span class="ui-path"><span class="ui">Hidden</span></span>: removed from the thread. The activity line still shows when the agent is thinking.</li>
+</ul>
+<h2 id="follow-sub-agents-and-background-work">Follow sub-agents and background work<a class="anchor" href="#follow-sub-agents-and-background-work" aria-label="Link to this section">#</a></h2>
+<p>When an agent launches sub-agents, a workflow or a command in the background, open the panel's <span class="ui-path"><span class="ui">Agents and background work</span></span> tab. The tab shows how many are running. See <a href="files-editor-git.html">files, editor and Git</a> for the other tabs.</p>
+<ul>
+<li><strong>Sub-agents</strong>: each has a row with a progress summary, its tool count and tokens, and, when the CLI reports them, the model and effort it runs with. Click a row to read its own thread, laid out like the main one. <span class="ui-path"><span class="ui">Back to the list</span></span> returns to the list.</li>
+<li><strong>Workflows</strong> (Claude Code): the workflow lists its phases and agents. Click an agent to read its thread; <span class="ui-path"><span class="ui">Back to the workflow</span></span> returns.</li>
+<li><strong>Background work</strong>: shell commands, monitors, goals and backgrounded sub-agents are listed under <span class="ui-path"><span class="ui">Background work</span></span>, each with its children underneath. A shell row unfolds to show what it prints, with its colours, refreshed while it is open; its final report lands in the thread of the agent that launched it. Output is available for Claude Code, OpenCode and Grok Build.</li>
+<li><strong>Stop</strong>: <span class="ui-path"><span class="ui">Stop this background task</span></span> ends a background task, and <span class="ui-path"><span class="ui">Stop this sub-agent</span></span> ends a sub-agent running in the background, for Claude Code and OpenCode. A Codex goal can be paused with <span class="ui-path"><span class="ui">Pause this goal</span></span>. Copilot, Antigravity and Grok Build only let the model stop its own background work. Stopping is for the conversation's owner; other members follow without stopping.</li>
+</ul>
+<p>Without any, the tab says <span class="ui-path"><span class="ui">Nothing running</span></span>. The status line can also count running sub-agents and tasks (see <a href="composer-and-status-line.html">the composer and the status line</a>).</p>
+<h2 id="see-what-a-turn-changed">See what a turn changed<a class="anchor" href="#see-what-a-turn-changed" aria-label="Link to this section">#</a></h2>
+<p>Under a turn that changed files, a line reads &quot;N files changed in this turn&quot; with the added and removed lines. Click it to see the changes in the Git tab. <span class="ui-path"><span class="ui">Revert to before this turn</span></span> puts the workspace back as it was before the turn, including anything changed since, after a confirmation that saves the current state first so you can <span class="ui-path"><span class="ui">Undo revert</span></span>. The same dialog can also fork the conversation from before the turn (<span class="ui-path"><span class="ui ui-long">Also fork the conversation from before this turn</span></span>). Commits are kept; the files they contained come back as uncommitted changes, and the agent is not told. Only the owner can revert, and not while a turn is running.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="conversations.html"><strong>Work in a conversation</strong><span>Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.</span></a><a href="composer-and-status-line.html"><strong>Set up the composer and the status line</strong><span>Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.</span></a><a href="files-editor-git.html"><strong>Browse files, edit code and review Git changes</strong><span>The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.</span></a><a href="terminals-and-actions.html"><strong>Use terminals and project actions</strong><span>Open shells beside the conversation, and save recurring commands (tests, dev servers, scripts) as project actions you run in one click, including ones agents propose for your review.</span></a><a href="appearance-and-preferences.html"><strong>Set your appearance and personal preferences</strong><span>Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="composer-and-status-line.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Set up the composer and the status line</strong></a><a class="guide-pager-next" href="switch-agents.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Switch agents, fork and link conversations</strong></a></nav>
+          <p class="guide-tools"><a href="tool-activity.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/tool-activity.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#choose-how-tool-calls-look">Choose how tool calls look</a></li><li><a href="#choose-how-thinking-appears">Choose how thinking appears</a></li><li><a href="#follow-sub-agents-and-background-work">Follow sub-agents and background work</a></li><li><a href="#see-what-a-turn-changed">See what a turn changed</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/tool-activity.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

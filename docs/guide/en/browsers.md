@@ -1,0 +1,166 @@
+---
+title: Give agents a browser
+nav: Browsers
+summary: Let agents browse the web in a headless browser you watch live, signed in to your sites through browser profiles, or in your own Chrome through the Sillage extension.
+who: The browser tool family is switched on by an administrator for the instance, and by a project's owner for the project. Personal browser profiles and linked browsers belong to each account. A project's profiles are created by its owner and used by its members.
+editions: [desktop, server]
+where: ["{{ui:settings.title > settings.section.agentTools}} | /settings/outils-agents", "{{ui:project.settings.title > project.section.agents > agentTools.project.title}} | /p/:project?section=agents", "{{ui:tour.step.panel.title > panel.tab.browser}}", "{{ui:settings.title > browserProfiles.settings.title}} | /settings/navigateurs-sillage", "{{ui:project.settings.title > project.section.browsers}} | /p/:project?section=browsers", "{{ui:settings.title > userBrowser.settings.title}} | /settings/navigateur"]
+keywords: [chromium, playwright, headless, web, sign-in, cookies, login, linkedin, github, chrome extension, tabs, take over]
+features: [agent-browser, user-browser]
+related: [agent-tools, secrets-and-git, previews, projects, activity-and-notifications]
+---
+
+Agents can drive a web browser: open pages, click, fill forms, read the console, take
+screenshots. Sillage offers three ways to do it, and you pick per conversation:
+
+| Browser | Signed in to | Runs |
+| --- | --- | --- |
+| The conversation's own browser | Nothing: it is erased when it closes | On the Sillage host, one per conversation |
+| A Sillage browser profile | The sites you signed in to in that profile | On the Sillage host, even with your computer off |
+| Your own Chrome, through the extension | Your accounts, as in your daily browser | On your computer, while the extension allows it |
+
+The first two are the same headless browser, which you watch from the conversation. The third
+uses the Chrome you already have.
+
+## Turn the browser tools on
+
+The browser is a family of agent tools, off by default, so sessions carry no browser tools they
+do not need.
+
+1. An administrator opens {{ui:settings.title > settings.section.agentTools}} and switches on
+   {{ui:agentTools.family.browser}} for the whole instance. For the extension, the family is
+   {{ui:agentTools.family.userBrowser}}.
+2. At the bottom of the same page, under {{ui:agentTools.browser.title}}, click
+   {{ui:agentTools.browser.install}} if the tools are not ready. It downloads Playwright MCP (a few
+   MB) and reuses a Chrome, Chromium or Edge found on the machine; when there is none, it also
+   downloads a Chromium (about 170 MB). {{ui:agentTools.browser.readyShort}} appears once both parts
+   are there.
+3. A project's owner can choose differently for one project, under
+   {{ui:project.settings.title > project.section.agents > agentTools.project.title}}: each family
+   follows the instance default, or is forced {{ui:agentTools.project.on}} or
+   {{ui:agentTools.project.off}}.
+
+Changes apply when a session next starts its CLI; running sessions keep what they received.
+
+## Watch the browser live
+
+When the family is on for the project, a conversation's panel has a
+{{ui:panel.tab.browser}} tab. It shows the page the agent is working on, with tabs and an address
+bar.
+
+1. Open {{ui:tour.step.panel.title > panel.tab.browser}}. While no browser is open, click
+   {{ui:browser.open}}. The agent opens it itself when it first browses.
+2. Follow the agent. A tool call in the thread offers {{ui:toolcall.browser.view}}.
+3. To sign in, pass a bot check or fill something in for the agent, click {{ui:browser.takeOver}}.
+   Your clicks and keys go to the page. The agent can still act too.
+4. Click {{ui:browser.release}} when you are done.
+5. {{ui:browser.close}} shuts the browser down.
+
+A browser that nobody watches and no agent uses closes by itself after ten minutes. You can also
+open a page yourself before the agent starts, to prepare it: sign in, open a form, then ask the
+agent to continue there. The {{ui:services.tab.browsers}} tab of the {{ui:services.title}} view lists
+the agent browsers running on the host that you can see (those of conversations you can read and of
+profiles you can use), with {{ui:browsers.watch}}.
+
+## Sign in once with a browser profile
+
+A profile is a browser of its own that Sillage runs on the host: not a profile of your own
+browser, and no extension needed. You sign in to it yourself, and its sign-ins last across
+restarts, so agents reach those sites already signed in, even with your computer off. One profile
+holds many sites, one account per site. For a second account on the same site, create a second
+profile.
+
+There are two kinds:
+
+- **Personal profiles**, yours alone, administrators included. Create them in
+  {{ui:settings.title > browserProfiles.settings.title}}.
+- **Project profiles**, for accounts that belong to a project, such as a test account. The
+  project's owner creates them in {{ui:project.settings.title > project.section.browsers}};
+  members of the project use them and sign in to them, but do not change them.
+
+To create and sign in to a profile:
+
+1. Open {{ui:settings.title > browserProfiles.settings.title}}, or the project's
+   {{ui:project.section.browsers}} section, and click {{ui:browserProfiles.add}}.
+2. Give it a {{ui:browserProfiles.name}} and, if you like, a description, then click
+   {{ui:browserProfiles.create}}.
+3. Click {{ui:browserProfiles.open}}. The {{ui:browserProfiles.view.browser}} view starts the
+   profile's browser and puts you in control. Sign in to the sites agents should use, typing or
+   pasting as in any browser.
+4. Leave. The browser closes by itself when nobody uses it, and keeps its sign-ins.
+
+> [!NOTE]
+> If the page says no browser engine is installed, an administrator installs it under
+> {{ui:settings.title > settings.section.agentTools}}.
+
+A profile can also take a {{ui:browserProfiles.homeUrl}}, and the address bar suggests pages from
+its {{ui:browserProfiles.history}}, which you can clear. {{ui:browserCookies.import}} loads cookies
+from a JSON file (Cookie-Editor, EditThisCookie or a Playwright storage state), and
+{{ui:browserCookies.export}} saves them. A session opened elsewhere may be refused: some sites tie
+it to the address or the device that signed in. {{ui:browserProfiles.delete}} erases a profile's
+sign-ins.
+
+### Keep sign-ins alive
+
+The {{ui:browserProfiles.view.sites}} view of a profile lists the sites Sillage follows. Signing in
+to a common site (GitHub, LinkedIn, Reddit, Google, X and others) in the profile is enough to
+follow it; other sites show under {{ui:browserSites.detected}} and you click
+{{ui:browserSites.follow}}. You can also use {{ui:browserSites.add}}.
+
+Sillage visits each followed site at the chosen frequency, from a tab nobody sees. On most sites
+the visit extends the session, and the cookies read afterwards say whether you are still signed
+in and until when. Each site shows {{ui:browserSites.status.signed_in}},
+{{ui:browserSites.status.signed_out}}, {{ui:browserSites.status.challenge}} or
+{{ui:browserSites.status.error}}. {{ui:browserSites.test}} checks one now. When a site signs you
+out or a bot check stops the visit, you get a notification with a link to sign in again (see
+[activity and notifications](activity-and-notifications.md)). Some sites end sessions after a
+fixed time whatever happens: you then sign in again.
+
+{{ui:browserSites.remove}} stops following a site. Choose {{ui:browserSites.remove.signOut}} to
+delete the profile's cookies and stored data for that site too.
+
+## Choose the profile a conversation works in
+
+1. Open the conversation's {{ui:panel.tab.browser}} tab.
+2. Before the browser is open, pick a {{ui:browser.profile.label}} next to
+   {{ui:browser.open}}: {{ui:browser.profile.none}}, one of your personal profiles, or one of the
+   project's.
+3. Once it is open, the profile badge in the tab's bar opens a menu to switch the browser, and the
+   agent's, to another profile.
+
+The agent knows which profiles it can use, with their descriptions and the sites they are signed
+in to, and can switch profile itself. It only reaches your own personal profiles and the
+profiles of the conversation's project. Several conversations can share one profile's browser:
+closing it closes their tabs there too, and you are asked to confirm. Your sign-ins stay.
+
+## Lend your own Chrome to agents
+
+With the Sillage extension for Chrome, agents open tabs in your own browser, signed in to your
+accounts, while you allow it. They work in background tabs, framed in Sillage's colours. This
+needs your computer on and Chrome open; for sites agents should reach with your computer off, use
+a profile.
+
+1. Make sure {{ui:agentTools.family.userBrowser}} is on (see above).
+2. Open {{ui:settings.title > userBrowser.settings.title}} and click {{ui:userBrowser.settings.add}}.
+3. Click {{ui:userBrowser.install.downloadButton}}, unzip the folder somewhere it will stay, then in
+   Chrome open the extensions page, turn on Developer mode and choose "Load unpacked". On
+   Desktop the app writes the folder for you: use {{ui:userBrowser.install.reveal}}.
+4. In the Sillage popup, turn on the switch.
+5. Give the browser a name. The page confirms when the browser is linked.
+
+The download carries a link ticket valid for 30 minutes: load it in time, or download it again.
+When the extension is already installed in the Chrome you are using Sillage from,
+{{ui:userBrowser.install.linkHere}} links it from there: check the address in the tab that opens
+and confirm. For a browser on another computer, open
+Sillage in it through [remote access](remote-access.md) and link it from there.
+
+Each linked browser shows its state: {{ui:userBrowser.state.available}},
+{{ui:userBrowser.state.off}}, {{ui:userBrowser.state.offline}} or tabs in use. The switch in the
+extension decides when agents may act. On a tab an agent opened, "Take back" returns it to you.
+With several browsers, agents tell them apart by name; {{ui:userBrowser.settings.rename}} changes it
+and {{ui:userBrowser.settings.remove}} cuts the link. An outdated extension shows
+{{ui:userBrowser.settings.update}}.
+
+An agent that needs your browser can offer the extension in the conversation
+({{ui:userBrowser.offer.title}}): {{ui:userBrowser.offer.install}} or {{ui:userBrowser.offer.dismiss}}.
+Only the conversation's owner can link a browser from that card.

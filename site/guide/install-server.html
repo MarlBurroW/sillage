@@ -1,0 +1,187 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/install-server.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install Sillage Server: Sillage guide</title>
+  <meta name="description" content="Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.">
+  <link rel="canonical" href="https://usesillage.dev/guide/install-server.html">
+  <link rel="alternate" type="text/markdown" href="install-server.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/install-server.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/install-server.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/install-server.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Install Sillage Server">
+  <meta property="og:description" content="Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.">
+  <meta property="og:url" content="https://usesillage.dev/guide/install-server.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/install-server.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Get started</a></p>
+          <h1>Install Sillage Server</h1>
+          <p class="lede">Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accounts</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Installing and updating the service is the host's administrator. The first account created in the browser becomes the Sillage administrator.</dd></div><div><dt>Editions</dt><dd class="guide-card-only">Server only</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group" open><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html" aria-current="page">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group" open><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html" aria-current="page">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Sillage Server is a service on a machine you control: a Linux box, a Mac, a container or a cluster. You open it from a browser, and the agents run on that machine under its system account. By default it listens on the host's loopback interface, port 7317; to reach it from other devices see <a href="remote-access.html">remote-access</a>.</p>
+<p>Pick the setup that fits the host. Each setup opens on the first-run tour in the browser; with no account in the database, the tour creates the first one, and that account is the administrator. See <a href="getting-started.html">getting-started</a>.</p>
+<h2 id="linux-with-the-one-line-script">Linux, with the one-line script<a class="anchor" href="#linux-with-the-one-line-script" aria-label="Link to this section">#</a></h2>
+<p>Needs Linux x64 or arm64 with systemd, plus curl, tar and Git. In the host's terminal:</p>
+<pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/MarlBurroW/sillage/main/install.sh | bash
+</code></pre>
+<p>The script installs under <code>~/.local/share/sillage</code>, sets up a systemd user service, enables lingering so the service survives logout, then checks that the server answers before it reports success. It uses the system's Node when that is 22.14 or newer; otherwise it downloads the current Node LTS for Sillage alone.</p>
+<p>Open <code>http://localhost:7317</code> in a browser on that host (or through your own route to it).</p>
+<ul>
+<li>Logs: <code>journalctl --user -u sillage -f</code>.</li>
+<li>Memory: the service and everything it starts may use up to 75% of the RAM before systemd slows it down. Change it with <code>systemctl --user edit sillage</code> and a <code>MemoryHigh=</code> line under <code>[Service]</code>; the override survives reinstalls.</li>
+</ul>
+<h2 id="macos-apple-silicon">macOS (Apple Silicon)<a class="anchor" href="#macos-apple-silicon" aria-label="Link to this section">#</a></h2>
+<p>Run the same command in Terminal. Git must be present: if not, run <code>xcode-select --install</code> first. It installs under <code>~/.local/share/sillage</code> and runs Sillage as a launchd agent: it starts with your session and keeps running with Terminal closed, but nothing runs while the Mac sleeps. For an app in its own window, use <a href="install-desktop.html">install-desktop</a> instead.</p>
+<ul>
+<li>Logs: <code>tail -f ~/.local/share/sillage/logs/sillage.log</code> (not rotated).</li>
+<li>Stop: <code>launchctl bootout gui/$(id -u)/io.github.marlburrow.sillage</code>. Running the script again starts it.</li>
+</ul>
+<p>The process view (<span class="ui-path"><span class="ui">Services</span></span>) is Linux only.</p>
+<h2 id="windows-with-wsl2">Windows, with WSL2<a class="anchor" href="#windows-with-wsl2" aria-label="Link to this section">#</a></h2>
+<p>Sillage runs inside WSL2 and you use it from your Windows browser.</p>
+<ol>
+<li>In PowerShell as administrator, run <code>wsl --install</code>, and restart when asked. Ubuntu opens and asks for a Linux user name and password.</li>
+<li>In the Ubuntu terminal, run the same one-line script. Under WSL it also enables systemd if needed, asks whether Sillage should start with Windows, and adds a Sillage entry to the Start menu that keeps WSL running and opens the browser.</li>
+<li>Install and sign in the agents inside Ubuntu: Sillage drives the Linux CLIs, not the Windows ones.</li>
+</ol>
+<p>Keep projects in the Linux file system (<code>~/projects</code>), not under <code>/mnt/c</code>: Windows drives are several times slower for Git and agents. See the <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/windows.md">WSL2 guide</a>.</p>
+<h2 id="docker">Docker<a class="anchor" href="#docker" aria-label="Link to this section">#</a></h2>
+<p>The agent CLIs are not in the image: install the ones you use from the interface and they land in the data volume. Mount your credential directories to reuse sign-ins done on the host, and your projects.</p>
+<pre><code class="language-bash">curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/docker-compose.example.yml
+mv docker-compose.example.yml docker-compose.yml   # then adjust the mounted paths
+docker compose up -d
+</code></pre>
+<p>Without a browser at hand, create the first administrator from the command line:</p>
+<pre><code class="language-bash">docker compose exec -it sillage node /app/server/cli/user-create.js
+</code></pre>
+<h2 id="kubernetes-helm">Kubernetes (Helm)<a class="anchor" href="#kubernetes-helm" aria-label="Link to this section">#</a></h2>
+<p>A chart builds on the same image and volumes as Compose.</p>
+<pre><code class="language-bash">helm install sillage ./deploy/helm/sillage \
+  --namespace sillage --create-namespace \
+  --set storage.data.storageClass=&lt;a-block-storage-class&gt; \
+  --set ingress.enabled=true --set ingress.host=sillage.example.com
+</code></pre>
+<p>Open the ingress host: the tour creates the first account. Without a browser, <code>kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js</code> does the same. Sillage runs as a single replica: its state is a SQLite database on a <code>ReadWriteOnce</code> volume, so give it a block storage class rather than NFS. The <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md">chart README</a> covers ingress, WebSocket timeouts, egress and what to back up.</p>
+<h2 id="the-first-account">The first account<a class="anchor" href="#the-first-account" aria-label="Link to this section">#</a></h2>
+<p>The first-run tour's account step asks for a <span class="ui-path"><span class="ui">Display name</span></span>, a <span class="ui-path"><span class="ui">Username</span></span> and a <span class="ui-path"><span class="ui">Password</span></span>. This account administers the instance. There is no open sign-up: an administrator creates other accounts in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accounts</span></span>, with a temporary password that each person can replace at the start of their own tour, on first sign-in. See <a href="users-and-permissions.html">users-and-permissions</a>.</p>
+<p>Agents and the terminal run under the host's system user, so whoever signs in can read and write that user's files. Use a strong password and keep Sillage behind a VPN or a protected HTTPS proxy rather than open on the Internet.</p>
+<h2 id="install-the-agents">Install the agents<a class="anchor" href="#install-the-agents" aria-label="Link to this section">#</a></h2>
+<p>The CLIs are optional at install time. Install and sign in the ones you want from the tour's <span class="ui-path"><span class="ui">Your agents</span></span> step, or later from <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">CLI versions</span></span>. On Server, installing CLIs is for administrators. See <a href="connect-agents.html">connect-agents</a>.</p>
+<h2 id="update">Update<a class="anchor" href="#update" aria-label="Link to this section">#</a></h2>
+<p>Sillage tells administrators when a release is out and what changed. Each setup updates its own way: see <a href="updates-and-release-notes.html">updates-and-release-notes</a>.</p>
+<h2 id="back-up">Back up<a class="anchor" href="#back-up" aria-label="Link to this section">#</a></h2>
+<p>Everything lives in the data directory: <code>~/.local/share/sillage</code> for the script and macOS installs, the data volume for Docker and Helm (mounted at <code>/home/node/.local/share/sillage</code> in the container). See <a href="storage-and-backup.html">storage-and-backup</a> and the <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#back-up-and-restore">install guide</a>.</p>
+<p>For all setups in depth, see the <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md">installation guide</a>.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="getting-started.html"><strong>Get started with Sillage</strong><span>From nothing to a first conversation with an agent, then picking it up from another device.</span></a><a href="desktop-or-server.html"><strong>Choose between Desktop and Server</strong><span>Sillage comes in two editions with the same agents and project tools; this page says what differs, so you can pick one.</span></a><a href="remote-access.html"><strong>Reach Sillage from a phone or another computer</strong><span>Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.</span></a><a href="users-and-permissions.html"><strong>Manage accounts and who can change what</strong><span>Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.</span></a><a href="updates-and-release-notes.html"><strong>Keep Sillage up to date and read what changed</strong><span>How Server and Desktop learn about and apply an update, and where to read what each version brings.</span></a><a href="storage-and-backup.html"><strong>Keep the database small and back up your workspace</strong><span>Read how much the database weighs, lighten or delete archived conversations, archive idle ones automatically, and back up and restore the whole workspace.</span></a><a href="connect-agents.html"><strong>Install and sign in your agents</strong><span>Install the six agent CLIs from Settings, keep their versions in line, and sign them in with the machine's existing sign-ins or from the interface.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="install-desktop.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Install Sillage Desktop</strong></a><a class="guide-pager-next" href="remote-access.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Reach Sillage from a phone or another computer</strong></a></nav>
+          <p class="guide-tools"><a href="install-server.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/install-server.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#linux-with-the-one-line-script">Linux, with the one-line script</a></li><li><a href="#macos-apple-silicon">macOS (Apple Silicon)</a></li><li><a href="#windows-with-wsl2">Windows, with WSL2</a></li><li><a href="#docker">Docker</a></li><li><a href="#kubernetes-helm">Kubernetes (Helm)</a></li><li><a href="#the-first-account">The first account</a></li><li><a href="#install-the-agents">Install the agents</a></li><li><a href="#update">Update</a></li><li><a href="#back-up">Back up</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/install-server.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

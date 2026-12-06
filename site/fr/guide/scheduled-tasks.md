@@ -1,0 +1,131 @@
+# Lancer des tâches d’agent à heure fixe
+
+> Démarre un agent à intervalle régulier, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.
+
+- Où : **Vues du projet › Automatisations** (adresse dans Sillage `/p/:project/schedules`)
+- Qui : Toute personne qui travaille dans le projet (propriétaire ou membre) crée des tâches. Une tâche est modifiée, lancée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet ; les autres membres la voient, avec son historique. Les agents peuvent créer eux-mêmes des tâches quand la famille d’outils des planifications est active.
+- Éditions : Desktop et Server
+
+Une tâche planifiée lance un prompt aux moments que tu choisis, sans personne au clavier : un coup
+d’œil quotidien aux nouvelles versions des CLI, un rapport hebdomadaire, un rappel unique pour
+vendredi. Chaque exécution ouvre une session neuve avec le CLI, le modèle, l’effort et les
+permissions que tu as réglés, et Sillage ajoute le contexte de l’exécution précédente. Un script
+de vérification peut décider avant tout si l’exécution est nécessaire.
+
+L’hôte doit être éveillé et Sillage lancé au moment où une tâche est due. Sur Desktop, quitter
+l’app ou mettre l’ordinateur en veille supprime les exécutions.
+
+![La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique](https://usesillage.dev/screenshots/schedule-light.webp)
+
+## Trouver les automatisations d’un projet
+
+Ouvre le projet et choisis **Automatisations** dans sa barre de vues. La page liste
+les tâches du projet, avec le moment de chaque exécution, la prochaine et la dernière, et leurs
+limites. Les sessions ouvertes par les exécutions restent hors de la liste des sessions du
+projet : elles sont regroupées sous leur tâche, dans son historique.
+
+## Créer une tâche
+
+1. Dans **Automatisations**, clique sur **Nouvelle automatisation**.
+2. Sous **Démarre**, choisis **À heure fixe**. L’autre
+   choix, un webhook, est traité dans [webhooks et issues](webhooks-and-issues.md).
+3. Dans la section **Demande**, donne-lui un **Nom** et
+   un **Prompt**. Chaque exécution repart de zéro : dis quoi vérifier, où, et que
+   faire d’une trouvaille (ouvrir une carte, écrire un rapport).
+4. Dans **Calendrier**, choisis **Cadence** :
+   - **Intervalle** : toutes les N minutes, heures ou jours, jusqu’à un an.
+   - **Cron** : une expression cron, ou un préréglage comme
+     **En semaine, 9 h**. Elle est lue sur l’horloge du serveur.
+   - **Ponctuel** : une seule date et heure, forcément dans le futur.
+
+   Une ligne affiche la prochaine exécution, pour que tu la vérifies.
+5. Dans **Agent**, choisis le CLI, le modèle, l’effort et le mode de
+   permission de la session.
+6. Dans **Garde-fous**, règle la **Durée maximale (min)** (30
+   minutes par défaut, 24 heures au plus) et ce qui se passe
+   **Si le tir précédent tourne encore** : **sauter** abandonne l’exécution, et
+   **attendre** la démarre quand la précédente est finie.
+7. Clique sur **Créer la tâche**.
+
+> [!WARNING]
+> Personne n’est là pour répondre à une demande de permission : une exécution qui en demande une
+> attend jusqu’à sa durée maximale. Choisis un mode de permission adapté à ce que la tâche doit
+> faire seule. Une tâche sans surveillance peut aussi te laisser une question à trancher plus
+> tard, si tu actives **L'agent peut te demander de trancher** dans **Garde-fous** :
+> voir [webhooks et issues](webhooks-and-issues.md#laisser-un-agent-sans-surveillance-te-poser-une-question).
+
+Sillage ajoute à chaque exécution la date, ainsi que la date, le lien et la dernière réponse de
+l’exécution précédente, sous **Contexte ajouté à chaque exécution**. Écris `{{date}}`,
+`{{previous_run_date}}`, `{{previous_run_url}}` ou `{{previous_run_summary}}` dans le prompt pour
+les placer où tu veux.
+
+Un agent peut aussi créer une tâche, par la famille d’outils des planifications (voir
+[outils d’agent](agent-tools.md)).
+
+## Vérifier d’abord, réveiller l’agent si besoin
+
+Une vérification est un script que Sillage lance avant chaque exécution d’une tâche planifiée (les
+automatisations par webhook n’en ont pas). L’exécution ne coûte une
+session que s’il y a quelque chose à faire : une nouvelle version, un fichier modifié, un test qui
+échoue. Une veille récurrente ne consomme alors des jetons que lorsqu’elle trouve quelque chose.
+
+1. Ouvre la section **Garde-fous** de la tâche et clique sur
+   **Ajouter une vérification**.
+2. Écris le script. C’est un script shell par défaut, ou n’importe quel langage avec un shebang,
+   lancé à la racine du projet. Ce qu’il affiche parvient à l’agent, ajouté au prompt, ou là où tu
+   écris `{{check_output}}`. Le dossier de `SILLAGE_STATE_DIR` est conservé d’une exécution à l’autre,
+   pour comparer avec la fois précédente. `SILLAGE_FIRED_AT`, `SILLAGE_TRIGGER`,
+   `SILLAGE_PREVIOUS_RUN_AT` et `SILLAGE_PROJECT_DIR` sont aussi définies.
+3. Son code de sortie décide :
+
+   | Code de sortie | Résultat |
+   | --- | --- |
+   | 0 | Réveille l’agent, avec la sortie du script |
+   | 10 | Rien à faire : pas de session, la première ligne affichée est la raison |
+   | 11 | Te notifie avec ce que le script affiche (une ligne de titre, ou du JSON), sans session |
+   | Tout autre code | Une erreur : rien ne tourne |
+
+4. Règle la **Délai (s)** (de 5 à 1800 secondes, 120 par défaut).
+5. Clique sur **Tester**. Le script tourne sur le serveur, tel qu’il est écrit,
+   sans rien lancer, sur une copie de l’état enregistré. Le verdict est
+   **Réveillerait l’agent**, **Rien à faire**,
+   **T’enverrait une notification, sans session** ou **Erreur : rien ne partirait**, avec la sortie et
+   les erreurs.
+
+L’historique d’une tâche affiche **· rien à faire** pour une exécution que la
+vérification a écartée, et **Lancer sans vérifier** en lance une à la main quel que
+soit le script.
+
+> [!NOTE]
+> Un script proposé par un agent ne tourne pas tant que tu ne l’as pas approuvé. La tâche affiche
+> **À valider** : clique sur **Relire et valider**, lis le script, teste-le,
+> puis clique sur **Valider**. D’ici là, les exécutions sont ignorées, et si
+> l’agent modifie ensuite le script, il faut l’approuver de nouveau. Le script tourne sur le
+> serveur avec les droits de ton compte, hors de toute session.
+
+## Suivre une tâche et ses exécutions
+
+Chaque carte de tâche propose :
+
+- **Lancer maintenant**, pour la lancer à la main. C’est refusé tant qu’une exécution est
+  en cours.
+- **Mettre en pause** et **Reprendre**.
+- **Modifier**, qui rouvre le formulaire.
+- **Supprimer**. La tâche s’arrête, une exécution en cours est interrompue, et ses
+  sessions passées rejoignent les conversations archivées du projet.
+- Pour le créateur de la tâche, **Couper ses notifications**, qui laisse ses exécutions
+  continuer mais coupe ce qu’elles t’envoient (voir [activité et notifications](activity-and-notifications.md)).
+
+Ouvre l’historique des exécutions sur la carte d’une tâche pour voir chaque exécution avec sa
+date, son état (**en cours**, **terminé**,
+**en échec**, **coupé**, **sauté**) et un lien
+vers la session qu’elle a ouverte, où se trouve le résultat. Les exécutions lancées à la main sont
+marquées **· à la main**.
+
+Si un alias de modèle, comme celui par défaut d’un CLI, passe à un modèle plus récent entre deux
+exécutions, l’historique le signale, car la taille du contexte, les niveaux d’effort et les prix
+peuvent différer. Modifie la tâche pour garder l’ancien modèle.
+
+> [!NOTE]
+> Quand une limite d’abonnement interrompt une exécution, les exécutions planifiées sont signalées
+> mais pas reprises automatiquement. Voir [limites d’usage](usage-limits.md).

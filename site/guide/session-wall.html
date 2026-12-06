@@ -1,0 +1,239 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/session-wall.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Follow several sessions side by side: Sillage guide</title>
+  <meta name="description" content="Watch and answer many sessions on one wall, bring forward the ones that need you, and keep recurring views as saved queries.">
+  <link rel="canonical" href="https://usesillage.dev/guide/session-wall.html">
+  <link rel="alternate" type="text/markdown" href="session-wall.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/session-wall.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/session-wall.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/session-wall.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Follow several sessions side by side">
+  <meta property="og:description" content="Watch and answer many sessions on one wall, bring forward the ones that need you, and keep recurring views as saved queries.">
+  <meta property="og:url" content="https://usesillage.dev/guide/session-wall.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/session-wall.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-insights">Insights and sharing</a></p>
+          <h1>Follow several sessions side by side</h1>
+          <p class="lede">Watch and answer many sessions on one wall, bring forward the ones that need you, and keep recurring views as saved queries.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">The rail: your spaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Activity</span></span></li><li><span class="ui-path"><span class="ui">Session wall</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Each account sees its own sessions, and the shared projects' sessions it can read. Saved views are personal and follow the account across devices.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group" open><summary>Insights and sharing</summary><ul><li><a href="session-wall.html" aria-current="page">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group" open><summary>Insights and sharing</summary><ul><li><a href="session-wall.html" aria-current="page">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>The session wall is Activity's page. It shows several conversations as tiles, side by side, each
+with its live thread and a reply box, so you can follow parallel work and answer a permission or a
+question without opening each session in turn.</p>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: The wall with two sessions side by side: one waiting on a permission, one working"><picture><source srcset="../screenshots/wall-dark.webp 1600w, ../screenshots/wall-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/wall-light.webp" srcset="../screenshots/wall-light.webp 1600w, ../screenshots/wall-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="The wall with two sessions side by side: one waiting on a permission, one working" loading="lazy" decoding="async"></picture></button><figcaption>The wall with two sessions side by side: one waiting on a permission, one working</figcaption></figure>
+<h2 id="open-the-wall">Open the wall<a class="anchor" href="#open-the-wall" aria-label="Link to this section">#</a></h2>
+<p>Choose <span class="ui-path"><span class="ui">Activity</span></span> in the rail. The page is the wall, and the column beside it
+lists the same sessions by section. Clicking a section heading in the column fills the wall with
+that section; clicking a row brings its tile forward. On a phone the wall cannot stand beside the
+list: use <span class="ui-path"><span class="ui ui-long">See the sessions side by side</span></span>, or open a row to read the conversation.</p>
+<p>The tabs at the top choose what the wall shows:</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Live</span></span>: sessions waiting for you or working.</li>
+<li><span class="ui-path"><span class="ui">Needs input</span></span>, <span class="ui-path"><span class="ui">Running</span></span>, <span class="ui-path"><span class="ui">Unread</span></span> and
+<span class="ui-path"><span class="ui">Favorites</span></span>: the matching lists of the column.</li>
+<li>Your saved views, starting with a built-in <span class="ui-path"><span class="ui">Recent</span></span> view (sessions active in the
+last 30 minutes).</li>
+</ul>
+<p>The wall shows 16 tiles at most. <span class="ui-path"><span class="ui">Columns</span></span> chooses <span class="ui-path"><span class="ui">Auto</span></span>, 2, 3 or 4
+columns. <span class="ui-path"><span class="ui">All quiet</span></span> appears when nothing is waiting or running.</p>
+<h2 id="work-from-the-tiles">Work from the tiles<a class="anchor" href="#work-from-the-tiles" aria-label="Link to this section">#</a></h2>
+<p>Each tile shows the session's state (<span class="ui-path"><span class="ui">Working</span></span>, <span class="ui-path"><span class="ui">Waiting for your answer</span></span>,
+<span class="ui-path"><span class="ui">Stopped on an error</span></span>, or when it finished), its project, its worktree and its thread. A session
+that waits on you shows its request in the tile, with the buttons to allow or deny, or
+<span class="ui-path"><span class="ui">Answer</span></span> for a decision.</p>
+<ul>
+<li>Click a tile, or press its number, to focus it: for your own sessions, a reply box
+(<span class="ui-path"><span class="ui">Message to this session</span></span>) appears under the thread. While the session works, the message is
+queued for the end of the turn; <span class="ui-path"><span class="ui">Stop the turn</span></span> stops the turn.</li>
+<li><span class="ui-path"><span class="ui">Open the conversation</span></span> opens the full conversation.</li>
+<li>In a saved view, <span class="ui-path"><span class="ui">Pin to this view</span></span> keeps a tile in the view even when it stops matching.
+<span class="ui-path"><span class="ui">Unpin</span></span> releases it.</li>
+<li><span class="ui-path"><span class="ui ui-long">Remove from the wall until its next activity</span></span>: the tile leaves until the session's next activity.</li>
+<li>A tile that stops matching while it still has something unread stays in place, marked
+<span class="ui-path"><span class="ui">Out of view</span></span>, until you have read it. <span class="ui-path"><span class="ui">Clear</span></span> clears the ones out of view.</li>
+</ul>
+<p>Keyboard: <kbd>1</kbd> to <kbd>9</kbd> focus a tile, <kbd>Esc</kbd> leaves it, and in a saved view
+<kbd>/</kbd> goes to the query.</p>
+<h2 id="filter-with-a-query">Filter with a query<a class="anchor" href="#filter-with-a-query" aria-label="Link to this section">#</a></h2>
+<p>In a saved view, a query field chooses which sessions the wall shows. Write it by hand or let the
+<span class="ui-path"><span class="ui">Filters</span></span> buttons write it: <span class="ui-path"><span class="ui">Running</span></span>, <span class="ui-path"><span class="ui">Needs input</span></span>,
+<span class="ui-path"><span class="ui">Errored</span></span>, <span class="ui-path"><span class="ui">Unread</span></span>, <span class="ui-path"><span class="ui">Project</span></span>,
+<span class="ui-path"><span class="ui">CLI</span></span>, <span class="ui-path"><span class="ui">Worktree</span></span>, <span class="ui-path"><span class="ui">Active within</span></span>,
+<span class="ui-path"><span class="ui">Count</span></span> and <span class="ui-path"><span class="ui">Order</span></span>. The query is the only source of truth, and
+<span class="ui-path"><span class="ui">Query syntax</span></span> lists the syntax:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Token</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>is:running</code>, <code>is:attention</code>, <code>is:error</code>, <code>is:idle</code>, <code>is:unread</code>, <code>is:favorite</code></td>
+<td>Session state</td>
+</tr>
+<tr>
+<td><code>project:sillage</code></td>
+<td>A project, by name without accents or spaces</td>
+</tr>
+<tr>
+<td><code>cli:claude,codex</code></td>
+<td>One or more CLIs</td>
+</tr>
+<tr>
+<td><code>worktree:dirty</code></td>
+<td>Worktree state (dirty, unmerged, leftovers, merged, missing, any, none)</td>
+</tr>
+<tr>
+<td><code>active:30m</code></td>
+<td>Activity in the last 30 minutes (m, h, d), a window that slides with time</td>
+</tr>
+<tr>
+<td><code>limit:4</code></td>
+<td>The first four, in the chosen order</td>
+</tr>
+<tr>
+<td><code>sort:activity</code>, <code>sort:created</code>, <code>sort:title</code></td>
+<td>The order new tiles arrive in</td>
+</tr>
+<tr>
+<td>a bare word</td>
+<td>Searches titles</td>
+</tr>
+</tbody>
+</table></div>
+<p>A comma means &quot;or&quot;, a leading dash excludes. An invalid token is underlined and ignored.</p>
+<h2 id="save-a-view">Save a view<a class="anchor" href="#save-a-view" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Click the plus button at the end of the tabs (<span class="ui-path"><span class="ui">New view</span></span>). From a section, the
+new view starts from that section's query; from a view, from its current query
+(<span class="ui-path"><span class="ui">New view from this query</span></span>).</li>
+<li>Give the view a <span class="ui-path"><span class="ui">Name</span></span> and write or build the query you use often, for example
+<code>is:attention,running project:sillage</code>.</li>
+<li>Click <span class="ui-path"><span class="ui">Create view</span></span>.</li>
+</ol>
+<p>A view is a personal tab, found on all your devices; sessions enter and leave it on their own as
+they match. You can have up to 30. If you change a view's query, <span class="ui-path"><span class="ui">Save view</span></span> keeps the
+change and <span class="ui-path"><span class="ui">Revert</span></span> drops it. The view's menu offers <span class="ui-path"><span class="ui">Rename</span></span> and
+<span class="ui-path"><span class="ui">Delete</span></span>, which removes only the view, not its sessions. A saved view that holds
+sessions waiting for you is marked, and views are reachable by name from the command palette.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="activity-and-notifications.html"><strong>Know when Sillage needs you</strong><span>See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.</span></a><a href="conversations.html"><strong>Work in a conversation</strong><span>Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.</span></a><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a><a href="interface-tour.html"><strong>Find your way around the interface</strong><span>The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.</span></a><a href="find-your-work.html"><strong>Find your conversations, files and commands</strong><span>Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="api-and-external-mcp.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Drive Sillage from your own tools</strong></a><a class="guide-pager-next" href="consumption.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Understand token consumption and cost</strong></a></nav>
+          <p class="guide-tools"><a href="session-wall.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/session-wall.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#open-the-wall">Open the wall</a></li><li><a href="#work-from-the-tiles">Work from the tiles</a></li><li><a href="#filter-with-a-query">Filter with a query</a></li><li><a href="#save-a-view">Save a view</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/session-wall.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Product screenshot">
+    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Zoom in</button><button class="icon-button" type="button" data-dialog-close aria-label="Close screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  </dialog>
+</body>
+</html>

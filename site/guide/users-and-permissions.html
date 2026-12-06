@@ -1,0 +1,198 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/users-and-permissions.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage accounts and who can change what: Sillage guide</title>
+  <meta name="description" content="Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.">
+  <link rel="canonical" href="https://usesillage.dev/guide/users-and-permissions.html">
+  <link rel="alternate" type="text/markdown" href="users-and-permissions.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/users-and-permissions.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/users-and-permissions.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/users-and-permissions.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Manage accounts and who can change what">
+  <meta property="og:description" content="Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.">
+  <meta property="og:url" content="https://usesillage.dev/guide/users-and-permissions.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/users-and-permissions.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-admin">Administration</a></p>
+          <h1>Manage accounts and who can change what</h1>
+          <p class="lede">Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accounts</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Account</span></span></li><li><span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">General</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Creating accounts, changing roles and global settings, an administrator. A project's configuration, its owner. Personal preferences, each account. Members of a shared project read its configuration and work in it.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group" open><summary>Administration</summary><ul><li><a href="users-and-permissions.html" aria-current="page">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group" open><summary>Administration</summary><ul><li><a href="users-and-permissions.html" aria-current="page">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>On Server, several people can use one Sillage instance, each with their own account. Administrators run the instance, project owners run their projects, and everyone runs their own preferences. This page says who can do what, how to add people and how to share a project.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>An account opens access to the instance, not isolation from other accounts. All agents and terminals run under the same system user on the host and share the same CLI credentials. Sillage's permissions prevent accidents and say who decides; they are not a security boundary between people you do not trust.</p>
+</aside>
+<h2 id="server-and-desktop">Server and Desktop<a class="anchor" href="#server-and-desktop" aria-label="Link to this section">#</a></h2>
+<p>Server is a service on a host you control, with as many accounts as you create. The first account, created by the setup tour when the instance starts, is an administrator. There is no open sign-up.</p>
+<p>Desktop is for one person. It has a single account, an administrator, opened by the launcher: no password, no sign-in page, no account list, and no sharing of projects. Everything on this page about creating accounts and sharing applies to Server only. See <a href="desktop-or-server.html">desktop-or-server</a>.</p>
+<h2 id="who-may-change-what">Who may change what<a class="anchor" href="#who-may-change-what" aria-label="Link to this section">#</a></h2>
+<p>Sillage applies one rule to everything that has a scope:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Belongs to</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Global: the whole instance</td>
+<td>Administrators</td>
+<td>Accounts, dictation, archiving and storage, agent tools, secrets, OpenCode providers, the session limit, global instructions, global MCP servers and skills, installing and updating the agent CLIs and renewing their host sign-in</td>
+</tr>
+<tr>
+<td>Project</td>
+<td>The project's owner, administrator or not</td>
+<td>The project's name, folder, visibility and defaults, its instructions, memory, skills, MCP servers and browser profiles, its worktrees settings</td>
+</tr>
+<tr>
+<td>Personal</td>
+<td>Each account</td>
+<td>Appearance, language, notifications, sounds, defaults for new conversations, extra agent accounts, git credentials, the status line</td>
+</tr>
+</tbody>
+</table></div>
+<p>Members of a shared project read its configuration and work in it: they start sessions, use the board, run actions, open terminals and files, use worktrees and scheduled tasks. They do not change the project's settings. An administrator has no special right in a project they do not own, and cannot even see another account's private project.</p>
+<p>Settings sections that only administrators can use, such as storage or accounts, are not listed for other accounts. Global pages that everyone can read, such as MCP servers, skills and the global instructions, show other accounts a read-only view.</p>
+<h2 id="create-an-account">Create an account<a class="anchor" href="#create-an-account" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accounts</span></span>.</li>
+<li>Click <span class="ui-path"><span class="ui">Create an account</span></span>.</li>
+<li>Fill in the <span class="ui-path"><span class="ui">Username</span></span>, the <span class="ui-path"><span class="ui">Display name</span></span> and the <span class="ui-path"><span class="ui">Password</span></span>. The username is what people sign in with: letters, digits, dot, dash and underscore, up to 64 characters. The password takes at least 8 characters.</li>
+<li>Choose the <span class="ui-path"><span class="ui">Role</span></span>: <span class="ui-path"><span class="ui">Member</span></span> (access to shared projects) or <span class="ui-path"><span class="ui">Administrator</span></span>.</li>
+<li>Click <span class="ui-path"><span class="ui">Create account</span></span> and give the person their username and password.</li>
+</ol>
+<p>On first sign-in, the person goes through their own first-run tour. It opens on <span class="ui-path"><span class="ui">Your account</span></span>, where they can replace the temporary password with their own.</p>
+<h2 id="edit-promote-or-delete-an-account">Edit, promote or delete an account<a class="anchor" href="#edit-promote-or-delete-an-account" aria-label="Link to this section">#</a></h2>
+<p>The list <span class="ui-path"><span class="ui">Accounts on this instance</span></span> shows each account's role, how many projects, conversations and open sessions it has.</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Edit</span></span> changes the display name, the username or sets a new password. A new password closes all the account's sessions.</li>
+<li><span class="ui-path"><span class="ui">Make admin</span></span> or <span class="ui-path"><span class="ui">Remove role</span></span> changes the role. You cannot remove your own role, and the last administrator cannot lose theirs: remove it from another administrator account.</li>
+<li><span class="ui-path"><span class="ui">Delete</span></span> removes an account. It is refused while the account still owns projects or conversations, and you cannot delete yourself.</li>
+</ul>
+<h2 id="change-your-own-profile-and-password">Change your own profile and password<a class="anchor" href="#change-your-own-profile-and-password" aria-label="Link to this section">#</a></h2>
+<p>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Account</span></span>. Change the display name or the username, or the password: enter the current one first. Your other devices are signed out when you change your password; the one you are on stays signed in. Your display name and username are what other accounts see of you.</p>
+<h2 id="share-a-project">Share a project<a class="anchor" href="#share-a-project" aria-label="Link to this section">#</a></h2>
+<p>A project is <span class="ui-path"><span class="ui">Private</span></span> (visible to you only) or <span class="ui-path"><span class="ui">Shared</span></span> (visible to every account on the instance). Sharing is all-or-nothing: there is no per-person list.</p>
+<ol>
+<li>Choose the <span class="ui-path"><span class="ui">Visibility</span></span> when you create the project, or later open <span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">General</span></span> on the project's page.</li>
+<li>Set it to <span class="ui-path"><span class="ui">Shared</span></span> and save.</li>
+</ol>
+<p>A shared project shows a shared icon in the navigation. Other accounts then see it, its board, its files and its conversations, and can start their own sessions in it. They see its settings read-only, with a notice naming the owner. Each account writes only in its own conversations: other people's conversations in the project can be read, not written to. The owner stays the one who changes the project's configuration.</p>
+<p>Switch the project back to <span class="ui-path"><span class="ui">Private</span></span> to hide it again. To hand someone a single conversation or a read-only link rather than a project, see <a href="export-and-share.html">export-and-share</a>.</p>
+<h2 id="where-each-account-s-work-lives">Where each account's work lives<a class="anchor" href="#where-each-account-s-work-lives" aria-label="Link to this section">#</a></h2>
+<p>Sessions, extra agent accounts, git credentials and preferences follow the account that created them. Another account, even an administrator, cannot pick someone's extra agent accounts or use their credentials: see <a href="agent-accounts.html">agent-accounts</a> and <a href="secrets-and-git.html">secrets-and-git</a>. Consumption figures, by contrast, cover the whole instance for every account: see <a href="consumption.html">consumption</a>.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a><a href="desktop-or-server.html"><strong>Choose between Desktop and Server</strong><span>Sillage comes in two editions with the same agents and project tools; this page says what differs, so you can pick one.</span></a><a href="remote-access.html"><strong>Reach Sillage from a phone or another computer</strong><span>Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.</span></a><a href="instructions-and-memory.html"><strong>Give agents shared instructions and a project memory</strong><span>Write the rules every agent follows, global and per project, and review what agents have learned about a project.</span></a><a href="mcp-servers.html"><strong>Connect MCP servers</strong><span>Declare an integration once, for the whole instance or one project, and every agent that should use it gets it.</span></a><a href="secrets-and-git.html"><strong>Store secrets and give agents Git access</strong><span>Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.</span></a><a href="export-and-share.html"><strong>Export and share a conversation</strong><span>Build a self-contained copy of a conversation, check it for credentials and personal data, then download it or publish a public link.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="export-and-share.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Export and share a conversation</strong></a><a class="guide-pager-next" href="appearance-and-preferences.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Set your appearance and personal preferences</strong></a></nav>
+          <p class="guide-tools"><a href="users-and-permissions.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/users-and-permissions.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#server-and-desktop">Server and Desktop</a></li><li><a href="#who-may-change-what">Who may change what</a></li><li><a href="#create-an-account">Create an account</a></li><li><a href="#edit-promote-or-delete-an-account">Edit, promote or delete an account</a></li><li><a href="#change-your-own-profile-and-password">Change your own profile and password</a></li><li><a href="#share-a-project">Share a project</a></li><li><a href="#where-each-account-s-work-lives">Where each account's work lives</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/users-and-permissions.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

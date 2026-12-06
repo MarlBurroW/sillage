@@ -1,0 +1,221 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/getting-started.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get started with Sillage: Sillage guide</title>
+  <meta name="description" content="From nothing to a first conversation with an agent, then picking it up from another device.">
+  <link rel="canonical" href="https://usesillage.dev/guide/getting-started.html">
+  <link rel="alternate" type="text/markdown" href="getting-started.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/getting-started.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/getting-started.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/getting-started.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Get started with Sillage">
+  <meta property="og:description" content="From nothing to a first conversation with an agent, then picking it up from another device.">
+  <meta property="og:url" content="https://usesillage.dev/guide/getting-started.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/getting-started.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Get started</a></p>
+          <h1>Get started with Sillage</h1>
+          <p class="lede">From nothing to a first conversation with an agent, then picking it up from another device.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">First-run tour</span></span></li><li><span class="ui-path"><span class="ui">New project</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group" open><summary>Get started</summary><ul><li><a href="getting-started.html" aria-current="page">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group" open><summary>Get started</summary><ul><li><a href="getting-started.html" aria-current="page">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Sillage runs the official command-line agents (Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI) on a machine of yours and shows them in a web interface. This page takes you from nothing to a first conversation. Each step links to the page that goes deeper.</p>
+<h2 id="1-choose-an-edition">1. Choose an edition<a class="anchor" href="#1-choose-an-edition" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Desktop</strong> is an app for one person, on the computer where you code. No sign-in page, no password.</li>
+<li><strong>Server</strong> is a service on a host you control (a Linux box, a Mac, a container), reached from a browser. It has several accounts and remote access, and can notify your phone.</li>
+</ul>
+<p>If you are unsure, start with Desktop. <a href="desktop-or-server.html">Desktop or Server</a> compares them.</p>
+<h2 id="2-install-and-open-it">2. Install and open it<a class="anchor" href="#2-install-and-open-it" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Desktop: follow <a href="install-desktop.html">install-desktop</a>, then open Sillage. The window opens on its own and you are already signed in.</li>
+<li>Server: follow <a href="install-server.html">install-server</a>, then open its address in a browser.</li>
+</ol>
+<h2 id="3-go-through-the-first-run-tour">3. Go through the first-run tour<a class="anchor" href="#3-go-through-the-first-run-tour" aria-label="Link to this section">#</a></h2>
+<p>The first time, Sillage opens a guided setup. Nothing in it is final: everything lives in Settings.</p>
+<p>On Server, the tour starts with <span class="ui-path"><span class="ui">Create your account</span></span>. A database with no account has no sign-in page: you choose a <span class="ui-path"><span class="ui">Display name</span></span>, a <span class="ui-path"><span class="ui">Username</span></span> and a <span class="ui-path"><span class="ui">Password</span></span>, then click <span class="ui-path"><span class="ui">Create the account</span></span>. This first account is the administrator, and there is no open sign-up: later accounts are created from <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accounts</span></span>. An account an administrator creates for you opens on its own tour, which starts with <span class="ui-path"><span class="ui">Your account</span></span>, where you can replace the temporary password.</p>
+<p>The steps that follow are the same on both editions, with these differences:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="ui-path"><span class="ui">Welcome</span></span></td>
+<td>Read what Sillage is.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Appearance</span></span></td>
+<td>Pick a theme and reading settings.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Your agents</span></span></td>
+<td>See which agent CLIs are installed and signed in.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">How the agent works</span></span></td>
+<td>Choose how much room an agent gets: permissions, checkpoints.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Instructions and memory</span></span></td>
+<td>Set your general instructions and where project instructions and memory live.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Address and phone</span></span></td>
+<td>Server only. An administrator confirms the public address; everyone can install the app on a phone and turn on notifications.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">Your other devices</span></span></td>
+<td>Desktop only. Optional: opens Sillage to your other devices through Tailscale.</td>
+</tr>
+<tr>
+<td><span class="ui-path"><span class="ui">All set</span></span></td>
+<td>A summary, then the way out to your first project.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Click <span class="ui-path"><span class="ui">Skip the tour</span></span> to leave the tour, or <span class="ui-path"><span class="ui">Later</span></span> on a step to come back to it. You can replay it from <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">First-run tour</span></span>.</p>
+<h2 id="4-install-and-sign-in-an-agent">4. Install and sign in an agent<a class="anchor" href="#4-install-and-sign-in-an-agent" aria-label="Link to this section">#</a></h2>
+<p>One signed-in agent is enough to begin. In the tour's <span class="ui-path"><span class="ui">Your agents</span></span> step, each CLI shows whether it is installed and signed in. A missing CLI has an install button on its line, for administrators. If none is installed, the tour suggests starting with Claude Code; other accounts are asked to turn to an administrator.</p>
+<p>Sillage reuses the sign-in a CLI already keeps on the machine. To use another subscription or an API key, add an account from the same step or from <span class="ui-path"><span class="ui">Settings</span></span>. On Server, installing a CLI is the administrator's job.</p>
+<p>Later, install and update CLIs from <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">CLI versions</span></span>. See <a href="connect-agents.html">connect-agents</a> and <a href="agent-accounts.html">agent-accounts</a>.</p>
+<h2 id="5-open-or-create-a-project">5. Open or create a project<a class="anchor" href="#5-open-or-create-a-project" aria-label="Link to this section">#</a></h2>
+<p>A project is a folder on the machine that runs Sillage. The tour ends with <span class="ui-path"><span class="ui">Create my first project</span></span>, which opens <span class="ui-path"><span class="ui">New project</span></span>. Choose the <span class="ui-path"><span class="ui">Workspace origin</span></span>:</p>
+<ul>
+<li><span class="ui-path"><span class="ui">New folder</span></span>: an empty folder named after the project.</li>
+<li><span class="ui-path"><span class="ui">Existing directory</span></span>: a directory already on the machine.</li>
+<li><span class="ui-path"><span class="ui">Clone a repository</span></span>: fetch a remote repository.</li>
+<li><span class="ui-path"><span class="ui">Sample project</span></span>: a small repository written by Sillage, with tests that fail on purpose, to watch an agent read, fix and propose a commit with no risk.</li>
+</ul>
+<p>Give it a <span class="ui-path"><span class="ui">Name</span></span> and click <span class="ui-path"><span class="ui">Create project</span></span>. Later, the <span class="ui-path"><span class="ui">Add to the rail</span></span> entry of the rail opens a list of your projects with a <span class="ui-path"><span class="ui">New project</span></span> button. More in <a href="projects.html">projects</a>.</p>
+<h2 id="6-start-a-first-conversation">6. Start a first conversation<a class="anchor" href="#6-start-a-first-conversation" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Open the project in the rail, then click the <span class="ui-path"><span class="ui">New session</span></span> button in its column.</li>
+<li>Under <span class="ui-path"><span class="ui">Agent</span></span>, pick the agent that will work.</li>
+<li>Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.</li>
+</ol>
+<p>The agent works in the project folder, and the conversation shows what it does. A turn keeps running with the browser closed. See <a href="conversations.html">conversations</a> and <a href="composer-and-status-line.html">composer-and-status-line</a>. To look around the screen first, read the <a href="interface-tour.html">interface tour</a>.</p>
+<p>If you have no project yet, <span class="ui-path"><span class="ui">Discussions</span></span> in the rail starts a personal conversation outside any project (<a href="personal-discussions.html">personal-discussions</a>).</p>
+<h2 id="7-pick-it-up-from-another-device">7. Pick it up from another device<a class="anchor" href="#7-pick-it-up-from-another-device" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Server</strong>: open the same address from another computer or a phone and sign in. Conversations and running turns live on the instance and your settings follow your account, so you find everything where you left it. Reaching the address from outside your home needs a route: see <a href="remote-access.html">remote-access</a>.</li>
+<li><strong>Desktop</strong>: the app listens on this computer only. To follow it from a phone, turn on <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Remote access</span></span>, which uses Tailscale. Phone notifications do not exist on Desktop.</li>
+</ul>
+<aside class="callout callout-note" data-label="Note">
+<p>Closing the browser does not stop an agent. Putting the host to sleep does.</p>
+</aside>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="desktop-or-server.html"><strong>Choose between Desktop and Server</strong><span>Sillage comes in two editions with the same agents and project tools; this page says what differs, so you can pick one.</span></a><a href="install-desktop.html"><strong>Install Sillage Desktop</strong><span>Download the app for your system, get past the first-launch warning, and know where its data lives.</span></a><a href="install-server.html"><strong>Install Sillage Server</strong><span>Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.</span></a><a href="interface-tour.html"><strong>Find your way around the interface</strong><span>The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.</span></a><a href="connect-agents.html"><strong>Install and sign in your agents</strong><span>Install the six agent CLIs from Settings, keep their versions in line, and sign them in with the machine's existing sign-ins or from the interface.</span></a><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a><a href="remote-access.html"><strong>Reach Sillage from a phone or another computer</strong><span>Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.</span></a><a href="conversations.html"><strong>Work in a conversation</strong><span>Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><span></span><a class="guide-pager-next" href="interface-tour.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Find your way around the interface</strong></a></nav>
+          <p class="guide-tools"><a href="getting-started.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/getting-started.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#1-choose-an-edition">1. Choose an edition</a></li><li><a href="#2-install-and-open-it">2. Install and open it</a></li><li><a href="#3-go-through-the-first-run-tour">3. Go through the first-run tour</a></li><li><a href="#4-install-and-sign-in-an-agent">4. Install and sign in an agent</a></li><li><a href="#5-open-or-create-a-project">5. Open or create a project</a></li><li><a href="#6-start-a-first-conversation">6. Start a first conversation</a></li><li><a href="#7-pick-it-up-from-another-device">7. Pick it up from another device</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/getting-started.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

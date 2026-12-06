@@ -1,0 +1,82 @@
+# Sillage
+
+> Sillage is a self-hosted workspace for coding agents: it runs the native CLIs of Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot, with conversations that persist, worktrees, a project board, shared instructions and memory, MCP servers, schedules and automations. It comes as Sillage Desktop (an app for one person on their computer) and Sillage Server (a service reachable from a browser and a phone).
+
+The user guide below explains what Sillage can do and where each setting lives in its interface. Each page states where to find the feature, who may change it and which editions offer it. Inside Sillage, agents read the same guide with the `sillage` MCP server's `search_guide` and `read_guide` tools, matched to the installed version. French versions live under https://usesillage.dev/fr/guide/.
+
+## Get started
+
+- [Get started with Sillage](https://usesillage.dev/guide/getting-started.md): From nothing to a first conversation with an agent, then picking it up from another device.
+- [Find your way around the interface](https://usesillage.dev/guide/interface-tour.md): The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.
+- [Choose between Desktop and Server](https://usesillage.dev/guide/desktop-or-server.md): Sillage comes in two editions with the same agents and project tools; this page says what differs, so you can pick one.
+- [Install Sillage Desktop](https://usesillage.dev/guide/install-desktop.md): Download the app for your system, get past the first-launch warning, and know where its data lives.
+- [Install Sillage Server](https://usesillage.dev/guide/install-server.md): Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.
+- [Reach Sillage from a phone or another computer](https://usesillage.dev/guide/remote-access.md): Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.
+
+## Agents and accounts
+
+- [Install and sign in your agents](https://usesillage.dev/guide/connect-agents.md): Install the six agent CLIs from Settings, keep their versions in line, and sign them in with the machine's existing sign-ins or from the interface.
+- [Use several accounts per agent](https://usesillage.dev/guide/agent-accounts.md): Add extra subscriptions or API keys for an agent, then choose which one each conversation runs on.
+- [Handle subscription limits and resume after them](https://usesillage.dev/guide/usage-limits.md): See how much of your subscription quota is used, know what happens when a limit stops a turn, and let Sillage resume the session once the limit lifts.
+
+## Conversations
+
+- [Work in a conversation](https://usesillage.dev/guide/conversations.md): Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.
+- [Set up the composer and the status line](https://usesillage.dev/guide/composer-and-status-line.md): Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.
+- [Read what the agent is doing](https://usesillage.dev/guide/tool-activity.md): Choose how tool calls and thinking appear in a conversation, and follow sub-agents, workflows and background shells from the panel.
+- [Switch agents, fork and link conversations](https://usesillage.dev/guide/switch-agents.md): Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.
+- [Find your conversations, files and commands](https://usesillage.dev/guide/find-your-work.md): Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.
+- [Use discussions outside any project](https://usesillage.dev/guide/personal-discussions.md): Talk to an agent without choosing a project, keep its files and your personal memory, and turn an idea into a project when it is ready.
+
+## Projects and code
+
+- [Create and manage projects](https://usesillage.dev/guide/projects.md): A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.
+- [Browse files, edit code and review Git changes](https://usesillage.dev/guide/files-editor-git.md): The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.
+- [Work in parallel with worktrees](https://usesillage.dev/guide/worktrees.md): Give each conversation its own folder and branch so several agents can work on one repository at once, see what remains to merge, and clean up what is delivered.
+- [Use terminals and project actions](https://usesillage.dev/guide/terminals-and-actions.md): Open shells beside the conversation, and save recurring commands (tests, dev servers, scripts) as project actions you run in one click, including ones agents propose for your review.
+- [Preview what an agent builds](https://usesillage.dev/guide/previews.md): Open an agent's dev server in the panel with hot reload, pick an element of the page to send to the agent, and on Server give people without an account a demo link.
+- [See what runs on the host and what it costs](https://usesillage.dev/guide/services-and-resources.md): The Services page lists the processes Sillage started, with their ports, and lets you stop them; the Resources page shows processor, memory, disk and network, and which sessions use them.
+
+## Planning and coordination
+
+- [Plan work on the project board](https://usesillage.dev/guide/board.md): Keep a project's tasks as cards in columns, link them to GitHub issues, and start or attach agent sessions from a card.
+- [Group sessions and cards under topics](https://usesillage.dev/guide/topics.md): Sort a project's sessions and cards by subject, with a name and a colour, and filter the board on one topic.
+- [Make sessions work together](https://usesillage.dev/guide/coordinate-sessions.md): Let one session message another, wait for it to finish, delegate work to a new session, and reach your other projects.
+
+## Context and tools for agents
+
+- [Give agents shared instructions and a project memory](https://usesillage.dev/guide/instructions-and-memory.md): Write the rules every agent follows, global and per project, and review what agents have learned about a project.
+- [Manage the skill library](https://usesillage.dev/guide/skills.md): Keep skills for your agents, global or per project, install and update them from git sources and skills.sh, and let agents propose the ones they need.
+- [Connect MCP servers](https://usesillage.dev/guide/mcp-servers.md): Declare an integration once, for the whole instance or one project, and every agent that should use it gets it.
+- [Store secrets and give agents Git access](https://usesillage.dev/guide/secrets-and-git.md): Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.
+- [Choose the tools Sillage gives your agents](https://usesillage.dev/guide/agent-tools.md): Turn Sillage's tool families on or off for the whole instance and for each project, and know which tools are always on.
+- [Give agents a browser](https://usesillage.dev/guide/browsers.md): Let agents browse the web in a headless browser you watch live, signed in to your sites through browser profiles, or in your own Chrome through the Sillage extension.
+
+## Automation
+
+- [Run agent tasks on a schedule](https://usesillage.dev/guide/scheduled-tasks.md): Start an agent on an interval, a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.
+- [Start work from outside events](https://usesillage.dev/guide/webhooks-and-issues.md): Start a session when a service calls a webhook or when a GitHub issue arrives, and let unattended agents leave you a question to answer later.
+- [Know when Sillage needs you](https://usesillage.dev/guide/activity-and-notifications.md): See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.
+- [Drive Sillage from your own tools](https://usesillage.dev/guide/api-and-external-mcp.md): Create API tokens, call the task API or the shared tool catalog from scripts, and connect an external CLI or app to Sillage's MCP server.
+
+## Insights and sharing
+
+- [Follow several sessions side by side](https://usesillage.dev/guide/session-wall.md): Watch and answer many sessions on one wall, bring forward the ones that need you, and keep recurring views as saved queries.
+- [Understand token consumption and cost](https://usesillage.dev/guide/consumption.md): See the tokens and API-equivalent cost of your agents by period, CLI, model, project, Sillage account and session, and what a single session used.
+- [Compare agents and models on the same prompt](https://usesillage.dev/guide/benchmarks.md): Run one prompt across agents, models and effort levels, compare measurements and outputs side by side, follow up and comment on runs, then share the result or present it as a slideshow.
+- [Export and share a conversation](https://usesillage.dev/guide/export-and-share.md): Build a self-contained copy of a conversation, check it for credentials and personal data, then download it or publish a public link.
+
+## Administration
+
+- [Manage accounts and who can change what](https://usesillage.dev/guide/users-and-permissions.md): Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.
+- [Set your appearance and personal preferences](https://usesillage.dev/guide/appearance-and-preferences.md): Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.
+- [Keep the database small and back up your workspace](https://usesillage.dev/guide/storage-and-backup.md): Read how much the database weighs, lighten or delete archived conversations, archive idle ones automatically, and back up and restore the whole workspace.
+- [Keep Sillage up to date and read what changed](https://usesillage.dev/guide/updates-and-release-notes.md): How Server and Desktop learn about and apply an update, and where to read what each version brings.
+
+## Optional
+
+- [Feature catalog](https://usesillage.dev/features.html): every feature in one list
+- [Agents](https://usesillage.dev/agents.html): what each CLI supports in Sillage
+- [Security and privacy](https://usesillage.dev/security.html)
+- [Changelog](https://usesillage.dev/changelog.html)
+- [Source code](https://github.com/MarlBurroW/sillage)

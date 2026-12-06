@@ -1,0 +1,228 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/worktrees.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Travailler en parallèle avec les worktrees: guide de Sillage</title>
+  <meta name="description" content="Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/worktrees.html">
+  <link rel="alternate" type="text/markdown" href="worktrees.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/worktrees.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/worktrees.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/worktrees.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Travailler en parallèle avec les worktrees">
+  <meta property="og:description" content="Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/worktrees.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/worktrees.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-projects">Projets et code</a></p>
+          <h1>Travailler en parallèle avec les worktrees</h1>
+          <p class="lede">Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Nouvelle conversation</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Répertoire de travail</span></span></li><li><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Worktrees</span></span></li><li><span class="ui-path"><span class="ui">Worktrees</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Toute personne qui peut ouvrir le projet lance une conversation sur un worktree. Le nettoyage des worktrees revient au propriétaire du projet.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group" open><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html" aria-current="page">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group" open><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html" aria-current="page">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Un worktree est une copie du dépôt sur sa propre branche, dans son propre dossier. Une conversation qui y travaille ne gêne pas les autres : plusieurs agents peuvent donc modifier le même projet en même temps. Sillage crée et suit les worktrees, te dit ce que chacun contient encore que la branche par défaut n’a pas, et nettoie ceux qui sont livrés. Les worktrees n’existent que pour les dépôts Git.</p>
+<h2 id="lancer-une-conversation-sur-un-worktree">Lancer une conversation sur un worktree<a class="anchor" href="#lancer-une-conversation-sur-un-worktree" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Ouvre une nouvelle conversation dans le projet.</li>
+<li>Dans <span class="ui-path"><span class="ui">Répertoire de travail</span></span>, choisis :
+<ul>
+<li><span class="ui-path"><span class="ui">Dossier du projet</span></span> : tu travailles dans le dossier du projet lui-même, avec les autres sessions qui s’en servent. La branche courante est indiquée.</li>
+<li>Un worktree existant, marqué <span class="ui-path"><span class="ui">Worktree</span></span> (ou <span class="ui-path"><span class="ui">Modifications non commitées</span></span> s’il contient du travail non commité).</li>
+<li><span class="ui-path"><span class="ui">Nouveau worktree...</span></span> : saisis un <span class="ui-path"><span class="ui">Nom de branche</span></span> (par exemple <code>feat/mon-projet</code>) et, si tu veux, la branche de départ dans <span class="ui-path"><span class="ui">Depuis</span></span> (la branche courante par défaut), puis clique sur <span class="ui-path"><span class="ui">Créer</span></span>. Une branche existante du même nom est réutilisée telle quelle.</li>
+</ul>
+</li>
+<li>Écris ton message et envoie-le.</li>
+</ol>
+<p>Un nom de branche n’accepte que des lettres, des chiffres et <code>. _ - /</code>. Le panneau, les terminaux et les actions de la conversation travaillent ensuite dans ce dossier.</p>
+<p>Depuis le <a href="board.html">board</a>, une carte travaille par défaut dans son propre worktree, et une carte qui en a déjà un le reprend ; sous <span class="ui-path"><span class="ui">Dossier de travail</span></span>, le panneau de lancement propose plutôt <span class="ui-path"><span class="ui">Dossier du projet</span></span>.</p>
+<h2 id="lire-l-etat-d-un-worktree">Lire l’état d’un worktree<a class="anchor" href="#lire-l-etat-d-un-worktree" aria-label="Lien vers cette section">#</a></h2>
+<p>Chaque état a une couleur et une icône, les mêmes partout :</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Icône</th>
+<th>État</th>
+<th>Signification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Triangle d’alerte</td>
+<td><span class="ui-path"><span class="ui">Introuvable</span></span></td>
+<td>Le dossier a disparu en dehors de Sillage</td>
+</tr>
+<tr>
+<td>Crayon</td>
+<td><span class="ui-path"><span class="ui">Non commité</span></span></td>
+<td>Du travail non commité que la branche par défaut n’a pas</td>
+</tr>
+<tr>
+<td>Flèche de pull request</td>
+<td><span class="ui-path"><span class="ui">À fusionner</span></span></td>
+<td>Des commits que la branche par défaut n’a pas encore</td>
+</tr>
+<tr>
+<td>Carré en pointillés</td>
+<td><span class="ui-path"><span class="ui">Vierge</span></span></td>
+<td>Rien n’y a jamais été fait</td>
+</tr>
+<tr>
+<td>Fichier coché</td>
+<td><span class="ui-path"><span class="ui">Fusionné, fichiers restants</span></span></td>
+<td>Branche livrée, mais des fichiers n’ont jamais été commités</td>
+</tr>
+<tr>
+<td>Coche</td>
+<td><span class="ui-path"><span class="ui">Fusionné</span></span></td>
+<td>Rien que la branche par défaut n’ait pas : peut être nettoyé sans perte</td>
+</tr>
+</tbody>
+</table></div>
+<p>Tu les vois :</p>
+<ul>
+<li><strong>Dans la liste des sessions</strong> : une session qui travaille dans un worktree affiche l’icône d’état sur son bouton de détails, à la place de l’icône d’information ; survole-le ou clique dessus pour <span class="ui-path"><span class="ui">État du worktree</span></span>, avec la branche et les fichiers. Les préréglages de ligne <span class="ui-path"><span class="ui">Git</span></span> et <span class="ui-path"><span class="ui">Complète</span></span> affichent aussi la branche avec la même icône, les commits en avance et en retard, et la pull request. Vois <a href="find-your-work.html#choisir-ce-que-chaque-ligne-montre">retrouver son travail</a>.</li>
+<li><strong>Sous l’en-tête de la conversation</strong> : une barre avec la branche et l’état, un lien vers la vue Worktrees, un bouton pour ouvrir l’onglet <span class="ui-path"><span class="ui">Git</span></span>, et les boutons de nettoyage pour le propriétaire du projet.</li>
+<li><strong>Sur les cartes du board</strong>, et dans le mur de sessions.</li>
+<li><strong>Dans la vue Worktrees</strong>.</li>
+</ul>
+<h3 id="la-vue-worktrees">La vue Worktrees<a class="anchor" href="#la-vue-worktrees" aria-label="Lien vers cette section">#</a></h3>
+<p>Ouvre <span class="ui-path"><span class="ui">Worktrees</span></span> dans la colonne du projet, ou <span class="ui-path"><span class="ui">Worktrees</span></span> dans les réglages du projet. Elle liste tous les arbres que Git connaît pour le projet, y compris ceux créés depuis un shell en dehors de Sillage (<span class="ui-path"><span class="ui">Créé hors de Sillage</span></span>), dans deux onglets :</p>
+<ul>
+<li>En cours : les arbres encore au travail, y compris les arbres intacts.</li>
+<li>Terminés : les arbres livrés, ceux dont des fichiers restent, et les arbres manquants.</li>
+</ul>
+<p>Chaque ligne donne la branche, la dernière session qui y travaille (les autres derrière un compteur), les changements (fichiers à commiter, commits en avance et en retard, un avertissement si la fusion entrerait en conflit avec la base) et l’ancienneté de la dernière activité. Clique sur le nom de la branche pour les détails : nombre de fichiers modifiés et non suivis, dernière modification ou dernier commit, chemin du dossier, chaque session liée et sa carte, et la pull request.</p>
+<h2 id="suivre-la-livraison">Suivre la livraison<a class="anchor" href="#suivre-la-livraison" aria-label="Lien vers cette section">#</a></h2>
+<p>Sillage compare le contenu de chaque worktree à la branche par défaut du projet, pas seulement l’historique : les squash merges, les cherry-picks et les copies à la main comptent donc comme livrés. Il vérifie la branche par défaut locale et la copie récupérée de la branche distante. Un arbre créé et jamais modifié affiche <span class="ui-path"><span class="ui">Vierge</span></span>, pas fusionné.</p>
+<p>À savoir aussi :</p>
+<ul>
+<li>Quand le dépôt du projet est lié à GitHub, une pull request affiche son numéro, son état (<span class="ui-path"><span class="ui">En revue</span></span>, <span class="ui-path"><span class="ui">Brouillon</span></span>, <span class="ui-path"><span class="ui">Fusionnée</span></span>, <span class="ui-path"><span class="ui">Fermée sans fusion</span></span>) et ses vérifications, et une pull request fusionnée ne fait passer l’arbre à fusionné que si le commit fusionné est la pointe actuelle de la branche. Les nouveaux commits et les fichiers restants restent visibles après une fusion.</li>
+<li>La vue Worktrees se rafraîchit en arrière-plan et affiche <span class="ui-path"><span class="ui">Actualisation…</span></span> pendant ce temps.</li>
+</ul>
+<h2 id="nettoyer-ce-qui-est-livre">Nettoyer ce qui est livré<a class="anchor" href="#nettoyer-ce-qui-est-livre" aria-label="Lien vers cette section">#</a></h2>
+<p>Seul le propriétaire du projet nettoie les worktrees.</p>
+<h3 id="un-arbre">Un arbre<a class="anchor" href="#un-arbre" aria-label="Lien vers cette section">#</a></h3>
+<ol>
+<li>Clique sur <span class="ui-path"><span class="ui">Nettoyer</span></span> sur la ligne dans la vue Worktrees (une icône pour les arbres pas encore terminés), ou sur la barre de la conversation quand l’arbre est fusionné ou introuvable.</li>
+<li>Lis la confirmation. Elle liste ce qui est perdu pour de bon (<span class="ui-path"><span class="ui">Perdu pour de bon</span></span>, comme les commits que la base n’a pas), la branche supprimée, les sessions archivées, les services arrêtés, les terminaux fermés et la carte du tableau déplacée vers Terminé.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Nettoyer</span></span>.</li>
+</ol>
+<h3 id="tout-ce-qui-est-fini-d-un-coup">Tout ce qui est fini, d’un coup<a class="anchor" href="#tout-ce-qui-est-fini-d-un-coup" aria-label="Lien vers cette section">#</a></h3>
+<ol>
+<li>Dans l’onglet Terminés, clique sur Tout nettoyer, qui affiche le nombre d’arbres et apparaît dès que deux arbres ou plus sont concernés.</li>
+<li>Décoche les arbres à garder. Choisis ce qui part avec eux : suppression des branches, archivage des sessions qui y ont travaillé, arrêt des services lancés depuis ces arbres.</li>
+<li>Clique sur le bouton de confirmation, qui indique le nombre d’arbres.</li>
+</ol>
+<p>Le nettoyage groupé ignore les arbres où une session travaille (<span class="ui-path"><span class="ui ui-long">Laissés de côté : une session y travaille</span></span>) et réexamine chaque arbre juste avant de le supprimer ; ceux laissés en place sont listés ensuite sous <span class="ui-path"><span class="ui">Laissés en place</span></span>. Les arbres avec des fichiers restants n’en font jamais partie.</p>
+<h3 id="fusionne-fichiers-restants">Fusionné, fichiers restants<a class="anchor" href="#fusionne-fichiers-restants" aria-label="Lien vers cette section">#</a></h3>
+<p>Quand la branche est fusionnée mais que des fichiers n’ont jamais été commités, l’arbre est <span class="ui-path"><span class="ui">Fusionné, fichiers restants</span></span>.</p>
+<ol>
+<li>Clique sur <span class="ui-path"><span class="ui">Revoir les fichiers</span></span>.</li>
+<li>Commite ce qui a sa place dans le projet.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Garder ces fichiers</span></span> pour le reste, quand il s’agit seulement de matériel de test ou de démo. L’arbre compte alors comme fusionné tant que ces fichiers ne changent pas ; toute modification le ramène.</li>
+</ol>
+<p><span class="ui-path"><span class="ui">Ne plus garder</span></span> annule cette mise de côté.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="projects.html"><strong>Créer et gérer des projets</strong><span>Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</span></a><a href="files-editor-git.html"><strong>Parcourir les fichiers, éditer le code et relire les changements Git</strong><span>Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.</span></a><a href="board.html"><strong>Planifier le travail sur le board du projet</strong><span>Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.</span></a><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a><a href="terminals-and-actions.html"><strong>Utiliser les terminaux et les actions de projet</strong><span>Ouvre des shells à côté de la conversation, et enregistre tes commandes récurrentes (tests, serveurs de dev, scripts) comme actions de projet à lancer en un clic, y compris celles que les agents te proposent.</span></a><a href="find-your-work.html"><strong>Retrouver conversations, fichiers et commandes</strong><span>Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="files-editor-git.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Parcourir les fichiers, éditer le code et relire les changements Git</strong></a><a class="guide-pager-next" href="terminals-and-actions.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Utiliser les terminaux et les actions de projet</strong></a></nav>
+          <p class="guide-tools"><a href="worktrees.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/worktrees.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#lancer-une-conversation-sur-un-worktree">Lancer une conversation sur un worktree</a></li><li><a href="#lire-l-etat-d-un-worktree">Lire l’état d’un worktree</a></li><li><a href="#suivre-la-livraison">Suivre la livraison</a></li><li><a href="#nettoyer-ce-qui-est-livre">Nettoyer ce qui est livré</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/worktrees.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

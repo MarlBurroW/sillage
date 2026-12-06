@@ -1,0 +1,107 @@
+# Parcourir les fichiers, éditer le code et relire les changements Git
+
+> Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
+
+- Où : **Le panneau › Fichiers**
+- Où : **Le panneau › Git**
+- Où : **Le panneau › Historique**
+- Où : **Réglages du projet › Général › Points de reprise par tour** (adresse dans Sillage `/p/:project?section=general`)
+- Qui : Toute personne qui peut ouvrir le projet, y compris les membres d’un projet partagé. Les checkpoints sont activés ou coupés par le propriétaire du projet, et seul le propriétaire de la conversation en annule un.
+- Éditions : Desktop et Server
+
+Le panneau s’ouvre à côté de la conversation, avec le bouton du panneau dans l’en-tête de la conversation ; les vues de projet comme le board l’ont aussi. Dans une conversation, il travaille dans le dossier propre à la session, worktree compris ; depuis une vue de projet, dans le dossier du projet. Les onglets de cette page sont **Fichiers**, **Git** et **Historique**.
+
+![L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués](https://usesillage.dev/screenshots/panel-files-light.webp)
+
+Le panneau peut se placer à côté du fil ou par-dessus (**Afficher à côté de la conversation**, **Afficher par-dessus la conversation**), prendre tout l’écran (**Afficher l’IDE en plein écran**) et se redimensionner en tirant sur son bord.
+
+## Trouver et gérer les fichiers
+
+L’onglet **Fichiers** montre l’explorateur (**Explorateur**) à côté de l’éditeur. **Masquer l'arborescence** et **Afficher l'arborescence** le replient.
+
+- **Chercher un nom** : tape dans **Chercher un fichier...**. Le bouton **Chercher dans le contenu des fichiers** cherche à l’intérieur des fichiers et liste les **Lignes trouvées** ; ouvrir un résultat saute à la ligne.
+- **Ouvrir par le nom** : <kbd>Ctrl</kbd> + <kbd>P</kbd> (<kbd>⌘</kbd> + <kbd>P</kbd> sur macOS) ouvre **Ouvrir un fichier** ; tape au moins deux caractères.
+- **Agir sur une entrée** : le menu d’un fichier ou d’un dossier propose **Nouveau fichier**, **Nouveau dossier**, **Téléverser des fichiers ici...**, **Renommer**, **Dupliquer**, **Couper**, **Copier**, **Coller**, **Télécharger** (un dossier en **Télécharger en .zip**), **Copier le chemin** et **Supprimer**. Tu peux aussi glisser des entrées d’un dossier à l’autre.
+- **Sélectionner plusieurs entrées** : choisis **Sélectionner** pour agir sur plusieurs à la fois : **Référencer les fichiers dans le prompt**, **Copier les chemins relatifs** ou suppression.
+- **Citer dans un message** : **Référencer dans le prompt** ajoute le fichier au composeur.
+
+> [!WARNING]
+> La suppression va droit sur le disque, sans corbeille. Seul Git peut ramener un fichier, et seulement s’il était suivi.
+
+Les liens symboliques qui restent dans le dossier de travail s’ouvrent normalement ; un lien qui mène en dehors ne s’ouvre pas. Les très gros dossiers n’affichent que leurs premières entrées : cherche un nom pour trouver les autres.
+
+### Changer de dossier
+
+Le nom du dossier sous le titre du panneau ouvre un sélecteur. **Dossier de la session** (ou **Dossier du projet** depuis une vue de projet) est le choix par défaut. Il liste aussi les **Dossiers du projet** (vois [projets](projects.md#dossiers-hors-du-depot)) et **Ouverts récemment**, et **Ouvrir un dossier…** parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent.
+
+## Éditer un fichier
+
+Clique sur un fichier pour l’ouvrir dans un onglet de l’éditeur. **Fichiers ouverts** liste les onglets ouverts ; **Fermer les autres** et **Fermer tout** font le ménage.
+
+- **Enregistre** avec **Enregistrer** ou <kbd>Ctrl</kbd> + <kbd>S</kbd>. Un point sur l’onglet marque les changements non enregistrés.
+- **Cherche et remplace** avec **Rechercher dans le fichier** ; **Retour à la ligne automatique** replie les longues lignes ; la position en bas ouvre **Aller à la ligne**.
+- Les fichiers Markdown et SVG basculent entre **Rendu** et **Source**. Les images, PDF, sons, vidéos et modèles 3D s’ouvrent dans une visionneuse.
+- Un fichier qui n’est pas du texte UTF-8 s’ouvre en lecture seule, pour que ses caractères ne soient pas altérés.
+
+### Il suit l’agent
+
+Tant qu’un fichier est affiché, l’éditeur le relit quand il change sur le disque : tu vois ce que l’agent écrit pendant un tour. L’explorateur se rafraîchit à la fin d’un tour.
+
+Si tu as des modifications non enregistrées et que le fichier change sur le disque, l’éditeur garde ton brouillon et te demande :
+
+1. Clique sur **Comparer** pour voir ton brouillon face à la version du disque (en vert ce qui n’existe que dans ton brouillon, en rouge ce qui n’existe que sur le disque). **Garder** ou **Rétablir** chaque bloc.
+2. Ou clique sur **Utiliser la version du disque** pour abandonner ton brouillon, ou sur **Remplacer par mon brouillon** pour remplacer la version du disque.
+
+Les brouillons restent sur l’appareil tant qu’ils ne sont pas enregistrés, et un bouton liste ceux des onglets fermés. **Abandonner les modifications** recharge le fichier depuis le disque.
+
+## Relire et utiliser Git
+
+L’onglet **Git** travaille sur le dépôt du dossier courant. Si le dossier n’est pas un dépôt, il propose **Initialiser un dépôt**.
+
+L’en-tête montre la branche, ce qu’elle suit et le nombre de commits à pousser ou à tirer. Ses boutons **Fetch**, **Pull**, **Push** (ou **Publier la branche** pour une nouvelle branche) et le menu **Autres actions git** (pull avec merge ou rebase, force push avec lease, stash) parlent au dépôt distant avec les identifiants décrits dans [secrets et accès Git](secrets-and-git.md).
+
+![L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff](https://usesillage.dev/screenshots/panel-git-light.webp)
+
+### Valider des changements
+
+1. Sous **Changements**, ouvre un fichier pour lire son diff. **Ajouter à l’index** et **Retirer de l’index** déplacent les fichiers entre **Hors de l’index** et **Dans l’index** ; **Abandonner les changements** jette les changements d’un fichier, après confirmation.
+2. Écris le **Message du commit**, puis clique sur **Commiter** (ou **Tout ajouter et commiter** quand rien n’est indexé). <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> valide aussi.
+3. **Amender le dernier commit** réécrit le dernier commit à la place.
+
+Pendant un merge, un rebase, un cherry-pick ou un revert, un bandeau liste les fichiers en conflit. Corrige-les, marque chacun avec **Marquer comme résolu**, puis **Continuer** ou **Abandonner**.
+
+### Branches et stashes
+
+**Branches** liste les branches locales et distantes. Le menu d’une branche permet de basculer dessus, de la fusionner dans la branche courante, de copier son nom ou de la supprimer ; **Nouvelle branche** en crée une. Une branche utilisée par un worktree est marquée **dans un worktree**. **Stashs** met le travail non validé de côté : mets-le en stash, puis applique-le, retire-le (pop) ou abandonne-le.
+
+### Lire l’historique
+
+Le graphe des commits dessine les branches et les merges, pour **Branche courante** ou **Toutes les branches**. Cherche avec **Rechercher un commit…**, sélectionne un commit pour lire ses changements fichier par fichier. Le menu d’un commit permet de créer une branche à partir de lui, de l’annuler par un nouveau commit, ou de remettre la branche à son niveau (**Soft**, **Mixed** ou **Hard**, ce dernier jetant définitivement le travail non validé). Sur un panneau étroit, **Graphe** et **Espace de travail** basculent entre les deux moitiés.
+
+### Ce que l’agent a écrit
+
+L’onglet **Historique** (conversations seulement) liste, tour par tour, les fichiers que cet agent a modifiés et les modifications elles-mêmes, d’après le journal de la conversation et non d’après le dépôt. Il répond à « qu’a fait l’agent », là où **Git** répond à « quel est l’état maintenant ».
+
+## Checkpoints autour de chaque tour
+
+Dans un dépôt Git, Sillage capture le workspace avant et après chaque tour de l’agent, dans des références Git cachées : ta branche, ton index et tes commits ne sont pas touchés. Chaque tour qui a changé des fichiers reçoit une ligne sous lui dans le fil, « N fichiers changés par ce tour », avec les lignes ajoutées et retirées ; son info-bulle indique **Voir ce que ce tour a changé dans le dépôt**. Un dossier qui n’est pas un dépôt Git n’a pas de checkpoints.
+
+### Les activer ou les couper
+
+Ouvre **Réglages du projet › Général** et utilise l’interrupteur **Points de reprise par tour**. Il vaut pour tout le projet et seul son propriétaire peut le changer. Il existe pour les dépôts si gros que la capture ralentit l’envoi d’un message. Les checkpoints sont activés par défaut.
+
+### Inspecter un tour
+
+Clique sur la ligne du tour pour ouvrir **Changements du tour** dans l’onglet **Git** : chaque fichier avec son diff, tiré des instantanés, donc les tours suivants ne le modifient pas. Les fichiers apportés par un pull, un merge ou un rebase pendant le tour sont masqués et comptés à part. **Retour au dépôt** ramène au dépôt.
+
+### Annuler un tour
+
+1. Clique sur **Revenir à l'état d'avant ce tour** sur la ligne du tour, ou dans la vue du diff.
+2. Lis la confirmation. Les fichiers reviennent à leur état d’avant le tour, tout comme ce qui a changé dans le workspace depuis. Les commits faits pendant le tour restent, et leurs fichiers reviennent en modifications non commitées. L’état actuel est sauvegardé d’abord. L’agent n’est pas prévenu que ses fichiers ont été rétablis.
+3. Coche si tu veux **Brancher aussi la conversation avant ce tour** : la conversation repart d’un agent qui n’a jamais vu ces changements, avec le message du tour de retour dans le composeur.
+4. Clique sur **Revenir en arrière**.
+
+**Annuler le retour**, sur la même ligne, remet le workspace comme il était juste avant le retour en arrière.
+
+> [!NOTE]
+> Seul le propriétaire de la conversation peut revenir en arrière, pas un autre membre qui la lit. Les fichiers ignorés et les fichiers non suivis de plus de 5 Mio ne sont ni capturés ni supprimés par un retour en arrière.

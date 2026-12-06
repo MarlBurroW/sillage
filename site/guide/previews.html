@@ -1,0 +1,216 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/previews.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Preview what an agent builds: Sillage guide</title>
+  <meta name="description" content="Open an agent's dev server in the panel with hot reload, pick an element of the page to send to the agent, and on Server give people without an account a demo link.">
+  <link rel="canonical" href="https://usesillage.dev/guide/previews.html">
+  <link rel="alternate" type="text/markdown" href="previews.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/previews.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/previews.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/previews.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Preview what an agent builds">
+  <meta property="og:description" content="Open an agent's dev server in the panel with hot reload, pick an element of the page to send to the agent, and on Server give people without an account a demo link.">
+  <meta property="og:url" content="https://usesillage.dev/guide/previews.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/previews.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-projects">Projects and code</a></p>
+          <h1>Preview what an agent builds</h1>
+          <p class="lede">Open an agent's dev server in the panel with hot reload, pick an element of the page to send to the agent, and on Server give people without an account a demo link.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">The panel</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Preview</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Previews</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Anyone sees and opens the dev servers of projects they can open. Demo links are each account's own. The preview domain is set by an administrator.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group" open><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html" aria-current="page">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group" open><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html" aria-current="page">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>When an agent starts a dev server (Vite, Next, Django and the like), you can look at the running app without leaving the conversation. The panel's <span class="ui-path"><span class="ui">Preview</span></span> tab shows it live, reloads it as the code changes, and lets you point at an element to describe it to the agent.</p>
+<p>How it works depends on the edition:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>Desktop</th>
+<th>Server, preview domain set</th>
+<th>Server, no domain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="ui-path"><span class="ui">Preview</span></span> tab</td>
+<td>Works at once, on the loopback address</td>
+<td>Works</td>
+<td>Explains that previews are not set up</td>
+</tr>
+<tr>
+<td>Element picking</td>
+<td>No</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Demo links</td>
+<td>No</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="look-at-the-running-app">Look at the running app<a class="anchor" href="#look-at-the-running-app" aria-label="Link to this section">#</a></h2>
+<p>When the agent presents its dev server, the thread gets a card at its bottom with the agent's title and the app's address. On the card:</p>
+<ul>
+<li>Click the address to open the app in a browser tab (you are signed in on the way).</li>
+<li>Click <span class="ui-path"><span class="ui">Open the preview</span></span> to show it in the <span class="ui-path"><span class="ui">Preview</span></span> tab.</li>
+<li>Copy the address (<span class="ui-path"><span class="ui">Copy the address</span></span>), make a demo link (<span class="ui-path"><span class="ui">Demo link</span></span>, Server) or stop the server (<span class="ui-path"><span class="ui">Stop the server</span></span>).</li>
+</ul>
+<p>The agent can point at a page, such as <code>/settings/profile</code>, and the card, the tab and the address all land on it. Servers the agent did not present get no card, since agents start many that are not meant for you (tests, fixtures, APIs); they stay in the tab's list. When a server the agent presented stops, its card turns into a line saying so, which you can dismiss.</p>
+<p>The <span class="ui-path"><span class="ui">Preview</span></span> tab appears in the panel while a dev server of the project listens (always, on Desktop). Its toolbar offers:</p>
+<ul>
+<li>the port list: servers of this project, those of the current conversation first;</li>
+<li><span class="ui-path"><span class="ui">Reload</span></span>;</li>
+<li><span class="ui-path"><span class="ui">Open in a new tab</span></span> and <span class="ui-path"><span class="ui">Copy the address</span></span>;</li>
+<li><span class="ui-path"><span class="ui ui-long">Pick an element for the message</span></span> and <span class="ui-path"><span class="ui">Demo link</span></span>, on Server;</li>
+<li><span class="ui-path"><span class="ui">Stop the server</span></span>: the tab then moves to the next server, so forgotten demos can be cleared one after another.</li>
+</ul>
+<p>The app receives requests addressed to <code>localhost</code>, so Vite, Next or Django need no allowed-hosts setting, and hot reload works. On Server, previews load through a host of their own, never Sillage's address, so the app's code cannot act with your Sillage session. Only ports you see under <a href="services-and-resources.html">services</a> can be previewed.</p>
+<p>On Desktop outside Linux, Sillage cannot list listening ports: type the port in <span class="ui-path"><span class="ui">Port</span></span> and click <span class="ui-path"><span class="ui">Open</span></span>.</p>
+<h3 id="stop-a-server">Stop a server<a class="anchor" href="#stop-a-server" aria-label="Link to this section">#</a></h3>
+<p><span class="ui-path"><span class="ui">Stop the server</span></span> stops the dev server the way <span class="ui-path"><span class="ui">Services</span></span> would: a permanent app (<code>sillage-app-*</code>) through systemd, a Claude Code background command through Claude Code itself, anything else with SIGTERM. A permanent app enabled at startup comes back after a reboot until you disable it with <code>systemctl --user disable</code>. You need the same rights as on the Services page: anyone who can open the project stops its servers.</p>
+<h2 id="pick-an-element-and-tell-the-agent">Pick an element and tell the agent<a class="anchor" href="#pick-an-element-and-tell-the-agent" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>In the <span class="ui-path"><span class="ui">Preview</span></span> tab, click <span class="ui-path"><span class="ui ui-long">Pick an element for the message</span></span>. The button appears once the page has loaded.</li>
+<li>Click the element in the page. <span class="ui-path"><span class="ui">Stop picking</span></span> or <kbd>Esc</kbd> cancels.</li>
+<li>Sillage writes into your message the element's selector, its text, its size and position, and its HTML. Add what you want changed and send.</li>
+</ol>
+<p>Picking works through a small script Sillage adds to the pages of previews opened from Sillage, never to demo links.</p>
+<h2 id="give-a-demo-link-to-someone-without-an-account">Give a demo link to someone without an account<a class="anchor" href="#give-a-demo-link-to-someone-without-an-account" aria-label="Link to this section">#</a></h2>
+<p>Server only, once a preview domain is set.</p>
+<ol>
+<li>Click <span class="ui-path"><span class="ui">Demo link</span></span> on the card or in the tab toolbar.</li>
+<li>Choose <span class="ui-path"><span class="ui">Valid for</span></span>: 1 hour, 1 day, 1 week or 30 days.</li>
+<li>Click <span class="ui-path"><span class="ui">Create a link</span></span>, then <span class="ui-path"><span class="ui">Copy the link</span></span> and send the link.</li>
+</ol>
+<p>Anyone with the link sees the app as it is, with its data, and needs no sign-in. The link serves the app only while its dev server still runs for you, asks search engines not to index it, and expires on its date. <span class="ui-path"><span class="ui">Revoke</span></span> ends it sooner. <span class="ui-path"><span class="ui">Active links</span></span> and <span class="ui-path"><span class="ui">Ended links</span></span> (kept for a week) list your links; each account sees and revokes its own.</p>
+<aside class="callout callout-warning" data-label="Watch out">
+<p>A demo link exposes the app and the data it holds to whoever has it. Revoke it when the demo is over.</p>
+</aside>
+<h2 id="set-up-previews-on-server">Set up previews on Server<a class="anchor" href="#set-up-previews-on-server" aria-label="Link to this section">#</a></h2>
+<p>Previews need a domain of their own, because an app served under Sillage's own address could call Sillage's API with your session. Each preview gets a host such as <code>pv-3f9a1c2b7d4e.preview.example.com</code>.</p>
+<p>An administrator sets this up once:</p>
+<ol>
+<li>Create a wildcard DNS record <code>*.&lt;preview domain&gt;</code> pointing at the server.</li>
+<li>Get a wildcard TLS certificate for the same name (Let's Encrypt issues them with a DNS challenge).</li>
+<li>Add a reverse proxy rule sending <code>pv-*</code> hosts to Sillage's preview port: the main port plus one (7318 by default), or <code>SILLAGE_PREVIEW_PORT</code>. Keep the original <code>Host</code> header and send <code>X-Forwarded-Proto</code>; WebSockets must pass for hot reload.</li>
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Previews</span></span> (administrators only, Server only), type the <span class="ui-path"><span class="ui">Domain</span></span> and save. Sillage then checks it, and again each time you open the page or click <span class="ui-path"><span class="ui">Check again</span></span>: it requests a preview host through your public address and names the link that fails: name not found, certificate refused, unreachable, proxy cannot reach Sillage, not routed to Sillage, or listener down.</li>
+</ol>
+<p>Leave the domain empty to turn previews off. Until it is set, members see a message saying an administrator must set it, and administrators get a link to the settings. Caddy, nginx, Docker Compose and Kubernetes examples are in the <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/previews.md">setup guide</a>.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>The check runs from the server itself. A server that cannot reach its own public address may report a failure while browsers succeed: open a preview to confirm.</p>
+</aside>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="terminals-and-actions.html"><strong>Use terminals and project actions</strong><span>Open shells beside the conversation, and save recurring commands (tests, dev servers, scripts) as project actions you run in one click, including ones agents propose for your review.</span></a><a href="services-and-resources.html"><strong>See what runs on the host and what it costs</strong><span>The Services page lists the processes Sillage started, with their ports, and lets you stop them; the Resources page shows processor, memory, disk and network, and which sessions use them.</span></a><a href="remote-access.html"><strong>Reach Sillage from a phone or another computer</strong><span>Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.</span></a><a href="install-server.html"><strong>Install Sillage Server</strong><span>Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.</span></a><a href="coordinate-sessions.html"><strong>Make sessions work together</strong><span>Let one session message another, wait for it to finish, delegate work to a new session, and reach your other projects.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="terminals-and-actions.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Use terminals and project actions</strong></a><a class="guide-pager-next" href="services-and-resources.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>See what runs on the host and what it costs</strong></a></nav>
+          <p class="guide-tools"><a href="previews.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/previews.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#look-at-the-running-app">Look at the running app</a></li><li><a href="#pick-an-element-and-tell-the-agent">Pick an element and tell the agent</a></li><li><a href="#give-a-demo-link-to-someone-without-an-account">Give a demo link to someone without an account</a></li><li><a href="#set-up-previews-on-server">Set up previews on Server</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/previews.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>
