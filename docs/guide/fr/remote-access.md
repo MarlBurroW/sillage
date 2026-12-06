@@ -1,5 +1,5 @@
 ---
-source: c4ab5ea85c2c
+source: 65abbbaa24cc
 title: Atteindre Sillage depuis un téléphone ou un autre ordinateur
 nav: Accès distant
 summary: Donne à Sillage une adresse HTTPS privée, ouvre-le depuis tes autres appareils, installe-le comme une app et active les notifications push.
@@ -69,14 +69,14 @@ Elle s’ouvre en plein écran avec sa propre icône. Sur iPhone, c’est une co
 Les notifications sont propres à chaque appareil et demandent du HTTPS.
 
 1. Sur l’appareil, ouvre l’app installée (sur iPhone, depuis l’icône de l’écran d’accueil).
-2. Va dans {{ui:settings.title > settings.section.notifications}}.
+2. Va dans {{ui:settings.title > settings.section.notifications}}, onglet {{ui:settings.notifications.tab.devices}}.
 3. Clique sur {{ui:push.enable}}.
-4. Sous {{ui:push.prefs.title}}, choisis ce qui te notifie : décisions, demandes d’agents, tours terminés, limites d’usage, tâches planifiées en échec et plus. Ces choix valent pour tous tes appareils.
-5. Vérifie avec {{ui:push.test.title}} : choisis un délai, clique sur {{ui:push.test.send}}, et ferme Sillage pour voir la notification arriver.
+4. Vérifie avec {{ui:push.test.title}} : choisis un délai, clique sur {{ui:push.test.send}}, et ferme Sillage pour voir la notification arriver.
+5. Dans l’onglet {{ui:settings.notifications.tab.alerts}}, la colonne {{ui:push.prefs.column.devices}} choisit ce qui arrive sur tes appareils : décisions, demandes d’agents, tours terminés, limites d’usage, tâches planifiées en échec et plus. Ces choix valent pour tous tes appareils.
 
 {{ui:push.devices.title}} liste chaque appareil, avec un moyen de le retirer. Rien n’est envoyé à l’appareil où Sillage est ouvert devant toi : il affiche une notification dans la page à la place. Une notification ne rend pas joignable un hôte hors ligne.
 
-![Réglages, Notifications : cet appareil, appareils abonnés, test et ce qui te notifie](screenshot:editions)
+![Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils](screenshot:editions)
 
 ## Quand ça ne marche pas
 

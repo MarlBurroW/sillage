@@ -9,6 +9,7 @@ import {
   writeHiddenAgents,
   writeBoardOrder,
   writeNotificationPrefs,
+  writeToastPrefs,
   writeOnboarding,
   writeProjectDefaults,
   writeProjectsDir,
@@ -52,6 +53,7 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
       hooks.appearanceChanged?.(user.id)
     }
     if (body.notifications) writeNotificationPrefs(ctx.db, user.id, body.notifications)
+    if (body.toasts) writeToastPrefs(ctx.db, user.id, body.toasts)
     if (body.usageLimitResume) writeUsageLimitResume(ctx.db, user.id, body.usageLimitResume)
     if (body.composerLayout) writeComposerLayout(ctx.db, user.id, body.composerLayout)
     if (body.onboarding) writeOnboarding(ctx.db, user.id, body.onboarding)

@@ -95,8 +95,13 @@ export interface UserSettingsDto {
    * of overwriting them.
    */
   appearance: AppearancePrefs | null
-  /** Notification kinds this account wants across all devices. */
+  /** Kinds that reach this account's subscribed devices as system notifications, on every device. */
   notifications: NotificationPrefs
+  /**
+   * Kinds that show a toast in the open app. `null` follows `notifications`: one switch drove both
+   * before they were split, and an account that turned a kind off meant both. See `toastPrefs`.
+   */
+  toasts: NotificationPrefs | null
   /** Whether and how sessions this account stopped on a usage limit resume by themselves. */
   usageLimitResume: UsageLimitResumePrefs
   /**
@@ -417,6 +422,7 @@ export const storedUserSettingsSchema = z
     projectsDir: z.string().nullable().default(null).catch(null),
     appearance: appearancePrefsSchema.nullable().default(null).catch(null),
     notifications: notificationPrefsSchema.default(DEFAULT_NOTIFICATION_PREFS).catch(DEFAULT_NOTIFICATION_PREFS),
+    toasts: notificationPrefsSchema.nullable().default(null).catch(null),
     usageLimitResume: usageLimitResumePrefsSchema.default(DEFAULT_USAGE_LIMIT_RESUME).catch(DEFAULT_USAGE_LIMIT_RESUME),
     composerLayout: composerLayoutSchema.default(DEFAULT_COMPOSER_LAYOUT).catch(DEFAULT_COMPOSER_LAYOUT),
     onboarding: onboardingStateSchema.default(DEFAULT_ONBOARDING).catch(DEFAULT_ONBOARDING),
@@ -437,6 +443,7 @@ export const storedUserSettingsSchema = z
     projectsDir: null,
     appearance: null,
     notifications: DEFAULT_NOTIFICATION_PREFS,
+    toasts: null,
     usageLimitResume: DEFAULT_USAGE_LIMIT_RESUME,
     composerLayout: DEFAULT_COMPOSER_LAYOUT,
     onboarding: DEFAULT_ONBOARDING,
@@ -468,6 +475,8 @@ export const updateUserSettingsBodySchema = z.object({
   /** Replaced wholesale, like collapsed projects. */
   appearance: appearancePrefsSchema.optional(),
   notifications: notificationPrefsSchema.optional(),
+  /** Replaced wholesale, like `notifications`: the toasts' own switches. */
+  toasts: notificationPrefsSchema.optional(),
   /** Replaced wholesale: three fields edited on one form. */
   usageLimitResume: usageLimitResumePrefsSchema.optional(),
   /** Also replaced wholesale: the UI knows the CLI's entire list. */
@@ -489,3 +498,9 @@ export const updateUserSettingsBodySchema = z.object({
   /** Whole list in display order; `null` goes back to the default line. */
   statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
 })
+
+/** The kinds that show a toast in the open app: their own switches once set, else the devices' ones. */
+export function toastPrefs(settings: Pick<UserSettingsDto, 'notifications' | 'toasts'>): NotificationPrefs {
+  return settings.toasts ?? settings.notifications
+}
+

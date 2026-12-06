@@ -1,9 +1,9 @@
 ---
-source: 9afec76191eb
+source: c026a6413a66
 title: Savoir quand Sillage a besoin de toi
 nav: Activité et notifications
 summary: Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.
-who: Chaque compte voit et traite ses propres sessions, décisions et notifications. Les sons se règlent par appareil ; le push s’active par appareil, et ce qui te notifie vaut pour tous tes appareils. Les notifications push n’existent que sur Server.
+who: Chaque compte voit et traite ses propres sessions, décisions et notifications. Les sons se règlent par appareil ; le push s’active par appareil, et les interrupteurs d’alerte valent pour tous tes appareils. Les notifications push n’existent que sur Server.
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title > shell.overview.heading}} | /wall", "{{ui:tour.step.rail.title > notifications.page.title}} | /notifications", "{{ui:decision.page.title}} | /decisions", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications"]
 keywords: [alertes, non lu, pastille, toast, push, pwa, favicon, titre de l’onglet, en attente, permission, historique, silence, cloche]
@@ -103,14 +103,17 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.
 
 1. Ouvre Sillage en HTTPS. Sur iPhone et iPad, ajoute-le d’abord à l’écran d’accueil, puis ouvre-le
    depuis son icône.
-2. Ouvre {{ui:settings.title > settings.section.notifications}} et clique sur {{ui:push.enable}}, puis
-   accepte la demande d’autorisation du navigateur.
-3. Sous {{ui:push.prefs.title}}, choisis ce qui te notifie, en toast ou en push, sur tous tes
-   appareils : par exemple
-   {{ui:push.prefs.decision}}, {{ui:push.prefs.cliRequest}}, {{ui:push.prefs.turnCompleted}},
-   {{ui:push.prefs.usageLimit}}, {{ui:push.prefs.scheduleFailed}} et {{ui:push.prefs.notice}}. Les
-   administrateurs reçoivent aussi des alertes sur le stockage, les mises à jour et l’expiration des
-   connexions des CLI.
+2. Ouvre {{ui:settings.title > settings.section.notifications}}, onglet
+   {{ui:settings.notifications.tab.devices}}, clique sur {{ui:push.enable}}, puis accepte la demande
+   d’autorisation du navigateur.
+3. Dans l’onglet {{ui:settings.notifications.tab.alerts}}, chaque type a deux interrupteurs, valables
+   pour tous tes appareils : {{ui:push.prefs.column.app}} pour un toast quand Sillage est ouvert
+   devant toi, et {{ui:push.prefs.column.devices}} pour une notification sur tes appareils abonnés.
+   Par exemple {{ui:push.prefs.decision}}, {{ui:push.prefs.cliRequest}},
+   {{ui:push.prefs.turnCompleted}}, {{ui:push.prefs.usageLimit}}, {{ui:push.prefs.scheduleFailed}} et
+   {{ui:push.prefs.notice}}. Les administrateurs reçoivent aussi des alertes sur le stockage, les mises
+   à jour et l’expiration des connexions des CLI. Couper une alerte ne fait rien perdre : les messages
+   restent dans {{ui:notifications.page.title}}, les questions dans {{ui:shell.overview.heading}}.
 4. Utilise {{ui:push.test.send}} pour vérifier, avec un délai qui te laisse fermer Sillage et
    verrouiller ton téléphone. {{ui:push.devices.title}} liste chaque appareil, et
    {{ui:push.devices.remove}} en retire un.

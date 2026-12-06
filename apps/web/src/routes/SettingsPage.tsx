@@ -72,7 +72,6 @@ const SECTIONS: Section[] = [
     labelKey: 'settings.section.notifications',
     descriptionKey: 'settings.section.notifications.description',
     icon: <Bell size={16} />,
-    requires: 'webPush',
   },
   {
     to: 'sons',

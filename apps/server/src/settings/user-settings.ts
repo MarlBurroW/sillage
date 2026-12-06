@@ -208,6 +208,17 @@ export function writeNotificationPrefs(db: Db, userId: string, notifications: No
     .run()
 }
 
+/** Replaces the toasts' switches together, apart from the devices' ones. */
+export function writeToastPrefs(db: Db, userId: string, toasts: NotificationPrefs): void {
+  const current = readUserSettings(db, userId)
+  const data = JSON.stringify({ ...current, toasts })
+
+  db.insert(userSettings)
+    .values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } })
+    .run()
+}
+
 /** Replaces settings pinned below the composer, per CLI. */
 export function writeComposerLayout(db: Db, userId: string, composerLayout: ComposerLayout): void {
   const current = readUserSettings(db, userId)

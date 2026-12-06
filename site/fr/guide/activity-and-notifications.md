@@ -7,7 +7,7 @@
 - Où : **Décisions** (adresse dans Sillage `/decisions`)
 - Où : **Réglages › Sons** (adresse dans Sillage `/settings/sons`)
 - Où : **Réglages › Notifications** (adresse dans Sillage `/settings/notifications`)
-- Qui : Chaque compte voit et traite ses propres sessions, décisions et notifications. Les sons se règlent par appareil ; le push s’active par appareil, et ce qui te notifie vaut pour tous tes appareils. Les notifications push n’existent que sur Server.
+- Qui : Chaque compte voit et traite ses propres sessions, décisions et notifications. Les sons se règlent par appareil ; le push s’active par appareil, et les interrupteurs d’alerte valent pour tous tes appareils. Les notifications push n’existent que sur Server.
 - Éditions : Desktop et Server
 
 Les agents travaillent souvent pendant que tu fais autre chose. Sillage sépare ce qui attend ta
@@ -102,14 +102,17 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.
 
 1. Ouvre Sillage en HTTPS. Sur iPhone et iPad, ajoute-le d’abord à l’écran d’accueil, puis ouvre-le
    depuis son icône.
-2. Ouvre **Réglages › Notifications** et clique sur **Activer sur cet appareil**, puis
-   accepte la demande d’autorisation du navigateur.
-3. Sous **Ce qui te notifie**, choisis ce qui te notifie, en toast ou en push, sur tous tes
-   appareils : par exemple
-   **Décisions à prendre**, **Demandes des agents**, **Tours terminés**,
-   **Limite d'usage atteinte**, **Tâche planifiée en échec** et **Messages des tâches et automatisations**. Les
-   administrateurs reçoivent aussi des alertes sur le stockage, les mises à jour et l’expiration des
-   connexions des CLI.
+2. Ouvre **Réglages › Notifications**, onglet
+   **Appareils**, clique sur **Activer sur cet appareil**, puis accepte la demande
+   d’autorisation du navigateur.
+3. Dans l’onglet **Alertes**, chaque type a deux interrupteurs, valables
+   pour tous tes appareils : **Dans Sillage** pour un toast quand Sillage est ouvert
+   devant toi, et **Appareils** pour une notification sur tes appareils abonnés.
+   Par exemple **Décisions à prendre**, **Demandes des agents**,
+   **Tours terminés**, **Limite d'usage atteinte**, **Tâche planifiée en échec** et
+   **Messages des tâches et automatisations**. Les administrateurs reçoivent aussi des alertes sur le stockage, les mises
+   à jour et l’expiration des connexions des CLI. Couper une alerte ne fait rien perdre : les messages
+   restent dans **Notifications**, les questions dans **Activité**.
 4. Utilise **Envoyer une notification de test** pour vérifier, avec un délai qui te laisse fermer Sillage et
    verrouiller ton téléphone. **Appareils abonnés** liste chaque appareil, et
    **Retirer cet appareil** en retire un.

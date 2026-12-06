@@ -66,14 +66,14 @@ It runs full screen with its own icon. On iPhone, this is a condition for notifi
 Notifications are per device and need HTTPS.
 
 1. On the device, open the installed app (on iPhone, from the Home Screen icon).
-2. Go to **Settings › Notifications**.
+2. Go to **Settings › Notifications**, tab **Devices**.
 3. Click **Turn on on this device**.
-4. Under **What notifies you**, choose what notifies you: decisions, agent requests, finished turns, usage limits, failing scheduled tasks and more. These choices apply to all your devices.
-5. Check it with **Test notifications**: choose a delay, click **Send a test notification**, and close Sillage to see it arrive.
+4. Check it with **Test notifications**: choose a delay, click **Send a test notification**, and close Sillage to see it arrive.
+5. On the **Alerts** tab, the **Devices** column chooses what reaches your devices: decisions, agent requests, finished turns, usage limits, failing scheduled tasks and more. These choices apply to all your devices.
 
 **Subscribed devices** lists each device, with a way to remove it. Nothing is sent to the device where Sillage is open in front of you: it shows a toast instead. A notification does not make an offline host reachable.
 
-![Settings, Notifications: this device, subscribed devices, test and what notifies you](https://usesillage.dev/screenshots/editions-light.webp)
+![Settings, Notifications: each kind of alert, in Sillage and on devices](https://usesillage.dev/screenshots/editions-light.webp)
 
 ## When it does not work
 

@@ -211,6 +211,24 @@ export function useUpdateNotificationPrefs() {
   })
 }
 
+/** The toasts' switches, apart from the devices' ones, applied before the round trip like them. */
+export function useUpdateToastPrefs() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (toasts: NotificationPrefs) => api.patch<UserSettingsDto>('/api/me/settings', { toasts }),
+    onMutate: async (toasts) => {
+      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
+      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
+      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, toasts })
+      return { previous }
+    },
+    onError: (_error, _prefs, context) => {
+      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+    },
+    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+  })
+}
+
 /**
  * Replace composer-pinned settings atomically and apply immediately: chips appearing a round trip
  * later would make pinning look unsuccessful.

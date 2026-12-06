@@ -55,7 +55,7 @@
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Le rail : tes espaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Activité</span></span></li><li><span class="ui-path"><span class="ui">Le rail : tes espaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span></li><li><span class="ui-path"><span class="ui">Décisions</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Sons</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span></li></ul></div>
-          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Chaque compte voit et traite ses propres sessions, décisions et notifications. Les sons se règlent par appareil ; le push s’active par appareil, et ce qui te notifie vaut pour tous tes appareils. Les notifications push n’existent que sur Server.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Chaque compte voit et traite ses propres sessions, décisions et notifications. Les sons se règlent par appareil ; le push s’active par appareil, et les interrupteurs d’alerte valent pour tous tes appareils. Les notifications push n’existent que sur Server.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
         </aside>
       </div>
     </header>
@@ -158,14 +158,17 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.</p>
 <ol>
 <li>Ouvre Sillage en HTTPS. Sur iPhone et iPad, ajoute-le d’abord à l’écran d’accueil, puis ouvre-le
 depuis son icône.</li>
-<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span> et clique sur <span class="ui-path"><span class="ui">Activer sur cet appareil</span></span>, puis
-accepte la demande d’autorisation du navigateur.</li>
-<li>Sous <span class="ui-path"><span class="ui">Ce qui te notifie</span></span>, choisis ce qui te notifie, en toast ou en push, sur tous tes
-appareils : par exemple
-<span class="ui-path"><span class="ui">Décisions à prendre</span></span>, <span class="ui-path"><span class="ui">Demandes des agents</span></span>, <span class="ui-path"><span class="ui">Tours terminés</span></span>,
-<span class="ui-path"><span class="ui">Limite d'usage atteinte</span></span>, <span class="ui-path"><span class="ui">Tâche planifiée en échec</span></span> et <span class="ui-path"><span class="ui ui-long">Messages des tâches et automatisations</span></span>. Les
-administrateurs reçoivent aussi des alertes sur le stockage, les mises à jour et l’expiration des
-connexions des CLI.</li>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span>, onglet
+<span class="ui-path"><span class="ui">Appareils</span></span>, clique sur <span class="ui-path"><span class="ui">Activer sur cet appareil</span></span>, puis accepte la demande
+d’autorisation du navigateur.</li>
+<li>Dans l’onglet <span class="ui-path"><span class="ui">Alertes</span></span>, chaque type a deux interrupteurs, valables
+pour tous tes appareils : <span class="ui-path"><span class="ui">Dans Sillage</span></span> pour un toast quand Sillage est ouvert
+devant toi, et <span class="ui-path"><span class="ui">Appareils</span></span> pour une notification sur tes appareils abonnés.
+Par exemple <span class="ui-path"><span class="ui">Décisions à prendre</span></span>, <span class="ui-path"><span class="ui">Demandes des agents</span></span>,
+<span class="ui-path"><span class="ui">Tours terminés</span></span>, <span class="ui-path"><span class="ui">Limite d'usage atteinte</span></span>, <span class="ui-path"><span class="ui">Tâche planifiée en échec</span></span> et
+<span class="ui-path"><span class="ui ui-long">Messages des tâches et automatisations</span></span>. Les administrateurs reçoivent aussi des alertes sur le stockage, les mises
+à jour et l’expiration des connexions des CLI. Couper une alerte ne fait rien perdre : les messages
+restent dans <span class="ui-path"><span class="ui">Notifications</span></span>, les questions dans <span class="ui-path"><span class="ui">Activité</span></span>.</li>
 <li>Utilise <span class="ui-path"><span class="ui ui-long">Envoyer une notification de test</span></span> pour vérifier, avec un délai qui te laisse fermer Sillage et
 verrouiller ton téléphone. <span class="ui-path"><span class="ui">Appareils abonnés</span></span> liste chaque appareil, et
 <span class="ui-path"><span class="ui">Retirer cet appareil</span></span> en retire un.</li>

@@ -195,6 +195,14 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.getByRole('button', { name: 'Revérifier la connexion de l’hôte', exact: true }).click()
   await page.getByText('Renouvelle la connexion maintenant', { exact: false }).waitFor({ state: 'hidden' })
   await bellSays('Rien de nouveau')
+  // The settings say what alerts the account in both editions; only Server, which has push, adds
+  // the devices tab.
+  await page.goto(`${base}/settings/notifications`)
+  await page.getByRole('switch', { name: 'Expiration de la connexion du CLI : Dans Sillage', exact: true }).waitFor()
+  // A device column only where pushes exist.
+  assert.equal(await page.getByRole('switch', { name: 'Expiration de la connexion du CLI : Appareils', exact: true }).count(), profile === 'desktop' ? 0 : 1)
+  await page.locator('[data-alert-place="messages"]').getByText('Dans Notifications', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('tab', { name: 'Appareils', exact: true }).count(), profile === 'desktop' ? 0 : 1)
   // A phone gets the list as a page; the message says the renewal settled it.
   await page.goto(`${base}/notifications`)
   await page.locator('main [data-notification-row="credentialExpiry"]').first().click()

@@ -66,14 +66,14 @@ Elle s’ouvre en plein écran avec sa propre icône. Sur iPhone, c’est une co
 Les notifications sont propres à chaque appareil et demandent du HTTPS.
 
 1. Sur l’appareil, ouvre l’app installée (sur iPhone, depuis l’icône de l’écran d’accueil).
-2. Va dans **Réglages › Notifications**.
+2. Va dans **Réglages › Notifications**, onglet **Appareils**.
 3. Clique sur **Activer sur cet appareil**.
-4. Sous **Ce qui te notifie**, choisis ce qui te notifie : décisions, demandes d’agents, tours terminés, limites d’usage, tâches planifiées en échec et plus. Ces choix valent pour tous tes appareils.
-5. Vérifie avec **Tester les notifications** : choisis un délai, clique sur **Envoyer une notification de test**, et ferme Sillage pour voir la notification arriver.
+4. Vérifie avec **Tester les notifications** : choisis un délai, clique sur **Envoyer une notification de test**, et ferme Sillage pour voir la notification arriver.
+5. Dans l’onglet **Alertes**, la colonne **Appareils** choisit ce qui arrive sur tes appareils : décisions, demandes d’agents, tours terminés, limites d’usage, tâches planifiées en échec et plus. Ces choix valent pour tous tes appareils.
 
 **Appareils abonnés** liste chaque appareil, avec un moyen de le retirer. Rien n’est envoyé à l’appareil où Sillage est ouvert devant toi : il affiche une notification dans la page à la place. Une notification ne rend pas joignable un hôte hors ligne.
 
-![Réglages, Notifications : cet appareil, appareils abonnés, test et ce qui te notifie](https://usesillage.dev/screenshots/editions-light.webp)
+![Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils](https://usesillage.dev/screenshots/editions-light.webp)
 
 ## Quand ça ne marche pas
 

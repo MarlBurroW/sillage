@@ -2234,6 +2234,14 @@ decision, scheduled task, or a `system` name such as `storage-disk`):
 The stored `data` is the toast's facts, so text is composed in the reader's language;
 a client that does not know them falls back to the producer's own title and body.
 
+**Alert switches.** Each kind has two switches per account, valid on every device: `toasts` for
+the toast in the open app and `notifications` for the push on subscribed devices (the device
+where Sillage is visible gets neither push nor second toast). `toasts` stays `null` until an
+account sets it and then follows `notifications` (`toastPrefs`), so a kind turned off before the
+split stays off in both. Settings › Notifications shows them as a grid, grouped by where each
+kind is kept (Activity for questions and finished sessions, Notifications for messages), with a
+Devices tab for push subscriptions on Server; Desktop, without push, keeps the Sillage column.
+
 **Notification buttons.** Shipped. A notification carries `actions`, kept with it:
 
 - `open` leads to a page with an intent the page acts on: `?update=1` opens About's

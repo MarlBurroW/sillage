@@ -62,7 +62,7 @@
         </div>
         <aside class="guide-card" aria-label="Where to find it">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">The rail: your spaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Activity</span></span></li><li><span class="ui-path"><span class="ui">The rail: your spaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span></li><li><span class="ui-path"><span class="ui">Decisions</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Sounds</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span></li></ul></div>
-          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Each account sees and answers its own sessions, decisions and notifications. Sounds are set per device; push is turned on per device, and what notifies you applies to all your devices. Push notifications exist on Server only.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Each account sees and answers its own sessions, decisions and notifications. Sounds are set per device; push is turned on per device, and the alert switches apply to all your devices. Push notifications exist on Server only.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
         </aside>
       </div>
     </header>
@@ -156,14 +156,17 @@ no push: it keeps toasts and the sounds above.</p>
 <ol>
 <li>Open Sillage over HTTPS. On iPhone and iPad, add it to the Home Screen first, then open it
 from its icon.</li>
-<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span> and click <span class="ui-path"><span class="ui">Turn on on this device</span></span>, then
-accept the browser's permission request.</li>
-<li>Under <span class="ui-path"><span class="ui">What notifies you</span></span>, choose what notifies you, as a toast or a push, on all your
-devices: for example
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span>, tab
+<span class="ui-path"><span class="ui">Devices</span></span>, click <span class="ui-path"><span class="ui">Turn on on this device</span></span>, then accept the browser's
+permission request.</li>
+<li>On the <span class="ui-path"><span class="ui">Alerts</span></span> tab, each kind has two switches, for all your
+devices: <span class="ui-path"><span class="ui">In Sillage</span></span> for a toast while Sillage is open in front of you, and
+<span class="ui-path"><span class="ui">Devices</span></span> for a notification on your subscribed devices. For example
 <span class="ui-path"><span class="ui">Decisions to make</span></span>, <span class="ui-path"><span class="ui">Agent requests</span></span>, <span class="ui-path"><span class="ui">Finished turns</span></span>,
 <span class="ui-path"><span class="ui">Usage limit reached</span></span>, <span class="ui-path"><span class="ui">Scheduled task failing</span></span> and
 <span class="ui-path"><span class="ui ui-long">Messages from tasks and automations</span></span>. Administrators also get alerts about storage, updates and expiring
-CLI sign-ins.</li>
+CLI sign-ins. Turning an alert off loses nothing: messages stay in
+<span class="ui-path"><span class="ui">Notifications</span></span>, questions in <span class="ui-path"><span class="ui">Activity</span></span>.</li>
 <li>Use <span class="ui-path"><span class="ui">Send a test notification</span></span> to check, with a delay so you can close Sillage and lock your phone.
 <span class="ui-path"><span class="ui">Subscribed devices</span></span> lists every device, and <span class="ui-path"><span class="ui">Remove this device</span></span> drops one.</li>
 </ol>

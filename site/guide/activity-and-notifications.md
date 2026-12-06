@@ -7,7 +7,7 @@
 - Where: **Decisions** (address in Sillage `/decisions`)
 - Where: **Settings › Sounds** (address in Sillage `/settings/sons`)
 - Where: **Settings › Notifications** (address in Sillage `/settings/notifications`)
-- Who: Each account sees and answers its own sessions, decisions and notifications. Sounds are set per device; push is turned on per device, and what notifies you applies to all your devices. Push notifications exist on Server only.
+- Who: Each account sees and answers its own sessions, decisions and notifications. Sounds are set per device; push is turned on per device, and the alert switches apply to all your devices. Push notifications exist on Server only.
 - Editions: Desktop and Server
 
 Agents often work while you do something else. Sillage separates what needs your answer from what
@@ -93,14 +93,17 @@ no push: it keeps toasts and the sounds above.
 
 1. Open Sillage over HTTPS. On iPhone and iPad, add it to the Home Screen first, then open it
    from its icon.
-2. Open **Settings › Notifications** and click **Turn on on this device**, then
-   accept the browser's permission request.
-3. Under **What notifies you**, choose what notifies you, as a toast or a push, on all your
-   devices: for example
+2. Open **Settings › Notifications**, tab
+   **Devices**, click **Turn on on this device**, then accept the browser's
+   permission request.
+3. On the **Alerts** tab, each kind has two switches, for all your
+   devices: **In Sillage** for a toast while Sillage is open in front of you, and
+   **Devices** for a notification on your subscribed devices. For example
    **Decisions to make**, **Agent requests**, **Finished turns**,
    **Usage limit reached**, **Scheduled task failing** and
    **Messages from tasks and automations**. Administrators also get alerts about storage, updates and expiring
-   CLI sign-ins.
+   CLI sign-ins. Turning an alert off loses nothing: messages stay in
+   **Notifications**, questions in **Activity**.
 4. Use **Send a test notification** to check, with a delay so you can close Sillage and lock your phone.
    **Subscribed devices** lists every device, and **Remove this device** drops one.
 

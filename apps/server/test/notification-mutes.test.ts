@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { notificationMutes, notificationRecords, openDatabase, projects, runMigrations, scheduledTasks, users } from '@sillage/db'
-import type { NotificationMutesDto, PushPayload } from '@sillage/protocol'
+import { DEFAULT_NOTIFICATION_PREFS, type NotificationMutesDto, type PushPayload } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerNotificationRoutes } from '../src/http/routes/notifications.js'
@@ -15,6 +15,7 @@ import { NotificationActions } from '../src/notifications/actions.js'
 import { Notifications, type OutgoingNotification } from '../src/notifications/dispatcher.js'
 import type { PushService } from '../src/push/push-service.js'
 import { deleteScheduledTask } from '../src/scheduler/tasks.js'
+import { readUserSettings, writeNotificationPrefs, writeToastPrefs } from '../src/settings/user-settings.js'
 
 async function harness(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-notification-mutes-'))
@@ -80,6 +81,25 @@ test('a muted source is kept for the history and interrupts nothing, for that ac
   assert.deepEqual([pushed.length, toasts.length, chimes.length], [1, 1, 1])
   assert.deepEqual(notifications.inbox('owner').map((entry) => [entry.source.id, entry.repeatCount]), [['watch', 2]],
     'Restored: the row kept meanwhile comes back, the same failure sent again counted on it')
+})
+
+test('each kind has two switches: the toast in the open app and the push on devices', async (t) => {
+  const { db, notifications, pushed, toasts } = await harness(t)
+  // One switch drove both before the split: an account that turned a kind off keeps both off.
+  writeNotificationPrefs(db, 'owner', { ...DEFAULT_NOTIFICATION_PREFS, scheduleFailed: false })
+  assert.equal(readUserSettings(db, 'owner').toasts, null, 'No toast switch of its own yet')
+  await notifications.dispatch(...failure('owner', 'run-1'))
+  assert.deepEqual([toasts.length, pushed.length], [0, 0])
+
+  writeToastPrefs(db, 'owner', DEFAULT_NOTIFICATION_PREFS)
+  await notifications.dispatch(...failure('owner', 'run-2'))
+  assert.deepEqual([toasts.length, pushed.length], [1, 0], 'In Sillage only')
+
+  writeNotificationPrefs(db, 'owner', DEFAULT_NOTIFICATION_PREFS)
+  writeToastPrefs(db, 'owner', { ...DEFAULT_NOTIFICATION_PREFS, scheduleFailed: false })
+  await notifications.dispatch(...failure('owner', 'run-3'))
+  assert.deepEqual([toasts.length, pushed.length], [1, 1], 'On devices only')
+  assert.equal(db.select().from(notificationRecords).all().length, 1, 'Kept all along, whatever the switches: the same failure, counted')
 })
 
 test('mute routes: personal, limited to tasks one can see, gone with the task', async (t) => {

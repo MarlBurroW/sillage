@@ -1,6 +1,7 @@
-import { Bell, BellOff, BellRing, Send, Smartphone, Trash2 } from 'lucide-react'
-import { useState } from 'react'
-import type { NotificationKind, PushDeliveryDto, PushDeviceDto, PushServiceKind } from '@sillage/protocol'
+import { Activity, AppWindow, Bell, BellOff, BellRing, Send, Smartphone, Trash2, Volume2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { toastPrefs, type NotificationKind, type PushDeliveryDto, type PushDeviceDto, type PushServiceKind } from '@sillage/protocol'
 import { ApiRequestError } from '../lib/api'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import {
@@ -13,7 +14,8 @@ import {
   useSubscribePush,
   useUnsubscribePush,
 } from '../lib/push'
-import { useUpdateNotificationPrefs, useUserSettings } from '../lib/user-settings'
+import { useUpdateNotificationPrefs, useUpdateToastPrefs, useUserSettings } from '../lib/user-settings'
+import { useCapability } from '../lib/instance'
 import { useCurrentUser } from '../lib/session'
 import { Badge, Banner, Button, IconButton, Select, Switch } from './ui'
 import { SettingsGroup, SettingsRow } from './settings/SettingsKit'
@@ -62,10 +64,11 @@ function iosOutsideHomeScreen(): boolean {
 }
 
 /**
- * Notifications for this device, account devices, tests, and preferences. Subscriptions belong to
- * devices, not accounts; another device's subscription says nothing about this one.
+ * The devices that receive pushes: this one, the account's others, and a test. Subscriptions belong
+ * to devices, not accounts; another device's subscription says nothing about this one. What alerts
+ * the account is `NotificationAlerts`, which works without any of this.
  */
-export function PushControls() {
+export function PushDevices() {
   const availability = pushAvailability()
   const t = useTranslate()
   if (availability === 'insecure') return <Banner tone="info">{t('push.insecure')}</Banner>
@@ -77,7 +80,6 @@ export function PushControls() {
       <ThisDevice />
       <Devices />
       <PushTest />
-      <Preferences />
     </div>
   )
 }
@@ -212,34 +214,116 @@ function Deliveries({ deliveries }: { deliveries: PushDeliveryDto[] }) {
   )
 }
 
-/** `admin`: only administrators receive this kind, so only they see its switch. */
-const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey; admin?: boolean }> = [
-  { kind: 'decision', label: 'push.prefs.decision', hint: 'push.prefs.decision.hint' },
-  { kind: 'cliRequest', label: 'push.prefs.cliRequest', hint: 'push.prefs.cliRequest.hint' },
-  { kind: 'turnCompleted', label: 'push.prefs.turnCompleted', hint: 'push.prefs.turnCompleted.hint' },
-  { kind: 'usageLimit', label: 'push.prefs.usageLimit', hint: 'push.prefs.usageLimit.hint' },
-  { kind: 'credentialExpiry', label: 'push.prefs.credentialExpiry', hint: 'push.prefs.credentialExpiry.hint', admin: true },
-  { kind: 'scheduleFailed', label: 'push.prefs.scheduleFailed', hint: 'push.prefs.scheduleFailed.hint' },
-  { kind: 'storage', label: 'push.prefs.storage', hint: 'push.prefs.storage.hint', admin: true },
-  { kind: 'update', label: 'push.prefs.update', hint: 'push.prefs.update.hint', admin: true },
-  { kind: 'notice', label: 'push.prefs.notice', hint: 'push.prefs.notice.hint' },
-  { kind: 'browserSite', label: 'push.prefs.browserSite', hint: 'push.prefs.browserSite.hint' },
+/**
+ * Where each kind lives, which is how the switches are grouped: a question waits in Activity until
+ * answered, a finished session shows there as unread, a message stays in Notifications. A switch
+ * only decides whether it also alerts; the place keeps it either way.
+ */
+type AlertGroup = 'questions' | 'sessions' | 'messages'
+
+/** `admin`: only administrators receive this kind, so only they see its switch. `noToast`: it never shows one. */
+const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey; group: AlertGroup; admin?: boolean; noToast?: boolean }> = [
+  { kind: 'decision', label: 'push.prefs.decision', hint: 'push.prefs.decision.hint', group: 'questions' },
+  { kind: 'cliRequest', label: 'push.prefs.cliRequest', hint: 'push.prefs.cliRequest.hint', group: 'questions' },
+  { kind: 'turnCompleted', label: 'push.prefs.turnCompleted', hint: 'push.prefs.turnCompleted.hint', group: 'sessions', noToast: true },
+  { kind: 'notice', label: 'push.prefs.notice', hint: 'push.prefs.notice.hint', group: 'messages' },
+  { kind: 'scheduleFailed', label: 'push.prefs.scheduleFailed', hint: 'push.prefs.scheduleFailed.hint', group: 'messages' },
+  { kind: 'usageLimit', label: 'push.prefs.usageLimit', hint: 'push.prefs.usageLimit.hint', group: 'messages' },
+  { kind: 'browserSite', label: 'push.prefs.browserSite', hint: 'push.prefs.browserSite.hint', group: 'messages' },
+  { kind: 'credentialExpiry', label: 'push.prefs.credentialExpiry', hint: 'push.prefs.credentialExpiry.hint', group: 'messages', admin: true },
+  { kind: 'update', label: 'push.prefs.update', hint: 'push.prefs.update.hint', group: 'messages', admin: true },
+  { kind: 'storage', label: 'push.prefs.storage', hint: 'push.prefs.storage.hint', group: 'messages', admin: true },
 ]
 
-function Preferences() {
+/** Each group names the place that keeps its kinds, with that place's own rail icon. */
+const GROUPS: Array<{ id: AlertGroup; title: MessageKey; hint: MessageKey; place: { to: string; label: MessageKey; icon: ReactNode } }> = [
+  { id: 'questions', title: 'push.prefs.group.questions', hint: 'push.prefs.group.questions.hint', place: { to: '/wall', label: 'shell.overview.heading', icon: <Activity size={13} /> } },
+  { id: 'sessions', title: 'push.prefs.group.sessions', hint: 'push.prefs.group.sessions.hint', place: { to: '/wall', label: 'shell.overview.heading', icon: <Activity size={13} /> } },
+  { id: 'messages', title: 'push.prefs.group.messages', hint: 'push.prefs.group.messages.hint', place: { to: '/notifications', label: 'notifications.page.title', icon: <Bell size={13} /> } },
+]
+
+/** A switch column's width, shared by its label above and its cells below so they line up. */
+const CELL = 'flex w-14 shrink-0 justify-center sm:w-24'
+
+/**
+ * What alerts the account, as a grid: one row per kind, grouped by where it is kept, and one
+ * column per place an alert shows up, in Sillage (a toast while it is open in front of you) and on
+ * devices (a push on every subscribed one, except the one Sillage is open on). Turning a cell off
+ * removes that alert only: the place keeps the item. Without push (Desktop) only the first column
+ * exists, and finished turns, which never show a toast, have nothing to set.
+ */
+export function NotificationAlerts({ onDevices }: {
+  /** Opens the devices tab, from the notice that no device receives pushes yet. */
+  onDevices?: () => void
+}) {
   const t = useTranslate()
+  const webPush = useCapability('webPush')
   const { data: settings } = useUserSettings()
   const { data: user } = useCurrentUser()
-  const update = useUpdateNotificationPrefs()
+  const updateDevices = useUpdateNotificationPrefs()
+  const updateToasts = useUpdateToastPrefs()
+  const { data: devices } = usePushDevices(webPush)
   if (!settings) return null
   const prefs = settings.notifications
+  const toasts = toastPrefs(settings)
+  // Said once over every group, right above the switches: the card's border and the row's padding.
+  const columns = (
+    <div className="flex justify-end gap-1 pr-[1.3125rem] text-[0.6875rem] font-medium text-ink-faint sm:text-xs" data-alert-columns>
+      <span className={CELL} title={t('push.prefs.column.app.hint')}>
+        <span className="flex flex-col items-center gap-0.5 text-center sm:flex-row sm:gap-1 sm:whitespace-nowrap"><AppWindow size={13} />{t('push.prefs.column.app')}</span>
+      </span>
+      {webPush ? (
+        <span className={CELL} title={t('push.prefs.column.devices.hint')}>
+          <span className="flex flex-col items-center gap-0.5 text-center sm:flex-row sm:gap-1 sm:whitespace-nowrap"><Smartphone size={13} />{t('push.prefs.column.devices')}</span>
+        </span>
+      ) : null}
+    </div>
+  )
   return (
-    <SettingsGroup title={t('push.prefs.title')} hint={t('push.prefs.hint')}>
-      {KINDS.filter((entry) => !entry.admin || user?.isAdmin).map((entry) => (
-        <SettingsRow key={entry.kind} title={t(entry.label)} hint={t(entry.hint)}>
-          <Switch checked={prefs[entry.kind]} label={t(entry.label)} onCheckedChange={(value) => update.mutate({ ...prefs, [entry.kind]: value })} />
+    <div className="flex flex-col gap-4" data-notification-alerts>
+      {/* Nothing reaches a device until one subscribes: say so where the devices column is read. */}
+      {webPush && devices && devices.devices.length === 0 && pushAvailability() === 'ok' ? (
+        <Banner tone="info">
+          <span className="block">{t('push.prefs.noDevice')}</span>
+          {onDevices ? <Button className="mt-1.5" size="sm" variant="secondary" icon={<Smartphone size={14} />} onClick={onDevices}>{t('push.prefs.noDevice.open')}</Button> : null}
+        </Banner>
+      ) : null}
+      {columns}
+      {GROUPS.map((group) => {
+        const rows = KINDS.filter((entry) => entry.group === group.id && (!entry.admin || user?.isAdmin) && (webPush || !entry.noToast))
+        if (rows.length === 0) return null
+        return (
+          <SettingsGroup key={group.id} title={t(group.title)} hint={t(group.hint)}
+            // Where the items live, by the heading; the columns above say where the alerts show up.
+            aside={
+              <Link to={group.place.to} className="inline-flex min-w-0 items-center gap-1 rounded px-1 text-xs text-ink-faint transition-colors hover:text-ink" data-alert-place={group.id}>
+                {group.place.icon}<span className="truncate">{t('push.prefs.keptIn', { place: t(group.place.label) })}</span>
+              </Link>
+            }>
+            {rows.map((entry) => (
+              <SettingsRow key={entry.kind} title={t(entry.label)} hint={t(entry.hint)}>
+                <span className={CELL} data-alert-cell="app">
+                  {entry.noToast
+                    ? <span className="text-ink-faint" title={t('push.prefs.noToast')}><span aria-hidden="true">—</span><span className="sr-only">{t('push.prefs.noToast')}</span></span>
+                    : <Switch checked={toasts[entry.kind]} label={t('push.prefs.cell', { kind: t(entry.label), place: t('push.prefs.column.app') })} onCheckedChange={(value) => updateToasts.mutate({ ...toasts, [entry.kind]: value })} />}
+                </span>
+                {webPush ? (
+                  <span className={CELL} data-alert-cell="devices">
+                    <Switch checked={prefs[entry.kind]} label={t('push.prefs.cell', { kind: t(entry.label), place: t('push.prefs.column.devices') })} onCheckedChange={(value) => updateDevices.mutate({ ...prefs, [entry.kind]: value })} />
+                  </span>
+                ) : null}
+              </SettingsRow>
+            ))}
+          </SettingsGroup>
+        )
+      })}
+      <SettingsGroup>
+        <SettingsRow icon={<Volume2 size={16} />} title={t('push.prefs.sounds')} hint={t('push.prefs.sounds.hint')}>
+          <Link to="/settings/sons" className="inline-flex h-11 items-center rounded-md border border-line px-3 text-sm font-medium text-ink transition-colors hover:border-line-strong md:h-9">
+            {t('push.prefs.sounds.open')}
+          </Link>
         </SettingsRow>
-      ))}
-    </SettingsGroup>
+      </SettingsGroup>
+    </div>
   )
 }

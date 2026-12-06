@@ -164,7 +164,7 @@ function buildShots(t) {
       path: `/p/${t.nimbus.id}?section=memory`,
       waitFor: 'text=Index, loaded at the start of every session',
     },
-    { name: 'editions', path: '/settings/notifications', waitFor: 'text=What notifies you' },
+    { name: 'editions', path: '/settings/notifications', waitFor: 'text=Agent requests' },
     {
       name: 'release',
       path: `/p/${t.nimbus.id}/c/${t.release.id}`,

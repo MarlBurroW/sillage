@@ -2,7 +2,7 @@
 title: Know when Sillage needs you
 nav: Activity and notifications
 summary: See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.
-who: Each account sees and answers its own sessions, decisions and notifications. Sounds are set per device; push is turned on per device, and what notifies you applies to all your devices. Push notifications exist on Server only.
+who: Each account sees and answers its own sessions, decisions and notifications. Sounds are set per device; push is turned on per device, and the alert switches apply to all your devices. Push notifications exist on Server only.
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title > shell.overview.heading}} | /wall", "{{ui:tour.step.rail.title > notifications.page.title}} | /notifications", "{{ui:decision.page.title}} | /decisions", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications"]
 keywords: [alerts, unread, badge, toast, push, pwa, favicon, tab title, awaiting input, permission, history, mute, bell]
@@ -93,14 +93,17 @@ no push: it keeps toasts and the sounds above.
 
 1. Open Sillage over HTTPS. On iPhone and iPad, add it to the Home Screen first, then open it
    from its icon.
-2. Open {{ui:settings.title > settings.section.notifications}} and click {{ui:push.enable}}, then
-   accept the browser's permission request.
-3. Under {{ui:push.prefs.title}}, choose what notifies you, as a toast or a push, on all your
-   devices: for example
+2. Open {{ui:settings.title > settings.section.notifications}}, tab
+   {{ui:settings.notifications.tab.devices}}, click {{ui:push.enable}}, then accept the browser's
+   permission request.
+3. On the {{ui:settings.notifications.tab.alerts}} tab, each kind has two switches, for all your
+   devices: {{ui:push.prefs.column.app}} for a toast while Sillage is open in front of you, and
+   {{ui:push.prefs.column.devices}} for a notification on your subscribed devices. For example
    {{ui:push.prefs.decision}}, {{ui:push.prefs.cliRequest}}, {{ui:push.prefs.turnCompleted}},
    {{ui:push.prefs.usageLimit}}, {{ui:push.prefs.scheduleFailed}} and
    {{ui:push.prefs.notice}}. Administrators also get alerts about storage, updates and expiring
-   CLI sign-ins.
+   CLI sign-ins. Turning an alert off loses nothing: messages stay in
+   {{ui:notifications.page.title}}, questions in {{ui:shell.overview.heading}}.
 4. Use {{ui:push.test.send}} to check, with a delay so you can close Sillage and lock your phone.
    {{ui:push.devices.title}} lists every device, and {{ui:push.devices.remove}} drops one.
 

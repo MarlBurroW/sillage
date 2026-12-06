@@ -6,6 +6,7 @@ import {
   NOTIFICATION_MAX_MARKDOWN_CHARS,
   NOTIFICATIONS_PATH,
   notificationPath,
+  toastPrefs,
   type AttachmentDto,
   type ConversationStatus,
   type DeleteNotificationsBody,
@@ -140,8 +141,10 @@ export class Notifications {
     const actions = id ? notification.actions ?? [] : []
     // Before the account's notification switches: sounds have their own, per device.
     presence?.chime?.(userId, notification.kind, notification.conversationId ?? null)
-    if (!readUserSettings(this.db, userId).notifications[notification.kind]) return
-    if (notification.toast) presence?.toast(userId, notification.toast, kept ? { id: kept.id, actions, attachments: kept.attachments } : undefined)
+    // Two switches per kind: the toast in the open app, and the push on the account's other devices.
+    const settings = readUserSettings(this.db, userId)
+    if (notification.toast && toastPrefs(settings)[notification.kind]) presence?.toast(userId, notification.toast, kept ? { id: kept.id, actions, attachments: kept.attachments } : undefined)
+    if (!settings.notifications[notification.kind]) return
     // A push stays plain text: the service worker has no session to fetch a file with. A message
     // whose producer pointed at the Notifications space opens on itself there, now that it has an ID.
     // A repeat carries its row's tag, so a device replaces what it shows instead of stacking copies.

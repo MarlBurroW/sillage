@@ -148,11 +148,12 @@ try {
   await page.waitForTimeout(300)
   await page.screenshot({ path: join(shots, 'decisions-history.png') })
 
-  // Notifications: devices, test without devices, preferences.
+  // Notifications: alerts first, then devices and a test without devices.
   await page.goto(`${base}/settings/notifications`)
+  await page.getByRole('switch', { name: 'Demandes des agents : Appareils' }).click()
+  await page.getByRole('tab', { name: 'Appareils' }).click()
   await page.getByRole('heading', { name: 'Appareils abonnés' }).waitFor()
   await page.getByText('Aucun appareil n’est encore abonné', { exact: false }).or(page.getByText("Aucun appareil n'est encore abonné", { exact: false })).waitFor()
-  await page.getByRole('switch', { name: 'Demandes des agents' }).click()
   await page.getByRole('button', { name: 'Envoyer une notification de test' }).click()
   await page.getByText('Aucun appareil à qui l’envoyer', { exact: false }).or(page.getByText("Aucun appareil à qui l'envoyer", { exact: false })).waitFor({ timeout: 20000 })
   const settings = await (await context.request.get(`${base}/api/me/settings`)).json()

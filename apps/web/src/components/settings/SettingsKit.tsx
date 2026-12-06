@@ -63,6 +63,7 @@ export function SettingsGroup({
   title,
   count,
   hint,
+  aside,
   action,
   plain = false,
   children,
@@ -71,6 +72,8 @@ export function SettingsGroup({
   /** Number of entries, for registries. */
   count?: number
   hint?: ReactNode
+  /** Short context right after the heading (where the group's items live), kept apart from `action`. */
+  aside?: ReactNode
   /** Control that acts on the whole group, beside its heading. */
   action?: ReactNode
   /** Free content (a figure, a preview, an editor) instead of a list of rows. */
@@ -86,6 +89,7 @@ export function SettingsGroup({
             <span className="ml-1 rounded-full bg-surface-high px-1.5 text-xs font-medium text-ink-faint tabular-nums">{count}</span>
           ) : null}
           {hint ? <InfoHint label={title} size={13}>{hint}</InfoHint> : null}
+          {aside ? <div className="ml-1 flex min-w-0 items-center gap-1">{aside}</div> : null}
           {action ? <div className="ml-auto flex items-center gap-1">{action}</div> : null}
         </div>
       ) : null}
