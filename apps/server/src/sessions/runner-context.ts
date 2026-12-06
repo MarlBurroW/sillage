@@ -240,6 +240,7 @@ export class RunnerContextFactory {
         // Read before liveSent flips: once per launch, and an account change relaunches.
         const account = liveSent ? null : claudeAccountNote(this.accounts.claudeAccountLabel(conversation, config))
         const browserNote = liveSent ? null : userBrowserNote(userBrowserTier)
+        const diskNote = liveSent || current.agent !== 'claude' || !conversation.agentSessionId ? null : claudeResumeDiskNote()
         // How the user prepares pages for its browser, and the profiles it may sign in through,
         // when its browser tools are there to use them.
         const strict = current.agent === 'claude' && current.strictMcp
@@ -250,7 +251,7 @@ export class RunnerContextFactory {
         const references = sessionReferenceContext(
           this.db, conversation.projectId, text, publicUrlOf(this.db, this.config), sillageMcp && (families?.history !== false), conversation.userId,
         )
-        return [live, account, browserNote, browserToolsContext, references].filter((part) => part !== null).join('\n\n') || null
+        return [live, account, diskNote, browserNote, browserToolsContext, references].filter((part) => part !== null).join('\n\n') || null
       },
 
       // Follow MCP server switches except `strictMcp`, which excludes undeclared
@@ -449,6 +450,16 @@ export class RunnerContextFactory {
       },
     }
   }
+}
+
+/**
+ * A resumed Claude Code rebuilds its file-read tracking from the transcript, which records only
+ * Read/Write/Edit: files the agent itself changed through Bash (which its bypass-mode prompt
+ * encourages) come back as "changed on disk since you last read it" (seen on 2.1.334). Agents then
+ * spent turns checking for another writer in a worktree only they use.
+ */
+function claudeResumeDiskNote(): string {
+  return 'After this resume, Claude Code may report files as "changed on disk since you last read it" when you changed them yourself through shell commands earlier in this session: they report your own edits, so there is no need to check for another writer. Look into such a note only for a file you never changed, or when another session works in the same tree.'
 }
 
 /**
