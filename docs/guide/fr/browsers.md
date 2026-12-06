@@ -1,5 +1,5 @@
 ---
-source: 4ed5525388b8
+source: f2756db21043
 title: Donner un navigateur aux agents
 nav: Navigateurs
 summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
@@ -150,19 +150,20 @@ les sites que les agents doivent atteindre ordinateur éteint, utilise un profil
 1. Vérifie que {{ui:agentTools.family.userBrowser}} est active (voir plus haut).
 2. Ouvre {{ui:settings.title > userBrowser.settings.title}} et clique sur
    {{ui:userBrowser.settings.add}}.
-3. Clique sur {{ui:userBrowser.install.downloadButton}}, décompresse le dossier dans un endroit où il
-   restera, puis dans Chrome ouvre la page des extensions, active le mode développeur et choisis
-   « Charger l’extension non empaquetée ». Sur Desktop, l’app écrit le dossier pour toi : utilise
-   {{ui:userBrowser.install.reveal}}.
-4. Dans la fenêtre de l’extension Sillage, active l’interrupteur.
-5. Donne un nom au navigateur. La page confirme quand le navigateur est lié.
+3. Clique sur {{ui:userBrowser.install.storeButton}} et ajoute l’extension à Chrome. Installée
+   depuis le store, elle se met à jour toute seule.
+4. Reviens sur l’onglet de Sillage : il trouve l’extension tout seul. Clique sur
+   {{ui:userBrowser.install.linkHere}}, vérifie l’adresse dans l’onglet qui s’ouvre et choisis
+   « Lier ».
+5. Dans la fenêtre de l’extension Sillage, active l’interrupteur.
+6. Remplis {{ui:userBrowser.install.name}} et clique sur {{ui:userBrowser.install.done}}.
 
-Le téléchargement porte un ticket de liaison valable 30 minutes : charge-le à temps, ou
-télécharge-le de nouveau. Quand l’extension est déjà installée dans le Chrome d’où tu
-utilises Sillage, {{ui:userBrowser.install.linkHere}} le lie depuis là : vérifie l’adresse dans
-l’onglet qui s’ouvre et confirme. Pour un
-navigateur sur un autre ordinateur, ouvre Sillage dedans par l’[accès à distance](remote-access.md)
-et lie-le depuis là.
+Sur Desktop, la fenêtre de l’app n’est pas ton Chrome. Une fois l’extension installée, clique sur
+{{ui:userBrowser.install.openInBrowser}} : la page de liaison de Sillage s’ouvre dans ton
+navigateur avec un ticket valable 30 minutes, et la page de l’extension lie le navigateur une fois
+que tu confirmes. {{ui:userBrowser.install.copyLink}} donne la même page pour un Chrome que tu
+ouvres toi-même. Pour un navigateur sur un autre ordinateur, ouvre Sillage dedans par
+l’[accès à distance](remote-access.md) et lie-le depuis là.
 
 Chaque navigateur lié affiche son état : {{ui:userBrowser.state.available}},
 {{ui:userBrowser.state.off}}, {{ui:userBrowser.state.offline}} ou des onglets en cours d’usage.

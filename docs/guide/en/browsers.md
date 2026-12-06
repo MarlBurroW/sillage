@@ -142,16 +142,17 @@ a profile.
 
 1. Make sure {{ui:agentTools.family.userBrowser}} is on (see above).
 2. Open {{ui:settings.title > userBrowser.settings.title}} and click {{ui:userBrowser.settings.add}}.
-3. Click {{ui:userBrowser.install.downloadButton}}, unzip the folder somewhere it will stay, then in
-   Chrome open the extensions page, turn on Developer mode and choose "Load unpacked". On
-   Desktop the app writes the folder for you: use {{ui:userBrowser.install.reveal}}.
-4. In the Sillage popup, turn on the switch.
-5. Give the browser a name. The page confirms when the browser is linked.
+3. Click {{ui:userBrowser.install.storeButton}} and add the extension to Chrome. Installed from the
+   store, it updates itself.
+4. Come back to the Sillage tab: it finds the extension on its own. Click
+   {{ui:userBrowser.install.linkHere}}, check the address in the tab that opens and choose "Link".
+5. In the Sillage popup, turn on the switch.
+6. Fill in {{ui:userBrowser.install.name}} and click {{ui:userBrowser.install.done}}.
 
-The download carries a link ticket valid for 30 minutes: load it in time, or download it again.
-When the extension is already installed in the Chrome you are using Sillage from,
-{{ui:userBrowser.install.linkHere}} links it from there: check the address in the tab that opens
-and confirm. For a browser on another computer, open
+On Desktop, the app's window is not your Chrome. After installing the extension, click
+{{ui:userBrowser.install.openInBrowser}}: Sillage's link page opens in your browser with a ticket
+valid for 30 minutes, and the extension's page links once you confirm. {{ui:userBrowser.install.copyLink}}
+gives the same page for a Chrome you open yourself. For a browser on another computer, open
 Sillage in it through [remote access](remote-access.md) and link it from there.
 
 Each linked browser shows its state: {{ui:userBrowser.state.available}},
