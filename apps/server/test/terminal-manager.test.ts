@@ -226,6 +226,23 @@ test('the tab order is the one dragged, kept across a restart, and does not chan
   assert.deepEqual(restarted.list('project').map((terminal) => terminal.id), [third.id, first.id, second.id, fourth.id])
 })
 
+test('a command’s whole output survives a server that reads it slowly', posix, async (t) => {
+  const { dir, terminals } = await setup(t)
+  const opened = terminals.open('project', dir, { command: "seq 1 30000 | sed 's/^/n/'", title: 'slow reader', actionId: null })
+  // A viewer that holds the event loop on each batch, as a loaded machine does: output piles up in
+  // the pty while the command exits, and Linux drops what it still holds unless the pty stays open.
+  terminals.attach('project', opened.id, {
+    onOutput: () => {
+      const until = Date.now() + 3
+      while (Date.now() < until) { /* busy */ }
+    },
+    onExit: () => {},
+  })
+  await until(() => terminals.find('project', opened.id)?.alive === false, 30_000)
+  const text = (await terminals.output('project', opened.id)).text
+  assert.match(text, /\nn30000\n+\[exit 0\]$/, text.slice(-200))
+})
+
 test('a command’s last output survives an exit node-pty reports before it', posix, async (t) => {
   const { dir, terminals } = await setup(t)
   const opened = terminals.open('project', dir, { command: "seq 1 30000 | sed 's/^/n/'", title: 'flood', actionId: null })

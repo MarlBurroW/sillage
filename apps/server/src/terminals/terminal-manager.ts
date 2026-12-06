@@ -9,6 +9,7 @@ import type { Config } from '../config.js'
 import { commandShell, interactiveShell } from '../platform/shells.js'
 import { processOrigins } from '../services/origins.js'
 import { isUnder, samePath } from '../agents/paths.js'
+import { holdPtyUntilDrained } from './pty-drain.js'
 import { DEFAULT_TERMINAL_COLORS, TerminalScreen, normalScreenOf, snapshotText, type TerminalColors } from './screen.js'
 
 /** Project-attached terminals. A pty lives in a directory rather than a conversation; conversation indexing hid servers launched from archived sessions. Sessions only supply default directories (worktrees) at opening. Deliberately outside journals: shell output is large, not conversation content, and database persistence would add unused weight. Each live terminal keeps its screen in a server-side emulator (`screen.ts`), from which viewers resume. Processes intentionally do not survive daemon restarts, which would require external hosts such as tmux. Persist metadata and final screens so entries return as interrupted, readable and restartable. */
@@ -30,7 +31,8 @@ const PARSE_LOW_WATER = 256 * 1024
 
 /**
  * node-pty can report a process's exit before it has delivered the process's last output. The
- * final screen waits until output has been quiet this long, at most `EXIT_DRAIN_MAX_MS`.
+ * final screen waits until output has been quiet this long, at most `EXIT_DRAIN_MAX_MS`. Output
+ * the kernel would drop at the exit is kept by `holdPtyUntilDrained`.
  */
 const EXIT_DRAIN_QUIET_MS = 50
 const EXIT_DRAIN_MAX_MS = 1000
@@ -358,6 +360,8 @@ export class TerminalManager {
         this.scheduleFlush(managed)
       })
     }
+    // Linux would drop what the process wrote and nobody read yet when it exits (see `pty-drain.ts`).
+    holdPtyUntilDrained(pty, () => managed.paused && managed.pty === pty)
     pty.onData((data) => this.received(managed, pty, screen, data))
     pty.onExit(({ exitCode }) => this.ended(managed, pty, screen, exitCode, run !== undefined))
   }
