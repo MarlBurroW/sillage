@@ -1,0 +1,8 @@
+#!/bin/sh
+# Strips AI co-author trailers: the project's history credits people only. Agents' harnesses ask
+# them to add one; this hook wins over it. Portable grep rather than GNU sed -i, for macOS and
+# Git for Windows. Versioned in .githooks; `pnpm install` points core.hooksPath at it.
+pattern='^[[:space:]]*Co-Authored-By:.*(Claude|Anthropic|anthropic\.com)'
+grep -qiE "$pattern" "$1" || exit 0
+grep -viE "$pattern" "$1" > "$1.sillage" || true
+mv "$1.sillage" "$1"

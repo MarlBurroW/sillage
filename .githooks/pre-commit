@@ -1,0 +1,17 @@
+#!/bin/sh
+# Reminds a commit that changes what users see to update the user guide (docs/guide), as SILLAGE.md
+# asks (Commits). Never blocks: a refactor, a test or an invisible fix commits as before.
+# Versioned in .githooks; `pnpm install` points core.hooksPath at it (scripts/git-hooks.mjs).
+staged=$(git diff --cached --name-only --diff-filter=ACMRD)
+printf '%s\n' "$staged" | grep -q '^docs/guide/' && exit 0
+visible=$(printf '%s\n' "$staged" \
+  | grep -E '^(apps/web/src/|apps/desktop/src/|apps/browser-extension/(src|static)/|apps/server/src/mcp/sillage-mcp\.mjs$)' \
+  | grep -vE '(\.test\.|/test/)')
+[ -z "$visible" ] && exit 0
+cat >&2 <<'EOF'
+Reminder (SILLAGE.md, Commits): this commit changes files people see, and leaves docs/guide alone.
+If a user will see or do something new (a feature, a moved or renamed screen, a new default, a removed
+option), update the guide page in English and French in this same commit: docs/guide/README.md, then
+node scripts/site-guide.mjs --check. If nothing visible changes, carry on.
+EOF
+exit 0

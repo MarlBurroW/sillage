@@ -9,7 +9,7 @@
     "node": ">=22.14"
   },
   "scripts": {
-    "postinstall": "node scripts/node-pty-spawn-helper.mjs",
+    "postinstall": "node scripts/node-pty-spawn-helper.mjs && node scripts/git-hooks.mjs",
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" build",
     "typecheck": "pnpm -r typecheck",
