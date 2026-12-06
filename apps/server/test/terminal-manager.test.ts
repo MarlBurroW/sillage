@@ -172,7 +172,10 @@ test('a live shell reports where it is after a cd', { skip: process.platform !==
   })
   const { dir, terminals } = await setup(t)
   const opened = terminals.open('project', dir)
+  // Right after spawning, before the child has moved, the opening directory stands in.
   assert.equal(opened.currentCwd, dir)
+  await delay(1100)
+  await until(() => terminals.find('project', opened.id)?.currentCwd === dir)
   terminals.write('project', opened.id, 'cd /tmp\r')
   await until(() => terminals.find('project', opened.id)?.currentCwd === '/tmp')
 })

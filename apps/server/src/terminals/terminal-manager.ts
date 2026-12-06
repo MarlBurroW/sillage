@@ -35,6 +35,9 @@ const PARSE_LOW_WATER = 256 * 1024
 const EXIT_DRAIN_QUIET_MS = 50
 const EXIT_DRAIN_MAX_MS = 1000
 
+/** How long after spawning a shell's directory is the one it was opened in (see `currentCwd`). */
+const SPAWN_SETTLE_MS = 1000
+
 /** A bell notifies at most this often per terminal: shells ring on every failed completion. */
 const BELL_INTERVAL_MS = 30 * 1000
 
@@ -106,6 +109,8 @@ interface ManagedTerminal {
   /** The process exited and its last output is draining: no input or resize goes to it any more. */
   ending: boolean
   lastDataAt: number
+  /** When the current process started: `/proc` shows the daemon's directory until it has moved. */
+  spawnedAt: number
   /** Place among the project's tabs, set by dragging; new terminals go last. */
   position: number
 }
@@ -298,6 +303,7 @@ export class TerminalManager {
       position: Math.max(-1, ...existing.map((other) => other.position)) + 1,
       ending: false,
       lastDataAt: 0,
+      spawnedAt: 0,
     }
     // Show commands first in gray so screens retain launch information after output scrolls away.
     this.start(managed, run, run ? `\x1b[2m$ ${run.command.replace(/\n/g, '\r\n  ')}\x1b[0m\r\n` : '')
@@ -342,6 +348,7 @@ export class TerminalManager {
     managed.pending = 0
     managed.paused = false
     managed.ending = false
+    managed.spawnedAt = Date.now()
     managed.dirty = true
 
     // Through the same path as output: a viewer attached before it is parsed receives it too.
@@ -705,6 +712,7 @@ export class TerminalManager {
         position: typeof meta.position === 'number' ? meta.position : meta.createdAt,
         ending: false,
         lastDataAt: 0,
+        spawnedAt: 0,
       })
     }
   }
@@ -783,6 +791,8 @@ function hasChildProcess(pid: number): boolean {
 /** Where a live shell is now: `/proc` on Linux, otherwise what the shell reported (OSC 7). Commands stay where they started. */
 function currentCwd(managed: ManagedTerminal): string | null {
   if (managed.exited || managed.actionId || !managed.pty) return null
+  // Just spawned, the child may not have moved to its directory yet, and nobody has typed a `cd`.
+  if (Date.now() - managed.spawnedAt < SPAWN_SETTLE_MS) return managed.cwd
   if (process.platform === 'linux') {
     try {
       return readlinkSync(`/proc/${managed.pty.pid}/cwd`)
