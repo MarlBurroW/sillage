@@ -1,11 +1,11 @@
 ---
 title: Run agent tasks on a schedule
 nav: Scheduled tasks
-summary: Start an agent on an interval, a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.
+summary: Start an agent on an interval, in time windows at varying times, on a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.
 who: Anyone working in the project (owner or member) creates tasks. A task is edited, run, paused or deleted by its creator or the project's owner; other members see it and its run history. Agents can create tasks themselves when the schedules tool family is on.
 editions: [desktop, server]
 where: ["{{ui:shell.project.views > schedule.sidebar.heading}} | /p/:project/schedules"]
-keywords: [cron, recurring, interval, unattended, watch, routine, timer, once, check script, token savings]
+keywords: [cron, recurring, interval, time window, random, any time, times a day, jitter, unattended, watch, routine, timer, once, check script, token savings]
 features: [schedules, check-scripts]
 related: [webhooks-and-issues, agent-tools, activity-and-notifications, usage-limits, projects]
 ---
@@ -37,6 +37,9 @@ history.
    to do with a finding (open a card, write a report).
 4. In {{ui:schedule.form.section.calendar}}, choose {{ui:schedule.form.cadence}}:
    - {{ui:schedule.form.kind.interval}}: every N minutes, hours or days, up to a year.
+   - {{ui:schedule.form.kind.windows}}: runs at varying times inside windows you set, such as three
+     times a day at any time, or five times between 9:00 and 12:00. See
+     [runs in time windows](#runs-in-time-windows).
    - {{ui:schedule.form.kind.cron}}: a cron expression, or a preset such as
      {{ui:schedule.form.preset.weekdays}}. It is read on the server's clock.
    - {{ui:schedule.form.kind.once}}: a single date and time, which must be in the future.
@@ -62,7 +65,31 @@ Sillage adds the run date and the previous run's date, link and last reply to ea
 `{{previous_run_url}}` or `{{previous_run_summary}}` in the prompt to place them where you want.
 
 An agent can create a task as well, through the schedules tool family (see
-[agent tools](agent-tools.md)).
+[agent tools](agent-tools.md)), and list the project's tasks or change one when you ask. A run can
+also change the cadence of its own task, and nothing else, if its prompt tells it to pace itself:
+check again sooner when something is moving, later when nothing is. The change shows in the run's
+session, and the task card shows the new cadence.
+
+## Runs in time windows
+
+{{ui:schedule.form.kind.windows}} places runs inside windows rather than at fixed times. Each
+window chooses its days, its hours (or {{ui:schedule.windows.allDay}}) and how its runs are spread:
+
+- {{ui:schedule.windows.mode.random}}: a number of runs per day, or per week across the chosen
+  days, drawn at random in the window and kept apart by a minimum gap. Left empty, the gap is half
+  the average spacing.
+- {{ui:schedule.windows.mode.every}}: a run every N minutes from the window's start, each moved at
+  random by up to the variation you set.
+
+{{ui:schedule.windows.add}} adds another window, and the runs of all windows add up: every
+30 minutes during office hours plus twice at night is two windows, which makes the frequency change
+with the time of day. A window whose end comes before its start crosses midnight, such as 22:00 to
+06:00.
+
+Random times are drawn once and kept: the form lists the next runs, which are the ones Sillage
+will use, and {{ui:schedule.windows.redraw}} draws others. Hours are read in your device's time
+zone when you create the task, shown next to the list; if you later edit the task from another time
+zone, the form offers to switch.
 
 ## Check first, wake the agent when needed
 

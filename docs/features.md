@@ -196,8 +196,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   "start a Codex session at max effort to fix this" opens a conversation that you
   can follow like any other, with its own CLI, model, effort and worktree. The new
   session starts with the project's default permissions.
-- **Scheduled tasks.** A prompt replayed on a schedule, by interval, cron
-  expression or at a single date, each run in a fresh session of the CLI you chose,
+- **Scheduled tasks.** A prompt replayed on a schedule, by interval, in time
+  windows (“3 times a day, any time”, “5 times between 9:00 and 12:00”, or a
+  frequency that changes with the hour), by cron expression or at a single date,
+  each run in a fresh session of the CLI you chose,
   with the model, effort and permissions fixed on the task. The daemon fires it with
   nobody at the keyboard: the agent is told so, gets the date, link and last reply of
   the previous run, and is cut off after a maximum duration. Runs stay out of the

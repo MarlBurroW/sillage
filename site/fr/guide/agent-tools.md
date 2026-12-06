@@ -26,7 +26,7 @@ coupée.
 | **Historique et sessions** | Chercher dans les conversations passées, lire un fil, voir qui travaille sur quoi, le temps passé | Active |
 | **Board** | Lire et modifier les cartes, laisser des notes, relier cartes et issues GitHub | Active |
 | **Coordination** | Lancer des sessions, écrire à une autre ou l’attendre, déplacer une session vers son projet | Active |
-| **Planification et automatisations** | Planifier du travail récurrent ou différé, créer des automatisations par webhook | Active |
+| **Planification et automatisations** | Planifier du travail récurrent ou différé, consulter et modifier les tâches planifiées, créer des automatisations par webhook | Active |
 | **Worktrees** | Créer, lister et nettoyer les worktrees que Sillage suit | Active |
 | **Actions de projet** | Lister, proposer et lancer les boutons du projet (serveur de dev, tests, scripts) | Active |
 | **Consignes** | Lire et modifier les consignes partagées quand tu donnes une règle durable | Active |

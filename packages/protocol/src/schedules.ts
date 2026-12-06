@@ -5,6 +5,7 @@ import { agentConfigSchema, type AgentConfig } from './agent-config.js'
 import { cronScheduleSchema } from './app-settings.js'
 import { agentKindSchema, type AgentKind } from './events.js'
 import { automationTemplateIdSchema, webhookSettingsSchema, type WebhookAutomationDto } from './automations.js'
+import { nextWindowsRun, scheduleWindowsCadenceSchema } from './schedule-windows.js'
 
 /**
  * Scheduled tasks: a prompt replayed by the daemon at a fixed cadence, each run in a fresh
@@ -62,9 +63,10 @@ export const checkTimeoutSchema = z.number().int().min(MIN_CHECK_TIMEOUT_SECONDS
 /**
  * When a task runs.
  *
- * Three forms rather than cron alone: “every 6 hours” counts from the previous run, which a
- * cron expression cannot express; a one-time date has no cron expression at all. Cron times use
- * the server timezone.
+ * Several forms rather than cron alone: “every 6 hours” counts from the previous run, which a
+ * cron expression cannot express; a one-time date has no cron expression at all; “3 times a day,
+ * any time” is a number of runs in a window (`windows`, see `schedule-windows.ts`). Cron times use
+ * the server timezone; windows carry their own.
  */
 export const scheduleCadenceSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -73,6 +75,7 @@ export const scheduleCadenceSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('cron'), expression: cronScheduleSchema }),
   z.object({ kind: z.literal('once'), at: z.number().int().positive() }),
+  scheduleWindowsCadenceSchema,
   // No scheduled time: the task runs when its webhook receives a call passing its
   // conditions. Configuration lives separately; see `automations.ts`.
   z.object({ kind: z.literal('webhook') }),
@@ -273,6 +276,7 @@ export function nextScheduleRun(
 ): number | null {
   if (cadence.kind === 'webhook') return null
   if (cadence.kind === 'once') return cadence.at > after ? cadence.at : null
+  if (cadence.kind === 'windows') return nextWindowsRun(cadence, after)
   if (cadence.kind === 'interval') {
     const step = cadence.minutes * 60_000
     const next = (lastRunAt ?? after) + step
@@ -284,4 +288,24 @@ export function nextScheduleRun(
   } catch {
     return null
   }
+}
+
+/** The next `count` runs after `after`, for previews: a window cadence only shows its variety over several. */
+export function upcomingScheduleRuns(
+  cadence: ScheduleCadence,
+  after: number,
+  count: number,
+  lastRunAt: number | null = null,
+): number[] {
+  const runs: number[] = []
+  let cursor = after
+  let last = lastRunAt
+  while (runs.length < count) {
+    const next = nextScheduleRun(cadence, cursor, last)
+    if (next === null) break
+    runs.push(next)
+    cursor = next
+    last = next
+  }
+  return runs
 }

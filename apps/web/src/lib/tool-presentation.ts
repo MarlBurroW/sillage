@@ -89,6 +89,8 @@ const SILLAGE_LABELS: Record<string, MessageKey> = {
   list_worktrees: 'sillageTool.list_worktrees',
   remove_worktree: 'sillageTool.remove_worktree',
   schedule_task: 'sillageTool.schedule_task',
+  list_schedules: 'sillageTool.list_schedules',
+  update_schedule: 'sillageTool.update_schedule',
   list_models: 'sillageTool.list_models',
   set_project_image: 'sillageTool.set_project_image',
   send_session_message: 'sillageTool.send_session_message',

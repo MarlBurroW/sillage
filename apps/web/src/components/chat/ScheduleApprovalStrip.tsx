@@ -9,7 +9,7 @@ import { outputText } from '../tools/payload'
 import { Button } from '../ui'
 
 /**
- * Below schedule_task calls proposing check scripts, offer approval without visiting task pages.
+ * Below schedule_task and update_schedule calls proposing check scripts, offer approval without visiting task pages.
  * This is where users learn review is needed as the agent proposes it, avoiding silently skipped
  * tasks. Read task state so approval elsewhere appears here too.
  */

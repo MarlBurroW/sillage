@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Run agent tasks on a schedule: Sillage guide</title>
-  <meta name="description" content="Start an agent on an interval, a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.">
+  <meta name="description" content="Start an agent on an interval, in time windows at varying times, on a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.">
   <link rel="canonical" href="https://usesillage.dev/guide/scheduled-tasks.html">
   <link rel="alternate" type="text/markdown" href="scheduled-tasks.md">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/scheduled-tasks.html">
@@ -23,7 +23,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="fr_FR">
   <meta property="og:title" content="Run agent tasks on a schedule">
-  <meta property="og:description" content="Start an agent on an interval, a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.">
+  <meta property="og:description" content="Start an agent on an interval, in time windows at varying times, on a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.">
   <meta property="og:url" content="https://usesillage.dev/guide/scheduled-tasks.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -57,7 +57,7 @@
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-automation">Automation</a></p>
           <h1>Run agent tasks on a schedule</h1>
-          <p class="lede">Start an agent on an interval, a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.</p>
+          <p class="lede">Start an agent on an interval, in time windows at varying times, on a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.</p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -100,6 +100,9 @@ to do with a finding (open a card, write a report).</p>
 <p>In <span class="ui-path"><span class="ui">Calendar</span></span>, choose <span class="ui-path"><span class="ui">When it runs</span></span>:</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Interval</span></span>: every N minutes, hours or days, up to a year.</li>
+<li><span class="ui-path"><span class="ui">Windows</span></span>: runs at varying times inside windows you set, such as three
+times a day at any time, or five times between 9:00 and 12:00. See
+<a href="#runs-in-time-windows">runs in time windows</a>.</li>
 <li><span class="ui-path"><span class="ui">Cron</span></span>: a cron expression, or a preset such as
 <span class="ui-path"><span class="ui">Weekdays, 9:00</span></span>. It is read on the server's clock.</li>
 <li><span class="ui-path"><span class="ui">Once</span></span>: a single date and time, which must be in the future.</li>
@@ -131,7 +134,28 @@ task can instead leave you a question to answer later, if you turn on
 <span class="ui-path"><span class="ui">Context added to each run</span></span>. Write <code>{{date}}</code>, <code>{{previous_run_date}}</code>,
 <code>{{previous_run_url}}</code> or <code>{{previous_run_summary}}</code> in the prompt to place them where you want.</p>
 <p>An agent can create a task as well, through the schedules tool family (see
-<a href="agent-tools.html">agent tools</a>).</p>
+<a href="agent-tools.html">agent tools</a>), and list the project's tasks or change one when you ask. A run can
+also change the cadence of its own task, and nothing else, if its prompt tells it to pace itself:
+check again sooner when something is moving, later when nothing is. The change shows in the run's
+session, and the task card shows the new cadence.</p>
+<h2 id="runs-in-time-windows">Runs in time windows<a class="anchor" href="#runs-in-time-windows" aria-label="Link to this section">#</a></h2>
+<p><span class="ui-path"><span class="ui">Windows</span></span> places runs inside windows rather than at fixed times. Each
+window chooses its days, its hours (or <span class="ui-path"><span class="ui">All day</span></span>) and how its runs are spread:</p>
+<ul>
+<li><span class="ui-path"><span class="ui">At random</span></span>: a number of runs per day, or per week across the chosen
+days, drawn at random in the window and kept apart by a minimum gap. Left empty, the gap is half
+the average spacing.</li>
+<li><span class="ui-path"><span class="ui">Regular</span></span>: a run every N minutes from the window's start, each moved at
+random by up to the variation you set.</li>
+</ul>
+<p><span class="ui-path"><span class="ui">Add a window</span></span> adds another window, and the runs of all windows add up: every
+30 minutes during office hours plus twice at night is two windows, which makes the frequency change
+with the time of day. A window whose end comes before its start crosses midnight, such as 22:00 to
+06:00.</p>
+<p>Random times are drawn once and kept: the form lists the next runs, which are the ones Sillage
+will use, and <span class="ui-path"><span class="ui">Draw other times</span></span> draws others. Hours are read in your device's time
+zone when you create the task, shown next to the list; if you later edit the task from another time
+zone, the form offers to switch.</p>
 <h2 id="check-first-wake-the-agent-when-needed">Check first, wake the agent when needed<a class="anchor" href="#check-first-wake-the-agent-when-needed" aria-label="Link to this section">#</a></h2>
 <p>A check is a script Sillage runs before each run of a scheduled task (webhook automations have
 none). The run only costs a session when there is something to do: a new version, a changed file, a
@@ -226,7 +250,7 @@ automatically. See <a href="usage-limits.html">usage limits</a>.</p>
           <p class="guide-tools"><a href="scheduled-tasks.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/scheduled-tasks.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
         </footer>
       </article>
-      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#find-the-automations-of-a-project">Find the automations of a project</a></li><li><a href="#create-a-task">Create a task</a></li><li><a href="#check-first-wake-the-agent-when-needed">Check first, wake the agent when needed</a></li><li><a href="#follow-a-task-and-its-runs">Follow a task and its runs</a></li></ol></div></aside>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#find-the-automations-of-a-project">Find the automations of a project</a></li><li><a href="#create-a-task">Create a task</a></li><li><a href="#runs-in-time-windows">Runs in time windows</a></li><li><a href="#check-first-wake-the-agent-when-needed">Check first, wake the agent when needed</a></li><li><a href="#follow-a-task-and-its-runs">Follow a task and its runs</a></li></ol></div></aside>
     </div>
   </main>
   <footer class="footer">

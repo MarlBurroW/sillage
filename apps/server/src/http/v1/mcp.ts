@@ -211,6 +211,8 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext): McpBri
     const scopes = scopesFor(request)
     const legacy = scopes.includes('mcp') ? await session.send({ jsonrpc: '2.0', id: randomUUID(), method: 'tools/list' }) : null
     const tools = ((legacy?.result as { tools?: { name: string; description: string; inputSchema: { properties?: Record<string, object> } }[] } | undefined)?.tools ?? []).map((tool) => {
+      // An edit keeps what it omits, so only the key's limits apply, not its defaults.
+      if (tool.name === 'update_schedule') return { ...tool, description: `${tool.description} For this access key, CLI, model and effort must satisfy inspect_access.` }
       if (!['start_session', 'schedule_task', 'create_automation'].includes(tool.name)) return tool
       return { ...tool, description: tool.name === 'start_session'
         ? 'Start a Sillage session in the selected project. Supply a self-contained prompt and optionally a CLI, model, reasoning effort, worktree or board card. Omitted choices use the key defaults; all choices must satisfy inspect_access. Returns the session ID; use read_session or wait_for_session to follow it.'

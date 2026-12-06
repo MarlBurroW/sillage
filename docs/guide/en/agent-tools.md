@@ -28,7 +28,7 @@ Claude Code loads tools on demand. A family you never use is better switched off
 | {{ui:agentTools.family.history}} | Search past conversations, read a thread, see who works on what, time spent | On |
 | {{ui:agentTools.family.board}} | Read and update cards, leave notes, link cards and GitHub issues | On |
 | {{ui:agentTools.family.coordination}} | Start sessions, message or wait for another one, move a session to its project | On |
-| {{ui:agentTools.family.automations}} | Schedule recurring or deferred work, create webhook automations | On |
+| {{ui:agentTools.family.automations}} | Schedule recurring or deferred work, review and change scheduled tasks, create webhook automations | On |
 | {{ui:agentTools.family.worktrees}} | Create, list and clean up worktrees Sillage tracks | On |
 | {{ui:agentTools.family.actions}} | List, propose and run the project's buttons (dev server, tests, scripts) | On |
 | {{ui:agentTools.family.instructions}} | Read and edit the shared instructions when you give a lasting rule | On |

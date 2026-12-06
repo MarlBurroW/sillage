@@ -19,6 +19,7 @@ import {
 import {
   CHECK_SKIP_EXIT_CODE,
   DEFAULT_CLAUDE_CONFIG,
+  DEFAULT_CODEX_CONFIG,
   nextScheduleRun,
   type AgentConfig,
   type ScheduleCadence,
@@ -32,6 +33,8 @@ import { runCheck, verdictOf } from '../src/scheduler/check.js'
 import { parseCheckNotice } from '../src/scheduler/check-notice.js'
 import { approveScheduleCheck, createScheduledTask, deleteScheduledTask, updateScheduledTask } from '../src/scheduler/tasks.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
+import type { LaunchConfigs } from '../src/sessions/agent-requests-models.js'
+import { ScheduleRequests } from '../src/sessions/agent-requests-schedules.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { Notifications, OutgoingNotification } from '../src/notifications/dispatcher.js'
 
@@ -332,6 +335,36 @@ test('deleting a task archives its threads and hands them back to the ordinary l
   assert.equal(db.select().from(scheduledRuns).all().length, 0)
 })
 
+test('update_schedule moves only the model or effort it is given, and a new CLI starts from project defaults', async (t) => {
+  const { db, config, task } = await harness(t)
+  const created = task({ kind: 'interval', minutes: 60 })
+  // The user gave this task more latitude than project defaults: an agent's model change keeps it.
+  db.update(scheduledTasks).set({ config: JSON.stringify({ ...DEFAULT_CLAUDE_CONFIG, permissionMode: 'bypassPermissions' }) }).where(eq(scheduledTasks.id, created.id)).run()
+  const configs = {
+    parseAgent: (value: unknown, fallback: string) => (typeof value === 'string' ? value : fallback),
+    launchConfig: async (agent: string) => (agent === 'claude'
+      ? { ...DEFAULT_CLAUDE_CONFIG, model: 'claude-opus-5-5', effort: 'high' }
+      : { ...DEFAULT_CODEX_CONFIG, model: 'gpt-6' }),
+  } as unknown as LaunchConfigs
+  const requests = new ScheduleRequests({ db, config }, configs)
+  const requester = { id: 'parent', userId: 'owner', agent: 'claude', worktreeId: null, topicId: null, scheduleId: null, title: 'Session', projectId: 'project' } as const
+  const project = db.select().from(projects).where(eq(projects.id, 'project')).get()!
+  const stored = () => JSON.parse(db.select().from(scheduledTasks).where(eq(scheduledTasks.id, created.id)).get()!.config)
+
+  await requests.updateSchedule(requester, project, { task: created.id, model: 'opus' })
+  assert.equal(stored().model, 'claude-opus-5-5')
+  assert.equal(stored().effort, 'medium', 'effort was not asked for')
+  assert.equal(stored().permissionMode, 'bypassPermissions')
+
+  await requests.updateSchedule(requester, project, { task: created.id, effort: 'high' })
+  assert.equal(stored().effort, 'high')
+
+  const switched = await requests.updateSchedule(requester, project, { task: created.id, agent: 'codex' })
+  assert.match(switched, /updated, id .*: CLI\./)
+  assert.equal(stored().agent, 'codex')
+  assert.equal(db.select().from(scheduledTasks).where(eq(scheduledTasks.id, created.id)).get()!.agent, 'codex')
+})
+
 test('schedule_task creates a task from a session, within the agent guard rails', async (t) => {
   const { db, dbPath, sessions, registry, config } = await harness(t)
   db.insert(conversations).values({
@@ -344,13 +377,13 @@ test('schedule_task creates a task from a session, within the agent guard rails'
   }).run()
   const requests = new AgentRequests({ db, config }, sessions, registry)
 
-  const mcp = async (from: string, args: object) => {
+  const mcp = async (from: string, args: object, tool = 'schedule_task') => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
       env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: from },
     })
     let stdout = ''
     child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString() })
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'schedule_task', arguments: args } }) + '\n')
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) + '\n')
     const deadline = Date.now() + 10000
     while (!stdout.includes('\n') && Date.now() < deadline) {
       await requests.sweep()
@@ -380,11 +413,97 @@ test('schedule_task creates a task from a session, within the agent guard rails'
   const ambiguous = await mcp('parent', { name: 'x', prompt: 'x', every_minutes: 60, cron: '0 9 * * 1' })
   assert.match(ambiguous.content[0]!.text, /exactly one cadence/)
 
+  // Windows: agents write snake_case with defaults, the daemon stores the protocol's shape.
+  const morning = await mcp('parent', { name: 'Matin', prompt: 'x', windows: [{ from: '09:00', to: '12:00', times: 5 }], timezone: 'Europe/Paris' })
+  assert.equal(morning.isError, undefined, morning.content[0]?.text)
+  assert.match(morning.content[0]!.text, /5 random runs per day between 09:00 and 12:00/)
+  assert.match(morning.content[0]!.text, /Following runs: /)
+  const windowsRow = db.select().from(scheduledTasks).where(eq(scheduledTasks.name, 'Matin')).get()!
+  const stored = JSON.parse(windowsRow.cadence)
+  assert.equal(stored.kind, 'windows')
+  assert.equal(stored.timeZone, 'Europe/Paris')
+  // Automatic spacing would be 18 minutes; agents keep the 15-minute floor, which already holds.
+  assert.deepEqual(stored.rules, [{ days: [1, 2, 3, 4, 5, 6, 7], from: '09:00', to: '12:00', mode: 'random', count: 5, per: 'day' }])
+  db.delete(scheduledTasks).where(eq(scheduledTasks.id, windowsRow.id)).run()
+
+  const crowded = await mcp('parent', { name: 'x', prompt: 'x', windows: [{ from: '09:00', to: '10:00', times: 10 }] })
+  assert.equal(crowded.isError, true)
+  assert.match(crowded.content[0]!.text, /windows\[0\].*Too many runs/)
+  const jittery = await mcp('parent', { name: 'x', prompt: 'x', windows: [{ every_minutes: 20, jitter_minutes: 5 }] })
+  assert.match(jittery.content[0]!.text, /too frequent: runs must stay 15 minutes apart \(10 here\)/)
+  // Identical runs merge into one; runs ten minutes apart are two.
+  const overlapping = await mcp('parent', { name: 'x', prompt: 'x', windows: [{ every_minutes: 60 }, { from: '00:10', to: '00:10', every_minutes: 60 }] })
+  assert.match(overlapping.content[0]!.text, /windows overlap/)
+  const bothModes = await mcp('parent', { name: 'x', prompt: 'x', windows: [{ times: 2, every_minutes: 60 }] })
+  assert.match(bothModes.content[0]!.text, /exactly one of `times`/)
+
   const selfReplicating = await mcp('scheduled', { name: 'x', prompt: 'x', every_minutes: 60 })
   assert.equal(selfReplicating.isError, true)
   assert.match(selfReplicating.content[0]!.text, /itself a scheduled run/)
 
   assert.equal(db.select().from(scheduledTasks).all().length, 1)
+
+  // list_schedules then update_schedule: an agent finds a task and changes it as the form would.
+  const listed = await mcp('parent', {}, 'list_schedules')
+  assert.match(listed.content[0]!.text, /“Veille des CLI”, id [0-9a-f-]{36}: active\./)
+  assert.match(listed.content[0]!.text, /cron pattern `0 9 \* \* 1`/)
+  const update = (args: object, from = 'parent') => mcp(from, args, 'update_schedule')
+  const reloadTask = () => db.select().from(scheduledTasks).where(eq(scheduledTasks.name, 'Veille des CLI')).get()!
+
+  const changed = await update({ task: 'veille des cli', windows: [{ days: [1, 2, 3, 4, 5], from: '09:00', to: '12:00', times: 3 }], timezone: 'Europe/Paris', max_duration_minutes: 45, overlap: 'wait' })
+  assert.equal(changed.isError, undefined, changed.content[0]?.text)
+  assert.match(changed.content[0]!.text, /“Veille des CLI” updated, id [0-9a-f-]{36}: cadence, maximum duration, overlap\./)
+  assert.match(changed.content[0]!.text, /Following runs: /)
+  let edited = reloadTask()
+  const drawn = JSON.parse(edited.cadence)
+  assert.equal(drawn.kind, 'windows')
+  assert.equal(edited.maxDurationMinutes, 45)
+  assert.equal(edited.overlapPolicy, 'wait')
+  assert.ok(edited.nextRunAt)
+
+  // A new draw keeps the windows; a time zone alone moves them.
+  assert.equal((await update({ task: edited.id, redraw: true, timezone: 'America/New_York' })).isError, undefined)
+  const moved = JSON.parse(reloadTask().cadence)
+  assert.notEqual(moved.seed, drawn.seed)
+  assert.equal(moved.timeZone, 'America/New_York')
+  assert.deepEqual(moved.rules, drawn.rules)
+
+  // A script an agent writes waits for review, as on creation; pausing disarms the task.
+  const scripted = await update({ task: edited.id, check_script: 'exit 0', enabled: false })
+  assert.match(scripted.content[0]!.text, /check script, paused\./)
+  assert.match(scripted.content[0]!.text, /awaits user approval/)
+  edited = reloadTask()
+  assert.equal(edited.checkScript, 'exit 0')
+  assert.equal(edited.checkApprovedAt, null)
+  assert.equal(edited.checkProposedBy, 'parent')
+  assert.equal(edited.enabled, false)
+  assert.equal(edited.nextRunAt, null)
+
+  assert.match((await update({ task: edited.id })).content[0]!.text, /Nothing to change/)
+  assert.match((await update({ task: 'Inconnue', enabled: true })).content[0]!.text, /No task “Inconnue”.*“Veille des CLI”/)
+  assert.match((await update({ task: edited.id, every_minutes: 5 })).content[0]!.text, /minimum 15 minutes/)
+
+  // A run paces itself: the cadence of its own task, nothing else, and no other task.
+  assert.equal((await update({ task: edited.id, enabled: true })).isError, undefined)
+  db.insert(conversations).values({
+    id: 'run', projectId: 'project', userId: 'owner', title: 'Tir', agent: 'claude', config: '{}', status: 'running',
+    scheduleId: edited.id, createdAt: 1, updatedAt: Date.now(),
+  }).run()
+  const runStart = Date.now() - 10 * 60_000
+  db.update(scheduledTasks).set({ lastRunAt: runStart }).where(eq(scheduledTasks.id, edited.id)).run()
+  const paced = await update({ every_minutes: 120 }, 'run')
+  assert.equal(paced.isError, undefined, paced.content[0]?.text)
+  assert.match(paced.content[0]!.text, /changed the cadence of its own task/)
+  assert.deepEqual(JSON.parse(reloadTask().cadence), { kind: 'interval', minutes: 120 })
+  assert.equal(reloadTask().nextRunAt, runStart + 120 * 60_000, 'the delay counts from the start of the run')
+  assert.match((await update({ prompt: 'Autre chose', every_minutes: 60 }, 'run')).content[0]!.text, /only its own task's cadence, not `prompt`/)
+  assert.match((await update({ at: '2030-01-01T09:00:00+01:00' }, 'run')).content[0]!.text, /single date would end the task/)
+  assert.match((await update({ task: edited.id, every_minutes: 60 }, 'scheduled')).content[0]!.text, /“Veille des CLI” is another task/)
+  assert.match((await update({ every_minutes: 60 }, 'scheduled')).content[0]!.text, /no longer exists/)
+  assert.match((await update({ every_minutes: 60 })).content[0]!.text, /`task` parameter is required/)
+  db.insert(scheduledTasks).values({ ...edited, id: 'hook', name: 'Hook', cadence: JSON.stringify({ kind: 'webhook' }) }).run()
+  assert.match((await update({ task: 'Hook', every_minutes: 60 })).content[0]!.text, /webhook automation: calls start it/)
+  db.delete(scheduledTasks).where(eq(scheduledTasks.id, 'hook')).run()
 
   // The cap bounds what agents add: tasks the user created never lock agents out (card #117).
   const template = db.select().from(scheduledTasks).get()!

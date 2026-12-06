@@ -25,7 +25,7 @@ Claude Code loads tools on demand. A family you never use is better switched off
 | **History and sessions** | Search past conversations, read a thread, see who works on what, time spent | On |
 | **Board** | Read and update cards, leave notes, link cards and GitHub issues | On |
 | **Coordination** | Start sessions, message or wait for another one, move a session to its project | On |
-| **Schedules and automations** | Schedule recurring or deferred work, create webhook automations | On |
+| **Schedules and automations** | Schedule recurring or deferred work, review and change scheduled tasks, create webhook automations | On |
 | **Worktrees** | Create, list and clean up worktrees Sillage tracks | On |
 | **Project actions** | List, propose and run the project's buttons (dev server, tests, scripts) | On |
 | **Instructions** | Read and edit the shared instructions when you give a lasting rule | On |

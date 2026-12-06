@@ -143,6 +143,8 @@ const REQUEST_WAIT_MS = {
   // Cold catalogs boot one CLI each; Windows startups are slow. The daemon keeps probing after this wait, so a retry finds warm caches.
   list_models: 60000,
   schedule_task: 30000,
+  list_schedules: 15000,
+  update_schedule: 30000,
   register_action: 15000,
   remove_action: 20000,
   // Start a systemd unit, then wait to confirm it stays running.
@@ -900,7 +902,7 @@ const TOOLS = [
   {
     name: 'schedule_task',
     description:
-      "Create a scheduled project task: Sillage replays `prompt` at the requested cadence in a fresh session, even with no open sessions and after restarts. This durable scheduler works across CLIs; session-specific loops (`/loop`, `CronCreate`) die with their session. Use only when the user requests recurring or deferred work: each run consumes quota. Runs are unattended, at the project root, with project default permissions for the CLI. They appear under the task rather than in the session list; the user manages them in Scheduling. Supply exactly one of `every_minutes`, `cron` and `at`.",
+      "Create a scheduled project task: Sillage replays `prompt` at the requested cadence in a fresh session, even with no open sessions and after restarts. This durable scheduler works across CLIs; session-specific loops (`/loop`, `CronCreate`) die with their session. Use only when the user requests recurring or deferred work: each run consumes quota. Runs are unattended, at the project root, with project default permissions for the CLI. They appear under the task rather than in the session list; the user manages them in Scheduling. To change an existing task, use update_schedule. Supply exactly one of `every_minutes`, `cron`, `at` and `windows`; `windows` suits a number of runs at varying times (“3 times a day, any time”, “5 times between 9:00 and 12:00”) or a frequency that changes with the hour or the day.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -924,6 +926,29 @@ const TOOLS = [
         at: {
           type: 'string',
           description: 'Date and time for a single run, ISO 8601 with timezone: `2026-10-12T09:00:00+02:00`.',
+        },
+        windows: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 8,
+          description: `Runs placed in daily time windows; the runs of all windows add up. Each window gives either \`times\` (that many runs drawn at random inside it, per day or per week) or \`every_minutes\` (regular runs from the window's start, optionally moved by up to \`jitter_minutes\` either way). “3 times a day, any time”: \`[{ "times": 3 }]\`. “5 times between 9:00 and 12:00”: \`[{ "from": "09:00", "to": "12:00", "times": 5 }]\`. Every 30 minutes on weekday office hours and twice at night: \`[{ "days": [1,2,3,4,5], "from": "09:00", "to": "18:00", "every_minutes": 30 }, { "from": "22:00", "to": "06:00", "times": 2 }]\`. Runs stay at least ${MIN_AGENT_SCHEDULE_MINUTES} minutes apart. Random times are drawn once and stay stable; the response lists the next ones.`,
+          items: {
+            type: 'object',
+            properties: {
+              days: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 }, description: 'ISO weekdays the window opens on, 1 = Monday to 7 = Sunday. Omit for every day.' },
+              from: { type: 'string', description: 'Window start, HH:MM. Defaults to 00:00.' },
+              to: { type: 'string', description: 'Window end, HH:MM; 24:00 for midnight. Earlier than `from` crosses midnight. Defaults to 24:00.' },
+              times: { type: 'integer', minimum: 1, maximum: 100, description: 'Number of runs drawn at random in the window.' },
+              per: { type: 'string', enum: ['day', 'week'], description: 'With `times`: per window each day (default), or spread over the whole week\'s windows (“3 times a week”).' },
+              min_gap_minutes: { type: 'integer', minimum: 1, description: `With \`times\`: minimum minutes between two drawn runs. Defaults to half the average spacing, at least ${MIN_AGENT_SCHEDULE_MINUTES}.` },
+              every_minutes: { type: 'integer', minimum: 1, description: 'Regular runs every N minutes inside the window, from its start.' },
+              jitter_minutes: { type: 'integer', minimum: 0, description: 'With `every_minutes`: each run moves by up to this many minutes either way, at most half the interval.' },
+            },
+          },
+        },
+        timezone: {
+          type: 'string',
+          description: 'IANA time zone the `windows` hours are read in, such as Europe/Paris. Defaults to the server\'s.',
         },
         agent: {
           type: 'string',
@@ -958,6 +983,40 @@ const TOOLS = [
         },
       },
       required: ['name', 'prompt'],
+    },
+  },
+  {
+    name: 'list_schedules',
+    description:
+      "List this project's scheduled tasks and webhook automations: id, state, cadence, next and last run, CLI and model, the start of each prompt, and which ones you may change. Use before update_schedule when you do not have the task's id.",
+    annotations: { readOnlyHint: true },
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'update_schedule',
+    description:
+      `Change an existing scheduled task, as the user does in Automations: rename it, rewrite its prompt, give it a new cadence, switch its CLI, model or effort, adjust its safeguards or check script, pause or resume it. Only what you pass changes; permissions stay as the task has them. Only the task's creator or the project owner may change it. Use when the user asks to modify a task, not on your own initiative. A scheduled run may change its own task's cadence and nothing else, to pace itself when its instructions call for it: omit \`task\`, and pass \`every_minutes\` to set the delay before its next run (counted from the start of this run) or \`windows\` for new windows. A cadence takes the same parameters and limits as schedule_task (at most one of \`every_minutes\`, \`cron\`, \`at\`, \`windows\`); the next run is rearmed from now.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', description: 'Task id, or its exact name when unique, from list_schedules. A scheduled run omits it to change its own task.' },
+        name: { type: 'string', description: 'New task name.' },
+        prompt: { type: 'string', description: `New instructions replayed at each run, at most ${MAX_SCHEDULE_PROMPT_CHARS} characters. Replaces the whole prompt.` },
+        every_minutes: { type: 'integer', description: `New interval in minutes, at least ${MIN_AGENT_SCHEDULE_MINUTES}.` },
+        cron: { type: 'string', description: 'New five-field cron pattern, in server time.' },
+        at: { type: 'string', description: 'New single run, ISO 8601 with timezone.' },
+        windows: { type: 'array', items: { type: 'object' }, description: 'New time windows, in the same format as schedule_task’s `windows`. They keep the task’s current time zone unless `timezone` is given.' },
+        timezone: { type: 'string', description: 'IANA time zone for `windows`. Alone, it moves the current windows to that zone.' },
+        redraw: { type: 'boolean', description: 'With a `windows` cadence: draw other random times for the same windows.' },
+        agent: { type: 'string', enum: ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'], description: 'Another CLI for runs; its settings, permissions included, then follow the project defaults.' },
+        model: { type: 'string', description: 'Model value or display name, as in list_models.' },
+        effort: { type: 'string', description: 'Effort level, as in start_session.' },
+        max_duration_minutes: { type: 'integer', description: 'Maximum run duration in minutes before interruption.' },
+        overlap: { type: 'string', enum: ['skip', 'wait'], description: 'If the previous run is still active: `skip` or `wait`.' },
+        check_script: { type: 'string', description: 'New check script, as in schedule_task; an empty string removes it. A script you write waits for user approval before it runs.' },
+        check_timeout_seconds: { type: 'integer', description: 'Check script timeout in seconds.' },
+        enabled: { type: 'boolean', description: '`false` pauses the task, `true` resumes it.' },
+      },
     },
   },
   {
@@ -1653,7 +1712,7 @@ const CROSS_PROJECTS_OFF =
 const CROSS_TOOLS = new Set([
   'work_log', 'search_history', 'read_conversation', 'list_sessions', 'find_file_edits',
   'list_cards', 'read_card', 'add_card_note', 'move_card', 'update_card', 'create_card', 'link_cards', 'unlink_cards', 'update_issue',
-  'list_actions', 'run_action', 'read_action_output', 'start_session', 'list_worktrees', 'schedule_task', 'list_models',
+  'list_actions', 'run_action', 'read_action_output', 'start_session', 'list_worktrees', 'schedule_task', 'list_schedules', 'update_schedule', 'list_models',
   'send_session_message', 'notify_when_done', 'read_instructions', 'read_memory',
 ])
 
@@ -3715,6 +3774,8 @@ async function callTool(name, args) {
     name === 'start_session' ||
     name === 'list_models' ||
     name === 'schedule_task' ||
+    name === 'list_schedules' ||
+    name === 'update_schedule' ||
     name === 'register_action' ||
     name === 'remove_action' ||
     name === 'run_action' ||

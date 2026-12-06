@@ -698,6 +698,8 @@ export const agentRequests = sqliteTable(
         'detach_card',
         'list_models',
         'schedule_task',
+        'list_schedules',
+        'update_schedule',
         'register_action',
         'remove_action',
         'run_action',

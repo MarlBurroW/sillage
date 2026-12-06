@@ -17,6 +17,7 @@ import {
   defaultConfigFor,
   nextScheduleRun,
   scheduleCadenceSchema,
+  upcomingScheduleRuns,
   type AgentConfig,
   type AgentKind,
   type AutomationTemplateId,
@@ -29,6 +30,7 @@ import {
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'
 import { CheckSection } from './CheckSection'
+import { WindowsCadenceField, windowsCandidate, windowsDraftFrom, type WindowsDraft } from './WindowsCadenceField'
 import { GroupField } from './GroupField'
 import { DecisionSettingsField, decisionSettingsValid } from '../decisions/DecisionSettingsField'
 import { Banner, Button, Field, IconButton, Select, cx } from '../ui'
@@ -114,6 +116,7 @@ export function ScheduleDialog({
   const [onceAt, setOnceAt] = useState(() =>
     toLocalInput(task?.cadence.kind === 'once' ? task.cadence.at : Date.now() + 60 * 60_000),
   )
+  const [windows, setWindows] = useState<WindowsDraft>(() => windowsDraftFrom(task?.cadence.kind === 'windows' ? task.cadence : null))
   const [agent, setAgent] = useState<AgentKind>(task?.agent ?? 'claude')
   const [edited, setEdited] = useState<AgentConfig | null>(task?.config ?? null)
   const [maxDuration, setMaxDuration] = useState(String(task?.maxDurationMinutes ?? DEFAULT_SCHEDULE_DURATION_MINUTES))
@@ -158,14 +161,18 @@ export function ScheduleDialog({
         ? { kind, minutes: Number(intervalValue) * UNIT_MINUTES[intervalUnit] }
         : kind === 'cron'
           ? { kind, expression: cron.trim() }
-          : { kind, at: new Date(onceAt).getTime() }
+          : kind === 'windows'
+            ? windowsCandidate(windows)
+            : { kind, at: new Date(onceAt).getTime() }
     const parsed = scheduleCadenceSchema.safeParse(candidate)
     return parsed.success ? parsed.data : null
-  }, [trigger, kind, intervalValue, intervalUnit, cron, onceAt])
+  }, [trigger, kind, intervalValue, intervalUnit, cron, onceAt, windows])
 
   // Same calculation as the daemon: preview matches arming except timezone, since cron hours follow
   // server time.
   const nextRun = useMemo(() => (cadence ? nextScheduleRun(cadence, Date.now(), task?.lastRunAt ?? null) : null), [cadence, task?.lastRunAt])
+  // Windows vary from one run to the next: one date would not show it.
+  const upcoming = useMemo(() => (cadence?.kind === 'windows' ? upcomingScheduleRuns(cadence, Date.now(), 6) : []), [cadence])
   const cronHuman = useMemo(() => (kind === 'cron' ? cronToHuman(cron, locale()) : null), [kind, cron])
 
   const duration = Number(maxDuration)
@@ -227,6 +234,7 @@ export function ScheduleDialog({
 
   const kinds: { value: CadenceKind; label: string }[] = [
     { value: 'interval', label: t('schedule.form.kind.interval') },
+    { value: 'windows', label: t('schedule.form.kind.windows') },
     { value: 'cron', label: t('schedule.form.kind.cron') },
     { value: 'once', label: t('schedule.form.kind.once') },
   ]
@@ -454,6 +462,8 @@ export function ScheduleDialog({
                       </>
                     ) : null}
 
+                    {kind === 'windows' ? <WindowsCadenceField value={windows} onChange={setWindows} upcoming={upcoming} /> : null}
+
                     {kind === 'once' ? (
                       <Field
                         label={t('schedule.form.onceAt')}
@@ -464,7 +474,7 @@ export function ScheduleDialog({
                       />
                     ) : null}
 
-                    {cadence && nextRun !== null ? (
+                    {cadence && nextRun !== null && kind !== 'windows' ? (
                       <p className="text-xs text-ink-faint">
                         {cronHuman ? <span className="text-ink-soft">{cronHuman}. </span> : null}
                         {t('schedule.form.nextRun', { date: formatDateTime(nextRun) })}

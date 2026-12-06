@@ -79,8 +79,9 @@ export function threadTail(items: ChatItem[], count: number, thread: string | nu
   return tail.reverse()
 }
 
-function proposesCheck(tool: ToolItem): boolean {
-  if (!isSillageTool(tool.name, 'schedule_task')) return false
+/** A schedule_task or update_schedule call that brings a check script, which then awaits approval. */
+export function proposesCheck(tool: ToolItem): boolean {
+  if (!isSillageTool(tool.name, 'schedule_task') && !isSillageTool(tool.name, 'update_schedule')) return false
   const input = tool.input as { check_script?: unknown } | null
   return typeof input?.check_script === 'string' && input.check_script.trim() !== ''
 }

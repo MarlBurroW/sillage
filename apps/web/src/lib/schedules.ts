@@ -6,6 +6,7 @@ import type {
   AgentKind,
   ScheduleCadence,
   ScheduleOverlapPolicy,
+  ScheduleWindowRule,
   ScheduleCheckResultDto,
   ScheduledRunDto,
   ScheduledTaskDto,
@@ -136,19 +137,49 @@ export function scheduleState(task: ScheduledTaskDto): ScheduleState {
 }
 
 function formatMinutes(minutes: number): string {
+  if (minutes === 1440) return translate('schedule.cadence.everyDay')
+  if (minutes === 60) return translate('schedule.cadence.everyHour')
+  if (minutes === 1) return translate('schedule.cadence.everyMinute')
   if (minutes % 1440 === 0) return translate('schedule.cadence.days', { count: minutes / 1440 })
   if (minutes % 60 === 0) return translate('schedule.cadence.hours', { count: minutes / 60 })
   return translate('schedule.cadence.minutes', { count: minutes })
 }
 
-export function formatDateTime(ts: number): string {
+/** `timeZone` for times that belong to a zone other than the device's, such as a window cadence's. */
+export function formatDateTime(ts: number, timeZone?: string): string {
   return new Date(ts).toLocaleString(locale(), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone,
   })
+}
+
+/** Name of an ISO weekday (1 = Monday) in the interface language. */
+export function weekdayName(day: number, style: 'long' | 'short' | 'narrow'): string {
+  // 5 January 2026 was a Monday; noon UTC keeps the date in every zone.
+  return new Date(Date.UTC(2026, 0, 4 + day, 12)).toLocaleDateString(locale(), { weekday: style, timeZone: 'UTC' })
+}
+
+function describeDays(days: number[]): string | null {
+  const set = days.join(',')
+  if (set === '1,2,3,4,5,6,7') return null
+  if (set === '1,2,3,4,5') return translate('schedule.cadence.windows.weekdays')
+  if (set === '6,7') return translate('schedule.cadence.windows.weekend')
+  return days.map((day) => weekdayName(day, 'short')).join(' ')
+}
+
+function describeWindowRule(rule: ScheduleWindowRule): string {
+  const parts = [
+    rule.mode === 'random'
+      ? translate(rule.per === 'week' ? 'schedule.cadence.windows.weekly' : 'schedule.cadence.windows.daily', { count: rule.count })
+      : formatMinutes(rule.minutes) + (rule.jitterMinutes ? ` ${translate('schedule.cadence.windows.jitter', { minutes: rule.jitterMinutes })}` : ''),
+    rule.from === rule.to ? null : `${rule.from}–${rule.to}`,
+    describeDays(rule.days),
+  ]
+  return parts.filter(Boolean).join(', ')
 }
 
 /** Readable cadence; the caller translates cron patterns with `cronToHuman`. */
@@ -156,5 +187,14 @@ export function describeCadence(cadence: ScheduleCadence, cronHuman: (expression
   if (cadence.kind === 'interval') return formatMinutes(cadence.minutes)
   if (cadence.kind === 'once') return translate('schedule.cadence.onceAt', { date: formatDateTime(cadence.at) })
   if (cadence.kind === 'webhook') return translate('schedule.cadence.webhook')
+  if (cadence.kind === 'windows') {
+    // One sentence: rules after the first continue it in lower case.
+    return cadence.rules
+      .map((rule, index) => {
+        const text = describeWindowRule(rule)
+        return index ? text.charAt(0).toLocaleLowerCase(locale()) + text.slice(1) : text
+      })
+      .join(' + ')
+  }
   return cronHuman(cadence.expression) ?? cadence.expression
 }

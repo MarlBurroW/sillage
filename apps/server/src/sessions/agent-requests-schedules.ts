@@ -1,8 +1,9 @@
 import { Cron } from 'croner'
-import { and, count, eq, isNotNull } from 'drizzle-orm'
-import { scheduledTasks, type ProjectRow } from '@sillage/db'
+import { and, asc, count, eq, isNotNull } from 'drizzle-orm'
+import { automationWebhooks, scheduledTasks, type ProjectRow, type ScheduledTaskRow } from '@sillage/db'
 import {
   AUTOMATION_TEMPLATES,
+  EFFORT_FIELD,
   DEFAULT_CHECK_TIMEOUT_SECONDS,
   DEFAULT_SCHEDULE_DURATION_MINUTES,
   MAX_CHECK_SCRIPT_CHARS,
@@ -12,21 +13,31 @@ import {
   MAX_SCHEDULE_PROMPT_CHARS,
   MIN_CHECK_TIMEOUT_SECONDS,
   MIN_SCHEDULE_DURATION_MINUTES,
+  ALL_WEEK_DAYS,
   automationConditionsSchema,
+  effectiveMinGapMinutes,
+  isTimeZone,
+  newScheduleSeed,
+  upcomingScheduleRuns,
+  windowLengthMinutes,
   checkScriptSchema,
   checkTimeoutSchema,
+  parseAgentConfig,
   scheduleCadenceSchema,
+  type AgentConfig,
   type ScheduleCadence,
+  type ScheduleOverlapPolicy,
+  type ScheduleWindowRule,
   type WebhookSettings,
   type WebhookVerification,
 } from '@sillage/protocol'
 import { createWebhook, readSettings, revealSecret, webhookUrl } from '../automations/webhooks.js'
 import type { AppContext } from '../http/context.js'
-import { createScheduledTask } from '../scheduler/tasks.js'
+import { createScheduledTask, readCadence, updateScheduledTask, type ScheduledTaskInput } from '../scheduler/tasks.js'
 import { describeEffort, describeModel, describePermissions, type LaunchConfigs } from './agent-requests-models.js'
 import { describeZod, Refusal, type Requester } from './agent-requests-shared.js'
 
-/** Unattended work agents set up: `schedule_task` and `create_automation`, with the caps that keep it from multiplying. */
+/** Unattended work agents set up: `schedule_task`, `list_schedules`, `update_schedule` and `create_automation`, with the caps that keep it from multiplying. */
 
 /** Minimum agent-created schedule interval. Interfaces allow tighter intervals because humans choose them; misunderstood per-minute tasks could consume quotas before discovery. */
 export const MIN_AGENT_SCHEDULE_MINUTES = 15
@@ -73,18 +84,8 @@ export class ScheduleRequests {
       )
     }
 
-    const name = typeof payload.name === 'string' ? payload.name.trim() : ''
-    if (!name) throw new Refusal('The `name` parameter is required: a short task name.')
-    if (name.length > MAX_SCHEDULE_NAME_CHARS) {
-      throw new Refusal(`Name too long (maximum ${MAX_SCHEDULE_NAME_CHARS} characters).`)
-    }
-    const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : ''
-    if (!prompt) throw new Refusal('The `prompt` parameter is required: instructions replayed at each run.')
-    if (prompt.length > MAX_SCHEDULE_PROMPT_CHARS) {
-      throw new Refusal(
-        `Instructions too long (${prompt.length} characters, maximum ${MAX_SCHEDULE_PROMPT_CHARS}). Put details in a file and cite it.`,
-      )
-    }
+    const name = readName(payload.name)
+    const prompt = readPrompt(payload.prompt)
 
     const existing = this.agentScheduleCount(requester, project.id)
     if (existing >= MAX_AGENT_SCHEDULES_PER_PROJECT) {
@@ -94,31 +95,10 @@ export class ScheduleRequests {
     }
 
     const cadence = parseAgentCadence(payload)
-    const maxDurationMinutes = payload.max_duration_minutes ?? DEFAULT_SCHEDULE_DURATION_MINUTES
-    if (
-      typeof maxDurationMinutes !== 'number' ||
-      !Number.isInteger(maxDurationMinutes) ||
-      maxDurationMinutes < MIN_SCHEDULE_DURATION_MINUTES ||
-      maxDurationMinutes > MAX_SCHEDULE_DURATION_MINUTES
-    ) {
-      throw new Refusal(
-        `\`max_duration_minutes\` must be an integer between ${MIN_SCHEDULE_DURATION_MINUTES} and ${MAX_SCHEDULE_DURATION_MINUTES}.`,
-      )
-    }
-    const overlap = payload.overlap ?? 'skip'
-    if (overlap !== 'skip' && overlap !== 'wait') {
-      throw new Refusal('`overlap` must be `skip` (skip this run) or `wait` (wait for the previous run to finish).')
-    }
-    const checkScript = checkScriptSchema.safeParse(payload.check_script ?? null)
-    if (!checkScript.success) {
-      throw new Refusal(`\`check_script\` is the script text, at most ${MAX_CHECK_SCRIPT_CHARS} characters.`)
-    }
-    const checkTimeout = checkTimeoutSchema.safeParse(payload.check_timeout_seconds ?? DEFAULT_CHECK_TIMEOUT_SECONDS)
-    if (!checkTimeout.success) {
-      throw new Refusal(
-        `\`check_timeout_seconds\` must be an integer between ${MIN_CHECK_TIMEOUT_SECONDS} and ${MAX_CHECK_TIMEOUT_SECONDS}.`,
-      )
-    }
+    const maxDurationMinutes = readDuration(payload.max_duration_minutes ?? DEFAULT_SCHEDULE_DURATION_MINUTES)
+    const overlap = readOverlap(payload.overlap ?? 'skip')
+    const checkScript = readCheckScript(payload.check_script ?? null)
+    const checkTimeoutSeconds = readCheckTimeout(payload.check_timeout_seconds ?? DEFAULT_CHECK_TIMEOUT_SECONDS)
 
     const agent = this.configs.parseAgent(payload.agent, requester.agent)
     const config = await this.configs.launchConfig(agent, project, requester.userId, payload, requester.apiToken)
@@ -134,14 +114,14 @@ export class ScheduleRequests {
         overlapPolicy: overlap,
         maxDurationMinutes,
         enabled: true,
-        checkScript: checkScript.data,
-        checkTimeoutSeconds: checkTimeout.data,
+        checkScript,
+        checkTimeoutSeconds,
       },
     )
 
     const lines = [
       `Scheduled task “${task.name}” created, id ${task.id}.`,
-      `Cadence: ${describeCadence(cadence)}. Next run: ${task.nextRunAt ? new Date(task.nextRunAt).toISOString() : 'none'}.`,
+      ...describeTiming(cadence, task.nextRunAt),
       `Each run opens a new session: CLI ${agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, maximum ${task.maxDurationMinutes} min, at the project root.`,
       describePermissions(config)
         ? 'Warning: with project default permissions, runs may stop for approval nobody will provide, until their maximum duration. Tell the user to adjust task permissions in Scheduling.'
@@ -149,9 +129,190 @@ export class ScheduleRequests {
       task.checkScript
         ? 'The check script awaits user approval: until approved, runs are skipped without running the script or opening a session. Tell the user they can review, test and approve it below this tool call or in project Automations.'
         : null,
-      'The user can edit, pause, run or delete it in project Scheduling. Runs appear under the task rather than in the session list.',
+      'The user can edit, pause, run or delete it in project Scheduling; update_schedule changes it. Runs appear under the task rather than in the session list.',
     ]
     return lines.filter(Boolean).join('\n')
+  }
+
+  // --- list_schedules / update_schedule ------------------------------------------
+
+  /** The project's tasks and automations as the Automations page lists them, with which ones this account may change. */
+  listSchedules(requester: Requester, project: ProjectRow): string {
+    const rows = this.ctx.db
+      .select()
+      .from(scheduledTasks)
+      .where(eq(scheduledTasks.projectId, project.id))
+      .orderBy(asc(scheduledTasks.createdAt))
+      .all()
+    if (rows.length === 0) {
+      return `No scheduled task or automation in project “${project.name}”. schedule_task creates one when the user asks for recurring work.`
+    }
+    const date = (ts: number | null) => (ts ? new Date(ts).toISOString() : 'never')
+    const entries = rows.map((row) => {
+      const cadence = readCadence(row.cadence)
+      const config = parseAgentConfig(row.config)
+      const state = row.enabled ? 'active' : cadence.kind === 'once' && row.lastRunAt ? 'done' : 'paused'
+      const writable = row.userId === requester.userId || project.ownerId === requester.userId
+      const prompt = row.prompt.replace(/\s+/g, ' ')
+      return [
+        `- “${row.name}”, id ${row.id}: ${state}${writable ? '' : ', read-only for you (only its creator or the project owner changes it)'}.`,
+        `  When: ${describeCadence(cadence)}.${cadence.kind === 'webhook' ? '' : ` Next run: ${row.nextRunAt ? date(row.nextRunAt) : 'none'}.`} Last run: ${date(row.lastRunAt)}.`,
+        `  Runs: CLI ${row.agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, at most ${row.maxDurationMinutes} min, ${row.overlapPolicy === 'wait' ? 'waits for' : 'skips while'} a previous run${row.checkScript ? `, check script ${row.checkApprovedAt ? 'approved' : 'awaiting approval'}` : ''}.`,
+        `  Prompt: ${prompt.length > 300 ? `${prompt.slice(0, 300)}…` : prompt}`,
+      ].join('\n')
+    })
+    return [`${rows.length} task(s) in project “${project.name}”:`, ...entries, 'update_schedule changes a task; the user also manages them in project Automations.'].join('\n')
+  }
+
+  /**
+   * Edits a task as the form does, with the creation rules: the same cadence parameters and
+   * floor, model and effort only (permissions stay as the task has them), and a check script an
+   * agent writes waits for approval again.
+   *
+   * A scheduled run may change its own task's cadence and nothing else, so a watch can pace
+   * itself: sooner when something is moving, later when nothing is. Its prompt, model, script and
+   * other tasks stay out of reach, since nobody watches what a run decides.
+   */
+  async updateSchedule(requester: Requester, project: ProjectRow, payload: Record<string, unknown>): Promise<string> {
+    const given = (key: string) => payload[key] !== undefined && payload[key] !== null
+    const run = requester.scheduleId
+    const task = run && !(typeof payload.task === 'string' && payload.task.trim()) ? this.ownTask(project, run) : this.findTask(project, payload.task)
+    if (run) {
+      if (task.id !== run) {
+        throw new Refusal(`Refused: a scheduled run can change only its own task's cadence, and “${task.name}” is another task. Tell the user what to change, or create a card with create_card.`)
+      }
+      const others = SELF_FORBIDDEN_FIELDS.filter((key) => given(key))
+      if (others.length > 0) {
+        throw new Refusal(`Refused: a scheduled run can change only its own task's cadence, not ${others.map((key) => `\`${key}\``).join(', ')}. Tell the user what else you would change.`)
+      }
+      if (given('at')) {
+        throw new Refusal('Refused: a single date would end the task after that run. To set the delay before the next run, pass `every_minutes`: it counts from the start of this run.')
+      }
+    }
+    if (task.userId !== requester.userId && project.ownerId !== requester.userId) {
+      throw new Refusal(`Refused: only the creator of “${task.name}” or the project owner can change it. Tell the user what you would change.`)
+    }
+    const current = readCadence(task.cadence)
+    const webhook = current.kind === 'webhook'
+    const patch: Partial<ScheduledTaskInput> = {}
+    const changed: string[] = []
+
+    if (given('name')) {
+      patch.name = readName(payload.name)
+      changed.push('name')
+    }
+    if (given('prompt')) {
+      patch.prompt = readPrompt(payload.prompt)
+      changed.push('prompt')
+    }
+
+    const cadenceKeys = ['every_minutes', 'cron', 'at', 'windows'].filter((key) => given(key) && payload[key] !== '')
+    if (cadenceKeys.length > 0 || given('timezone') || payload.redraw === true) {
+      if (webhook) {
+        throw new Refusal(`“${task.name}” is a webhook automation: calls start it, so it has no cadence. The user edits its conditions in project Automations.`)
+      }
+      if (cadenceKeys.length > 0) {
+        // New windows keep the zone they were read in, unless another is given.
+        const timezone = given('timezone') ? payload.timezone : current.kind === 'windows' ? current.timeZone : undefined
+        patch.cadence = parseAgentCadence({ ...payload, timezone })
+      } else if (current.kind === 'windows') {
+        let next = current
+        if (given('timezone')) {
+          if (typeof payload.timezone !== 'string' || !isTimeZone(payload.timezone)) {
+            throw new Refusal(`Unknown \`timezone\` “${String(payload.timezone)}”: use an IANA name such as Europe/Paris.`)
+          }
+          next = { ...next, timeZone: payload.timezone }
+        }
+        if (payload.redraw === true) next = { ...next, seed: newScheduleSeed() }
+        patch.cadence = next
+      } else {
+        throw new Refusal('`timezone` and `redraw` apply to a `windows` cadence; this task has another. Give a new cadence instead.')
+      }
+      changed.push('cadence')
+    }
+
+    if (given('agent') || given('model') || given('effort')) {
+      const agent = this.configs.parseAgent(payload.agent, task.agent)
+      const resolved = await this.configs.launchConfig(agent, project, requester.userId, { model: payload.model, effort: payload.effort }, requester.apiToken)
+      if (agent === task.agent) {
+        // Only what was asked moves: the task's permissions and other settings stay.
+        const next = { ...parseAgentConfig(task.config) } as Record<string, unknown>
+        const source = resolved as Record<string, unknown>
+        if (given('model')) next.model = source.model
+        if (given('effort')) next[EFFORT_FIELD[agent]] = source[EFFORT_FIELD[agent]]
+        patch.config = next as AgentConfig
+      } else {
+        patch.agent = agent
+        patch.config = resolved
+      }
+      changed.push(agent === task.agent ? 'model or effort' : 'CLI')
+    }
+
+    if (given('max_duration_minutes')) {
+      patch.maxDurationMinutes = readDuration(payload.max_duration_minutes)
+      changed.push('maximum duration')
+    }
+    if (given('overlap')) {
+      patch.overlapPolicy = readOverlap(payload.overlap)
+      changed.push('overlap')
+    }
+    if (payload.check_script !== undefined || given('check_timeout_seconds')) {
+      if (webhook) throw new Refusal(`“${task.name}” is a webhook automation: its script lives on its page in project Automations.`)
+      if (payload.check_script !== undefined) patch.checkScript = readCheckScript(payload.check_script)
+      if (given('check_timeout_seconds')) patch.checkTimeoutSeconds = readCheckTimeout(payload.check_timeout_seconds)
+      changed.push('check script')
+    }
+    if (given('enabled')) {
+      if (typeof payload.enabled !== 'boolean') throw new Refusal('`enabled` is true (resume) or false (pause).')
+      patch.enabled = payload.enabled
+      changed.push(payload.enabled ? 'resumed' : 'paused')
+    }
+    if (changed.length === 0) {
+      throw new Refusal('Nothing to change: give at least one of `name`, `prompt`, a cadence (`every_minutes`, `cron`, `at`, `windows`, `timezone`, `redraw`), `agent`, `model`, `effort`, `max_duration_minutes`, `overlap`, `check_script`, `check_timeout_seconds` or `enabled`.')
+    }
+
+    const next = updateScheduledTask(this.ctx.db, task, patch, requester.id || null)
+    // As in the form: resuming resets a webhook's tripped circuit breaker.
+    if (patch.enabled) this.ctx.db.update(automationWebhooks).set({ trippedAt: null }).where(eq(automationWebhooks.taskId, task.id)).run()
+    const cadence = readCadence(next.cadence)
+    const config = parseAgentConfig(next.config)
+    return [
+      `Scheduled task “${next.name}” updated, id ${next.id}: ${changed.join(', ')}.`,
+      run ? 'This run changed the cadence of its own task; the user sees this call in the run\'s session.' : null,
+      ...(cadence.kind === 'webhook' ? [`Trigger: ${describeCadence(cadence)}.`] : describeTiming(cadence, next.nextRunAt)),
+      next.enabled ? null : 'It is paused: no scheduled run until it is resumed (`enabled: true`).',
+      `Each run: CLI ${next.agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, maximum ${next.maxDurationMinutes} min.`,
+      patch.agent && describePermissions(config)
+        ? 'Warning: the new CLI takes the project default permissions, so runs may stop for approval nobody will provide. Tell the user to adjust them in project Automations.'
+        : null,
+      patch.checkScript && !next.checkApprovedAt
+        ? 'The new check script awaits user approval: until approved, runs are skipped. Tell the user they can review it below this tool call or in project Automations.'
+        : null,
+    ].filter(Boolean).join('\n')
+  }
+
+  /** The task a scheduled run belongs to, when it names none. */
+  private ownTask(project: ProjectRow, taskId: string): ScheduledTaskRow {
+    const task = this.ctx.db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
+    if (!task) throw new Refusal('The task this run belongs to no longer exists.')
+    if (task.projectId !== project.id) throw new Refusal('This run\'s task belongs to its own project: call update_schedule without `project`.')
+    return task
+  }
+
+  /** A task of this project by id, or by name when unambiguous; a miss lists what exists. */
+  private findTask(project: ProjectRow, reference: unknown): ScheduledTaskRow {
+    const wanted = typeof reference === 'string' ? reference.trim() : ''
+    if (!wanted) throw new Refusal('The `task` parameter is required: a task id or name, from list_schedules. Only a scheduled run may omit it, for its own task.')
+    const rows = this.ctx.db.select().from(scheduledTasks).where(eq(scheduledTasks.projectId, project.id)).all()
+    const byId = rows.find((row) => row.id === wanted)
+    if (byId) return byId
+    const byName = rows.filter((row) => row.name.toLocaleLowerCase() === wanted.toLocaleLowerCase())
+    if (byName.length === 1) return byName[0]!
+    if (byName.length > 1) {
+      throw new Refusal(`Several tasks are named “${wanted}”: pass the id instead (${byName.map((row) => row.id).join(', ')}).`)
+    }
+    const known = rows.slice(0, 20).map((row) => `“${row.name}” (${row.id})`).join(', ')
+    throw new Refusal(`No task “${wanted}” in project “${project.name}”.${known ? ` Its tasks: ${known}.` : ' It has none.'}`)
   }
 
   // --- create_automation ---------------------------------------------------------
@@ -242,16 +403,75 @@ export class ScheduleRequests {
   }
 }
 
-/** Agent cadence: exactly one of `every_minutes`, `cron`, `at`. Flat parameters rather than discriminated objects match familiar `CronCreate` and reduce model mistakes. */
+/** What a scheduled run may not change in its own task: everything but the cadence. */
+const SELF_FORBIDDEN_FIELDS = ['name', 'prompt', 'agent', 'model', 'effort', 'max_duration_minutes', 'overlap', 'check_script', 'check_timeout_seconds', 'enabled']
+
+function readName(value: unknown): string {
+  const name = typeof value === 'string' ? value.trim() : ''
+  if (!name) throw new Refusal('The `name` parameter is required: a short task name.')
+  if (name.length > MAX_SCHEDULE_NAME_CHARS) throw new Refusal(`Name too long (maximum ${MAX_SCHEDULE_NAME_CHARS} characters).`)
+  return name
+}
+
+function readPrompt(value: unknown): string {
+  const prompt = typeof value === 'string' ? value.trim() : ''
+  if (!prompt) throw new Refusal('The `prompt` parameter is required: instructions replayed at each run.')
+  if (prompt.length > MAX_SCHEDULE_PROMPT_CHARS) {
+    throw new Refusal(`Instructions too long (${prompt.length} characters, maximum ${MAX_SCHEDULE_PROMPT_CHARS}). Put details in a file and cite it.`)
+  }
+  return prompt
+}
+
+function readDuration(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < MIN_SCHEDULE_DURATION_MINUTES || value > MAX_SCHEDULE_DURATION_MINUTES) {
+    throw new Refusal(`\`max_duration_minutes\` must be an integer between ${MIN_SCHEDULE_DURATION_MINUTES} and ${MAX_SCHEDULE_DURATION_MINUTES}.`)
+  }
+  return value
+}
+
+function readOverlap(value: unknown): ScheduleOverlapPolicy {
+  if (value !== 'skip' && value !== 'wait') {
+    throw new Refusal('`overlap` must be `skip` (skip this run) or `wait` (wait for the previous run to finish).')
+  }
+  return value
+}
+
+/** Empty or null removes the script, as clearing the form field does. */
+function readCheckScript(value: unknown): string | null {
+  const parsed = checkScriptSchema.safeParse(value)
+  if (!parsed.success) throw new Refusal(`\`check_script\` is the script text, at most ${MAX_CHECK_SCRIPT_CHARS} characters.`)
+  return parsed.data
+}
+
+function readCheckTimeout(value: unknown): number {
+  const parsed = checkTimeoutSchema.safeParse(value)
+  if (!parsed.success) {
+    throw new Refusal(`\`check_timeout_seconds\` must be an integer between ${MIN_CHECK_TIMEOUT_SECONDS} and ${MAX_CHECK_TIMEOUT_SECONDS}.`)
+  }
+  return parsed.data
+}
+
+/** Cadence and next runs, as both tools report them; windows list a few more to show their variety. */
+function describeTiming(cadence: ScheduleCadence, nextRunAt: number | null): string[] {
+  return [
+    `Cadence: ${describeCadence(cadence)}. Next run: ${nextRunAt ? new Date(nextRunAt).toISOString() : 'none'}.`,
+    cadence.kind === 'windows' && nextRunAt
+      ? `Following runs: ${upcomingScheduleRuns(cadence, nextRunAt, 4).map((run) => new Date(run).toISOString()).join(', ')}. update_schedule with \`redraw: true\` draws other times.`
+      : '',
+  ].filter(Boolean)
+}
+
+/** Agent cadence: exactly one of `every_minutes`, `cron`, `at`, `windows`. Flat parameters rather than discriminated objects match familiar `CronCreate` and reduce model mistakes. */
 function parseAgentCadence(payload: Record<string, unknown>): ScheduleCadence {
-  const given = ['every_minutes', 'cron', 'at'].filter(
+  const given = ['every_minutes', 'cron', 'at', 'windows'].filter(
     (key) => payload[key] !== undefined && payload[key] !== null && payload[key] !== '',
   )
   if (given.length !== 1) {
     throw new Refusal(
-      'Provide exactly one cadence: `every_minutes` (interval), `cron` (five-field pattern), or `at` (single ISO 8601 date and time).',
+      'Provide exactly one cadence: `every_minutes` (interval), `cron` (five-field pattern), `at` (single ISO 8601 date and time) or `windows` (runs placed in time windows).',
     )
   }
+  if (given[0] === 'windows') return parseAgentWindows(payload.windows, payload.timezone)
 
   let candidate: unknown
   if (given[0] === 'every_minutes') {
@@ -287,9 +507,100 @@ function parseAgentCadence(payload: Record<string, unknown>): ScheduleCadence {
   return cadence
 }
 
+/**
+ * `windows` as agents write it: snake_case, optional days and bounds, `24:00` accepted for the end
+ * of the day, and `times` or `every_minutes` deciding the mode. Normalized into the protocol's
+ * shape, with the same 15-minute floor as intervals: a random rule left to its automatic spacing
+ * gets that floor instead, when it fits.
+ */
+function parseAgentWindows(raw: unknown, rawTimeZone: unknown): ScheduleCadence {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new Refusal('`windows` must be a non-empty array of windows such as `{ "from": "09:00", "to": "12:00", "times": 5 }`.')
+  }
+  const timeZone = rawTimeZone === undefined || rawTimeZone === null || rawTimeZone === ''
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone
+    : rawTimeZone
+  if (typeof timeZone !== 'string' || !isTimeZone(timeZone)) {
+    throw new Refusal(`Unknown \`timezone\` “${String(rawTimeZone)}”: use an IANA name such as Europe/Paris.`)
+  }
+
+  const rules = raw.map((entry: unknown, index): ScheduleWindowRule => {
+    const where = `\`windows[${index}]\``
+    if (!entry || typeof entry !== 'object') throw new Refusal(`${where} must be an object.`)
+    const window = entry as Record<string, unknown>
+    const days = window.days === undefined ? [...ALL_WEEK_DAYS] : window.days
+    if (!Array.isArray(days) || days.length === 0 || days.some((day) => !Number.isInteger(day) || day < 1 || day > 7)) {
+      throw new Refusal(`${where}.days lists ISO weekdays, 1 (Monday) to 7 (Sunday).`)
+    }
+    const time = (value: unknown, fallback: string, name: string): string => {
+      const text = value === undefined ? fallback : value
+      if (typeof text !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(text)) {
+        throw new Refusal(`${where}.${name} must be a time such as 09:00.`)
+      }
+      return text === '24:00' ? '00:00' : text
+    }
+    const base = {
+      days: [...new Set(days as number[])].sort((a, b) => a - b),
+      from: time(window.from, '00:00', 'from'),
+      to: time(window.to, '24:00', 'to'),
+    }
+    const hasTimes = window.times !== undefined
+    if (hasTimes === (window.every_minutes !== undefined)) {
+      throw new Refusal(`${where} needs exactly one of \`times\` (runs drawn at random) and \`every_minutes\` (regular runs).`)
+    }
+    if (hasTimes) {
+      const per = window.per ?? 'day'
+      if (per !== 'day' && per !== 'week') throw new Refusal(`${where}.per is \`day\` or \`week\`.`)
+      const rule: Extract<ScheduleWindowRule, { mode: 'random' }> = { ...base, mode: 'random', count: window.times as number, per, minGapMinutes: window.min_gap_minutes as number | undefined }
+      if (rule.minGapMinutes === undefined && effectiveMinGapMinutes(rule) < MIN_AGENT_SCHEDULE_MINUTES) {
+        rule.minGapMinutes = MIN_AGENT_SCHEDULE_MINUTES
+      }
+      return rule
+    }
+    return { ...base, mode: 'every', minutes: window.every_minutes as number, jitterMinutes: window.jitter_minutes as number | undefined }
+  })
+
+  const parsed = scheduleCadenceSchema.safeParse({ kind: 'windows', rules, timeZone, seed: newScheduleSeed() })
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((issue) => {
+      const [field, index, ...rest] = issue.path
+      return field === 'rules' && typeof index === 'number'
+        ? `\`windows[${index}]${rest.length ? `.${rest.join('.')}` : ''}\`: ${issue.message}`
+        : issue.message
+    })
+    throw new Refusal(`Invalid windows — ${issues.join('; ')}`)
+  }
+  for (const [index, rule] of rules.entries()) {
+    const spacing = rule.mode === 'random' ? effectiveMinGapMinutes(rule) : rule.minutes - 2 * (rule.jitterMinutes ?? 0)
+    if (spacing < MIN_AGENT_SCHEDULE_MINUTES) {
+      throw new Refusal(
+        `\`windows[${index}]\` is too frequent: runs must stay ${MIN_AGENT_SCHEDULE_MINUTES} minutes apart (${spacing} here).`,
+      )
+    }
+  }
+  // Rules add up: two of them can still land runs close together.
+  const upcoming = upcomingScheduleRuns(parsed.data, Date.now(), 200)
+  for (let i = 1; i < upcoming.length; i++) {
+    if (upcoming[i]! - upcoming[i - 1]! < MIN_AGENT_SCHEDULE_MINUTES * 60_000) {
+      throw new Refusal(`These windows overlap: two runs fall less than ${MIN_AGENT_SCHEDULE_MINUTES} minutes apart. Separate their hours.`)
+    }
+  }
+  return parsed.data
+}
+
 function describeCadence(cadence: ScheduleCadence): string {
   if (cadence.kind === 'interval') return `every ${cadence.minutes} minutes`
   if (cadence.kind === 'cron') return `cron pattern \`${cadence.expression}\``
   if (cadence.kind === 'webhook') return 'on each webhook call'
+  if (cadence.kind === 'windows') return `${cadence.rules.map(describeWindowRule).join('; plus ')} (${cadence.timeZone})`
   return `once, at ${new Date(cadence.at).toISOString()}`
+}
+
+function describeWindowRule(rule: ScheduleWindowRule): string {
+  const window = windowLengthMinutes(rule) === 1440 && rule.from === '00:00' ? 'any time of day' : `between ${rule.from} and ${rule.to}`
+  const days = rule.days.length === 7 ? 'every day' : `on ISO weekdays ${rule.days.join(',')}`
+  if (rule.mode === 'every') {
+    return `every ${rule.minutes} minutes${rule.jitterMinutes ? ` ±${rule.jitterMinutes}` : ''} ${window}, ${days}`
+  }
+  return `${rule.count} random runs per ${rule.per} ${window}, ${days}, at least ${effectiveMinGapMinutes(rule)} minutes apart`
 }

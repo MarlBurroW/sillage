@@ -1,6 +1,6 @@
 # Lancer des tâches d’agent à heure fixe
 
-> Démarre un agent à intervalle régulier, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.
+> Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.
 
 - Où : **Vues du projet › Automatisations** (adresse dans Sillage `/p/:project/schedules`)
 - Qui : Toute personne qui travaille dans le projet (propriétaire ou membre) crée des tâches. Une tâche est modifiée, lancée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet ; les autres membres la voient, avec son historique. Les agents peuvent créer eux-mêmes des tâches quand la famille d’outils des planifications est active.
@@ -34,6 +34,9 @@ projet : elles sont regroupées sous leur tâche, dans son historique.
    faire d’une trouvaille (ouvrir une carte, écrire un rapport).
 4. Dans **Calendrier**, choisis **Cadence** :
    - **Intervalle** : toutes les N minutes, heures ou jours, jusqu’à un an.
+   - **Plages** : des exécutions à des heures variables dans les plages que
+     tu fixes, par exemple trois fois par jour n’importe quand, ou cinq fois entre 9 h et 12 h. Voir
+     [exécuter dans des plages horaires](#executer-dans-des-plages-horaires).
    - **Cron** : une expression cron, ou un préréglage comme
      **En semaine, 9 h**. Elle est lue sur l’horloge du serveur.
    - **Ponctuel** : une seule date et heure, forcément dans le futur.
@@ -60,7 +63,34 @@ l’exécution précédente, sous **Contexte ajouté à chaque exécution**. Éc
 les placer où tu veux.
 
 Un agent peut aussi créer une tâche, par la famille d’outils des planifications (voir
-[outils d’agent](agent-tools.md)).
+[outils d’agent](agent-tools.md)), et lister les tâches du projet ou en modifier une quand tu le
+demandes. Une exécution peut aussi changer la cadence de sa propre tâche, et rien d’autre, si son
+prompt lui demande de régler son rythme : revenir plus tôt quand ça bouge, plus tard quand rien ne
+se passe. Le changement apparaît dans la session de l’exécution, et la carte de la tâche affiche la
+nouvelle cadence.
+
+## Exécuter dans des plages horaires
+
+**Plages** place les exécutions dans des plages plutôt qu’à heure fixe.
+Chaque plage choisit ses jours, ses heures (ou **Toute la journée**) et la façon de
+répartir ses exécutions :
+
+- **Au hasard** : un nombre d’exécutions par jour, ou par semaine sur les
+  jours choisis, tirées au hasard dans la plage et séparées par un écart minimal. Laissé vide,
+  l’écart vaut la moitié de l’espacement moyen.
+- **Régulier** : une exécution toutes les N minutes depuis le début de la
+  plage, chacune décalée au hasard d’au plus la variation que tu fixes.
+
+**Ajouter une plage** ajoute une autre plage, et les exécutions de toutes les plages
+s’additionnent : toutes les 30 minutes aux heures de bureau plus deux fois la nuit, ce sont deux
+plages, et la fréquence change avec l’heure de la journée. Une plage dont la fin vient avant le
+début passe minuit, comme de 22:00 à 06:00.
+
+Les heures tirées au hasard le sont une fois pour toutes : le formulaire liste les prochaines
+exécutions, celles que Sillage utilisera, et **Tirer d’autres horaires** en tire d’autres. Les
+heures sont lues dans le fuseau de ton appareil au moment de créer la tâche, affiché à côté de la
+liste ; si tu modifies la tâche plus tard depuis un autre fuseau, le formulaire propose d’en
+changer.
 
 ## Vérifier d’abord, réveiller l’agent si besoin
 

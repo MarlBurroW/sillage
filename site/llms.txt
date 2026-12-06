@@ -54,7 +54,7 @@ The user guide below explains what Sillage can do and where each setting lives i
 
 ## Automation
 
-- [Run agent tasks on a schedule](https://usesillage.dev/guide/scheduled-tasks.md): Start an agent on an interval, a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.
+- [Run agent tasks on a schedule](https://usesillage.dev/guide/scheduled-tasks.md): Start an agent on an interval, in time windows at varying times, on a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.
 - [Start work from outside events](https://usesillage.dev/guide/webhooks-and-issues.md): Start a session when a service calls a webhook or when a GitHub issue arrives, and let unattended agents leave you a question to answer later.
 - [Know when Sillage needs you](https://usesillage.dev/guide/activity-and-notifications.md): See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.
 - [Drive Sillage from your own tools](https://usesillage.dev/guide/api-and-external-mcp.md): Create API tokens, call the task API or the shared tool catalog from scripts, and connect an external CLI or app to Sillage's MCP server.

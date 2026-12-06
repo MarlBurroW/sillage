@@ -38,6 +38,7 @@ import { HighlightedCode } from './HighlightedCode'
 import { ScheduleApprovalStrip } from './ScheduleApprovalStrip'
 import { ActionProposalStrip } from './ActionProposalStrip'
 import { isSillageTool } from '../../lib/sillage-tools'
+import { proposesCheck } from '../../lib/tool-rows'
 
 /**
  * Render tool calls and collapsed sequences. Share a module because expanded groups render calls;
@@ -266,7 +267,8 @@ export const ToolCall = memo(function ToolCall({
 
       {tool.name === 'Workflow' ? <WorkflowStrip toolCallId={tool.id} /> : null}
 
-      {tool.status === 'done' && isSillageTool(tool.name, 'schedule_task') ? <ScheduleApprovalStrip tool={tool} /> : null}
+      {/* An edit that leaves the script alone has nothing to approve. */}
+      {tool.status === 'done' && (isSillageTool(tool.name, 'schedule_task') || proposesCheck(tool)) ? <ScheduleApprovalStrip tool={tool} /> : null}
       {tool.status === 'done' && isSillageTool(tool.name, 'register_action') ? <ActionProposalStrip tool={tool} conversationId={conversationId} /> : null}
     </div>
   )

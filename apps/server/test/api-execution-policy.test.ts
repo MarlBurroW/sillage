@@ -122,6 +122,9 @@ test('REST and MCP publish the same complete tool catalog and execute both famil
   assert.deepEqual(rest.json(), (await h.rpc(session, 'tools/list')).json().result)
   const names = rest.json().tools.map((tool: { name: string }) => tool.name)
   for (const name of ['start_session', 'list_models', 'read_memory', 'list_cards', 'create_task', 'reply_task', 'read_task_events', 'inspect_access']) assert.ok(names.includes(name), name)
+  // Keys get the session tool's cadences, time windows included, with only CLI choices rewritten.
+  const schedule = rest.json().tools.find((tool: { name: string }) => tool.name === 'schedule_task')
+  for (const field of ['every_minutes', 'cron', 'at', 'windows', 'timezone']) assert.ok(schedule.inputSchema.properties[field], field)
   assert.equal(new Set(names).size, names.length)
   const read = await h.post('/api/v1/tools/list_projects', {})
   assert.match(read.json().content[0].text, /Project/)
