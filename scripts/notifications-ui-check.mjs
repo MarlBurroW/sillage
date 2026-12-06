@@ -200,9 +200,12 @@ try {
   const detail = page.locator('main [data-notification-detail]')
   await detail.locator('strong', { hasText: 'après deux jours' }).waitFor()
   await detail.getByRole('img', { name: 'capture.png' }).waitFor()
-  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la session qui l’a envoyé' }).getAttribute('href'), `/p/${projectId}/c/${sessionId}`)
+  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la session', exact: true }).getAttribute('href'), `/p/${projectId}/c/${sessionId}`)
+  // Who sent it heads the page, as a task heads its card: the task, in its project.
+  await page.getByRole('heading', { level: 1, name: 'Veille du store', exact: true }).waitFor()
+  await page.getByRole('heading', { level: 2, name: 'Fiche du store validée', exact: true }).waitFor()
   // Sent thirty times while unread: one row says so, the page says since when.
-  assert.equal(await detail.locator('[data-notification-repeats]').innerText(), 'Reçue 30 fois, la première il y a 2 heures')
+  assert.equal(await detail.locator('[data-notification-repeats]').innerText(), '30 fois, la première il y a 2 heures')
   const noticeRow = column.locator('[data-notification-row="notice"]').filter({ hasText: 'Fiche du store validée' })
   assert.equal(await noticeRow.locator('[data-notification-repeats]').innerText(), '×30')
   assert.equal(await noticeRow.getAttribute('aria-current'), 'page')
@@ -271,8 +274,9 @@ try {
   // A check script's notice: no session behind it, so it leads to the task. Its owner silences the
   // task from the message itself, and the bell in the header says so without hovering.
   await column.locator('[data-notification-row="notice"]').filter({ hasText: 'Codex 0.175.0 est sorti' }).click()
-  await detail.getByText('CLI release watch', { exact: true }).first().waitFor()
-  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la tâche qui l’a envoyé' }).getAttribute('href'), `/p/${watch.projectId}/schedules/${watch.id}`)
+  await page.getByRole('heading', { level: 1, name: 'CLI release watch', exact: true }).waitFor()
+  assert.equal(await detail.locator('[data-notification-lead]').count(), 0, 'A title alone: nothing repeats the sender')
+  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la tâche', exact: true }).getAttribute('href'), `/p/${watch.projectId}/schedules/${watch.id}`)
   const mute = page.getByRole('button', { name: 'Couper ses notifications', exact: true })
   assert.equal(await mute.getAttribute('aria-pressed'), 'false')
   await mute.click()
@@ -281,8 +285,10 @@ try {
   assert.equal(await silenced.getAttribute('aria-pressed'), 'true')
   const mutes = await (await context.request.get(`${base}/api/notifications/mutes`)).json()
   assert.deepEqual(mutes.mutes.map((entry) => entry.source), [{ type: 'schedule', id: watch.id }])
-  // Everything the task sent goes in one go, after a confirmation that counts it.
-  await detail.getByRole('button', { name: 'Supprimer les 2 de « CLI release watch »', exact: true }).click()
+  // Everything the task sent goes in one go, from the trash's menu, after a confirmation that counts it.
+  await detail.locator('[data-notification-delete]').click()
+  if (shots) await page.screenshot({ path: join(shots, 'delete-menu-wide.png'), animations: 'disabled' })
+  await page.getByRole('menuitem', { name: 'Supprimer les 2 de « CLI release watch »', exact: true }).click()
   const sourceConfirm = page.getByRole('dialog', { name: 'Supprimer ces 2 notifications ?' })
   await sourceConfirm.getByText('Leurs fichiers partent avec elles.').waitFor()
   if (shots) await page.screenshot({ path: join(shots, 'delete-source-wide.png'), animations: 'disabled' })
@@ -296,6 +302,7 @@ try {
   await page.goto(`${base}/notifications?focus=disk`)
   await page.waitForURL(`${base}/notifications/disk`)
   await detail.getByText('Ouvrir le stockage').waitFor()
+  if (shots) await page.screenshot({ path: join(shots, 'storage-wide.png'), animations: 'disabled' })
   await bellSays('1 non lues')
 
   // Marking everything read, from the column's head, leaves no unread row and quiets the bell.
@@ -334,6 +341,10 @@ try {
   })
   // A fresh load: the version answer is cached for the session otherwise.
   await page.goto(`${base}/notifications/update`)
+  if (shots) {
+    await detail.getByRole('button', { name: 'Mettre à jour', exact: true }).waitFor()
+    await page.screenshot({ path: join(shots, 'update-wide.png'), animations: 'disabled' })
+  }
   await detail.getByRole('button', { name: 'Mettre à jour', exact: true }).click()
   const updateConfirm = page.getByRole('dialog', { name: 'Mettre à jour vers 9.9.9 ?' })
   await updateConfirm.waitFor()

@@ -4,6 +4,7 @@ export { Card, CardHeader, CardBody } from './Card'
 export { ChoiceList, type Choice } from './ChoiceList'
 export { ConfirmDialog } from './ConfirmDialog'
 export { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSwatch } from './ContextMenu'
+export { Fact } from './Fact'
 export { Field } from './Field'
 export { PasswordField } from './PasswordField'
 export {

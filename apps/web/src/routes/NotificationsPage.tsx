@@ -1,18 +1,22 @@
-import { ArrowRight, Bell, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Bell, CalendarClock, ListX, MessageSquare, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { NOTIFICATION_RETENTION_DAYS, NOTIFICATIONS_PATH, notificationPath, type DeleteNotificationsBody, type NotificationAction, type NotificationDetailDto, type NotificationDto } from '@sillage/protocol'
+import { NOTIFICATION_RETENTION_DAYS, NOTIFICATIONS_PATH, notificationPath, type DeleteNotificationsBody, type NotificationAction, type NotificationDetailDto, type NotificationDto, type ProjectDto } from '@sillage/protocol'
+import { Logo } from '../components/Logo'
 import { MobileNavigationButton } from '../components/MobileNavigation'
-import { actionLabel, describeKeptNotification, noticeOrigin } from '../components/notifications/describe'
+import { actionLabel, describeKeptNotification, noticeOrigin, senderOf } from '../components/notifications/describe'
 import { NotificationActionButtons } from '../components/notifications/NotificationActionButtons'
 import { NotificationContent } from '../components/notifications/NotificationContent'
 import { NotificationList } from '../components/notifications/NotificationList'
 import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 import { NotificationTargetLink } from '../components/notifications/NotificationTargetLink'
-import { Badge, Button, ConfirmDialog, EmptyState, IconButton } from '../components/ui'
+import { ProjectMark } from '../components/ProjectMark'
+import { Badge, Banner, ConfirmDialog, EmptyState, Fact, IconButton, Menu, MenuItem } from '../components/ui'
 import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
 import { isUnread, leaveAfterDelete, useDeleteNotifications, useMarkNotificationsRead, useNotification, useNotificationAction, useNotificationHistory, useNotificationInbox } from '../lib/notifications'
+import { useProjects } from '../lib/projects'
+import { formatDateTime } from '../lib/schedules'
 import { useCurrentUser } from '../lib/session'
 import { useMediaQuery } from '../lib/viewport'
 
@@ -118,6 +122,15 @@ export function NotificationPage() {
   return <NotificationDetail notification={notification} pressed={pressed} onPressedDone={clearPressed} remove={remove} onDelete={deleteAndLeave} />
 }
 
+/** Links in the action row: outlined when they are the row's main control, quiet beside the message's own buttons. */
+const OUTLINED_LINK = 'inline-flex h-11 items-center gap-1.5 rounded-md border border-line px-3 text-sm font-medium text-ink transition-colors hover:border-line-strong md:h-9 pointer-coarse:h-11'
+const QUIET_LINK = 'inline-flex h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-ink-soft transition-colors hover:bg-surface-high hover:text-ink md:h-9 pointer-coarse:h-11'
+
+/**
+ * A message laid out like a task card, which its readers already know: who sent it in the header,
+ * then one card with the title, its facts, the text and files, and a single row of controls, the
+ * message's own buttons first and the housekeeping (mute, delete) at the far end.
+ */
 function NotificationDetail({ notification, pressed, onPressedDone, remove, onDelete }: {
   notification: NotificationDetailDto
   pressed: string | null
@@ -128,53 +141,92 @@ function NotificationDetail({ notification, pressed, onPressedDone, remove, onDe
 }) {
   const t = useTranslate()
   const { data: user } = useCurrentUser()
+  const { data: projects } = useProjects()
   const [confirmSource, setConfirmSource] = useState(false)
-  const sourceName = notification.data?.kind === 'notice' ? notification.data.sourceLabel : notification.data?.kind === 'scheduleFailed' ? notification.data.taskName : null
   const view = describeKeptNotification(notification, t)
   const Icon = view.icon
+  const sender = senderOf(notification)
+  const project = notification.projectId ? projects?.find((entry) => entry.id === notification.projectId) : undefined
   const origin = notification.data?.kind === 'notice' ? noticeOrigin(notification.data) : null
-  const session = origin ? { label: t(origin.kind === 'session' ? 'notifications.notice.session' : 'notifications.notice.task'), to: origin.to } : undefined
   // A message is its own target, or the space's for a kind this client does not know: its origin
   // link says where it came from instead.
   const leadsElsewhere = !('to' in view.target) || (view.target.to !== notificationPath(notification.id) && view.target.to !== NOTIFICATIONS_PATH)
   const resolved = notification.resolvedAt !== null
+  // What it says beyond its title, without repeating the sender the header names (a notice's
+  // detail is its sender and project).
+  const lead = [view.headline, notification.data?.kind === 'notice' ? null : view.detail]
+    .filter((line): line is string => Boolean(line) && line !== sender)
+  const ownButtons = notification.actionResult === null && !resolved && notification.actions.length > 0
+  const link = ownButtons ? QUIET_LINK : OUTLINED_LINK
+  const sourceLabel = notification.sameSource > 1
+    ? sender === 'Sillage'
+      ? t('notifications.delete.source', { count: notification.sameSource })
+      : t('notifications.delete.sourceNamed', { count: notification.sameSource, source: sender })
+    : null
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
         <MobileNavigationButton />
-        <Icon size={19} className="shrink-0 text-ink-faint" />
-        <h1 className="min-w-0 flex-1 truncate text-base font-semibold">{view.title}</h1>
-        {/* A task's messages reach its owner only: the reader is the one who can silence them. */}
-        {notification.source.type === 'schedule' && user ? <NotificationMuteToggle taskId={notification.source.id} ownerId={user.id} /> : null}
-        <IconButton label={t('notifications.delete.one')} disabled={remove.isPending} onClick={() => onDelete({ ids: [notification.id] })} data-notification-delete>
-          <Trash2 size={16} />
-        </IconButton>
+        <SenderMark project={project} />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-base font-semibold">{sender}</h1>
+          {project ? <p className="truncate text-xs text-ink-faint">{project.name}</p> : null}
+        </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <article className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-8" data-notification-detail={notification.kind}>
-          <div className="flex flex-col gap-1">
-            <p className="text-lg font-medium text-ink">{view.headline}</p>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-faint">
-              {view.detail ? <><span className="min-w-0">{view.detail}</span><span aria-hidden="true">·</span></> : null}
-              <time dateTime={new Date(notification.updatedAt).toISOString()}>{relativeDate(notification.updatedAt)}</time>
-              {notification.repeatCount > 1 ? <><span aria-hidden="true">·</span><span data-notification-repeats>{t('notifications.repeats', { count: notification.repeatCount, since: relativeDate(notification.createdAt) })}</span></> : null}
-              {resolved ? <Badge tone="positive">{t('notifications.state.resolved')}</Badge> : null}
-            </p>
-            {remove.error && !confirmSource ? <p role="alert" className="text-sm text-critical">{remove.error.message}</p> : null}
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-6">
+        <article className="surface mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 rounded-lg border border-line p-4" data-notification-detail={notification.kind}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Icon size={16} className="shrink-0 text-ink-faint" />
+            <h2 className="min-w-0 flex-1 font-medium break-words">{view.title}</h2>
+            {resolved ? <Badge tone="positive">{t('notifications.state.resolved')}</Badge> : null}
           </div>
-          <NotificationContent markdown={notification.markdown} attachments={notification.attachments} projectId={notification.projectId} source={session} />
-          <NotificationActionButtons notificationId={notification.id} actions={notification.actions} result={notification.actionResult} resolved={resolved} />
-          {leadsElsewhere ? (
-            <NotificationTargetLink target={view.target} className="surface inline-flex h-11 items-center gap-1.5 self-start rounded-md border border-line px-3 text-sm font-medium text-ink hover:border-line-strong md:h-9 pointer-coarse:h-11">
-              {view.openLabel}<ArrowRight size={15} />
-            </NotificationTargetLink>
+          <dl className="grid gap-x-6 gap-y-1 text-xs text-ink-soft sm:grid-cols-2">
+            <Fact label={t('notifications.fact.received')}>
+              <time dateTime={new Date(notification.updatedAt).toISOString()} title={formatDateTime(notification.updatedAt)}>{relativeDate(notification.updatedAt)}</time>
+            </Fact>
+            {notification.repeatCount > 1 ? (
+              <Fact label={t('notifications.fact.repeats')}>
+                <span data-notification-repeats>{t('notifications.fact.repeatsValue', { count: notification.repeatCount, since: relativeDate(notification.createdAt) })}</span>
+              </Fact>
+            ) : null}
+          </dl>
+          {lead.length > 0 ? (
+            <div className="flex flex-col gap-1 text-sm" data-notification-lead>
+              {lead.map((line, index) => <p key={index} className={index === 0 ? 'text-ink' : 'text-ink-soft'}>{line}</p>)}
+            </div>
           ) : null}
-          {/* A source gone wrong is cleaned up from any of its messages, whatever each one says. */}
-          {notification.sameSource > 1 ? (
-            <Button variant="danger" size="sm" className="self-start" icon={<Trash2 size={15} />} onClick={() => setConfirmSource(true)} data-notification-delete-source>
-              {sourceName ? t('notifications.delete.sourceNamed', { count: notification.sameSource, source: sourceName }) : t('notifications.delete.source', { count: notification.sameSource })}
-            </Button>
-          ) : null}
+          <NotificationContent markdown={notification.markdown} attachments={notification.attachments} projectId={notification.projectId} />
+          {remove.error && !confirmSource ? <Banner>{remove.error.message}</Banner> : null}
+          <div className="flex flex-wrap items-center gap-1 border-t border-line pt-3" data-notification-controls>
+            <NotificationActionButtons notificationId={notification.id} actions={notification.actions} result={notification.actionResult} resolved={resolved} emphasis />
+            {origin ? (
+              <Link to={origin.to} className={link}>
+                {origin.kind === 'session' ? <MessageSquare size={14} /> : <CalendarClock size={14} />}
+                {t(origin.kind === 'session' ? 'notifications.notice.session' : 'notifications.notice.task')}
+              </Link>
+            ) : null}
+            {leadsElsewhere ? (
+              <NotificationTargetLink target={view.target} className={link}>
+                <ArrowUpRight size={14} />{view.openLabel}
+              </NotificationTargetLink>
+            ) : null}
+            <span className="ml-auto flex items-center gap-1">
+              {/* A task's messages reach its owner only: the reader is the one who can silence them. */}
+              {notification.source.type === 'schedule' && user ? <NotificationMuteToggle taskId={notification.source.id} ownerId={user.id} /> : null}
+              {sourceLabel ? (
+                // A source gone wrong is cleaned up from any of its messages, whatever each one says.
+                <Menu trigger={<IconButton label={t('notifications.delete.one')} disabled={remove.isPending} data-notification-delete><Trash2 size={16} /></IconButton>}>
+                  <MenuItem icon={<Trash2 size={14} />} onSelect={() => onDelete({ ids: [notification.id] })}>{t('notifications.delete.this')}</MenuItem>
+                  <MenuItem icon={<ListX size={14} />} tone="critical" onSelect={() => setConfirmSource(true)}>{sourceLabel}</MenuItem>
+                </Menu>
+              ) : (
+                <IconButton label={t('notifications.delete.one')} disabled={remove.isPending} onClick={() => onDelete({ ids: [notification.id] })} data-notification-delete>
+                  <Trash2 size={16} />
+                </IconButton>
+              )}
+            </span>
+          </div>
         </article>
       </div>
       <ConfirmDialog
@@ -191,6 +243,16 @@ function NotificationDetail({ notification, pressed, onPressedDone, remove, onDe
       </ConfirmDialog>
       {pressed ? <PressedAction notification={notification} actionId={pressed} onDone={onPressedDone} /> : null}
     </div>
+  )
+}
+
+/** Who speaks: a project's message wears the project's mark, as in the rail; Sillage's own, its logo. */
+function SenderMark({ project }: { project: ProjectDto | undefined }) {
+  if (project) return <ProjectMark project={project} size={28} className="shrink-0" />
+  return (
+    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-accent-wash text-accent">
+      <Logo size={16} />
+    </span>
   )
 }
 

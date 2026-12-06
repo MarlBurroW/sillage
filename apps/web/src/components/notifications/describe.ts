@@ -1,4 +1,4 @@
-import { Bell, CalendarX2, CircleArrowUp, CircleHelp, Database, Globe, Hourglass, KeyRound, MessageSquareText, ShieldQuestion, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Bell, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, Globe, Hourglass, KeyRound, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
 import { NOTIFICATIONS_PATH, conversationPath, notificationPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/attachments'
@@ -158,6 +158,38 @@ export function actionLabel(action: NotificationAction, t: typeof translate): st
   if (!action.label) return action.text ?? ''
   const key = ACTION_LABELS[action.label] as MessageKey | undefined
   return key ? t(key) : action.label
+}
+
+/** A button's icon on a message's page, where buttons read like a task card's: none for a decision's options. */
+export function actionIcon(action: NotificationAction): LucideIcon | null {
+  if (action.kind === 'reply') return null
+  if (action.label === 'update') return CircleArrowUp
+  if (action.label === 'reconnect') return KeyRound
+  if (action.label === 'retry') return RotateCcw
+  if (action.kind === 'run') return Zap
+  return /^https?:\/\//i.test(action.to) ? ExternalLink : ArrowUpRight
+}
+
+/**
+ * Who a notification comes from, as its page names it: the task, automation or board maintenance
+ * that wrote it, the session or browser profile it is about, or Sillage itself.
+ */
+export function senderOf(notification: NotificationDto): string {
+  const data = notification.data
+  switch (data?.kind) {
+    case 'notice':
+    case 'decision':
+      return data.sourceLabel
+    case 'scheduleFailed':
+      return data.taskName
+    case 'usageLimit':
+    case 'cliRequest':
+      return data.conversationTitle
+    case 'browserSite':
+      return data.profileName
+    default:
+      return 'Sillage'
+  }
 }
 
 /** What a button did, in place of the buttons. */

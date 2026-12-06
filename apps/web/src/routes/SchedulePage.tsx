@@ -1,12 +1,12 @@
 import { ArrowUpRight, CalendarClock, TriangleAlert, ChevronRight, FlaskConical, Pause, Pencil, Play, Plus, ShieldAlert, SlidersHorizontal, Trash2, Webhook, Zap } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { ScheduleRunStatus, ScheduledRunDto, ScheduledTaskDto } from '@sillage/protocol'
 import { AgentIcon } from '../components/AgentIcon'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { CheckApprovalDialog } from '../components/schedule/CheckSection'
 import { ScheduleDialog } from '../components/schedule/ScheduleDialog'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, InfoHint, cx } from '../components/ui'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, Fact, IconButton, InfoHint, cx } from '../components/ui'
 import { cronToHuman } from '../lib/cron'
 import { relativeDate } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
@@ -327,14 +327,6 @@ function TaskCard({ task, onEdit }: { task: ScheduledTaskDto; onEdit: () => void
   )
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 gap-2">
-      <dt className="shrink-0 text-ink-faint">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
-    </div>
-  )
-}
 
 function RunRow({ run, projectId }: { run: ScheduledRunDto; projectId: string }) {
   const t = useTranslate()
