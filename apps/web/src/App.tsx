@@ -14,6 +14,8 @@ import { ConversationPage } from './routes/ConversationPage'
 import { DraftConversationPage } from './routes/DraftConversationPage'
 import { HomePage } from './routes/HomePage'
 import { LoginPage } from './routes/LoginPage'
+import { LinkBrowserPage } from './routes/LinkBrowserPage'
+import { USER_BROWSER_LINK_BROWSER_PATH } from '@sillage/protocol'
 import { BoardPage } from './routes/BoardPage'
 import { ProjectPage } from './routes/ProjectPage'
 import { NewProjectPage } from './routes/NewProjectPage'
@@ -148,6 +150,7 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </BrowserRouter>
@@ -161,6 +164,7 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/bienvenue" element={onboarding} />
+          <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
           <Route path="*" element={<Navigate to="/bienvenue" replace />} />
         </Routes>
       </BrowserRouter>
@@ -172,6 +176,8 @@ export function App() {
       <Routes>
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="/bienvenue" element={<OnboardingExit />} />
+        {/* Outside the shell: the Desktop app opens it in the user's own browser, signed in or not. */}
+        <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
         <Route element={<AppShell />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/discussions" element={<Navigate to="/discussions/new" replace />} />

@@ -33,6 +33,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean
 }
 
+/** A button's look, for a link that acts as one, such as an external page opening in a new tab. */
+export function buttonClass({ variant = 'primary', size = 'md', className }: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}): string {
+  return cx('inline-flex items-center justify-center rounded-md font-medium whitespace-nowrap', TRANSITIONS[variant], VARIANTS[variant], SIZES[size], className)
+}
+
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -47,15 +52,7 @@ export function Button({
       {...props}
       disabled={busy || props.disabled}
       aria-busy={busy || props['aria-busy']}
-      className={cx(
-        'inline-flex items-center justify-center rounded-md font-medium whitespace-nowrap',
-        TRANSITIONS[variant],
-        'disabled:pointer-events-none',
-        busy ? 'cursor-wait' : 'disabled:opacity-45',
-        VARIANTS[variant],
-        SIZES[size],
-        className,
-      )}
+      className={buttonClass({ variant, size, className: cx('disabled:pointer-events-none', busy ? 'cursor-wait' : 'disabled:opacity-45', className) })}
     >
       {/* A busy primary keeps its icon: its rim turns into the progress comet. */}
       {busy && variant !== 'primary' ? <LoaderCircle size={16} aria-hidden="true" className="shrink-0 motion-safe:animate-spin" /> : icon}

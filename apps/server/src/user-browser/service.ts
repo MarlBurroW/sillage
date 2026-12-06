@@ -9,7 +9,6 @@ import { loopbackAuthority } from '../http/loopback.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { DbDeviceStore, EnrollmentTickets } from './devices.js'
 import { UserBrowserHub } from './hub.js'
-import { bundledExtensionVersion } from './package.js'
 import { userBrowserTheme } from './theme.js'
 
 /** The daemon's hub: devices in the database, tickets in memory, the token key in the data folder. */
@@ -23,7 +22,7 @@ export function createUserBrowserHub(db: Db, config: Config): UserBrowserHub {
       return row ? { userId: row.userId, title: row.title, agent: row.agent } : null
     },
     loadKey(join(config.paths.data, 'user-browser', 'key')),
-    { themeOf: (userId) => userBrowserTheme(readUserSettings(db, userId).appearance), latestExtension: bundledExtensionVersion },
+    { themeOf: (userId) => userBrowserTheme(readUserSettings(db, userId).appearance) },
   )
 }
 

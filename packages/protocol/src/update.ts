@@ -157,10 +157,6 @@ export interface DesktopBridge {
     /** Remote access toggled in settings: the main process keeps the machine awake while it is on. */
     changed(enabled: boolean): void
   }
-  browserExtension?: {
-    /** Shows the extension folder the server wrote in Finder or Explorer; false when it is missing. */
-    reveal(): Promise<boolean>
-  }
   updates: {
     state(): Promise<DesktopUpdateState>
     /** Returns an unsubscribe function. */

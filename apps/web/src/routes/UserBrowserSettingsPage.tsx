@@ -8,7 +8,7 @@ import { InstallBrowserDialog } from '../components/user-browser/InstallBrowserD
 import { RenameBrowserDialog } from '../components/user-browser/RenameBrowserDialog'
 import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
-import { useLatestExtensionVersion, useRevokeUserBrowser, useUserBrowsers } from '../lib/user-browser'
+import { useRevokeUserBrowser, useUserBrowsers } from '../lib/user-browser'
 
 /**
  * Settings › Your browser: the person's own browsers, on their machines, linked through the
@@ -18,10 +18,9 @@ import { useLatestExtensionVersion, useRevokeUserBrowser, useUserBrowsers } from
 export function UserBrowserSettingsPage() {
   const t = useTranslate()
   const { data: devices } = useUserBrowsers()
-  const { data: latest } = useLatestExtensionVersion()
   const revoke = useRevokeUserBrowser()
   const [adding, setAdding] = useState(false)
-  // The extension's “Update” button lands here with `?link=1`: open the download right away.
+  // The extension's popup lands here with `?link=1`: open the link dialog right away.
   const [search, setSearch] = useSearchParams()
   useEffect(() => {
     if (!search.has('link')) return
@@ -46,7 +45,6 @@ export function UserBrowserSettingsPage() {
       />
       <ExtensionBrowsers
         devices={devices}
-        latest={latest ?? null}
         onAdd={() => setAdding(true)}
         onRename={setRenaming}
         onRemove={setRemoving}
@@ -72,9 +70,8 @@ export function UserBrowserSettingsPage() {
 }
 
 /** Browsers linked through the extension, one per row; an update or a rename starts from the row. */
-function ExtensionBrowsers({ devices, latest, onAdd, onRename, onRemove }: {
+function ExtensionBrowsers({ devices, onAdd, onRename, onRemove }: {
   devices: UserBrowserDeviceDto[] | undefined
-  latest: string | null
   onAdd: () => void
   onRename: (device: UserBrowserDeviceDto) => void
   onRemove: (device: UserBrowserDeviceDto) => void
@@ -90,9 +87,7 @@ function ExtensionBrowsers({ devices, latest, onAdd, onRename, onRemove }: {
             key={device.id}
             icon={<AppWindow size={16} />}
             title={<><span className="truncate">{device.label}</span><DeviceState device={device} /></>}
-            detail={device.online && device.outdated && latest
-              ? t('userBrowser.settings.onlineOutdated', { version: device.version ?? '', latest })
-              : device.outdated
+            detail={device.outdated
               ? t('userBrowser.settings.tooOld', { version: device.version ?? '' })
               : device.online
               ? t('userBrowser.settings.online', { version: device.version ?? '' })

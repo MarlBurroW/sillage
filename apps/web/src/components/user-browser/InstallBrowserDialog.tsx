@@ -1,24 +1,23 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Check, Copy, Download, FolderOpen, Link2, Loader2, X } from 'lucide-react'
+import { Check, Copy, ExternalLink, Link2, Loader2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { USER_BROWSER_LABEL_MAX, type UserBrowserDeviceDto } from '@sillage/protocol'
+import { USER_BROWSER_LABEL_MAX, USER_BROWSER_STORE_URL, type UserBrowserDeviceDto } from '@sillage/protocol'
 import { useCopy } from '../../lib/clipboard'
 import { useTranslate } from '../../lib/i18n'
-import { desktopExtension, downloadExtension, renameFailure, useExtensionHere, useLinkThisBrowser, usePrepareExtensionFolder, useRenameUserBrowser, useUserBrowsers } from '../../lib/user-browser'
-import { Button, Field, IconButton, InfoHint } from '../ui'
-
-const EXTENSIONS_PAGE = 'chrome://extensions'
+import { inDesktopWindow, linkBrowserUrl, renameFailure, useExtensionHere, useLinkThisBrowser, usePrepareLinkTicket, useRenameUserBrowser, useUserBrowsers } from '../../lib/user-browser'
+import { Button, buttonClass, Field, IconButton, InfoHint } from '../ui'
 
 /**
- * Links a new browser. When the browser showing Sillage already has the extension (installed from
- * the Chrome Web Store), its link page takes the address and a single-use ticket; otherwise the
- * download carries both, so loading it is all it takes. Watches the account's browsers while open,
- * to say as soon as one links. Shared by Settings › Your browser and the agent's offer card.
+ * Links a new browser. The extension comes from the Chrome Web Store alone. When the browser
+ * showing Sillage has it, its link page takes the address and a single-use ticket; otherwise the
+ * store comes first, and back from it the dialog finds the extension and links it the same way.
+ * The Desktop app's window is not the user's Chrome: it opens Sillage's link page there, which
+ * hands the ticket over. Watches the account's browsers while open, to say as soon as one links.
+ * Shared by Settings › Your browser and the agent's offer card.
  */
 export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslate()
   const { data: devices } = useUserBrowsers(open)
-  const { state: copied, copy } = useCopy()
   // Browsers already linked when the dialog opened: one that appears later is the new one.
   const [known, setKnown] = useState<Set<string> | null>(null)
   useEffect(() => {
@@ -26,20 +25,30 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
     else if (devices && known === null) setKnown(new Set(devices.map((device) => device.id)))
   }, [open, devices, known])
   const linked = known ? devices?.find((device) => !known.has(device.id)) : undefined
-  const here = useExtensionHere(open)
+  // Once the store page is open, the extension may appear at any moment.
+  const [storeOpened, setStoreOpened] = useState(false)
+  useEffect(() => {
+    if (!open) setStoreOpened(false)
+  }, [open])
+  const here = useExtensionHere(open, storeOpened)
   const linkHere = useLinkThisBrowser()
 
-  // The Desktop app writes the folder itself: nothing to download or unzip.
-  const fetchSteps = desktopExtension ? [<ExtensionFolderStep reveal={desktopExtension.reveal} />] : [
+  const storeStep = (
     <>
-      <span>{t('userBrowser.install.download')}</span>
-      <Button size="sm" icon={<Download size={14} />} onClick={downloadExtension} data-user-browser-download>
-        {t('userBrowser.install.downloadButton')}
-      </Button>
-    </>,
-    <span>{t('userBrowser.install.unzip')}</span>,
-  ]
-  const steps = here.data ? [
+      <span>{t(inDesktopWindow ? 'userBrowser.install.storeChrome' : 'userBrowser.install.store')}</span>
+      {/* A real link, so it can also be copied to the Chrome of another machine. */}
+      <a href={USER_BROWSER_STORE_URL} target="_blank" rel="noreferrer" onClick={() => setStoreOpened(true)} className={buttonClass({ size: 'sm' })} data-user-browser-store>
+        <ExternalLink size={14} />
+        {t('userBrowser.install.storeButton')}
+      </a>
+    </>
+  )
+  const steps = inDesktopWindow ? [
+    storeStep,
+    <LinkInBrowserStep />,
+    <span>{t('userBrowser.install.confirmThere')}</span>,
+    <span>{t('userBrowser.install.enable')}</span>,
+  ] : here.data ? [
     <>
       <span>{t('userBrowser.install.found')}</span>
       <Button size="sm" icon={<Link2 size={14} />} busy={linkHere.isPending} onClick={() => linkHere.mutate()} data-user-browser-link-here>
@@ -50,17 +59,12 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
     <span>{t('userBrowser.install.confirmThere')}</span>,
     <span>{t('userBrowser.install.enable')}</span>,
   ] : [
-    ...fetchSteps,
-    <>
-      <span>{t('userBrowser.install.load')}</span>
-      <button type="button" onClick={() => copy(EXTENSIONS_PAGE)} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 font-mono text-xs hover:border-accent">
-        {EXTENSIONS_PAGE} {copied === 'copied' ? <Check size={12} /> : <Copy size={12} />}
-      </button>
-    </>,
-    <span>{t('userBrowser.install.enable')}</span>,
+    storeStep,
+    <span>{t('userBrowser.install.comeBack')}</span>,
   ]
-  // A moment while the browser answers whether it has the extension: no download steps flashing by.
+  // A moment while the browser answers whether it has the extension: no install steps flashing by.
   const probing = here.fetchStatus === 'fetching' && here.data === undefined
+  const about = inDesktopWindow ? 'aboutDesktop' : here.data ? 'aboutHere' : 'aboutStore'
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -71,11 +75,7 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1">
               <Dialog.Title className="text-[0.9375rem] font-semibold tracking-tight">{t('userBrowser.install.title')}</Dialog.Title>
-              {desktopExtension
-                ? <InfoHint label={t('userBrowser.install.aboutFolder')}>{t('userBrowser.install.aboutFolderText')}</InfoHint>
-                : here.data
-                  ? <InfoHint label={t('userBrowser.install.aboutHere')}>{t('userBrowser.install.aboutHereText')}</InfoHint>
-                  : <InfoHint label={t('userBrowser.install.about')}>{t('userBrowser.install.aboutText')}</InfoHint>}
+              <InfoHint label={t(`userBrowser.install.${about}`)}>{t(`userBrowser.install.${about}Text`)}</InfoHint>
             </div>
             <Dialog.Close asChild><IconButton size="sm" label={t('common.close')}><X size={16} /></IconButton></Dialog.Close>
           </div>
@@ -138,14 +138,17 @@ function NameLinkedBrowser({ device, onDone }: { device: UserBrowserDeviceDto; o
   )
 }
 
-/** Desktop app: the extension written to its data folder as the window opens, then shown. */
-function ExtensionFolderStep({ reveal }: { reveal: () => Promise<boolean> }) {
+/**
+ * Desktop app: Sillage's link page with a fresh ticket, to open in the browser to link. The app
+ * sends this page to the system browser (`apps/desktop/src/main.ts`); the copy is for another one.
+ */
+function LinkInBrowserStep() {
   const t = useTranslate()
-  const { mutate, data, isError } = usePrepareExtensionFolder()
+  const { mutate, data, isError } = usePrepareLinkTicket()
   const { state: copied, copy } = useCopy()
   const started = useRef(false)
   useEffect(() => {
-    // Once per opening: each call stamps a new ticket into the folder.
+    // Once per opening: a ticket works once.
     if (started.current) return
     started.current = true
     mutate()
@@ -154,7 +157,7 @@ function ExtensionFolderStep({ reveal }: { reveal: () => Promise<boolean> }) {
   if (isError) {
     return (
       <>
-        <span className="text-critical">{t('userBrowser.install.prepareFailed')}</span>
+        <span className="text-critical">{t('userBrowser.install.ticketFailed')}</span>
         <Button size="sm" variant="ghost" onClick={() => mutate()}>{t('userBrowser.install.retry')}</Button>
       </>
     )
@@ -167,15 +170,15 @@ function ExtensionFolderStep({ reveal }: { reveal: () => Promise<boolean> }) {
       </span>
     )
   }
+  const url = linkBrowserUrl(data)
   return (
     <>
-      <span>{t('userBrowser.install.ready')}</span>
-      <button type="button" onClick={() => copy(data.path)} title={t('userBrowser.install.copyPath')} data-user-browser-folder
-        className="inline-flex max-w-full items-center gap-1 rounded border border-line px-1.5 py-0.5 text-left font-mono text-xs break-all hover:border-accent">
-        {data.path} {copied === 'copied' ? <Check size={12} className="shrink-0" /> : <Copy size={12} className="shrink-0" />}
-      </button>
-      <Button size="sm" icon={<FolderOpen size={14} />} onClick={() => void reveal()} data-user-browser-reveal>
-        {t('userBrowser.install.reveal')}
+      <span>{t('userBrowser.install.linkInBrowser')}</span>
+      <Button size="sm" icon={<ExternalLink size={14} />} onClick={() => window.open(url, '_blank')} data-user-browser-link-open>
+        {t('userBrowser.install.openInBrowser')}
+      </Button>
+      <Button size="sm" variant="ghost" icon={copied === 'copied' ? <Check size={14} /> : <Copy size={14} />} onClick={() => copy(url)} data-user-browser-link-copy>
+        {t('userBrowser.install.copyLink')}
       </Button>
     </>
   )

@@ -1,11 +1,10 @@
 import { setupWindowChrome, windowChromeOptions } from './window-chrome'
 import { setupDiagnostics } from './diagnostics'
 import type { DiagnosticLog } from './diagnostic-log'
-import { existsSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { BrowserWindow, app, dialog, ipcMain, nativeTheme, powerSaveBlocker, session, shell } from 'electron'
-import { EXTENSION_CHANNELS, EXTENSION_FOLDER, REMOTE_ACCESS_CHANNELS } from './ipc'
+import { REMOTE_ACCESS_CHANNELS } from './ipc'
 import { releaseInstallDir } from './install-dir'
 import { stablePort } from './port'
 import { ServerStartError, startServer, type RunningServer } from './server'
@@ -132,13 +131,6 @@ async function boot(): Promise<void> {
   setupWindowChrome(isAppUrl, windowThemes)
   ipcMain.on(REMOTE_ACCESS_CHANNELS.changed, (event, enabled: unknown) => {
     if (isAppUrl(event.senderFrame?.url ?? '')) keepAwake(enabled === true)
-  })
-  // The page names no path: only the folder the server writes can be shown.
-  ipcMain.handle(EXTENSION_CHANNELS.reveal, (event) => {
-    const folder = join(dataDir, EXTENSION_FOLDER)
-    if (!isAppUrl(event.senderFrame?.url ?? '') || !existsSync(join(folder, 'manifest.json'))) return false
-    shell.showItemInFolder(folder)
-    return true
   })
   diagnostics = setupDiagnostics({ logDir: dirname(logFile), serverPid: () => server?.pid, origin: () => origin, isAppUrl })
   // Show the window at once: Node, the server and its first page take seconds on
@@ -380,6 +372,12 @@ function openWindow(): BrowserWindow {
 // Applied to every created content, including child windows.
 app.on('web-contents-created', (_event, contents) => {
   contents.setWindowOpenHandler(({ url }) => {
+    // The page that links a browser to Sillage belongs in the user's own browser, where the
+    // extension lives: never in an app window.
+    if (isAppUrl(url) && isLinkBrowserUrl(url)) {
+      openExternal(url)
+      return { action: 'deny' }
+    }
     if (isAppUrl(url)) {
       // The slideshow is recorded or shared on screen: no menu bar over it, sized by its content.
       if (isSlidesUrl(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, useContentSize: true, backgroundColor: '#0f0b11' } }
@@ -394,6 +392,18 @@ app.on('web-contents-created', (_event, contents) => {
     openExternal(url)
   })
 })
+
+/**
+ * Sillage's page that hands the extension a link ticket (`USER_BROWSER_LINK_BROWSER_PATH` in
+ * `packages/protocol`, repeated here since the app imports no protocol code at runtime).
+ */
+function isLinkBrowserUrl(url: string): boolean {
+  try {
+    return new URL(url).pathname === '/link-browser'
+  } catch {
+    return false
+  }
+}
 
 /** A benchmark's live slideshow, opened by the app's Present action. */
 function isSlidesUrl(url: string): boolean {

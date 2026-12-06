@@ -9,12 +9,14 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
-// The Desktop app links this machine's Chrome with no download: Settings › Your browser writes the
-// extension to the app's data folder and the app shows it; Chrome loads that folder in place.
+// The Desktop app links this machine's Chrome, which installs the extension from the Chrome Web
+// Store: Settings › Your browser hands Sillage's link page, with a fresh ticket, to the system
+// browser, and that page passes the ticket to the extension's own page. No download, no folder.
 // Simulated without Electron, as scripts/onboarding-ui-check.mjs does: desktop profile, handshake
-// on descriptor 3, the interface from a build, and a stand-in for the preload's bridge. Chrome
-// first finds an expired ticket in the folder, so the check also proves that opening the dialog
-// again stamps a new one, which the waiting extension picks up by itself.
+// on descriptor 3, the interface from a build, and a stand-in for the preload's bridge; the app's
+// `window.open` (apps/desktop/src/main.ts sends the link page to the system browser) is recorded,
+// and the check opens that address in a headed Chrome with the unstamped extension, as the store
+// installs it.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -80,7 +82,7 @@ async function launchChrome(display, folder, profile) {
   run(CHROME, [`--user-data-dir=${profile}`, `--load-extension=${folder}`, '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', '--window-size=1280,860', 'about:blank'], root, { ...process.env, DISPLAY: display })
   const port = await until('DevToolsActivePort', async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0])
   const browser = await cdp(JSON.parse(await (await fetch(`http://127.0.0.1:${port}/json/version`)).text()).webSocketDebuggerUrl)
-  return async (expression) => {
+  const inWorker = async (expression) => {
     const worker = await until('extension worker', async () => (await browser.send('Target.getTargets')).targetInfos
       .find((target) => target.type === 'service_worker' && target.url === `chrome-extension://${EXTENSION_ID}/background.js`))
     const { sessionId } = await browser.send('Target.attachToTarget', { targetId: worker.targetId, flatten: true })
@@ -88,6 +90,18 @@ async function launchChrome(display, folder, profile) {
     await browser.send('Target.detachFromTarget', { sessionId }).catch(() => {})
     return result.value
   }
+  /** The first page whose address starts with `prefix`, to read and click in. */
+  const pageAt = async (prefix) => {
+    const target = await until(`page ${prefix}`, async () => (await browser.send('Target.getTargets')).targetInfos.find((info) => info.type === 'page' && info.url.startsWith(prefix)), 30_000)
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId: target.targetId, flatten: true })
+    const evaluate = async (expression, userGesture = false) => (await browser.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture }, sessionId)).result.value
+    const shot = async (file) => {
+      const { data: png } = await browser.send('Page.captureScreenshot', { format: 'png' }, sessionId)
+      await writeFile(join(shots, file), Buffer.from(png, 'base64'))
+    }
+    return { evaluate, shot }
+  }
+  return { browser, inWorker, pageAt }
 }
 
 try {
@@ -124,16 +138,20 @@ try {
   const origin = `http://127.0.0.1:${handshake.port}`
   await until('desktop server', async () => (await fetch(`${origin}/api/health`)).ok, 60_000)
 
-  // The app's window: its session cookie, and a stand-in for the preload's bridge.
+  // The app's window: its session cookie, and a stand-in for the preload's bridge. What the app
+  // would hand to the system browser is recorded instead of opened.
   const ui = await chromium.launch()
   processes.push({ kill: () => void ui.close() })
   const context = await ui.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' })
   await context.addCookies([{ name: 'sillage_session', value: handshake.session, url: origin }])
   await context.addInitScript(() => {
-    window.__revealed = 0
+    window.__opened = []
+    window.open = (url) => {
+      window.__opened.push(String(url))
+      return null
+    }
     window.sillageDesktop = {
       updates: { state: async () => ({ status: 'idle', checkedAt: null }), subscribe: () => () => {}, check: async () => {}, install: async () => {} },
-      browserExtension: { reveal: async () => { window.__revealed += 1; return true } },
     }
   })
   const page = await context.newPage()
@@ -145,52 +163,52 @@ try {
     body: JSON.stringify({ onboarding: { pending: false, step: 0, answers: { permission: 'auto' }, skipped: [], visited: [], interfaceTourPending: false } }),
   }).then((response) => response.status))
   assert.equal(ended, 200)
-  const openDialog = async () => {
-    await page.goto(`${origin}/settings/navigateur`)
-    await page.locator('[data-user-browser-add]').first().click().catch(async (err) => {
-      await page.screenshot({ path: join(shots, 'failure.png') })
-      throw err
-    })
-    await page.locator('[data-user-browser-install]').waitFor()
-    return (await page.locator('[data-user-browser-folder]').textContent({ timeout: 15_000 })).trim()
-  }
 
-  // Opening the dialog writes the folder, stamped with this address and a ticket; no download.
-  const folder = await openDialog()
-  assert.equal(folder, join(dataDir, 'sillage-extension'))
-  assert.equal(await page.locator('[data-user-browser-download]').count(), 0, 'no download in the app')
-  const stamped = JSON.parse(await readFile(join(folder, 'config.json'), 'utf8'))
-  assert.equal(stamped.instance, origin)
-  assert.ok(stamped.ticket)
-  assert.equal(JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8')).key !== undefined, true)
-  await page.locator('[data-user-browser-reveal]').click()
-  assert.equal(await page.evaluate(() => window.__revealed), 1, 'the app is asked to show the folder')
+  // The dialog: the store first, then the link page for the user's browser. Nothing to download.
+  await page.goto(`${origin}/settings/navigateur`)
+  await page.locator('[data-user-browser-add]').first().click().catch(async (err) => {
+    await page.screenshot({ path: join(shots, 'failure.png') })
+    throw err
+  })
+  await page.locator('[data-user-browser-install]').waitFor()
+  const store = page.locator('[data-user-browser-store]')
+  await store.waitFor()
+  assert.equal(await store.getAttribute('href'), `https://chromewebstore.google.com/detail/${EXTENSION_ID}`)
+  assert.equal(await page.locator('[data-user-browser-download], [data-user-browser-folder], [data-user-browser-reveal]').count(), 0, 'no download, no folder')
+  assert.equal((await fetch(`${origin}/api/user-browser/extension-folder`, { method: 'POST', headers: { cookie: `sillage_session=${handshake.session}` } })).status, 404, 'the folder route is gone')
+  await page.locator('[data-user-browser-link-open]').click({ timeout: 15_000 })
+  const linkUrl = await until('link page handed to the system browser', async () => (await page.evaluate(() => window.__opened))[0])
+  const link = new URL(linkUrl)
+  assert.equal(link.origin, origin)
+  assert.equal(link.pathname, '/link-browser')
+  assert.ok(new URLSearchParams(link.hash.slice(1)).get('ticket'), 'the ticket rides in the fragment')
   await page.screenshot({ path: join(shots, 'desktop-dialog.png') })
-  await page.keyboard.press('Escape')
-  log('dialog wrote', folder)
+  log('dialog hands', link.pathname, 'to the system browser')
 
-  // Chrome loads the folder only once its ticket has expired: the link is refused...
-  await writeFile(join(folder, 'config.json'), `${JSON.stringify({ ...stamped, ticket: `expired-${'x'.repeat(24)}` }, null, 2)}\n`)
+  // The user's Chrome: the extension as the store installs it, nothing stamped, and no session in
+  // the app. The link page passes the ticket to the extension's page, which links once confirmed.
   const xvfb = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1280x860x24', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] })
   processes.push(xvfb)
   let announced = ''
   xvfb.stdio[3].on('data', (chunk) => { announced += chunk })
   const display = `:${await until('Xvfb display', async () => /\n/.test(announced) && announced.trim(), 10_000)}`
-  const inWorker = await launchChrome(display, folder, join(data, 'profile'))
-  await until('expired ticket refused', async () => (await inWorker('chrome.storage.session.get("status").then((s) => s.status)')) === 'refused', 30_000)
-  log('expired ticket refused')
+  const chrome = await launchChrome(display, join(root, 'apps/browser-extension/dist'), join(data, 'profile'))
+  await until('store install unlinked', async () => (await chrome.inWorker('chrome.storage.session.get("status").then((s) => s.status)')) === 'unlinked', 30_000)
+  await chrome.browser.send('Target.createTarget', { url: linkUrl })
+  const extensionPage = await chrome.pageAt(`chrome-extension://${EXTENSION_ID}/link.html`)
+  const host = await until('the extension page asks', async () => extensionPage.evaluate('!document.getElementById("confirm-view").hidden && document.getElementById("host").textContent'))
+  assert.equal(host, new URL(origin).host, 'the extension page names the app it links to')
+  await extensionPage.shot('desktop-link-page.png')
+  await extensionPage.evaluate('document.getElementById("confirm").click(); true', true)
 
-  // ...until the dialog opens again: its new ticket reaches the waiting extension on its own.
-  await openDialog()
-  const reopened = Date.now()
   const nameField = page.locator('[data-user-browser-install-name]')
-  await nameField.waitFor({ timeout: 70_000 })
-  log(`linked by itself ${Math.round((Date.now() - reopened) / 1000)} s after the new ticket`)
+  await nameField.waitFor({ timeout: 30_000 })
+  log('linked through the link page')
   await nameField.fill('Poste de bureau')
   await page.screenshot({ path: join(shots, 'desktop-linked.png') })
   await page.locator('[data-user-browser-install-done]').click()
   await page.getByText('Poste de bureau', { exact: true }).waitFor()
-  await until('name in the extension', async () => (await inWorker('chrome.storage.local.get("label").then((s) => s.label)')) === 'Poste de bureau')
+  await until('name in the extension', async () => (await chrome.inWorker('chrome.storage.local.get("label").then((s) => s.label)')) === 'Poste de bureau')
   log('named; the extension knows its name')
   console.log(`ok — captures in ${shots}`)
 } catch (err) {

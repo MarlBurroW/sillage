@@ -1,39 +1,53 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { USER_BROWSER_LINK_PAGE, type UserBrowserDevicesDto, type UserBrowserExtensionFolderDto, type UserBrowserLinkTicketDto } from '@sillage/protocol'
+import { USER_BROWSER_LINK_BROWSER_PATH, USER_BROWSER_LINK_PAGE, type UserBrowserDevicesDto, type UserBrowserLinkTicketDto } from '@sillage/protocol'
 import { api, ApiRequestError } from './api'
 
 /**
  * The user's own browsers, linked through the Sillage extension: data for Settings › Your browser, the
- * install dialog and the agent's offer card. Each screen decides how to show it.
+ * install dialog and the agent's offer card. Each screen decides how to show it. Sillage serves no
+ * extension: browsers install it from the Chrome Web Store, then link with a single-use ticket.
  */
 
 const DEVICES_KEY = ['user-browser-devices']
 
-/** Where the extension downloads, stamped with this address and a single-use link ticket. */
-export const USER_BROWSER_DOWNLOAD = '/api/user-browser/extension.zip'
-
 /**
- * In the Desktop app's window, which can show a folder: the extension is written to one for this
- * machine's Chrome rather than downloaded. Absent in browsers, the Desktop app's remote ones included.
+ * In the Desktop app's window, which is not the user's Chrome: the browser to link is another
+ * application, reached through the link page below. False in browsers, the Desktop app's remote
+ * ones included.
  */
-export const desktopExtension = typeof window === 'undefined' ? undefined : window.sillageDesktop?.browserExtension
+export const inDesktopWindow = typeof window !== 'undefined' && window.sillageDesktop !== undefined
 
-/** Writes the extension to the Desktop app's folder with a fresh link ticket, and returns the folder. */
-export function usePrepareExtensionFolder() {
+/** A fresh single-use link ticket, valid for half an hour, with the address the extension calls back. */
+export function usePrepareLinkTicket() {
   return useMutation({
-    mutationFn: () => api.post<UserBrowserExtensionFolderDto>('/api/user-browser/extension-folder'),
+    mutationFn: () => api.post<UserBrowserLinkTicketDto>('/api/user-browser/link-ticket'),
   })
 }
 
 /**
- * Whether the browser showing Sillage has the extension, found through its link page, which web
- * pages may load: then Sillage links it in place instead of offering the download. Never in the
- * Desktop app's window, which is not Chrome.
+ * Sillage's own page that hands the ticket to the extension of the browser opening it: the ticket
+ * rides in the fragment, which no server receives. The Desktop app opens it in the user's browser.
  */
-export function useExtensionHere(enabled: boolean) {
+export function linkBrowserUrl({ instance, ticket }: UserBrowserLinkTicketDto): string {
+  return `${instance}${USER_BROWSER_LINK_BROWSER_PATH}#${new URLSearchParams({ ticket })}`
+}
+
+/** The extension's link page for this ticket: it shows the address, then links once confirmed. */
+export function extensionLinkPage({ instance, ticket }: UserBrowserLinkTicketDto): string {
+  return `${USER_BROWSER_LINK_PAGE}#${new URLSearchParams({ instance, ticket })}`
+}
+
+/**
+ * Whether the browser showing Sillage has the extension, found through its link page, which web
+ * pages may load: then Sillage links it in place instead of offering the store. Never in the
+ * Desktop app's window, which is not Chrome. `watch` once the store page is open: asked every two
+ * seconds until the extension answers, and again whenever the tab comes back to the front (the
+ * query is always stale).
+ */
+export function useExtensionHere(enabled: boolean, watch = false) {
   return useQuery({
     queryKey: ['user-browser-extension-here'],
-    enabled: enabled && !desktopExtension,
+    enabled: enabled && !inDesktopWindow,
     queryFn: async () => {
       try {
         await fetch(USER_BROWSER_LINK_PAGE, { mode: 'no-cors', cache: 'no-store' })
@@ -44,6 +58,7 @@ export function useExtensionHere(enabled: boolean) {
     },
     staleTime: 0,
     retry: false,
+    refetchInterval: (query) => (watch && !query.state.data ? 2000 : false),
   })
 }
 
@@ -56,8 +71,7 @@ export function useLinkThisBrowser() {
     mutationFn: async () => {
       const tab = window.open('', '_blank')
       try {
-        const { instance, ticket } = await api.post<UserBrowserLinkTicketDto>('/api/user-browser/link-ticket')
-        const url = `${USER_BROWSER_LINK_PAGE}#${new URLSearchParams({ instance, ticket })}`
+        const url = extensionLinkPage(await api.post<UserBrowserLinkTicketDto>('/api/user-browser/link-ticket'))
         if (tab) tab.location.href = url
         else window.open(url, '_blank')
       } catch (err) {
@@ -65,24 +79,6 @@ export function useLinkThisBrowser() {
         throw err
       }
     },
-  })
-}
-
-/** Starts the download; the response is an attachment, so the page stays where it is. */
-export function downloadExtension(): void {
-  const anchor = document.createElement('a')
-  anchor.href = USER_BROWSER_DOWNLOAD
-  anchor.download = 'sillage-extension.zip'
-  anchor.click()
-}
-
-/** The extension version a download from this Sillage carries, to tell outdated browsers. */
-export function useLatestExtensionVersion() {
-  return useQuery({
-    queryKey: DEVICES_KEY,
-    queryFn: () => api.get<UserBrowserDevicesDto>('/api/user-browser/devices'),
-    staleTime: 15_000,
-    select: (data) => data.latestVersion,
   })
 }
 

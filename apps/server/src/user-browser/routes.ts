@@ -1,15 +1,12 @@
-import { join } from 'node:path'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
 import {
   USER_BROWSER_AGENT_PREFIX,
   USER_BROWSER_CDP_PREFIX,
   USER_BROWSER_EXTENSION_ORIGINS,
-  USER_BROWSER_EXTENSION_FOLDER,
   USER_BROWSER_EXTENSION_PATH,
   userBrowserRenameSchema,
   type UserBrowserDevicesDto,
-  type UserBrowserExtensionFolderDto,
   type UserBrowserLinkTicketDto,
 } from '@sillage/protocol'
 import { eq } from 'drizzle-orm'
@@ -17,10 +14,8 @@ import { conversations } from '@sillage/db'
 import type { AppContext } from '../http/context.js'
 import { HttpError, notFound } from '../http/errors.js'
 import { requireUser } from '../http/require-user.js'
-import { INSTANCE_PROFILE } from '../instance/profile.js'
 import { CLOSE, type UserBrowserHub } from './hub.js'
 import type { UserBrowserOffers } from './offers.js'
-import { extensionDist, extensionZip, writeExtensionFolder } from './package.js'
 import { callUserBrowserTool } from './tools.js'
 
 /**
@@ -61,7 +56,7 @@ export function registerUserBrowserRoutes(app: FastifyInstance, hub: UserBrowser
 }
 
 
-/** Settings › Your browser: an account's linked browsers, naming or unlinking one, and the download that links a new one. */
+/** Settings › Your browser: an account's linked browsers, naming or unlinking one, and the ticket that links a new one. */
 export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: AppContext, hub: UserBrowserHub, offers: UserBrowserOffers): void {
   /** Only the owner answers an offer: it concerns their own browser, not a project member's. */
   app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/user-browser-offers/:requestId/dismiss', async (request, reply) => {
@@ -74,7 +69,7 @@ export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: App
 
   app.get('/api/user-browser/devices', async (request): Promise<UserBrowserDevicesDto> => {
     const user = requireUser(request)
-    return { devices: hub.devicesOf(user.id), latestVersion: hub.latestExtension() }
+    return { devices: hub.devicesOf(user.id) }
   })
 
   app.patch<{ Params: { id: string } }>('/api/user-browser/devices/:id', async (request, reply) => {
@@ -93,40 +88,11 @@ export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: App
   })
 
   /**
-   * The extension stamped with the address the account reaches Sillage at and a single-use ticket:
-   * loaded within half an hour, it links itself with no typing. Never cached: each download holds
-   * its own ticket.
-   */
-  app.get('/api/user-browser/extension.zip', async (request, reply) => {
-    const user = requireUser(request)
-    const dist = extensionDist()
-    if (!dist) throw new HttpError(503, 'extension_not_built', 'The browser extension is not part of this installation.')
-    const zip = extensionZip(dist, { instance: requestOrigin(request), ticket: hub.issueTicket(user.id) })
-    return reply
-      .type('application/zip')
-      .header('content-disposition', 'attachment; filename="sillage-extension.zip"')
-      .header('cache-control', 'no-store')
-      .send(Buffer.from(zip))
-  })
-
-  /**
-   * Desktop app only: the same extension written to its data directory, for the Chrome of this
-   * machine to load; the app shows the folder. Each call stamps a new ticket into it.
-   */
-  app.post('/api/user-browser/extension-folder', async (request): Promise<UserBrowserExtensionFolderDto> => {
-    const user = requireUser(request)
-    if (INSTANCE_PROFILE !== 'desktop') throw notFound('extension_folder_desktop_only', 'Only the desktop app writes the extension to a folder.')
-    const dist = extensionDist()
-    if (!dist) throw new HttpError(503, 'extension_not_built', 'The browser extension is not part of this installation.')
-    const path = join(ctx.config.paths.data, USER_BROWSER_EXTENSION_FOLDER)
-    writeExtensionFolder(dist, path, { instance: requestOrigin(request), ticket: hub.issueTicket(user.id) })
-    return { path }
-  })
-
-  /**
-   * For the extension's link page, which Sillage opens in this browser once it finds the extension
-   * installed with nothing stamped in it (from the Chrome Web Store). The page shows this address
-   * for the user to confirm, then spends the ticket as a download would.
+   * For the extension's link page. Sillage opens it in the browser showing Sillage once it finds the
+   * extension there; the Desktop app hands it over through its `/link-browser` page, opened in the
+   * user's own browser. The page shows this address for the user to confirm, then spends the
+   * ticket, which works once within half an hour. Sillage serves no extension: the Chrome Web
+   * Store does.
    */
   app.post('/api/user-browser/link-ticket', async (request): Promise<UserBrowserLinkTicketDto> => {
     const user = requireUser(request)

@@ -47,12 +47,6 @@ export const USER_BROWSER_CDP_PREFIX = '/api/user-browser/cdp/'
 /** Path prefix the browser tools post their calls to, followed by the conversation id. */
 export const USER_BROWSER_AGENT_PREFIX = '/api/user-browser/agent/'
 
-/**
- * Folder people pick in Chrome's “Load unpacked”: the one the download unzips to, and the one the
- * Desktop app writes in its data directory. `apps/desktop/src/ipc.ts` repeats it.
- */
-export const USER_BROWSER_EXTENSION_FOLDER = 'sillage-extension'
-
 /** Longest name of a linked browser. Agents pick a browser by name, so an account's names differ. */
 export const USER_BROWSER_LABEL_MAX = 60
 
@@ -232,29 +226,19 @@ export interface UserBrowserDeviceDto {
   enabled: boolean
   /** Extension version while connected, or the one Sillage last turned away as too old. */
   version: string | null
-  /**
-   * An older extension than this Sillage hands out: worth updating. Also set, while offline, for
-   * an extension Sillage turned away because it no longer speaks its protocol.
-   */
+  /** Offline because Sillage turned its extension away: it no longer speaks Sillage's protocol. */
   outdated: boolean
   heldTabs: number
 }
 
 export interface UserBrowserDevicesDto {
   devices: UserBrowserDeviceDto[]
-  /** The extension version a download from this Sillage carries; null when none is built. */
-  latestVersion: string | null
-}
-
-/** The extension the Desktop app wrote for this machine's Chrome, stamped like a download. */
-export interface UserBrowserExtensionFolderDto {
-  path: string
 }
 
 /**
  * What the extension's link page needs to link the browser it runs in: the address that browser
- * reaches Sillage at, and a single-use ticket. Sillage opens that page when it finds the extension
- * installed, from the Chrome Web Store for instance, with nothing stamped in it.
+ * reaches Sillage at, and a single-use ticket. Sillage opens that page once it finds the extension,
+ * installed from the Chrome Web Store, in the browser showing it.
  */
 export interface UserBrowserLinkTicketDto {
   instance: string
@@ -263,3 +247,13 @@ export interface UserBrowserLinkTicketDto {
 
 /** The page of the extension that links the browser it runs in; web pages may open it. */
 export const USER_BROWSER_LINK_PAGE = `${USER_BROWSER_EXTENSION_ORIGIN}/link.html`
+
+/** The extension's Chrome Web Store page, its only source: installed from there, it updates itself. */
+export const USER_BROWSER_STORE_URL = `https://chromewebstore.google.com/detail/${USER_BROWSER_EXTENSION_ID}`
+
+/**
+ * Sillage's page that hands a link ticket (in its fragment) to the extension of the browser opening
+ * it: the Desktop app opens it in the user's own browser, which has no session in the app.
+ * `apps/desktop/src/main.ts` repeats it.
+ */
+export const USER_BROWSER_LINK_BROWSER_PATH = '/link-browser'

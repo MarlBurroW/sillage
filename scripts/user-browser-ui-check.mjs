@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHmac, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
@@ -175,9 +175,9 @@ try {
     const response = await fetch(`${api}${path}`, { method, headers: { cookie } })
     return { status: response.status, body: response.status === 204 ? null : await response.json() }
   }
-  // No browser yet; the version a download carries is the extension just built.
-  const builtVersion = JSON.parse(await readFile(join(root, 'apps/browser-extension/dist/manifest.json'), 'utf8')).version
-  assert.deepEqual((await call('GET', '/api/user-browser/devices')).body, { devices: [], latestVersion: builtVersion })
+  // No browser yet, and Sillage serves no extension: the Chrome Web Store does.
+  assert.deepEqual((await call('GET', '/api/user-browser/devices')).body, { devices: [] })
+  assert.equal((await call('GET', '/api/user-browser/extension.zip')).status, 404, 'no download any more')
 
   // A page for the agent to act on.
   const site = createHttpServer((request, response) => {
@@ -189,16 +189,18 @@ try {
   processes.push({ kill: () => site.close() })
   const page = `http://127.0.0.1:${site.address().port}/`
 
-  // The download from Settings links a headed Chrome with no typing.
+  // A test browser links with no typing: the built extension plus a `config.json` holding a link
+  // ticket, as the link page would spend it. The store scenario below goes through the link page.
   const download = async (folder) => {
-    const response = await fetch(`${api}/api/user-browser/extension.zip`, { headers: { cookie } })
+    const response = await fetch(`${api}/api/user-browser/link-ticket`, { method: 'POST', headers: { cookie } })
     assert.equal(response.status, 200)
+    const link = await response.json()
+    assert.equal(link.instance, api, 'the ticket names the address it came from')
+    const unpacked = join(folder, 'sillage-extension')
     await mkdir(folder, { recursive: true })
-    await writeFile(join(folder, 'download.zip'), Buffer.from(await response.arrayBuffer()))
-    execFileSync('unzip', ['-q', join(folder, 'download.zip'), '-d', folder])
-    const stamped = JSON.parse(await readFile(join(folder, 'sillage-extension', 'config.json'), 'utf8'))
-    assert.equal(stamped.instance, api, 'the download names the address it came from')
-    return join(folder, 'sillage-extension')
+    await cp(join(root, 'apps/browser-extension/dist'), unpacked, { recursive: true })
+    await writeFile(join(unpacked, 'config.json'), JSON.stringify(link))
+    return unpacked
   }
   const xvfb = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1280x860x24', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] })
   processes.push(xvfb)
@@ -272,6 +274,53 @@ try {
     await context.close()
   }
 
+  // Without the extension, the dialog offers the Chrome Web Store, its only source. Back from the
+  // store it finds the extension by itself: here the probe of the link page starts answering, as it
+  // does once the store has installed the extension. The public link page, which the Desktop app
+  // opens in the user's browser, says the same without a session.
+  for (const [name, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const context = await ui.newContext({ viewport, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' })
+    await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
+    await context.route('https://chromewebstore.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Chrome Web Store</title>' }))
+    await context.addInitScript(() => {
+      const real = window.fetch
+      window.fetch = (input, init) => (String(input).startsWith('chrome-extension://') && window.__storeInstalled ? Promise.resolve(new Response(null)) : real(input, init))
+    })
+    const tab = await context.newPage()
+    await tab.goto(`${base}/settings/navigateur`)
+    await tab.locator('[data-user-browser-add]').first().click()
+    const storeLink = tab.locator('[data-user-browser-store]')
+    await storeLink.waitFor({ timeout: 15_000 })
+    assert.equal(await storeLink.getAttribute('href'), `https://chromewebstore.google.com/detail/${EXTENSION_ID}`)
+    assert.equal(await storeLink.getAttribute('target'), '_blank')
+    assert.equal(await tab.locator('[data-user-browser-download], [data-user-browser-method]').count(), 0, 'no download, no other way')
+    await tab.screenshot({ path: join(shots, `install-store-${name}.png`) })
+    if (name === 'desktop') {
+      const [store] = await Promise.all([context.waitForEvent('page'), storeLink.click()])
+      await store.waitForLoadState()
+      await tab.evaluate(() => { window.__storeInstalled = true })
+      await store.close()
+      await tab.bringToFront()
+      await tab.locator('[data-user-browser-link-here]').waitFor({ timeout: 10_000 })
+      await tab.screenshot({ path: join(shots, 'install-store-found.png') })
+    }
+    // Signed out, as the Desktop app's browser is: without a ticket the page says so; with one and
+    // no extension it offers the store, and the ticket leaves the address bar.
+    const visitor = await ui.newContext({ viewport, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' })
+    const linkPage = await visitor.newPage()
+    await linkPage.goto(`${base}/link-browser`)
+    await linkPage.getByText(/This link is incomplete|Ce lien est incomplet/).waitFor({ timeout: 15_000 })
+    // A fresh tab, as the Desktop app opens it: a fragment change alone reloads nothing.
+    const ticketPage = await visitor.newPage()
+    await ticketPage.goto(`${base}/link-browser#ticket=${'t'.repeat(32)}`)
+    await ticketPage.locator('[data-link-browser-store]').waitFor({ timeout: 15_000 })
+    assert.equal(new URL(ticketPage.url()).hash, '', 'the ticket leaves the address bar')
+    await ticketPage.screenshot({ path: join(shots, `link-browser-${name}.png`) })
+    await visitor.close()
+    await context.close()
+  }
+  log('without the extension: the store, its only source; back from the store, the dialog finds it; the link page works signed out')
+
   // A new link settles every waiting offer of the account, and the agent hears it. The link
   // dialog, open in Settings meanwhile, offers to name the new browser.
   await offer(conversations[2])
@@ -344,8 +393,8 @@ try {
     await tab.screenshot({ path: join(shots, `settings-${name}.png`) })
     await context.close()
   }
-  // A browser on an older extension is offered the download again, and the popup's “Update” lands
-  // on Settings with the download already open (`?link=1`).
+  // A browser turned away for its old extension is offered the store, and the popup's link button
+  // lands on Settings with the link dialog already open (`?link=1`).
   {
     const context = await ui.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' })
     await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
@@ -359,6 +408,7 @@ try {
     await tab.goto(`${base}/settings/navigateur`)
     await tab.locator('[data-user-browser-update]').click()
     await tab.locator('[data-user-browser-install]').waitFor()
+    await tab.locator('[data-user-browser-store]').waitFor()
     await tab.keyboard.press('Escape')
     await tab.locator('[data-user-browser-install]').waitFor({ state: 'detached' })
     await tab.screenshot({ path: join(shots, 'settings-update.png') })
@@ -366,7 +416,7 @@ try {
     await tab.locator('[data-user-browser-install]').waitFor()
     assert.ok(!new URL(tab.url()).searchParams.has('link'), 'the link parameter is consumed')
     await context.close()
-    log('an outdated browser is offered the download; ?link=1 opens it')
+    log('an outdated browser is offered the store; ?link=1 opens the dialog')
   }
 
   const devices = (await call('GET', '/api/user-browser/devices')).body.devices

@@ -2,7 +2,6 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { WebSocket as ServerSocket } from 'ws'
 import { z } from 'zod'
 import {
-  compareCliVersions,
   DEFAULT_USER_BROWSER_THEME,
   USER_BROWSER_LABEL_MAX,
   USER_BROWSER_PROOF_LABELS,
@@ -50,8 +49,6 @@ export interface BrowserView {
 export interface HubOptions {
   /** The account's look in Sillage, which the extension follows. */
   themeOf?: (userId: string) => UserBrowserTheme
-  /** The extension version this Sillage hands out, to tell outdated browsers. */
-  latestExtension?: () => string | null
 }
 
 /** Who a conversation belongs to, and what its tab group shows. */
@@ -97,17 +94,6 @@ export class UserBrowserHub implements RelayHost {
     return this.options.themeOf?.(userId) ?? DEFAULT_USER_BROWSER_THEME
   }
 
-  /** The extension version a download from this Sillage carries. */
-  latestExtension(): string | null {
-    return this.options.latestExtension?.() ?? null
-  }
-
-  /** Connected with an older extension than this Sillage hands out. */
-  private outdated(link: ExtensionLink): boolean {
-    const latest = this.latestExtension()
-    return latest !== null && (compareCliVersions(link.version, latest) ?? 0) < 0
-  }
-
   // Extension side.
 
   /** Runs the handshake on a fresh extension socket (enrollment or mutual proof), then registers it. */
@@ -146,8 +132,9 @@ export class UserBrowserHub implements RelayHost {
         return
       }
       this.tooOld.delete(device.id)
-      // Name, look and latest version ride along for the popup; older extensions ignore what they do not know.
-      socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce), label: device.label, theme: this.themeOf(device.userId), latest: this.latestExtension() } }))
+      // Name and look ride along for the popup. The Chrome Web Store keeps the extension up to date,
+      // so Sillage names no newer version (0.7.0 showed one when given `latest`).
+      socket.send(JSON.stringify({ event: 'welcome', params: { proof: sign(device.secret, USER_BROWSER_PROOF_LABELS.daemon + params.nonce), label: device.label, theme: this.themeOf(device.userId) } }))
       this.devices.touch(device.id, Date.now())
       this.register(new ExtensionLink(socket, device.id, device.userId, device.label, params.userAgent, params.version, params.enabled, params.actions ?? []))
     })
@@ -223,7 +210,7 @@ export class UserBrowserHub implements RelayHost {
         online: Boolean(link),
         enabled: link?.enabled ?? false,
         version: link?.version ?? this.tooOld.get(device.id) ?? null,
-        outdated: link ? this.outdated(link) : this.tooOld.has(device.id),
+        outdated: !link && this.tooOld.has(device.id),
         heldTabs: this.leasesOf(device.id).length,
       }
     })
@@ -295,7 +282,7 @@ export class UserBrowserHub implements RelayHost {
       const link = this.links.get(device.id)
       if (!link) return { deviceId: device.id, label: device.label, state: 'offline', isDefault: false, outdated: this.tooOld.has(device.id), tabs: [] }
       const tabs = link.enabled ? await link.send('tabs.list', {}).then((result) => result.tabs, () => null) : null
-      return { deviceId: device.id, label: link.label, state: tabs ? 'on' : 'off', isDefault: link === fallback, outdated: this.outdated(link), tabs: tabs ?? [] }
+      return { deviceId: device.id, label: link.label, state: tabs ? 'on' : 'off', isDefault: link === fallback, outdated: false, tabs: tabs ?? [] }
     }))
   }
 

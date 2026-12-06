@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { DesktopBridge, DesktopUpdateState } from '@sillage/protocol'
-import { DIAGNOSTIC_CHANNELS, EXTENSION_CHANNELS, REMOTE_ACCESS_CHANNELS, UPDATE_CHANNELS, WINDOW_CHANNELS } from './ipc'
+import { DIAGNOSTIC_CHANNELS, REMOTE_ACCESS_CHANNELS, UPDATE_CHANNELS, WINDOW_CHANNELS } from './ipc'
 
 /**
  * Expose update actions without giving the sandboxed renderer access to Node or IPC.
@@ -18,9 +18,6 @@ const bridge: DesktopBridge = {
   },
   remoteAccess: {
     changed: (enabled) => ipcRenderer.send(REMOTE_ACCESS_CHANNELS.changed, enabled),
-  },
-  browserExtension: {
-    reveal: () => ipcRenderer.invoke(EXTENSION_CHANNELS.reveal) as Promise<boolean>,
   },
   updates: {
     state: () => ipcRenderer.invoke(UPDATE_CHANNELS.state) as Promise<DesktopUpdateState>,

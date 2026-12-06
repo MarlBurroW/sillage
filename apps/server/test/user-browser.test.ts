@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { openDatabase, runMigrations, users } from '@sillage/db'
 import {
   DEFAULT_USER_BROWSER_THEME,
   USER_BROWSER_AGENT_PREFIX,
-  USER_BROWSER_EXTENSION_FOLDER,
   USER_BROWSER_MCP_SERVER_NAME,
   USER_BROWSER_EXTENSION_ID,
   USER_BROWSER_LEGACY_EXTENSION_ID,
   USER_BROWSER_EXTENSION_PATH,
+  USER_BROWSER_LINK_BROWSER_PATH,
   USER_BROWSER_PROOF_LABELS,
   USER_BROWSER_PROTOCOL_VERSION,
   type UserBrowserTheme,
@@ -25,7 +25,6 @@ import { createUserBrowserHub, userBrowserMcpServer, userBrowserNote } from '../
 import { composeEngine } from '../../browser-extension/scripts/engine.mjs'
 import { CLOSE, UserBrowserHub } from '../src/user-browser/hub.js'
 import { isExtensionHandshake } from '../src/http/extension-origin.js'
-import { writeExtensionFolder } from '../src/user-browser/package.js'
 import { userBrowserTheme } from '../src/user-browser/theme.js'
 import { callUserBrowserTool } from '../src/user-browser/tools.js'
 
@@ -245,17 +244,18 @@ test('the extension takes the account\'s look, on connection and when it changes
   assert.equal(theirs.sent.some((message) => message.method === 'device.theme'), false, 'another account\'s browser keeps its look')
 })
 
-test('a browser with an older extension than this Sillage hands out is flagged for an update', async () => {
+test('Sillage names no newer extension: the Chrome Web Store keeps it up to date', async () => {
   const devices = new MemoryDeviceStore()
-  const hub = new UserBrowserHub(devices, new EnrollmentTickets(), (id) => (id === 'conv' ? { userId: 'alex', title: 'Fix login', agent: 'claude' } : null), randomBytes(32), { latestExtension: () => '0.10.0' })
+  const hub = new UserBrowserHub(devices, new EnrollmentTickets(), (id) => (id === 'conv' ? { userId: 'alex', title: 'Fix login', agent: 'claude' } : null), randomBytes(32))
   const old = devices.create('alex', 'MacBook')
   const fresh = devices.create('alex', 'PC')
   const socket = connectBrowser(hub, old, { 'tabs.list': () => ({ tabs: [] }) })
   connectBrowser(hub, fresh, { 'tabs.list': () => ({ tabs: [] }) }, true, '0.10.0')
-  assert.equal((socket.sent.find((message) => message.event === 'welcome') as { params: { latest: string } }).params.latest, '0.10.0', 'the popup learns what Sillage offers')
-  assert.deepEqual(hub.devicesOf('alex').map(({ label, outdated }) => ({ label, outdated })), [{ label: 'MacBook', outdated: true }, { label: 'PC', outdated: false }], '0.4.0 is older than 0.10.0, numerically')
+  const welcome = socket.sent.find((message) => message.event === 'welcome') as { params: Record<string, unknown> }
+  assert.equal('latest' in welcome.params, false, 'a 0.7.0 popup would offer a download Sillage no longer serves')
+  assert.deepEqual(hub.devicesOf('alex').map(({ label, outdated }) => ({ label, outdated })), [{ label: 'MacBook', outdated: false }, { label: 'PC', outdated: false }])
   const list = await callUserBrowserTool(hub, 'conv', 'browser_tabs', { action: 'list' })
-  assert.match(list.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n'), /extension in "MacBook" is older than this Sillage's/)
+  assert.doesNotMatch(list.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n'), /older than this Sillage/)
 })
 
 test('agents see each browser by name and act in the one they name', async () => {
@@ -355,29 +355,9 @@ test('the extension falls back to the same default look as the protocol', async 
   assert.ok(source.includes(`DEFAULT_THEME: Theme = { mode: '${mode}', hue: ${hue}, tint: ${tint} }`))
 })
 
-test('the desktop app shows the folder the server writes', async () => {
-  const source = await readFile(fileURLToPath(new URL('../../desktop/src/ipc.ts', import.meta.url)), 'utf8')
-  assert.ok(source.includes(`EXTENSION_FOLDER = '${USER_BROWSER_EXTENSION_FOLDER}'`))
-})
-
-test('the desktop folder is rewritten in place with a new ticket', async (t) => {
-  const dist = await mkdtemp(join(tmpdir(), 'sillage-extension-dist-'))
-  const target = join(await mkdtemp(join(tmpdir(), 'sillage-extension-folder-')), USER_BROWSER_EXTENSION_FOLDER)
-  t.after(() => Promise.all([rm(dist, { recursive: true, force: true }), rm(dirname(target), { recursive: true, force: true })]))
-  await mkdir(join(dist, 'icons'), { recursive: true })
-  await writeFile(join(dist, 'manifest.json'), '{"version":"0.4.0"}')
-  await writeFile(join(dist, 'icons', 'on-16.png'), 'png')
-  await writeFile(join(dist, 'config.json'), '{"stale":true}')
-
-  writeExtensionFolder(dist, target, { instance: 'http://127.0.0.1:41000', ticket: 'first-ticket' })
-  assert.deepEqual(JSON.parse(await readFile(join(target, 'config.json'), 'utf8')), { instance: 'http://127.0.0.1:41000', ticket: 'first-ticket' })
-  assert.equal(await readFile(join(target, 'icons', 'on-16.png'), 'utf8'), 'png')
-
-  await writeFile(join(dist, 'manifest.json'), '{"version":"0.5.0"}')
-  writeExtensionFolder(dist, target, { instance: 'http://127.0.0.1:41000', ticket: 'second-ticket' })
-  assert.equal(JSON.parse(await readFile(join(target, 'config.json'), 'utf8')).ticket, 'second-ticket', 'a waiting extension reads the new ticket')
-  assert.equal(await readFile(join(target, 'manifest.json'), 'utf8'), '{"version":"0.5.0"}', 'an app update refreshes the files')
-  assert.deepEqual((await readdir(target)).sort(), ['config.json', 'icons', 'manifest.json'])
+test('the desktop app sends the link page to the user browser, at the path the protocol names', async () => {
+  const source = await readFile(fileURLToPath(new URL('../../desktop/src/main.ts', import.meta.url)), 'utf8')
+  assert.ok(source.includes(`new URL(url).pathname === '${USER_BROWSER_LINK_BROWSER_PATH}'`))
 })
 
 test('the browser tools server posts to the path the daemon serves', async () => {

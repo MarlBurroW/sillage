@@ -1,5 +1,5 @@
 export { cx } from './cx'
-export { Button, IconButton } from './Button'
+export { Button, buttonClass, IconButton } from './Button'
 export { Card, CardHeader, CardBody } from './Card'
 export { ChoiceList, type Choice } from './ChoiceList'
 export { ConfirmDialog } from './ConfirmDialog'
