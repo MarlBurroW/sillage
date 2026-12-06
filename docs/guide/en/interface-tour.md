@@ -25,6 +25,7 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | Your projects | One mark per project. Right-click a mark for {{ui:shell.project.settings}} and {{ui:shell.rail.remove}}. Drag marks to reorder them. |
 | {{ui:shell.rail.add}} | Choose which projects the rail keeps, or create one ({{ui:projects.create.title}}). A project opened this way and not kept stays in the rail until you pick another space. |
 | {{ui:radio.title}} | A switch for the radio player, not a space. |
+| {{ui:settings.appearance.title}} | A panel over the page with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). |
 | {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} | Full-width tool pages: [services-and-resources](services-and-resources.md) and [consumption](consumption.md). |
 | {{ui:shell.settings.label}} | All settings (see below). A dot shows an available update. |
 | Your initial | On Server, the account menu with {{ui:shell.logout}}. Desktop has no account to sign out of. |

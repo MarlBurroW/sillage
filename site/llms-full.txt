@@ -110,6 +110,7 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them. |
 | **Add to the rail** | Choose which projects the rail keeps, or create one (**New project**). A project opened this way and not kept stays in the rail until you pick another space. |
 | **Radio** | A switch for the radio player, not a space. |
+| **Appearance** | A panel over the page with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). |
 | **Services**, **Resources**, **Consumption** | Full-width tool pages: [services-and-resources](services-and-resources.md) and [consumption](consumption.md). |
 | **Settings** | All settings (see below). A dot shows an available update. |
 | Your initial | On Server, the account menu with **Log out**. Desktop has no account to sign out of. |
@@ -3650,6 +3651,12 @@ Most of Sillage's look and behaviour is yours to set, and the settings follow yo
 ### Appearance
 
 Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Reading**, **Fonts**, **Animations**, **Code** and **Agent**. Your visual choices follow your account on all your devices.
+
+#### From the rail
+
+The **Appearance** entry in the rail, above **Settings**, opens a short panel over the page, so you see each change on the conversation behind it. It holds the theme, the **Hue**, **Tint** and **Brightness**, the **Text size** and **Conversation width**, the tool display, the thinking display and the activity indicator. **All appearance settings** opens the full page for the rest.
+
+On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
 
 #### Interface: language, theme and session list
 

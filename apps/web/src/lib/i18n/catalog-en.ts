@@ -3888,6 +3888,10 @@ export const en = {
   'settings.language.description': 'Applies to the interface. Messages written by the CLIs stay in their own language.',
   'settings.theme.title': 'Theme and colors',
   'settings.theme.description': 'The hue drives surfaces and the accent.',
+  // Appearance panel opened from the rail
+  'quickAppearance.rail.detail': 'Theme, colors, reading',
+  'quickAppearance.theme.contrast': 'Contrast',
+  'quickAppearance.all': 'All appearance settings',
 
   // Thread activity (compaction, writing, tools, model changes)
   'activity.compaction.done': 'Context summarized',

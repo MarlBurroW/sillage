@@ -47,6 +47,7 @@
     "test:card-tags-ui": "node scripts/card-tags-ui-check.mjs",
     "test:topics-ui": "node scripts/topics-ui-check.mjs",
     "test:session-rows-ui": "node scripts/session-rows-ui-check.mjs",
+    "test:quick-appearance-ui": "node scripts/quick-appearance-ui-check.mjs",
     "test:board-ui": "node scripts/board-ui-check.mjs",
     "test:board-launch-ui": "node scripts/board-launch-ui-check.mjs",
     "test:board-worktrees-ui": "node scripts/board-worktrees-ui-check.mjs",

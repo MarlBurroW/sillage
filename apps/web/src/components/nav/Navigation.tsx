@@ -43,6 +43,8 @@ import { tourAnchor } from '../tour/steps'
  * - something that waits on the user's answer (a session's request, a decision) becomes a kind of
  *   row in Activity; a message that waits on nobody goes to Notifications;
  * - anything else belongs in settings or on the project page, reachable from the palette.
+ * The one exception: a few global controls used often sit at the foot of the rail and open no
+ * column (the radio switch, the appearance panel).
  */
 export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   /** Persistent beside the page; false for the phone drawer. */

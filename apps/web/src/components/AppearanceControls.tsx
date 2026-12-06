@@ -33,22 +33,28 @@ export function AppearanceControls({
   /** Visible sliders: themes do not react identically to every setting. */
   keys = ['hue', 'tint', 'lift'],
   swatches = true,
+  compact = false,
 }: {
   appearance: ReturnType<typeof useAppearance>
   keys?: AppearanceKey[]
   /** Surface strips convey nothing about typography settings. */
   swatches?: boolean
+  /**
+   * For a panel over the app: the app itself is the preview, so no hints, strips or reset row.
+   */
+  compact?: boolean
 }) {
   const { values, set, reset } = appearance
   const t = useTranslate()
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cx('flex flex-col', compact ? 'gap-1' : 'gap-4')}>
       {keys.map((name) => (
         <Slider
           key={name}
           name={name}
           value={values[name]}
+          hint={!compact}
           onChange={(value) => set(name, value)}
         />
       ))}
@@ -57,7 +63,7 @@ export function AppearanceControls({
        * Live preview follows html-applied sliders like the rest of the app. Show only for color
        * settings because surface strips reveal no typography changes.
        */}
-      <div className="flex items-center gap-2">
+      {compact ? null : <div className="flex items-center gap-2">
         {swatches ? (
           <div className="flex flex-1 overflow-hidden rounded-md border border-line">
             <span className="h-8 flex-1 bg-canvas" />
@@ -72,7 +78,7 @@ export function AppearanceControls({
         <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={() => reset(keys)}>
           {t('appearance.reset')}
         </Button>
-      </div>
+      </div>}
     </div>
   )
 }
@@ -90,10 +96,12 @@ const HUE_STOPS = Array.from({ length: 13 }, (_, index) => {
 function Slider({
   name,
   value,
+  hint: hinted,
   onChange,
 }: {
   name: AppearanceKey
   value: number
+  hint: boolean
   onChange: (value: number) => void
 }) {
   const setting = APPEARANCE_SETTINGS[name]
@@ -112,7 +120,7 @@ function Slider({
     <label className="flex flex-col gap-1">
       <span className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink-soft">
         <span className="min-w-0">
-          {title} <span className="block text-xs font-normal text-ink-faint">{hint}</span>
+          {title}{hinted ? <span className="block text-xs font-normal text-ink-faint">{hint}</span> : null}
         </span>
         <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs text-ink">
           {spectrum ? (
@@ -134,7 +142,7 @@ function Slider({
         step={setting.step}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className={cx('h-9 w-full', spectrum ? 'sg-hue-slider' : 'accent-[var(--sg-accent)]')}
+        className={cx('w-full', hinted ? 'h-9' : 'h-7 pointer-coarse:h-9', spectrum ? 'sg-hue-slider' : 'accent-[var(--sg-accent)]')}
         style={spectrum ? { background: `linear-gradient(90deg, ${HUE_STOPS})` } : undefined}
       />
     </label>

@@ -25,6 +25,7 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them. |
 | **Add to the rail** | Choose which projects the rail keeps, or create one (**New project**). A project opened this way and not kept stays in the rail until you pick another space. |
 | **Radio** | A switch for the radio player, not a space. |
+| **Appearance** | A panel over the page with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). |
 | **Services**, **Resources**, **Consumption** | Full-width tool pages: [services-and-resources](services-and-resources.md) and [consumption](consumption.md). |
 | **Settings** | All settings (see below). A dot shows an available update. |
 | Your initial | On Server, the account menu with **Log out**. Desktop has no account to sign out of. |

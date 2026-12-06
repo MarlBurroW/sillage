@@ -1,5 +1,5 @@
 ---
-source: b469a236b510
+source: 7e6f2a5d4c3a
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
@@ -26,6 +26,7 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 | Tes projets | Une pastille par projet. Clic droit sur une pastille pour {{ui:shell.project.settings}} et {{ui:shell.rail.remove}}. Glisse les pastilles pour les réordonner. |
 | {{ui:shell.rail.add}} | Choisir les projets que garde le rail, ou en créer un ({{ui:projects.create.title}}). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
 | {{ui:radio.title}} | Un interrupteur pour le lecteur radio, pas un espace. |
+| {{ui:settings.appearance.title}} | Un panneau par-dessus la page avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). |
 | {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} | Des pages d’outils en pleine largeur : [services-and-resources](services-and-resources.md) et [consumption](consumption.md). |
 | {{ui:shell.settings.label}} | Tous les réglages (voir plus bas). Un point signale une mise à jour disponible. |
 | Ton initiale | Sur Server, le menu du compte avec {{ui:shell.logout}}. Desktop n’a pas de compte dont se déconnecter. |

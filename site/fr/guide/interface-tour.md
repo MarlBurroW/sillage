@@ -25,6 +25,7 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 | Tes projets | Une pastille par projet. Clic droit sur une pastille pour **Réglages du projet** et **Retirer du rail**. Glisse les pastilles pour les réordonner. |
 | **Ajouter au rail** | Choisir les projets que garde le rail, ou en créer un (**Nouveau projet**). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
 | **Radio** | Un interrupteur pour le lecteur radio, pas un espace. |
+| **Apparence** | Un panneau par-dessus la page avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). |
 | **Services**, **Ressources**, **Consommation** | Des pages d’outils en pleine largeur : [services-and-resources](services-and-resources.md) et [consumption](consumption.md). |
 | **Paramètres** | Tous les réglages (voir plus bas). Un point signale une mise à jour disponible. |
 | Ton initiale | Sur Server, le menu du compte avec **Se déconnecter**. Desktop n’a pas de compte dont se déconnecter. |

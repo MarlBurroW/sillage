@@ -3880,6 +3880,10 @@ export const fr: Catalog = {
   'settings.language.description': "S'applique à l'interface. Les messages écrits par les CLI restent dans leur langue.",
   'settings.theme.title': 'Thème et couleurs',
   'settings.theme.description': "La teinte pilote les surfaces et l'accent.",
+  // Appearance panel opened from the rail
+  'quickAppearance.rail.detail': 'Thème, couleurs, lecture',
+  'quickAppearance.theme.contrast': 'Contrasté',
+  'quickAppearance.all': 'Tous les réglages d’apparence',
 
   // Thread activity (compaction, writing, tools, model changes)
   'activity.compaction.done': 'Contexte résumé',

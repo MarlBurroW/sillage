@@ -16,6 +16,12 @@ Most of Sillage's look and behaviour is yours to set, and the settings follow yo
 
 Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Reading**, **Fonts**, **Animations**, **Code** and **Agent**. Your visual choices follow your account on all your devices.
 
+### From the rail
+
+The **Appearance** entry in the rail, above **Settings**, opens a short panel over the page, so you see each change on the conversation behind it. It holds the theme, the **Hue**, **Tint** and **Brightness**, the **Text size** and **Conversation width**, the tool display, the thinking display and the activity indicator. **All appearance settings** opens the full page for the rest.
+
+On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
+
 ### Interface: language, theme and session list
 
 - **Language.** **Language** offers English and Français, each named in its own language. It applies to the interface only: messages written by the agents stay in their own language. The choice is made on each device.

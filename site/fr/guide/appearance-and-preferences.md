@@ -16,6 +16,12 @@ Presque tout l’aspect et le comportement de Sillage se règle à ta main, et l
 
 Ouvre **Réglages › Apparence**. Six onglets découpent la page : **Interface**, **Lecture**, **Polices**, **Animations**, **Code** et **Agent**. Tes choix visuels suivent ton compte sur tous tes appareils.
 
+### Depuis le rail
+
+L’entrée **Apparence** du rail, au-dessus de **Paramètres**, ouvre un court panneau par-dessus la page : tu vois chaque changement sur la conversation derrière. On y trouve le thème, la **Teinte**, l’**Intensité** et la **Luminosité**, la **Taille du texte** et la **Largeur de la conversation**, l’affichage des outils, celui de la réflexion et l’indicateur d’activité. **Tous les réglages d’apparence** ouvre la page complète pour le reste.
+
+Sur un téléphone, l’entrée se trouve dans le rail du tiroir : elle ferme le tiroir et ouvre le panneau en bas de l’écran, la conversation restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec **Fermer**.
+
 ### Interface : langue, thème et liste des sessions
 
 - **Langue.** **Langue** propose English et Français, chacun nommé dans sa propre langue. Elle ne touche que l’interface : les messages écrits par les agents restent dans leur langue. Le choix se fait appareil par appareil.

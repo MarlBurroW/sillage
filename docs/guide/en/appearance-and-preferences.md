@@ -5,7 +5,7 @@ summary: Change the theme, fonts, conversation width, session list and tool disp
 who: Appearance, language, sounds, radio and news belong to each account (language and sounds to each device). The dictation provider is global, so an administrator sets it; anyone dictates.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille", "{{ui:settings.title > settings.section.stt}} | /settings/dictee"]
-keywords: [theme, dark, light, contrast, font, language, french, english, sound, volume, radio, claude fm, rss, atom, feed, focus mode, concentration, microphone, voice, syntax]
+keywords: [theme, dark, light, contrast, quick settings, font, language, french, english, sound, volume, radio, claude fm, rss, atom, feed, focus mode, concentration, microphone, voice, syntax]
 features: [reading, news, dictation]
 related: [activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---
@@ -15,6 +15,12 @@ Most of Sillage's look and behaviour is yours to set, and the settings follow yo
 ## Appearance
 
 Open {{ui:settings.title > settings.section.appearance}}. Six tabs split the page: {{ui:appearance.category.interface}}, {{ui:appearance.category.reading}}, {{ui:appearance.category.fonts}}, {{ui:appearance.category.motion}}, {{ui:appearance.category.code}} and {{ui:appearance.category.tools}}. Your visual choices follow your account on all your devices.
+
+### From the rail
+
+The {{ui:settings.appearance.title}} entry in the rail, above {{ui:shell.settings.label}}, opens a short panel over the page, so you see each change on the conversation behind it. It holds the theme, the {{ui:appearance.hue.title}}, {{ui:appearance.tint.title}} and {{ui:appearance.lift.title}}, the {{ui:appearance.readingSize.title}} and {{ui:appearance.conversationWidth.title}}, the tool display, the thinking display and the activity indicator. {{ui:quickAppearance.all}} opens the full page for the rest.
+
+On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with {{ui:common.close}}.
 
 ### Interface: language, theme and session list
 

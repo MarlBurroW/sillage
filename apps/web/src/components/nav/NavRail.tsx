@@ -3,7 +3,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { NOTIFICATION_INBOX_SIZE, type ProjectDto } from '@sillage/protocol'
-import { Activity, Bell, ChartColumn, FlaskConical, Gauge, LogOut, MessageSquare, Minus, Plus, Radio, Search, Server, Settings, SlidersHorizontal } from 'lucide-react'
+import { Activity, Bell, ChartColumn, FlaskConical, Gauge, LogOut, MessageSquare, Minus, Palette, Plus, Radio, Search, Server, Settings, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { useTranslate } from '../../lib/i18n'
@@ -12,10 +12,12 @@ import { toggleRadio, useRadio, useRadioStation } from '../../lib/radio'
 import { PALETTE_SHORTCUT } from '../../lib/palette'
 import type { RailProjects } from '../../lib/rail-projects'
 import { Logo } from '../Logo'
+import { QuickAppearance } from '../QuickAppearance'
 import { ProjectMark } from '../ProjectMark'
 import { Tooltip, TooltipProvider } from '../ui/Tooltip'
 import { UpdateDot } from '../UpdateDot'
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, Menu, MenuItem, MenuLabel, cx } from '../ui'
+import { useNavChrome } from './chrome'
 import { countsLabel, swallowNextClick, useContextMenuEnabled, useDragSensors } from './shared'
 import { tourAnchor } from '../tour/steps'
 
@@ -63,6 +65,7 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
   const [list, ends] = useHiddenEnds(rail.kept.length, space)
   const radio = useRadio()
   const { data: station } = useRadioStation()
+  const { wide, onNavigate } = useNavChrome()
 
   const onDragEnd = (event: DragEndEvent) => {
     // Dragging ends with mouseup on the mark, causing a click: suppress it or reordering opens the project.
@@ -133,6 +136,10 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
           <RailEntry label={t('services.title')} current={space === 'services'} onClick={() => onSpace('services')} data-nav-space="services"><Server size={18} /></RailEntry>
           <RailEntry label={t('resources.title')} detail={t('resources.rail.hint')} current={space === 'resources'} onClick={() => onSpace('resources')} data-nav-space="resources"><Gauge size={18} /></RailEntry>
           <RailEntry label={t('consumption.title')} detail={t('consumption.rail.hint')} current={space === 'consumption'} onClick={() => onSpace('consumption')} data-nav-space="consumption"><ChartColumn size={18} /></RailEntry>
+          {/* Like the radio, a control rather than a space: it opens a panel over the page, not a column. */}
+          <QuickAppearance wide={wide} onLeaveDrawer={onNavigate} trigger={
+            <RailEntry label={t('settings.appearance.title')} detail={t('quickAppearance.rail.detail')} data-quick-appearance><Palette size={18} /></RailEntry>
+          } />
           <RailEntry label={t('shell.settings.label')} detail={updateNotice} current={space === 'settings'} onClick={() => onSpace('settings')} data-nav-space="settings">
             <span className="relative"><Settings size={18} />{updateNotice ? <UpdateDot /> : null}</span>
           </RailEntry>

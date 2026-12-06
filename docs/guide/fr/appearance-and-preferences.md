@@ -1,12 +1,12 @@
 ---
-source: d98b0a2272fb
+source: 27e5daa82672
 title: Régler ton apparence et tes préférences personnelles
 nav: Apparence et préférences
 summary: Change le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, la langue de l’interface, les sons, la radio, les flux d’actualités et la dictée.
 who: L’apparence, la langue, les sons, la radio et l’actualité sont propres à chaque compte (la langue et les sons, à chaque appareil). Le fournisseur de dictée est global : un administrateur le règle, chacun dicte.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille", "{{ui:settings.title > settings.section.stt}} | /settings/dictee"]
-keywords: [thème, sombre, clair, contraste, police, langue, français, anglais, son, volume, radio, claude fm, rss, atom, flux, mode concentration, micro, voix, coloration syntaxique]
+keywords: [thème, sombre, clair, contraste, réglages rapides, police, langue, français, anglais, son, volume, radio, claude fm, rss, atom, flux, mode concentration, micro, voix, coloration syntaxique]
 features: [reading, news, dictation]
 related: [activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---
@@ -16,6 +16,12 @@ Presque tout l’aspect et le comportement de Sillage se règle à ta main, et l
 ## Apparence
 
 Ouvre {{ui:settings.title > settings.section.appearance}}. Six onglets découpent la page : {{ui:appearance.category.interface}}, {{ui:appearance.category.reading}}, {{ui:appearance.category.fonts}}, {{ui:appearance.category.motion}}, {{ui:appearance.category.code}} et {{ui:appearance.category.tools}}. Tes choix visuels suivent ton compte sur tous tes appareils.
+
+### Depuis le rail
+
+L’entrée {{ui:settings.appearance.title}} du rail, au-dessus de {{ui:shell.settings.label}}, ouvre un court panneau par-dessus la page : tu vois chaque changement sur la conversation derrière. On y trouve le thème, la {{ui:appearance.hue.title}}, l’{{ui:appearance.tint.title}} et la {{ui:appearance.lift.title}}, la {{ui:appearance.readingSize.title}} et la {{ui:appearance.conversationWidth.title}}, l’affichage des outils, celui de la réflexion et l’indicateur d’activité. {{ui:quickAppearance.all}} ouvre la page complète pour le reste.
+
+Sur un téléphone, l’entrée se trouve dans le rail du tiroir : elle ferme le tiroir et ouvre le panneau en bas de l’écran, la conversation restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec {{ui:common.close}}.
 
 ### Interface : langue, thème et liste des sessions
 
