@@ -8,6 +8,7 @@ import { previewShares, users, type Db } from '@sillage/db'
 import { eq } from 'drizzle-orm'
 import { previewTargets } from './targets.js'
 import { PICKER_PATH, PICKER_SCRIPT, injectPicker } from './picker.js'
+import { allowFramingBy } from './frame-policy.js'
 
 export type PreviewShareRow = typeof previewShares.$inferSelect
 import type { Config } from '../config.js'
@@ -28,6 +29,8 @@ export interface PreviewTarget {
   userId: string
   /** A demo link: anyone with the address gets in, without signing in. */
   public?: boolean
+  /** Sillage origins that opened it, and so may frame it whatever the app's own frame policy. */
+  openers?: Set<string>
 }
 
 /** Public links re-check that their port still belongs to their owner at most this often. */
@@ -67,9 +70,13 @@ export class PreviewService {
    */
   /** `secure` follows the request that opens it: https behind a TLS proxy, http on a local test. */
   /** `path`, already checked by `previewPathSchema`, is where the sign-in link lands. */
-  open(userId: string, port: number, secure = true, path?: string): { address: string; url: string } {
+  /** `opener`, the origin of the Sillage page asking, joins those allowed to frame the preview. */
+  open(userId: string, port: number, secure = true, path?: string, opener?: string | null): { address: string; url: string } {
     const id = this.idOf(userId, port)
-    this.targets.set(id, { id, port, userId })
+    // Kept across reopenings: a tab on the tailnet address and one on the public address both frame it.
+    const openers = this.targets.get(id)?.openers ?? new Set<string>()
+    if (opener) openers.add(opener)
+    this.targets.set(id, { id, port, userId, openers })
     const address = this.address(userId, port, secure)
     const expires = Date.now() + SIGN_IN_TTL_MS
     const token = `${expires}.${this.sign(`sign-in:${id}:${expires}`)}`
@@ -233,6 +240,8 @@ export class PreviewService {
       if (target.public) headers['x-robots-tag'] = 'noindex, nofollow'
       // Absolute redirects to the loopback address the app believes it serves.
       if (typeof headers.location === 'string') headers.location = headers.location.replace(/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0):\d+/i, '')
+      // Demo links keep the app's frame policy: visitors open them in a tab of their own.
+      if (!target.public) allowFramingBy(headers, [...(target.openers ?? [])])
       const html = !target.public && reply.statusCode === 200 && /^text\/html/i.test(String(headers['content-type'] ?? '')) && !headers['content-encoding']
       if (!html) {
         res.writeHead(reply.statusCode ?? 502, headers)

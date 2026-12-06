@@ -21,7 +21,8 @@ export const DEFAULT_FRAME_POLICY = "frame-ancestors 'self'"
  * the inline boot script of `index.html` would need a hash kept in step with every edit.
  *
  * Dev-server previews never pass here: their listener (`previews/service.ts`) is a separate
- * server that relays the user's app untouched, so Sillage can frame it from another origin.
+ * server that relays the user's app with its own headers, only adding Sillage to the origins its
+ * frame policy accepts (`previews/frame-policy.ts`), so Sillage can frame it from another origin.
  * HSTS belongs to the HTTPS proxy in front, which knows whether TLS is in use.
  */
 export function registerSecurityHeaders(app: FastifyInstance): void {

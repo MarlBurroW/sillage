@@ -1594,7 +1594,7 @@ The **Preview** tab appears in the panel while a dev server of the project liste
 - **Pick an element for the message** and **Demo link**, on Server;
 - **Stop the server**: the tab then moves to the next server, so forgotten demos can be cleared one after another.
 
-The app receives requests addressed to `localhost`, so Vite, Next or Django need no allowed-hosts setting, and hot reload works. On Server, previews load through a host of their own, never Sillage's address, so the app's code cannot act with your Sillage session. Only ports you see under [services](services-and-resources.md) can be previewed.
+The app receives requests addressed to `localhost`, so Vite, Next or Django need no allowed-hosts setting, and hot reload works. On Server, previews load through a host of their own, never Sillage's address, so the app's code cannot act with your Sillage session. Apps that refuse to be framed (Django, Rails, Sillage itself) still show in the tab: Sillage adds itself to the sites their frame policy accepts, and demo links keep the app's policy unchanged. Desktop loads the port directly, so such an app stays blank there: open it in a tab. Only ports you see under [services](services-and-resources.md) can be previewed.
 
 On Desktop outside Linux, Sillage cannot list listening ports: type the port in **Port** and click **Open**.
 

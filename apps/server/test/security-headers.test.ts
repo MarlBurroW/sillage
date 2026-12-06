@@ -69,14 +69,16 @@ function get(port: number, host: string, path: string, cookie?: string): Promise
   })
 }
 
-test('security headers: dev-server previews stay embeddable and keep the app’s own headers', async (t) => {
+test('security headers: dev-server previews stay embeddable by the Sillage that opened them', async (t) => {
   const data = tempDir(t)
   const { db, sqlite } = openDatabase(join(data, 'sillage.db'))
   runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
   t.after(() => sqlite.close())
 
-  const upstream = createServer((_req, res) => {
-    res.writeHead(200, { 'content-type': 'text/plain', 'x-from-app': 'yes' })
+  // Like Sillage under test: a framing-averse app, on some of its pages.
+  const upstream = createServer((req, res) => {
+    const averse = req.url === '/averse' ? { 'content-security-policy': "frame-ancestors 'self'", 'x-frame-options': 'SAMEORIGIN' } : {}
+    res.writeHead(200, { 'content-type': 'text/plain', 'x-from-app': 'yes', ...averse })
     res.end('app')
   })
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve))
@@ -93,7 +95,8 @@ test('security headers: dev-server previews stay embeddable and keep the app’s
   await previews.listen()
   t.after(() => previews.close())
 
-  const opened = new URL(previews.open('user', appPort, false).url)
+  const opener = 'https://sillage.example.test'
+  const opened = new URL(previews.open('user', appPort, false, undefined, opener).url)
   const signIn = await get(previews.listenerPort, opened.host, `${opened.pathname}${opened.search}`)
   assert.equal(signIn.status, 302)
   const cookie = String(signIn.headers['set-cookie']).split(';')[0]!
@@ -105,4 +108,9 @@ test('security headers: dev-server previews stay embeddable and keep the app’s
   assert.equal(page.headers['content-security-policy'], undefined)
   assert.equal(page.headers['x-frame-options'], undefined)
   assert.equal(page.headers['referrer-policy'], undefined)
+
+  // The app's policy stays, the opener joins it: nested frames of the app and the Preview tab load.
+  const averse = await get(previews.listenerPort, opened.host, '/averse', cookie)
+  assert.equal(averse.headers['content-security-policy'], `frame-ancestors 'self' ${opener}`)
+  assert.equal(averse.headers['x-frame-options'], undefined)
 })

@@ -1,5 +1,5 @@
 ---
-source: 2611b1f08e1c
+source: 97f3a28e1d7d
 title: Prévisualiser ce qu’un agent construit
 nav: Aperçus
 summary: Ouvre le serveur de dev d’un agent dans le panneau avec rechargement à chaud, désigne un élément de la page pour l’envoyer à l’agent, et sur Server donne un lien de démo à des personnes sans compte.
@@ -39,7 +39,7 @@ L’onglet {{ui:panel.tab.preview}} apparaît dans le panneau tant qu’un serve
 - {{ui:preview.pick}} et {{ui:preview.share}}, sur Server ;
 - {{ui:preview.stop}} : l’onglet passe alors au serveur suivant, ce qui permet de vider les démos oubliées l’une après l’autre.
 
-L’application reçoit des requêtes adressées à `localhost` : Vite, Next ou Django n’ont besoin d’aucun réglage d’hôtes autorisés, et le rechargement à chaud passe. Sur Server, les aperçus se chargent par un hôte à eux, jamais l’adresse de Sillage, si bien que le code de l’application ne peut pas agir avec ta session Sillage. Seuls les ports visibles dans les [services](services-and-resources.md) peuvent être prévisualisés.
+L’application reçoit des requêtes adressées à `localhost` : Vite, Next ou Django n’ont besoin d’aucun réglage d’hôtes autorisés, et le rechargement à chaud passe. Sur Server, les aperçus se chargent par un hôte à eux, jamais l’adresse de Sillage, si bien que le code de l’application ne peut pas agir avec ta session Sillage. Les applications qui refusent d’être affichées dans un cadre (Django, Rails, Sillage lui-même) s’affichent quand même dans l’onglet : Sillage s’ajoute aux sites que leur politique accepte, et les liens de démo gardent la politique de l’application telle quelle. Desktop charge le port directement : une telle application y reste blanche, ouvre-la dans un onglet. Seuls les ports visibles dans les [services](services-and-resources.md) peuvent être prévisualisés.
 
 Sur Desktop hors Linux, Sillage ne peut pas lister les ports en écoute : saisis le port dans {{ui:preview.manual}} et clique sur {{ui:preview.manual.open}}.
 

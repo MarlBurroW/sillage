@@ -10,6 +10,7 @@ import { parseStopId, previewTargets, recordSeen, seenPreviews } from './targets
 import { canReadConversation } from '../http/routes/conversations.js'
 import { serviceView, type CliTaskStopper } from '../services/visible.js'
 import { HEALTH_PATH, type PreviewService, type PreviewShareRow } from './service.js'
+import { frameOpener } from './frame-policy.js'
 
 /** How long stopping waits for the server to be gone, so the thread and the list update at once. */
 const STOP_WAIT_MS = 5000
@@ -89,7 +90,8 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
     if (!(await targets(user.id, user.isAdmin)).some((target) => target.port === port)) {
       throw new HttpError(404, 'preview_target_unknown', 'Nothing of yours listens on this port.')
     }
-    return previews.open(user.id, port, request.protocol === 'https', path)
+    // The page asking frames the preview next: the origin guard already checked it is Sillage's.
+    return previews.open(user.id, port, request.protocol === 'https', path, frameOpener(request.headers.origin))
   })
 
   const shareDto = (row: PreviewShareRow, secure: boolean): PreviewShareDto => ({
