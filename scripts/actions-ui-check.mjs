@@ -97,7 +97,9 @@ try {
   const [seedCode] = await once(seed, 'exit')
   assert.equal(seedCode, 0, seed.diagnostics)
 
-  browser = await chromium.launch({ channel: process.env.ACTIONS_BROWSER ?? 'chromium', chromiumSandbox: true })
+  // Without WebGL the terminal keeps its DOM renderer, whose rows this check reads as text: the
+  // visible terminal otherwise draws on a canvas.
+  browser = await chromium.launch({ channel: process.env.ACTIONS_BROWSER ?? 'chromium', chromiumSandbox: true, args: ['--disable-webgl', '--disable-webgl2'] })
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: 'block' })
   await context.addInitScript((origin) => {
     if (window === window.top && location.origin === origin) localStorage.setItem('sillage.locale', 'fr')
