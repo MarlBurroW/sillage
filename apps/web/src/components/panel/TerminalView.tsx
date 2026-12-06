@@ -1,38 +1,59 @@
 import { FitAddon } from '@xterm/addon-fit'
+import { SearchAddon } from '@xterm/addon-search'
+import { Unicode11Addon } from '@xterm/addon-unicode11'
+import { WebLinksAddon } from '@xterm/addon-web-links'
+import type { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
+import { AArrowDown, AArrowUp, Maximize2, MessageSquarePlus, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { TerminalClientMessage, TerminalServerMessage } from '@sillage/protocol'
-import { cx } from '../ui'
 import '@xterm/xterm/css/xterm.css'
+import { prefillComposer, useComposerAvailable } from '../../lib/composer-ref'
 import { SYSTEM_FONT, currentFonts, loadFont, subscribeFonts } from '../../lib/fonts'
 import { translate, useTranslate } from '../../lib/i18n'
+import { showPreview } from '../../lib/panel'
+import { useOpenPreviewInTab, usePreviews } from '../../lib/previews'
+import { TerminalConnection } from '../../lib/terminal-connection'
+import { isWebLink, loopbackTarget } from '../../lib/terminal-links'
+import { subscribeTerminalFontSize, terminalFontSize, zoomTerminal } from '../../lib/terminal-prefs'
+import { subscribeTerminalTheme, terminalColors, terminalFontFamily, terminalTheme } from '../../lib/terminal-theme'
+import { IconButton, InfoHint, cx } from '../ui'
+import { TerminalKeys, controlCode } from './terminal/TerminalKeys'
+import { TerminalSearch } from './terminal/TerminalSearch'
 
 /**
- * Terminal connected to its PTY through a dedicated socket. Copy/paste determines web-shell
- * usability. Ctrl+C must retain SIGINT, the only way to interrupt commands; replacing it with copy
- * would break shells. Copy on selection like PuTTY, with explicit Ctrl+Shift+C; paste using Ctrl+V
- * or right-click. LAN HTTP access lacks navigator.clipboard, so every gesture needs a path
- * independent of it.
+ * Terminal connected to its PTY through a dedicated socket (`lib/terminal-connection.ts`), which
+ * reconnects by itself; every connection starts from a snapshot of the server's own copy of the
+ * screen. Copy/paste determines web-shell usability. Ctrl+C must retain SIGINT, the only way to
+ * interrupt commands; replacing it with copy would break shells. Copy on selection like PuTTY,
+ * with explicit Ctrl+Shift+C; paste using Ctrl+V or right-click. LAN HTTP access lacks
+ * navigator.clipboard, so every gesture needs a path independent of it.
  */
 
 /** The server PTY follows view size, but not every pixel of a resize gesture. */
 const RESIZE_DEBOUNCE_MS = 120
 
 /**
- * Resolve app tokens before passing to xterm. CSS var() cannot work in xterm's font measurement
- * context; silent failure prevents FitAddon dimensions and freezes initial terminal size regardless
- * of available space.
+ * Output written to xterm and not parsed yet. A browser that cannot keep up (a hidden tab, a slow
+ * phone) stops writing past this mark, drops what follows and asks for a snapshot once caught up:
+ * the screen skips ahead instead of memory growing.
  */
+const CLIENT_LAG_BYTES = 4 * 1024 * 1024
+
 /**
  * Write to clipboard even in insecure contexts. Fallback uses an offscreen textarea and
  * execCommand(copy), the only HTTP path, requiring a user gesture. It steals focus briefly, so
  * callers restore terminal focus.
  */
 function copyText(text: string) {
+  // The API can still refuse (no permission, page not focused): the fallback then has a go.
   if (navigator.clipboard) {
-    void navigator.clipboard.writeText(text)
+    navigator.clipboard.writeText(text).catch(() => copyWithSelection(text))
     return
   }
+  copyWithSelection(text)
+}
+
+function copyWithSelection(text: string) {
   const scratch = document.createElement('textarea')
   scratch.value = text
   scratch.setAttribute('readonly', '')
@@ -44,116 +65,319 @@ function copyText(text: string) {
   scratch.remove()
 }
 
-function readTokens(root: HTMLElement) {
-  const styles = getComputedStyle(root)
-  const token = (name: string) => styles.getPropertyValue(name).trim()
-
-  return {
-    fontFamily: token('--font-mono') || 'ui-monospace, monospace',
-    theme: {
-      background: token('--sg-sunken'),
-      foreground: token('--sg-ink'),
-      cursor: token('--sg-accent'),
-      cursorAccent: token('--sg-sunken'),
-      selectionBackground: token('--sg-accent-wash'),
-    },
-  }
+/** A fenced block for the composer, longer than any backtick run inside so it cannot close early. */
+function fenced(text: string): string {
+  const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map((match) => match[0].length))
+  const fence = '`'.repeat(longest + 1)
+  return `${fence}text\n${text.replace(/\s+$/, '')}\n${fence}`
 }
+
+type Status = 'connecting' | 'ready' | 'reconnecting' | 'exited' | 'closed'
 
 export function TerminalView({
   projectId,
   terminalId,
   /** Changes when the tab becomes visible: hidden xterm cannot measure itself. */
   visible,
+  /** Output arrived while this terminal was out of sight. */
+  onActivity,
+  /** The program rang the bell while this terminal was out of sight. */
+  onBell,
+  /** The user pressed Enter: the shell may have changed directory. */
+  onSubmit,
+  /** The process ended, or the snapshot says it had: the tab's state is stale. */
+  onEnded,
 }: {
   projectId: string
   terminalId: string
   visible: boolean
+  onActivity?: () => void
+  onBell?: () => void
+  onSubmit?: () => void
+  onEnded?: () => void
 }) {
   const t = useTranslate()
   const host = useRef<HTMLDivElement>(null)
-  const fit = useRef<FitAddon | null>(null)
+  const pageVisible = usePageVisible()
   /**
    * Current visibility in a ref rather than an effect closure. Initial mount precedes tab selection
    * and captures false; retaining it made resizing silently exit forever and froze initial width.
    */
   const shown = useRef(visible)
   shown.current = visible
-  const [status, setStatus] = useState<'connecting' | 'ready' | 'exited' | 'error'>('connecting')
+  const callbacks = useRef({ onActivity, onBell, onSubmit, onEnded })
+  callbacks.current = { onActivity, onBell, onSubmit, onEnded }
+
+  const [status, setStatus] = useState<Status>('connecting')
   const [message, setMessage] = useState<string | null>(null)
+  const [hasSelection, setHasSelection] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const [mismatch, setMismatch] = useState(false)
+  const [ctrl, setCtrl] = useState(false)
+  const [pasting, setPasting] = useState(false)
+  const [linkHint, setLinkHint] = useState<{ x: number; y: number; text: string } | null>(null)
+  const ctrlArmed = useRef(false)
+  ctrlArmed.current = ctrl
+
+  const composer = useComposerAvailable()
+  const { data: previews } = usePreviews()
+  const previewTab = useOpenPreviewInTab()
+  const previewsUsable = previews !== undefined && previews.mode !== 'unconfigured'
+  const links = useRef({ previewsUsable, openTab: previewTab.open })
+  links.current = { previewsUsable, openTab: previewTab.open }
+
+  /** What the React tree needs from the imperative terminal, set once it exists. */
+  const api = useRef<{
+    terminal: Terminal
+    connection: TerminalConnection
+    search: SearchAddon
+    claim: () => void
+    loadRenderer: () => void
+    dropRenderer: () => void
+  } | null>(null)
 
   useEffect(() => {
     const parent = host.current
     if (!parent) return
 
-    const tokens = readTokens(document.documentElement)
+    const theme = terminalTheme()
     const terminal = new Terminal({
-      fontFamily: tokens.fontFamily,
-      fontSize: 13,
+      fontFamily: terminalFontFamily(),
+      fontSize: terminalFontSize(),
       // Blinking cursors continuously redraw canvas even when the panel is open but unused.
       cursorBlink: false,
       convertEol: false,
       scrollback: 5000,
-      theme: tokens.theme,
+      theme,
+      // The unicode version and the search decorations are proposed APIs.
+      allowProposedApi: true,
+      // OSC 8 hyperlinks (`ls --hyperlink`, compilers): same routing as printed addresses.
+      linkHandler: {
+        activate: (event, uri) => openLink(event, uri),
+        hover: (event, uri) => hint(event, uri),
+        leave: () => setLinkHint(null),
+      },
     })
     const fitAddon = new FitAddon()
+    const search = new SearchAddon()
     terminal.loadAddon(fitAddon)
+    terminal.loadAddon(search)
+    // Same widths as the server's emulator (`screen.ts`) for emoji and CJK.
+    terminal.loadAddon(new Unicode11Addon())
+    terminal.unicode.activeVersion = '11'
+    terminal.loadAddon(
+      new WebLinksAddon((event, uri) => openLink(event, uri), {
+        hover: (event, uri) => hint(event, uri),
+        leave: () => setLinkHint(null),
+      }),
+    )
     terminal.open(parent)
 
-    fit.current = fitAddon
+    /**
+     * Queries a program sends (device attributes, cursor position, mode state, colours) are answered
+     * once, by the server, which sees each exactly once whatever the number of viewers, even with
+     * none, and with the pty's true size. Every viewer answering as well gave programs two or three
+     * answers, the extras reaching the shell as typed text (`^[[?1;2c`). This view stays quiet when
+     * the server says it answers; an older server leaves the answers to it, as before. Colour sets
+     * (OSC 10 with a colour, not `?`) still apply here.
+     */
+    let serverAnswers = false
+    const quiet = () => serverAnswers
+    const queryHandlers = [
+      terminal.parser.registerCsiHandler({ final: 'c' }, quiet), // DA1
+      terminal.parser.registerCsiHandler({ prefix: '>', final: 'c' }, quiet), // DA2
+      terminal.parser.registerCsiHandler({ final: 'n' }, quiet), // DSR, cursor position
+      terminal.parser.registerCsiHandler({ prefix: '?', final: 'n' }, quiet), // DEC DSR
+      terminal.parser.registerCsiHandler({ intermediates: '$', final: 'p' }, quiet), // DECRQM
+      terminal.parser.registerCsiHandler({ prefix: '?', intermediates: '$', final: 'p' }, quiet), // DECRQM, DEC modes
+      terminal.parser.registerDcsHandler({ intermediates: '$', final: 'q' }, quiet), // DECRQSS
+      ...[4, 10, 11, 12].map((code) => terminal.parser.registerOscHandler(code, (data) => serverAnswers && data.includes('?'))),
+    ]
 
-    const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` +
-        `/api/projects/${projectId}/terminal?terminalId=${encodeURIComponent(terminalId)}`,
-    )
-
-    const send = (payload: TerminalClientMessage) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload))
-    }
-
-    const pushSize = () => {
-      if (!shown.current) return
-      fitAddon.fit()
-      send({ t: 'resize', cols: terminal.cols, rows: terminal.rows })
-    }
-
-    /** The replay holds the queries of programs that ran before (Claude Code asks for the background colour and the device attributes). xterm answers them again while parsing it, and those answers would reach the shell as typed text: `^[]11;rgb:…^[[?1;2c` at the prompt. Whoever asked is gone, so they are dropped. */
-    let replaying = false
-
-    socket.onmessage = (event) => {
-      const payload = JSON.parse(String(event.data)) as TerminalServerMessage
-      if (payload.t === 'ready') {
-        replaying = true
-        terminal.write(payload.replay, () => {
-          replaying = false
-        })
-        setStatus(payload.exited ? 'exited' : 'ready')
-        pushSize()
-      } else if (payload.t === 'output') {
-        terminal.write(payload.data)
-      } else if (payload.t === 'exit') {
-        setStatus('exited')
-        setMessage(translate('terminal.shell.exited', { code: payload.code }))
-      } else {
-        setStatus('error')
-        setMessage(payload.message)
+    /** Loopback addresses open in the Preview tab (they name the server's machine); Ctrl or Cmd opens a browser tab instead. */
+    function openLink(event: MouseEvent, uri: string) {
+      if (!isWebLink(uri)) return
+      setLinkHint(null)
+      const target = loopbackTarget(uri)
+      const elsewhere = event.ctrlKey || event.metaKey
+      if (target && links.current.previewsUsable) {
+        if (elsewhere) links.current.openTab(target.port, target.path)
+        else showPreview(target.port, target.path)
+        return
       }
+      window.open(uri, '_blank', 'noopener,noreferrer')
     }
 
-    socket.onerror = () => {
-      setStatus('error')
-      setMessage('Connexion au terminal impossible.')
+    function hint(event: MouseEvent, uri: string) {
+      if (!isWebLink(uri)) return
+      const box = parent!.getBoundingClientRect()
+      const target = loopbackTarget(uri)
+      const text = target && links.current.previewsUsable
+        ? translate('terminal.link.preview', { port: target.port })
+        : translate('terminal.link.open')
+      setLinkHint({ x: event.clientX - box.left, y: event.clientY - box.top, text })
     }
+
+    // Size: a pty has one size for every viewer. The one a person uses claims it (on attach,
+    // focus, typing, becoming visible); the others show the same grid until they claim it back.
+    // The server echoes every resize to every viewer: a claim that lost a race learns it there.
+    let owner = false
+    let claimed: { cols: number; rows: number } | null = null
+    const proposed = () => {
+      const dims = fitAddon.proposeDimensions()
+      return dims && dims.cols > 0 && dims.rows > 0 && Number.isFinite(dims.cols) ? dims : null
+    }
+    const updateMismatch = () => {
+      const dims = proposed()
+      setMismatch(!owner && dims !== null && (dims.cols !== terminal.cols || dims.rows !== terminal.rows))
+    }
+    const claim = () => {
+      if (!shown.current) return
+      const dims = proposed()
+      if (!dims) return
+      owner = true
+      claimed = { cols: dims.cols, rows: dims.rows }
+      setMismatch(false)
+      if (dims.cols !== terminal.cols || dims.rows !== terminal.rows) terminal.resize(dims.cols, dims.rows)
+      connection.resize(dims.cols, dims.rows)
+    }
+
+    /** The replay holds the queries of programs that ran before (Claude Code asks for the background colour and the device attributes). xterm answers them again while parsing it, and those answers would reach the shell as typed text: `^[]11;rgb:…^[[?1;2c` at the prompt. Snapshots carry no queries; screens saved by earlier versions still do, so answers stay dropped while a snapshot is parsed. */
+    let replaying = false
+    let pending = 0
+    let dropping = false
+    /** Bumped by each snapshot: callbacks of writes queued before it no longer count. */
+    let generation = 0
+    let attached = false
+    let resyncTimer: number | null = null
+
+    const connection = new TerminalConnection(projectId, terminalId, {
+      onSnapshot: (replay, cols, rows, exited, answers) => {
+        serverAnswers = answers
+        dropping = false
+        pending = 0
+        replaying = true
+        if (resyncTimer !== null) window.clearTimeout(resyncTimer)
+        resyncTimer = null
+        const current = ++generation
+        // The first snapshot of this view is an attach: a visible view takes the size. Later
+        // ones (a resync, a relaunch) keep whoever had it, or a passive viewer would take the
+        // size from the person typing elsewhere.
+        const first = !attached
+        attached = true
+        // xterm parses writes later, in order: a reset or a resize applied now would come before
+        // output still queued, which would then be drawn over the snapshot. Everything goes
+        // through the queue.
+        terminal.write('', () => {
+          if (current !== generation) return
+          terminal.reset()
+          terminal.resize(cols, rows)
+        })
+        terminal.write(replay, () => {
+          if (current !== generation) return
+          replaying = false
+          if (owner || (first && shown.current)) claim()
+          else updateMismatch()
+        })
+        setStatus(exited ? 'exited' : 'ready')
+        setMessage(null)
+        if (exited) callbacks.current.onEnded?.()
+      },
+      onOutput: (data) => {
+        if (dropping) return
+        if (pending > CLIENT_LAG_BYTES) {
+          // Behind: stop here, let xterm finish, then redraw from a snapshot.
+          dropping = true
+          const current = generation
+          terminal.write('', () => {
+            if (current !== generation) return
+            connection.resync()
+            // A server older than this page ignores the request: reconnecting brings a snapshot too.
+            resyncTimer = window.setTimeout(() => connection.reconnect(), 5000)
+          })
+          return
+        }
+        const current = generation
+        pending += data.length
+        terminal.write(data, () => {
+          if (current === generation) pending -= data.length
+        })
+        if (!shown.current) callbacks.current.onActivity?.()
+      },
+      onExit: (code) => {
+        setStatus('exited')
+        setMessage(translate('terminal.shell.exited', { code }))
+        callbacks.current.onEnded?.()
+      },
+      onSize: (cols, rows) => {
+        // The echo of this view's own claim changes nothing.
+        if (owner && claimed?.cols === cols && claimed.rows === rows) return
+        owner = false
+        // In order with the output around it, like a snapshot.
+        const current = generation
+        terminal.write('', () => {
+          if (current !== generation) return
+          terminal.resize(cols, rows)
+          updateMismatch()
+        })
+      },
+      onState: (state, reason) => {
+        if (state === 'reconnecting') {
+          setStatus('reconnecting')
+          setMessage(translate('terminal.view.reconnecting'))
+        } else if (state === 'closed') {
+          setStatus('closed')
+          setMessage(
+            reason === 'unauthorized'
+              ? translate('terminal.view.sessionExpired')
+              : reason === 'terminal_not_found'
+                ? translate('terminal.view.gone')
+                : translate('terminal.view.connectionFailed'),
+          )
+        }
+      },
+    }, terminalColors(theme))
 
     const typed = terminal.onData((data) => {
-      if (!replaying) send({ t: 'input', data })
+      if (replaying) return
+      let input = data
+      // Ctrl from the touch key bar applies to the next typed character.
+      if (ctrlArmed.current) {
+        input = controlCode(data) ?? data
+        setCtrl(false)
+      }
+      if (!owner) claim()
+      connection.input(input)
+      if (input.includes('\r')) callbacks.current.onSubmit?.()
     })
+    const selected = terminal.onSelectionChange(() => setHasSelection(terminal.hasSelection()))
+    const rang = terminal.onBell(() => {
+      if (!shown.current) callbacks.current.onBell?.()
+    })
+    const focused = () => {
+      if (!owner) claim()
+    }
+    terminal.textarea?.addEventListener('focus', focused)
 
     /** Return false to prevent xterm sending the key to the PTY. */
     terminal.attachCustomKeyEventHandler((event) => {
-      if (event.type !== 'keydown' || !event.ctrlKey) return true
-
+      if (event.type !== 'keydown') return true
       const key = event.key.toLowerCase()
+      const mod = event.ctrlKey || event.metaKey
+
+      // Search: Ctrl+Shift+F, or Cmd+F on macOS where it does not reach the shell anyway.
+      if ((mod && event.shiftKey && key === 'f') || (event.metaKey && !event.shiftKey && key === 'f')) {
+        event.preventDefault()
+        setSearching(true)
+        return false
+      }
+      // Text size, instead of zooming the whole page.
+      if (mod && !event.altKey && !event.shiftKey && (key === '=' || key === '+' || key === '-' || key === '0')) {
+        event.preventDefault()
+        zoomTerminal(key === '-' ? -1 : key === '0' ? 0 : 1)
+        return false
+      }
+      if (!event.ctrlKey) return true
       if (event.shiftKey && key === 'c') {
         const selection = terminal.getSelection()
         if (selection) {
@@ -188,9 +412,14 @@ export function TerminalView({
     const onContextMenu = (event: MouseEvent) => {
       if (!navigator.clipboard) return
       event.preventDefault()
-      void navigator.clipboard.readText().then((text) => send({ t: 'input', data: text }))
+      void navigator.clipboard.readText().then((text) => terminal.paste(text))
     }
     parent.addEventListener('contextmenu', onContextMenu)
+
+    const refit = () => {
+      if (owner) claim()
+      else updateMismatch()
+    }
 
     /*
      * xterm measures its cell once per family name: re-apply the name after the chosen files are
@@ -203,42 +432,94 @@ export function TerminalView({
       void loadFont('mono', currentFonts().mono).then(() => {
         if (disposed) return
         terminal.options.fontFamily = 'monospace'
-        terminal.options.fontFamily = readTokens(document.documentElement).fontFamily
-        pushSize()
+        terminal.options.fontFamily = terminalFontFamily()
+        refit()
       })
     }
     const unsubscribeFonts = subscribeFonts(() => {
       // Back to the system font: nothing to wait for.
       if (currentFonts().mono === SYSTEM_FONT) {
-        terminal.options.fontFamily = readTokens(document.documentElement).fontFamily
-        pushSize()
+        terminal.options.fontFamily = terminalFontFamily()
+        refit()
       } else refreshFont()
     })
     // The cached font may still be loading when the panel opens (the first-render wait is capped).
     refreshFont()
+    const unsubscribeSize = subscribeTerminalFontSize(() => {
+      terminal.options.fontSize = terminalFontSize()
+      refit()
+    })
+    const unsubscribeTheme = subscribeTerminalTheme(() => {
+      const next = terminalTheme()
+      terminal.options.theme = next
+      connection.setColors(terminalColors(next))
+    })
 
     let timer: number | null = null
     const observer = new ResizeObserver(() => {
       if (timer !== null) window.clearTimeout(timer)
-      timer = window.setTimeout(pushSize, RESIZE_DEBOUNCE_MS)
+      timer = window.setTimeout(refit, RESIZE_DEBOUNCE_MS)
     })
     observer.observe(parent)
 
+    /**
+     * WebGL renders large output far faster than the DOM, but browsers cap live GL contexts: only
+     * the visible terminal holds one. Loaded on demand (its own chunk), dropped on context loss,
+     * when the DOM renderer takes over again.
+     */
+    let webgl: WebglAddon | null = null
+    let webglFailed = false
+    let webglLoading = false
+    const loadRenderer = () => {
+      if (webgl || webglFailed || webglLoading) return
+      webglLoading = true
+      void import('@xterm/addon-webgl')
+        .then(({ WebglAddon }) => {
+          webglLoading = false
+          if (disposed || !shown.current || webgl) return
+          try {
+            const addon = new WebglAddon()
+            addon.onContextLoss(() => {
+              addon.dispose()
+              if (webgl === addon) webgl = null
+            })
+            terminal.loadAddon(addon)
+            webgl = addon
+          } catch {
+            webglFailed = true
+          }
+        })
+        .catch(() => {
+          webglLoading = false
+          webglFailed = true
+        })
+    }
+    const dropRenderer = () => {
+      webgl?.dispose()
+      webgl = null
+    }
+
+    api.current = { terminal, connection, search, claim, loadRenderer, dropRenderer }
+
     return () => {
       disposed = true
+      api.current = null
       unsubscribeFonts()
+      unsubscribeSize()
+      unsubscribeTheme()
       if (timer !== null) window.clearTimeout(timer)
       observer.disconnect()
       parent.removeEventListener('mouseup', onMouseUp)
       parent.removeEventListener('contextmenu', onContextMenu)
+      terminal.textarea?.removeEventListener('focus', focused)
+      for (const handler of queryHandlers) handler.dispose()
       typed.dispose()
-      // Sockets closed before connection later emit error: detach handlers or StrictMode/unmounted
-      // sockets can overwrite successor state with connection failure.
-      socket.onmessage = null
-      socket.onerror = null
-      socket.close()
+      selected.dispose()
+      rang.dispose()
+      if (resyncTimer !== null) window.clearTimeout(resyncTimer)
+      connection.dispose()
+      dropRenderer()
       terminal.dispose()
-      fit.current = null
     }
     // Deliberately exclude visible from dependencies: otherwise tab switches rebuild terminals and
     // clear shell screens. shown holds current visibility.
@@ -246,11 +527,46 @@ export function TerminalView({
 
   /**
    * Becoming visible finally permits size measurement: hidden containers have zero width and
-   * FitAddon returns no dimensions.
+   * FitAddon returns no dimensions. The visible terminal also takes the size and the GL renderer.
    */
   useEffect(() => {
-    if (visible) fit.current?.fit()
+    const current = api.current
+    if (!current) return
+    if (visible) {
+      current.claim()
+      current.loadRenderer()
+    } else {
+      current.dropRenderer()
+      setSearching(false)
+    }
   }, [visible])
+
+  // Whether a person sees this terminal: a bell rung meanwhile becomes a notification only if not.
+  useEffect(() => {
+    api.current?.connection.setWatching(visible && pageVisible)
+  }, [visible, pageVisible])
+
+  const sendKey = (sequence: string) => api.current?.connection.input(sequence)
+  const sendArrow = (direction: 'A' | 'B' | 'C' | 'D') => {
+    const terminal = api.current?.terminal
+    if (!terminal) return
+    // Full-screen programs ask for application cursor keys (`ESC O A`), shells for normal ones.
+    sendKey(terminal.modes.applicationCursorKeysMode ? `\x1bO${direction}` : `\x1b[${direction}`)
+  }
+  const copyScreen = () => {
+    const terminal = api.current?.terminal
+    if (!terminal) return
+    if (terminal.hasSelection()) copyText(terminal.getSelection())
+    else {
+      terminal.selectAll()
+      copyText(terminal.getSelection())
+      terminal.clearSelection()
+    }
+  }
+  const sendSelection = () => {
+    const selection = api.current?.terminal.getSelection()
+    if (selection?.trim()) prefillComposer(fenced(selection))
+  }
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -258,7 +574,7 @@ export function TerminalView({
         <p
           className={cx(
             'shrink-0 px-2.5 py-1.5 text-[0.6875rem]',
-            status === 'error'
+            status === 'closed'
               ? 'sg-notice sg-notice-critical'
               : 'border-b border-line bg-surface-high text-ink-faint',
           )}
@@ -267,12 +583,130 @@ export function TerminalView({
         </p>
       ) : null}
 
-      {/* sg-terminal restores text selection disabled by shell dragging; without it copying is impossible. */}
-      <div ref={host} className="sg-terminal min-h-0 min-w-0 flex-1 bg-sunken p-1.5" />
+      <div className="relative min-h-0 min-w-0 flex-1">
+        {/* sg-terminal restores text selection disabled by shell dragging; without it copying is impossible. */}
+        <div ref={host} className="sg-terminal absolute inset-0 overflow-hidden bg-sunken p-1.5" />
+        {searching && api.current ? (
+          <TerminalSearch
+            search={api.current.search}
+            onClose={() => {
+              setSearching(false)
+              api.current?.terminal.focus()
+            }}
+          />
+        ) : null}
+        {linkHint ? (
+          <span
+            className="pointer-events-none absolute z-10 rounded border border-line bg-surface px-1.5 py-0.5 text-[0.625rem] text-ink shadow-sm"
+            style={{ left: linkHint.x + 12, top: linkHint.y + 14 }}
+          >
+            {linkHint.text}
+          </span>
+        ) : null}
+        {mismatch && status !== 'closed' ? (
+          <div className="absolute right-3 bottom-2 z-10">
+            <IconButton
+              label={t('terminal.fit')}
+              size="sm"
+              className="border border-line bg-surface shadow-sm"
+              onClick={() => api.current?.claim()}
+            >
+              <Maximize2 size={13} />
+            </IconButton>
+          </div>
+        ) : null}
+      </div>
 
-      <p className="shrink-0 border-t border-line px-2.5 py-1 text-[0.625rem] text-ink-faint">
-        {t('terminal.shortcuts')}
-      </p>
+      {pasting ? (
+        <PastePanel
+          onCancel={() => setPasting(false)}
+          onPaste={(text) => {
+            api.current?.terminal.paste(text)
+            setPasting(false)
+          }}
+        />
+      ) : null}
+
+      <TerminalKeys
+        ctrl={ctrl}
+        onToggleCtrl={() => setCtrl((value) => !value)}
+        onKey={sendKey}
+        onArrow={sendArrow}
+        onPaste={() => setPasting(true)}
+        onCopy={copyScreen}
+      />
+
+      <div className="flex shrink-0 items-center gap-0.5 border-t border-line px-1 py-0.5">
+        <InfoHint label={t('terminal.shortcuts.label')} size={13}>
+          <ul className="flex flex-col gap-1 text-xs">
+            {(['copy', 'paste', 'interrupt', 'search', 'zoom', 'links'] as const).map((item) => (
+              <li key={item}>{t(`terminal.shortcuts.${item}`)}</li>
+            ))}
+          </ul>
+        </InfoHint>
+        <span className="flex-1" />
+        {composer ? (
+          <IconButton label={t('terminal.sendSelection')} size="sm" onClick={sendSelection} disabled={!hasSelection}>
+            <MessageSquarePlus size={14} />
+          </IconButton>
+        ) : null}
+        <IconButton label={t('terminal.search.open')} size="sm" onClick={() => setSearching((open) => !open)}>
+          <Search size={14} />
+        </IconButton>
+        <IconButton label={t('terminal.zoom.out')} size="sm" onClick={() => zoomTerminal(-1)}>
+          <AArrowDown size={14} />
+        </IconButton>
+        <IconButton label={t('terminal.zoom.in')} size="sm" onClick={() => zoomTerminal(1)}>
+          <AArrowUp size={14} />
+        </IconButton>
+      </div>
     </div>
   )
+}
+
+/**
+ * Touch paste: a real text field, where the system's own paste gesture works on any device and
+ * over plain HTTP, then sent as a paste (bracketed when the program asked for it).
+ */
+function PastePanel({ onPaste, onCancel }: { onPaste: (text: string) => void; onCancel: () => void }) {
+  const t = useTranslate()
+  const [text, setText] = useState('')
+  return (
+    <div className="flex shrink-0 flex-col gap-1.5 border-t border-line bg-surface-high p-2">
+      <p className="text-xs text-ink-faint">{t('terminal.view.paste.hint')}</p>
+      <textarea
+        autoFocus
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onCancel()
+        }}
+        rows={3}
+        className="w-full resize-none rounded-md border border-line bg-surface p-2 font-mono text-xs text-ink outline-none focus:border-accent"
+      />
+      <div className="flex justify-end gap-1.5">
+        <button type="button" onClick={onCancel} className="rounded-md px-2.5 py-1 text-xs text-ink-faint hover:text-ink">
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          disabled={!text}
+          onClick={() => onPaste(text)}
+          className="rounded-md bg-accent px-2.5 py-1 text-xs text-accent-ink disabled:opacity-45"
+        >
+          {t('terminal.view.paste.send')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => document.visibilityState === 'visible')
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState === 'visible')
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+  return visible
 }

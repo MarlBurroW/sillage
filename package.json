@@ -74,6 +74,7 @@
     "test:palette-ui": "node scripts/palette-ui-check.mjs",
     "test:wall-ui": "node scripts/wall-ui-check.mjs",
     "test:actions-ui": "node scripts/actions-ui-check.mjs",
+    "test:terminal-ui": "node scripts/terminal-ui-check.mjs",
     "test:automations-ui": "node scripts/automations-ui-check.mjs",
     "test:board-github-ui": "node scripts/board-github-ui-check.mjs",
     "test:decisions-ui": "node scripts/decisions-ui-check.mjs",

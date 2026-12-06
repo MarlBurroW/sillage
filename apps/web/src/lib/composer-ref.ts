@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 /**
  * Paths sent from the explorer to the composer. Use events rather than state: there is only a
@@ -32,9 +32,22 @@ export function useComposerReferences(onReference: Listener): void {
 type TextListener = (text: string) => void
 
 const prefillListeners = new Set<TextListener>()
+const availabilityListeners = new Set<() => void>()
 
 export function prefillComposer(text: string): void {
   for (const listener of prefillListeners) listener(text)
+}
+
+/** Whether a composer is on the page to receive text: senders hide their button when none is. */
+export function useComposerAvailable(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      availabilityListeners.add(listener)
+      return () => availabilityListeners.delete(listener)
+    },
+    () => prefillListeners.size > 0,
+    () => false,
+  )
 }
 
 /** Same subscription pattern as drops: register once and invoke the latest callback. */
@@ -45,8 +58,10 @@ export function useComposerPrefill(onPrefill: TextListener): void {
   useEffect(() => {
     const listener: TextListener = (text) => latest.current(text)
     prefillListeners.add(listener)
+    for (const notify of availabilityListeners) notify()
     return () => {
       prefillListeners.delete(listener)
+      for (const notify of availabilityListeners) notify()
     }
   }, [])
 }

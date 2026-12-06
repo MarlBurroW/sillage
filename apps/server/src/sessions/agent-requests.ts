@@ -46,6 +46,7 @@ import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import type { SessionManager } from './session-manager.js'
 import { detach } from '../detach.js'
 import { ActionRequests } from './agent-requests-actions.js'
+import { TerminalRequests } from './agent-requests-terminals.js'
 import { NoticeRequests } from './agent-requests-notices.js'
 import { CardRequests } from './agent-requests-cards.js'
 import { SessionLaunches } from './agent-requests-launch.js'
@@ -84,6 +85,7 @@ export class AgentRequests {
   private readonly schedules: ScheduleRequests
   private readonly cards: CardRequests
   private readonly actionRequests: ActionRequests
+  private readonly terminalRequests: TerminalRequests
   private readonly sessionOps: SessionOperations
   private readonly notices: NoticeRequests | null
 
@@ -118,6 +120,7 @@ export class AgentRequests {
     this.schedules = new ScheduleRequests(ctx, this.configs, encryptionKey)
     this.cards = new CardRequests(ctx, sessions, board)
     this.actionRequests = new ActionRequests(ctx, actions)
+    this.terminalRequests = new TerminalRequests(terminals)
     this.sessionOps = new SessionOperations(ctx, sessions, log)
     this.notices = decisions && notifications ? new NoticeRequests(ctx, decisions, notifications) : null
   }
@@ -426,6 +429,10 @@ export class AgentRequests {
         this.settle(request.id, await this.actionRequests.run(requester, payload), false)
       } else if (request.kind === 'read_action_output') {
         this.settle(request.id, await this.actionRequests.output(requester, payload), false)
+      } else if (request.kind === 'list_terminals') {
+        this.settle(request.id, this.terminalRequests.list(requester, project), false)
+      } else if (request.kind === 'read_terminal') {
+        this.settle(request.id, await this.terminalRequests.read(requester, project, payload), false)
       } else if (request.kind === 'create_worktree') {
         this.settle(request.id, await this.worktreeRequests.create(requester, project, payload), false)
       } else if (request.kind === 'list_worktrees') {

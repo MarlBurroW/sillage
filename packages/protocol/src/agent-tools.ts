@@ -59,7 +59,7 @@ export const SILLAGE_TOOL_FAMILIES: Record<AgentToolFamily, readonly string[]> =
     'read_session', 'wait_for_session', 'message_session', 'steer_session', 'interrupt_session', 'reply_session'],
   automations: ['schedule_task', 'list_schedules', 'update_schedule', 'create_automation'],
   worktrees: ['create_worktree', 'list_worktrees', 'remove_worktree'],
-  actions: ['list_actions', 'register_action', 'remove_action', 'run_action', 'read_action_output'],
+  actions: ['list_actions', 'register_action', 'remove_action', 'run_action', 'read_action_output', 'list_terminals', 'read_terminal'],
   instructions: ['read_instructions', 'edit_instructions', 'write_instructions'],
   project: ['set_project_image', 'attach_project_folder', 'list_project_folders', 'list_mcp_servers', 'install_mcp_server', 'search_skills', 'install_skill'],
   /** The browser tools are a server of their own; these choose which browser they act in. */

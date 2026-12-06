@@ -37,7 +37,7 @@ async function harness(t: TestContext) {
   const terminals = new TerminalManager(config)
   t.after(() => terminals.shutdown())
   const runner = new ActionRunner(db, config, terminals)
-  const requests = new AgentRequests({ db, config }, {} as SessionManager, {} as AgentRegistry, runner)
+  const requests = new AgentRequests({ db, config }, {} as SessionManager, {} as AgentRegistry, runner, undefined, undefined, undefined, undefined, undefined, undefined, terminals)
 
   const mcp = async (name: string, args: object) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
@@ -193,4 +193,33 @@ test('a service URL fills in the port it listens on, and an agent changing it as
 
   const row = createAction(db, 'project', { label: 'Dev', kind: 'service', command: 'pnpm dev', url: 'http://host:{port}' }, null)
   assert.equal(updateAction(db, row, { url: 'http://elsewhere:{port}' }, 'agent').approvedAt, null)
+})
+
+test('an agent lists the panel terminals and reads one by id or title, without escapes', async (t) => {
+  const { dir, terminals, mcp } = await harness(t)
+  const empty = await mcp('list_terminals', {})
+  assert.match(empty.content[0]!.text, /No panel terminal is open/)
+
+  const opened = terminals.open('project', dir, { command: "printf 'TypeError: \\033[31mboom\\033[0m\\n'; exec sleep 30", title: 'shell 1', actionId: null }, 'owner')
+  const deadline = Date.now() + 5000
+  while (!(await terminals.output('project', opened.id)).text.includes('boom') && Date.now() < deadline) {
+    await new Promise((done) => setTimeout(done, 50))
+  }
+
+  const listed = await mcp('list_terminals', {})
+  assert.match(listed.content[0]!.text, new RegExp(`“shell 1” \\(shell, id ${opened.id}\\): running`))
+  assert.match(listed.content[0]!.text, /the project workspace/)
+
+  for (const terminal of [opened.id, 'Shell 1']) {
+    const read = await mcp('read_terminal', { terminal })
+    assert.equal(read.isError, undefined, read.content[0]?.text)
+    assert.match(read.content[0]!.text, /\nTypeError: boom\n/)
+    assert.doesNotMatch(read.content[0]!.text, /\x1b/)
+  }
+
+  const unknown = await mcp('read_terminal', { terminal: 'nope' })
+  assert.equal(unknown.isError, true)
+  assert.match(unknown.content[0]!.text, /No terminal “nope”/)
+  const tooMany = await mcp('read_terminal', { terminal: opened.id, lines: 9999 })
+  assert.equal(tooMany.isError, true)
 })

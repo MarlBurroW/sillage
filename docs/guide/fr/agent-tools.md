@@ -1,5 +1,5 @@
 ---
-source: d2ec93d3a819
+source: 98c3734e8bef
 title: Choisir les outils que Sillage donne à tes agents
 nav: Outils des agents
 summary: Active ou coupe les familles d’outils de Sillage pour toute l’instance et pour chaque projet, et sache quels outils restent toujours actifs.
@@ -32,7 +32,7 @@ coupée.
 | {{ui:agentTools.family.coordination}} | Lancer des sessions, écrire à une autre ou l’attendre, déplacer une session vers son projet | Active |
 | {{ui:agentTools.family.automations}} | Planifier du travail récurrent ou différé, consulter et modifier les tâches planifiées, créer des automatisations par webhook | Active |
 | {{ui:agentTools.family.worktrees}} | Créer, lister et nettoyer les worktrees que Sillage suit | Active |
-| {{ui:agentTools.family.actions}} | Lister, proposer et lancer les boutons du projet (serveur de dev, tests, scripts) | Active |
+| {{ui:agentTools.family.actions}} | Lister, proposer et lancer les boutons du projet (serveur de dev, tests, scripts), et lire les terminaux du panneau | Active |
 | {{ui:agentTools.family.instructions}} | Lire et modifier les consignes partagées quand tu donnes une règle durable | Active |
 | {{ui:agentTools.family.project}} | Image du projet, dossiers rattachés, serveurs MCP et skills à proposer | Active |
 | {{ui:agentTools.family.browser}} | Un navigateur sans fenêtre que les agents pilotent, que tu peux regarder et reprendre | Coupée |

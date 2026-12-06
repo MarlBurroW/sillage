@@ -27,7 +27,7 @@ Claude Code loads tools on demand. A family you never use is better switched off
 | **Coordination** | Start sessions, message or wait for another one, move a session to its project | On |
 | **Schedules and automations** | Schedule recurring or deferred work, review and change scheduled tasks, create webhook automations | On |
 | **Worktrees** | Create, list and clean up worktrees Sillage tracks | On |
-| **Project actions** | List, propose and run the project's buttons (dev server, tests, scripts) | On |
+| **Actions and terminals** | List, propose and run the project's buttons (dev server, tests, scripts), and read the panel terminals | On |
 | **Instructions** | Read and edit the shared instructions when you give a lasting rule | On |
 | **Project setup** | Project image, attached folders, MCP servers and skills to propose | On |
 | **Browser** | A headless browser agents drive, which you can watch and take over | Off |

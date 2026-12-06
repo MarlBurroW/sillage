@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { conversations, worktrees } from '@sillage/db'
-import { openTerminalBodySchema, renameTerminalBodySchema, type TerminalDto } from '@sillage/protocol'
+import { openTerminalBodySchema, renameTerminalBodySchema, reorderTerminalsBodySchema, type TerminalDto } from '@sillage/protocol'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { TerminalError, type TerminalManager } from '../../terminals/terminal-manager.js'
 import type { AppContext } from '../context.js'
@@ -21,6 +21,13 @@ export function registerTerminalRoutes(
     if (!project) throw new HttpError(404, 'project_not_found', 'Project not found.')
     return project
   }
+
+  const liveWorktree = (projectId: string, path: string) =>
+    ctx.db
+      .select({ id: worktrees.id })
+      .from(worktrees)
+      .where(and(eq(worktrees.projectId, projectId), eq(worktrees.path, path), isNull(worktrees.removedAt)))
+      .get() !== undefined
 
   /** Translates manager rejections to HTTP responses without rewriting messages. */
   const wrap = <T>(action: () => T): T => {
@@ -63,21 +70,46 @@ export function registerTerminalRoutes(
     } else if (body.cwd && body.cwd !== project.workspacePath) {
       // Restarting interrupted shells requires the requested directory to still exist
       // inside the project; unrestricted paths would open shells anywhere on its behalf.
-      const worktree = ctx.db
-        .select({ id: worktrees.id })
-        .from(worktrees)
-        .where(
-          and(eq(worktrees.projectId, id), eq(worktrees.path, body.cwd), isNull(worktrees.removedAt)),
-        )
-        .get()
-      if (!worktree) {
+      if (!liveWorktree(id, body.cwd)) {
         throw new HttpError(404, 'terminal_cwd_gone', 'This directory is no longer part of the project.')
       }
       cwd = body.cwd
     }
 
-    const terminal = wrap(() => terminals.open(id, cwd))
+    const terminal = wrap(() => terminals.open(id, cwd, undefined, user.id))
     return reply.status(201).send(terminal)
+  })
+
+  /** A new shell in an ended shell's tab and directory, below its last screen. */
+  app.post('/api/projects/:id/terminals/:terminalId/relaunch', async (request) => {
+    const user = requireUser(request)
+    const { id, terminalId } = request.params as { id: string; terminalId: string }
+    const project = guard(id, user.id)
+
+    const terminal = terminals.find(id, terminalId)
+    if (!terminal) throw new HttpError(404, 'terminal_not_found', 'Terminal not found.')
+    // Same rule as opening in a directory: the workspace, or a worktree still in the project.
+    // Action terminals (which may sit in a subdirectory) are refused by the manager instead.
+    if (!terminal.actionId && terminal.cwd !== project.workspacePath && !liveWorktree(id, terminal.cwd)) {
+      throw new HttpError(404, 'terminal_cwd_gone', 'This directory is no longer part of the project.')
+    }
+    try {
+      return await terminals.relaunch(id, terminalId)
+    } catch (err) {
+      if (err instanceof TerminalError) {
+        throw new HttpError(err.code === 'terminal_not_found' ? 404 : 409, err.code, err.message)
+      }
+      throw err
+    }
+  })
+
+  /** Tab order, shared like the tabs: anyone who uses the terminals arranges them. */
+  app.put('/api/projects/:id/terminals/order', async (request): Promise<TerminalDto[]> => {
+    const user = requireUser(request)
+    const { id } = request.params as { id: string }
+    guard(id, user.id)
+    const { ids } = reorderTerminalsBodySchema.parse(request.body)
+    return terminals.reorder(id, ids)
   })
 
   app.patch('/api/projects/:id/terminals/:terminalId', async (request) => {

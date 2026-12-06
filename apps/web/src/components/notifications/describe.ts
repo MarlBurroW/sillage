@@ -1,5 +1,5 @@
-import { ArrowUpRight, Bell, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, Globe, Hourglass, KeyRound, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
-import { NOTIFICATIONS_PATH, conversationPath, notificationPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
+import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, Globe, Hourglass, KeyRound, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
+import { NOTIFICATIONS_PATH, conversationPath, notificationPath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/attachments'
 import { openDecision } from '../../lib/decisions'
@@ -88,6 +88,15 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         detail: t('notifications.browserSite.detail', { profile: notification.profileName }),
         openLabel: t('notifications.browserSite.open'),
         target: { to: `/browser-profiles/${notification.profileId}?tab=sites` },
+      }
+    case 'terminal':
+      return {
+        icon: BellRing,
+        title: t('notifications.terminal.title'),
+        headline: notification.terminalTitle,
+        detail: notification.projectName,
+        openLabel: t('notifications.terminal.open'),
+        target: { to: terminalPath(notification.projectId, notification.terminalId) },
       }
     case 'credentialExpiry':
       return {
@@ -187,6 +196,8 @@ export function senderOf(notification: NotificationDto): string {
       return data.conversationTitle
     case 'browserSite':
       return data.profileName
+    case 'terminal':
+      return data.projectName
     default:
       return 'Sillage'
   }

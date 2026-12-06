@@ -1,7 +1,8 @@
 /**
- * Plain text from a terminal byte stream, for readers that are not terminals (agents reading an
- * action's output). Escape sequences are dropped rather than interpreted: colors and titles carry
- * nothing a reader needs, and a full emulator would be heavy for that. Carriage returns are the
+ * Plain text from a byte stream meant for a terminal but never shown in one (a service's systemd
+ * journal, read by agents). Panel terminals have an emulator of their own (`screen.ts`), whose
+ * screen is exact. Escape sequences are dropped rather than interpreted: colors and titles carry
+ * nothing a reader needs. Carriage returns are the
  * exception, since progress bars and spinners redraw one line with them: keeping only what the
  * last redraw wrote turns hundreds of frames into the line a person last saw.
  */

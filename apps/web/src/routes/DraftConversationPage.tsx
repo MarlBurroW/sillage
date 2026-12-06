@@ -1,7 +1,7 @@
 import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
 import { configAccount, conversationPath } from '@sillage/protocol'
 import { EyeOff, History, SquareKanban, X } from 'lucide-react'
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -41,7 +41,7 @@ import { useAllConversations, useCreateConversation } from '../lib/conversations
 import { useProjects } from '../lib/projects'
 import { useRememberProjectView } from '../lib/project-view'
 import { locale, useTranslate } from '../lib/i18n'
-import { usePanelPresence } from '../lib/panel'
+import { showTerminal, usePanelPresence } from '../lib/panel'
 import { useUserSettings } from '../lib/user-settings'
 import { useTopics } from '../lib/topics'
 import { TopicSelect } from '../components/TopicSelect'
@@ -202,6 +202,12 @@ export function DraftConversationPage() {
   // Only a topic the project still has counts; a stale link falls back to none.
   const { data: topics } = useTopics(projectId)
   const requestedTopic = projectId ? params.get('topic') : null
+
+  // A terminal's notification leads here (`terminalPath`): open the panel on it, once.
+  const requestedTerminal = projectId ? params.get('terminal') : null
+  useEffect(() => {
+    if (requestedTerminal) showTerminal(requestedTerminal)
+  }, [requestedTerminal])
   const [topicId, setTopicId] = useState<string | null>(null)
   const [topicTouched, setTopicTouched] = useState(false)
   const suggestedTopic = requestedTopic ?? card?.topicId ?? null

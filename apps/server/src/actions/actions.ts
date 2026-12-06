@@ -374,7 +374,7 @@ export class ActionRunner {
     if (latest?.alive && waitMs > 0) await this.terminals.waitForExit(row.projectId, latest.id, waitMs)
     // Read again after the wait: a click may have replaced the run meanwhile.
     const terminal = this.terminals.latestForAction(row.projectId, row.id)
-    const screen = terminal ? this.screen(row.projectId, terminal.id) : null
+    const screen = terminal ? await this.screen(row.projectId, terminal.id) : null
     if (!terminal || !screen) {
       return { source: 'none', state: 'never', exitCode: null, startedAt: null, cwd: null, ports: [], text: '', omitted: 0, bufferTruncated: false }
     }
@@ -397,9 +397,9 @@ export class ActionRunner {
   }
 
   /** Null when the terminal was closed between finding and reading it. */
-  private screen(projectId: string, terminalId: string) {
+  private async screen(projectId: string, terminalId: string) {
     try {
-      return this.terminals.output(projectId, terminalId)
+      return await this.terminals.output(projectId, terminalId)
     } catch (err) {
       if (err instanceof TerminalError) return null
       throw err

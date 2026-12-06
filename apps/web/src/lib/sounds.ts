@@ -46,6 +46,7 @@ const EVENT_OF: Record<NotificationKind, SoundEvent> = {
   scheduleFailed: 'problem',
   credentialExpiry: 'problem',
   browserSite: 'problem',
+  terminal: 'attention',
   storage: 'problem',
   update: 'attention',
   notice: 'attention',

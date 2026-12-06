@@ -1,14 +1,14 @@
 ---
-source: bb076d8ee556
+source: 3836337c172a
 title: Utiliser les terminaux et les actions de projet
 nav: Terminaux et actions
 summary: Ouvre des shells à côté de la conversation, et enregistre tes commandes récurrentes (tests, serveurs de dev, scripts) comme actions de projet à lancer en un clic, y compris celles que les agents te proposent.
 who: Toute personne qui peut ouvrir le projet, membres d’un projet partagé compris, utilise les terminaux et crée, modifie, lance et supprime les actions. Une action écrite par un agent doit être approuvée avant de s’exécuter.
 editions: [desktop, server]
 where: ["{{ui:tour.step.panel.title > panel.tab.terminals}}", "{{ui:tour.step.panel.title > panel.tab.actions}}", "{{ui:actions.launcher.label}} | /p/:project/c/new", "{{ui:tour.step.palette.title}}"]
-keywords: [shell, console, pty, powershell, test, serveur de dev, script, bouton, systemd, logs, lancer, service, tâche, approuver, relire, palette de commandes]
+keywords: [shell, console, pty, powershell, test, serveur de dev, script, bouton, systemd, logs, lancer, service, tâche, approuver, relire, palette de commandes, rechercher, zoom, renommer, cloche, reconnexion, localhost, touches du téléphone, read_terminal]
 features: [terminals, project-actions]
-related: [files-editor-git, worktrees, previews, services-and-resources, agent-tools, projects]
+related: [files-editor-git, worktrees, previews, services-and-resources, agent-tools, projects, activity-and-notifications]
 ---
 
 Le panneau contient un shell pour les vérifications à la main, et la liste des actions du projet : des commandes nommées que tu lances d’un bouton au lieu de les retaper. Les deux travaillent dans le dossier de la conversation, worktree compris, ou dans le dossier du projet quand tu n’es pas dans une conversation.
@@ -17,17 +17,35 @@ Le panneau contient un shell pour les vérifications à la main, et la liste des
 
 1. Ouvre l’onglet {{ui:panel.tab.terminals}} du panneau.
 2. Clique sur {{ui:terminal.new}}. Un shell s’ouvre dans le dossier de travail de la conversation, ou dans le dossier du projet depuis une vue de projet.
-3. Tape dedans. L’onglet nomme le dossier (un worktree affiche le nom de son répertoire, le dossier du projet affiche {{ui:terminal.dir.workspace}}).
+3. Tape dedans. L’onglet nomme l’endroit où se trouve le shell et suit tes `cd` : {{ui:terminal.dir.workspace}} pour le dossier du projet, sinon le nom du répertoire (un worktree affiche le sien).
 
-Un terminal continue de tourner quand tu fermes le panneau, changes d’onglet ou quittes la page. Un point vert sur l’onglet signifie que le shell est vivant, gris qu’il est terminé, rouge qu’il s’est terminé sur un code d’erreur. Ferme un onglet avec sa croix.
+Un terminal continue de tourner quand tu fermes le panneau, changes d’onglet ou quittes la page. Un point vert sur l’onglet signifie que le shell est vivant, gris qu’il est terminé, rouge qu’il s’est terminé sur un code d’erreur. Un anneau autour du point signale une sortie que tu n’as pas encore vue, et une cloche un terminal qui a sonné pendant que tu regardais ailleurs. Double-clique sur un onglet pour le renommer, fais-le glisser pour le déplacer (après un appui long sur un écran tactile), et ferme-le avec sa croix. L’ordre est celui du projet, le même sur chaque appareil.
 
-- Sélectionne du texte pour le copier, colle avec <kbd>Ctrl</kbd> + <kbd>V</kbd> ou un clic droit, interromps avec <kbd>Ctrl</kbd> + <kbd>C</kbd>. La ligne sous le terminal rappelle ces touches.
 - Un projet contient au plus 6 terminaux. Ils appartiennent au projet : toute personne qui peut l’ouvrir les voit, et ils sont les mêmes sur chaque appareil.
-- Après un redémarrage de Sillage, un shell qui tournait s’affiche avec son dernier écran ; clique sur {{ui:terminal.relaunch}} pour en démarrer un nouveau dans le même dossier.
 - Les terminaux Windows ouvrent PowerShell, de préférence PowerShell 7 s’il est installé.
 
 > [!NOTE]
 > Un terminal est un vrai shell sur l’hôte, sous le compte de Sillage. Sur Server, les membres d’un projet partagé peuvent aussi s’en servir.
+
+## Travailler dans un terminal
+
+- Sélectionne du texte pour le copier (ou <kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>C</kbd>), colle avec <kbd>Ctrl</kbd> + <kbd>V</kbd> ou un clic droit, interromps avec <kbd>Ctrl</kbd> + <kbd>C</kbd>. L’icône {{ui:terminal.shortcuts.label}} sous le terminal rappelle ces touches.
+- {{ui:terminal.search.open}} (<kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>F</kbd>) cherche dans l’historique : <kbd>Entrée</kbd> passe au résultat suivant, <kbd>Maj</kbd> + <kbd>Entrée</kbd> au précédent.
+- {{ui:terminal.zoom.in}} et {{ui:terminal.zoom.out}} (<kbd>Ctrl</kbd> + <kbd>=</kbd> et <kbd>Ctrl</kbd> + <kbd>-</kbd>, <kbd>Ctrl</kbd> + <kbd>0</kbd> pour revenir) changent la taille du texte sur cet appareil.
+- Clique sur une adresse `localhost` affichée par un serveur de dev : elle s’ouvre dans l’onglet [Aperçu](previews.md), sur ce port et cette page. <kbd>Ctrl</kbd> + clic (<kbd>Cmd</kbd> sur macOS) l’ouvre plutôt dans un onglet du navigateur. Les autres liens s’ouvrent dans un nouvel onglet. Sur Server sans domaine d’aperçu, les liens `localhost` s’ouvrent dans un onglet du navigateur.
+- Sélectionne une erreur et clique sur {{ui:terminal.sendSelection}} : elle arrive dans le composeur, en bloc de code.
+- Sur un téléphone ou une tablette, une rangée de touches ajoute {{ui:terminal.view.key.escape}}, Tab, Ctrl (pour la prochaine touche tapée), Ctrl+C, les flèches, quelques symboles, {{ui:terminal.view.paste.action}} et {{ui:terminal.view.copy.action}}.
+
+## Connexion, appareils et redémarrages
+
+- Quand la connexion tombe (un portable qui sort de veille, un téléphone qui change de réseau), le terminal se reconnecte tout seul et redessine son écran.
+- Un terminal ouvert sur deux appareils a une seule taille. L’appareil sur lequel tu tapes la fixe, et l’autre affiche la même grille jusqu’à ce que tu cliques dedans ou utilises le bouton dans son coin.
+- Après un redémarrage de Sillage, un terminal qui tournait affiche son dernier écran. {{ui:terminal.relaunch}} démarre un nouveau shell dans le même onglet et le même dossier, sous cet écran ; le terminal d’une action propose {{ui:terminal.relaunchAction}}.
+- Un programme qui fait sonner le terminal (par exemple `printf '\a'` à la fin d’un long build) pendant que personne ne le regarde envoie une notification à la personne qui l’a ouvert : un toast, ou un push sur Server. Coupe-la avec {{ui:push.prefs.terminal}} dans les [réglages des notifications](activity-and-notifications.md).
+
+## Laisser un agent lire un terminal
+
+Les agents du projet peuvent lister les terminaux du panneau et lire ce que l’un d’eux affiche, sans les couleurs : demande « regarde l’erreur dans mon terminal » au lieu de la coller. Ils ne peuvent pas taper dans tes terminaux. Ces outils font partie de {{ui:agentTools.family.actions}} dans les [outils des agents](agent-tools.md).
 
 ## Enregistrer une action
 

@@ -253,7 +253,7 @@ const TOOL_CLAUSES: [AgentToolFamily | null, string][] = [
   ['automations', '`schedule_task` to schedule recurring or deferred work that survives this session'],
   ['automations', '`list_schedules` and `update_schedule` to review a scheduled task or change it when the user asks (cadence, prompt, model, pause)'],
   ['automations', '`create_automation` to start a session on webhook calls (a labeled issue or failed CI)'],
-  ['actions', '`list_actions` and `register_action` for one-click project buttons that launch a server, tests or a script, and `read_action_output` to read a run, including one the user started'],
+  ['actions', '`list_actions` and `register_action` for one-click project buttons that launch a server, tests or a script, `read_action_output` to read a run, including one the user started, and `read_terminal` to read what a panel terminal shows'],
   [null, '`describe_preview` to show the user a dev server you started for them to look at, with a title and the page to open (servers you do not present get no card in the thread)'],
   ['project', '`list_mcp_servers` and `install_mcp_server` to propose an MCP server the user confirms, typing any secret themselves'],
   ['project', '`search_skills` and `install_skill` to find a skill and propose it for the user to review and install'],

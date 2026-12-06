@@ -196,19 +196,20 @@ export function showBrowser(): void {
  * Port the Preview tab should show, asked from the thread. Kept here for the same reason as the
  * selected subagent: one click opens the panel, picks the tab and the port.
  */
-let previewPort: number | null = null
+let previewRequest: { port: number; path: string | null } | null = null
 
-export function usePanelPreviewPort(): number | null {
-  return useSyncExternalStore(subscribe, () => previewPort, () => null)
+export function usePanelPreviewRequest(): { port: number; path: string | null } | null {
+  return useSyncExternalStore(subscribe, () => previewRequest, () => null)
 }
 
-/** Open a dev server's preview, from the thread's reminder line. */
-export function showPreview(port: number): void {
+/** Open a dev server's preview, from the thread's reminder line or a terminal link, on `path` when given. */
+export function showPreview(port: number, path: string | null = null): void {
   setPanelOpen(true)
   tab = 'preview'
   subAgentId = null
   checkpointKey = null
-  previewPort = port
+  // A new object each time: asking again for the same page must still take effect.
+  previewRequest = { port, path }
   for (const listener of listeners) listener()
 }
 

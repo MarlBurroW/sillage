@@ -100,8 +100,8 @@ no push: it keeps toasts and the sounds above.
    devices: **In Sillage** for a toast while Sillage is open in front of you, and
    **Devices** for a notification on your subscribed devices. For example
    **Decisions to make**, **Agent requests**, **Finished turns**,
-   **Usage limit reached**, **Scheduled task failing** and
-   **Messages from tasks and automations**. Administrators also get alerts about storage, updates and expiring
+   **Usage limit reached**, **Scheduled task failing**, **Messages from tasks and automations** and
+   **Terminal bells**. Administrators also get alerts about storage, updates and expiring
    CLI sign-ins. Turning an alert off loses nothing: messages stay in
    **Notifications**, questions in **Activity**.
 4. Use **Send a test notification** to check, with a delay so you can close Sillage and lock your phone.

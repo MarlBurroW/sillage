@@ -120,6 +120,10 @@ const DEFAULT_ACTION_OUTPUT_LINES = 100
 const MAX_ACTION_OUTPUT_LINES = 500
 const MAX_ACTION_OUTPUT_WAIT_SECONDS = 45
 
+/** `read_terminal` bounds matching protocol `DEFAULT_TERMINAL_READ_LINES` and `MAX_TERMINAL_READ_LINES` (`packages/protocol/src/terminal.ts`). The daemon revalidates. */
+const DEFAULT_TERMINAL_READ_LINES = 100
+const MAX_TERMINAL_READ_LINES = 500
+
 /** How long tools wait for daemon request processing. Session starts launch CLIs and sometimes worktrees, usually seconds but longer under load. After this timeout, report that processing continues rather than remain suspended. */
 const REQUEST_WAIT_MS = {
   rename_session: 15000,
@@ -151,6 +155,8 @@ const REQUEST_WAIT_MS = {
   run_action: 30000,
   // Covers the longest `wait` plus the reply.
   read_action_output: (MAX_ACTION_OUTPUT_WAIT_SECONDS + 10) * 1000,
+  list_terminals: 15000,
+  read_terminal: 15000,
   create_automation: 30000,
   request_decision: 15000,
   withdraw_decision: 15000,
@@ -766,6 +772,25 @@ const TOOLS = [
         },
       },
       required: ['id'],
+    },
+  },
+  {
+    name: 'list_terminals',
+    description:
+      "List this project's panel terminals: shells the user opened beside the conversation, and the terminals project actions run in. Gives each one's title, id, state and directory, including where a shell is now after a `cd`. Use it when the user mentions their terminal, then read_terminal.",
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'read_terminal',
+    description:
+      `Read what a panel terminal shows: the end of its history and screen as plain text, colors removed. Use it when the user points you at their terminal (“look at the error in my terminal”) instead of asking them to paste it. Read only: you cannot type into the user's terminals; run commands in your own shell.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        terminal: { type: 'string', description: 'Terminal id from list_terminals, or its exact title when only one has it (“shell 2”).' },
+        lines: { type: 'integer', description: `Lines to return from the end. Defaults to ${DEFAULT_TERMINAL_READ_LINES}, at most ${MAX_TERMINAL_READ_LINES}.` },
+      },
+      required: ['terminal'],
     },
   },
   {
@@ -1712,7 +1737,7 @@ const CROSS_PROJECTS_OFF =
 const CROSS_TOOLS = new Set([
   'work_log', 'search_history', 'read_conversation', 'list_sessions', 'find_file_edits',
   'list_cards', 'read_card', 'add_card_note', 'move_card', 'update_card', 'create_card', 'link_cards', 'unlink_cards', 'update_issue',
-  'list_actions', 'run_action', 'read_action_output', 'start_session', 'list_worktrees', 'schedule_task', 'list_schedules', 'update_schedule', 'list_models',
+  'list_actions', 'run_action', 'read_action_output', 'list_terminals', 'read_terminal', 'start_session', 'list_worktrees', 'schedule_task', 'list_schedules', 'update_schedule', 'list_models',
   'send_session_message', 'notify_when_done', 'read_instructions', 'read_memory',
 ])
 
@@ -3780,6 +3805,8 @@ async function callTool(name, args) {
     name === 'remove_action' ||
     name === 'run_action' ||
     name === 'read_action_output' ||
+    name === 'list_terminals' ||
+    name === 'read_terminal' ||
     name === 'create_automation' ||
     name === 'request_decision' ||
     name === 'withdraw_decision' ||
@@ -3894,6 +3921,9 @@ async function callTool(name, args) {
     }
     if ((name === 'remove_action' || name === 'run_action' || name === 'read_action_output') && !(typeof args?.id === 'string' && args.id.trim())) {
       return { ...text('The `id` parameter is required (see list_actions).'), isError: true }
+    }
+    if (name === 'read_terminal' && !(typeof args?.terminal === 'string' && args.terminal.trim())) {
+      return { ...text('The `terminal` parameter is required: an id or title from list_terminals.'), isError: true }
     }
     return requestDaemon(name, args ?? {})
   }

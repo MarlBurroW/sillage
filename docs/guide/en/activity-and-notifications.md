@@ -100,8 +100,8 @@ no push: it keeps toasts and the sounds above.
    devices: {{ui:push.prefs.column.app}} for a toast while Sillage is open in front of you, and
    {{ui:push.prefs.column.devices}} for a notification on your subscribed devices. For example
    {{ui:push.prefs.decision}}, {{ui:push.prefs.cliRequest}}, {{ui:push.prefs.turnCompleted}},
-   {{ui:push.prefs.usageLimit}}, {{ui:push.prefs.scheduleFailed}} and
-   {{ui:push.prefs.notice}}. Administrators also get alerts about storage, updates and expiring
+   {{ui:push.prefs.usageLimit}}, {{ui:push.prefs.scheduleFailed}}, {{ui:push.prefs.notice}} and
+   {{ui:push.prefs.terminal}}. Administrators also get alerts about storage, updates and expiring
    CLI sign-ins. Turning an alert off loses nothing: messages stay in
    {{ui:notifications.page.title}}, questions in {{ui:shell.overview.heading}}.
 4. Use {{ui:push.test.send}} to check, with a delay so you can close Sillage and lock your phone.

@@ -109,8 +109,8 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.
    pour tous tes appareils : **Dans Sillage** pour un toast quand Sillage est ouvert
    devant toi, et **Appareils** pour une notification sur tes appareils abonnés.
    Par exemple **Décisions à prendre**, **Demandes des agents**,
-   **Tours terminés**, **Limite d'usage atteinte**, **Tâche planifiée en échec** et
-   **Messages des tâches et automatisations**. Les administrateurs reçoivent aussi des alertes sur le stockage, les mises
+   **Tours terminés**, **Limite d'usage atteinte**, **Tâche planifiée en échec**,
+   **Messages des tâches et automatisations** et **Cloches des terminaux**. Les administrateurs reçoivent aussi des alertes sur le stockage, les mises
    à jour et l’expiration des connexions des CLI. Couper une alerte ne fait rien perdre : les messages
    restent dans **Notifications**, les questions dans **Activité**.
 4. Utilise **Envoyer une notification de test** pour vérifier, avec un délai qui te laisse fermer Sillage et

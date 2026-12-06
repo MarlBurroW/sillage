@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { PreviewTargetDto } from '@sillage/protocol'
 import { PREVIEWS_DOCS_URL, useOpenPreview, useOpenPreviewInTab, usePreviews } from '../../lib/previews'
-import { usePanelPreviewPort } from '../../lib/panel'
+import { usePanelPreviewRequest } from '../../lib/panel'
 import { useTranslate } from '../../lib/i18n'
 import { useCurrentUser } from '../../lib/session'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
@@ -33,8 +33,8 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
   const targets = projectTargets(data?.targets ?? [], projectId, conversationId)
   const [port, setPort] = useState<number | null>(null)
   // A port asked from the thread wins over the current choice, each time it is asked.
-  const requested = usePanelPreviewPort()
-  useEffect(() => { if (requested !== null) setPort(requested) }, [requested])
+  const requested = usePanelPreviewRequest()
+  useEffect(() => { if (requested !== null) setPort(requested.port) }, [requested])
   const [manual, setManual] = useState('')
   const [reloads, setReloads] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -43,8 +43,9 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
 
   const chosen = port ?? targets[0]?.port ?? null
   const chosenTarget = targets.find((target) => target.port === chosen)
-  // The page the agent points at, kept on reload; the root for servers it did not describe.
-  const chosenPath = chosenTarget?.path ?? null
+  // The page asked for on this port (a terminal link's), else the one the agent points at, kept on
+  // reload; the root for servers nobody described.
+  const chosenPath = (requested && requested.port === chosen ? requested.path : null) ?? chosenTarget?.path ?? null
   useEffect(() => { setStopError(null) }, [chosen])
 
   // Sign in to the chosen port; reloading afterwards reuses the preview's own cookie. The frame

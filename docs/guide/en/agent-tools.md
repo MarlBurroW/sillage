@@ -30,7 +30,7 @@ Claude Code loads tools on demand. A family you never use is better switched off
 | {{ui:agentTools.family.coordination}} | Start sessions, message or wait for another one, move a session to its project | On |
 | {{ui:agentTools.family.automations}} | Schedule recurring or deferred work, review and change scheduled tasks, create webhook automations | On |
 | {{ui:agentTools.family.worktrees}} | Create, list and clean up worktrees Sillage tracks | On |
-| {{ui:agentTools.family.actions}} | List, propose and run the project's buttons (dev server, tests, scripts) | On |
+| {{ui:agentTools.family.actions}} | List, propose and run the project's buttons (dev server, tests, scripts), and read the panel terminals | On |
 | {{ui:agentTools.family.instructions}} | Read and edit the shared instructions when you give a lasting rule | On |
 | {{ui:agentTools.family.project}} | Project image, attached folders, MCP servers and skills to propose | On |
 | {{ui:agentTools.family.browser}} | A headless browser agents drive, which you can watch and take over | Off |

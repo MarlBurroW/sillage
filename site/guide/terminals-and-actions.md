@@ -15,17 +15,35 @@ The panel has a shell for manual checks, and a list of project actions: named co
 
 1. Open the panel's **Terminals** tab.
 2. Click **New terminal**. A shell opens in the conversation's working folder, or in the project folder from a project view.
-3. Type in it. The tab names the folder (a worktree shows its directory name, the project folder shows **workspace**).
+3. Type in it. The tab names where the shell is and follows your `cd`: **workspace** for the project folder, otherwise the directory's name (a worktree shows its own).
 
-A terminal keeps running when you close the panel, switch tab or leave the page. A green dot on the tab means the shell is alive, grey that it ended, red that it ended with an error code. Close a tab with its cross.
+A terminal keeps running when you close the panel, switch tab or leave the page. A green dot on the tab means the shell is alive, grey that it ended, red that it ended with an error code. A ring around the dot marks output you have not seen yet, and a bell a terminal that rang while you looked elsewhere. Double-click a tab to rename it, drag it to move it (a long press first on a touch screen), and close it with its cross. The order is the project's, the same on every device.
 
-- Select text to copy it, paste with <kbd>Ctrl</kbd> + <kbd>V</kbd> or right-click, interrupt with <kbd>Ctrl</kbd> + <kbd>C</kbd>. The line under the terminal recalls these keys.
 - A project holds at most 6 terminals. They belong to the project: everyone who can open it sees them, and they are the same on every device.
-- After Sillage restarts, a shell that was running is shown with its last screen; click **Relaunch here** to start a new one in the same folder.
 - Windows terminals open PowerShell, preferring PowerShell 7 when installed.
 
 > [!NOTE]
 > A terminal is a real shell on the host under the Sillage account. On Server, members of a shared project can use it as well.
+
+## Work in a terminal
+
+- Select text to copy it (or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>), paste with <kbd>Ctrl</kbd> + <kbd>V</kbd> or right-click, interrupt with <kbd>Ctrl</kbd> + <kbd>C</kbd>. The **Terminal shortcuts** icon under the terminal recalls these keys.
+- **Search** (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd>) searches the history: <kbd>Enter</kbd> goes to the next match, <kbd>Shift</kbd> + <kbd>Enter</kbd> to the previous one.
+- **Larger text** and **Smaller text** (<kbd>Ctrl</kbd> + <kbd>=</kbd> and <kbd>Ctrl</kbd> + <kbd>-</kbd>, <kbd>Ctrl</kbd> + <kbd>0</kbd> to reset) change the text size on this device.
+- Click a `localhost` address a dev server prints: it opens in the [Preview](previews.md) tab, on that port and page. <kbd>Ctrl</kbd> + click (<kbd>Cmd</kbd> on macOS) opens it in a browser tab instead. Other links open in a new tab. On Server without a preview domain, `localhost` links open in a browser tab.
+- Select an error and click **Send the selection to the agent**: it lands in the composer as a code block.
+- On a phone or tablet, a row of keys adds **Esc**, Tab, Ctrl (for the next key you type), Ctrl+C, the arrows, a few symbols, **Paste** and **Copy**.
+
+## Connection, devices and restarts
+
+- When the connection drops (a laptop waking up, a phone changing network), the terminal reconnects by itself and redraws its screen.
+- A terminal open on two devices has one size. The device you type in sets it, and the other shows the same grid until you click into it or use the button in its corner.
+- After Sillage restarts, a terminal that was running shows its last screen. **Relaunch here** starts a new shell in the same tab and folder, below that screen; an action's terminal offers **Run again**.
+- A program that rings the terminal bell (for example `printf '\a'` at the end of a long build) while nobody looks at the terminal sends a notification to whoever opened it: a toast, or a push on Server. Turn it off with **Terminal bells** in [notification settings](activity-and-notifications.md).
+
+## Let an agent read a terminal
+
+Agents of the project can list the panel terminals and read what one shows, colors removed: ask "look at the error in my terminal" instead of pasting it. They cannot type into your terminals. These tools belong to **Actions and terminals** in [agent tools](agent-tools.md).
 
 ## Save an action
 

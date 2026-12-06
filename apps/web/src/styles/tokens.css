@@ -70,6 +70,28 @@
   --sg-syn-type: oklch(0.53 0.11 195);
   --sg-syn-attribute: oklch(0.53 0.16 20);
 
+  /*
+   * Terminal ANSI palette (`lib/terminal-theme.ts`). Absolute hues like the syntax palette, dark
+   * enough to read on the sunken background: xterm's defaults are made for black and leave white and
+   * yellow text invisible here. White maps to grey for the same reason.
+   */
+  --sg-term-0: oklch(0.3 0.02 260);
+  --sg-term-1: oklch(0.52 0.19 25);
+  --sg-term-2: oklch(0.5 0.14 145);
+  --sg-term-3: oklch(0.56 0.13 75);
+  --sg-term-4: oklch(0.5 0.17 255);
+  --sg-term-5: oklch(0.5 0.19 320);
+  --sg-term-6: oklch(0.52 0.11 205);
+  --sg-term-7: oklch(0.6 0.01 260);
+  --sg-term-8: oklch(0.56 0.015 260);
+  --sg-term-9: oklch(0.58 0.2 25);
+  --sg-term-10: oklch(0.56 0.15 145);
+  --sg-term-11: oklch(0.62 0.14 80);
+  --sg-term-12: oklch(0.56 0.17 255);
+  --sg-term-13: oklch(0.56 0.19 320);
+  --sg-term-14: oklch(0.58 0.11 205);
+  --sg-term-15: oklch(0.42 0.01 260);
+
   --sg-gradient-surface: linear-gradient(
     180deg,
     oklch(calc(1 + var(--sg-lift)) calc(0.006 * var(--sg-tint)) var(--sg-hue)) 0%,
@@ -118,6 +140,24 @@
   --sg-syn-function: oklch(0.75 0.13 245);
   --sg-syn-type: oklch(0.79 0.1 195);
   --sg-syn-attribute: oklch(0.76 0.13 20);
+
+  /* Terminal ANSI palette (`lib/terminal-theme.ts`): absolute hues, light enough for dark surfaces. */
+  --sg-term-0: oklch(0.32 0.02 260);
+  --sg-term-1: oklch(0.68 0.17 25);
+  --sg-term-2: oklch(0.74 0.15 145);
+  --sg-term-3: oklch(0.82 0.14 90);
+  --sg-term-4: oklch(0.7 0.13 255);
+  --sg-term-5: oklch(0.72 0.15 320);
+  --sg-term-6: oklch(0.76 0.11 205);
+  --sg-term-7: oklch(0.86 0.01 260);
+  --sg-term-8: oklch(0.52 0.015 260);
+  --sg-term-9: oklch(0.74 0.17 25);
+  --sg-term-10: oklch(0.8 0.15 145);
+  --sg-term-11: oklch(0.88 0.14 95);
+  --sg-term-12: oklch(0.77 0.13 255);
+  --sg-term-13: oklch(0.78 0.15 320);
+  --sg-term-14: oklch(0.82 0.11 205);
+  --sg-term-15: oklch(0.97 0.005 260);
 
   --sg-gradient-surface: linear-gradient(
     180deg,
@@ -169,6 +209,24 @@
   --sg-syn-function: oklch(0.83 0.13 245);
   --sg-syn-type: oklch(0.86 0.1 195);
   --sg-syn-attribute: oklch(0.83 0.13 20);
+
+  /* Terminal ANSI palette (`lib/terminal-theme.ts`), one step brighter than the dark theme's. */
+  --sg-term-0: oklch(0.4 0.02 260);
+  --sg-term-1: oklch(0.74 0.18 25);
+  --sg-term-2: oklch(0.8 0.16 145);
+  --sg-term-3: oklch(0.87 0.15 90);
+  --sg-term-4: oklch(0.76 0.14 255);
+  --sg-term-5: oklch(0.78 0.16 320);
+  --sg-term-6: oklch(0.82 0.12 205);
+  --sg-term-7: oklch(0.92 0.01 260);
+  --sg-term-8: oklch(0.62 0.015 260);
+  --sg-term-9: oklch(0.8 0.18 25);
+  --sg-term-10: oklch(0.86 0.16 145);
+  --sg-term-11: oklch(0.92 0.15 95);
+  --sg-term-12: oklch(0.83 0.14 255);
+  --sg-term-13: oklch(0.84 0.16 320);
+  --sg-term-14: oklch(0.88 0.12 205);
+  --sg-term-15: oklch(1 0 0);
 
   /* No gradients: high-contrast readability depends on flat surfaces. */
   --sg-gradient-surface: none;

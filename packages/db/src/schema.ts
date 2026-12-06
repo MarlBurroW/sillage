@@ -705,6 +705,9 @@ export const agentRequests = sqliteTable(
         'run_action',
         // Reads the latest run from the daemon's terminal buffers or the unit's journal.
         'read_action_output',
+        // The project's panel terminals, read only.
+        'list_terminals',
+        'read_terminal',
         // An automation launched by a call bearing this session's marker:
         // the row preserves lineage so chain limits apply.
         'webhook_launch',

@@ -230,6 +230,7 @@ const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey
   { kind: 'scheduleFailed', label: 'push.prefs.scheduleFailed', hint: 'push.prefs.scheduleFailed.hint', group: 'messages' },
   { kind: 'usageLimit', label: 'push.prefs.usageLimit', hint: 'push.prefs.usageLimit.hint', group: 'messages' },
   { kind: 'browserSite', label: 'push.prefs.browserSite', hint: 'push.prefs.browserSite.hint', group: 'messages' },
+  { kind: 'terminal', label: 'push.prefs.terminal', hint: 'push.prefs.terminal.hint', group: 'messages' },
   { kind: 'credentialExpiry', label: 'push.prefs.credentialExpiry', hint: 'push.prefs.credentialExpiry.hint', group: 'messages', admin: true },
   { kind: 'update', label: 'push.prefs.update', hint: 'push.prefs.update.hint', group: 'messages', admin: true },
   { kind: 'storage', label: 'push.prefs.storage', hint: 'push.prefs.storage.hint', group: 'messages', admin: true },

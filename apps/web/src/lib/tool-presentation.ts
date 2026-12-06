@@ -83,6 +83,8 @@ const SILLAGE_LABELS: Record<string, MessageKey> = {
   remove_action: 'sillageTool.remove_action',
   run_action: 'sillageTool.run_action',
   read_action_output: 'sillageTool.read_action_output',
+  list_terminals: 'sillageTool.list_terminals',
+  read_terminal: 'sillageTool.read_terminal',
   create_automation: 'sillageTool.create_automation',
   start_session: 'sillageTool.start_session',
   create_worktree: 'sillageTool.create_worktree',

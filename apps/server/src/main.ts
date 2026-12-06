@@ -66,6 +66,7 @@ import { loadOrCreateKey } from './secrets/cipher.js'
 import { SecretStore } from './secrets/store.js'
 import { SessionManager, type StatusBroadcast } from './sessions/session-manager.js'
 import { TerminalManager } from './terminals/terminal-manager.js'
+import { notifyTerminalBells } from './terminals/bell-notifier.js'
 import { backfillCommandPaths } from './worktrees/backfill.js'
 import { migrateCardReferenceSyntax } from './board/card-reference-syntax.js'
 import { WorktreeCleanup } from './worktrees/cleanup.js'
@@ -165,6 +166,8 @@ async function main(): Promise<void> {
   const push = new PushService(db, config.paths.data, config.server.publicUrl)
   // Toast on visible-app devices; system notifications elsewhere; every one kept in the history.
   const notifications = new Notifications(db, push, attachments)
+  // A terminal's bell while nobody watches it.
+  terminals.onBell(notifyTerminalBells({ db, config }, notifications))
   // A session's requests and usage limits settle with its status, whoever answered and wherever.
   sessions.statusBus.on('status', (update: StatusBroadcast) => notifications.conversationStatus(update.conversationId, update.status))
   // Human decisions requested by autonomous sessions without blocking.
