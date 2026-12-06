@@ -150,10 +150,14 @@ try {
 
   await page.goto(new URL('/settings', url).href)
   await page.getByRole('link', { name: /Apparence|Appearance/ }).first().waitFor()
-  for (const hidden of [/^(Compte|Account)$/, /^Notifications$/, /^(Comptes|Accounts)$/]) {
+  for (const hidden of [/^(Compte|Account)$/, /^(Comptes|Accounts)$/]) {
     assert.equal(await page.getByRole('link', { name: hidden }).count(), 0, `catégorie ${hidden} masquée`)
   }
   await page.screenshot({ path: join(shots, 'settings.png') })
+  // Without push, Notifications keeps the toast switches only: no Devices tab, nothing to subscribe.
+  await page.getByRole('link', { name: /^Notifications$/ }).first().click()
+  await page.getByText(/Ce qui t’alerte dans Sillage|What alerts you in Sillage/).first().waitFor()
+  assert.equal(await page.getByRole('tab', { name: /^(Appareils|Devices)$/ }).count(), 0, 'pas d’onglet Appareils sans push')
 
   // Only the window talks to the server: another origin, another `Host` (DNS
   // rebinding), or a WebSocket from another local page are all rejected.
