@@ -117,6 +117,14 @@ li[data-group="orange"] { --group: light-dark(#fa903e, #fcad70); }
 .away strong { display: block; font-size: 14px; font-weight: 620; font-stretch: 106%; }
 .away p { margin: 4px 0 0; font-size: 12.5px; color: var(--soft); }
 .away button { margin-top: 12px; }
+/* A Sillage open in this browser: one click to its “Link a browser” window. */
+.found { margin-top: 14px; }
+.found p { margin: 0; font-size: 12px; font-weight: 600; color: var(--soft); }
+.found-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.found-list button { margin-top: 0; }
+button.primary { width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--accent); color: var(--surface); font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+button.primary:hover { filter: brightness(1.08); }
+button.primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .find { margin-top: 14px; }
 .find label { display: block; font-size: 12px; font-weight: 600; color: var(--soft); }
 .find-row { display: flex; gap: 8px; margin-top: 6px; }

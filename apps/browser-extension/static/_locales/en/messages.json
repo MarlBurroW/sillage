@@ -62,16 +62,16 @@
     "message": "This browser's name in Sillage"
   },
   "unlinkedTitle": {
-    "message": "This browser is not linked"
+    "message": "Link this browser to your Sillage"
   },
   "unlinkedHint": {
-    "message": "Enter the address of your Sillage: it opens “Link a browser” there."
+    "message": "In Sillage, open Settings › Your browser and choose “Link a browser”: it finds this extension."
   },
   "refusedTitle": {
     "message": "Sillage no longer knows this browser"
   },
   "refusedHint": {
-    "message": "Link it again from your Sillage: enter its address."
+    "message": "Link it again from Sillage: Settings › Your browser, then “Link a browser”."
   },
   "statusOutdated": {
     "message": "Update required"
@@ -80,24 +80,7 @@
     "message": "This extension is too old for your Sillage"
   },
   "outdatedHint": {
-    "message": "Download the new version from Settings › Browser, then reload the extension."
-  },
-  "updateTitle": {
-    "message": "A new version is available"
-  },
-  "updateHint": {
-    "message": "Sillage offers $LATEST$; this browser has $CURRENT$.",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
-  "updateOpen": {
-    "message": "Update"
+    "message": "Chrome updates it from the Chrome Web Store on its own. To do it now, turn on Developer mode in chrome://extensions and choose Update."
   },
   "statusSillageOutdated": {
     "message": "Sillage update required",
@@ -144,7 +127,7 @@
     "message": "This link is incomplete"
   },
   "linkInvalidHint": {
-    "message": "Start again from Settings › Browser in Sillage, with “Link a browser”."
+    "message": "Start again from Settings › Your browser in Sillage, with “Link a browser”."
   },
   "linkFailed_expired": {
     "message": "This link has expired"
@@ -161,7 +144,7 @@
     "message": "This Sillage refuses the extension"
   },
   "linkFailedHint_refused": {
-    "message": "$HOST$ does not accept this version of the extension: update Sillage, or download the extension from its Settings › Browser.",
+    "message": "$HOST$ does not accept this version of the extension: update Sillage, then start again.",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -202,12 +185,26 @@
     }
   },
   "addressLabel": {
-    "message": "Address of your Sillage"
+    "message": "Or enter the address of your Sillage"
   },
   "addressOpen": {
     "message": "Open"
   },
   "addressInvalid": {
     "message": "Enter an address like https://sillage.example.com"
+  },
+  "foundLabel": {
+    "message": "Sillage is open in this browser:",
+    "description": "Above one button per Sillage instance found among the open tabs."
+  },
+  "foundLink": {
+    "message": "Link with $HOST$",
+    "description": "Opens “Link a browser” in that Sillage.",
+    "placeholders": {
+      "host": {
+        "content": "$1",
+        "example": "sillage.example.com"
+      }
+    }
   }
 }

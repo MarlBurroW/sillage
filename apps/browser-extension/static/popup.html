@@ -32,10 +32,6 @@
       </div>
       <button id="switch" type="button" role="switch" aria-checked="false" aria-labelledby="switch-label" aria-describedby="switch-hint"><span></span></button>
     </section>
-    <section id="update" class="notice" hidden>
-      <p><strong data-i18n="updateTitle"></strong><span id="update-hint"></span></p>
-      <button id="update-open" type="button" class="quiet" data-i18n="updateOpen"></button>
-    </section>
     <section id="rings" class="notice caution" hidden></section>
     <section class="tabs">
       <h2 data-i18n="heldTabs"></h2>
@@ -47,8 +43,12 @@
   <section id="away" class="away" hidden>
     <strong id="away-title"></strong>
     <p id="away-hint"></p>
-    <button id="away-update" type="button" class="quiet" data-i18n="updateOpen" hidden></button>
-    <!-- Not linked, or no longer: Sillage's address opens its “Link a browser” window. -->
+    <!-- Not linked, or no longer: a Sillage open in this browser opens its “Link a browser” window in one click. -->
+    <div id="found" class="found" hidden>
+      <p data-i18n="foundLabel"></p>
+      <div id="found-list" class="found-list"></div>
+    </div>
+    <!-- Otherwise its address does the same. -->
     <form id="find" class="find" novalidate hidden>
       <label for="address" data-i18n="addressLabel"></label>
       <div class="find-row">

@@ -10,9 +10,9 @@ import { popupChromeStub } from './extension-popup-stub.mjs'
 
 // The extension's popup in each state it can show, light and dark, rendered from the built files
 // with a stand-in for the `chrome` API: linked and available with tabs in use, switched off while a
-// session asks for the browser, unlinked, refused, Sillage unreachable, a newer extension
-// available, one too old for the instance, an instance too old for it, and an account whose own
-// theme overrides the system's. Captures go to SILLAGE_CHECK_SHOTS for review; the asserts catch overflow and
+// session asks for the browser, unlinked, unlinked with a Sillage open in another tab, refused,
+// Sillage unreachable, an extension too old for the instance, an instance too old for it, and an
+// account whose own theme overrides the system's. Captures go to SILLAGE_CHECK_SHOTS for review; the asserts catch overflow and
 // rows that do not match the state.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dist = join(root, 'apps/browser-extension/dist')
@@ -34,11 +34,25 @@ const STATES = {
   working: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', held } },
   off: { local: { link, enabled: false, label: 'PC fixe' }, session: { status: 'connected', rings: [{ conversationId: 'c3', title: 'Comparer les offres de mutuelle', agent: 'claude' }] } },
   unlinked: { local: {}, session: {} },
+  // Sillage open in a tab: one click opens its “Link a browser” window. A Desktop app's Sillage and
+  // a page merely titled like it are not offered.
+  found: {
+    local: {},
+    session: {},
+    openTabs: [
+      { id: 21, title: 'Ton navigateur · Sillage', url: 'https://sillage.marlburrow.dev/settings/navigateur' },
+      { id: 22, title: 'Sillage', url: 'http://127.0.0.1:41000/' },
+      { id: 23, title: 'Notes on Sillage', url: 'https://blog.example.fr/notes' },
+      { id: 24, title: 'MarlBurroW/sillage', url: 'https://github.com/MarlBurroW/sillage' },
+    ],
+    instances: {
+      'https://sillage.marlburrow.dev': { profile: 'server', capabilities: { passwordAuth: true } },
+      'http://127.0.0.1:41000': { profile: 'desktop', capabilities: { passwordAuth: false } },
+    },
+  },
   refused: { local: { link, enabled: false, label: 'Ancien poste' }, session: { status: 'refused' } },
   offline: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'offline' } },
-  // Sillage hands out a newer extension: a notice offers the download.
-  update: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', latest: '9.0.0' } },
-  // This Sillage refuses the extension's protocol: only a new download helps.
+  // This Sillage refuses the extension's protocol: the Chrome Web Store update fixes it.
   outdated: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'outdated' } },
   // The extension updated itself past this Sillage: the instance needs updating, not the extension.
   sillageOutdated: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'sillageOutdated' } },
@@ -68,7 +82,7 @@ try {
       const page = await browser.newPage({ viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, colorScheme: scheme })
       const errors = []
       page.on('pageerror', (err) => errors.push(err.message))
-      await page.addInitScript(popupChromeStub, { state: structuredClone(state), messages, tabs })
+      await page.addInitScript(popupChromeStub, { state: structuredClone({ local: state.local, session: state.session }), messages, tabs, openTabs: state.openTabs ?? [], instances: state.instances ?? {} })
       // Chrome styles extension pages' body with its own font: the popup must win over it.
       await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
         const chromeDefaults = document.createElement('style')
@@ -84,12 +98,20 @@ try {
       const height = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height))
       await page.screenshot({ path: join(shots, `${scheme}-${name}.png`), clip: { x: 0, y: 0, width: 320, height } })
       const linked = Boolean(state.local.link) && !['refused', 'outdated', 'sillageOutdated'].includes(state.session.status)
-      assert.equal(await page.locator('#update').isVisible(), name === 'update', `${name}: update notice only when Sillage offers newer`)
-      assert.equal(await page.locator('#away-update').isVisible(), name === 'outdated', `${name}: update button when the protocol is refused`)
       assert.equal(await page.locator('#linked').isVisible(), linked, `${name}: switch shown only when linked`)
       if (name === 'sillageOutdated') assert.equal(await page.locator('#away-title').textContent(), messages.sillageOutdatedTitle.message)
-      // Not linked, or no longer: the Sillage address opens its link dialog.
-      assert.equal(await page.locator('#find').isVisible(), ['unlinked', 'refused'].includes(name), `${name}: address form`)
+      // Not linked, or no longer: a Sillage open in a tab, or its address, opens its link dialog.
+      assert.equal(await page.locator('#find').isVisible(), ['unlinked', 'found', 'refused'].includes(name), `${name}: address form`)
+      assert.equal(await page.locator('#found').isVisible(), name === 'found', `${name}: open Sillage offered only when one is`)
+      if (name === 'found') {
+        const offered = await page.locator('#found-list button').allTextContents()
+        assert.deepEqual(offered, [messages.foundLink.message.replace('$HOST$', 'sillage.marlburrow.dev')], 'found: the server instance alone')
+        if (scheme === 'light') {
+          await page.locator('#found-list button').click()
+          await page.waitForFunction(() => window.__created?.length === 1)
+          assert.equal(await page.evaluate(() => window.__created[0]), 'https://sillage.marlburrow.dev/settings/navigateur?link=1')
+        }
+      }
       if (name === 'refused') assert.equal(await page.locator('#address').inputValue(), link.instance, 'refused: the previous address is offered')
       if (name === 'unlinked' && scheme === 'light') {
         await page.locator('#address').fill('sillage.exemple.fr')

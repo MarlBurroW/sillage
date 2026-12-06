@@ -8,12 +8,15 @@ export interface Link {
   secret: string
 }
 
-/** What the daemon stamps into `config.json` when it builds the download. */
+/**
+ * An optional `config.json` beside the manifest, which links the extension on its own: development
+ * and test builds carry one. The Chrome Web Store build has none; it links through its link page.
+ */
 export interface PackagedConfig {
   instance?: string
-  /** Single-use enrollment ticket, valid for a short time after the download. */
+  /** Single-use enrollment ticket, valid for half an hour. */
   ticket?: string
-  /** Pre-made credentials, for tests and the desktop app's own folder. */
+  /** Pre-made credentials, for tests. */
   deviceId?: string
   secret?: string
 }
@@ -57,8 +60,6 @@ interface SessionArea {
   held?: HeldTab[]
   /** Sessions that asked for the browser while it was off. */
   rings?: Owner[]
-  /** The extension version the linked Sillage hands out, when newer ones exist. */
-  latest?: string
 }
 
 export async function readLocal(): Promise<LocalArea> {
@@ -70,7 +71,7 @@ export async function writeLocal(values: LocalArea): Promise<void> {
 }
 
 export async function readSession(): Promise<SessionArea> {
-  return (await chrome.storage.session.get(['status', 'held', 'rings', 'latest'])) as SessionArea
+  return (await chrome.storage.session.get(['status', 'held', 'rings'])) as SessionArea
 }
 
 export async function writeSession(values: SessionArea): Promise<void> {

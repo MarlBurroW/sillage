@@ -62,16 +62,16 @@
     "message": "Nom de ce navigateur dans Sillage"
   },
   "unlinkedTitle": {
-    "message": "Ce navigateur n’est pas lié"
+    "message": "Lie ce navigateur à ton Sillage"
   },
   "unlinkedHint": {
-    "message": "Entre l’adresse de ton Sillage : la liaison s’y ouvre."
+    "message": "Dans Sillage, ouvre Réglages › Ton navigateur et choisis « Lier un navigateur » : il trouve cette extension."
   },
   "refusedTitle": {
     "message": "Sillage ne reconnaît plus ce navigateur"
   },
   "refusedHint": {
-    "message": "Lie-le à nouveau depuis ton Sillage : entre son adresse."
+    "message": "Lie-le à nouveau depuis Sillage : Réglages › Ton navigateur, puis « Lier un navigateur »."
   },
   "statusOutdated": {
     "message": "Mise à jour requise"
@@ -80,24 +80,7 @@
     "message": "Cette extension est trop ancienne pour ton Sillage"
   },
   "outdatedHint": {
-    "message": "Télécharge la nouvelle version depuis Réglages › Navigateur, puis recharge l’extension."
-  },
-  "updateTitle": {
-    "message": "Une nouvelle version est disponible"
-  },
-  "updateHint": {
-    "message": "Sillage propose la $LATEST$ ; ce navigateur a la $CURRENT$.",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
-  "updateOpen": {
-    "message": "Mettre à jour"
+    "message": "Chrome la met à jour tout seul depuis le Chrome Web Store. Pour le faire tout de suite, active le Mode développeur dans chrome://extensions et choisis « Mettre à jour »."
   },
   "statusSillageOutdated": {
     "message": "Mise à jour de Sillage requise"
@@ -141,7 +124,7 @@
     "message": "Ce lien de liaison est incomplet"
   },
   "linkInvalidHint": {
-    "message": "Recommence depuis Réglages › Navigateur dans Sillage, avec « Lier un navigateur »."
+    "message": "Recommence depuis Réglages › Ton navigateur dans Sillage, avec « Lier un navigateur »."
   },
   "linkFailed_expired": {
     "message": "Ce lien a expiré"
@@ -158,7 +141,7 @@
     "message": "Ce Sillage refuse l’extension"
   },
   "linkFailedHint_refused": {
-    "message": "$HOST$ n’accepte pas cette version de l’extension : mets Sillage à jour, ou télécharge l’extension depuis ses Réglages › Navigateur.",
+    "message": "$HOST$ n’accepte pas cette version de l’extension : mets Sillage à jour, puis recommence.",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -199,12 +182,24 @@
     }
   },
   "addressLabel": {
-    "message": "Adresse de ton Sillage"
+    "message": "Ou entre l’adresse de ton Sillage"
   },
   "addressOpen": {
     "message": "Ouvrir"
   },
   "addressInvalid": {
     "message": "Entre une adresse comme https://sillage.exemple.fr"
+  },
+  "foundLabel": {
+    "message": "Sillage est ouvert dans ce navigateur :"
+  },
+  "foundLink": {
+    "message": "Lier avec $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1",
+        "example": "sillage.exemple.fr"
+      }
+    }
   }
 }

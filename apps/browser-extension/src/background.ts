@@ -40,7 +40,6 @@ const connection = new Connection({
   },
   named: (label: string) => void writeLocal({ label }),
   themed: (next) => void writeLocal({ theme: readTheme(next) }),
-  latest: (version) => void (version ? writeSession({ latest: version }) : chrome.storage.session.remove('latest')),
 })
 
 // Listeners registered synchronously at top level, so each of these events wakes the worker.

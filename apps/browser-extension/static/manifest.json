@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "description": "__MSG_extDescription__",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "default_locale": "en",
   "minimum_chrome_version": "125",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjkdM8pyXQh+2/VwrTdSXQPI061Pwu2I4VdUH8IqhwOkTafwGsGALBod4idvwe+GYKA4MGeF4TAIQ5yySnDHPUCecdXXhVU0quqZydsDLASjMIPCPj7xykIDy3Uadb8jp9jlmv0a7X6DI/qqzaTz/XgbvJ7rCKymon4tqjv6I9cAgRPsuNuapPu247aNOpYOvXAMkXsARwqqKo/JBpITdgDTucrjG71JBPFS6+M74yRmcOI6sITfIea3L+1PyHU0x/hk4rW+e3iRdqKBJC9bCTSCIopg0uOzVlTfv+soYZ114KcoZiUE1HoievV/c1KFsHm3KyiLAe41RvDdRwcaGuwIDAQAB",

@@ -30,8 +30,6 @@ interface Callbacks {
   named: (label: string) => void
   /** The account's look, from the same welcome. */
   themed: (theme: Theme) => void
-  /** The extension version this Sillage hands out, from the same welcome. */
-  latest: (version: string | null) => void
 }
 
 /**
@@ -147,7 +145,6 @@ export class Connection {
           this.backoff = 1000
           if (typeof message.params?.label === 'string') this.callbacks.named(message.params.label)
           if (message.params?.theme && typeof message.params.theme === 'object') this.callbacks.themed(message.params.theme as Theme)
-          this.callbacks.latest(typeof message.params?.latest === 'string' ? message.params.latest : null)
           this.callbacks.status('connected')
           this.startKeepalive(socket)
         }

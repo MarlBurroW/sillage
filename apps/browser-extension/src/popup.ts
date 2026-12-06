@@ -1,7 +1,6 @@
 import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from './groups.js'
 import { readLocal, readSession, type HeldTab, type Status } from './storage.js'
 import { DEFAULT_THEME, readTheme } from './theme.js'
-import { compareVersions } from './version.js'
 import type { Owner } from './protocol.js'
 
 /** The popup only reads storage and writes the switch; the worker does the rest. */
@@ -32,23 +31,21 @@ $('switch').addEventListener('click', () => {
 $('open').addEventListener('click', () => {
   if (instance) void chrome.tabs.create({ url: instance })
 })
-/** Settings › Browser of the linked Sillage, with the download dialog open. */
-const openUpdate = () => {
-  if (instance) void chrome.tabs.create({ url: new URL('/settings/navigateur?link=1', instance).href })
+/** Settings › Your browser of a Sillage with its “Link a browser” window open: it finds this extension. */
+const openLinkDialog = (origin: string) => {
+  void chrome.storage.local.set({ lastInstance: origin })
+  void chrome.tabs.create({ url: new URL('/settings/navigateur?link=1', origin).href })
+  window.close()
 }
-$('update-open').addEventListener('click', openUpdate)
-$('away-update').addEventListener('click', openUpdate)
+/** Looked up once per opening, and only while nothing is linked: the tabs barely change meanwhile. */
+let sillagesOpen: Promise<string[]> | null = null
 $('mark').addEventListener('animationend', () => $('mark').classList.remove('echo'))
 $('find').addEventListener('submit', (event) => {
   event.preventDefault()
   const typed = $<HTMLInputElement>('address').value.trim()
   const origin = sillageOrigin(typed)
   $('address-error').hidden = origin !== null
-  if (!origin) return
-  // Its “Link a browser” window spots this extension and offers to link it.
-  void chrome.storage.local.set({ lastInstance: origin })
-  void chrome.tabs.create({ url: new URL('/settings/navigateur?link=1', origin).href })
-  window.close()
+  if (origin) openLinkDialog(origin)
 })
 chrome.storage.onChanged.addListener(() => void render())
 void render()
@@ -93,9 +90,9 @@ async function render(): Promise<void> {
     const away = status === 'outdated' || status === 'sillageOutdated' || status === 'refused' ? status : 'unlinked'
     $('away-title').textContent = t(`${away}Title`)
     $('away-hint').textContent = t(`${away}Hint`)
-    $('away-update').hidden = away !== 'outdated' || !instance
     const find = away === 'unlinked' || away === 'refused'
     $('find').hidden = !find
+    void renderFound(find)
     const address = $<HTMLInputElement>('address')
     // Filled once per opening, so a storage change does not erase what the user is typing.
     if (find && !address.value && !address.dataset.filled) {
@@ -104,12 +101,6 @@ async function render(): Promise<void> {
     }
     return
   }
-
-  // A newer extension in Sillage: worth a new download, though this one still works.
-  const current = chrome.runtime.getManifest().version
-  const newer = session.latest && compareVersions(session.latest, current) > 0 ? session.latest : null
-  $('update').hidden = !newer
-  if (newer) $('update-hint').textContent = t('updateHint', newer, current)
 
   $('switch').setAttribute('aria-checked', String(enabled))
   $('panel').toggleAttribute('data-on', enabled)
@@ -157,6 +148,49 @@ async function renderTabs(held: HeldTab[]): Promise<void> {
   }))
   $('tab-list').replaceChildren(...items)
   $('no-tabs').hidden = items.length > 0
+}
+
+/** One button per Sillage open in this browser, each opening its “Link a browser” window. */
+async function renderFound(show: boolean): Promise<void> {
+  const origins = show ? await (sillagesOpen ??= openSillages()) : []
+  const list = $('found-list')
+  list.replaceChildren(...origins.map((origin) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'primary'
+    button.textContent = t('foundLink', new URL(origin).host)
+    button.addEventListener('click', () => openLinkDialog(origin))
+    return button
+  }))
+  $('found').hidden = origins.length === 0
+}
+
+/**
+ * The Sillage instances open in this browser: tabs whose title ends with “Sillage”, as Sillage's
+ * pages do, confirmed by the instance's public description. The Desktop app's Sillage is left
+ * out: this browser has no session there, so it links from the app's own window.
+ */
+async function openSillages(): Promise<string[]> {
+  const origins = new Set<string>()
+  for (const tab of await chrome.tabs.query({})) {
+    if (!tab.url || !(tab.title ?? '').endsWith('Sillage')) continue
+    try {
+      const url = new URL(tab.url)
+      if (url.protocol === 'https:' || url.protocol === 'http:') origins.add(url.origin)
+    } catch {
+      // An address Chrome shows but URL cannot parse is no Sillage.
+    }
+  }
+  const confirmed = await Promise.all([...origins].map(async (origin) => {
+    try {
+      const response = await fetch(new URL('/api/system/instance', origin), { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(3000) })
+      const info = (await response.json()) as { profile?: unknown; capabilities?: unknown }
+      return info.profile === 'server' && typeof info.capabilities === 'object' && info.capabilities !== null ? origin : null
+    } catch {
+      return null
+    }
+  }))
+  return confirmed.filter((origin): origin is string => origin !== null)
 }
 
 /** The origin of what the user typed: `sillage.example.com` gets https, anything but http(s) is refused. */

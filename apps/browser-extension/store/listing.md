@@ -35,7 +35,7 @@ You stay in control:
 • Agents read pages through their accessibility tree and act with ordinary page events, in the background. Only when an agent runs JavaScript of its own does Chrome show its debugging banner, for the length of that call.
 
 You need a Sillage instance: https://usesillage.dev/
-In Sillage, open Settings › Browser and choose “Link a browser”: Sillage finds the extension and links it after you confirm its address.
+In Sillage, open Settings › Your browser and choose “Link a browser”: Sillage finds the extension and links it after you confirm its address. If Sillage is already open in this browser, the extension’s button offers it in one click.
 ```
 
 ### Description (French)
@@ -50,7 +50,7 @@ Tu gardes la main :
 • Les agents lisent les pages par leur arbre d’accessibilité et agissent par des événements de page ordinaires, en arrière-plan. Le bandeau de débogage de Chrome n’apparaît que lorsqu’un agent exécute son propre JavaScript, le temps de cet appel.
 
 Il te faut une instance Sillage : https://usesillage.dev/fr/
-Dans Sillage, ouvre Réglages › Navigateur et choisis « Lier un navigateur » : Sillage trouve l’extension et la lie après que tu as confirmé son adresse.
+Dans Sillage, ouvre Réglages › Ton navigateur et choisis « Lier un navigateur » : Sillage trouve l’extension et la lie après que tu as confirmé son adresse. Si Sillage est déjà ouvert dans ce navigateur, le bouton de l’extension te le propose en un clic.
 ```
 
 ### Images
