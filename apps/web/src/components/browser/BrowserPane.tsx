@@ -1,14 +1,15 @@
-import { Globe, Hand, Keyboard, LoaderCircle, MonitorPlay, Power, X } from 'lucide-react'
+import { Check, ChevronDown, Globe, Hand, Keyboard, LoaderCircle, MonitorPlay, Power, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { BrowserClientMessage } from '@sillage/protocol'
-import { browserProfilePath, useBrowserLive, useBrowserProfile, useBrowserProfileSites, useCloseBrowser, type BrowserTarget } from '../../lib/browsers'
+import { browserProfilePath, useBrowserLive, useBrowserProfile, useBrowserProfileSites, useCloseBrowser, useConversationBrowserProfiles, useSetConversationBrowserProfile, type BrowserTarget } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
 import { useMediaQuery } from '../../lib/viewport'
 import { BrowserBookmarks, BrowserTabs, BrowserToolbar } from './BrowserChrome'
 import { PhoneKeyboard, useFitViewport, useTouchGesture } from './touch-driving'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
-import { Badge, Banner, Button, EmptyState, IconButton, cx } from '../ui'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, Menu, MenuItem, MenuLabel, Select, cx } from '../ui'
+import { Tooltip } from '../ui/Tooltip'
 
 /** CDP modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8. */
 function modifiersOf(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): number {
@@ -71,6 +72,12 @@ export function BrowserPane({ target, onSites }: {
   const [control, setControl] = useState(own)
   // The person asked for the agent's browser and waits for it to start.
   const [opening, setOpening] = useState(false)
+  // A conversation's panel chooses the profile its browser works in, the agent's included.
+  const conversationId = target.kind === 'conversation' ? target.conversationId : null
+  const { data: choices } = useConversationBrowserProfiles(conversationId)
+  const setProfile = useSetConversationBrowserProfile(conversationId)
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined)
+  const [closingShared, setClosingShared] = useState(false)
   const image = useRef<HTMLImageElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const address = useRef<HTMLInputElement | null>(null)
@@ -106,6 +113,17 @@ export function BrowserPane({ target, onSites }: {
     else keyboard.current?.blur()
   }, [live.editable, coarse, control])
 
+  // The profile the panel opens the browser in: the one picked, else the one it works in now.
+  const selectedProfile = chosen === undefined ? choices?.current ?? null : chosen
+  const openBrowser = () => {
+    setOpening(true)
+    // Opened to be used: in control from the start, as on a profile's screen.
+    setControl(true)
+    // Another profile than the current one: set it (its agent's too) and open it in one go.
+    if (conversationId && selectedProfile !== (choices?.current ?? null)) setProfile.mutate({ profileId: selectedProfile, open: true }, { onError: () => setOpening(false) })
+    else live.send({ t: 'open' })
+  }
+
   if (!live.browser) {
     // A profile's browser is starting (opening the view launches it), unless it could not. A
     // conversation's waits for its agent, or for the person to open it and prepare a page.
@@ -116,21 +134,28 @@ export function BrowserPane({ target, onSites }: {
           : (
             <>
               {live.error ? <Banner tone="critical">{live.error}</Banner> : null}
+              {setProfile.error ? <Banner tone="critical">{t('browser.profile.failed')}</Banner> : null}
               <EmptyState
                 icon={<Globe size={22} />}
                 title={t('browser.empty.title')}
                 description={t('browser.empty.description')}
                 action={(
-                  <Button size="sm" icon={<MonitorPlay size={14} />} busy={opening && !live.error} disabled={!live.connected}
-                    onClick={() => {
-                      setOpening(true)
-                      // Opened to be used: in control from the start, as on a profile's screen.
-                      setControl(true)
-                      live.send({ t: 'open' })
-                    }}
-                    data-browser-open>
-                    {t('browser.open')}
-                  </Button>
+                  <div className="flex w-56 flex-col items-stretch gap-3 text-left">
+                    {choices?.profiles.length ? (
+                      <Select<string>
+                        label={t('browser.profile.label')}
+                        value={selectedProfile ?? NO_PROFILE}
+                        onChange={(value) => setChosen(value === NO_PROFILE ? null : value)}
+                        options={[
+                          { value: NO_PROFILE, label: t('browser.profile.none'), hint: t('browser.profile.none.short') },
+                          ...choices.profiles.map((profile) => ({ value: profile.id, label: profile.name, hint: t(profile.projectId ? 'browser.profile.project' : 'browser.profile.personal') })),
+                        ]}
+                      />
+                    ) : null}
+                    <Button size="sm" icon={<MonitorPlay size={14} />} busy={opening && !live.error && !setProfile.error} disabled={!live.connected} onClick={openBrowser} data-browser-open>
+                      {t('browser.open')}
+                    </Button>
+                  </div>
                 )}
               />
             </>
@@ -225,6 +250,10 @@ export function BrowserPane({ target, onSites }: {
     live.send(message)
   }
 
+  // A profile's browser the viewer may use, and the other sessions working in it, cut off by a close.
+  const sharedProfile = live.browser.profile && choices?.profiles.some((profile) => profile.id === live.browser?.profile?.id) ? live.browser.profile.id : null
+  const otherSessions = live.browser.agentConversationIds.filter((id) => id !== conversationId).length
+
   const actions = <>
     {coarse && control ? (
       <IconButton
@@ -254,13 +283,26 @@ export function BrowserPane({ target, onSites }: {
         <Hand size={15} />
       </IconButton>
     )}
+    {own ? null : <ProfileBadge
+      current={live.browser.profile}
+      choices={choices?.profiles ?? []}
+      onChoose={(profileId) => { if (profileId !== (live.browser?.profile?.id ?? null)) setProfile.mutate({ profileId, open: true }) }}
+    />}
     {own ? (
       <IconButton label={t('browser.closeProfile')} size="sm" disabled={close.isPending} onClick={() => close.mutate(target)} data-browser-close><Power size={14} /></IconButton>
     ) : live.browser.profile ? (
-      // From a conversation, a profile's browser is shared with others: only its own screen closes it.
-      <Badge tone="accent">{t('browsers.profile', { name: live.browser.profile.name })}</Badge>
+      // A profile's browser, from a conversation: closed for everyone using it, so others are warned.
+      sharedProfile ? (
+        <IconButton label={t('browser.closeProfile')} size="sm" disabled={close.isPending} data-browser-close
+          onClick={() => {
+            if (otherSessions > 0) setClosingShared(true)
+            else close.mutate({ kind: 'profile', profileId: sharedProfile })
+          }}>
+          <Power size={14} />
+        </IconButton>
+      ) : null
     ) : (
-      <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} onClick={() => close.mutate(target)}><X size={15} /></IconButton>
+      <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} onClick={() => close.mutate(target)} data-browser-close><X size={15} /></IconButton>
     )}
   </>
 
@@ -347,6 +389,47 @@ export function BrowserPane({ target, onSites }: {
           {live.browser.agentConnected ? t('browser.agentConnected') : t('browser.agentIdle')}
         </p>
       )}
+      <ConfirmDialog
+        open={closingShared}
+        onOpenChange={setClosingShared}
+        title={t('browser.closeShared.title')}
+        confirmLabel={t('browser.closeShared.confirm')}
+        tone="critical"
+        busy={close.isPending}
+        onConfirm={() => { if (sharedProfile) close.mutate({ kind: 'profile', profileId: sharedProfile }, { onSuccess: () => setClosingShared(false) }) }}
+      >
+        <p>{t(otherSessions > 1 ? 'browser.closeShared.body.other' : 'browser.closeShared.body.one', { count: otherSessions })}</p>
+      </ConfirmDialog>
     </div>
+  )
+}
+
+const NO_PROFILE = '__none__'
+
+/**
+ * Which profile a conversation's browser works in, as a badge: "No profile" for its own browser,
+ * signed in to nothing. With profiles to choose from, it opens a menu that switches the browser
+ * (its agent's included) to another one.
+ */
+function ProfileBadge({ current, choices, onChoose }: {
+  current: { id: string; name: string } | null
+  choices: Array<{ id: string; name: string }>
+  onChoose: (profileId: string | null) => void
+}) {
+  const t = useTranslate()
+  const name = current ? t('browsers.profile', { name: current.name }) : t('browser.profile.none')
+  const badge = <Badge tone={current ? 'accent' : 'neutral'}>{name}{choices.length ? <ChevronDown size={11} aria-hidden /> : null}</Badge>
+  if (!choices.length) {
+    return <Tooltip label={current ? name : t('browser.profile.none.hint')}><span data-browser-profile-badge>{badge}</span></Tooltip>
+  }
+  const mark = (on: boolean) => (on ? <Check size={13} /> : <span className="inline-block w-[13px]" />)
+  return (
+    <Menu trigger={<button type="button" aria-label={t('browser.profile.switch', { name })} className="rounded-full focus-visible:outline-2 focus-visible:outline-accent" data-browser-profile-badge>{badge}</button>}>
+      <MenuLabel>{t('browser.profile.label')}</MenuLabel>
+      <MenuItem icon={mark(!current)} onSelect={() => onChoose(null)}>{t('browser.profile.none')}</MenuItem>
+      {choices.map((profile) => (
+        <MenuItem key={profile.id} icon={mark(current?.id === profile.id)} onSelect={() => onChoose(profile.id)}>{profile.name}</MenuItem>
+      ))}
+    </Menu>
   )
 }

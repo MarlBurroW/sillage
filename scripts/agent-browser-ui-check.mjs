@@ -16,7 +16,8 @@ import { chromium } from 'playwright'
 // Agent browser interface on a temporary demo instance: the thread shortcut on a browser tool call,
 // the conversation panel's Browser tab (live view, takeover), and the Browsers tab of Services, on
 // a large screen and a phone. The browser itself is opened by Playwright MCP, as an agent would.
-// Another conversation's panel, with no browser yet, opens one for the person to prepare a page.
+// Another conversation's panel, with no browser yet, opens one for the person to prepare a page:
+// first without a profile (badged so), closed again, then in a profile chosen beside the button.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -192,15 +193,32 @@ try {
           await page.getByRole('button', { name: "Rendre la main à l'agent" }).click()
 
           // Another conversation, no browser yet: the panel opens one for the person, in control,
-          // with tabs to prepare a page for the agent.
+          // with tabs to prepare a page for the agent; without a profile, badged so.
+          const demo = (await call('POST', '/api/browser-profiles', { name: 'Démo', homeUrl: `http://127.0.0.1:${site.address().port}/` })).body
           await page.goto(`${base}/p/${idle.projectId}/c/${idle.id}`)
           await page.getByRole('button', { name: /^Navigateur/ }).first().click()
           await page.locator('[data-browser-open]').click()
           await page.locator('[data-browser-view] img').waitFor({ timeout: 60000 })
           await page.locator('[data-browser-new-tab]').waitFor()
           await page.getByRole('button', { name: "Rendre la main à l'agent" }).waitFor()
+          assert.match(await page.locator('[data-browser-profile-badge]').innerText(), /Sans profil/)
           await page.waitForTimeout(500)
           await page.screenshot({ path: join(shots, `open-${name}-${theme}.png`) })
+          // Closed when no longer needed; then opened in the profile chosen beside the button.
+          await page.locator('[data-browser-close]').click()
+          await page.locator('[data-browser-open]').waitFor({ timeout: 30000 })
+          await page.getByRole('combobox', { name: 'Profil' }).click()
+          await page.getByRole('option', { name: /Démo/ }).click()
+          await page.screenshot({ path: join(shots, `open-choice-${name}-${theme}.png`) })
+          await page.locator('[data-browser-open]').click()
+          await page.locator('[data-browser-profile-badge]').filter({ hasText: 'Profil Démo' }).waitFor({ timeout: 60000 })
+          // Opened on the profile's home page, the test site.
+          await page.waitForFunction(() => document.querySelector('[data-browser-address]')?.value.startsWith('http://127.0.0.1:'), null, { timeout: 30000 })
+          await page.waitForTimeout(800)
+          await page.screenshot({ path: join(shots, `open-profile-${name}-${theme}.png`) })
+          await page.locator('[data-browser-close]').click()
+          await page.locator('[data-browser-open]').waitFor({ timeout: 30000 })
+          assert.equal((await call('GET', `/api/browser-profiles/${demo.id}`)).body.running, false, 'the profile browser closed')
           first = false
         }
 

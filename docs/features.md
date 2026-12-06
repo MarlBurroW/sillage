@@ -298,7 +298,11 @@ The periodic cleanup removes expired, revoked and orphaned files.
   thread, and **take over** to sign in or pass a challenge, then hand back. You can also open
   it yourself from that tab before the agent browses, to prepare a page for it (sign in, open
   a form) and then ask it to continue there: the agent is told to look for the tab you
-  prepared. **Services ›
+  prepared. Beside the open button you choose the profile to open it in, which the agent
+  then works in too; a badge in the toolbar names the profile, or says "No profile" for
+  the session's own browser, and switches it. Close it from the panel when done: a
+  profile's browser closes for everyone using it, after a warning when other sessions work
+  in it, and its sign-ins stay. **Services ›
   Browsers** lists every open browser. A browser is one Chromium per conversation,
   isolated from the others, closed after ten minutes with neither the agent nor anyone
   watching; at most six run at once. On Linux it runs outside Sillage's service cgroup.

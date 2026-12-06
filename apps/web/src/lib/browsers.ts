@@ -14,6 +14,7 @@ import type {
   BrowserServerMessage,
   BrowserStatusDto,
   BrowserSuggestionListDto,
+  ConversationBrowserProfilesDto,
   CreateBrowserProfileBody,
   UpdateBrowserProfileBody,
 } from '@sillage/protocol'
@@ -106,6 +107,31 @@ export function useCloseBrowser() {
 }
 
 const PROFILES_KEY = ['browser-profiles']
+const PANEL_PROFILES_KEY = ['conversation-browser-profiles']
+
+/** What a conversation's panel may open its browser in, and the profile it works in now. */
+export function useConversationBrowserProfiles(conversationId: string | null) {
+  return useQuery({
+    queryKey: [...PANEL_PROFILES_KEY, conversationId],
+    queryFn: () => api.get<ConversationBrowserProfilesDto>(`/api/conversations/${conversationId}/browser/profiles`),
+    enabled: conversationId !== null,
+  })
+}
+
+/**
+ * Points a conversation's browser, its agent's included, at a profile (null: its own) and with
+ * `open` starts it. Its live views reconnect to that browser by themselves.
+ */
+export function useSetConversationBrowserProfile(conversationId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { profileId: string | null; open: boolean }) => api.put<{ current: string | null }>(`/api/conversations/${conversationId}/browser/profile`, body),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: PANEL_PROFILES_KEY })
+      void queryClient.invalidateQueries({ queryKey: LIST_KEY })
+    },
+  })
+}
 
 /** Personal profiles with `null`, or a project's. `running` changes as browsers open and close. */
 export function useBrowserProfiles(projectId: string | null) {

@@ -8,7 +8,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { browserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users } from '@sillage/db'
+import { browserProfiles, conversationBrowserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users } from '@sillage/db'
 import { DEFAULT_CLAUDE_CONFIG, type McpServer, type McpServerListDto } from '@sillage/protocol'
 import { proposeMcpInstall } from '../src/agents/mcp-install.js'
 import { proposeSkillInstall } from '../src/skill-library/agent-install.js'
@@ -43,7 +43,7 @@ import { SecretStore } from '../src/secrets/store.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { registerTopicRoutes } from '../src/http/routes/topics.js'
 import { BrowserManager } from '../src/browser/manager.js'
-import { registerBrowserProfileRoutes } from '../src/browser/profile-routes.js'
+import { registerBrowserRoutes } from '../src/browser/routes.js'
 import { BrowserProfileRefusal, browserProfilesNote, listBrowserProfiles, useBrowserProfile } from '../src/browser/profile-agents.js'
 
 /**
@@ -114,7 +114,8 @@ async function harness(t: TestContext) {
   browsers.profileCookies = async () => []
   browsers.profileCookiesIfRunning = async () => null
   browsers.anonymousCookies = async () => []
-  registerBrowserProfileRoutes(app, ctx, browsers)
+  // The conversation routes too (they register the profile routes): the panel's profile choice.
+  registerBrowserRoutes(app, ctx, browsers)
   t.after(() => browsers.shutdown())
   t.after(() => app.close())
 
@@ -544,6 +545,36 @@ test('followed sites: whoever uses a profile lists and tests them, whoever edits
   // A site is reached through its own profile only.
   assert.equal((await call('member', 'POST', `/api/browser-profiles/${own}/sites/${site}/refresh`)).code, 'browser_site_not_found')
   assert.equal((await call('owner', 'DELETE', `/api/browser-profiles/${team}/sites/${site}`)).status, 204)
+})
+
+test('a conversation\'s panel puts its browser in a profile the session reaches and the viewer may use', async (t) => {
+  const { call, db, browsers } = await harness(t)
+  const opened: string[] = []
+  browsers.openFor = async (owner) => { opened.push(owner.kind === 'profile' ? owner.profileId : owner.conversationId) }
+  const team = ((await call('owner', 'POST', '/api/browser-profiles', { name: 'Team', projectId: 'shared' })).body as { id: string }).id
+  const mine = ((await call('member', 'POST', '/api/browser-profiles', { name: 'Mine' })).body as { id: string }).id
+  const ownerOwn = ((await call('owner', 'POST', '/api/browser-profiles', { name: 'Owner own' })).body as { id: string }).id
+
+  // The member's own conversation: their profile and the project's; never another account's.
+  const listed = (await call('member', 'GET', '/api/conversations/c-member/browser/profiles')).body as { current: string | null; profiles: { id: string }[] }
+  assert.deepEqual([listed.current, listed.profiles.map((profile) => profile.id).sort()], [null, [mine, team].sort()])
+  assert.equal((await call('member', 'PUT', '/api/conversations/c-member/browser/profile', { profileId: ownerOwn })).code, 'browser_profile_not_found')
+  assert.equal((await call('member', 'PUT', '/api/conversations/c-member/browser/profile', { profileId: mine, open: true })).status, 200)
+  assert.deepEqual(browsers.agentOwner('c-member'), { kind: 'profile', profileId: mine }, 'the agent works there too')
+  assert.deepEqual(opened, [mine])
+  assert.equal(db.select().from(conversationBrowserProfiles).where(eq(conversationBrowserProfiles.conversationId, 'c-member')).get()?.profileId, mine)
+
+  // The owner watching that conversation sees the project's profile only: the member's is theirs.
+  const seen = (await call('owner', 'GET', '/api/conversations/c-member/browser/profiles')).body as { current: string | null; profiles: { id: string }[] }
+  assert.deepEqual([seen.current, seen.profiles.map((profile) => profile.id)], [mine, [team]])
+  assert.equal((await call('owner', 'PUT', '/api/conversations/c-member/browser/profile', { profileId: mine })).code, 'browser_profile_not_found')
+  assert.equal((await call('owner', 'PUT', '/api/conversations/c-member/browser/profile', { profileId: team })).status, 200)
+  assert.equal((await call('owner', 'PUT', '/api/conversations/c-member/browser/profile', { profileId: null })).status, 200)
+  assert.deepEqual(browsers.agentOwner('c-member'), { kind: 'conversation', conversationId: 'c-member' })
+  // An administrator watching it gets no more: a personal profile is its account's alone.
+  const admin = (await call('admin', 'GET', '/api/conversations/c-member/browser/profiles')).body as { profiles: { id: string }[] }
+  assert.deepEqual(admin.profiles.map((profile) => profile.id), [team])
+  assert.equal((await call('admin', 'PUT', '/api/conversations/c-member/browser/profile', { profileId: mine })).code, 'browser_profile_not_found')
 })
 
 test('a profile\'s history and home page follow the profile; its cookies move only with its editor', async (t) => {

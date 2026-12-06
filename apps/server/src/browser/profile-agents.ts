@@ -84,6 +84,22 @@ export function listBrowserProfiles(db: Db, session: ProfileSession): string {
 }
 
 /**
+ * Points a session's browser at a profile, or back at its own with null: its agent's connection
+ * drops and its live views reopen there (`resetConversation`). The agent tool and the panel's
+ * choice both go through here.
+ */
+export function setSessionProfile(db: Db, browsers: BrowserManager, conversationId: string, profileId: string | null): void {
+  if (profileId === null) {
+    db.delete(conversationBrowserProfiles).where(eq(conversationBrowserProfiles.conversationId, conversationId)).run()
+  } else {
+    db.insert(conversationBrowserProfiles).values({ conversationId, profileId, createdAt: Date.now() })
+      .onConflictDoUpdate({ target: conversationBrowserProfiles.conversationId, set: { profileId, createdAt: Date.now() } })
+      .run()
+  }
+  browsers.resetConversation(conversationId)
+}
+
+/**
  * `use_browser_profile`: points this session's browser tools at a profile, or back at its own
  * browser with `none`. The agent's current browser connection is dropped so its next tool call
  * reconnects there (Playwright MCP reconnects after a disconnect).
@@ -92,8 +108,7 @@ export function useBrowserProfile(db: Db, browsers: BrowserManager, session: Pro
   const wanted = typeof payload.profile === 'string' ? payload.profile.trim() : ''
   if (!wanted) throw new BrowserProfileRefusal('The `profile` parameter is required: a profile name or id from list_browser_profiles, or `none` for your own browser.')
   if (wanted.toLowerCase() === 'none') {
-    db.delete(conversationBrowserProfiles).where(eq(conversationBrowserProfiles.conversationId, session.id)).run()
-    browsers.resetConversation(session.id)
+    setSessionProfile(db, browsers, session.id, null)
     return "Your `sillage-browser` tools act in this session's own browser again, signed in to nothing."
   }
   const profiles = profilesForSession(db, session)
@@ -108,10 +123,7 @@ export function useBrowserProfile(db: Db, browsers: BrowserManager, session: Pro
       ? `No browser profile “${wanted}” for this session.\n${listBrowserProfiles(db, session)}`
       : `No browser profile is available to this session. ${NONE}`)
   }
-  db.insert(conversationBrowserProfiles).values({ conversationId: session.id, profileId: profile.id, createdAt: Date.now() })
-    .onConflictDoUpdate({ target: conversationBrowserProfiles.conversationId, set: { profileId: profile.id, createdAt: Date.now() } })
-    .run()
-  browsers.resetConversation(session.id)
+  setSessionProfile(db, browsers, session.id, profile.id)
   const screen = `${publicUrl.replace(/\/$/, '')}/browser-profiles/${profile.id}`
   const sites = sitesLine(db, profile.id)
   return [
@@ -124,7 +136,6 @@ export function useBrowserProfile(db: Db, browsers: BrowserManager, session: Pro
   ].join('\n')
 }
 
-/** The line a session gets at start when the user has profiles it may use. */
 /**
  * What a session with the browser tools learns at start: that the user can prepare pages in its
  * browser from Sillage's panel, and the profiles it may sign in through, if any.
@@ -135,6 +146,7 @@ export function browserToolsNote(db: Db, session: ProfileSession): string {
   return profiles ? `${panel}\n\n${profiles}` : panel
 }
 
+/** The line a session gets at start when the user has profiles it may use. */
 export function browserProfilesNote(db: Db, session: ProfileSession): string | null {
   const profiles = profilesForSession(db, session)
   if (profiles.length === 0) return null

@@ -89,6 +89,22 @@ export interface BrowserProfileListDto {
   profiles: BrowserProfileDto[]
 }
 
+/**
+ * What a conversation's Browser panel offers to work in: the profiles its session may reach and
+ * the viewer may use, and the one its browser works in now (null: its own, signed in to nothing).
+ */
+export interface ConversationBrowserProfilesDto {
+  current: string | null
+  profiles: Array<{ id: string; name: string; projectId: string | null }>
+}
+
+export const setConversationBrowserProfileBodySchema = z.object({
+  /** Null: the conversation's own browser, signed in to nothing. */
+  profileId: z.string().min(1).nullable(),
+  /** Starts that browser at once, for a person opening it from the panel. */
+  open: z.boolean().default(false),
+})
+
 export const BROWSER_PROFILE_NAME_MAX = 60
 export const BROWSER_PROFILE_DESCRIPTION_MAX = 300
 export const BROWSER_PROFILE_HOME_DEFAULT = 'https://www.google.com/'

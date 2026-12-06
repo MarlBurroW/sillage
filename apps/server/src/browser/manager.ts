@@ -121,6 +121,15 @@ interface Viewer {
   conversationId?: string
   /** Drops the view so it reconnects to the conversation's current browser. */
   reset?: () => void
+  /** How it waits for its browser when none runs: at first, and again after a close. */
+  waiting?: WaitingView
+}
+
+/** A view waiting for a browser of its key to run, joined as soon as one starts. */
+interface WaitingView {
+  conversationId?: string
+  reset?: () => void
+  attach: (browser: RunningBrowser) => void
 }
 
 /** The agent end of a CDP proxy connection: Playwright MCP's socket. */
@@ -256,7 +265,7 @@ export class BrowserManager {
    */
   private readonly agentClients = new Map<string, Set<{ client: AgentClient; reconnect: () => void }>>()
   /** Views of a browser not running yet, joined to it as soon as it starts, whoever starts it. */
-  private readonly waiting = new Map<string, Set<{ conversationId?: string; reset?: () => void; attach: (browser: RunningBrowser) => void }>>()
+  private readonly waiting = new Map<string, Set<WaitingView>>()
   private readonly key: Buffer
   /** Desktop user agent per engine binary, learnt once from the engine itself. */
   private readonly userAgents = new Map<string, Promise<string>>()
@@ -522,14 +531,16 @@ export class BrowserManager {
     if (this.agentClients.get(conversationId)?.size) this.reconnectAgent(conversationId)
   }
 
-  private wait(key: string, entry: { conversationId?: string; reset?: () => void; attach: (browser: RunningBrowser) => void }): () => void {
+  private wait(key: string, entry: WaitingView): void {
     const entries = this.waiting.get(key) ?? new Set()
     entries.add(entry)
     this.waiting.set(key, entries)
-    return () => {
-      entries.delete(entry)
-      if (entries.size === 0 && this.waiting.get(key) === entries) this.waiting.delete(key)
-    }
+  }
+
+  private unwait(key: string, entry: WaitingView): void {
+    const entries = this.waiting.get(key)
+    entries?.delete(entry)
+    if (entries?.size === 0) this.waiting.delete(key)
   }
 
   /**
@@ -553,13 +564,13 @@ export class BrowserManager {
       send({ t: 'state', browser: this.toDto(browser), watching: this.watchedTarget(browser) })
       this.refreshCast(browser).then(() => (opening ? this.openHome(browser) : undefined)).catch(ignore)
     }
-    let unwait: (() => void) | null = null
+    viewer.waiting = { conversationId: viewer.conversationId, reset, attach }
     const initial = this.running.get(key)
     if (initial) {
       attach(initial)
     } else {
       send({ t: 'state', browser: null, watching: null })
-      unwait = this.wait(key, { conversationId: viewer.conversationId, reset, attach })
+      this.wait(key, viewer.waiting)
       if (owner.kind === 'profile') this.ensure(target).catch(launchFailed)
     }
     return {
@@ -587,7 +598,7 @@ export class BrowserManager {
       },
       detach: () => {
         detached = true
-        unwait?.()
+        if (viewer.waiting) this.unwait(key, viewer.waiting)
         const browser = this.running.get(key)
         if (!browser) return
         browser.viewers.delete(viewer)
@@ -612,7 +623,11 @@ export class BrowserManager {
     const browser = this.running.get(key)
     if (!browser) return
     this.running.delete(key)
-    for (const viewer of browser.viewers) viewer.send({ t: 'state', browser: null, watching: null })
+    // Its views wait for the next browser of theirs: opened again, or another profile chosen.
+    for (const viewer of browser.viewers) {
+      viewer.send({ t: 'state', browser: null, watching: null })
+      if (viewer.waiting) this.wait(key, viewer.waiting)
+    }
     // The sites signed in to during this run are followed from the cookies it leaves.
     if (owner.kind === 'profile') {
       const cookies = await withTimeout(readCookies(browser), 3000).catch(() => null)
@@ -1182,8 +1197,29 @@ export class BrowserManager {
   private async openHome(browser: RunningBrowser): Promise<void> {
     const tabs = [...browser.tabs.values()]
     const home = this.homeOf(browser)
-    if (!home || browser.agents > 0 || tabs.length !== 1 || tabs[0]?.url !== 'about:blank' || !browser.cast) return
-    await browser.cdp.send('Page.navigate', { url: home }, browser.cast.sessionId)
+    const blank = tabs[0]
+    if (!home || browser.agents > 0 || tabs.length !== 1 || blank?.url !== 'about:blank') return
+    if (browser.cast?.targetId === blank.targetId) {
+      await browser.cdp.send('Page.navigate', { url: home }, browser.cast.sessionId)
+      return
+    }
+    // Nobody watches it yet: a session of its own for the navigation.
+    const { sessionId } = await browser.cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId: blank.targetId, flatten: true })
+    try {
+      await browser.cdp.send('Page.navigate', { url: home }, sessionId)
+    } finally {
+      await browser.cdp.send('Target.detachFromTarget', { sessionId }).catch(ignore)
+    }
+  }
+
+  /**
+   * Starts a browser for a person, as the panel's open button does after choosing a profile: on
+   * its home page when it is a profile's showing only its blank launch tab.
+   */
+  async openFor(owner: BrowserOwner): Promise<void> {
+    const browser = await this.ensure(owner)
+    browser.lastActivity = Date.now()
+    await this.openHome(browser)
   }
 
   /**

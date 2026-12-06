@@ -1,13 +1,14 @@
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
-import { browserClientMessageSchema, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto } from '@sillage/protocol'
+import { browserClientMessageSchema, setConversationBrowserProfileBodySchema, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto, type ConversationBrowserProfilesDto } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
-import { notFound } from '../http/errors.js'
+import { HttpError, notFound } from '../http/errors.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { canReadConversation } from '../http/routes/conversations.js'
 import { BROWSER_CDP_PREFIX, type BrowserManager } from './manager.js'
+import { profilesForSession, setSessionProfile } from './profile-agents.js'
 import { browserProfileAccess, registerBrowserProfileRoutes } from './profile-routes.js'
-import { browserProfiles } from '@sillage/db'
+import { browserProfiles, conversations, type UserRow } from '@sillage/db'
 import { eq } from 'drizzle-orm'
 
 export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, browsers: BrowserManager): void {
@@ -43,6 +44,47 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     if (browsers.agentOwner(request.params.id).kind === 'profile') browsers.resetConversation(request.params.id)
     else await browsers.close({ kind: 'conversation', conversationId: request.params.id })
     return reply.status(204).send()
+  })
+
+  /**
+   * The profiles a conversation's browser may work in: those its session reaches (its account's
+   * own, its project's) that the viewer may also use, so nobody puts another account's sign-ins
+   * behind a conversation they watch.
+   */
+  const panelProfiles = (conversationId: string, user: UserRow) => {
+    if (!canReadConversation(ctx, conversationId, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    const conversation = ctx.db.select({ userId: conversations.userId, projectId: conversations.projectId }).from(conversations).where(eq(conversations.id, conversationId)).get()
+    if (!conversation) throw notFound('conversation_not_found', 'Conversation not found.')
+    return profilesForSession(ctx.db, { userId: conversation.userId, projectId: conversation.projectId })
+      .filter((row) => browserProfileAccess(ctx, user, row).use)
+  }
+
+  app.get<{ Params: { id: string } }>('/api/conversations/:id/browser/profiles', async (request): Promise<ConversationBrowserProfilesDto> => {
+    const user = requireUser(request)
+    const profiles = panelProfiles(request.params.id, user)
+    const owner = browsers.agentOwner(request.params.id)
+    return {
+      current: owner.kind === 'profile' ? owner.profileId : null,
+      profiles: profiles.map((row) => ({ id: row.id, name: row.name, projectId: row.projectId })),
+    }
+  })
+
+  /**
+   * Sets the profile the conversation's browser works in, its agent's included (as
+   * `use_browser_profile` does), null for its own; `open` starts it at once for the person.
+   */
+  app.put<{ Params: { id: string } }>('/api/conversations/:id/browser/profile', async (request): Promise<{ current: string | null }> => {
+    const user = requireUser(request)
+    const body = setConversationBrowserProfileBodySchema.parse(request.body)
+    const profiles = panelProfiles(request.params.id, user)
+    if (body.profileId !== null && !profiles.some((row) => row.id === body.profileId)) throw notFound('browser_profile_not_found', 'Browser profile not found.')
+    setSessionProfile(ctx.db, browsers, request.params.id, body.profileId)
+    if (body.open) {
+      await browsers.openFor(browsers.agentOwner(request.params.id)).catch((err: unknown) => {
+        throw new HttpError(502, 'browser_launch_failed', err instanceof Error ? err.message : String(err))
+      })
+    }
+    return { current: body.profileId }
   })
 
   /** Live view and takeover. Anyone who can read the conversation may watch and act, like its terminals. */
