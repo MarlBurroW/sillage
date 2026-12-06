@@ -63,8 +63,9 @@ l’exécution précédente, sous **Contexte ajouté à chaque exécution**. Éc
 les placer où tu veux.
 
 Un agent peut aussi créer une tâche, par la famille d’outils des planifications (voir
-[outils d’agent](agent-tools.md)), et lister les tâches du projet ou en modifier une quand tu le
-demandes. Une exécution peut aussi changer la cadence de sa propre tâche, et rien d’autre, si son
+[outils d’agent](agent-tools.md)), lister les tâches du projet, en modifier une quand tu le
+demandes, et lancer un essai une fois que tu es d’accord : c’est la même exécution que
+**Lancer maintenant**, et l’agent te donne le lien vers sa session. Une exécution peut aussi changer la cadence de sa propre tâche, et rien d’autre, si son
 prompt lui demande de régler son rythme : revenir plus tôt quand ça bouge, plus tard quand rien ne
 se passe. Le changement apparaît dans la session de l’exécution, et la carte de la tâche affiche la
 nouvelle cadence.

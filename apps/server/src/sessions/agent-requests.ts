@@ -13,6 +13,7 @@ import type { AttachmentStore } from '../attachments/store.js'
 import type { TerminalManager } from '../terminals/terminal-manager.js'
 import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
+import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import {
   agentRequests,
   apiTokens,
@@ -127,6 +128,11 @@ export class AgentRequests {
 
   setUserBrowserOffers(offers: UserBrowserOffers): void {
     this.userBrowserOffers = offers
+  }
+
+  /** The task scheduler, built after the agent requests; absent means `run_schedule` is rejected. */
+  setTaskScheduler(scheduler: Pick<TaskScheduler, 'runNow'>): void {
+    this.schedules.setScheduler(scheduler)
   }
 
   /** Agent browsers; absent means `use_browser_profile` and `list_browser_profiles` are rejected. */
@@ -351,6 +357,8 @@ export class AgentRequests {
         this.settle(request.id, this.schedules.listSchedules(requester, project), false)
       } else if (request.kind === 'update_schedule') {
         this.settle(request.id, await this.schedules.updateSchedule(requester, project, payload), false)
+      } else if (request.kind === 'run_schedule') {
+        this.settle(request.id, await this.schedules.runSchedule(requester, project, payload), false)
       } else if (request.kind === 'request_decision' || request.kind === 'withdraw_decision') {
         // Decisions require autonomous session identities: without sessions, none.
         if (!conversation) throw new Refusal('This tool is only for autonomous sessions: there is no decision to request outside a session.')

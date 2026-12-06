@@ -2499,7 +2499,7 @@ Claude Code loads tools on demand. A family you never use is better switched off
 | **History and sessions** | Search past conversations, read a thread, see who works on what, time spent | On |
 | **Board** | Read and update cards, leave notes, link cards and GitHub issues | On |
 | **Coordination** | Start sessions, message or wait for another one, move a session to its project | On |
-| **Schedules and automations** | Schedule recurring or deferred work, review and change scheduled tasks, create webhook automations | On |
+| **Schedules and automations** | Schedule recurring or deferred work, review, change and test-run scheduled tasks, create webhook automations | On |
 | **Worktrees** | Create, list and clean up worktrees Sillage tracks | On |
 | **Actions and terminals** | List, propose and run the project's buttons (dev server, tests, scripts), and read the panel terminals | On |
 | **Instructions** | Read and edit the shared instructions when you give a lasting rule | On |
@@ -2790,7 +2790,9 @@ Sillage adds the run date and the previous run's date, link and last reply to ea
 `{{previous_run_url}}` or `{{previous_run_summary}}` in the prompt to place them where you want.
 
 An agent can create a task as well, through the schedules tool family (see
-[agent tools](agent-tools.md)), and list the project's tasks or change one when you ask. A run can
+[agent tools](agent-tools.md)), list the project's tasks, change one when you ask, and start a
+test run once you agree: the run is the same as **Run now**, and the agent gives
+you the link to its session. A run can
 also change the cadence of its own task, and nothing else, if its prompt tells it to pace itself:
 check again sooner when something is moving, later when nothing is. The change shows in the run's
 session, and the task card shows the new cadence.

@@ -200,6 +200,7 @@ async function main(): Promise<void> {
   }
   // User- or agent-scheduled tasks executed in fresh sessions.
   const tasks = new TaskScheduler({ db, config }, sessions, registry, log, notifications)
+  agentRequests.setTaskScheduler(tasks)
   // Model benchmarks: fresh personal sessions measured from their journals.
   const benchmarkRunner = new BenchmarkRunner({ db, config }, sessions, registry, log, attachments, prices)
 

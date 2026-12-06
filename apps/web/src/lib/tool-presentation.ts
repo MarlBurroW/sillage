@@ -93,6 +93,7 @@ const SILLAGE_LABELS: Record<string, MessageKey> = {
   schedule_task: 'sillageTool.schedule_task',
   list_schedules: 'sillageTool.list_schedules',
   update_schedule: 'sillageTool.update_schedule',
+  run_schedule: 'sillageTool.run_schedule',
   list_models: 'sillageTool.list_models',
   set_project_image: 'sillageTool.set_project_image',
   send_session_message: 'sillageTool.send_session_message',

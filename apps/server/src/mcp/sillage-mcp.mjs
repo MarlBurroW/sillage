@@ -149,6 +149,8 @@ const REQUEST_WAIT_MS = {
   schedule_task: 30000,
   list_schedules: 15000,
   update_schedule: 30000,
+  // Opens the run's session before answering.
+  run_schedule: 60000,
   register_action: 15000,
   remove_action: 20000,
   // Start a systemd unit, then wait to confirm it stays running.
@@ -927,7 +929,7 @@ const TOOLS = [
   {
     name: 'schedule_task',
     description:
-      "Create a scheduled project task: Sillage replays `prompt` at the requested cadence in a fresh session, even with no open sessions and after restarts. This durable scheduler works across CLIs; session-specific loops (`/loop`, `CronCreate`) die with their session. Use only when the user requests recurring or deferred work: each run consumes quota. Runs are unattended, at the project root, with project default permissions for the CLI. They appear under the task rather than in the session list; the user manages them in Scheduling. To change an existing task, use update_schedule. Supply exactly one of `every_minutes`, `cron`, `at` and `windows`; `windows` suits a number of runs at varying times (“3 times a day, any time”, “5 times between 9:00 and 12:00”) or a frequency that changes with the hour or the day.",
+      "Create a scheduled project task: Sillage replays `prompt` at the requested cadence in a fresh session, even with no open sessions and after restarts. This durable scheduler works across CLIs; session-specific loops (`/loop`, `CronCreate`) die with their session. Use only when the user requests recurring or deferred work: each run consumes quota. Runs are unattended, at the project root, with project default permissions for the CLI. They appear under the task rather than in the session list; the user manages them in Scheduling. To change an existing task, use update_schedule; to test one, offer the user a run with run_schedule. Supply exactly one of `every_minutes`, `cron`, `at` and `windows`; `windows` suits a number of runs at varying times (“3 times a day, any time”, “5 times between 9:00 and 12:00”) or a frequency that changes with the hour or the day.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -1042,6 +1044,19 @@ const TOOLS = [
         check_timeout_seconds: { type: 'integer', description: 'Check script timeout in seconds.' },
         enabled: { type: 'boolean', description: '`false` pauses the task, `true` resumes it.' },
       },
+    },
+  },
+  {
+    name: 'run_schedule',
+    description:
+      "Start one run of a scheduled task now, as the user's “Run now” button does: a fresh unattended session with the task's own prompt and settings, the schedule left unchanged. Each run consumes quota: after creating or changing a task, offer the user a test run and start it only once they agree, or when they ask. Only the task's creator or the project owner may run it; one run at a time; a webhook automation runs from a received call instead; a scheduled run cannot start runs. Returns the run's session: give the user its link, and use notify_when_done on it to follow the result.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', description: 'Task id, or its exact name when unique, from list_schedules or the schedule_task reply.' },
+        skip_check: { type: 'boolean', description: 'Run without the task\'s check script, to test the prompt alone. Required while an agent-written script awaits the user\'s approval, which you may never run yourself. Defaults to false.' },
+      },
+      required: ['task'],
     },
   },
   {
@@ -1737,7 +1752,7 @@ const CROSS_PROJECTS_OFF =
 const CROSS_TOOLS = new Set([
   'work_log', 'search_history', 'read_conversation', 'list_sessions', 'find_file_edits',
   'list_cards', 'read_card', 'add_card_note', 'move_card', 'update_card', 'create_card', 'link_cards', 'unlink_cards', 'update_issue',
-  'list_actions', 'run_action', 'read_action_output', 'list_terminals', 'read_terminal', 'start_session', 'list_worktrees', 'schedule_task', 'list_schedules', 'update_schedule', 'list_models',
+  'list_actions', 'run_action', 'read_action_output', 'list_terminals', 'read_terminal', 'start_session', 'list_worktrees', 'schedule_task', 'list_schedules', 'update_schedule', 'run_schedule', 'list_models',
   'send_session_message', 'notify_when_done', 'read_instructions', 'read_memory',
 ])
 
@@ -3801,6 +3816,7 @@ async function callTool(name, args) {
     name === 'schedule_task' ||
     name === 'list_schedules' ||
     name === 'update_schedule' ||
+    name === 'run_schedule' ||
     name === 'register_action' ||
     name === 'remove_action' ||
     name === 'run_action' ||
@@ -3909,6 +3925,9 @@ async function callTool(name, args) {
       if (typeof args?.check_script === 'string' && args.check_script.length > MAX_CHECK_SCRIPT_CHARS) {
         return { ...text(`Check script too long (maximum ${MAX_CHECK_SCRIPT_CHARS} characters).`), isError: true }
       }
+    }
+    if (name === 'run_schedule' && !(typeof args?.task === 'string' && args.task.trim())) {
+      return { ...text('The `task` parameter is required: a task id or name, from list_schedules.'), isError: true }
     }
     if (name === 'create_worktree' && !(typeof args?.branch === 'string' && args.branch.trim())) {
       return { ...text('The `branch` parameter is required, e.g. `fix/truncated-title`.'), isError: true }

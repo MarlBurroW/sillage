@@ -252,6 +252,7 @@ const TOOL_CLAUSES: [AgentToolFamily | null, string][] = [
   ['worktrees', '`list_worktrees`, `create_worktree` and `remove_worktree` to work separately from others and clean up after a merge instead of using `git worktree add` or `remove`, which Sillage would not track'],
   ['automations', '`schedule_task` to schedule recurring or deferred work that survives this session'],
   ['automations', '`list_schedules` and `update_schedule` to review a scheduled task or change it when the user asks (cadence, prompt, model, pause)'],
+  ['automations', '`run_schedule` to start a test run of a task once the user agrees'],
   ['automations', '`create_automation` to start a session on webhook calls (a labeled issue or failed CI)'],
   ['actions', '`list_actions` and `register_action` for one-click project buttons that launch a server, tests or a script, `read_action_output` to read a run, including one the user started, and `read_terminal` to read what a panel terminal shows'],
   [null, '`describe_preview` to show the user a dev server you started for them to look at, with a title and the page to open (servers you do not present get no card in the thread)'],

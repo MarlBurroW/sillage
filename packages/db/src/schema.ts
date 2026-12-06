@@ -700,6 +700,7 @@ export const agentRequests = sqliteTable(
         'schedule_task',
         'list_schedules',
         'update_schedule',
+        'run_schedule',
         'register_action',
         'remove_action',
         'run_action',

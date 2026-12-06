@@ -366,7 +366,7 @@ test('update_schedule moves only the model or effort it is given, and a new CLI 
 })
 
 test('schedule_task creates a task from a session, within the agent guard rails', async (t) => {
-  const { db, dbPath, sessions, registry, config } = await harness(t)
+  const { db, dbPath, sessions, registry, config, scheduler } = await harness(t)
   db.insert(conversations).values({
     id: 'parent', projectId: 'project', userId: 'owner', title: 'Session', agent: 'claude', config: '{}', status: 'running',
     createdAt: 1, updatedAt: Date.now(),
@@ -376,6 +376,7 @@ test('schedule_task creates a task from a session, within the agent guard rails'
     scheduleId: 'some-task', createdAt: 1, updatedAt: Date.now(),
   }).run()
   const requests = new AgentRequests({ db, config }, sessions, registry)
+  requests.setTaskScheduler(scheduler)
 
   const mcp = async (from: string, args: object, tool = 'schedule_task') => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
@@ -501,6 +502,21 @@ test('schedule_task creates a task from a session, within the agent guard rails'
   assert.match((await update({ task: edited.id, every_minutes: 60 }, 'scheduled')).content[0]!.text, /“Veille des CLI” is another task/)
   assert.match((await update({ every_minutes: 60 }, 'scheduled')).content[0]!.text, /no longer exists/)
   assert.match((await update({ every_minutes: 60 })).content[0]!.text, /`task` parameter is required/)
+
+  // run_schedule: the test run an agent offers, under the button's rules.
+  const runTask = (args: object, from = 'parent') => mcp(from, args, 'run_schedule')
+  assert.match((await runTask({ task: edited.id })).content[0]!.text, /awaits user approval.*`skip_check: true`/)
+  const armedBefore = reloadTask().nextRunAt
+  const started = await runTask({ task: 'Veille des CLI', skip_check: true })
+  assert.equal(started.isError, undefined, started.content[0]?.text)
+  const manual = db.select().from(scheduledRuns).where(eq(scheduledRuns.taskId, edited.id)).all().at(-1)!
+  assert.equal(manual.trigger, 'manual')
+  assert.ok(manual.conversationId)
+  assert.match(started.content[0]!.text, /Run of “Veille des CLI” started, id .*, without its check script\./)
+  assert.ok(started.content[0]!.text.includes(`session:${manual.conversationId}`))
+  assert.equal(reloadTask().nextRunAt, armedBefore, 'a test run leaves the schedule alone')
+  assert.match((await runTask({ task: edited.id, skip_check: true })).content[0]!.text, /still in progress/)
+  assert.match((await runTask({ task: edited.id, skip_check: true }, 'run')).content[0]!.text, /itself a scheduled run/)
   db.insert(scheduledTasks).values({ ...edited, id: 'hook', name: 'Hook', cadence: JSON.stringify({ kind: 'webhook' }) }).run()
   assert.match((await update({ task: 'Hook', every_minutes: 60 })).content[0]!.text, /webhook automation: calls start it/)
   db.delete(scheduledTasks).where(eq(scheduledTasks.id, 'hook')).run()

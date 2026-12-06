@@ -33,11 +33,14 @@ import {
 } from '@sillage/protocol'
 import { createWebhook, readSettings, revealSecret, webhookUrl } from '../automations/webhooks.js'
 import type { AppContext } from '../http/context.js'
+import { HttpError } from '../http/errors.js'
+import { assertTokenExecution } from '../http/v1/execution-policy.js'
+import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import { createScheduledTask, readCadence, updateScheduledTask, type ScheduledTaskInput } from '../scheduler/tasks.js'
 import { describeEffort, describeModel, describePermissions, type LaunchConfigs } from './agent-requests-models.js'
 import { describeZod, Refusal, type Requester } from './agent-requests-shared.js'
 
-/** Unattended work agents set up: `schedule_task`, `list_schedules`, `update_schedule` and `create_automation`, with the caps that keep it from multiplying. */
+/** Unattended work agents set up: `schedule_task`, `list_schedules`, `update_schedule`, `run_schedule` and `create_automation`, with the caps that keep it from multiplying. */
 
 /** Minimum agent-created schedule interval. Interfaces allow tighter intervals because humans choose them; misunderstood per-minute tasks could consume quotas before discovery. */
 export const MIN_AGENT_SCHEDULE_MINUTES = 15
@@ -46,12 +49,19 @@ export const MIN_AGENT_SCHEDULE_MINUTES = 15
 export const MAX_AGENT_SCHEDULES_PER_PROJECT = 20
 
 export class ScheduleRequests {
+  /** Fires runs; built after the agent requests, so set later. Absent means `run_schedule` is rejected. */
+  private scheduler?: Pick<TaskScheduler, 'runNow'>
+
   constructor(
     private readonly ctx: AppContext,
     private readonly configs: LaunchConfigs,
     /** Webhook signing-secret key; absent means `create_automation` is rejected. */
     private readonly encryptionKey?: Buffer,
   ) {}
+
+  setScheduler(scheduler: Pick<TaskScheduler, 'runNow'>): void {
+    this.scheduler = scheduler
+  }
 
   /**
    * Tasks counted against the agents' cap. The cap bounds what agents add on their own, so a
@@ -287,6 +297,62 @@ export class ScheduleRequests {
         : null,
       patch.checkScript && !next.checkApprovedAt
         ? 'The new check script awaits user approval: until approved, runs are skipped. Tell the user they can review it below this tool call or in project Automations.'
+        : null,
+    ].filter(Boolean).join('\n')
+  }
+
+  /**
+   * “Run now” for an agent, so it can offer the user a test run after creating or changing a task
+   * and start it once they agree. The button's rules apply: creator or project owner, one run at a
+   * time, the schedule left as it is, a webhook automation started only by a received call. An
+   * agent's check script awaiting review stays unrun: the agent may skip the check, never run it.
+   * A scheduled run cannot start runs, or tasks would chain themselves with nobody watching.
+   */
+  async runSchedule(requester: Requester, project: ProjectRow, payload: Record<string, unknown>): Promise<string> {
+    if (!this.scheduler) throw new Refusal('Running scheduled tasks is not available from here.')
+    if (requester.scheduleId) {
+      throw new Refusal('Refused: this session is itself a scheduled run. A run starting runs would chain tasks unattended; tell the user instead.')
+    }
+    const task = this.findTask(project, payload.task)
+    if (task.userId !== requester.userId && project.ownerId !== requester.userId) {
+      throw new Refusal(`Refused: only the creator of “${task.name}” or the project owner can run it by hand. Tell the user they can click “Run now” on the task.`)
+    }
+    if (readCadence(task.cadence).kind === 'webhook') {
+      throw new Refusal(`“${task.name}” is a webhook automation: a received call starts it. The user can replay a call from its log in project Automations.`)
+    }
+    if (payload.skip_check !== undefined && typeof payload.skip_check !== 'boolean') {
+      throw new Refusal('`skip_check` is true (run without the check script) or false.')
+    }
+    const skipCheck = payload.skip_check === true
+    if (task.checkScript && !task.checkApprovedAt && !skipCheck) {
+      throw new Refusal(`The check script of “${task.name}” awaits user approval, so a run would start nothing. Ask the user to approve it (below the call that proposed it, or in project Automations), or pass \`skip_check: true\` to test the prompt without the script.`)
+    }
+    const config = parseAgentConfig(task.config)
+    // A key launches only what its policy allows, whoever set up the task.
+    if (requester.apiToken) assertTokenExecution(requester.apiToken, config)
+
+    let run
+    try {
+      run = await this.scheduler.runNow(task.id, { skipCheck })
+    } catch (err) {
+      if (err instanceof HttpError && err.code === 'schedule_already_running') {
+        throw new Refusal(`A run of “${task.name}” is still in progress: wait for it to finish, then try again.`)
+      }
+      throw err
+    }
+    if (run.status === 'failed') throw new Refusal(`The run of “${task.name}” could not start: ${run.error ?? 'unknown error'}.`)
+    if (run.status === 'checking') {
+      return [
+        `Run of “${task.name}” started, id ${run.id}: its check script runs first (at most ${task.checkTimeoutSeconds} s), and a session opens only if the script asks for one.`,
+        'The outcome appears in the task\'s run history in project Automations; list_schedules shows the last run.',
+      ].join('\n')
+    }
+    return [
+      `Run of “${task.name}” started, id ${run.id}, in session ${run.conversationId}${skipCheck && task.checkScript ? ', without its check script' : ''}.`,
+      `It runs unattended with the task's own settings: CLI ${task.agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, at most ${task.maxDurationMinutes} min. The schedule is unchanged.`,
+      `Give the user the link session:${run.conversationId}; notify_when_done on that session resumes you when it finishes, and read_conversation reads its result.`,
+      describePermissions(config)
+        ? 'Warning: with these permissions the run may stop for approval nobody will provide, until its maximum duration.'
         : null,
     ].filter(Boolean).join('\n')
   }

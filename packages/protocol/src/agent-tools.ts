@@ -57,7 +57,7 @@ export const SILLAGE_TOOL_FAMILIES: Record<AgentToolFamily, readonly string[]> =
   board: ['list_cards', 'read_card', 'add_card_note', 'move_card', 'update_card', 'create_card', 'link_cards', 'unlink_cards', 'attach_card', 'detach_card', 'update_issue'],
   coordination: ['start_session', 'list_models', 'send_session_message', 'broadcast_session_message', 'notify_when_done', 'read_session_messages', 'count_active_sessions', 'move_session',
     'read_session', 'wait_for_session', 'message_session', 'steer_session', 'interrupt_session', 'reply_session'],
-  automations: ['schedule_task', 'list_schedules', 'update_schedule', 'create_automation'],
+  automations: ['schedule_task', 'list_schedules', 'update_schedule', 'run_schedule', 'create_automation'],
   worktrees: ['create_worktree', 'list_worktrees', 'remove_worktree'],
   actions: ['list_actions', 'register_action', 'remove_action', 'run_action', 'read_action_output', 'list_terminals', 'read_terminal'],
   instructions: ['read_instructions', 'edit_instructions', 'write_instructions'],
