@@ -4,6 +4,8 @@ node_modules
 **/dist
 apps/web/public/file-icons
 site
+# The server build embeds the user guide's index for its search_guide and read_guide tools.
+!site/guide/index.json
 docs
 *.log
 apps/desktop/stage
