@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 // in a tab of its own and never the person's tab, and switching back leaves it signed out. Then a
 // followed site: checked signed in from its session cookie by a visit no tab list shows, signed out
 // once the site drops the cookie (with a notification), and a bot check page reported as such.
-// Card #216: the home page a profile opens on and new tabs show, the history the address bar
+// Card #216: passkey requests refused at once, the home page a profile opens on and new tabs show, the history the address bar
 // suggests from (never an agent's pages), copying the page's selection, a page the person prepares
 // from a conversation's panel reaching its agent (in a profile, and in the conversation's own
 // browser opened by the person), cookies exported then imported back, and removing a site with its
@@ -132,6 +132,10 @@ const site = createHttpServer((request, response) => {
   }
   if (url.pathname === '/home') {
     response.end('<title>home</title><p>home page</p>')
+    return
+  }
+  if (url.pathname === '/passkey') {
+    response.end('<title>passkey: waiting</title><script>navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), timeout: 60000 } }).then(() => { document.title = "passkey: accepted" }, (error) => { document.title = "passkey: " + error.name })</script>')
     return
   }
   if (url.pathname === '/form') {
@@ -289,6 +293,10 @@ try {
   await until('the selection page', async () => (await profileBrowser())?.tabs.some((tab) => tab.title === 'select'))
   live.send(JSON.stringify({ t: 'copy' }))
   assert.equal(await until('the copied text', () => live.clipboard[0]), 'Selected words')
+  // A page asking for a passkey is refused at once, as a person declining would: there is no key
+  // on the server, and the request used to block the page.
+  live.send(JSON.stringify({ t: 'navigate', url: `${siteUrl}/passkey` }))
+  await until('the passkey refusal', async () => (await profileBrowser())?.tabs.some((tab) => tab.title === 'passkey: NotAllowedError'))
   live.close()
 
   // The pages opened here feed the address bar, the host first.

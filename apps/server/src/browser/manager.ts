@@ -182,6 +182,11 @@ interface RunningBrowser {
   viewport: { width: number; height: number; scale: number } | null
   /** The watched tab is loading a page. */
   loading: boolean
+  /**
+   * While auto-attach is being turned on at launch: the pages it attaches then (already open, so
+   * not held) are told apart from the daemon's own later attaches, which register nothing.
+   */
+  attachingExisting: boolean
   lastActivity: number
 }
 
@@ -195,6 +200,40 @@ const EDITABLE_FOCUS = `(() => {
   if (element.isContentEditable || element.tagName === 'TEXTAREA') return true
   if (element.tagName !== 'INPUT') return false
   return !['button', 'checkbox', 'radio', 'submit', 'reset', 'file', 'image', 'range', 'color', 'hidden'].includes(element.type)
+})()`
+
+/**
+ * Passkey requests (WebAuthn) have nowhere to go in a browser on a server: the key is on the
+ * person's own devices and there is no system dialog, so a page asking for one waited forever and
+ * stayed blocked (Google's sign-in, 6 Dec 2026). Each page refuses them at once, as a person
+ * declining would (NotAllowedError), so sites offer their other ways and none can register a
+ * passkey nobody could use; autofill requests (`mediation: 'conditional'`) stay pending as usual.
+ *
+ * A script rather than DevTools' virtual authenticators, which any session detaching from the page
+ * removes (the view's, a visit's, an agent's), leaving the next request blocked again (probed on
+ * Chromium 159). The patched methods still read as native, as the rest of the disguise does.
+ */
+const REFUSE_PASSKEYS = `(() => {
+  const shown = new WeakMap()
+  const masked = new Proxy(Function.prototype.toString, {
+    apply: (target, self, args) => (shown.has(self) ? shown.get(self) : Reflect.apply(target, self, args)),
+  })
+  shown.set(masked, 'function toString() { [native code] }')
+  Function.prototype.toString = masked
+  const proto = CredentialsContainer.prototype
+  for (const name of ['get', 'create']) {
+    const refusing = new Proxy(proto[name], {
+      apply: (target, self, args) => {
+        const options = args[0]
+        if (options && options.publicKey && options.mediation !== 'conditional') {
+          return Promise.reject(new DOMException('The operation either timed out or was not allowed. See: https://www.w3.org/TR/webauthn-2/#sctn-privacy-considerations-client.', 'NotAllowedError'))
+        }
+        return Reflect.apply(target, self, args)
+      },
+    })
+    shown.set(refusing, 'function ' + name + '() { [native code] }')
+    proto[name] = refusing
+  }
 })()`
 
 /** Resolves after the page drew two frames (or 300 ms, for a page that draws none): an emulated size has then applied. */
@@ -892,6 +931,7 @@ export class BrowserManager {
       cast: null,
       viewport: null,
       loading: false,
+      attachingExisting: false,
       lastActivity: Date.now(),
     }
     cdp.on('event', (method: string, params: Record<string, unknown>, sessionId: string | null) => this.onEvent(browser, method, params, sessionId))
@@ -899,6 +939,10 @@ export class BrowserManager {
     child.once('exit', () => { if (this.running.get(key) === browser) this.close(owner).catch(ignore) })
     this.running.set(key, browser)
     await cdp.send('Target.setDiscoverTargets', { discover: true })
+    // Every page, existing or new, held at its start until its passkey requests are refused.
+    browser.attachingExisting = true
+    await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
+    browser.attachingExisting = false
     if (owner.kind === 'profile') {
       this.db.update(browserProfiles).set({ lastUsedAt: Date.now() }).where(eq(browserProfiles.id, owner.profileId)).run()
       await this.settleTabs(browser).catch(ignore)
@@ -947,6 +991,16 @@ export class BrowserManager {
   }
 
   private onEvent(browser: RunningBrowser, method: string, params: Record<string, unknown>, sessionId: string | null): void {
+    // Auto-attach: a new page, held at its start, or one already open when it was turned on. Only
+    // these sessions, attached for the page's whole life, register the refusal: a script lasts as
+    // long as the session that added it, and the daemon's other sessions come and go.
+    if (method === 'Target.attachedToTarget' && sessionId === null) {
+      const attached = params as { sessionId: string; targetInfo: { type: string }; waitingForDebugger: boolean }
+      const automatic = attached.waitingForDebugger || browser.attachingExisting
+      if (automatic && attached.targetInfo.type === 'page') this.refusePasskeys(browser, attached.sessionId, attached.waitingForDebugger).catch(ignore)
+      else if (attached.waitingForDebugger) browser.cdp.send('Runtime.runIfWaitingForDebugger', {}, attached.sessionId).catch(ignore)
+      return
+    }
     if (method === 'Target.targetCreated' || method === 'Target.targetInfoChanged') {
       const info = params.targetInfo as { targetId: string; type: string; url: string; title: string; openerId?: string }
       if (info.type !== 'page') return
@@ -1173,6 +1227,18 @@ export class BrowserManager {
         if (entry) await send('Page.navigateToHistoryEntry', { entryId: entry.id })
         return
       }
+    }
+  }
+
+  /** Makes a page refuse passkey requests (`REFUSE_PASSKEYS`), then lets it start if it was held for that. */
+  private async refusePasskeys(browser: RunningBrowser, sessionId: string, waiting: boolean): Promise<void> {
+    try {
+      // Every document of the page from now on, and the one already open. Without the Page domain
+      // on, a page already open when attached kept loading new documents without it.
+      await browser.cdp.send('Page.enable', {}, sessionId)
+      await browser.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: REFUSE_PASSKEYS, runImmediately: true }, sessionId)
+    } finally {
+      if (waiting) await browser.cdp.send('Runtime.runIfWaitingForDebugger', {}, sessionId).catch(ignore)
     }
   }
 
