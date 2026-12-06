@@ -7,7 +7,7 @@ import { PageNotFound } from './components/PageLoading'
 import { dismissBootMark } from './lib/boot-mark'
 import { useInstance } from './lib/instance'
 import { useCurrentUser } from './lib/session'
-import { useUserSettings } from './lib/user-settings'
+import { useRecordInterfaceLanguage, useUserSettings } from './lib/user-settings'
 import { ONBOARDING_EXIT_PARAM } from './lib/onboarding'
 import { useProjects } from './lib/projects'
 import { ConversationPage } from './routes/ConversationPage'
@@ -115,6 +115,7 @@ export function App() {
   // Account settings determine whether onboarding is due: await them too to avoid briefly rendering
   // the app before opening it.
   const { data: settings, isPending: settingsPending } = useUserSettings(Boolean(user))
+  useRecordInterfaceLanguage(user ? settings : undefined)
 
   // Nothing of our own while the session is checked: the startup mark of index.html covers this
   // wait, and holds back in browsers, where a spinner flashing by distracts more than nothing.

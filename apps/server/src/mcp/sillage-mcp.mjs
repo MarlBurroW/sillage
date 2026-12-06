@@ -1374,7 +1374,7 @@ const PERSONAL_TOOLS = [
  * lives, answers from them rather than from what it remembers. Always on, in every mode: they
  * read nothing of the user's.
  */
-const GUIDE_LANGUAGE = { type: 'string', enum: ['en', 'fr'], description: 'Language of the pages, which also sets the interface labels they name. Defaults to English; use the user\'s language when it is one of these.' }
+const GUIDE_LANGUAGE = { type: 'string', enum: ['en', 'fr'], description: 'Language of the pages, which also sets the interface labels they name. Defaults to the language of the user\'s Sillage interface, so the labels match their screen; set it only when the user asks for the other one.' }
 const GUIDE_TOOLS = [
   {
     name: 'search_guide',
@@ -1438,10 +1438,24 @@ function guideFacts(entry) {
   return lines
 }
 
+/**
+ * The language of the session owner's Sillage interface, which the web records in their settings
+ * (`interfaceLanguage`): the guide then names the labels they see. English when unknown.
+ */
+function interfaceLanguage() {
+  try {
+    const userId = USER?.id ?? (CURRENT_CONVERSATION ? db.prepare('SELECT user_id FROM conversations WHERE id = ?').get(CURRENT_CONVERSATION)?.user_id : null)
+    const raw = userId ? db.prepare('SELECT data FROM user_settings WHERE user_id = ?').get(userId)?.data : null
+    return raw && JSON.parse(raw).interfaceLanguage === 'fr' ? 'fr' : 'en'
+  } catch {
+    return 'en'
+  }
+}
+
 function guideTool(name, args) {
   const index = loadGuide()
   if (!index) return { ...text('The user guide is not bundled with this build. It is online at https://usesillage.dev/docs.html.'), isError: true }
-  const language = args?.language === 'fr' ? 'fr' : 'en'
+  const language = args?.language === 'fr' || args?.language === 'en' ? args.language : interfaceLanguage()
   const entryOf = (page) => page[language] ?? page.en
   if (name === 'read_guide') {
     const wanted = typeof args?.page === 'string' ? args.page.trim().replace(/\.(md|html)$/, '') : ''

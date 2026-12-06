@@ -140,6 +140,13 @@ export interface UserSettingsDto {
    */
   radioUrl: string | null
   /**
+   * Language of the account's Sillage interface, as the web last applied it; `null` until a
+   * browser reports it. The interface itself picks its language per browser: this copy lets
+   * agent-facing tools answer with the labels the person sees (the user guide's `search_guide`
+   * and `read_guide` default to it).
+   */
+  interfaceLanguage: InterfaceLanguage | null
+  /**
    * Status line under the composer: every item in display order, switched on or off; `null`
    * until the account changes it, so the default line can still evolve for accounts that never
    * touched it.
@@ -392,6 +399,10 @@ export const appearancePrefsSchema = z.object({
 const radioUrlSchema = z.string().trim().max(MAX_RADIO_URL_CHARS)
   .refine((link) => youtubeVideoId(link) !== null, 'Use a YouTube video or live link')
 
+/** The interface's languages, as the web's catalogs name them. */
+export const interfaceLanguageSchema = z.enum(['en', 'fr'])
+export type InterfaceLanguage = z.infer<typeof interfaceLanguageSchema>
+
 export const storedUserSettingsSchema = z
   .object({
     news: newsPreferencesSchema.default(DEFAULT_NEWS_PREFERENCES).catch(DEFAULT_NEWS_PREFERENCES),
@@ -413,6 +424,7 @@ export const storedUserSettingsSchema = z
     projectDefaults: projectDefaultsSchema.default(DEFAULT_PROJECT_DEFAULTS).catch(DEFAULT_PROJECT_DEFAULTS),
     sessionViews: z.array(sessionViewSchema).max(MAX_SESSION_VIEWS).nullable().default(null).catch(null),
     radioUrl: radioUrlSchema.nullable().default(null).catch(null),
+    interfaceLanguage: interfaceLanguageSchema.nullable().default(null).catch(null),
     statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
   })
   .catch({
@@ -432,6 +444,7 @@ export const storedUserSettingsSchema = z
     projectDefaults: DEFAULT_PROJECT_DEFAULTS,
     sessionViews: null,
     radioUrl: null,
+    interfaceLanguage: null,
     statusBar: null,
   })
 
@@ -471,6 +484,8 @@ export const updateUserSettingsBodySchema = z.object({
     .optional(),
   /** `null` goes back to Claude FM; absent leaves the station unchanged. */
   radioUrl: radioUrlSchema.nullable().optional(),
+  /** The language the interface applied in the browser sending it. */
+  interfaceLanguage: interfaceLanguageSchema.optional(),
   /** Whole list in display order; `null` goes back to the default line. */
   statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
 })

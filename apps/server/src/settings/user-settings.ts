@@ -9,6 +9,7 @@ import {
   type AgentConfig,
   type AgentKind,
   type AppearancePrefs,
+  type InterfaceLanguage,
   type BoardOrder,
   type ComposerLayout,
   type NotificationPrefs,
@@ -239,6 +240,13 @@ export function writeNewsPreferences(db: Db, userId: string, news: NewsPreferenc
 /** Whole status line in display order; `null` returns to the default line. */
 export function writeStatusBar(db: Db, userId: string, statusBar: StatusBarItem[] | null): void {
   const data = JSON.stringify({ ...readUserSettings(db, userId), statusBar })
+  db.insert(userSettings).values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
+}
+
+/** The interface language a browser applied, kept for agent tools that answer in it. */
+export function writeInterfaceLanguage(db: Db, userId: string, interfaceLanguage: InterfaceLanguage): void {
+  const data = JSON.stringify({ ...readUserSettings(db, userId), interfaceLanguage })
   db.insert(userSettings).values({ userId, data })
     .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
 }

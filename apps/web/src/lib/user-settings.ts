@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { DEFAULT_PROJECT_DEFAULTS, type AgentConfig, type AgentKind, type BoardOrder, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type UsageLimitResumePrefs, type UserSettingsDto, type WhatsNewState } from '@sillage/protocol'
 import { api } from './api'
+import { useLocale } from './i18n'
 
 export const USER_SETTINGS_KEY = ['user-settings']
 
@@ -11,6 +13,22 @@ export function useUserSettings(enabled = true) {
     queryFn: () => api.get<UserSettingsDto>('/api/me/settings'),
     enabled,
   })
+}
+
+/**
+ * Records in the account the language this browser shows, which agents' tools follow: the user
+ * guide's `search_guide` and `read_guide` then name the labels on the person's screen. Only when
+ * it differs, so a browser switching back and forth costs one request per change.
+ */
+export function useRecordInterfaceLanguage(settings: UserSettingsDto | undefined): void {
+  const language = useLocale()
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (!settings || settings.interfaceLanguage === language) return
+    api.patch<UserSettingsDto>('/api/me/settings', { interfaceLanguage: language })
+      .then((next) => queryClient.setQueryData(USER_SETTINGS_KEY, next))
+      .catch(() => { /* A later change or the next load tries again; nothing on screen depends on it. */ })
+  }, [settings, language, queryClient])
 }
 
 /** Defaults for future projects, using protocol defaults until the account loads. */

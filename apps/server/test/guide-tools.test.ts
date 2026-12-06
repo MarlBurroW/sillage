@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { appSettings, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { appSettings, conversations, openDatabase, projects, runMigrations, userSettings, users } from '@sillage/db'
 import { DEFAULT_CLAUDE_CONFIG, disabledSillageTools, resolveAgentTools } from '@sillage/protocol'
 import { builtinMcpServer } from '../src/agents/mcp-builtin.js'
 
@@ -63,4 +63,29 @@ test('agents search and read the bundled user guide, with this instance’s addr
   assert.match(french!.result.content![0]!.text, /Réglages › Serveurs MCP/)
   assert.match(index!.result.content![0]!.text, /- mcp-servers: /)
   assert.equal(missing!.result.isError, true)
+})
+
+test('the guide answers in the language of the account’s interface unless asked otherwise', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-guide-lang-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const dbPath = join(dir, 'test.sqlite')
+  const { db, sqlite } = openDatabase(dbPath)
+  t.after(() => sqlite.close())
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'u', username: 'u', displayName: 'u', passwordHash: '', isAdmin: false, createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'project', name: 'p', workspacePath: dir, ownerId: 'u', visibility: 'private', createdAt: 1 }).run()
+  db.insert(conversations).values({ id: 'c', projectId: 'project', userId: 'u', agent: 'claude', title: 't', status: 'idle', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), createdAt: 1, updatedAt: 1 } as typeof conversations.$inferInsert).run()
+  // What the web records once a browser shows Sillage in French.
+  db.insert(userSettings).values({ userId: 'u', data: JSON.stringify({ interfaceLanguage: 'fr' }) }).run()
+
+  const server = builtinMcpServer({ enabled: true, config: DEFAULT_CLAUDE_CONFIG, databasePath: dbPath, projectId: 'project', conversationId: 'c', memoryDir: null, disabledTools: [] })
+  const env = server?.transport.type === 'stdio' ? server.transport.env : {}
+  const [, search, page, english] = callServer(env, [
+    { name: 'search_guide', arguments: { query: 'declare an MCP server with OAuth' } },
+    { name: 'read_guide', arguments: { page: 'mcp-servers' } },
+    { name: 'read_guide', arguments: { page: 'mcp-servers', language: 'en' } },
+  ])
+  assert.match(search!.result.content![0]!.text, /Where: Réglages › Serveurs MCP/)
+  assert.match(page!.result.content![0]!.text, /Réglages › Serveurs MCP/)
+  assert.match(english!.result.content![0]!.text, /^# Connect MCP servers/, 'an explicit language still wins')
 })
