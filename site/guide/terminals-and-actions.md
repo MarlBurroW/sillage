@@ -71,7 +71,7 @@ Each row has one main button that matches its state: **Run**, **Stop** for a run
 
 A launch leaves you where you are. When the run ends, a notice reports it (for example **Succeeded**, or the exit code) with a button to show the output; for a service, its notice offers to open the app once it listens.
 
-For a service, the menu also has **Restart** and, under systemd, **Follow the logs**. For a task, **Show the last output** reopens its terminal.
+While a service runs, a **Restart** button beside **Stop** restarts it in one click; under systemd, the menu also has **Follow the logs**. For a task, **Show the last output** reopens its terminal.
 
 ## Review an action an agent proposed
 

@@ -72,7 +72,7 @@ Each row has one main button that matches its state: {{ui:actions.run}}, {{ui:ac
 
 A launch leaves you where you are. When the run ends, a notice reports it (for example {{ui:actions.notice.succeeded}}, or the exit code) with a button to show the output; for a service, its notice offers to open the app once it listens.
 
-For a service, the menu also has {{ui:actions.restart}} and, under systemd, {{ui:actions.logs}}. For a task, {{ui:actions.showOutput}} reopens its terminal.
+While a service runs, a {{ui:actions.restart}} button beside {{ui:actions.stop}} restarts it in one click; under systemd, the menu also has {{ui:actions.logs}}. For a task, {{ui:actions.showOutput}} reopens its terminal.
 
 ## Review an action an agent proposed
 

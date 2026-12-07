@@ -203,6 +203,25 @@ try {
   assert.equal((await api('/api/actions')).find((action) => action.id === service.id)?.service?.state ?? 'inactive', 'inactive', 'approving does not start the service')
   await launch.click()
 
+  /** Clicks Restart in `scope` and waits for a new instance: the label already shows the port, so only a new start time proves it. */
+  async function restartFrom(scope) {
+    const startedAt = async () => {
+      const action = (await api('/api/actions')).find((candidate) => candidate.id === service.id)
+      return action?.service?.startedAt ?? action?.lastRun?.startedAt ?? null
+    }
+    const before = await startedAt()
+    assert.ok(before, 'the running service has a start time')
+    await scope.getByRole('button', { name: 'Relancer : Serveur statique' }).click()
+    let after = before
+    for (let i = 0; i < 200 && (!after || after === before); i++) {
+      await delay(100)
+      after = await startedAt()
+    }
+    assert.ok(after && after > before, 'Restart starts a new instance')
+    await scope.getByText(`Écoute sur :${httpPort}`).waitFor({ timeout: 20000 })
+    await scope.getByRole('button', { name: 'Arrêter : Serveur statique' }).waitFor()
+  }
+
   if (linuxServices) {
     await panel.getByText(`Écoute sur :${httpPort}`).waitFor({ timeout: 20000 })
     const open = panel.getByRole('link', { name: `127.0.0.1:${httpPort}/` })
@@ -225,6 +244,8 @@ try {
     const popover = page.getByRole('dialog', { name: 'Actions' })
     await popover.getByRole('button', { name: 'Arrêter : Serveur statique' }).waitFor()
     await page.screenshot({ path: join(shots, 'actions-launcher.png') })
+    // Restart sits beside Stop: a new instance comes up without a separate launch.
+    await restartFrom(popover)
     await page.keyboard.press('Escape')
 
     // Palette follows state: running services stop rather than relaunch.
@@ -269,6 +290,11 @@ try {
     await started.getByText('Service démarré').waitFor({ timeout: 15000 })
     assert.equal(await started.getByRole('link', { name: 'Ouvrir l’app' }).getAttribute('href'), `http://127.0.0.1:${httpPort}/`)
     await page.screenshot({ path: join(shots, 'actions-service-terminal.png') })
+    await started.getByRole('button', { name: 'Fermer' }).click()
+    // Restart sits beside Stop: a new instance comes up without a separate launch.
+    await restartFrom(row)
+    // The new instance is announced like the first one; only a requested stop stays silent.
+    await started.getByText('Service démarré').waitFor({ timeout: 15000 })
     await started.getByRole('button', { name: 'Fermer' }).click()
     await row.getByRole('button', { name: 'Arrêter : Serveur statique' }).click()
     await row.getByRole('button', { name: 'Lancer : Serveur statique' }).waitFor({ timeout: 20000 })

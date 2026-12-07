@@ -1,5 +1,5 @@
 ---
-source: 3836337c172a
+source: 752c218bc107
 title: Utiliser les terminaux et les actions de projet
 nav: Terminaux et actions
 summary: Ouvre des shells à côté de la conversation, et enregistre tes commandes récurrentes (tests, serveurs de dev, scripts) comme actions de projet à lancer en un clic, y compris celles que les agents te proposent.
@@ -73,7 +73,7 @@ Chaque ligne a un bouton principal qui suit son état : {{ui:actions.run}}, {{ui
 
 Un lancement te laisse où tu es. À la fin, une notification le signale (par exemple {{ui:actions.notice.succeeded}}, ou le code de sortie) avec un bouton pour afficher la sortie ; pour un service, la notification propose d’ouvrir l’application dès qu’elle écoute.
 
-Pour un service, le menu propose aussi {{ui:actions.restart}} et, sous systemd, {{ui:actions.logs}}. Pour une tâche, {{ui:actions.showOutput}} rouvre son terminal.
+Quand un service tourne, un bouton {{ui:actions.restart}} à côté de {{ui:actions.stop}} le redémarre en un clic ; sous systemd, le menu propose aussi {{ui:actions.logs}}. Pour une tâche, {{ui:actions.showOutput}} rouvre son terminal.
 
 ## Relire une action proposée par un agent
 
