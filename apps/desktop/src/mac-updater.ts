@@ -1,9 +1,10 @@
 import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants, existsSync, readdirSync, writeFileSync } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { app } from 'electron'
+import * as originalFs from 'original-fs'
 import { BaseUpdater, type UpdateDownloadedEvent } from 'electron-updater'
 import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
 import type { InstallOptions } from 'electron-updater/out/BaseUpdater'
@@ -67,7 +68,9 @@ export class MacBundleUpdater extends BaseUpdater {
     const cacheDir = this.downloadedUpdateHelper?.cacheDir
     if (!cacheDir) throw new Error('The update cache is not ready.')
     const dir = join(cacheDir, 'staged')
-    await rm(dir, { recursive: true, force: true })
+    // Electron's fs shows app.asar as a directory: rm skips the file as if removed, then
+    // fails on Contents/Resources with ENOTEMPTY. A previous bundle needs the real fs.
+    await originalFs.promises.rm(dir, { recursive: true, force: true })
     await mkdir(dir, { recursive: true })
     await execFileAsync('ditto', ['-x', '-k', zip, dir])
     const name = readdirSync(dir).find((entry) => entry.endsWith('.app'))

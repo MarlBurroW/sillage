@@ -11,6 +11,7 @@ export default defineConfig({
   // The startup page shown while the server boots.
   publicDir: 'public',
   clean: true,
-  external: ['electron'],
+  // original-fs is Electron's fs without asar support, provided at runtime like electron.
+  external: ['electron', 'original-fs'],
   outExtension: () => ({ js: '.cjs' }),
 })
