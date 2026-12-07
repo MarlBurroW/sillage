@@ -87,16 +87,18 @@ async function main(): Promise<void> {
 
   const config = loadConfig()
   if (INSTANCE_PROFILE === 'desktop') scrubLauncherEnv()
-  // Before the loop below creates the new root, or the old folder would never move.
-  migrateLegacyOutputsRoot(config.paths.data, (message, details) =>
-    process.stderr.write(`${JSON.stringify({ level: 40, time: Date.now(), msg: message, ...details })}\n`))
-  for (const dir of [config.paths.attachments, conversationOutputsRoot(config.paths.data), config.paths.worktrees, config.paths.logs]) {
+  for (const dir of [config.paths.attachments, config.paths.worktrees, config.paths.logs]) {
     mkdirSync(dir, { recursive: true })
   }
 
   // Before anything touches the database: migrations, purges and restart recovery all rewrite
   // state a running daemon owns. Held for the life of the process.
   const lock = await acquireInstanceLock(config.paths.database, { role: 'daemon', version: CURRENT_VERSION })
+  // Under the lock, since a running daemon writes there; before creating the new root, or the old
+  // folder would never move.
+  migrateLegacyOutputsRoot(config.paths.data, (message, details) =>
+    process.stderr.write(`${JSON.stringify({ level: 40, time: Date.now(), msg: message, ...details })}\n`))
+  mkdirSync(conversationOutputsRoot(config.paths.data), { recursive: true })
   // A conversion to incremental vacuum planned in Settings › Storage copies the database now,
   // while nothing has it open.
   runPendingCompaction(config.paths.database, config.paths.data, (message, details) =>
