@@ -32,7 +32,7 @@ Les liens symboliques qui restent dans le dossier de travail s’ouvrent normale
 
 ### Changer de dossier
 
-Le nom du dossier sous le titre du panneau ouvre un sélecteur. **Dossier de la session** (ou **Dossier du projet** depuis une vue de projet) est le choix par défaut. Il liste aussi les **Dossiers du projet** (vois [projets](projects.md#dossiers-hors-du-depot)) et **Ouverts récemment**, et **Ouvrir un dossier…** parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent.
+Le nom du dossier sous le titre du panneau ouvre un sélecteur. **Dossier de la session** (ou **Dossier du projet** depuis une vue de projet) est le choix par défaut. Il liste aussi les **Dossiers du projet** (vois [projets](projects.md#dossiers-hors-du-depot)) et **Ouverts récemment**, et **Ouvrir un dossier…** parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent. Quand un admin désactive **Fichiers hors des projets** dans **Réglages** › **Fichiers**, seuls les dossiers du projet restent : **Ouvrir un dossier…** et **Ouverts récemment** disparaissent.
 
 ## Éditer un fichier
 

@@ -1,5 +1,5 @@
 ---
-source: 5f82047c6077
+source: 674c0f1c38de
 title: Parcourir les fichiers, éditer le code et relire les changements Git
 nav: Fichiers, éditeur et Git
 summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
@@ -34,7 +34,7 @@ Les liens symboliques qui restent dans le dossier de travail s’ouvrent normale
 
 ### Changer de dossier
 
-Le nom du dossier sous le titre du panneau ouvre un sélecteur. {{ui:panel.folder.session}} (ou {{ui:panel.folder.project}} depuis une vue de projet) est le choix par défaut. Il liste aussi les {{ui:panel.folder.attached}} (vois [projets](projects.md#dossiers-hors-du-depot)) et {{ui:panel.folder.recent}}, et {{ui:panel.folder.open}} parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent.
+Le nom du dossier sous le titre du panneau ouvre un sélecteur. {{ui:panel.folder.session}} (ou {{ui:panel.folder.project}} depuis une vue de projet) est le choix par défaut. Il liste aussi les {{ui:panel.folder.attached}} (vois [projets](projects.md#dossiers-hors-du-depot)) et {{ui:panel.folder.recent}}, et {{ui:panel.folder.open}} parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent. Quand un admin désactive {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}}, seuls les dossiers du projet restent : {{ui:panel.folder.open}} et {{ui:panel.folder.recent}} disparaissent.
 
 ## Éditer un fichier
 

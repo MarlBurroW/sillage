@@ -31,7 +31,18 @@ export function readAppSettings(db: Db, config: Config): AppSettings {
     publicUrl: publicUrlOf(db, config),
     agentTools: sanitizeAgentToolSettings(readValue(db, 'agentTools')),
     previewDomain: previewDomainOf(db, config),
+    outsideFiles: outsideFilesAllowed(db),
   }
+}
+
+/**
+ * Whether files outside projects open from thread links and as free explorer folders; project
+ * folders and conversation outputs folders always do. On unless an admin turned it off: the explorer opened any folder before
+ * the setting existed, and taking that away from current instances is the admin's call. Read on
+ * every request, so turning it off applies at once.
+ */
+export function outsideFilesAllowed(db: Db): boolean {
+  return readValue(db, 'outsideFiles') !== false
 }
 
 /** Public root for links and browser-origin checks. Read only this setting on the HTTP hot path; changes in onboarding and settings must take effect immediately. */

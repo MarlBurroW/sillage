@@ -10,6 +10,7 @@ import { explorerFolders } from '@sillage/db'
 import { canonicalExplorerFolder, isDeniedFolder, looksLikeProject } from '../../projects/folder-path.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
+import { assertOutsideFilesAllowed } from '../../outside-files.js'
 import { requireUser } from '../require-user.js'
 
 /** Large directories must not produce multi-megabyte responses or block the event loop with stat() calls. */
@@ -53,6 +54,7 @@ export function registerFsRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.post('/api/explorer-folders', async (request): Promise<ExplorerFolderDto> => {
     const user = requireUser(request)
     const body = openExplorerFolderBodySchema.parse(request.body)
+    assertOutsideFilesAllowed(ctx.db)
     const path = await canonicalExplorerFolder(body.path)
 
     // Opening the same folder in another panel must restore the same editor documents.

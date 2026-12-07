@@ -61,6 +61,12 @@ export interface AppSettingsDto {
    * Server; a wildcard DNS entry and reverse proxy must send those hosts to the preview listener.
    */
   previewDomain: string
+  /**
+   * Files anywhere on the machine open from thread links and as free explorer folders. Off, only
+   * project folders and conversation outputs folders do. Not a security boundary: every agent runs
+   * as the same system user.
+   */
+  outsideFiles: boolean
 }
 
 /** Result of a manually triggered archive pass. */
@@ -114,6 +120,7 @@ export const updateAppSettingsBodySchema = z.object({
       message: 'Enter a domain such as example.com, without scheme or wildcard.',
     })
     .optional(),
+  outsideFiles: z.boolean().optional(),
 })
 
 /** Transcribed dictation result. */

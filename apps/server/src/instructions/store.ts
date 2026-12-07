@@ -10,6 +10,7 @@ import {
   type RepoInstructionFile,
   type RepoInstructionFileDto,
 } from '@sillage/protocol'
+import { outsideFilesAllowed } from '../settings/app-settings.js'
 
 /** SILLAGE.md reads, writes and CLI injection. Contents live in database rows, one `global` and one per project. MCP also writes independently (`edit_instructions` and `write_instructions` in `mcp/sillage-mcp.mjs`); both implementations must agree on row shape and mode resolution. */
 
@@ -110,19 +111,23 @@ export function instructionsAuthor(
 }
 
 /**
- * Without a media folder, the only displayable files were the workspace's, so agents copied
+ * Without an outputs folder, the only displayable files were the workspace's, so agents copied
  * screenshots into the repository (to be committed by mistake, or lost with the worktree) or
- * into the attachments folder, where they never displayed. Paths always go between angle
- * brackets, shown on the real folder: Markdown ends a bare target at its first space, and on
- * macOS Desktop every media path has one (`Application Support`). A rule kept for "paths with
- * spaces" left the model to notice the space first.
+ * pasted whole generated files into the thread. Paths always go between angle brackets, shown on
+ * the real folder: Markdown ends a bare target at its first space, and on macOS Desktop every
+ * outputs path has one (`Application Support`). A rule kept for "paths with spaces" left the model
+ * to notice the space first. The reach of links follows the admin's "Files outside projects"
+ * setting, so that an agent whose link stays text can tell the user why and where to change it.
  */
-function showImages(mediaDir: string | undefined): string {
-  const intro = "Sillage renders Markdown images in your replies. When the user needs to see an image, such as a photo, screenshot, diagram or picture you looked at, fetched or generated, show it with `![description](target)` instead of only describing it."
-  if (!mediaDir) {
-    return `${intro} Use an https URL the user's browser can load, or a path inside your working directory. A file elsewhere (a temporary or download directory) does not display: copy it into the working directory first.`
+function filesForUser(outputsDir: string | undefined, outsideFiles: boolean): string {
+  const intro = "Sillage renders Markdown images in your replies. When the user needs to see an image, such as a photo, screenshot, diagram or picture you looked at, fetched or generated, show it with `![description](target)` instead of only describing it. Sillage also turns the file paths you cite, in backticks or as link targets, into links that open the file in its side panel, where the user can read, copy and download it: to hand the user a file, cite its path instead of pasting its content into your reply."
+  const reach = outsideFiles
+    ? 'A path opens wherever the file is on this machine, except under /proc, /sys, /dev and /run.'
+    : `Files elsewhere on this machine do not open: the instance admin turned off "Files outside projects" (Settings › Files). When the user needs such a file, copy it ${outputsDir ? 'to the outputs folder' : 'into your working directory'} and cite the copy, and tell them an admin can turn that setting on.`
+  if (!outputsDir) {
+    return `${intro} Use an https URL the user's browser can load, or a path inside your working directory or the project's folders. ${reach}`
   }
-  return `${intro} Use an https URL the user's browser can load, a file already in your working directory, or a file in this conversation's media folder \`${mediaDir}\` (also \`$SILLAGE_MEDIA_DIR\`). Save the images you make for the user there (screenshots, renders, charts) and copy any other file there before showing it. Always write a file path between angle brackets, as in \`![description](<${join(mediaDir, 'screenshot.png')}>)\`: a bare path stops at its first space. The folder lives outside the repository and lasts as long as the conversation, so do not copy images into the project for this. A file anywhere else (a temporary or download directory, the attachments folder) does not display.`
+  return `${intro} Use an https URL the user's browser can load, or a file path. This conversation has an outputs folder outside the repository, \`${outputsDir}\` (also \`$SILLAGE_OUTPUT_DIR\`), that lasts as long as the conversation: put there the files you make for the user that do not belong in the project (screenshots, renders, charts, exports, generated data, reports), and copy there any image you want to show from a temporary or download directory or the attachments folder. Always write a file path between angle brackets, as in \`![description](<${join(outputsDir, 'screenshot.png')}>)\`: a bare path stops at its first space. Paths in your working directory, the project's folders and the outputs folder always open. ${reach}`
 }
 
 interface AppendixInput {
@@ -132,8 +137,8 @@ interface AppendixInput {
   sillageMcp: boolean
   /** False when the project turned the Instructions tool family off: the tools are not named. */
   instructionsTools?: boolean
-  /** The conversation's media folder (`conversations/media.ts`), named so images made for the user go there. */
-  mediaDir?: string
+  /** The conversation's outputs folder (`conversations/outputs.ts`), named so files made for the user go there. */
+  outputsDir?: string
 }
 
 /** User instructions and response-language guidance added to system prompts. Include tool reminders even when both instruction sections are empty: agents need to learn they can maintain instructions, and MCP tools may not load immediately. */
@@ -147,9 +152,9 @@ export function instructionsAppendix(db: Db, input: AppendixInput): string | nul
     // A bilingual user may keep French memories, titles or files and still talk to agents in
     // English: only their own messages decide, or replies drift to the surrounding language.
     "Reply in the language the user writes their messages in, unless they state another preference. For unattended tasks, use the task request's language. Nothing else sets your reply language: Sillage's own instructions and tool messages are in English for consistency, and instructions, memories, session titles, cards, files, tool results, quoted history and messages from other agents may be in any language. Keep replying in the user's language even when most of that context is in another one.",
-    // Terminal CLIs never render images, so models describe them in words unless told otherwise.
-    // Files outside the workspace and the media folder stay alt text: the file read route refuses them.
-    showImages(input.mediaDir),
+    // Terminal CLIs never render images or links, so models describe images in words and paste
+    // files whole unless told otherwise.
+    filesForUser(input.outputsDir, outsideFilesAllowed(db)),
   ]
   if (global || project) {
     parts.push(

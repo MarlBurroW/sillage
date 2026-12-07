@@ -250,7 +250,7 @@ export class Opencode2Runner implements AgentRunner {
         config,
         mcpServers: resolved.servers,
         skillRoots: this.ctx.skillRoots(config),
-        readableDirs: [this.ctx.attachmentsRoot, ...(memoryDir ? [memoryDir] : []), ...(this.ctx.mediaDir ? [this.ctx.mediaDir] : [])],
+        readableDirs: [this.ctx.attachmentsRoot, ...(memoryDir ? [memoryDir] : []), ...(this.ctx.outputsDir ? [this.ctx.outputsDir] : [])],
       }),
       servers: resolved.servers,
       failures: failedStatuses(resolved.failures),

@@ -193,8 +193,8 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     const memory = this.ctx.memoryDir()
     return copilotLaunch(config, {
       skillRoots: this.ctx.skillRoots(config),
-      // Without these, Copilot asks for every path outside cwd, memory, attachments and media included.
-      directories: [...config.additionalDirectories, ...(this.ctx.workTrees?.() ?? []), ...(memory ? [memory] : []), this.ctx.attachmentsRoot, ...(this.ctx.mediaDir ? [this.ctx.mediaDir] : [])].filter((dir) => existsSync(dir)),
+      // Without these, Copilot asks for every path outside cwd, memory, attachments and outputs included.
+      directories: [...config.additionalDirectories, ...(this.ctx.workTrees?.() ?? []), ...(memory ? [memory] : []), this.ctx.attachmentsRoot, ...(this.ctx.outputsDir ? [this.ctx.outputsDir] : [])].filter((dir) => existsSync(dir)),
       instructionsDir,
       mcpConfigFile,
     })

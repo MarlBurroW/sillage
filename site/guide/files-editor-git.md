@@ -32,7 +32,7 @@ Symbolic links inside the working folder open normally; one that leads outside i
 
 ### Switch folder
 
-The folder name under the panel title opens a switcher. **Session folder** (or **Project folder** from a project view) is the default. It also lists **Project folders** (see [projects](projects.md#folders-beyond-the-repository)) and **Recently opened**, and **Open a folder…** browses the host. This changes what Files shows, not the agent's working directory.
+The folder name under the panel title opens a switcher. **Session folder** (or **Project folder** from a project view) is the default. It also lists **Project folders** (see [projects](projects.md#folders-beyond-the-repository)) and **Recently opened**, and **Open a folder…** browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off **Files outside projects** in **Settings** › **Files**, only the project's folders remain: **Open a folder…** and **Recently opened** disappear.
 
 ## Edit a file
 

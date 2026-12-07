@@ -33,7 +33,7 @@ Symbolic links inside the working folder open normally; one that leads outside i
 
 ### Switch folder
 
-The folder name under the panel title opens a switcher. {{ui:panel.folder.session}} (or {{ui:panel.folder.project}} from a project view) is the default. It also lists {{ui:panel.folder.attached}} (see [projects](projects.md#folders-beyond-the-repository)) and {{ui:panel.folder.recent}}, and {{ui:panel.folder.open}} browses the host. This changes what Files shows, not the agent's working directory.
+The folder name under the panel title opens a switcher. {{ui:panel.folder.session}} (or {{ui:panel.folder.project}} from a project view) is the default. It also lists {{ui:panel.folder.attached}} (see [projects](projects.md#folders-beyond-the-repository)) and {{ui:panel.folder.recent}}, and {{ui:panel.folder.open}} browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off {{ui:files.outside.title}} in {{ui:settings.title}} › {{ui:settings.section.files}}, only the project's folders remain: {{ui:panel.folder.open}} and {{ui:panel.folder.recent}} disappear.
 
 ## Edit a file
 

@@ -153,6 +153,8 @@ try {
   for (const hidden of [/^(Compte|Account)$/, /^(Comptes|Accounts)$/]) {
     assert.equal(await page.getByRole('link', { name: hidden }).count(), 0, `catégorie ${hidden} masquée`)
   }
+  // The single Desktop account is admin: it decides whether files outside projects open.
+  assert.equal(await page.getByRole('link', { name: /^(Fichiers|Files)/ }).count(), 1, 'catégorie Fichiers visible')
   await page.screenshot({ path: join(shots, 'settings.png') })
   // Without push, Notifications keeps the toast switches only: no Devices tab, nothing to subscribe.
   await page.getByRole('link', { name: /^Notifications$/ }).first().click()

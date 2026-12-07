@@ -61,7 +61,7 @@ test('OpenCode 2 : lancement en configuration native, état de session synchroni
     config: { ...DEFAULT_OPENCODE_CONFIG, model: 'fixture/small', variant: 'high', primaryAgent: 'plan', additionalDirectories: ['/extra'] },
     resolveMcpServers: () => ({ servers: [declared], failures: [{ name: 'secretless', error: 'Missing secret: X' }] }),
     skillRoots: () => ['/lib/global'], memoryDir: () => '/memory', projectOverview: () => overview,
-    maskedInstructionRoots: () => ['/repo'], mediaDir: '/media',
+    maskedInstructionRoots: () => ['/repo'], outputsDir: '/media',
   })
 
   const launch = await f.launch()

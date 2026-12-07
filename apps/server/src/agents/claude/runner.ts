@@ -347,7 +347,7 @@ export class ClaudeRunner implements AgentRunner {
           this.ctx.attachmentsRoot,
           // Writable like a workspace, Bash sandbox included: Claude Code counts additional
           // directories as sandbox write roots (2.1.332).
-          ...(this.ctx.mediaDir ? [this.ctx.mediaDir] : []),
+          ...(this.ctx.outputsDir ? [this.ctx.outputsDir] : []),
           ...library.additionalDirectories,
           ...(this.ctx.workTrees?.() ?? []),
         ],

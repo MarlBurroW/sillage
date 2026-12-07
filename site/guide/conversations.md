@@ -5,6 +5,7 @@
 - Where: **Sessions** (address in Sillage `/p/:project/c/new`)
 - Where: **Discussions** (address in Sillage `/discussions/new`)
 - Where: **Conversation settings**
+- Where: **Settings › Files › Files outside projects** (address in Sillage `/settings/fichiers`)
 - Who: Anyone who can open the project starts conversations in it. Only a conversation's owner writes to it; other members of a shared project read it.
 - Editions: Desktop and Server
 
@@ -67,7 +68,13 @@ Only the owner of a conversation can decide. Other members see **Only the conver
 
 Click **Attach a file**, drop files on the conversation (**Drop to attach to the message**), or paste images. A message takes up to 5 attachments of 20 MB each. A long paste (40 lines or 4,000 characters) becomes a text attachment; **Put this paste back into the message as text** turns it back into text.
 
-Images in the thread open in a viewer with zoom, rotation, **Copy image** and **Download original**. Audio and video attachments play inline. Each conversation also has a media folder outside every repository, where its agent puts the screenshots and renders it shows you.
+Images in the thread open in a viewer with zoom, rotation, **Copy image** and **Download original**. Audio and video attachments play inline.
+
+### Files the agent makes for you
+
+Each conversation has an outputs folder outside every repository, where its agent puts what it makes for you that does not belong in the project: screenshots, renders, exports, generated files, reports. It lasts as long as the conversation.
+
+A file path the agent cites becomes a link: click it to open the file in the panel, where you can read, copy, edit or download it. Paths in the project, its folders and the outputs folder always open. Files elsewhere on the machine open too, unless an admin turned off **Files outside projects** in **Settings** › **Files**; the agent knows that setting and tells you about it when a file cannot open.
 
 ## Keep your conversations tidy
 

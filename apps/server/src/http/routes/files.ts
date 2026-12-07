@@ -2,7 +2,7 @@ import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
 import { open, readFile, realpath, stat, writeFile } from 'node:fs/promises'
-import { basename, extname } from 'node:path'
+import { basename, extname, isAbsolute } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import {
   MAX_EDITABLE_BYTES,
@@ -15,7 +15,10 @@ import {
   filesExistBodySchema,
   type FileContentDto,
 } from '@sillage/protocol'
-import { conversationMediaFile, conversationMediaRoot, isConversationMediaPath } from '../../conversations/media.js'
+import { conversationOutputsFile, conversationOutputsRoot, isConversationOutputsPath } from '../../conversations/outputs.js'
+import { readableConversation } from '../../conversations/access.js'
+import { outsideFilePath } from '../../outside-files.js'
+import { listProjectFolders } from '../../projects/folders.js'
 import { resolveRealInside, resolveWritableInside } from '../../workspace.js'
 import { workspaceImagePath } from '../../workspace-images.js'
 import { attachmentHeader } from '../attachment-header.js'
@@ -32,7 +35,7 @@ function extensionOf(path: string): string {
   return extname(path).replace('.', '').toLowerCase()
 }
 
-/** Types the raw route serves, hence the only ones a media folder offers. */
+/** Types the raw route serves. */
 function viewableType(extension: string): string | undefined {
   return VIEWABLE_IMAGE_TYPES[extension]
     ?? VIEWABLE_DOCUMENT_TYPES[extension]
@@ -63,26 +66,53 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
     // A worktree created during a turn is linked without changing the CLI's resume cwd.
     // Only image reads use this fallback; editor writes retain their workspace boundary.
     const imagePath = (id: string, userId: string, path: string): Promise<string> =>
-      workspaceImagePath(ctx.db, workspaceOf(id, userId), base === '/api/conversations/:id' ? id : null, userId, path, conversationMediaRoot(ctx.config.paths.data))
+      workspaceImagePath(ctx.db, workspaceOf(id, userId), base === '/api/conversations/:id' ? id : null, userId, path, conversationOutputsRoot(ctx.config.paths.data))
+
+    /** Additional folders of the scope's project: a thread cites their files by absolute path. */
+    const projectFoldersOf = (id: string, userId: string): string[] => {
+      const projectId = base === '/api/conversations/:id'
+        ? readableConversation(ctx.db, id, userId).projectId
+        : base === '/api/projects/:id' ? id : null
+      return projectId ? listProjectFolders(ctx.db, projectId).map((folder) => folder.path) : []
+    }
 
     /**
-     * A conversation media folder answers for itself, whatever this scope's workspace: the real
-     * file, null when the reader may not see it, undefined for a path that is not in one. Read
-     * only, and only the viewable types: the text editor never opens these files.
+     * Real path behind a path this scope may cite, for every route below. A conversation outputs
+     * folder answers for itself, whatever the workspace: a reader of its conversation reads and
+     * writes it, anyone else gets a 404 that reveals nothing. Then the workspace, which keeps its
+     * own errors for relative paths. An absolute path outside it may still name a file in one of
+     * the project's folders, or anywhere else when the admin allows files outside projects.
      */
-    const mediaFile = async (userId: string, path: string): Promise<string | null | undefined> => {
-      const root = conversationMediaRoot(ctx.config.paths.data)
-      if (!isConversationMediaPath(root, path)) return undefined
-      if (!viewableType(extensionOf(path))) return null
-      return conversationMediaFile(ctx.db, root, userId, path)
+    const locate = async (id: string, userId: string, path: string, mode: 'read' | 'write'): Promise<string> => {
+      const outputsRoot = conversationOutputsRoot(ctx.config.paths.data)
+      if (isConversationOutputsPath(outputsRoot, path)) {
+        const file = await conversationOutputsFile(ctx.db, outputsRoot, userId, path)
+        if (!file) throw notFound('file_not_found', 'File not found.')
+        return file
+      }
+      const inside = (root: string) => mode === 'read' ? resolveRealInside(root, path) : resolveWritableInside(root, path)
+      try {
+        return await inside(workspaceOf(id, userId))
+      } catch (err) {
+        if (!isAbsolute(path) || !(err instanceof HttpError) || err.code !== 'path_outside_workspace') throw err
+      }
+      for (const folder of projectFoldersOf(id, userId)) {
+        const found = await inside(folder).catch(() => null)
+        if (found) return found
+      }
+      return outsideFilePath(ctx.db, path, mode)
     }
+
+    /** Images also resolve in the conversation's linked worktrees; `locate` adds what lies outside the workspace. */
+    const readImage = (id: string, userId: string, path: string): Promise<string> =>
+      imagePath(id, userId, path).catch((err: unknown) => isAbsolute(path) ? locate(id, userId, path, 'read') : Promise.reject(err))
 
     app.get(`${base}/file`, async (request): Promise<FileContentDto> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
       const { path } = filePathQuerySchema.parse(request.query)
 
-      const absolute = await resolveRealInside(workspaceOf(id, user.id), path)
+      const absolute = await locate(id, user.id, path, 'read')
 
       const info = await stat(absolute).catch(() => null)
       if (!info?.isFile()) throw new HttpError(404, 'not_a_file', 'This path is not a file.')
@@ -122,7 +152,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       const { id } = request.params as { id: string }
       const { path } = filePathQuerySchema.parse(request.query)
 
-      const absolute = await resolveRealInside(workspaceOf(id, user.id), path).catch((err: unknown) => {
+      const absolute = await locate(id, user.id, path, 'read').catch((err: unknown) => {
         if (err instanceof HttpError && err.statusCode === 404) return null
         throw err
       })
@@ -130,24 +160,19 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       return { fingerprint: info?.isFile() ? fingerprint(info.size, info.mtimeMs, absolute!) : null }
     })
 
-    /** Filters candidate paths to actual workspace files. Conversations use this to make only working links clickable. Path-like syntax proves nothing: `text/plain`, `@sillage/protocol` and `fs/promises` all resemble paths, and broken links are worse than text. Uses `POST` for reads because lists fit poorly in URLs and form the client cache key. */
+    /** Filters candidate paths to files this scope opens (see `locate`). Conversations use this to make only working links clickable. Path-like syntax proves nothing: `text/plain`, `@sillage/protocol` and `fs/promises` all resemble paths, and broken links are worse than text. Uses `POST` for reads because lists fit poorly in URLs and form the client cache key. */
     app.post(`${base}/files/exist`, async (request) => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
       const { paths } = filesExistBodySchema.parse(request.body)
 
-      const workspace = workspaceOf(id, user.id)
       const checked = await Promise.all(
         paths.map(async (path) => {
-          // Paths outside the workspace are rejected, through `../` or a symlink: messages must
-          // not reveal whether external files exist.
-          const media = await mediaFile(user.id, path)
-          if (media !== undefined) return media ? path : null
           let absolute
           try {
             absolute = VIEWABLE_IMAGE_TYPES[extensionOf(path)]
-              ? await imagePath(id, user.id, path)
-              : await resolveRealInside(workspace, path)
+              ? await readImage(id, user.id, path)
+              : await locate(id, user.id, path, 'read')
           } catch {
             return null
           }
@@ -170,11 +195,9 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       const type = viewableType(extension)
       if (!type) throw new HttpError(415, 'not_viewable', 'This file type cannot be displayed.')
 
-      const media = await mediaFile(user.id, path)
-      if (media === null) throw notFound('file_not_found', 'File not found.')
-      const absolute = media ?? (imageType
-        ? await imagePath(id, user.id, path)
-        : await resolveRealInside(workspaceOf(id, user.id), path))
+      const absolute = imageType
+        ? await readImage(id, user.id, path)
+        : await locate(id, user.id, path, 'read')
       const info = await stat(absolute).catch(() => null)
       if (!info?.isFile()) throw notFound('file_not_found', 'File not found.')
 
@@ -216,9 +239,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       const { path } = filePathQuerySchema.parse(request.query)
       // Check real targets too: symlinks must not grant access outside the workspace. Then open
       // the real path, so the file read is the one checked.
-      const media = await mediaFile(user.id, path)
-      if (media === null) throw notFound('file_not_found', 'File not found.')
-      const checked = media ?? await resolveRealInside(workspaceOf(id, user.id), path)
+      const checked = await locate(id, user.id, path, 'read')
       const absolute = await realpath(checked).catch(() => {
         throw notFound('file_not_found', 'File not found.')
       })
@@ -245,7 +266,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       const { id } = request.params as { id: string }
       const body = fileWriteBodySchema.parse(request.body)
 
-      const absolute = await resolveWritableInside(workspaceOf(id, user.id), body.path)
+      const absolute = await locate(id, user.id, body.path, 'write')
 
       const info = await stat(absolute).catch(() => null)
       if (info && !info.isFile()) {

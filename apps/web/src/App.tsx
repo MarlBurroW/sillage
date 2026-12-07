@@ -71,6 +71,7 @@ const OpencodeProvidersSettingsPage = lazyWithReload(() => import('./routes/Open
 const CopilotAccountsSettingsPage = lazyWithReload(() => import('./routes/CopilotAccountsSettingsPage').then((module) => ({ default: module.CopilotAccountsSettingsPage })))
 const AntigravityAccountsSettingsPage = lazyWithReload(() => import('./routes/AntigravityAccountsSettingsPage').then((module) => ({ default: module.AntigravityAccountsSettingsPage })))
 const SecretsSettingsPage = lazyWithReload(() => import('./routes/SecretsSettingsPage').then((module) => ({ default: module.SecretsSettingsPage })))
+const FilesSettingsPage = lazyWithReload(() => import('./routes/FilesSettingsPage').then((module) => ({ default: module.FilesSettingsPage })))
 const SessionsSettingsPage = lazyWithReload(() => import('./routes/SessionsSettingsPage').then((module) => ({ default: module.SessionsSettingsPage })))
 const PreviewSettingsPage = lazyWithReload(() => import('./routes/PreviewSettingsPage').then((module) => ({ default: module.PreviewSettingsPage })))
 const UsageLimitsSettingsPage = lazyWithReload(() => import('./routes/UsageLimitsSettingsPage').then((module) => ({ default: module.UsageLimitsSettingsPage })))
@@ -235,6 +236,7 @@ export function App() {
             <Route path="stockage" element={<Suspense fallback={null}><StorageSettingsPage /></Suspense>} />
             <Route path="acces-distant" element={<Suspense fallback={null}><RemoteAccessSettingsPage /></Suspense>} />
             <Route path="sessions" element={<Suspense fallback={null}><SessionsSettingsPage /></Suspense>} />
+            <Route path="fichiers" element={<Suspense fallback={null}><FilesSettingsPage /></Suspense>} />
             <Route path="apercus" element={<Suspense fallback={null}><PreviewSettingsPage /></Suspense>} />
             <Route path="outils-agents" element={<AgentToolsSettingsPage />} />
             <Route path="comptes" element={<Suspense fallback={null}><UsersSettingsPage /></Suspense>} />

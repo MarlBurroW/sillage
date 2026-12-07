@@ -1,12 +1,12 @@
 ---
-source: 5c7c218c6931
+source: 23aedf7dbd85
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
 who: Toute personne qui peut ouvrir le projet y démarre des conversations. Seul le propriétaire d'une conversation y écrit ; les autres membres d'un projet partagé la lisent.
 editions: [desktop, server]
-where: ["{{ui:shell.project.sessions}} | /p/:project/c/new", "{{ui:discussions.title}} | /discussions/new", "{{ui:composer.settings.title}}"]
-keywords: [session, fil, chat, prompt, file d'attente, infléchir, orienter, interrompre, permissions, pièces jointes, images, archiver, supprimer, renommer, reprendre, journal]
+where: ["{{ui:shell.project.sessions}} | /p/:project/c/new", "{{ui:discussions.title}} | /discussions/new", "{{ui:composer.settings.title}}", "{{ui:settings.title > settings.section.files > files.outside.title}} | /settings/fichiers"]
+keywords: [session, fil, chat, prompt, file d'attente, infléchir, orienter, interrompre, permissions, pièces jointes, images, sorties, liens de fichiers, archiver, supprimer, renommer, reprendre, journal]
 features: [native-agents, persistent-sessions, queue-and-steer, media]
 related: [composer-and-status-line, tool-activity, switch-agents, find-your-work, worktrees, personal-discussions]
 ---
@@ -70,7 +70,13 @@ Seul le propriétaire d'une conversation peut décider. Les autres membres voien
 
 Clique sur {{ui:composer.attach.label}}, dépose des fichiers sur la conversation ({{ui:conversation.drop.attach}}), ou colle des images. Un message accepte jusqu'à 5 pièces jointes de 20 Mo chacune. Un long collage (40 lignes ou 4 000 caractères) devient une pièce jointe texte ; {{ui:composer.paste.inline}} le remet en texte.
 
-Les images du fil s'ouvrent dans une visionneuse avec zoom, rotation, {{ui:image.copy}} et {{ui:image.download}}. Les pièces jointes audio et vidéo se lisent directement dans le fil. Chaque conversation a aussi un dossier de médias en dehors de tout dépôt, où l'agent range les captures et les rendus qu'il te montre.
+Les images du fil s'ouvrent dans une visionneuse avec zoom, rotation, {{ui:image.copy}} et {{ui:image.download}}. Les pièces jointes audio et vidéo se lisent directement dans le fil.
+
+### Les fichiers que l'agent produit pour toi
+
+Chaque conversation a un dossier de sorties en dehors de tout dépôt, où l'agent range ce qu'il produit pour toi et qui n'a pas sa place dans le projet : captures, rendus, exports, fichiers générés, rapports. Il vit aussi longtemps que la conversation.
+
+Un chemin de fichier cité par l'agent devient un lien : clique dessus pour ouvrir le fichier dans le panneau, où tu peux le lire, le copier, le modifier ou le télécharger. Les chemins du projet, de ses dossiers et du dossier de sorties s'ouvrent toujours. Les fichiers ailleurs sur la machine s'ouvrent aussi, sauf si un admin a désactivé {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}} ; l'agent connaît ce réglage et te le signale quand un fichier ne peut pas s'ouvrir.
 
 ## Garder ses conversations en ordre
 

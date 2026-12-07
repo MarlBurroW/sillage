@@ -15,6 +15,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm --filter @sillage/server --filter @sillage/web test",
     "test:project-loading-ui": "node scripts/project-loading-ui-check.mjs",
+    "test:outputs-files-ui": "pnpm --filter @sillage/server exec tsx ../../scripts/outputs-files-ui-check.mjs",
     "test:api-mcp-ui": "node scripts/api-mcp-ui-check.mjs",
     "test:agent-tools-ui": "node scripts/agent-tools-ui-check.mjs",
     "test:agent-browser": "node scripts/agent-browser-check.mjs",

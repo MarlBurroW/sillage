@@ -188,7 +188,7 @@ its own, listed in the [desktop guide](desktop.md). Back these up together:
 | `sillage.db` | conversations, journals, projects, cards, settings, and the encrypted Claude account sign-ins |
 | `secret.key` | the key encrypting stored secrets and git credentials: without it they are unreadable, even with the database |
 | `vapid.json` | the push notification keys: losing it unsubscribes every device |
-| `attachments/`, `conversation-media/`, `memory/`, `skill-library/`, `worktrees/` | files the database refers to |
+| `attachments/`, `conversation-outputs/`, `memory/`, `skill-library/`, `worktrees/` | files the database refers to |
 | `codex-accounts/`, `grok-accounts/`, `antigravity-accounts/`, `copilot-accounts/` | sign-ins of additional Codex, Grok, Antigravity and Copilot accounts |
 
 Do not copy `sillage.db` while the server writes to it: the copy can be torn.

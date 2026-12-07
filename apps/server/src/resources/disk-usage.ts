@@ -22,7 +22,7 @@ export function sillagePlace(name: string): SillageDiskPlace {
   if (/^sillage\.db(-wal|-shm)?$/.test(name)) return 'database'
   if (name === 'worktrees') return 'worktrees'
   if (name === 'app') return 'releases'
-  if (name === 'attachments' || name === 'conversation-media') return 'attachments'
+  if (name === 'attachments' || name === 'conversation-outputs' || name === 'conversation-media') return 'attachments'
   if (name === 'agents') return 'agents'
   if (name.endsWith('-accounts')) return 'accounts'
   if (name === 'skill-library') return 'skills'

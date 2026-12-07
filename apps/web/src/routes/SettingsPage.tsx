@@ -1,4 +1,4 @@
-import { AppWindow, Archive, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, GitBranch, Globe, Info, KeyRound, Mic, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Shield, SlidersHorizontal, Terminal, TimerReset, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
+import { AppWindow, Archive, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, Mic, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Shield, SlidersHorizontal, Terminal, TimerReset, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
@@ -268,6 +268,14 @@ const SECTIONS: Section[] = [
     labelKey: 'settings.section.sessions',
     descriptionKey: 'settings.section.sessions.description',
     icon: <Cpu size={16} />,
+    adminOnly: true,
+  },
+  {
+    to: 'fichiers',
+    group: 'administration',
+    labelKey: 'settings.section.files',
+    descriptionKey: 'settings.section.files.description',
+    icon: <FolderTree size={16} />,
     adminOnly: true,
   },
   {

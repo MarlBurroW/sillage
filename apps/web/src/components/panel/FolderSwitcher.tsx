@@ -1,6 +1,7 @@
 import type { ExplorerFolderDto, ProjectFolderDto } from '@sillage/protocol'
 import { Check, ChevronDown, Folder, FolderOpen, LoaderCircle } from 'lucide-react'
 import { Fragment, useState } from 'react'
+import { useAppSettings } from '../../lib/app-settings'
 import { useExplorerFolderHistory, useOpenExplorerFolder, useSelectExplorerFolder } from '../../lib/explorer-folders'
 import { useTranslate } from '../../lib/i18n'
 import { setPanelTree } from '../../lib/panel'
@@ -27,6 +28,8 @@ export function FolderSwitcher({ scope, projectId, selected, rootPath: fallbackP
   const [picking, setPicking] = useState(false)
   const folders = useProjectFolders(projectId)
   const attached = folders.data ?? []
+  // Free folders are files outside projects: the server refuses them when an admin turned that off.
+  const outsideFiles = useAppSettings().data?.outsideFiles !== false
   const tree = useTreeLevel(scope, '', !fallbackPath && !selected)
   const rootPath = tree.data?.root ?? fallbackPath
   const currentPath = selected?.path ?? rootPath
@@ -48,14 +51,16 @@ export function FolderSwitcher({ scope, projectId, selected, rootPath: fallbackP
         <span className="truncate">{name}</span><ChevronDown size={12} className="shrink-0" />
       </button>
     }>
-      <MenuItem icon={<FolderOpen size={15} />} onSelect={() => setPicking(true)}>{t('panel.folder.open')}</MenuItem>
-      <MenuSeparator />
+      {outsideFiles ? <>
+        <MenuItem icon={<FolderOpen size={15} />} onSelect={() => setPicking(true)}>{t('panel.folder.open')}</MenuItem>
+        <MenuSeparator />
+      </> : null}
       <MenuItem icon={selected ? <Folder size={15} /> : <Check size={15} />} onSelect={() => showFolder(null)}>
         <FolderLabel name={rootLabel} path={rootPath} />
       </MenuItem>
       {[
         { label: t('panel.folder.attached'), folders: attached },
-        { label: t('panel.folder.recent'), folders: recent },
+        { label: t('panel.folder.recent'), folders: outsideFiles ? recent : [] },
       ].filter(group => group.folders.length).map(group => <Fragment key={group.label}>
         <MenuLabel>{group.label}</MenuLabel>
         {group.folders.map(folder => <MenuItem key={folder.id}

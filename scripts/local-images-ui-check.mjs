@@ -10,10 +10,10 @@ import { chromium } from 'playwright'
 
 // Real Markdown, file routes, SQLite and linked worktrees; no production state.
 import { localImages } from '../apps/server/test/fixtures/local-images.ts'
-import { conversationMediaRoot, ensureConversationMediaDir } from '../apps/server/src/conversations/media.ts'
+import { conversationOutputsRoot, ensureConversationOutputsDir } from '../apps/server/src/conversations/outputs.ts'
 const fixture = await localImages()
-// The conversation's media folder, outside every workspace: where agents put what they show.
-const media = join(ensureConversationMediaDir(conversationMediaRoot(fixture.directory), 'session'), 'shot.png')
+// The conversation's outputs folder, outside every workspace: where agents put what they make.
+const media = join(ensureConversationOutputsDir(conversationOutputsRoot(fixture.directory), 'session'), 'shot.png')
 await writeFile(media, fixture.png)
 const backend = await fixture.app.listen({ port: 0, host: '127.0.0.1' })
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url))
@@ -106,7 +106,7 @@ try {
     assert.equal(await page.getByText('Outside', { exact: true }).count(), 1)
     await page.screenshot({ path: `/var/tmp/local-images-${width}.png` })
     assert.deepEqual(errors, [])
-    console.log(`Linked worktree and media folder Markdown images: ${width}px OK`)
+    console.log(`Linked worktree and outputs folder Markdown images: ${width}px OK`)
     await context.close()
   }
 } finally {

@@ -119,11 +119,12 @@ test('moves preserve the same journal and resume every CLI with the destination 
     const next = h.contexts.at(-1)!
     assert.equal(next.cwd, join(h.root, 'target'))
     assert.equal(next.resumeSessionId, null)
-    // The media folder belongs to the conversation, not its project: the move keeps it, created.
-    assert.equal(next.mediaDir, join(h.root, 'conversation-media', id))
-    assert.equal(next.mediaDir, previous.mediaDir)
-    assert.equal(next.processEnv?.SILLAGE_MEDIA_DIR, next.mediaDir)
-    assert.ok(existsSync(next.mediaDir!))
+    // The outputs folder belongs to the conversation, not its project: the move keeps it, created.
+    assert.equal(next.outputsDir, join(h.root, 'conversation-outputs', id))
+    assert.equal(next.outputsDir, previous.outputsDir)
+    assert.equal(next.processEnv?.SILLAGE_OUTPUT_DIR, next.outputsDir)
+    assert.equal(next.processEnv?.SILLAGE_MEDIA_DIR, next.outputsDir)
+    assert.ok(existsSync(next.outputsDir!))
     assert.match(next.projectOverview(next.config)!, /warm beige office/)
     assert.match(next.projectOverview(next.config)!, /now belongs to “target”/)
     await until(() => h.sent.length === h.contexts.length)

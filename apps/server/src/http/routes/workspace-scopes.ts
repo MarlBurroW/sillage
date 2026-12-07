@@ -5,6 +5,7 @@ import { personalWorkspace } from '../../conversations/personal-workspaces.js'
 import { conversationWorkspace, projectWorkspace } from '../../workspace.js'
 import { visibilityFilter } from './projects.js'
 import { notFound } from '../errors.js'
+import { assertOutsideFilesAllowed } from '../../outside-files.js'
 
 interface WorkspaceScope {
   base: string
@@ -29,6 +30,8 @@ export const workspaceScope = {
   folder: {
     base: '/api/explorer-folders/:id',
     cwdOf(db, id, userId) {
+      // Free folders are files outside projects: turning that off closes the ones already open.
+      assertOutsideFilesAllowed(db)
       const row = db.select({ path: explorerFolders.path }).from(explorerFolders)
         .where(and(eq(explorerFolders.id, id), eq(explorerFolders.userId, userId))).get()
       if (!row) throw notFound('workspace_not_found', 'Directory not found.')

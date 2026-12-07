@@ -176,8 +176,8 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
     const session = await client.request<{ sessionId?: string }>(this.sessionId ? this.replaying ? 'session/load' : 'session/resume' : 'session/new', {
       ...(this.sessionId ? { sessionId: this.sessionId } : {}), cwd: this.ctx.cwd,
       mcpServers: resolved.servers.map(toAcpMcpServer),
-      // The media folder rides along: its file tools stay scoped to the roots it is given.
-      additionalDirectories: [...this.config.additionalDirectories, ...(this.ctx.mediaDir ? [this.ctx.mediaDir] : [])],
+      // The outputs folder rides along: its file tools stay scoped to the roots it is given.
+      additionalDirectories: [...this.config.additionalDirectories, ...(this.ctx.outputsDir ? [this.ctx.outputsDir] : [])],
       _meta: { antigravity: {
         ...(overview ? { systemPrompt: { append: overview } } : {}),
         // Without it Antigravity declares MCP tools lazily: the model first reads each tool's schema
