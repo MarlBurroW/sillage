@@ -140,9 +140,10 @@ jobs:
           else
             echo "::warning::xvfb-run absent du runner, lancement non vérifié"
           fi
-      # Package and install two versions, then verify discovery, download, replacement
-      # and relaunch using a local HTTP feed. The .deb needs administrator permission
-      # and is checked separately.
+      # Package three versions and install the first, then verify discovery, download,
+      # replacement and relaunch using a local HTTP feed. The feed offers 0.0.2 first, then
+      # 0.0.3, which must replace the waiting 0.0.2 before the install. The .deb needs
+      # administrator permission and is checked separately.
       - name: Update check
         if: inputs.update-check
         env:
@@ -155,7 +156,7 @@ jobs:
             *) os=linux target=AppImage ;;
           esac
           check="$RUNNER_TEMP/update-check"
-          for version in 0.0.1 0.0.2; do
+          for version in 0.0.1 0.0.2 0.0.3; do
             (cd apps/desktop && pnpm exec electron-builder "--$os" "$target" "--$ARCH" --publish never \
               -c.extraMetadata.version="$version" -c.directories.output="$check/$version")
           done
@@ -164,19 +165,19 @@ jobs:
               mkdir -p "$check/Applications"
               ditto -x -k "$check"/0.0.1/Sillage-mac-*.zip "$check/Applications"
               app="$check/Applications/Sillage.app/Contents/MacOS/Sillage"
-              node scripts/desktop-update-check.mjs --app "$app" --feed "$check/0.0.2"
+              node scripts/desktop-update-check.mjs --app "$app" --first "$check/0.0.2" --feed "$check/0.0.3"
               ;;
             win32)
               installer=$(cygpath -w "$check"/0.0.1/Sillage-win-*.exe)
               powershell -NoProfile -Command "Start-Process -Wait -FilePath '$installer' -ArgumentList '/S'"
               app=$(powershell -NoProfile -Command "(Get-ChildItem \"\$env:LOCALAPPDATA\\Programs\" -Recurse -Filter Sillage.exe | Select-Object -First 1).FullName" | tr -d '\r')
-              node scripts/desktop-update-check.mjs --app "$app" --feed "$check/0.0.2"
+              node scripts/desktop-update-check.mjs --app "$app" --first "$check/0.0.2" --feed "$check/0.0.3"
               ;;
             *)
               mkdir -p "$check/app"
               cp "$check"/0.0.1/Sillage-linux-*.AppImage "$check/app/"
               app=$(ls "$check"/app/Sillage-linux-*.AppImage)
-              xvfb-run -a node scripts/desktop-update-check.mjs --app "$app" --feed "$check/0.0.2"
+              xvfb-run -a node scripts/desktop-update-check.mjs --app "$app" --first "$check/0.0.2" --feed "$check/0.0.3"
               ;;
           esac
       - uses: actions/upload-artifact@v4
