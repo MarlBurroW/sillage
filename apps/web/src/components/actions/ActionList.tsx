@@ -29,8 +29,8 @@ import { ActionDialog } from './ActionDialog'
 
 /**
  * Project actions in settings-list style. Each offers one named primary action matching state:
- * launch idle, stop services, view active task output, or review agent-proposed commands. Logs,
- * restart, and editing remain in menus. Shared by panel tab and header launcher. Launching keeps
+ * launch idle, stop services, view active task output, or review agent-proposed commands. A running
+ * service also gets Restart beside it; logs and editing remain in menus. Shared by panel tab and header launcher. Launching keeps
  * the list in place (see `useRunAction`): the row's state follows the run.
  */
 export interface ActionHandlers {
