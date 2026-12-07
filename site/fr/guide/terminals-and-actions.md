@@ -71,7 +71,7 @@ Chaque ligne a un bouton principal qui suit son état : **Lancer**, **Arrêter**
 
 Un lancement te laisse où tu es. À la fin, une notification le signale (par exemple **Réussie**, ou le code de sortie) avec un bouton pour afficher la sortie ; pour un service, la notification propose d’ouvrir l’application dès qu’elle écoute.
 
-Pour un service, le menu propose aussi **Relancer** et, sous systemd, **Suivre le journal**. Pour une tâche, **Voir la dernière sortie** rouvre son terminal.
+Quand un service tourne, un bouton **Relancer** à côté de **Arrêter** le redémarre en un clic ; sous systemd, le menu propose aussi **Suivre le journal**. Pour une tâche, **Voir la dernière sortie** rouvre son terminal.
 
 ## Relire une action proposée par un agent
 

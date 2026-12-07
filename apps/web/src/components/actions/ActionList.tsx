@@ -249,12 +249,13 @@ function ActionRow({
             >
               <span className={cx(compact && 'sr-only')}>{t(primary.label)}</span>
             </Button>
+            {/* Restart sits beside Stop: stopping then relaunching by hand is two clicks and a wait. */}
+            {isService && view.live ? (
+              <IconButton label={`${t('actions.restart')} : ${action.label}`} size="sm" disabled={busy} onClick={() => onRun('restart')}>
+                <RotateCw size={14} />
+              </IconButton>
+            ) : null}
             <Menu trigger={<IconButton label={t('actions.more')} size="sm"><MoreHorizontal size={16} /></IconButton>}>
-              {isService && view.live ? (
-                <MenuItem icon={<RotateCw size={15} />} onSelect={() => onRun('restart')}>
-                  {t('actions.restart')}
-                </MenuItem>
-              ) : null}
               {action.service && (view.live || view.failed) ? (
                 <MenuItem icon={<ScrollText size={15} />} onSelect={() => onRun('logs')}>
                   {t('actions.logs')}

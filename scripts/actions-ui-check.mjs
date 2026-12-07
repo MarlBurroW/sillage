@@ -270,6 +270,10 @@ try {
     assert.equal(await started.getByRole('link', { name: 'Ouvrir l’app' }).getAttribute('href'), `http://127.0.0.1:${httpPort}/`)
     await page.screenshot({ path: join(shots, 'actions-service-terminal.png') })
     await started.getByRole('button', { name: 'Fermer' }).click()
+    // Restart is a button beside Stop: the service comes back without a separate launch.
+    await row.getByRole('button', { name: 'Relancer : Serveur statique' }).click()
+    await row.getByText(`Écoute sur :${httpPort}`).waitFor({ timeout: 20000 })
+    await row.getByRole('button', { name: 'Arrêter : Serveur statique' }).waitFor()
     await row.getByRole('button', { name: 'Arrêter : Serveur statique' }).click()
     await row.getByRole('button', { name: 'Lancer : Serveur statique' }).waitFor({ timeout: 20000 })
     await delay(3000)
