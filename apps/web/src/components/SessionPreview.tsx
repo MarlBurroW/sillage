@@ -1,5 +1,5 @@
 import { Info, KeyRound, Star, X } from 'lucide-react'
-import { useRef, useState, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
+import { useRef, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { worktreeDisplayState, type CardLinkDto, type ConversationDto, type ConversationMetrics, type ConversationStatsDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { useSessionAccountName } from '../lib/account-name'
@@ -92,21 +92,22 @@ export function SessionDetails({ conversation, metrics, signals }: {
   const card = conversation.card
   const account = useSessionAccountName(conversation)
   return <div className="session-preview-content">
-    <header className="session-preview-head">
-      <div className="session-preview-cli">
-        <AgentIcon agent={conversation.agent} size={14} /><span>{AGENT_LABELS[conversation.agent]}</span>
-        {project && <><span aria-hidden className="session-preview-sep" /><span className="truncate">{project.name}</span></>}
-        {account && <><span aria-hidden className="session-preview-sep" /><span className="flex min-w-0 items-center gap-1" data-preview-account title={t('shell.preview.account')}><KeyRound size={11} className="shrink-0" aria-label={t('shell.preview.account')} /><span className="truncate">{account}</span></span></>}
-        {conversation.favorite && <Star size={12} className="ml-auto shrink-0 fill-current text-caution" aria-label={t('shell.favorites.heading')} />}
-      </div>
-      <h3>{conversation.title}</h3>
-      <div className="session-preview-status">
-        {signals.length ? <SignalRow signals={signals} /> : <span>{t('composer.status.cold.label')}</span>}
-        <time dateTime={new Date(conversation.updatedAt).toISOString()} title={`${t('shell.preview.updated')} · ${timestamp}`}>{relativeDate(conversation.updatedAt)}</time>
-      </div>
-    </header>
-
-    {card && <CardChip card={card} projectId={conversation.projectId} />}
+    <div className="session-preview-hero">
+      <header className="session-preview-head">
+        <div className="session-preview-cli">
+          <AgentIcon agent={conversation.agent} size={14} /><span>{AGENT_LABELS[conversation.agent]}</span>
+          {project && <><span aria-hidden className="session-preview-sep" /><span className="truncate">{project.name}</span></>}
+          {conversation.favorite && <Star size={12} className="ml-auto shrink-0 fill-current text-caution" aria-label={t('shell.favorites.heading')} />}
+        </div>
+        <h3>{conversation.title}</h3>
+        {account && <div className="session-preview-account" data-preview-account title={t('shell.preview.account')}><KeyRound size={11} aria-label={t('shell.preview.account')} /><span className="truncate">{account}</span></div>}
+        <div className="session-preview-status">
+          {signals.length ? <SignalRow signals={signals} /> : <span>{t('composer.status.cold.label')}</span>}
+          <time dateTime={new Date(conversation.updatedAt).toISOString()} title={`${t('shell.preview.updated')} · ${timestamp}`}>{relativeDate(conversation.updatedAt)}</time>
+        </div>
+      </header>
+      {metrics.context && metrics.context.maxTokens > 0 && <ContextGauge used={metrics.context.usedTokens} max={metrics.context.maxTokens} />}
+    </div>
 
     <dl className="session-preview-tiles">
       <Tile label={t('shell.preview.cost')} title={stats ? costTitle(stats, lang) : undefined}
@@ -116,28 +117,30 @@ export function SessionDetails({ conversation, metrics, signals }: {
       <Tile label={t('shell.preview.turns')} value={formatCount(metrics.turnCount, lang)} />
     </dl>
 
-    {metrics.context && metrics.context.maxTokens > 0 && <ContextGauge used={metrics.context.usedTokens} max={metrics.context.maxTokens} />}
     {stats && stats.tools.length > 0 && <ToolBreakdown stats={stats} />}
 
-    <section className="session-preview-worktree">
-      <h4>{t('shell.preview.worktree')}</h4>
-      {git ? <>
-        <div className="flex min-w-0 items-center gap-2">
-          <span data-preview-git={git} className={cx('flex shrink-0 items-center gap-1.5 font-medium', WORKTREE_STATE_TEXT[git])}><WorktreeStateIcon state={git} /><span>{t(`worktrees.state.${git}`)}</span></span>
-          {tree && <code className="truncate" title={tree.path}>{tree.branch || tree.name}</code>}
-        </div>
-        <p>{t(`shell.preview.git.${git}`)}</p>
-        {tree && tree.state === 'leftovers' && <LeftoverFiles tree={tree} />}
-        {tree && tree.kept > 0 && <p>{translate(tree.kept > 1 ? 'worktrees.kept.many' : 'worktrees.kept.one', { count: tree.kept })}</p>}
-      </> : <p className="text-ink-soft">{t('shell.preview.mainTree')}</p>}
-    </section>
-    <WorktreePullRequest pull={tree?.pullRequest} />
+    <div className="session-preview-end">
+      {card && <CardChip card={card} projectId={conversation.projectId} />}
+      <section className="session-preview-worktree">
+        <h4>{t('shell.preview.worktree')}</h4>
+        {git ? <>
+          <div className="flex min-w-0 items-center gap-2">
+            <span data-preview-git={git} className={cx('flex shrink-0 items-center gap-1.5 font-medium', WORKTREE_STATE_TEXT[git])}><WorktreeStateIcon state={git} /><span>{t(`worktrees.state.${git}`)}</span></span>
+            {tree && <code className="truncate" title={tree.path}>{tree.branch || tree.name}</code>}
+          </div>
+          <p>{t(`shell.preview.git.${git}`)}</p>
+          {tree && tree.state === 'leftovers' && <LeftoverFiles tree={tree} />}
+          {tree && tree.kept > 0 && <p>{translate(tree.kept > 1 ? 'worktrees.kept.many' : 'worktrees.kept.one', { count: tree.kept })}</p>}
+        </> : <p className="text-ink-soft">{t('shell.preview.mainTree')}</p>}
+      </section>
+      <WorktreePullRequest pull={tree?.pullRequest} />
 
-    <footer className="session-preview-foot">
-      {metrics.model && <span className="font-mono">{metrics.model}</span>}
-      <span>{formatBytes(metrics.journalBytes)}</span>
-      {conversation.origin && <span>{t('shell.conversation.origin', { label: conversation.origin.label })}</span>}
-    </footer>
+      <footer className="session-preview-foot">
+        {metrics.model && <span className="font-mono">{metrics.model}</span>}
+        <span>{formatBytes(metrics.journalBytes)}</span>
+        {conversation.origin && <span>{t('shell.conversation.origin', { label: conversation.origin.label })}</span>}
+      </footer>
+    </div>
   </div>
 }
 
@@ -171,41 +174,45 @@ function CardChip({ card, projectId }: { card: CardLinkDto; projectId: string | 
     : <div className="session-preview-card" title={card.title}>{body}</div>
 }
 
+const CONTEXT_INTERVALS = 12
+const CONTEXT_TICKS = Array.from({ length: CONTEXT_INTERVALS + 1 }, (_, index) => CONTEXT_INTERVALS - index)
+
 /** Same thresholds as the composer ring, so a session reads the same in both places. */
 function ContextGauge({ used, max }: { used: number; max: number }) {
   const t = useTranslate()
-  const ratio = Math.min(Math.max(used / max, 0), 1)
+  const value = Math.min(Math.max(used, 0), max)
+  const ratio = value / max
   const tone = ratio >= CRITICAL_RATIO ? 'critical' : ratio >= WARN_RATIO ? 'caution' : 'accent'
+  const label = t('shell.preview.context')
   return <div className="session-preview-gauge" data-tone={tone}>
-    <div className="flex items-baseline justify-between gap-2">
-      <span className="session-preview-label">{t('shell.preview.context')}</span>
-      <span className="tabular-nums"><span className="font-medium text-ink">{formatTokens(used)}</span> / {formatTokens(max)} · {Math.round(ratio * 100)} %</span>
+    <div>
+      <span className="session-preview-label">{label}</span>
+      <div className="tabular-nums">
+        <strong className="session-preview-percentage">{Math.round(ratio * 100)}<span>%</span></strong>
+        <span>{formatTokens(used)} / {formatTokens(max)}</span>
+      </div>
     </div>
-    <div className="session-preview-bar" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={used} aria-label={t('shell.preview.context')}>
-      <span style={{ width: `${Math.max(ratio * 100, 1)}%` }} />
+    <div className="session-preview-bar" role="meter" aria-valuemin={0} aria-valuemax={max}
+      aria-valuenow={value} aria-label={label} style={{ '--level': `${ratio * 100}%` } as CSSProperties}>
+      {CONTEXT_TICKS.map(tick => <i key={tick} aria-hidden className={cx(tick % 3 === 0 && 'is-major', tick / CONTEXT_INTERVALS <= ratio && 'is-used')} />)}
+      <i aria-hidden className="session-preview-ruler-marker" />
     </div>
   </div>
 }
-
-/** One hue fading with rank: tools are ranked, not categories, and a rainbow would suggest meaning. */
-const TOOL_SHADES = [1, 0.78, 0.6, 0.46, 0.36]
 
 function ToolBreakdown({ stats }: { stats: ConversationStatsDto }) {
   const t = useTranslate()
   const lang = useLocale()
   const rest = stats.toolCalls - stats.tools.reduce((sum, tool) => sum + tool.count, 0)
   const rows = [
-    ...stats.tools.map((tool, index) => ({ key: tool.name, label: toolLabel(tool.name), count: tool.count, opacity: TOOL_SHADES[index] ?? 0.2, other: false })),
-    ...(rest > 0 ? [{ key: '', label: t('shell.preview.tools.other'), count: rest, opacity: 1, other: true }] : []),
+    ...stats.tools.map(tool => ({ key: tool.name, label: toolLabel(tool.name), count: tool.count, other: false })),
+    ...(rest > 0 ? [{ key: '', label: t('shell.preview.tools.other'), count: rest, other: true }] : []),
   ]
   return <div className="session-preview-tools">
     <span className="session-preview-label">{t('shell.preview.toolsUsed')}</span>
-    <div className="session-preview-stack" aria-hidden>
-      {rows.map(row => <span key={row.key} className={cx(row.other && 'is-other')} style={{ flexGrow: row.count, opacity: row.other ? undefined : row.opacity }} />)}
-    </div>
     <ul>
       {rows.map(row => <li key={row.key}>
-        <span aria-hidden className={cx('session-preview-swatch', row.other && 'is-other')} style={row.other ? undefined : { opacity: row.opacity }} />
+        <span aria-hidden className={cx('session-preview-swatch', row.other && 'is-other')} />
         <span className="min-w-0 flex-1 truncate" title={row.key || undefined}>{row.label}</span>
         <span className="tabular-nums text-ink-faint">{formatCount(row.count, lang)}</span>
       </li>)}

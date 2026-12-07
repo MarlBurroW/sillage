@@ -50,7 +50,7 @@ export function SessionReference({ id, conversation, loading = false }: {
       trigger={<button ref={info} type="button" className="sg-session-info" aria-label={t('shell.preview.open', { title: conversation.title })}><Info size={13} /></button>}>
       <div className="session-preview-close"><IconButton label={t('common.close')} onClick={() => setOpen(false)}><X size={15} /></IconButton></div>
       {details}
-      <Link to={href} className="mt-3 flex min-h-11 items-center justify-center rounded-md border border-line text-sm text-ink" onClick={() => setOpen(false)}>{t('sessionRef.open')}</Link>
+      <Link to={href} className="session-preview-open-session flex min-h-11 items-center justify-center rounded-md border border-line text-sm text-ink" onClick={() => setOpen(false)}>{t('sessionRef.open')}</Link>
     </Popover>
   </span>
 }
