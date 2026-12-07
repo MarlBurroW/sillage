@@ -24,14 +24,18 @@ import { _electron as electron } from 'playwright'
  * isolated when NSIS relaunches through the shell without the test environment.
  * On Linux, APPIMAGE=<file> lets an AppArmor-covered unpacked executable exercise
  * file replacement where an extracted AppImage cannot retain its sandbox.
+ * --first <directory> serves an intermediate version first: once it is downloaded and
+ * waiting, the feed moves on to B, which must replace it before the install, as when two
+ * releases come out before the user restarts.
  */
-const { values } = parseArgs({ options: { app: { type: 'string' }, feed: { type: 'string' } } })
+const { values } = parseArgs({ options: { app: { type: 'string' }, feed: { type: 'string' }, first: { type: 'string' } } })
 if (!values.app || !values.feed) {
-  console.error('usage: node scripts/desktop-update-check.mjs --app <exécutable> --feed <dossier>')
+  console.error('usage: node scripts/desktop-update-check.mjs --app <exécutable> --feed <dossier> [--first <dossier>]')
   process.exit(1)
 }
 const executable = resolve(values.app)
 const feed = resolve(values.feed)
+const first = values.first ? resolve(values.first) : null
 const bundle = process.platform === 'darwin' ? resolve(executable, '..', '..', '..') : null
 const appImage = process.env.APPIMAGE ? resolve(process.env.APPIMAGE) : executable
 
@@ -44,8 +48,11 @@ const channelFile =
         ? 'latest-linux-arm64.yml'
         : 'latest-linux.yml'
 const channel = readFileSync(join(feed, channelFile), 'utf8')
-const target = /^version: (.+)$/m.exec(channel)?.[1]?.trim()
+const feedVersion = (dir) => /^version: (.+)$/m.exec(readFileSync(join(dir, channelFile), 'utf8'))?.[1]?.trim()
+const target = feedVersion(feed)
 assert.ok(target, `pas de version dans ${channelFile}`)
+const intermediate = first ? feedVersion(first) : null
+if (first) assert.ok(intermediate && intermediate !== target, `--first doit proposer une autre version que ${target}`)
 // AppImages have no external version field; verify the installed file against the feed hash.
 const appImageSha512 = /- url: \S+\.AppImage\s+sha512: (\S+)/.exec(channel)?.[1]
 
@@ -105,10 +112,11 @@ async function waitFor(what, test, timeoutMs) {
   }
 }
 
-// Serve version B like a release feed.
+// Serve version B like a release feed (or the intermediate version first).
+let served = first ?? feed
 const server = createServer((req, res) => {
-  const file = join(feed, decodeURIComponent(new URL(req.url, 'http://feed').pathname))
-  if (!file.startsWith(feed + sep) || !existsSync(file) || !statSync(file).isFile()) {
+  const file = join(served, decodeURIComponent(new URL(req.url, 'http://feed').pathname))
+  if (!file.startsWith(served + sep) || !existsSync(file) || !statSync(file).isFile()) {
     res.writeHead(404).end()
     return
   }
@@ -262,19 +270,35 @@ try {
   await page.waitForURL(/\/projects\/new$/)
   await page.goto(new URL('/settings/a-propos', page.url()).href)
 
+  const seen = []
+  const readyState = async () => {
+    const state = await page.evaluate(() => window.sillageDesktop.updates.state())
+    if (seen.at(-1) !== state.status) seen.push(state.status)
+    if (state.status === 'error' || state.status === 'unsupported') throw new Error(`mise à jour : ${JSON.stringify(state)}`)
+    return state.status === 'ready' ? state : null
+  }
   // Trigger the startup check immediately instead of waiting ten seconds.
   await page.evaluate(() => window.sillageDesktop.updates.check())
-  const seen = []
-  const ready = await waitFor(
-    'version prête',
-    async () => {
-      const state = await page.evaluate(() => window.sillageDesktop.updates.state())
-      if (seen.at(-1) !== state.status) seen.push(state.status)
-      if (state.status === 'error' || state.status === 'unsupported') throw new Error(`mise à jour : ${JSON.stringify(state)}`)
-      return state.status === 'ready' ? state : null
-    },
-    600_000,
-  )
+  if (first) {
+    const waiting = await waitFor(`version ${intermediate} prête`, readyState, 600_000)
+    assert.equal(waiting.version, intermediate)
+    // A waiting update used to stop all checks until the next launch. Checking again with
+    // nothing newer must run, and leave the waiting update as it is.
+    const checks = () => readFileSync(join(userData, 'logs', 'updater.log'), 'utf8').split('Checking for update').length - 1
+    const checksBefore = checks()
+    // Resolves once the check is over.
+    await page.evaluate(() => window.sillageDesktop.updates.check())
+    assert.ok(checks() > checksBefore, `aucune vérification avec ${intermediate} prête`)
+    await delay(2000)
+    const still = await page.evaluate(() => window.sillageDesktop.updates.state())
+    assert.deepEqual(still, waiting, 'la mise à jour en attente a bougé sans version plus récente')
+    console.log(`${intermediate} prête, inchangée après une nouvelle vérification ; publication de ${target}`)
+    served = feed
+    await page.evaluate(() => window.sillageDesktop.updates.check())
+    const replacing = await page.evaluate(() => window.sillageDesktop.updates.state())
+    assert.ok(replacing.status !== 'ready' || replacing.version === target, `${intermediate} toujours proposée après la publication de ${target}`)
+  }
+  const ready = await waitFor('version prête', readyState, 600_000)
   console.log(`états : ${seen.join(' → ')}`)
   assert.equal(ready.version, target)
 

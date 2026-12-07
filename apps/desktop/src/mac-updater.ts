@@ -47,6 +47,9 @@ export class MacBundleUpdater extends BaseUpdater {
 
   /** Only announce readiness once extraction and verification succeed. */
   protected override dispatchUpdateDownloaded(event: UpdateDownloadedEvent): void {
+    // A newer release replacing a waiting update is extracted where the waiting bundle was:
+    // quitting meanwhile must not install a half-written app.
+    this.staged = null
     this.stage(event.downloadedFile, event.version).then(
       (bundle) => {
         this.staged = bundle

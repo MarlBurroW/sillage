@@ -1,5 +1,5 @@
 ---
-source: dc19e3e598d0
+source: 2d1ea9ca248c
 title: Garder Sillage à jour et lire ce qui change
 nav: Mises à jour et notes de version
 summary: Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.
@@ -35,7 +35,7 @@ Les comptes qui ne sont pas administrateurs voient {{ui:about.update.askAdmin}}.
 
 ## Mettre Desktop à jour
 
-L’app cherche des mises à jour au démarrage puis toutes les quatre heures, et télécharge une nouvelle version en arrière-plan. {{ui:settings.title > settings.section.about}} montre le téléchargement, puis la version prête. Clique sur {{ui:about.desktop.install}} et confirme : Sillage se ferme, installe et se rouvre. Les conversations en cours sont interrompues et reprennent au message suivant ; tes données restent où elles sont.
+L’app cherche des mises à jour au démarrage puis toutes les quatre heures, et télécharge une nouvelle version en arrière-plan. {{ui:settings.title > settings.section.about}} montre le téléchargement, puis la version prête. Si une version plus récente sort pendant qu’une autre attend, l’app la télécharge à sa place : elle continue de vérifier toutes les quatre heures, et tout de suite quand {{ui:settings.title > settings.section.about}} affiche une version plus récente. Clique sur {{ui:about.desktop.install}} et confirme : Sillage se ferme, installe et se rouvre. Les conversations en cours sont interrompues et reprennent au message suivant ; tes données restent où elles sont.
 
 - **Windows** : la version ne s’installe que depuis ce bouton, pas à la fermeture, avec une fenêtre d’installation visible.
 - **macOS** : Sillage se remplace lui-même dans le dossier Applications. Lancé depuis l’image disque ou un autre dossier, il ne peut pas, et la page le dit. Si macOS refuse, autorise Sillage dans Réglages Système, Confidentialité et sécurité, Gestion des apps.

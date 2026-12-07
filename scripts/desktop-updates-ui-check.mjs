@@ -157,6 +157,30 @@ try {
         // Windows announces the visible installer window; other platforms do not have one.
         await page.evaluate(() => window.updateProbe.publish({ status: 'installing', version: '0.25.0' }))
         await page.getByText(width === 1440 ? /fenêtre d'installation/ : /se rouvrir de lui-même/).waitFor()
+        // Back on About with an update ready: no check while it is the latest release...
+        await page.evaluate(() => window.updateProbe.publish({ status: 'ready', version: '0.25.0', installOnQuit: true }))
+        await page.getByRole('button', { name: 'Notes de version', exact: true }).click()
+        // Wait for the page itself: going back while it loads keeps About mounted, same visit.
+        await page.getByRole('heading', { name: 'Notes de version', exact: true }).waitFor()
+        await page.goBack()
+        await install.waitFor()
+        await delay(500)
+        assert.equal(await page.evaluate(() => window.updateProbe.checks), 3)
+        // ...but one, once, when a release came out after it was downloaded.
+        await page.evaluate(() => window.updateProbe.publish({ status: 'ready', version: '0.24.9', installOnQuit: true }))
+        await page.waitForFunction(() => window.updateProbe.checks === 4)
+        await page.evaluate(() => window.updateProbe.publish({ status: 'ready', version: '0.24.8', installOnQuit: true }))
+        await delay(500)
+        assert.equal(await page.evaluate(() => window.updateProbe.checks), 4)
+        // The newer release replaces the waiting one: an open confirmation closes, and stays closed.
+        await install.click()
+        await page.getByRole('dialog').getByText(/0\.24\.8/).waitFor()
+        await page.evaluate(() => window.updateProbe.publish({ status: 'downloading', version: '0.25.0', percent: 0 }))
+        await page.getByRole('dialog').waitFor({ state: 'detached' })
+        await page.evaluate(() => window.updateProbe.publish({ status: 'ready', version: '0.25.0', installOnQuit: true }))
+        await install.waitFor()
+        await delay(300)
+        assert.equal(await page.getByRole('dialog').count(), 0)
         // An updater failure must remain visible when the separate GitHub query fails.
         info = { ...info, latest: null, updateAvailable: false, checkError: 'network' }
         await refresh.click()
@@ -164,7 +188,7 @@ try {
         await page.evaluate(() => window.updateProbe.publish({ status: 'error', message: 'Download failed for test', version: null, macPermission: false }))
         await page.getByText(/Download failed for test/).waitFor()
         await page.getByRole('button', { name: 'Réessayer', exact: true }).click()
-        assert.equal(await page.evaluate(() => window.updateProbe.checks), 5)
+        assert.equal(await page.evaluate(() => window.updateProbe.checks), 6)
         await page.evaluate(() => window.updateProbe.publish({ status: 'unsupported', reason: 'location' }))
         await page.getByText(/Applications/).waitFor()
       } else {

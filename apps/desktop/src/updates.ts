@@ -56,11 +56,43 @@ export function setupUpdates(options: UpdateOptions): void {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send(UPDATE_CHANNELS.changed, state)
   }
 
+  // Set while a check runs behind a ready update, so its events leave the ready state on screen.
+  let quiet = false
+
   const check = async () => {
-    // A ready update waits to be installed; discover newer versions at the next launch.
-    if (!updater || state.status === 'downloading' || state.status === 'ready' || state.status === 'installing') return
+    if (!updater || state.status === 'downloading' || state.status === 'installing') return
+    if (state.status === 'ready') return recheck(state.version)
     // The error event publishes failures.
     await updater.checkForUpdates().catch(() => undefined)
+  }
+
+  /**
+   * An update downloaded and left waiting must not hide a later release: with two releases
+   * on the same day, users installed the first one only to be offered the second at the next
+   * launch. Check without downloading, and replace the waiting update only when the latest
+   * release differs from it; re-downloading the same version would make it vanish meanwhile.
+   */
+  const recheck = async (ready: string) => {
+    if (!updater) return
+    let latest: string | null = null
+    quiet = true
+    updater.autoDownload = false
+    try {
+      const result = await updater.checkForUpdates()
+      latest = result?.isUpdateAvailable ? result.updateInfo.version : null
+    } catch {
+      // The error event ignores failures while an update is ready: keep offering it.
+    } finally {
+      updater.autoDownload = true
+      quiet = false
+    }
+    // Installing may have started meanwhile.
+    if (!latest || latest === ready || state.status !== 'ready') return
+    publish({ status: 'downloading', version: latest, percent: 0 })
+    // In the background, like the automatic download: the error event publishes failures.
+    // electron-updater downloads to a temporary file, so quitting meanwhile still installs
+    // the waiting update where updates install on quit; a failed download discards both.
+    void updater.downloadUpdate().catch(() => undefined)
   }
 
   const installDir = () => dirname(app.getPath('exe'))
@@ -129,9 +161,9 @@ export function setupUpdates(options: UpdateOptions): void {
     updater.disableDifferentialDownload = true
   }
 
-  updater.on('checking-for-update', () => publish({ status: 'checking' }))
-  updater.on('update-not-available', () => publish({ status: 'idle', checkedAt: new Date().toISOString() }))
-  updater.on('update-available', (info) => publish({ status: 'downloading', version: info.version, percent: 0 }))
+  updater.on('checking-for-update', () => quiet || publish({ status: 'checking' }))
+  updater.on('update-not-available', () => quiet || publish({ status: 'idle', checkedAt: new Date().toISOString() }))
+  updater.on('update-available', (info) => quiet || publish({ status: 'downloading', version: info.version, percent: 0 }))
   updater.on('download-progress', (progress) => {
     const percent = Math.floor(progress.percent)
     if (state.status === 'downloading' && percent !== state.percent) publish({ ...state, percent })

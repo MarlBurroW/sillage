@@ -34,7 +34,7 @@ Accounts that are not administrators see {{ui:about.update.askAdmin}}.
 
 ## Update Desktop
 
-The app checks for updates when it starts and then every four hours, and downloads a new version in the background. {{ui:settings.title > settings.section.about}} shows the download, then the version that is ready. Click {{ui:about.desktop.install}} and confirm: Sillage closes, installs and reopens. Running conversations are interrupted and resume with the next message; your data stays where it is.
+The app checks for updates when it starts and then every four hours, and downloads a new version in the background. {{ui:settings.title > settings.section.about}} shows the download, then the version that is ready. If a newer release comes out while a version waits, the app downloads it in its place: it keeps checking every four hours, and right away when {{ui:settings.title > settings.section.about}} lists a newer release. Click {{ui:about.desktop.install}} and confirm: Sillage closes, installs and reopens. Running conversations are interrupted and resume with the next message; your data stays where it is.
 
 - **Windows**: the version installs only from this button, not when you quit, behind a visible installer window.
 - **macOS**: Sillage replaces itself in the Applications folder. Run from the disk image or another folder, it cannot, and the page says so. If macOS refuses, allow Sillage under System Settings, Privacy & Security, App Management.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Calendar, ChevronRight, Compass, ExternalLink, Code2, Globe, Gauge, MousePointerClick, Package, Play, RefreshCw, ScrollText, Sparkles } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { DEFAULT_ONBOARDING, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
+import { DEFAULT_ONBOARDING, compareVersions, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
 import { TOUR_REPLAY_PATH } from '../components/tour/steps'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
@@ -69,6 +69,10 @@ export function AboutSection() {
     desktopState && (desktopState.status === 'downloading' || desktopState.status === 'ready' || desktopState.status === 'installing')
       ? desktopState.version
       : null
+  // A newer release can replace a ready update: close a confirmation the version changed under.
+  useEffect(() => {
+    if (desktopState?.status !== 'ready') setConfirmingDesktop(false)
+  }, [desktopState?.status])
 
   // An update may have started on another device: if the server
   // reports one in progress at mount time, attach to it.
@@ -334,13 +338,16 @@ function DesktopUpdateAction({
   const t = useTranslate()
   const state = desktop.state
   const status = state?.status
-  // One automatic check per visit, so the screen is not stuck on a stale launch check.
+  // One automatic check per visit, so the screen is not stuck on a stale launch check, nor on
+  // a ready update older than a release that came out since it was downloaded.
   const checkedRef = useRef(false)
+  const readyVersion = state?.status === 'ready' ? state.version : null
   useEffect(() => {
-    if (checkedRef.current || !serverLatest || status !== 'idle') return
+    if (checkedRef.current || !serverLatest) return
+    if (status !== 'idle' && !(readyVersion && compareVersions(serverLatest, readyVersion) > 0)) return
     checkedRef.current = true
     void desktop.check()
-  }, [desktop, serverLatest, status])
+  }, [desktop, serverLatest, status, readyVersion])
   if (!state) return null
   const download = (
     <a href="https://github.com/MarlBurroW/sillage/releases/latest" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-accent hover:underline">
