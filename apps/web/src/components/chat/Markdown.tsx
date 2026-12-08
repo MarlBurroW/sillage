@@ -6,6 +6,7 @@ import { FileLinkContext, useKnownFiles } from '../../lib/file-links'
 import { parseMarkdown, type MessageResources } from '../../lib/markdown'
 import { useCardRefPreview } from '../board/CardRefPreview'
 import { CodeBlock } from './CodeBlock'
+import { CodeExcerpt } from './CodeExcerpt'
 import { useFileRefPreview } from './FileRefPreview'
 import { ImageViewer, type ViewerImage } from './ImageViewer'
 import { useSessionReferencePortals } from './SessionReferencePortals'
@@ -95,6 +96,17 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
 
         if (segment.kind === 'code') {
           return <CodeBlock key={key} language={segment.language} code={segment.code} />
+        }
+        if (segment.kind === 'excerpt') {
+          return (
+            <CodeExcerpt
+              key={key}
+              scope={conversationId}
+              path={segment.path}
+              spec={segment.spec}
+              onOpen={(path, target) => { if (conversationId) openPanelFile(conversationId, path, target) }}
+            />
+          )
         }
         if (segment.kind === 'table') {
           return <MarkdownTable key={key} html={segment.html} rows={segment.rows} />

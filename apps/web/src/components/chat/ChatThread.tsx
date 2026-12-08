@@ -4,6 +4,7 @@ import { NoticeGroup } from './NoticeGroup'
 import { DiffCard } from './DiffCard'
 import { Fragment, type RefObject } from 'react'
 import { noticeText, type MessageItem, type TurnCheckpoint } from '../../lib/chat-fold'
+import { MessageTurnContext, messageTurn, type MessageTurn } from '../../lib/file-excerpt'
 import type { ChatRow } from '../../lib/tool-rows'
 import { translate, translateError } from '../../lib/i18n'
 import { Banner, cx } from '../ui'
@@ -100,6 +101,12 @@ export function ChatThread({
     if (checkpoint.openerId) byOpener.set(checkpoint.openerId, checkpoint)
   }
   let current: TurnCheckpoint | null = null
+  /**
+   * Code an answer cites reads from its turn's end capture. A user message's citations predate its
+   * turn, so they read the current file like a turn without capture; subagent threads say nothing.
+   */
+  const turnOf = (checkpoint: TurnCheckpoint | null): MessageTurn | null =>
+    checkpoints === undefined ? null : messageTurn(checkpoint?.key ?? null, checkpoint?.status ?? 'failed')
   const strip = (checkpoint: TurnCheckpoint | null) =>
     checkpoint && onShowChanges ? (
       <TurnChanges
@@ -172,11 +179,13 @@ export function ChatThread({
                     : undefined
                 }
               >
-                <MessageBubble
-                  message={item}
-                  onFork={item.role === 'user' ? onFork : undefined}
-                  reveal={revealTools}
-                />
+                <MessageTurnContext.Provider value={turnOf(item.role === 'user' ? null : current)}>
+                  <MessageBubble
+                    message={item}
+                    onFork={item.role === 'user' ? onFork : undefined}
+                    reveal={revealTools}
+                  />
+                </MessageTurnContext.Provider>
               </div>
             )
           case 'permission':

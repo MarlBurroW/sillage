@@ -550,11 +550,31 @@ export type MarkdownSegment =
   | { kind: 'html'; html: string }
   | { kind: 'code'; language: string; code: string }
   | { kind: 'table'; html: string; rows: string[][] }
+  /** A confirmed file link with a line range alone in its paragraph: show those lines. */
+  | { kind: 'excerpt'; path: string; spec: string }
 
 export interface MarkdownDocument {
   segments: MarkdownSegment[]
   /** Potential paths in the document, whether made clickable or not. */
   candidates: Set<string>
+}
+
+/**
+ * Path and range of a paragraph made only of one confirmed file link to a range of lines: writing
+ * a range on its own line says "look at this block", where a location inside a sentence only points.
+ * Ranges only, since a single line is a pointer even when alone.
+ */
+function excerptLink(inline: Token | undefined): { path: string; spec: string } | null {
+  if (inline?.type !== 'inline') return null
+  const children = (inline.children ?? []).filter((child) => !(child.type === 'text' && !child.content.trim()))
+  const first = children[0]
+  const single = first?.type === 'code_inline' ? children.length === 1
+    : first?.type === 'link_open' && children.at(-1)?.type === 'link_close'
+      && children.slice(1, -1).every((child) => child.type !== 'link_open')
+  if (!first || !single) return null
+  const path = first.attrGet('data-sg-path')
+  const spec = first.attrGet('data-sg-line')
+  return path && spec?.includes('-') ? { path, spec } : null
 }
 
 /** Cell text with markup removed, for CSV export. */
@@ -622,6 +642,15 @@ export function parseMarkdown(
         code: token.content.replace(/\n$/, ''),
       })
       htmlStart = i + 1
+      continue
+    }
+
+    const excerpt = token.type === 'paragraph_open' && token.level === 0 ? excerptLink(tokens[i + 1]) : null
+    if (excerpt && tokens[i + 2]?.type === 'paragraph_close') {
+      flushHtml(i)
+      segments.push({ kind: 'excerpt', ...excerpt })
+      htmlStart = i + 3
+      i += 2
       continue
     }
 

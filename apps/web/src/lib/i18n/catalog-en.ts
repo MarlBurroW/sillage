@@ -4712,6 +4712,12 @@ export const en = {
   'code.ref.unavailable': 'Preview unavailable',
   'code.ref.more.one': '{count} more line in the range',
   'code.ref.more.many': '{count} more lines in the range',
+  'code.excerpt.modified': 'Changed since',
+  'code.excerpt.modifiedHint': 'These lines are shown as they were at the end of the turn. The file has changed since: open it to see the current version.',
+  'code.excerpt.live': 'Current version',
+  'code.excerpt.liveHint': 'This turn has no capture (folder outside Git, or file outside the repository): the lines are read from the file as it is now.',
+  'code.excerpt.more.one': 'Show {count} more line',
+  'code.excerpt.more.many': 'Show {count} more lines',
 
   // Thread search and turn navigation
   'thread.search.placeholder': 'Search in the conversation...',

@@ -4705,6 +4705,12 @@ export const fr: Catalog = {
   'code.ref.unavailable': 'Aperçu indisponible',
   'code.ref.more.one': 'Encore {count} ligne dans la plage',
   'code.ref.more.many': 'Encore {count} lignes dans la plage',
+  'code.excerpt.modified': 'Modifié depuis',
+  'code.excerpt.modifiedHint': 'Ces lignes sont montrées telles qu’à la fin du tour. Le fichier a changé depuis : ouvre-le pour voir la version actuelle.',
+  'code.excerpt.live': 'Version actuelle',
+  'code.excerpt.liveHint': 'Ce tour n’a pas de capture (dossier hors Git, ou fichier hors du dépôt) : les lignes sont lues dans le fichier tel qu’il est maintenant.',
+  'code.excerpt.more.one': 'Voir {count} ligne de plus',
+  'code.excerpt.more.many': 'Voir {count} lignes de plus',
 
   // Thread search and turn navigation
   'thread.search.placeholder': 'Rechercher dans la conversation...',

@@ -245,6 +245,13 @@ export const checkpointFileDiffQuerySchema = z.object({
   oldPath: gitPathSchema.optional(),
 })
 
+export const checkpointFileQuerySchema = z.object({ path: gitPathSchema })
+
+/** File content captured at the end of a turn. */
+export interface CheckpointFileDto {
+  content: string
+}
+
 export interface CheckpointRestoreDto {
   written: number
   deleted: number

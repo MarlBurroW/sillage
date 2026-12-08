@@ -118,9 +118,11 @@ export function instructionsAuthor(
  * outputs path has one (`Application Support`). A rule kept for "paths with spaces" left the model
  * to notice the space first. The reach of links follows the admin's "Files outside projects"
  * setting, so that an agent whose link stays text can tell the user why and where to change it.
+ * A range alone on its line becomes an excerpt (`CodeExcerpt` in the web app): code shown that way
+ * is read from the file rather than retyped from the model's memory.
  */
 function filesForUser(outputsDir: string | undefined, outsideFiles: boolean): string {
-  const intro = "Sillage renders Markdown images in your replies. When the user needs to see an image, such as a photo, screenshot, diagram or picture you looked at, fetched or generated, show it with `![description](target)` instead of only describing it. Sillage also turns the file paths you cite, in backticks or as link targets, into links that open the file in its side panel, where the user can read, copy and download it: to hand the user a file, cite its path instead of pasting its content into your reply."
+  const intro = "Sillage renders Markdown images in your replies. When the user needs to see an image, such as a photo, screenshot, diagram or picture you looked at, fetched or generated, show it with `![description](target)` instead of only describing it. Sillage also turns the file paths you cite, in backticks or as link targets, into links that open the file in its side panel, where the user can read, copy and download it: to hand the user a file, cite its path instead of pasting its content into your reply. A line (`src/app.ts:42`) or a range (`src/app.ts:42-60`) after the path opens the file there, and a range written alone on its own line shows those lines in the thread as they stand at the end of your turn: to show code that is in a file, cite its range that way instead of copying it."
   const reach = outsideFiles
     ? 'A path opens wherever the file is on this machine, except under /proc, /sys, /dev and /run.'
     : `Files elsewhere on this machine do not open: the instance admin turned off "Files outside projects" (Settings › Files). When the user needs such a file, copy it ${outputsDir ? 'to the outputs folder' : 'into your working directory'} and cite the copy, and tell them an admin can turn that setting on.`

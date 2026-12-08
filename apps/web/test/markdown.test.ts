@@ -5,7 +5,7 @@ import { lineSpec, parseMarkdown, type MarkdownSegment } from '../src/lib/markdo
 
 function html(text: string, options: Parameters<typeof parseMarkdown>[1] = {}): string {
   return parseMarkdown(text, options)
-    .segments.map((segment) => (segment.kind === 'code' ? '' : segment.html))
+    .segments.map((segment) => ('html' in segment ? segment.html : ''))
     .join('')
 }
 
@@ -68,6 +68,19 @@ test('a location after a path opens the editor there, as a line, a range or a ca
   assert.deepEqual([...parseMarkdown('`src/b.ts:4-8` [x](src/c.ts#L2)').candidates].sort(), ['src/b.ts', 'src/c.ts'])
   // A bare GitHub anchor stays an in-page anchor rather than a file.
   assert.deepEqual([...parseMarkdown('[x](#L2)').candidates], [])
+})
+
+test('a range alone on its line becomes an excerpt; a range inside a sentence stays a link', () => {
+  const knownFiles = new Set(['src/app.ts'])
+  const kinds = (text: string) => parseMarkdown(text, { knownFiles }).segments.map((segment) => segment.kind === 'excerpt' ? `excerpt ${segment.path}:${segment.spec}` : segment.kind)
+  assert.deepEqual(kinds('Before\n\n`src/app.ts:4-9`\n\nAfter'), ['html', 'excerpt src/app.ts:4-9', 'html'])
+  assert.deepEqual(kinds('[the loop](src/app.ts#L4-L9)'), ['excerpt src/app.ts:4-9'])
+  assert.deepEqual(kinds('See `src/app.ts:4-9` here'), ['html'])
+  // A single line only points, and an unconfirmed path is no file.
+  assert.deepEqual(kinds('`src/app.ts:4`'), ['html'])
+  assert.deepEqual(kinds('`src/other.ts:4-9`'), ['html'])
+  // Inside a list the block would break the list's HTML: it stays a link.
+  assert.deepEqual(kinds('- `src/app.ts:4-9`'), ['html'])
 })
 
 test('line locations normalize to what the editor selects', () => {

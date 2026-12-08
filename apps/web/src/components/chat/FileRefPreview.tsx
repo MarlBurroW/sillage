@@ -1,13 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { lineTarget, type RevealTarget } from '../../lib/editor-reveal'
-import { readFile } from '../../lib/files-io'
-import { languageFromPath } from '../../lib/highlight'
+import { splitLines, useCurrentFileText } from '../../lib/file-excerpt'
 import { useTranslate } from '../../lib/i18n'
 import type { WorkspaceScope } from '../../lib/workspace-scope'
-import { HighlightedCode } from './HighlightedCode'
+import { ExcerptLines, excerptHeight } from './ExcerptLines'
 
 /** Same delay as card previews: a pointer crossing the thread opens nothing. */
 const HOVER_DELAY_MS = 250
@@ -16,10 +14,6 @@ const ROOM_PX = 320
 /** Lines shown around the target, and at most this many of a long range. */
 const CONTEXT_LINES = 2
 const MAX_RANGE_LINES = 12
-/** Fixed so the target band can be placed by line count rather than measured. */
-const LINE_PX = 18
-/** Matches `py-2` on the gutter and the code. */
-const PAD_PX = 8
 
 interface Shown {
   path: string
@@ -122,21 +116,14 @@ export function useFileRefPreview(scope: WorkspaceScope | null, open: (path: str
 function FileRefPreview({ scope, shown, onOpen }: { scope: WorkspaceScope; shown: Shown; onOpen: () => void }) {
   const t = useTranslate()
   const { path, spec, target, rect, pinned } = shown
-  // Its own key rather than the editor's: tabs read outside react-query, and a preview is
-  // read-only, so a short-lived cached copy is enough while the reader moves between links.
-  const file = useQuery({
-    queryKey: ['file-ref-preview', scope, path],
-    queryFn: () => readFile(scope, path),
-    staleTime: 10_000,
-    retry: false,
-  })
+  const file = useCurrentFileText(scope, path)
 
   const width = Math.min(WIDTH_PX, window.innerWidth - 16)
   const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
   const below = rect.bottom + ROOM_PX < window.innerHeight
   const position = below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }
 
-  const lines = file.data?.content.split(/\r\n?|\n/) ?? []
+  const lines = file.data === undefined ? [] : splitLines(file.data)
   const start = Math.min(Math.max(target.line, 1), Math.max(lines.length, 1))
   const end = Math.min(Math.max(target.endLine ?? start, start), lines.length || start)
   const shownEnd = Math.min(end, start + MAX_RANGE_LINES - 1)
@@ -171,27 +158,12 @@ function FileRefPreview({ scope, shown, onOpen }: { scope: WorkspaceScope; shown
       </div>
       {file.isError ? (
         <p className="px-3 py-2 text-xs text-ink-faint">{t('code.ref.unavailable')}</p>
-      ) : !file.data ? (
-        <div style={{ height: (CONTEXT_LINES * 2 + 1) * LINE_PX + PAD_PX * 2 }} />
+      ) : file.data === undefined ? (
+        <div style={{ height: excerptHeight(CONTEXT_LINES * 2 + 1) }} />
       ) : (
-        <div className="relative flex bg-sunken font-mono text-[0.75rem]" style={{ lineHeight: `${LINE_PX}px` }}>
-          {/* The target band sits under the text: highlighted HTML may not split cleanly by line. */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bg-accent-wash"
-            style={{ top: PAD_PX + (start - first) * LINE_PX, height: (shownEnd - start + 1) * LINE_PX }}
-          />
-          <div aria-hidden className="relative shrink-0 select-none px-2 py-2 text-right text-ink-faint">
-            {excerpt.map((_, index) => <div key={index}>{first + index}</div>)}
-          </div>
-          <HighlightedCode
-            code={excerpt.join('\n')}
-            language={languageFromPath(path)}
-            className="relative min-w-0 flex-1 py-2 pr-3"
-          />
-        </div>
+        <ExcerptLines path={path} lines={excerpt} first={first} band={{ start, end: shownEnd }} />
       )}
-      {file.data && hidden > 0 ? (
+      {file.data !== undefined && hidden > 0 ? (
         <p className="border-t border-line px-3 py-1 text-[0.6875rem] text-ink-faint">
           {t(hidden === 1 ? 'code.ref.more.one' : 'code.ref.more.many', { count: hidden })}
         </p>

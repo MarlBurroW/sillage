@@ -15,6 +15,8 @@ export const MAX_UNTRACKED_BYTES = 5 * 1024 * 1024
 
 /** Beyond this size, file diffs are no longer useful to display. */
 const MAX_PATCH_BYTES = 512 * 1024
+/** A thread excerpt shows a few dozen lines: the editor's own limit is generous enough. */
+const MAX_EXCERPT_FILE_BYTES = 2 * 1024 * 1024
 
 export class CheckpointError extends Error {
   constructor(
@@ -350,6 +352,36 @@ export async function readCheckpointFileDiff(
   const patch = await read(repo.top, ['diff-tree', '-r', '-p', '-M', before.tree, after.tree, '--', ...paths])
   const truncated = Buffer.byteLength(patch) > MAX_PATCH_BYTES
   return { patch: truncated ? patch.slice(0, MAX_PATCH_BYTES) : patch, truncated }
+}
+
+/**
+ * File as it stood at the end of a turn, for code excerpts the agent cites in that turn's answer: its
+ * line numbers refer to that state, and later edits must not shift what the thread shows. `path` is
+ * relative to the conversation directory or absolute inside the repository. `checkpoint_file_missing`
+ * covers a path outside the repository, absent from the capture, or not text.
+ */
+export async function readCheckpointFile(
+  cwd: string,
+  conversationId: string,
+  key: string,
+  path: string,
+): Promise<{ content: string }> {
+  const repo = await locate(cwd)
+  if (!repo) throw new CheckpointError('checkpoint_not_repository', 'This directory is not inside a git repository.')
+  const after = await readSnapshot(cwd, checkpointRef(conversationId, key, 'after'))
+  if (!after) throw new CheckpointError('checkpoint_missing', 'The capture of this turn is not in the repository.')
+  const repoPath = toRepoPath(repo, cwd, path)
+  const missing = new CheckpointError('checkpoint_file_missing', 'This file is not in the capture of this turn.')
+  if (repoPath === null) throw missing
+
+  const object = `${after.tree}:${repoPath}`
+  const size = await run(repo.top, ['cat-file', '-s', object])
+  if (size.code !== 0) throw missing
+  if (Number(size.stdout.trim()) > MAX_EXCERPT_FILE_BYTES) throw new CheckpointError('checkpoint_file_too_large', 'This file is too large to excerpt.')
+  const content = await read(repo.top, ['cat-file', 'blob', object])
+  // Same sniff as the editor: a NUL byte early on means binary.
+  if (content.slice(0, 8000).includes('\0')) throw missing
+  return { content }
 }
 
 export interface RestoreResult {

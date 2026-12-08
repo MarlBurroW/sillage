@@ -11,6 +11,7 @@ import {
   copyCheckpoints,
   deleteCheckpoints,
   diffCheckpoint,
+  readCheckpointFile,
   readCheckpointFileDiff,
   readSnapshot,
   restoreSnapshot,
@@ -142,6 +143,22 @@ test('le diff d’un tour liste les fichiers modifiés, créés, supprimés et n
   assert.equal(patch.truncated, false)
 
   await assert.rejects(diffCheckpoint(repo, CONV, 'tour-2', []), { code: 'checkpoint_missing' })
+})
+
+test('un fichier se relit tel qu’il était à la fin du tour, même modifié depuis', async (t) => {
+  const repo = createRepo(t)
+  await captureSnapshot(repo, before())
+  write(repo, 'a.txt', 'a2\n')
+  write(repo, 'bin.dat', 'x\0y')
+  await captureSnapshot(repo, after_())
+  write(repo, 'a.txt', 'a3\n')
+
+  assert.deepEqual(await readCheckpointFile(repo, CONV, 'tour-1', 'a.txt'), { content: 'a2\n' })
+  assert.deepEqual(await readCheckpointFile(repo, CONV, 'tour-1', join(repo, 'a.txt')), { content: 'a2\n' })
+  await assert.rejects(readCheckpointFile(repo, CONV, 'tour-1', 'absent.txt'), { code: 'checkpoint_file_missing' })
+  await assert.rejects(readCheckpointFile(repo, CONV, 'tour-1', 'bin.dat'), { code: 'checkpoint_file_missing' })
+  await assert.rejects(readCheckpointFile(repo, CONV, 'tour-1', '../outside.txt'), { code: 'checkpoint_file_missing' })
+  await assert.rejects(readCheckpointFile(repo, CONV, 'tour-2', 'a.txt'), { code: 'checkpoint_missing' })
 })
 
 test('un pull pendant le tour n’apparaît pas dans le diff, sauf ce que le tour a édité lui-même', async (t) => {

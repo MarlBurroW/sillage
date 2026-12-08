@@ -3,12 +3,14 @@ import type { FastifyInstance } from 'fastify'
 import { conversations } from '@sillage/db'
 import {
   checkpointFileDiffQuerySchema,
+  checkpointFileQuerySchema,
+  type CheckpointFileDto,
   checkpointKeySchema,
   checkpointRestoreBodySchema,
   type CheckpointRestoreDto,
   type GitFileDiffDto,
 } from '@sillage/protocol'
-import { CheckpointError, readCheckpointFileDiff } from '../../checkpoints.js'
+import { CheckpointError, readCheckpointFile, readCheckpointFileDiff } from '../../checkpoints.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { conversationWorkspace } from '../../workspace.js'
 import type { AppContext } from '../context.js'
@@ -32,7 +34,7 @@ export function registerCheckpointRoutes(app: FastifyInstance, ctx: AppContext, 
 
   const translate = (err: unknown): never => {
     if (err instanceof CheckpointError) {
-      if (err.code === 'checkpoint_missing') throw notFound(err.code, err.detail)
+      if (err.code === 'checkpoint_missing' || err.code === 'checkpoint_file_missing') throw notFound(err.code, err.detail)
       throw new HttpError(400, err.code, err.detail)
     }
     throw err
@@ -46,6 +48,19 @@ export function registerCheckpointRoutes(app: FastifyInstance, ctx: AppContext, 
 
     try {
       return await readCheckpointFileDiff(cwd, id, parseKey(key), query.path, query.oldPath ?? null)
+    } catch (err) {
+      return translate(err)
+    }
+  })
+
+  /** File at the end of the turn, for the code excerpts its answer cites. Readers of the conversation may see it. */
+  app.get('/api/conversations/:id/checkpoints/:key/file', async (request): Promise<CheckpointFileDto> => {
+    const user = requireUser(request)
+    const { id, key } = request.params as { id: string; key: string }
+    const cwd = conversationWorkspace(ctx.db, id, user.id)
+    const { path } = checkpointFileQuerySchema.parse(request.query)
+    try {
+      return await readCheckpointFile(cwd, id, parseKey(key), path)
     } catch (err) {
       return translate(err)
     }
