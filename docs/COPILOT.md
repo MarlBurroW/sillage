@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.121**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.122**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,9 +8,9 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** to **1.0.121** were then compared with it on the
+cover the same ground; **1.0.117** to **1.0.122** were then compared with it on the
 scripted provider only (see [1.0.117](#10117), [1.0.118](#10118), [1.0.119](#10119),
-[1.0.120](#10120) and [1.0.121](#10121)):
+[1.0.120](#10120), [1.0.121](#10121) and [1.0.122](#10122)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -409,6 +409,25 @@ with their Plan mode and history. What differs:
 - The release notes' permission changes (Git branch and tag commands follow normal shell
   approval rules; saved MCP tool approvals no longer approve sampling) reach Sillage as
   ordinary permission requests; nothing to adapt.
+
+## 1.0.122
+
+Compared with 1.0.121 on the scripted provider (8 Dec 2026), with fresh `COPILOT_HOME`
+and `COPILOT_CACHE_HOME` folders; no signed-in turn. The help, the `initialize` and
+`session/new` answers, the command list, the tools and system prompt sent to the model,
+and the frames of a turn with a shell call in Plan mode are identical, and so is
+`session-events.schema.json`, byte for byte. Sessions written by 1.0.116, 1.0.121 and
+1.0.122 resume under 1.0.122 with their Plan mode and history, which covers the host's
+real jump from 1.0.116. What differs:
+
+- `api.schema.json` adds experimental, internal SDK methods (agent metadata generation,
+  cloud tasks, model policy) that ACP does not expose, and an optional
+  `workspaceIndependent` flag on stdio MCP servers, which lets Copilot share an eligible
+  server's tools across workspaces. Sillage does not set it: its own `sillage` server is
+  bound to one conversation, and the user's servers are passed per session.
+- The release notes say new prompts no longer wait for background sub-agents' shell
+  commands or permission requests. Sillage already ends the reply on `assistant.idle`, so
+  this only shortens what Copilot itself kept pending; nothing to adapt.
 
 ## Sources
 
