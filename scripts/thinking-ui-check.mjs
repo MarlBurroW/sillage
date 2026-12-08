@@ -145,6 +145,16 @@ try {
       assert.match(await thinking.first().locator('.sg-thinking-body').innerText(), /primes up to 60/)
       await page.evaluate(() => window.setReveal(true))
       await page.waitForFunction(() => document.querySelectorAll('.sg-thinking-body').length === 2)
+      // Search unfolds every block, but a click must still fold one: forcing them left all stuck open.
+      await thinking.nth(1).locator('.sg-thinking-heading').click()
+      assert.equal(await page.locator('.sg-thinking-body').count(), 1, 'A click folds reasoning while search is open')
+      await thinking.first().locator('.sg-thinking-heading').click()
+      assert.equal(await page.locator('.sg-thinking-body').count(), 0)
+      await page.screenshot({ path: `${output}/search-folded-${width}.png`, fullPage: true })
+      // Reopening the search unfolds them all again.
+      await page.evaluate(() => window.setReveal(false))
+      await page.evaluate(() => window.setReveal(true))
+      await page.waitForFunction(() => document.querySelectorAll('.sg-thinking-body').length === 2)
       await page.evaluate(() => { window.setReveal(false); window.setItems(window.cases.live) })
       await page.locator('.sg-thinking-pending').waitFor()
       assert.equal(await page.locator('.sg-thinking-body').count(), 0, 'Live reasoning stays folded')

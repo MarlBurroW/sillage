@@ -315,8 +315,15 @@ function ThinkingBlock({ text, live, display, reveal, durationMs }: {
 }) {
   // null follows the display; a click pins the reader's choice for this message.
   const [chosen, setChosen] = useState<boolean | null>(null)
+  // Opening the search unfolds every block once so its matches are found, but the reader's later
+  // clicks still win: forcing `reveal` over them left every block stuck open while search stayed up.
+  const [revealed, setRevealed] = useState(reveal)
+  if (reveal !== revealed) {
+    setRevealed(reveal)
+    if (reveal) setChosen(null)
+  }
   // Nothing to unfold before the first words: the pulsing label alone says reasoning is under way.
-  const open = !!text && (reveal || (chosen ?? (display === 'live' && live)))
+  const open = !!text && (chosen ?? (reveal || (display === 'live' && live)))
   const t = useTranslate()
   const preview = display === 'live' ? thinkingPreview(text) : ''
   const duration = durationMs === null ? null : thinkingDuration(durationMs)
