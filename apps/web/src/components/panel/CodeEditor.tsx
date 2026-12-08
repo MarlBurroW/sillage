@@ -1,5 +1,5 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { Compartment, EditorState, StateEffect, Text, Transaction, type TransactionSpec } from '@codemirror/state'
+import { Compartment, EditorSelection, EditorState, StateEffect, Text, Transaction, type TransactionSpec } from '@codemirror/state'
 import { gotoLine, highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search'
 import {
   EditorView,
@@ -341,9 +341,16 @@ export function CodeEditor({
     const { doc } = editor.state
     const line = doc.line(Math.min(Math.max(reveal.line, 1), doc.lines))
     const from = line.from + Math.min(Math.max(reveal.column - 1, 0), line.length)
+    // A range selects whole lines, up to the start of the next one as editors do: the caret's
+    // active-line background would otherwise hide the selection on the last line of the range.
+    const last = reveal.endLine === undefined ? null : Math.min(Math.max(reveal.endLine, line.number), doc.lines)
+    const head = last === null
+      ? Math.min(from + reveal.length, line.to)
+      : last < doc.lines ? doc.line(last + 1).from : doc.line(last).to
     editor.dispatch({
-      selection: { anchor: from, head: Math.min(from + reveal.length, line.to) },
-      effects: EditorView.scrollIntoView(from, { y: 'center' }),
+      selection: { anchor: from, head },
+      // Center the whole range; one taller than the view keeps its start in sight, the range's head.
+      effects: EditorView.scrollIntoView(EditorSelection.range(head, from), { y: 'center' }),
     })
     editor.focus()
     // Done once the view has measured: React's strict mode remounts at once, and the second

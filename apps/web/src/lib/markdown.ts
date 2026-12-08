@@ -84,9 +84,27 @@ md.core.ruler.push('sg_task_lists', (state) => {
  */
 const PATH_CANDIDATE = /^(?!-)(?!\w+:\/\/)[\w./@+-]{1,300}$/
 const PATH_CANDIDATE_WITH_SPACES = /^(?!-)(?!\w+:\/\/)(?! )[\w./@+ -]{1,300}(?<! )$/
-const LINE_SUFFIX = /:\d+(?::\d+)?$/
+/** Location written after a path: `:42`, `:42:5` (grep, compilers) or the range `:42-60`. */
+const LINE_SUFFIX = /:(\d+)(?:-(\d+)|:(\d+))?$/
+/** GitHub's anchor form in link targets: `#L42` or `#L42-L60`. */
+const LINE_ANCHOR = /#L(\d+)(?:-L?(\d+))?$/
 const WINDOWS_ABSOLUTE = /^\/?[a-z]:[/\\](?![/\\])/i
 const WINDOWS_PATH_BODY = /^[\p{L}\p{N}\p{M}_ ./@+()'-]{1,300}$/u
+
+/**
+ * Line location written after a path, normalized to `42`, `42-60` or `42:5`, or null. The editor
+ * opens there; a backwards or zero range keeps only its valid start.
+ */
+export function lineSpec(content: string): string | null {
+  const match = LINE_SUFFIX.exec(content) ?? LINE_ANCHOR.exec(content)
+  const start = Number(match?.[1])
+  if (!match || !(start >= 1)) return null
+  const end = Number(match[2])
+  if (end > start) return `${start}-${end}`
+  const column = Number(match[3])
+  if (column >= 1) return `${start}:${column}`
+  return String(start)
+}
 
 /**
  * Path carried by a code span or link target, or null if it cannot be one. Spaces are allowed only
@@ -128,13 +146,8 @@ const LOCAL_FILE_URL = /^file:(?:\/\/(?:localhost)?)?(?=\/)/i
  */
 function pathTarget(target: string | null, base?: string): string | null {
   if (!target) return null
-  // `file:///C:/…` leaves `/C:/…`, the URL-shaped drive path handled by `pathCandidate`.
-  let decoded = target.replace(LOCAL_FILE_URL, '')
-  try {
-    decoded = decodeURI(decoded)
-  } catch {
-    // Invalid escape sequence: use the target as written.
-  }
+  // The line anchor goes before the scheme test: a bare `#L42` stays an in-page anchor.
+  let decoded = decodeTarget(target).replace(/(.)#L\d+(?:-L?\d+)?$/, '$1')
   if (NON_PATH_TARGET.test(decoded) && !WINDOWS_ABSOLUTE.test(decoded)) return null
   if (base !== undefined && !decoded.startsWith('/') && !WINDOWS_ABSOLUTE.test(decoded)) {
     const joined = joinPath(base, decoded)
@@ -142,6 +155,18 @@ function pathTarget(target: string | null, base?: string): string | null {
     decoded = joined
   }
   return pathCandidate(decoded, true)
+}
+
+/** Link target as written on disk: no `file:` prefix nor percent-encoding. */
+function decodeTarget(target: string): string {
+  // `file:///C:/…` leaves `/C:/…`, the URL-shaped drive path handled by `pathCandidate`.
+  const bare = target.replace(LOCAL_FILE_URL, '')
+  try {
+    return decodeURI(bare)
+  } catch {
+    // Invalid escape sequence: use the target as written.
+    return bare
+  }
 }
 
 /**
@@ -202,7 +227,11 @@ function markFilePaths(md: MarkdownIt): void {
           // An unconfirmed code span remains a code span: it was never clickable, so nothing needs removing.
           if (path) {
             env.candidates?.add(path)
-            if (env.knownFiles?.has(path)) child.attrSet('data-sg-path', path)
+            if (env.knownFiles?.has(path)) {
+              child.attrSet('data-sg-path', path)
+              const line = lineSpec(child.content)
+              if (line) child.attrSet('data-sg-line', line)
+            }
           }
           continue
         }
@@ -236,6 +265,8 @@ function markFilePaths(md: MarkdownIt): void {
           if (!path && !dropped) continue
           if (dropped) child.attrSet('data-sg-drop', '')
           const known = path ? mark(child, path) : false
+          const line = known && href ? lineSpec(decodeTarget(href)) : null
+          if (line) child.attrSet('data-sg-line', line)
           // Links cannot nest: the first closing token belongs to this link. Mark it too so
           // rendering knows which tag to close.
           const close = children.slice(i + 1).find((next) => next.type === 'link_close')
@@ -258,7 +289,9 @@ function markFilePaths(md: MarkdownIt): void {
     // Use a button instead of a rewritten `<a>`: keyboard-accessible and announced as an action,
     // without an href the browser could follow.
     if (path !== null) {
-      return `<button type="button" class="sg-file" data-sg-path="${md.utils.escapeHtml(path)}">`
+      const line = token.attrGet('data-sg-line')
+      const lineAttr = line ? ` data-sg-line="${md.utils.escapeHtml(line)}"` : ''
+      return `<button type="button" class="sg-file" data-sg-path="${md.utils.escapeHtml(path)}"${lineAttr}>`
     }
     if (token.attrGet('data-sg-drop') !== null) return ''
 

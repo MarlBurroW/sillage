@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseMarkdown, type MarkdownSegment } from '../src/lib/markdown'
+import { lineTarget } from '../src/lib/editor-reveal'
+import { lineSpec, parseMarkdown, type MarkdownSegment } from '../src/lib/markdown'
 
 function html(text: string, options: Parameters<typeof parseMarkdown>[1] = {}): string {
   return parseMarkdown(text, options)
@@ -53,6 +54,30 @@ test('only confirmed paths become buttons; unconfirmed file links render as text
   assert.doesNotMatch(out, /href="src\/gone\.ts"|href="file:/)
   assert.match(out, /gone/)
   assert.match(out, /local/)
+})
+
+test('a location after a path opens the editor there, as a line, a range or a caret', () => {
+  const knownFiles = new Set(['src/app.ts'])
+  const out = html('`src/app.ts:42` `src/app.ts:42-60` `src/app.ts:7:5` [range](src/app.ts#L3-L9) `src/app.ts`', { knownFiles })
+  assert.match(out, /data-sg-path="src\/app\.ts" data-sg-line="42">src\/app\.ts:42</)
+  assert.match(out, /data-sg-line="42-60">src\/app\.ts:42-60</)
+  assert.match(out, /data-sg-line="7:5"/)
+  assert.match(out, /data-sg-path="src\/app\.ts" data-sg-line="3-9">range</)
+  // A bare path opens the file at the top, as before.
+  assert.match(out, /data-sg-path="src\/app\.ts">src\/app\.ts</)
+  assert.deepEqual([...parseMarkdown('`src/b.ts:4-8` [x](src/c.ts#L2)').candidates].sort(), ['src/b.ts', 'src/c.ts'])
+  // A bare GitHub anchor stays an in-page anchor rather than a file.
+  assert.deepEqual([...parseMarkdown('[x](#L2)').candidates], [])
+})
+
+test('line locations normalize to what the editor selects', () => {
+  assert.equal(lineSpec('a.ts:42'), '42')
+  assert.equal(lineSpec('a.ts:60-42'), '60')
+  assert.equal(lineSpec('a.ts:0'), null)
+  assert.equal(lineSpec('C:\\x\\a.ts'), null)
+  assert.deepEqual(lineTarget('42'), { line: 42, column: 1, length: 0, endLine: 42 })
+  assert.deepEqual(lineTarget('42-60'), { line: 42, column: 1, length: 0, endLine: 60 })
+  assert.deepEqual(lineTarget('7:5'), { line: 7, column: 5, length: 0 })
 })
 
 test('relative link targets resolve against the document directory and may not climb out', () => {

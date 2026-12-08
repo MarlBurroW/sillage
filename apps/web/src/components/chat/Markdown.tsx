@@ -1,6 +1,7 @@
 import { useContext, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useCardRefs } from '../../lib/card-refs'
 import { useOpenPanelFile } from '../../lib/editor-focus'
+import { lineTarget } from '../../lib/editor-reveal'
 import { FileLinkContext, useKnownFiles } from '../../lib/file-links'
 import { parseMarkdown, type MessageResources } from '../../lib/markdown'
 import { useCardRefPreview } from '../board/CardRefPreview'
@@ -72,7 +73,8 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
     if (!path || !conversationId) return
 
     event.preventDefault()
-    openPanelFile(conversationId, path)
+    const line = target?.dataset.sgLine
+    openPanelFile(conversationId, path, line ? lineTarget(line) : null)
   }
 
   return (

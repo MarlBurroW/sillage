@@ -1,5 +1,6 @@
 import type { CurrentUser } from '@sillage/protocol'
 import { useQueryClient } from '@tanstack/react-query'
+import { requestReveal, type RevealTarget } from './editor-reveal'
 import { openTab, restoreTabs } from './editor-tabs'
 import { selectExplorerFolder } from './explorer-folders'
 import { setPanelOpen, setPanelTab, setPanelTree } from './panel'
@@ -9,12 +10,14 @@ import { decodeScope, type WorkspaceScope } from './workspace-scope'
 /** A link or search result belongs to the workspace where its path was resolved. */
 export function useOpenPanelFile() {
   const client = useQueryClient()
-  return (scope: WorkspaceScope, path: string) => {
+  return (scope: WorkspaceScope, path: string, target?: RevealTarget | null) => {
     const user = client.getQueryData<CurrentUser | null>(ME_KEY)
     const { kind } = decodeScope(scope)
     if (user && (kind === 'project' || kind === 'conversation')) selectExplorerFolder(client, user.id, scope, null)
     // The panel may be closed or showing another folder when the link is clicked.
     restoreTabs(scope)
+    // Before the tab opens: the editor consumes the target once its file has loaded.
+    if (target) requestReveal(scope, path, target)
     openTab(scope, path)
     setPanelTab('files')
     setPanelOpen(true)
