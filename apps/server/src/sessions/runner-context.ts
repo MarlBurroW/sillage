@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
-import { conversationHandoffs, conversations, permissionRequests, projects, scheduledTasks, type ConversationRow, type Db } from '@sillage/db'
+import { conversationBrowserProfiles, conversationHandoffs, conversations, permissionRequests, projects, scheduledTasks, type ConversationRow, type Db } from '@sillage/db'
 import {
   disabledSillageTools,
   parseAgentConfig,
@@ -9,7 +9,8 @@ import {
 } from '@sillage/protocol'
 import type { UserBrowserHub } from '../user-browser/hub.js'
 import { userBrowserMcpServer, userBrowserNote, type UserBrowserTier } from '../user-browser/service.js'
-import { browserToolsNote } from '../browser/profile-agents.js'
+import { browserMissingNote, browserToolsNote } from '../browser/profile-agents.js'
+import { browserToolsAvailability } from '../browser/agent-access.js'
 import type { BrowserManager } from '../browser/manager.js'
 import { agentToolsFor, familyTableForMcp, sessionFamilies } from '../agents/agent-tools.js'
 import { detach } from '../detach.js'
@@ -139,6 +140,40 @@ export class RunnerContextFactory {
     // it for the browser, which follows the instance default there.
     const toolFamilies = agentToolsFor(this.db, this.config, conversation.projectId)
     const families = sessionFamilies(this.db, conversation, toolFamilies)
+    // Whether this launch's CLI holds the `sillage-browser` server, as its servers were last
+    // resolved (at launch, and again when a live change adds it), and the browser note the agent
+    // last got: a new one goes out whenever that changes, rather than once per launch (card #234).
+    let browserGiven = false
+    let browserNoteKey: string | null = null
+    const agentBrowserNote = (): string | null => {
+      if (!this.browsers) return null
+      let key: string
+      let text: () => string | null
+      if (browserGiven) {
+        const profile = this.db.select({ id: conversationBrowserProfiles.profileId }).from(conversationBrowserProfiles)
+          .where(eq(conversationBrowserProfiles.conversationId, conversationId)).get()?.id ?? ''
+        // A profile chosen from the panel since: the note names the browser the agent acts in now.
+        key = `given:${profile}`
+        text = () => browserToolsNote(this.db, { id: conversationId, userId: conversation.userId, projectId: conversation.projectId })
+      } else {
+        const row = this.db.select({ projectId: conversations.projectId, config: conversations.config }).from(conversations).where(eq(conversations.id, conversationId)).get()
+        const availability = row ? browserToolsAvailability(this.db, this.config, this.browsers, row) : null
+        // Off by choice: the family, or strict MCP, which also keeps the user's own servers out.
+        if (!availability || (!availability.available && (availability.reason === 'family_off' || availability.reason === 'strict_mcp'))) {
+          key = 'off'
+          text = () => null
+        } else {
+          // Available now but not held: the tools arrived after this CLI started.
+          const reason = availability.available ? 'stale' : availability.reason
+          const error = availability.available ? null : availability.error
+          key = `missing:${reason}`
+          text = () => browserMissingNote(reason, error)
+        }
+      }
+      if (key === browserNoteKey) return null
+      browserNoteKey = key
+      return text()
+    }
     // The user's browser (family `userBrowser`): the offer until the account links one, then the
     // tools. Personal like the device itself: a session reaches its owner's browsers only.
     // Benchmarks measure the same tools for every variant, so they never get it.
@@ -216,10 +251,18 @@ export class RunnerContextFactory {
         // and the tools are installed. Benchmarks get the same tools for every variant or none:
         // they follow the instance default like personal discussions.
         // `strictMcp` promises only declared servers, like the built-in one below.
+        // The family is reread here rather than taken from the launch: the panel hands the tools
+        // to a running session (`reloadConfig`) switched on or installed since, and Claude adds a
+        // server live (card #234).
         const strict = current.agent === 'claude' && current.strictMcp
-        const browser = this.browsers && !strict && toolFamilies.browser
+        const browserFamily = this.browsers !== null && agentToolsFor(this.db, this.config, conversation.projectId).browser
+        // A missing MCP server installs on the spot; this launch goes without, and gets it once ready.
+        if (this.browsers && browserFamily && !strict) this.browsers.ensureTools()
+        const browser = this.browsers && !strict && browserFamily
           ? this.browsers.mcpServerFor(conversationId)
           : null
+        browserGiven = browser !== null
+        this.browsers?.recordAgentTools(conversationId, browserGiven)
         const userBrowser = this.userBrowsers && !strict && userBrowserTier === 'tools'
           ? userBrowserMcpServer(this.config, this.userBrowsers, conversationId)
           : null
@@ -242,12 +285,10 @@ export class RunnerContextFactory {
         const account = liveSent ? null : claudeAccountNote(this.accounts.claudeAccountLabel(conversation, config))
         const browserNote = liveSent ? null : userBrowserNote(userBrowserTier)
         const diskNote = liveSent || current.agent !== 'claude' || !conversation.agentSessionId ? null : claudeResumeDiskNote()
-        // How the user prepares pages for its browser, and the profiles it may sign in through,
-        // when its browser tools are there to use them.
-        const strict = current.agent === 'claude' && current.strictMcp
-        const browserToolsContext = liveSent || !this.browsers || strict || !toolFamilies.browser || !this.browsers.mcpServerFor(conversationId)
-          ? null
-          : browserToolsNote(this.db, { id: conversationId, userId: conversation.userId, projectId: conversation.projectId })
+        // How the user prepares pages for its browser and the profiles it may act in, when its
+        // browser tools are there; otherwise why they are not, so it neither guesses nor reaches
+        // for other browser tools. Again whenever that changes.
+        const browserToolsContext = agentBrowserNote()
         liveSent = true
         const references = sessionReferenceContext(
           this.db, conversation.projectId, text, publicUrlOf(this.db, this.config), sillageMcp && (families?.history !== false), conversation.userId,

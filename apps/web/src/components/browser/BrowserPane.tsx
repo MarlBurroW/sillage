@@ -2,14 +2,30 @@ import { Check, ChevronDown, Globe, Hand, Keyboard, LoaderCircle, MonitorPlay, P
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { BrowserClientMessage } from '@sillage/protocol'
-import { browserProfilePath, useBrowserLive, useBrowserProfile, useBrowserProfileSites, useCloseBrowser, useConversationBrowserProfiles, useSetConversationBrowserProfile, type BrowserTarget } from '../../lib/browsers'
-import { useTranslate } from '../../lib/i18n'
+import { AgentAccessBanner, accessProblem } from './AgentAccess'
+import { browserProfilePath, useBrowserAgentAccess, useBrowserLive, useBrowserProfile, useBrowserProfileSites, useCloseBrowser, useConversationBrowserProfiles, useSetConversationBrowserProfile, type BrowserTarget } from '../../lib/browsers'
+import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useMediaQuery } from '../../lib/viewport'
 import { BrowserBookmarks, BrowserTabs, BrowserToolbar } from './BrowserChrome'
 import { PhoneKeyboard, useFitViewport, useTouchGesture } from './touch-driving'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, Menu, MenuItem, MenuLabel, Select, cx } from '../ui'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, InfoHint, Menu, MenuItem, MenuLabel, Select, cx } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
+
+/**
+ * The server's errors in the interface's language, by code; its English message stays the detail
+ * where it says something (Chromium's reason for a page that would not load). Unknown codes show
+ * the message itself (audit of card #234, n°13).
+ */
+const ERRORS: Record<string, MessageKey> = {
+  browser_closed: 'browser.error.closed',
+  too_many_browsers: 'browser.error.tooMany',
+  no_engine: 'browser.error.noEngine',
+  engine_exited: 'browser.error.engineExited',
+  start_timeout: 'browser.error.startTimeout',
+  navigation_failed: 'browser.error.navigation',
+  profile_forbidden: 'browser.error.profileForbidden',
+}
 
 /** CDP modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8. */
 function modifiersOf(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): number {
@@ -61,6 +77,8 @@ export function BrowserPane({ target, onSites }: {
 }) {
   const t = useTranslate()
   const live = useBrowserLive(target)
+  const errorKey = live.errorCode ? ERRORS[live.errorCode] : undefined
+  const error = live.error ? (errorKey ? t(errorKey, { detail: live.error }) : live.error) : null
   const close = useCloseBrowser()
   const navigate = useNavigate()
   const own = target.kind === 'profile'
@@ -75,9 +93,14 @@ export function BrowserPane({ target, onSites }: {
   // A conversation's panel chooses the profile its browser works in, the agent's included.
   const conversationId = target.kind === 'conversation' ? target.conversationId : null
   const { data: choices } = useConversationBrowserProfiles(conversationId)
+  // Whether its agent can act in it: the banner says why not, the status line stays quiet then.
+  const { data: access } = useBrowserAgentAccess(conversationId)
+  const blocked = accessProblem(access) !== null
   const setProfile = useSetConversationBrowserProfile(conversationId)
   const [chosen, setChosen] = useState<string | null | undefined>(undefined)
   const [closingShared, setClosingShared] = useState(false)
+  // Closing the conversation's own browser while its agent works there wipes its tabs and sign-ins.
+  const [closingInUse, setClosingInUse] = useState(false)
   const image = useRef<HTMLImageElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const address = useRef<HTMLInputElement | null>(null)
@@ -130,11 +153,12 @@ export function BrowserPane({ target, onSites }: {
     return (
       <PanelEmptyState>
         {own
-          ? live.error ? <Banner tone="critical">{live.error}</Banner> : <EmptyState icon={<LoaderCircle size={22} className="motion-safe:animate-spin" />} title={t('browser.profile.starting')} />
+          ? error ? <Banner tone="critical">{error}</Banner> : <EmptyState icon={<LoaderCircle size={22} className="motion-safe:animate-spin" />} title={t('browser.profile.starting')} />
           : (
             <>
-              {live.error ? <Banner tone="critical">{live.error}</Banner> : null}
+              {error ? <Banner tone="critical">{error}</Banner> : null}
               {setProfile.error ? <Banner tone="critical">{t('browser.profile.failed')}</Banner> : null}
+              {conversationId ? <AgentAccessBanner conversationId={conversationId} /> : null}
               <EmptyState
                 icon={<Globe size={22} />}
                 title={t('browser.empty.title')}
@@ -302,7 +326,10 @@ export function BrowserPane({ target, onSites }: {
         </IconButton>
       ) : null
     ) : (
-      <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} onClick={() => close.mutate(target)} data-browser-close><X size={15} /></IconButton>
+      <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} data-browser-close
+        onClick={() => { if (live.browser?.agentConnected) setClosingInUse(true); else close.mutate(target) }}>
+        <X size={15} />
+      </IconButton>
     )}
   </>
 
@@ -330,7 +357,6 @@ export function BrowserPane({ target, onSites }: {
         onHistory={(action) => live.send({ t: 'history', action })}
         onNavigate={(url) => live.send({ t: 'navigate', url })}
         actions={actions}
-        home={profile?.homeUrl ?? null}
         onHome={profile ? () => live.send({ t: 'home' }) : undefined}
         profileId={profile?.id ?? null}
         addressRef={address}
@@ -344,9 +370,10 @@ export function BrowserPane({ target, onSites }: {
         />
       ) : null}
 
+      {conversationId ? <AgentAccessBanner conversationId={conversationId} /> : null}
       {/* A profile's view is in control from the start and has no agent to hand back to. */}
       {control && target.kind === 'conversation' ? <Banner tone="caution">{t('browser.control.banner')}</Banner> : null}
-      {live.error ? <Banner tone="critical">{live.error}</Banner> : null}
+      {error ? <Banner tone="critical">{error}</Banner> : null}
 
       <div
         ref={surface}
@@ -384,9 +411,10 @@ export function BrowserPane({ target, onSites }: {
           <p className="text-xs text-ink-faint">{t('browser.waitingFrame')}</p>
         )}
       </div>
-      {own ? null : (
-        <p className="shrink-0 border-t border-line px-3 py-1.5 text-[11px] text-ink-faint">
-          {live.browser.agentConnected ? t('browser.agentConnected') : t('browser.agentIdle')}
+      {own || blocked ? null : (
+        <p className="flex shrink-0 items-center gap-1 border-t border-line px-3 py-1 text-[11px] text-ink-faint">
+          <span>{live.browser.agentConnected ? t('browser.agentConnected') : t('browser.agentIdle')}</span>
+          <InfoHint label={t('browser.idleClose.label')} size={12}>{t('browser.idleClose')}</InfoHint>
         </p>
       )}
       <ConfirmDialog
@@ -399,6 +427,17 @@ export function BrowserPane({ target, onSites }: {
         onConfirm={() => { if (sharedProfile) close.mutate({ kind: 'profile', profileId: sharedProfile }, { onSuccess: () => setClosingShared(false) }) }}
       >
         <p>{t(otherSessions > 1 ? 'browser.closeShared.body.other' : 'browser.closeShared.body.one', { count: otherSessions })}</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={closingInUse}
+        onOpenChange={setClosingInUse}
+        title={t('browser.closeInUse.title')}
+        confirmLabel={t('browser.closeInUse.confirm')}
+        tone="critical"
+        busy={close.isPending}
+        onConfirm={() => close.mutate(target, { onSuccess: () => setClosingInUse(false) })}
+      >
+        <p>{t('browser.closeInUse.body')}</p>
       </ConfirmDialog>
     </div>
   )

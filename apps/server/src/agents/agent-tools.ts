@@ -85,3 +85,13 @@ export function disabledFamiliesNotice(families: Families | null): string | null
 export function familyTableForMcp(): string {
   return JSON.stringify({ defaults: AGENT_TOOL_DEFAULTS, tools: SILLAGE_TOOL_FAMILIES })
 }
+
+/**
+ * Whether the instance or any project turns a family on: for the browser, whether Sillage should
+ * have its tools installed before a session asks.
+ */
+export function familyWantedAnywhere(db: Db, config: Config, family: AgentToolFamily): boolean {
+  if (resolveAgentTools(readAppSettings(db, config).agentTools, null)[family]) return true
+  return db.select({ agentTools: projects.agentTools }).from(projects).all()
+    .some((row) => readProjectAgentTools(row.agentTools)[family] === true)
+}

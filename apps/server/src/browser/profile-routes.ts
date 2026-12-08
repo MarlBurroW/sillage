@@ -4,6 +4,7 @@ import type { WebSocket as ServerSocket } from 'ws'
 import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import { browserProfiles, browserProfileSites, type BrowserProfileRow, type UserRow } from '@sillage/db'
 import {
+  SEARCH_ENGINES,
   addBrowserProfileSiteBodySchema,
   browserClientMessageSchema,
   createBrowserProfileBodySchema,
@@ -20,6 +21,7 @@ import {
   type BrowserSuggestionListDto,
 } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
+import { readUserSettings } from '../settings/user-settings.js'
 import { forbidden, HttpError, notFound } from '../http/errors.js'
 import { requireUser } from '../http/require-user.js'
 import { visibleProject } from '../http/routes/projects.js'
@@ -109,7 +111,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
     const scope = { ownerId: body.projectId === null ? user.id : null, projectId: body.projectId }
     if (nameTaken(scope, body.name)) throw taken()
     const now = Date.now()
-    const row: BrowserProfileRow = { id: randomUUID(), name: body.name, description: body.description, ...scope, ignoredSites: '[]', homeUrl: body.homeUrl, lastUsedAt: null, createdAt: now, updatedAt: now }
+    const row: BrowserProfileRow = { id: randomUUID(), name: body.name, description: body.description, ...scope, ignoredSites: '[]', homeUrl: body.homeUrl ?? SEARCH_ENGINES[readUserSettings(ctx.db, user.id).searchEngine].home, lastUsedAt: null, createdAt: now, updatedAt: now }
     ctx.db.insert(browserProfiles).values(row).run()
     await browsers.prepareProfile(row.id)
     reply.status(201)

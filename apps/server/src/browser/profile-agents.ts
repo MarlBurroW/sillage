@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, or } from 'drizzle-orm'
 import { browserProfiles, browserProfileSites, conversationBrowserProfiles, type BrowserProfileRow, type Db } from '@sillage/db'
-import type { BrowserSiteStatus } from '@sillage/protocol'
+import type { BrowserSiteStatus, BrowserToolsReason } from '@sillage/protocol'
 import type { BrowserManager } from './manager.js'
 
 /**
@@ -127,7 +127,7 @@ export function useBrowserProfile(db: Db, browsers: BrowserManager, session: Pro
   const screen = `${publicUrl.replace(/\/$/, '')}/browser-profiles/${profile.id}`
   const sites = sitesLine(db, profile.id)
   return [
-    `Your \`sillage-browser\` tools now act in browser profile ${describe(profile)}, signed in to the user's own accounts. Your next browser tool call opens a tab there.`,
+    `Your \`sillage-browser\` tools now act in browser profile ${describe(profile)}, signed in to the user's own accounts. Your next \`sillage-browser\` tool call opens a tab there.`,
     ...(sites ? [`Followed sites, as last checked: ${sites}. Other sites may be signed in too.`] : []),
     "Its other tabs (the user's, other sessions') are hidden from you: work in tabs you open; they close when your browser connection ends.",
     'You act as the user on these sites: ask them before anything irreversible or public (sending, posting, buying, deleting, accepting).',
@@ -143,7 +143,32 @@ export function useBrowserProfile(db: Db, browsers: BrowserManager, session: Pro
 export function browserToolsNote(db: Db, session: ProfileSession): string {
   const panel = 'The user can open your browser from Sillage\'s Browser panel and prepare a page there for you (sign in, open a form): when they mention a page they opened, call `browser_tabs` to list the tabs and select it before acting.'
   const profiles = browserProfilesNote(db, session)
-  return profiles ? `${panel}\n\n${profiles}` : panel
+  return [panel, profiles, OTHER_BROWSERS].filter((part) => part !== null).join('\n\n')
+}
+
+/**
+ * The user's own MCP configuration may hold another browser server with the same tool names under
+ * another prefix (a `playwright` server, card #234): an agent took it for Sillage's, saw neither the
+ * prepared page nor the profile, then connected to the profile's Chromium through its DevTools port.
+ */
+const OTHER_BROWSERS = 'Only your `sillage-browser` tools reach the browser the user sees in Sillage and their browser profiles. Other browser tools you may have (for instance a `playwright` server from the user\'s own MCP configuration) drive a separate browser that sees neither. Never connect to a Sillage browser by other means, such as its DevTools port or `DevToolsActivePort` file.'
+
+const MISSING: Record<BrowserToolsReason | 'stale', { why: string; fix: string }> = {
+  family_off: { why: 'the browser tool family is off for this project', fix: 'the project owner can turn it on in the project\'s Agents tab, “Agent tools”' },
+  strict_mcp: { why: 'this session uses only its declared MCP servers (strict MCP)', fix: 'the user can turn strict MCP off in this conversation\'s settings' },
+  installing: { why: 'Sillage is installing them', fix: 'they reach this session once installed; the Browser panel shows when' },
+  install_failed: { why: 'their installation failed', fix: 'an administrator can retry from the Browser panel or under Settings › Agent tools' },
+  no_engine: { why: 'no browser engine is installed on the host', fix: 'an administrator can install one from the Browser panel or under Settings › Agent tools' },
+  stale: { why: 'this session started before they were ready', fix: 'the user can give them to this session from the Browser panel (“Give the agent access”, French interface: « Donner l\'accès à l\'agent »)' },
+}
+
+/**
+ * Sent when the family is on but this session's CLI did not get the server: an agent left to guess
+ * picked other browser tools and believed the profile tools' answers (card #234).
+ */
+export function browserMissingNote(reason: BrowserToolsReason | 'stale', error: string | null = null): string {
+  const { why, fix } = MISSING[reason]
+  return `Sillage's browser tools (\`sillage-browser\`) are not available in this session: ${why}${error ? ` (${error})` : ''}. The browser the user sees in Sillage's Browser panel and their browser profiles are out of your reach. Other browser tools you may have (for instance a \`playwright\` server from the user's own MCP configuration) drive a separate browser that sees neither, so do not use them for pages the user prepared in Sillage, and never connect to a Sillage browser by other means (its DevTools port or \`DevToolsActivePort\` file). When a task needs that browser, tell the user: ${fix}.`
 }
 
 /** The line a session gets at start when the user has profiles it may use. */

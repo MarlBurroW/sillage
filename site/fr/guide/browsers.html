@@ -101,18 +101,25 @@ d’outils navigateur dont elles n’ont pas besoin.</p>
 <li>Un administrateur ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span> et active
 <span class="ui-path"><span class="ui">Navigateur</span></span> pour toute l’instance. Pour l’extension, la famille s’appelle
 <span class="ui-path"><span class="ui">Ton navigateur</span></span>.</li>
-<li>En bas de la même page, sous <span class="ui-path"><span class="ui">Outils de navigation</span></span>, clique sur
-<span class="ui-path"><span class="ui">Installer</span></span> si les outils ne sont pas prêts. Il télécharge Playwright MCP
-(quelques Mo) et réutilise un Chrome, un Chromium ou un Edge trouvé sur la machine ; s’il n’y en a
-aucun, il télécharge aussi un Chromium (environ 170 Mo). <span class="ui-path"><span class="ui">Prêt</span></span>
-s’affiche quand les deux éléments sont là.</li>
+<li>Sillage installe tout seul Playwright MCP (quelques Mo) et réutilise un Chrome, un Chromium ou
+un Edge trouvé sur la machine. S’il n’y en a aucun, un administrateur télécharge un Chromium
+(environ 170 Mo) : en bas de la même page, sous <span class="ui-path"><span class="ui">Outils de navigation</span></span>, il clique sur
+<span class="ui-path"><span class="ui">Installer</span></span>, ou sur <span class="ui-path"><span class="ui ui-long">Installer Chromium (environ 170 Mo)</span></span> dans l’onglet
+<span class="ui-path"><span class="ui">Navigateur</span></span> d’une conversation. <span class="ui-path"><span class="ui">Prêt</span></span> s’affiche quand
+les deux éléments sont là.</li>
 <li>Le propriétaire d’un projet peut choisir autrement pour ce projet, sous
 <span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span> : chaque
 famille suit le réglage de l’instance, ou est forcée sur <span class="ui-path"><span class="ui">Activé</span></span> ou
 <span class="ui-path"><span class="ui">Désactivé</span></span>.</li>
 </ol>
-<p>Les changements s’appliquent au prochain démarrage du CLI d’une session ; les sessions en cours
-gardent ce qu’elles ont reçu.</p>
+<p>Une session reçoit les outils au démarrage de son CLI. Une session qui tournait déjà quand ils sont
+devenus prêts le signale dans son onglet <span class="ui-path"><span class="ui">Navigateur</span></span> : son propriétaire clique sur
+<span class="ui-path"><span class="ui">Donner l'accès à l'agent</span></span>. Claude les reçoit tout de suite ; les autres agents redémarrent
+à la fin de leur tour, sans perdre la conversation.</p>
+<p>L’onglet <span class="ui-path"><span class="ui">Navigateur</span></span> dit toujours quand l’agent ne peut pas agir dans le navigateur
+qu’il montre, et pourquoi : outils en cours d’installation, aucun moteur, MCP strict dans cette
+conversation, ou famille désactivée pour le projet. <span class="ui-path"><span class="ui">Pourquoi ?</span></span> à côté du message dit
+qui peut y remédier.</p>
 <h2 id="suivre-le-navigateur-en-direct">Suivre le navigateur en direct<a class="anchor" href="#suivre-le-navigateur-en-direct" aria-label="Lien vers cette section">#</a></h2>
 <p>Quand la famille est active pour le projet, le panneau d’une conversation a un onglet
 <span class="ui-path"><span class="ui">Navigateur</span></span>. Il montre la page sur laquelle l’agent travaille, avec ses onglets et sa
@@ -125,7 +132,8 @@ clique sur <span class="ui-path"><span class="ui">Ouvrir le navigateur</span></s
 l’agent, clique sur <span class="ui-path"><span class="ui">Prendre la main</span></span>. Tes clics et tes touches vont à la page. L’agent
 peut encore agir lui aussi.</li>
 <li>Clique sur <span class="ui-path"><span class="ui">Rendre la main à l'agent</span></span> quand tu as terminé.</li>
-<li><span class="ui-path"><span class="ui">Fermer le navigateur</span></span> arrête le navigateur.</li>
+<li><span class="ui-path"><span class="ui">Fermer le navigateur</span></span> arrête le navigateur. Si l’agent s’en sert, une confirmation t’est
+demandée d’abord : ses onglets et ses connexions partent avec lui.</li>
 </ol>
 <p>Un navigateur que personne ne regarde et qu’aucun agent n’utilise se ferme tout seul après dix
 minutes. Tu peux aussi ouvrir une page toi-même avant que l’agent ne commence, pour la préparer :
@@ -170,6 +178,11 @@ charge des cookies depuis un fichier JSON (Cookie-Editor, EditThisCookie ou un �
 Playwright), et <span class="ui-path"><span class="ui">Exporter les cookies</span></span> les enregistre. Une session ouverte ailleurs peut être
 refusée : certains sites la lient à l’adresse ou à l’appareil qui s’est connecté.
 <span class="ui-path"><span class="ui">Supprimer</span></span> efface les connexions d’un profil.</p>
+<p>Ce que tu tapes dans la barre d’adresse va à la page quand c’est une adresse (<code>localhost:3000</code>
+s’ouvre en HTTP simple, comme les autres hôtes locaux), et sinon à ton moteur de recherche. Choisis-le
+dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateurs Sillage</span></span>, sous <span class="ui-path"><span class="ui">Moteur de recherche</span></span> :
+il vaut pour tous les navigateurs Sillage que tu pilotes, et les nouveaux profils prennent sa page
+comme page d’accueil.</p>
 <h3 id="garder-les-connexions-en-vie">Garder les connexions en vie<a class="anchor" href="#garder-les-connexions-en-vie" aria-label="Lien vers cette section">#</a></h3>
 <p>La vue <span class="ui-path"><span class="ui">Sites suivis</span></span> d’un profil liste les sites que Sillage suit. Se connecter
 à un site courant (GitHub, LinkedIn, Reddit, Google, X et d’autres) dans le profil suffit à le
@@ -198,6 +211,9 @@ navigateur, et celui de l’agent, sur un autre profil.</li>
 connectés, et peut changer de profil lui-même. Il n’atteint que tes profils personnels et ceux du
 projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil : le
 fermer ferme aussi leurs onglets, et une confirmation t’est demandée. Tes connexions restent.</p>
+<p>Une conversation qui travaille dans ton profil personnel garde ce navigateur pour toi : les autres
+personnes qui lisent la conversation voient un message à la place de la page, et ne peuvent pas le
+piloter.</p>
 <h2 id="preter-ton-propre-chrome-aux-agents">Prêter ton propre Chrome aux agents<a class="anchor" href="#preter-ton-propre-chrome-aux-agents" aria-label="Lien vers cette section">#</a></h2>
 <p>Avec l’extension Sillage pour Chrome, les agents ouvrent des onglets dans ton propre navigateur,
 connecté à tes comptes, tant que tu l’autorises. Ils travaillent dans des onglets en arrière-plan,

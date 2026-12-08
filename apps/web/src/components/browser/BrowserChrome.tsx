@@ -1,8 +1,9 @@
 import { ArrowLeft, ArrowRight, House, ListChecks, LoaderCircle, Lock, LockOpen, Plus, RotateCw, Search, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
-import type { BrowserProfileSiteDto, BrowserSuggestionDto, BrowserTabDto } from '@sillage/protocol'
+import { DEFAULT_SEARCH_ENGINE, engineSearchUrl, looksLikeAddress, type BrowserProfileSiteDto, type BrowserSuggestionDto, type BrowserTabDto, type SearchEngine } from '@sillage/protocol'
 import { hostOf, useBrowserSuggestions } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
+import { useUserSettings } from '../../lib/user-settings'
 import { IconButton, cx } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
 import { SITE_STATUS, siteHost, siteNeedsPerson } from './BrowserProfileSites'
@@ -80,29 +81,13 @@ function shownAddress(url: string | undefined): string {
   return url.replace(/^https:\/\//, '')
 }
 
-/** Search engines a home page can name; typed text goes to the home page's, else DuckDuckGo. */
-const ENGINES: Array<{ host: RegExp; search: (host: string) => string }> = [
-  { host: /(^|\.)google\.[a-z.]+$/, search: (host) => `https://${host}/search?q=` },
-  { host: /(^|\.)bing\.com$/, search: () => 'https://www.bing.com/search?q=' },
-  { host: /(^|\.)duckduckgo\.com$/, search: () => 'https://duckduckgo.com/?q=' },
-  { host: /(^|\.)qwant\.com$/, search: () => 'https://www.qwant.com/?q=' },
-  { host: /(^|\.)ecosia\.org$/, search: () => 'https://www.ecosia.org/search?q=' },
-  { host: /(^|\.)startpage\.com$/, search: () => 'https://www.startpage.com/do/search?q=' },
-  { host: /^search\.brave\.com$/, search: () => 'https://search.brave.com/search?q=' },
-  { host: /(^|\.)kagi\.com$/, search: () => 'https://kagi.com/search?q=' },
-]
-
-export function searchUrl(query: string, home: string | null | undefined): string {
-  const host = hostOf(home ?? undefined)
-  const engine = host ? ENGINES.find((entry) => entry.host.test(host)) : undefined
-  return `${engine && host ? engine.search(host) : 'https://duckduckgo.com/?q='}${encodeURIComponent(query)}`
-}
-
-/** Typed text to a page: an address as is (the daemon adds https), anything else as a search. */
-export function destination(text: string, home?: string | null): string {
+/**
+ * Typed text to a page: an address as is (the daemon adds its scheme, `http://` for a local host),
+ * anything else a search with the account's engine.
+ */
+export function destination(text: string, engine: SearchEngine): string {
   const value = text.trim()
-  const address = /^[a-z][a-z0-9+.-]*:/i.test(value) || (!/\s/.test(value) && (value.includes('.') || value.startsWith('localhost')))
-  return address ? value : searchUrl(value, home)
+  return looksLikeAddress(value) ? value : engineSearchUrl(engine, value)
 }
 
 /** A suggestion's address as shown: without scheme nor `www.`. */
@@ -115,15 +100,14 @@ function bare(url: string): string {
  * a narrow one (a conversation panel, a phone) the address takes the line below, a URL needing the
  * width to be read. A thin bar under it moves while the page loads.
  */
-export function BrowserToolbar({ url, loading, onHistory, onNavigate, actions, home, onHome, profileId, addressRef }: {
+export function BrowserToolbar({ url, loading, onHistory, onNavigate, actions, onHome, profileId, addressRef }: {
   url: string | undefined
   loading: boolean
   onHistory: (action: 'back' | 'forward' | 'reload' | 'stop') => void
   onNavigate: (url: string) => void
   /** The screen's own buttons, at the end of the line. */
   actions: ReactNode
-  /** A profile's home page: what its button opens, and the search engine typed text goes to. */
-  home?: string | null
+  /** Opens a profile's home page. */
   onHome?: () => void
   /** The profile whose followed sites and history the address suggests; none, no suggestions. */
   profileId?: string | null
@@ -141,7 +125,7 @@ export function BrowserToolbar({ url, loading, onHistory, onNavigate, actions, h
           : <IconButton label={t('browser.reload')} size="sm" onClick={() => onHistory('reload')}><RotateCw size={14} /></IconButton>}
         {onHome ? <IconButton label={t('browser.home')} size="sm" onClick={onHome} data-browser-home><House size={15} /></IconButton> : null}
         <div className="order-last basis-full pt-1 @2xl:order-none @2xl:min-w-0 @2xl:flex-1 @2xl:basis-auto @2xl:px-1 @2xl:pt-0">
-          <AddressField url={url} home={home ?? null} profileId={profileId ?? null} onNavigate={onNavigate} inputRef={addressRef} />
+          <AddressField url={url} profileId={profileId ?? null} onNavigate={onNavigate} inputRef={addressRef} />
         </div>
         <span className="flex-1 @2xl:hidden" />
         {actions}
@@ -164,14 +148,15 @@ interface Completion {
  * host that starts with what was typed completes inline, as desktop browsers do. Focused on a
  * blank tab, it lists the followed sites and most visited pages straight away.
  */
-function AddressField({ url, home, profileId, onNavigate, inputRef }: {
+function AddressField({ url, profileId, onNavigate, inputRef }: {
   url: string | undefined
-  home: string | null
   profileId: string | null
   onNavigate: (url: string) => void
   inputRef?: RefObject<HTMLInputElement | null>
 }) {
   const t = useTranslate()
+  // Where typed text that is not an address goes: the account's choice, under Sillage browsers.
+  const engine = useUserSettings().data?.searchEngine ?? DEFAULT_SEARCH_ENGINE
   const own = useRef<HTMLInputElement | null>(null)
   const [address, setAddress] = useState('')
   const [editing, setEditing] = useState(false)
@@ -220,7 +205,7 @@ function AddressField({ url, home, profileId, onNavigate, inputRef }: {
     const chosen = suggestions[highlight]
     if (chosen) go(chosen.url)
     else if (completion && address === completion.value) go(completion.url)
-    else if (address.trim()) go(destination(address, home))
+    else if (address.trim()) go(destination(address, engine))
   }
   const change = (event: ChangeEvent<HTMLInputElement>) => {
     const inputType = (event.nativeEvent as InputEvent).inputType ?? 'insertText'

@@ -2,6 +2,8 @@ import { PreviewService } from './previews/service.js'
 import { UserBrowserOffers } from './user-browser/offers.js'
 import { createUserBrowserHub } from './user-browser/service.js'
 import { BrowserManager } from './browser/manager.js'
+import { handToolsToWarmSessions } from './browser/agent-access.js'
+import { familyWantedAnywhere } from './agents/agent-tools.js'
 import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -149,6 +151,10 @@ async function main(): Promise<void> {
   // Agent browsers (tool family `browser`): launched on the agent's first use, closed when idle.
   const browsers = new BrowserManager(db, config)
   sessions.setBrowsers(browsers)
+  // The MCP server installs by itself once a project or the instance turns the family on, and
+  // running sessions that started without it get it as soon as it is there (card #234).
+  browsers.familyWanted = () => familyWantedAnywhere(db, config, 'browser')
+  browsers.onToolsReady(() => handToolsToWarmSessions(db, config, browsers, sessions))
   // The user's own browsers (tool family `userBrowser`), driven through the Sillage extension.
   const userBrowsers = createUserBrowserHub(db, config)
   sessions.setUserBrowsers(userBrowsers)

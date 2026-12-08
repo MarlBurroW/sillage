@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
+  BrowserAgentAccessDto,
   BrowserClientMessage,
   BrowserCookieImportResultDto,
   BrowserDto,
@@ -81,7 +82,35 @@ export function useInstallBrowser() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.post<BrowserStatusDto>('/api/browser/install'),
-    onSuccess: (status) => queryClient.setQueryData(STATUS_KEY, status),
+    onSuccess: (status) => {
+      queryClient.setQueryData(STATUS_KEY, status)
+      void queryClient.invalidateQueries({ queryKey: AGENT_ACCESS_KEY })
+    },
+  })
+}
+
+const AGENT_ACCESS_KEY = ['browser-agent-access'] as const
+
+/**
+ * Whether a conversation's agent can act in the browser its panel shows (card #234). Polled while
+ * something is about to change by itself (an installation, a session handed the tools), slowly
+ * otherwise: the family's switch or a session's start change it without telling this screen.
+ */
+export function useBrowserAgentAccess(conversationId: string | null) {
+  return useQuery({
+    queryKey: [...AGENT_ACCESS_KEY, conversationId],
+    queryFn: () => api.get<BrowserAgentAccessDto>(`/api/conversations/${conversationId}/browser/agent-access`),
+    enabled: conversationId !== null,
+    refetchInterval: (query) => (query.state.data?.reason === 'installing' ? 1500 : 10_000),
+  })
+}
+
+/** Hands the browser tools to the conversation's running session, which started without them. */
+export function useGiveBrowserAccess(conversationId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post<BrowserAgentAccessDto>(`/api/conversations/${conversationId}/browser/agent-access`),
+    onSuccess: (access) => queryClient.setQueryData([...AGENT_ACCESS_KEY, conversationId], access),
   })
 }
 
@@ -309,7 +338,9 @@ export interface BrowserLive {
   browser: BrowserDto | null
   watching: string | null
   frame: BrowserFrame | null
+  /** The server's last error: its English message, and the code screens word it by. */
   error: string | null
+  errorCode: string | null
   /** Whether the last click left a text field focused; `seq` changes on every report. */
   editable: { value: boolean; seq: number } | null
   /** The watched tab is loading a page. */
@@ -330,7 +361,7 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
   const [browser, setBrowser] = useState<BrowserDto | null>(null)
   const [watching, setWatching] = useState<string | null>(null)
   const [frame, setFrame] = useState<BrowserFrame | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ code: string; message: string } | null>(null)
   const [editable, setEditable] = useState<BrowserLive['editable']>(null)
   const [loading, setLoading] = useState(false)
   const socket = useRef<WebSocket | null>(null)
@@ -369,13 +400,15 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
         } else if (message.t === 'clipboard') {
           copies.current.shift()?.(message.text)
         } else {
-          setError(message.message)
+          setError({ code: message.code, message: message.message })
         }
       }
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         setConnected(false)
         for (const resolve of copies.current.splice(0)) resolve('')
-        if (!closed) retry = setTimeout(connect, 2000)
+        // Refused (a profile this person may not use): asked again slowly, the conversation may
+        // go back to its own browser; the refusal stays on screen meanwhile.
+        if (!closed) retry = setTimeout(connect, event.code === 4403 ? 15_000 : 2000)
       }
     }
     connect()
@@ -405,5 +438,5 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
     ws.send(JSON.stringify({ t: 'copy' } satisfies BrowserClientMessage))
   }), [])
 
-  return { connected, browser, watching, frame, error, editable, loading, send, selection }
+  return { connected, browser, watching, frame, error: error?.message ?? null, errorCode: error?.code ?? null, editable, loading, send, selection }
 }

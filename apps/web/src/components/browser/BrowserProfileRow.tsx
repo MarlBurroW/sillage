@@ -1,9 +1,10 @@
 import { ChevronDown, Globe, MonitorPlay, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BROWSER_PROFILE_DESCRIPTION_MAX, BROWSER_PROFILE_HOME_DEFAULT, BROWSER_PROFILE_NAME_MAX, type BrowserProfileDto, type BrowserProfileSiteDto } from '@sillage/protocol'
+import { BROWSER_PROFILE_DESCRIPTION_MAX, BROWSER_PROFILE_NAME_MAX, DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, type BrowserProfileDto, type BrowserProfileSiteDto } from '@sillage/protocol'
 import { relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
+import { useUserSettings } from '../../lib/user-settings'
 import {
   browserProfilePath,
   profileSaveFailure,
@@ -138,10 +139,12 @@ export function BrowserProfileDialog({ projectId, profile, onClose }: { projectI
   const [name, setName] = useState(profile?.name ?? '')
   // Descriptions were longer before they became a few words: cut, rather than refused at saving.
   const [description, setDescription] = useState((profile?.description ?? '').slice(0, BROWSER_PROFILE_DESCRIPTION_MAX))
-  const [homeUrl, setHomeUrl] = useState(profile?.homeUrl ?? BROWSER_PROFILE_HOME_DEFAULT)
+  // Left empty, the home page is the account's search engine's: Google only for those who chose it.
+  const engineHome = SEARCH_ENGINES[useUserSettings().data?.searchEngine ?? DEFAULT_SEARCH_ENGINE].home
+  const [homeUrl, setHomeUrl] = useState(profile?.homeUrl ?? '')
   const failure = profileSaveFailure(save.error)
   const submit = () => {
-    const body = { name: name.trim(), description: description.trim(), homeUrl: homeUrl.trim() || BROWSER_PROFILE_HOME_DEFAULT }
+    const body = { name: name.trim(), description: description.trim(), homeUrl: homeUrl.trim() || engineHome }
     if (!body.name) return
     if (profile) update.mutate({ id: profile.id, ...body }, { onSuccess: onClose })
     else create.mutate({ ...body, projectId }, { onSuccess: onClose })
@@ -180,7 +183,7 @@ export function BrowserProfileDialog({ projectId, profile, onClose }: { projectI
         label={t('browserProfiles.homeUrl')}
         value={homeUrl}
         onChange={(event) => setHomeUrl(event.target.value)}
-        placeholder={BROWSER_PROFILE_HOME_DEFAULT}
+        placeholder={engineHome}
         inputMode="url"
         spellCheck={false}
         error={failure === 'homeUrl' ? t('browserProfiles.homeUrl.invalid') : undefined}

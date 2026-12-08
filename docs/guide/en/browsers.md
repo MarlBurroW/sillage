@@ -30,17 +30,25 @@ do not need.
 1. An administrator opens {{ui:settings.title > settings.section.agentTools}} and switches on
    {{ui:agentTools.family.browser}} for the whole instance. For the extension, the family is
    {{ui:agentTools.family.userBrowser}}.
-2. At the bottom of the same page, under {{ui:agentTools.browser.title}}, click
-   {{ui:agentTools.browser.install}} if the tools are not ready. It downloads Playwright MCP (a few
-   MB) and reuses a Chrome, Chromium or Edge found on the machine; when there is none, it also
-   downloads a Chromium (about 170 MB). {{ui:agentTools.browser.readyShort}} appears once both parts
-   are there.
+2. Sillage installs Playwright MCP (a few MB) by itself and reuses a Chrome, Chromium or Edge
+   found on the machine. When there is none, an administrator downloads a Chromium (about 170 MB):
+   under {{ui:agentTools.browser.title}} at the bottom of the same page, click
+   {{ui:agentTools.browser.install}}, or click {{ui:browser.access.noEngine.action}} in a
+   conversation's {{ui:panel.tab.browser}} tab. {{ui:agentTools.browser.readyShort}} appears once both
+   parts are there.
 3. A project's owner can choose differently for one project, under
    {{ui:project.settings.title > project.section.agents > agentTools.project.title}}: each family
    follows the instance default, or is forced {{ui:agentTools.project.on}} or
    {{ui:agentTools.project.off}}.
 
-Changes apply when a session next starts its CLI; running sessions keep what they received.
+A session gets the tools when it starts its CLI. One that was already running when they became
+ready says so in its {{ui:panel.tab.browser}} tab: its owner clicks
+{{ui:browser.access.apply.action}}. Claude receives them at once; other agents restart at the end
+of their turn and keep the conversation.
+
+The {{ui:panel.tab.browser}} tab always tells you when the agent cannot act in the browser it
+shows, and why: tools being installed, no engine, strict MCP in this conversation, or the family off
+for the project. {{ui:browser.access.why}} next to the message says who can fix it.
 
 ## Watch the browser live
 
@@ -54,7 +62,8 @@ bar.
 3. To sign in, pass a bot check or fill something in for the agent, click {{ui:browser.takeOver}}.
    Your clicks and keys go to the page. The agent can still act too.
 4. Click {{ui:browser.release}} when you are done.
-5. {{ui:browser.close}} shuts the browser down.
+5. {{ui:browser.close}} shuts the browser down. While the agent is using it, you are asked to
+   confirm first: its tabs and sign-ins go with it.
 
 A browser that nobody watches and no agent uses closes by itself after ten minutes. You can also
 open a page yourself before the agent starts, to prepare it: sign in, open a form, then ask the
@@ -100,6 +109,11 @@ from a JSON file (Cookie-Editor, EditThisCookie or a Playwright storage state), 
 it to the address or the device that signed in. {{ui:browserProfiles.delete}} erases a profile's
 sign-ins.
 
+What you type in the address bar goes to the page when it is an address (`localhost:3000` opens
+over plain HTTP, like other local hosts), and otherwise to your search engine. Choose it under
+{{ui:settings.title > browserProfiles.settings.title}}, in {{ui:browserProfiles.searchEngine}}: it
+applies to every Sillage browser you drive, and new profiles take its page as their home page.
+
 ### Keep sign-ins alive
 
 The {{ui:browserProfiles.view.sites}} view of a profile lists the sites Sillage follows. Signing in
@@ -132,6 +146,9 @@ The agent knows which profiles it can use, with their descriptions and the sites
 in to, and can switch profile itself. It only reaches your own personal profiles and the
 profiles of the conversation's project. Several conversations can share one profile's browser:
 closing it closes their tabs there too, and you are asked to confirm. Your sign-ins stay.
+
+A conversation working in your personal profile keeps that browser yours: other people who read the
+conversation see a message instead of the page, and cannot drive it.
 
 ## Lend your own Chrome to agents
 

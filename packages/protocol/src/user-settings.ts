@@ -1,6 +1,7 @@
 import { DEFAULT_NEWS_PREFERENCES, newsPreferencesSchema, type NewsPreferences } from './news.js'
 import { z } from 'zod'
 import { MAX_RADIO_URL_CHARS, youtubeVideoId } from './radio.js'
+import { DEFAULT_SEARCH_ENGINE, searchEngineSchema, type SearchEngine } from './browser.js'
 import { agentKindSchema, type AgentKind } from './events.js'
 import { instructionsModeSchema } from './instructions.js'
 import { memoryModeSchema, type MemoryMode } from './memory.js'
@@ -161,6 +162,11 @@ export interface UserSettingsDto {
    * in its sessions. Account-level so the line follows device changes.
    */
   statusBar: StatusBarItem[] | null
+  /**
+   * Where text typed in a browser's address bar is searched, and new profiles' default home page.
+   * Account-level: which search engine one uses is a personal habit, like the radio.
+   */
+  searchEngine: SearchEngine
 }
 
 /** How a proportion (quota, context) is drawn in the status line. */
@@ -432,6 +438,7 @@ export const storedUserSettingsSchema = z
     radioUrl: radioUrlSchema.nullable().default(null).catch(null),
     interfaceLanguage: interfaceLanguageSchema.nullable().default(null).catch(null),
     statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
+    searchEngine: searchEngineSchema.default(DEFAULT_SEARCH_ENGINE).catch(DEFAULT_SEARCH_ENGINE),
   })
   .catch({
     news: DEFAULT_NEWS_PREFERENCES,
@@ -453,6 +460,7 @@ export const storedUserSettingsSchema = z
     radioUrl: null,
     interfaceLanguage: null,
     statusBar: null,
+    searchEngine: DEFAULT_SEARCH_ENGINE,
   })
 
 export const updateUserSettingsBodySchema = z.object({
@@ -497,6 +505,7 @@ export const updateUserSettingsBodySchema = z.object({
   interfaceLanguage: interfaceLanguageSchema.optional(),
   /** Whole list in display order; `null` goes back to the default line. */
   statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
+  searchEngine: searchEngineSchema.optional(),
 })
 
 /** The kinds that show a toast in the open app: their own switches once set, else the devices' ones. */

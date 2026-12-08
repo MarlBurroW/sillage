@@ -10,6 +10,7 @@ import {
   type AgentKind,
   type AppearancePrefs,
   type InterfaceLanguage,
+  type SearchEngine,
   type BoardOrder,
   type ComposerLayout,
   type NotificationPrefs,
@@ -258,6 +259,13 @@ export function writeStatusBar(db: Db, userId: string, statusBar: StatusBarItem[
 /** The interface language a browser applied, kept for agent tools that answer in it. */
 export function writeInterfaceLanguage(db: Db, userId: string, interfaceLanguage: InterfaceLanguage): void {
   const data = JSON.stringify({ ...readUserSettings(db, userId), interfaceLanguage })
+  db.insert(userSettings).values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
+}
+
+/** Where the account's address bars search, and its new profiles' default home page. */
+export function writeSearchEngine(db: Db, userId: string, searchEngine: SearchEngine): void {
+  const data = JSON.stringify({ ...readUserSettings(db, userId), searchEngine })
   db.insert(userSettings).values({ userId, data })
     .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
 }

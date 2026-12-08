@@ -16,6 +16,7 @@ import {
   writeSessionViews,
   writeInterfaceLanguage,
   writeRadioUrl,
+  writeSearchEngine,
   writeStatusBar,
   writeUsageLimitResume,
   writeUserAgentDefault,
@@ -63,6 +64,7 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.radioUrl !== undefined) writeRadioUrl(ctx.db, user.id, body.radioUrl)
     if (body.interfaceLanguage) writeInterfaceLanguage(ctx.db, user.id, body.interfaceLanguage)
     if (body.statusBar !== undefined) writeStatusBar(ctx.db, user.id, body.statusBar)
+    if (body.searchEngine) writeSearchEngine(ctx.db, user.id, body.searchEngine)
     // Reread rather than rebuild from the body: the screen needs both CLIs, and
     // the body includes only one.
     return readUserSettings(ctx.db, user.id)

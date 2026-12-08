@@ -1,10 +1,14 @@
-import { Globe, Plus } from 'lucide-react'
+import { Globe, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
-import { Button, EmptyState } from '../components/ui'
+import { DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, type SearchEngine } from '@sillage/protocol'
+import { Button, EmptyState, Select } from '../components/ui'
 import { BrowserEngineNotice, BrowserProfileDialog, BrowserProfileRow } from '../components/browser/BrowserProfileRow'
-import { SettingsGroup, SettingsHeader } from '../components/settings/SettingsKit'
+import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { useBrowserProfiles } from '../lib/browsers'
 import { useTranslate } from '../lib/i18n'
+import { useUpdateSearchEngine, useUserSettings } from '../lib/user-settings'
+
+const ENGINE_OPTIONS = (Object.keys(SEARCH_ENGINES) as SearchEngine[]).map((engine) => ({ value: engine, label: SEARCH_ENGINES[engine].name }))
 
 /**
  * Settings › Sillage browsers: the account's browser profiles (card #215), browsers that Sillage
@@ -16,6 +20,8 @@ export function BrowserProfilesSettingsPage() {
   const t = useTranslate()
   const [adding, setAdding] = useState(false)
   const { data: profiles } = useBrowserProfiles(null)
+  const engine = useUserSettings().data?.searchEngine ?? DEFAULT_SEARCH_ENGINE
+  const setEngine = useUpdateSearchEngine()
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader
@@ -24,6 +30,12 @@ export function BrowserProfilesSettingsPage() {
         hint={t('browserProfiles.about')}
         action={<Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-browser-profile-add>{t('browserProfiles.add')}</Button>}
       />
+      {/* Personal like the rest of this page: every browser this account drives, profiles or not. */}
+      <SettingsGroup>
+        <SettingsRow icon={<Search size={16} />} title={t('browserProfiles.searchEngine')} hint={t('browserProfiles.searchEngine.hint')}>
+          <Select<SearchEngine> placeholder={t('browserProfiles.searchEngine')} value={engine} options={ENGINE_OPTIONS} onChange={(value) => setEngine.mutate(value)} />
+        </SettingsRow>
+      </SettingsGroup>
       <div className="flex flex-col gap-4" data-browser-profile-list>
         <BrowserEngineNotice />
         {profiles === undefined ? null : profiles.length === 0 ? (

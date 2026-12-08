@@ -44,6 +44,7 @@ import type { SessionManager } from '../src/sessions/session-manager.js'
 import { registerTopicRoutes } from '../src/http/routes/topics.js'
 import { BrowserManager } from '../src/browser/manager.js'
 import { registerBrowserRoutes } from '../src/browser/routes.js'
+import { writeSearchEngine } from '../src/settings/user-settings.js'
 import { BrowserProfileRefusal, browserProfilesNote, listBrowserProfiles, useBrowserProfile } from '../src/browser/profile-agents.js'
 
 /**
@@ -76,7 +77,8 @@ async function harness(t: TestContext) {
   const log = new EventLog(db)
   const secrets = new SecretStore(db, randomBytes(32))
   const sessions = { async sendMessage() {}, async reloadConfig() {} } as unknown as SessionManager
-  const ctx = { db, config: { paths: { data: dir, memory: join(dir, 'memory'), database: dbPath }, mcp: { sillageServer: true }, skills: { library: true } } as unknown as Config } as AppContext
+  // Settings readers (the browser family's switch, for one) need these few instance defaults.
+  const ctx = { db, config: { paths: { data: dir, memory: join(dir, 'memory'), database: dbPath }, mcp: { sillageServer: true }, skills: { library: true }, server: { publicUrl: 'http://localhost' }, retention: { autoArchiveSchedule: '0 4 * * *' }, limits: { maxConcurrentSessions: 4 } } as unknown as Config } as AppContext
   const skillSourceCache = new SkillSources(db, join(dir, 'skill-sources'))
   const library = new SkillLibrary(db, join(dir, 'skill-library'), () => {}, skillSourceCache)
 
@@ -115,7 +117,10 @@ async function harness(t: TestContext) {
   browsers.profileCookiesIfRunning = async () => null
   browsers.anonymousCookies = async () => []
   // The conversation routes too (they register the profile routes): the panel's profile choice.
-  registerBrowserRoutes(app, ctx, browsers)
+  // No CLI runs: handing the browser tools to a session is checked for who may ask. The live view
+  // is a WebSocket route: the plugin goes first.
+  await app.register((await import('@fastify/websocket')).default)
+  registerBrowserRoutes(app, ctx, browsers, { isWarm: () => false, reloadConfig: async () => {} })
   t.after(() => browsers.shutdown())
   t.after(() => app.close())
 
@@ -134,7 +139,7 @@ async function harness(t: TestContext) {
     return JSON.parse(run.stdout).result as { content: { text: string }[]; isError?: boolean }
   }
   const skills = { log, library, sources: skillSourceCache, paths: ctx.config.paths, enabled: true }
-  return { db, dir, log, secrets, call, tool, skills, browsers }
+  return { app, db, dir, log, secrets, call, tool, skills, browsers }
 }
 
 const stdio = { type: 'stdio', command: 'true', args: [], env: {} }
@@ -575,6 +580,60 @@ test('a conversation\'s panel puts its browser in a profile the session reaches 
   const admin = (await call('admin', 'GET', '/api/conversations/c-member/browser/profiles')).body as { profiles: { id: string }[] }
   assert.deepEqual(admin.profiles.map((profile) => profile.id), [team])
   assert.equal((await call('admin', 'PUT', '/api/conversations/c-member/browser/profile', { profileId: mine })).code, 'browser_profile_not_found')
+})
+
+test('a conversation\'s live browser opens to its readers, but a personal profile it works in stays its owner\'s', async (t) => {
+  const { app, call } = await harness(t)
+  t.after(() => { for (const socket of app.websocketServer.clients) socket.terminate() })
+  const ownerOwn = ((await call('owner', 'POST', '/api/browser-profiles', { name: 'Owner own' })).body as { id: string }).id
+  assert.equal((await call('owner', 'PUT', '/api/conversations/c-owner/browser/profile', { profileId: ownerOwn })).status, 200)
+  // First message and close code of a view, as each account opens it.
+  const open = async (user: string) => {
+    // A holder rather than a variable: assigned in a callback, which narrowing does not follow.
+    const seen: { first: { t: string; code?: string } | null } = { first: null }
+    const socket = await app.injectWS('/api/conversations/c-owner/browser/live', { headers: { 'x-user': user } }, {
+      onInit: (ws) => ws.on('message', (raw: Buffer) => { seen.first ??= JSON.parse(raw.toString()) as { t: string; code?: string } }),
+    })
+    const closed = await Promise.race([
+      new Promise<number>((resolve) => socket.on('close', (code: number) => resolve(code))),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 300)),
+    ])
+    socket.terminate()
+    return { first: seen.first, closed }
+  }
+  const member = await open('member')
+  assert.deepEqual([member.first?.code, member.closed], ['profile_forbidden', 4403], 'reading the conversation does not lend the owner\'s sign-ins')
+  const owner = await open('owner')
+  assert.deepEqual([owner.first?.t, owner.closed], ['state', null], 'the profile\'s owner watches it')
+})
+
+test('a new profile opens on its creator\'s search engine unless given a home page', async (t) => {
+  const { db, call } = await harness(t)
+  writeSearchEngine(db, 'member', 'duckduckgo')
+  const plain = (await call('member', 'POST', '/api/browser-profiles', { name: 'Plain' })).body as { homeUrl: string }
+  assert.equal(plain.homeUrl, 'https://duckduckgo.com/', 'Google only for those who chose it')
+  const chosen = (await call('member', 'POST', '/api/browser-profiles', { name: 'Chosen', homeUrl: 'https://intranet.example/' })).body as { homeUrl: string }
+  assert.equal(chosen.homeUrl, 'https://intranet.example/')
+  const untouched = (await call('owner', 'POST', '/api/browser-profiles', { name: 'Default' })).body as { homeUrl: string }
+  assert.equal(untouched.homeUrl, 'https://www.google.com/', 'an account that never chose keeps Google')
+})
+
+test('whoever reads a conversation sees whether its agent has the browser tools; only its owner hands them over', async (t) => {
+  const { call, browsers } = await harness(t)
+  // Never install anything from a test.
+  browsers.ensureTools = () => false
+  type Access = { canApply: boolean; canInstall: boolean; available: boolean; reason: string | null }
+  const asMember = (await call('member', 'GET', '/api/conversations/c-member/browser/agent-access')).body as Access
+  assert.deepEqual([asMember.canApply, asMember.canInstall], [true, false], 'the conversation is the member\'s')
+  const asOwner = (await call('owner', 'GET', '/api/conversations/c-member/browser/agent-access')).body as Access
+  assert.deepEqual([asOwner.canApply, asOwner.canInstall], [false, false], 'owning the project changes nothing for a member\'s session')
+  const asAdmin = (await call('admin', 'GET', '/api/conversations/c-member/browser/agent-access')).body as Access
+  assert.deepEqual([asAdmin.canApply, asAdmin.canInstall], [false, true], 'the engine is the administrator\'s')
+  assert.equal(asMember.available, false)
+  assert.equal(asMember.reason, 'family_off', 'the family is off by default')
+  assert.equal((await call('member', 'POST', '/api/conversations/c-member/browser/agent-access')).status, 200)
+  assert.equal((await call('owner', 'POST', '/api/conversations/c-member/browser/agent-access')).code, 'conversation_write_forbidden')
+  assert.equal((await call('admin', 'POST', '/api/conversations/c-member/browser/agent-access')).code, 'conversation_write_forbidden')
 })
 
 test('a profile\'s history and home page follow the profile; its cookies move only with its editor', async (t) => {

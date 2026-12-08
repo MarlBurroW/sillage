@@ -409,7 +409,7 @@ export async function buildApp(
   await registerWebSocketHub(app, ctx, log, sessions, notifications)
   // After the hub, which registers the websocket plugin required by terminals.
   registerTerminalHub(app, ctx, terminals)
-  if (browsers) registerBrowserRoutes(app, ctx, browsers)
+  if (browsers) registerBrowserRoutes(app, ctx, browsers, sessions)
   if (userBrowsers) {
     registerUserBrowserRoutes(app, userBrowsers.hub)
     registerUserBrowserSettingsRoutes(app, ctx, userBrowsers.hub, userBrowsers.offers)

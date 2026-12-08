@@ -18,6 +18,9 @@ import { chromium } from 'playwright'
 // a large screen and a phone. The browser itself is opened by Playwright MCP, as an agent would.
 // Another conversation's panel, with no browser yet, opens one for the person to prepare a page:
 // first without a profile (badged so), closed again, then in a profile chosen beside the button.
+// Before any of it (card #234): the family switched on with nothing installed. Sillage installs the
+// MCP server by itself and the panel says so; a conversation with strict MCP says why its agent
+// cannot act in the browser.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -58,8 +61,11 @@ try {
   const webPort = await freePort()
   const config = join(data, 'config.toml')
   await writeFile(config, '[agents.claude]\nenabled = false\n[agents.codex]\nenabled = false\n')
+  // A scratch server must never take the production install for its own (update channel, About's
+  // Update button): drop what the daemon's environment passes down.
+  const { SILLAGE_INSTALL_DIR: _installDir, SILLAGE_UPDATE_CHANNEL: _channel, ...inherited } = process.env
   const env = {
-    ...process.env,
+    ...inherited,
     SILLAGE_PORT: String(apiPort),
     SILLAGE_HOST: '127.0.0.1',
     SILLAGE_CONFIG: config,
@@ -83,6 +89,9 @@ try {
   await once(server, 'exit')
   const db = new Database(join(data, 'data', 'sillage.db'))
   const [conversation, idle] = db.prepare("SELECT c.id, c.project_id AS projectId FROM conversations AS c WHERE c.project_id IS NOT NULL AND c.status = 'idle' AND c.schedule_id IS NULL AND c.archived_at IS NULL AND EXISTS (SELECT 1 FROM events AS e WHERE e.conversation_id = c.id) ORDER BY c.updated_at DESC LIMIT 2").all()
+  // A Claude conversation for strict MCP, which only Claude has.
+  const strictOne = db.prepare("SELECT c.id, c.project_id AS projectId FROM conversations AS c WHERE c.project_id IS NOT NULL AND c.agent = 'claude' AND c.status = 'idle' AND c.schedule_id IS NULL AND c.archived_at IS NULL AND c.id NOT IN (?, ?) ORDER BY c.updated_at DESC LIMIT 1").get(conversation.id, idle.id)
+  assert.ok(strictOne, 'the demo has an idle Claude conversation')
   let seq = db.prepare('SELECT max(seq) AS seq FROM events WHERE conversation_id = ?').get(conversation.id).seq
   const insert = (payload) => db.prepare('INSERT INTO events (conversation_id, seq, ts, type, payload) VALUES (?, ?, ?, ?, ?)').run(conversation.id, ++seq, Date.now(), payload.type, JSON.stringify(payload))
   insert({ type: 'tool.started', toolCallId: 'browser-check', name: 'mcp__sillage-browser__browser_navigate', input: { url: 'http://example.test/' }, parentToolCallId: null })
@@ -99,10 +108,86 @@ try {
     const response = await fetch(`${api}${path}`, { method, headers: { cookie, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
     return { status: response.status, body: response.status === 204 ? null : await response.json() }
   }
-  let status = (await call('POST', '/api/browser/install')).body
+  // The family on first, nothing installed: asking whether an agent has the tools starts the MCP
+  // server's installation, never the engine's download (found in Playwright's cache here).
+  assert.equal((await call('PATCH', '/api/settings', { agentTools: { browser: true } })).status, 200)
+  const accessOf = async (id) => (await call('GET', `/api/conversations/${id}/browser/agent-access`)).body
+  let access = await accessOf(idle.id)
+  if (access.reason === 'no_engine') await call('POST', '/api/browser/install')
+  else assert.equal(access.reason, 'installing', JSON.stringify(access))
+  const accessBrowser = await chromium.launch()
+  try {
+    const context = await accessBrowser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'fr-FR', serviceWorkers: 'block' })
+    assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
+    const page = await context.newPage()
+    const openBrowserTab = async (target) => {
+      await page.goto(`${base}/p/${target.projectId}/c/${target.id}`)
+      // A fresh context starts with the panel closed; it stays open across pages once opened.
+      await page.getByRole('button', { name: /^(Ouvrir|Fermer) le panneau$/ }).first().waitFor({ timeout: 30000 })
+      const toggle = page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).first()
+      if (await toggle.isVisible()) await toggle.click()
+      await page.getByRole('button', { name: /^Navigateur/ }).first().click()
+      await page.locator('[data-browser-open]').waitFor({ timeout: 30000 })
+    }
+    await mkdir(shots, { recursive: true })
+    await openBrowserTab(idle)
+    // Caught while it installs, unless the package came from npm's cache faster than the page.
+    const banner = page.locator('[data-browser-agent-access]')
+    if (await banner.isVisible()) {
+      assert.match(await banner.innerText(), /Installation des outils navigateur/)
+      await page.screenshot({ path: join(shots, 'access-installing-desktop.png') })
+    }
+    for (let i = 0; i < 600 && !access.available; i++) { await delay(500); access = await accessOf(idle.id) }
+    assert.ok(access.available, JSON.stringify(access))
+    // The banner goes by itself once the tools are there; no CLI runs, so nothing is left to hand over.
+    await banner.waitFor({ state: 'detached', timeout: 20000 })
+
+    // Strict MCP keeps the browser server out: the panel says so, and where to change it.
+    const strictConfig = (await call('GET', `/api/conversations/${strictOne.id}`)).body.config
+    assert.equal((await call('PATCH', `/api/conversations/${strictOne.id}`, { config: { ...strictConfig, strictMcp: true } })).status, 200)
+    for (const [name, viewport] of [['desktop', { width: 1440, height: 1000 }], ['phone', { width: 390, height: 844 }]]) {
+      await page.setViewportSize(viewport)
+      await openBrowserTab(strictOne)
+      await page.locator('[data-browser-agent-access="strict_mcp"]').waitFor({ timeout: 20000 })
+      assert.match(await page.locator('[data-browser-agent-access]').innerText(), /MCP strict/)
+      await page.screenshot({ path: join(shots, `access-strict-${name}.png`) })
+      // A pointer that hovers gets the explanation as a tooltip.
+      await page.getByRole('button', { name: 'Pourquoi ?' }).hover()
+      await page.getByText("N'utiliser que les serveurs déclarés dans Sillage", { exact: false }).last().waitFor({ timeout: 5000 })
+      await page.screenshot({ path: join(shots, `access-strict-hint-${name}.png`) })
+      await page.keyboard.press('Escape')
+    }
+    assert.equal((await call('PATCH', `/api/conversations/${strictOne.id}`, { config: { ...strictConfig, strictMcp: false } })).status, 200)
+
+    // Each account picks the engine its address bars search with, under Sillage browsers.
+    await page.goto(`${base}/settings/navigateurs-sillage`)
+    await page.getByRole('combobox', { name: 'Moteur de recherche' }).click()
+    await page.getByRole('option', { name: 'DuckDuckGo' }).click()
+    for (let i = 0; i < 50 && (await call('GET', '/api/me/settings')).body.searchEngine !== 'duckduckgo'; i++) await delay(100)
+    assert.equal((await call('GET', '/api/me/settings')).body.searchEngine, 'duckduckgo')
+    await page.screenshot({ path: join(shots, 'search-engine-phone.png') })
+
+    // States a check cannot reach without a real CLI or a machine without Chromium, answered by
+    // Playwright instead: a running session that started without the tools, and no engine.
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    for (const [state, body] of [
+      ['apply', { available: true, reason: null, error: null, warm: true, given: false, canInstall: true, canApply: true }],
+      ['no_engine', { available: false, reason: 'no_engine', error: null, warm: false, given: null, canInstall: true, canApply: true }],
+    ]) {
+      await page.route('**/browser/agent-access', (route) => route.fulfill({ json: body }))
+      await openBrowserTab(strictOne)
+      await page.locator(`[data-browser-agent-access="${state}"]`).waitFor({ timeout: 20000 })
+      await page.locator(state === 'apply' ? '[data-browser-give-access]' : '[data-browser-install-engine]').waitFor()
+      await page.screenshot({ path: join(shots, `access-${state}-desktop.png`) })
+      await page.unroute('**/browser/agent-access')
+    }
+    await context.close()
+  } finally {
+    await accessBrowser.close()
+  }
+  let status = (await call('GET', '/api/browser/status')).body
   for (let i = 0; i < 600 && status.installing; i++) { await delay(500); status = (await call('GET', '/api/browser/status')).body }
   assert.ok(status.ready, JSON.stringify(status))
-  assert.equal((await call('PATCH', '/api/settings', { agentTools: { browser: true } })).status, 200)
 
   // The agent opens a page through Playwright MCP.
   const site = createHttpServer((request, response) => {
@@ -216,6 +301,10 @@ try {
           await page.waitForFunction(() => document.querySelector('[data-browser-address]')?.value.startsWith('http://127.0.0.1:'), null, { timeout: 30000 })
           await page.waitForTimeout(800)
           await page.screenshot({ path: join(shots, `open-profile-${name}-${theme}.png`) })
+          // A local address typed without its scheme opens over plain HTTP (card #234 audit, n°3).
+          await page.locator('[data-browser-address]').fill(`localhost:${site.address().port}/`)
+          await page.locator('[data-browser-address]').press('Enter')
+          await page.waitForFunction(() => document.querySelector('[data-browser-address]')?.value.startsWith('http://localhost:'), null, { timeout: 30000 })
           await page.locator('[data-browser-close]').click()
           await page.locator('[data-browser-open]').waitFor({ timeout: 30000 })
           assert.equal((await call('GET', `/api/browser-profiles/${demo.id}`)).body.running, false, 'the profile browser closed')

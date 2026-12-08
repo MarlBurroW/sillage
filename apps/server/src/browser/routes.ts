@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
-import { browserClientMessageSchema, setConversationBrowserProfileBodySchema, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto, type ConversationBrowserProfilesDto } from '@sillage/protocol'
+import { browserClientMessageSchema, setConversationBrowserProfileBodySchema, type BrowserAgentAccessDto, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto, type ConversationBrowserProfilesDto } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
-import { HttpError, notFound } from '../http/errors.js'
+import { HttpError, forbidden, notFound } from '../http/errors.js'
+import type { SessionManager } from '../sessions/session-manager.js'
+import { browserToolsAvailability } from './agent-access.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { canReadConversation } from '../http/routes/conversations.js'
 import { BROWSER_CDP_PREFIX, type BrowserManager } from './manager.js'
@@ -11,7 +13,7 @@ import { browserProfileAccess, registerBrowserProfileRoutes } from './profile-ro
 import { browserProfiles, conversations, type UserRow } from '@sillage/db'
 import { eq } from 'drizzle-orm'
 
-export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, browsers: BrowserManager): void {
+export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, browsers: BrowserManager, sessions: Pick<SessionManager, 'isWarm' | 'reloadConfig'>): void {
   app.get('/api/browser/status', async (request): Promise<BrowserStatusDto> => {
     requireUser(request)
     return browsers.install.status()
@@ -44,6 +46,52 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     if (browsers.agentOwner(request.params.id).kind === 'profile') browsers.resetConversation(request.params.id)
     else await browsers.close({ kind: 'conversation', conversationId: request.params.id })
     return reply.status(204).send()
+  })
+
+  /** Whether the browser the conversation's agent works in is open to this person: its own, or a profile they may use. */
+  const mayUseAgentBrowser = (conversationId: string, user: UserRow): boolean => {
+    const owner = browsers.agentOwner(conversationId)
+    if (owner.kind === 'conversation') return true
+    const row = ctx.db.select().from(browserProfiles).where(eq(browserProfiles.id, owner.profileId)).get()
+    return row !== undefined && browserProfileAccess(ctx, user, row).use
+  }
+
+  /**
+   * Whether the conversation's agent can act in the browser its panel shows, and why not (card
+   * #234). Asking starts the MCP server's installation when only it is missing.
+   */
+  const agentAccess = (conversationId: string, user: UserRow): BrowserAgentAccessDto => {
+    if (!canReadConversation(ctx, conversationId, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    const conversation = ctx.db.select({ userId: conversations.userId, projectId: conversations.projectId, config: conversations.config }).from(conversations).where(eq(conversations.id, conversationId)).get()
+    if (!conversation) throw notFound('conversation_not_found', 'Conversation not found.')
+    const availability = browserToolsAvailability(ctx.db, ctx.config, browsers, conversation)
+    const warm = sessions.isWarm(conversationId)
+    return {
+      available: availability.available,
+      reason: availability.available ? null : availability.reason,
+      error: availability.available ? null : availability.error,
+      warm,
+      given: warm ? browsers.agentToolsGiven(conversationId) ?? null : null,
+      canInstall: user.isAdmin,
+      canApply: conversation.userId === user.id,
+    }
+  }
+
+  app.get<{ Params: { id: string } }>('/api/conversations/:id/browser/agent-access', async (request): Promise<BrowserAgentAccessDto> => {
+    return agentAccess(request.params.id, requireUser(request))
+  })
+
+  /**
+   * Hands the tools to the running session that started without them: Claude adds the server
+   * live, other CLIs restart at the end of their turn and resume. Only the conversation's owner,
+   * like any change to how its session runs.
+   */
+  app.post<{ Params: { id: string } }>('/api/conversations/:id/browser/agent-access', async (request): Promise<BrowserAgentAccessDto> => {
+    const user = requireUser(request)
+    const access = agentAccess(request.params.id, user)
+    if (!access.canApply) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
+    if (access.warm && access.available && access.given === false) await sessions.reloadConfig(request.params.id)
+    return agentAccess(request.params.id, user)
   })
 
   /**
@@ -87,7 +135,13 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     return { current: body.profileId }
   })
 
-  /** Live view and takeover. Anyone who can read the conversation may watch and act, like its terminals. */
+  /**
+   * Live view and takeover. Anyone who can read the conversation may watch and act in its own
+   * browser, like its terminals. When its agent works in a profile, the viewer must also be allowed
+   * to use that profile: a member reading the conversation otherwise browsed signed in as the
+   * owner of a personal profile (audit of card #234, n°1). Checked at each connection: views
+   * reconnect whenever the conversation changes browser.
+   */
   app.get<{ Params: { id: string } }>('/api/conversations/:id/browser/live', { websocket: true }, (socket: ServerSocket, request) => {
     const user = request.user
     if (!user || !canReadConversation(ctx, request.params.id, user.id)) {
@@ -96,6 +150,11 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     }
     const send = (message: BrowserServerMessage) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
+    }
+    if (!mayUseAgentBrowser(request.params.id, user)) {
+      send({ t: 'error', code: 'profile_forbidden', message: 'This conversation browses in a browser profile you cannot use.' })
+      socket.close(4403, 'profile_forbidden')
+      return
     }
     // Reconnects (the client retries) when the session switches to another browser.
     const viewer = browsers.addViewer({ kind: 'conversation', conversationId: request.params.id }, send, () => socket.close(4409, 'browser_changed'))

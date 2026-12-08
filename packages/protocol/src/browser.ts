@@ -33,6 +33,82 @@ export interface BrowserStatusDto {
   error: string | null
 }
 
+/**
+ * Search engines an account can choose for what it types in a browser's address bar (card #234):
+ * the address bar sent everything to Google through profiles' default home page, and people may
+ * not want Google. The chosen one also gives new profiles their default home page.
+ */
+export const SEARCH_ENGINES = {
+  google: { name: 'Google', home: 'https://www.google.com/', search: 'https://www.google.com/search?q=' },
+  duckduckgo: { name: 'DuckDuckGo', home: 'https://duckduckgo.com/', search: 'https://duckduckgo.com/?q=' },
+  bing: { name: 'Bing', home: 'https://www.bing.com/', search: 'https://www.bing.com/search?q=' },
+  qwant: { name: 'Qwant', home: 'https://www.qwant.com/', search: 'https://www.qwant.com/?q=' },
+  ecosia: { name: 'Ecosia', home: 'https://www.ecosia.org/', search: 'https://www.ecosia.org/search?q=' },
+  startpage: { name: 'Startpage', home: 'https://www.startpage.com/', search: 'https://www.startpage.com/do/search?q=' },
+  brave: { name: 'Brave Search', home: 'https://search.brave.com/', search: 'https://search.brave.com/search?q=' },
+  kagi: { name: 'Kagi', home: 'https://kagi.com/', search: 'https://kagi.com/search?q=' },
+} as const
+export type SearchEngine = keyof typeof SEARCH_ENGINES
+export const searchEngineSchema = z.enum(Object.keys(SEARCH_ENGINES) as [SearchEngine, ...SearchEngine[]])
+/** Google, as profiles' home page was before the choice existed. */
+export const DEFAULT_SEARCH_ENGINE: SearchEngine = 'google'
+
+export function engineSearchUrl(engine: SearchEngine, query: string): string {
+  return `${SEARCH_ENGINES[engine].search}${encodeURIComponent(query)}`
+}
+
+/** Schemes typed without `//`: `about:blank`, `data:…`. A bare `host:port` is not one of them. */
+const OPAQUE_SCHEME = /^(about|data|javascript|view-source|chrome|blob|mailto|file):/i
+/** Hosts of a machine or its network, served over plain HTTP far more often than not. */
+const LOCAL_HOST = /^(localhost|[^/:]+\.localhost|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|0\.0\.0\.0|\[::1?\])(?::\d+)?(?:[/?#]|$)/i
+
+/**
+ * A typed address with its scheme, as a browser's address bar completes it: `https://` by
+ * default, `http://` for local hosts. `localhost:3000` once read as the scheme `localhost:` and
+ * went nowhere (audit of card #234, n°3).
+ */
+export function addressWithScheme(address: string): string {
+  const value = address.trim()
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || OPAQUE_SCHEME.test(value)) return value
+  return `${LOCAL_HOST.test(value) ? 'http' : 'https'}://${value}`
+}
+
+/** Whether typed text is an address rather than a search: a scheme, a dotted host or a local one, no spaces. */
+export function looksLikeAddress(text: string): boolean {
+  const value = text.trim()
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || OPAQUE_SCHEME.test(value)) return true
+  return !/\s/.test(value) && (LOCAL_HOST.test(value) || /^[^/?#]+\.[^/?#]+/.test(value))
+}
+
+/**
+ * Why a session's agent would not get the `sillage-browser` tools if its CLI started now (card
+ * #234). `family_off`: the browser family is off for its project or the instance. `strict_mcp`:
+ * Claude's strict MCP option keeps undeclared servers out. `installing`: the MCP server is being
+ * installed, which Sillage starts by itself. `install_failed`: that installation failed. `no_engine`:
+ * no Chromium-family browser on the host; downloading one (about 170 MB) is an administrator's call.
+ */
+export type BrowserToolsReason = 'family_off' | 'strict_mcp' | 'installing' | 'install_failed' | 'no_engine'
+
+/**
+ * Whether a conversation's agent can act in the browser its panel shows (card #234). The panel
+ * offered a browser to people whose agent had no tools to reach it, and nothing said so.
+ */
+export interface BrowserAgentAccessDto {
+  /** A CLI starting now would get the tools. */
+  available: boolean
+  reason: BrowserToolsReason | null
+  /** The failed installation's message, with `install_failed`. */
+  error: string | null
+  /** A CLI process runs for the conversation now. */
+  warm: boolean
+  /** For a warm session, whether its CLI got the tools; null when no CLI runs. */
+  given: boolean | null
+  /** The caller may download the engine or retry the installation: an administrator. */
+  canInstall: boolean
+  /** The caller may hand the tools to the running session: who can write to the conversation. */
+  canApply: boolean
+}
+
 export interface BrowserTabDto {
   targetId: string
   url: string
@@ -120,7 +196,8 @@ export const createBrowserProfileBodySchema = z.object({
   description: z.string().trim().max(BROWSER_PROFILE_DESCRIPTION_MAX).default(''),
   /** Null or absent: a personal profile. */
   projectId: z.string().min(1).nullable().default(null),
-  homeUrl: homeUrlSchema.default(BROWSER_PROFILE_HOME_DEFAULT),
+  /** Absent: the creating account's search engine's home page. */
+  homeUrl: homeUrlSchema.optional(),
 })
 export type CreateBrowserProfileBody = z.infer<typeof createBrowserProfileBodySchema>
 

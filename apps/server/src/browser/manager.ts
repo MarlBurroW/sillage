@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { eq } from 'drizzle-orm'
 import { browserProfiles, conversationBrowserProfiles, conversations, type Db } from '@sillage/db'
 import {
+  addressWithScheme,
   BROWSER_MCP_SERVER_NAME,
   type BrowserClientMessage,
   type BrowserDto,
@@ -33,6 +34,19 @@ const IDLE_MS = 10 * 60_000
 const LAUNCH_TIMEOUT_MS = 20_000
 /** Path prefix of the agent's CDP proxy; authenticated by its token, not a session cookie. */
 export const BROWSER_CDP_PREFIX = '/api/browser-cdp/'
+
+/**
+ * A launch refused or failed, with a code the interface words in its own language; the English
+ * message reaches agents, through Playwright's error.
+ */
+export class BrowserLaunchError extends Error {
+  constructor(readonly code: 'too_many_browsers' | 'no_engine' | 'engine_exited' | 'start_timeout', message: string) {
+    super(message)
+  }
+}
+
+/** A typed address the page could not load, with Chromium's reason (`net::ERR_CONNECTION_REFUSED`). */
+export class BrowserNavigationError extends Error {}
 
 /** Whose browser: a conversation's throwaway one, or a profile's persistent one. */
 export type BrowserOwner = { kind: 'conversation'; conversationId: string } | { kind: 'profile'; profileId: string }
@@ -252,9 +266,6 @@ const SELECTION = `(() => {
 })()`
 
 /** An address as typed: `https://` added when it has no scheme. */
-function withScheme(url: string): string {
-  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`
-}
 
 /** A cookie as DevTools reports it, value included: only ever for an export. */
 export interface CdpCookie {
@@ -310,10 +321,22 @@ export class BrowserManager {
   private readonly userAgents = new Map<string, Promise<string>>()
   private sweeper: NodeJS.Timeout | null = null
   private titles: NodeJS.Timeout | null = null
+  /**
+   * Whether each session's CLI got the `sillage-browser` server, as its runner last resolved its
+   * servers. Kept past a runner's end: readers check the session is still warm.
+   */
+  private readonly agentTools = new Map<string, boolean>()
+  private readonly toolsReadyListeners = new Set<() => void>()
+  /** When Sillage's own installation of the MCP server last failed: retried hourly, not each minute. */
+  private autoInstallFailedAt = 0
+  /** Whether some project or the instance has the family on; set by `main.ts`, absent in tests. */
+  familyWanted: (() => boolean) | null = null
 
   constructor(private readonly db: Db, private readonly config: Config) {
     const root = join(config.paths.data, 'browser')
-    this.install = new BrowserInstall(root)
+    this.install = new BrowserInstall(root, () => {
+      for (const listener of this.toolsReadyListeners) listener()
+    })
     this.sites = new BrowserSiteKeeper(db, this)
     this.history = new BrowserHistory(db)
     this.favicons = new FaviconStore(join(root, 'favicons'))
@@ -372,6 +395,49 @@ export class BrowserManager {
       createdAt: 0,
       updatedAt: 0,
     }
+  }
+
+  /**
+   * Whether the tools can go to sessions now, as far as the host goes: the family and the
+   * session's own options are the caller's (`browserToolsAvailability`). A missing MCP server is
+   * installed on the spot, so its absence reads as an installation under way.
+   */
+  toolsAvailability(): { available: true } | { available: false; reason: 'installing' | 'install_failed' | 'no_engine'; error: string | null } {
+    if (this.install.busy) return { available: false, reason: 'installing', error: null }
+    if (!this.install.engine()) return { available: false, reason: 'no_engine', error: null }
+    if (this.install.mcpEntry()) return { available: true }
+    if (this.ensureTools()) return { available: false, reason: 'installing', error: null }
+    return { available: false, reason: 'install_failed', error: this.install.lastError }
+  }
+
+  /**
+   * Installs the MCP server when it is missing, without asking: the family is useless without it
+   * and it is a small package, while the panel and profiles work on the engine alone, which hid its
+   * absence (card #234). Never the engine, an administrator's download. A failure waits an hour
+   * before the next automatic attempt, its message shown meanwhile. Returns whether an
+   * installation runs.
+   */
+  ensureTools(): boolean {
+    if (this.install.mcpEntry()) return false
+    if (this.install.busy) return true
+    if (this.install.lastError && Date.now() - this.autoInstallFailedAt < 60 * 60_000) return false
+    this.install.install({ engine: false }).catch(() => { this.autoInstallFailedAt = Date.now() })
+    return true
+  }
+
+  /** Called each time a runner resolves its servers: what its CLI got. */
+  recordAgentTools(conversationId: string, given: boolean): void {
+    this.agentTools.set(conversationId, given)
+  }
+
+  agentToolsGiven(conversationId: string): boolean | undefined {
+    return this.agentTools.get(conversationId)
+  }
+
+  /** Runs after each installation that leaves the tools ready, to hand them to running sessions. */
+  onToolsReady(listener: () => void): () => void {
+    this.toolsReadyListeners.add(listener)
+    return () => this.toolsReadyListeners.delete(listener)
   }
 
   /** Tab titles are reread here: Chromium reports URL changes as events, but not title changes. */
@@ -595,7 +661,7 @@ export class BrowserManager {
     let detached = false
     // Asked for by this person: opened on its home page like a profile's own screen.
     let opening = owner.kind === 'profile'
-    const launchFailed = (err: unknown) => send({ t: 'error', code: 'browser_launch_failed', message: err instanceof Error ? err.message : String(err) })
+    const launchFailed = (err: unknown) => send({ t: 'error', code: err instanceof BrowserLaunchError ? err.code : 'browser_launch_failed', message: err instanceof Error ? err.message : String(err) })
     const attach = (browser: RunningBrowser) => {
       if (detached || browser.viewers.has(viewer)) return
       browser.viewers.add(viewer)
@@ -632,7 +698,7 @@ export class BrowserManager {
           return
         }
         await this.handle(browser, message, viewer.conversationId).catch((err: unknown) => {
-          send({ t: 'error', code: 'browser_command_failed', message: err instanceof Error ? err.message : String(err) })
+          send({ t: 'error', code: err instanceof BrowserNavigationError ? 'navigation_failed' : 'browser_command_failed', message: err instanceof Error ? err.message : String(err) })
         })
       },
       detach: () => {
@@ -667,6 +733,10 @@ export class BrowserManager {
       viewer.send({ t: 'state', browser: null, watching: null })
       if (viewer.waiting) this.wait(key, viewer.waiting)
     }
+    // Dropped from this browser at once: its agent's disconnection and its tabs' destruction
+    // still broadcast while it shuts down, which left views showing its last tabs as if it ran
+    // (audit of card #234, n°4).
+    browser.viewers.clear()
     // The sites signed in to during this run are followed from the cookies it leaves.
     if (owner.kind === 'profile') {
       const cookies = await withTimeout(readCookies(browser), 3000).catch(() => null)
@@ -846,6 +916,8 @@ export class BrowserManager {
       if (browser.agents === 0 && browser.viewers.size === 0 && now - browser.lastActivity > IDLE_MS) this.close(browser.owner).catch(ignore)
     }
     this.sweepProfiles().catch(ignore)
+    // A family switched on in settings gets its MCP server within a minute, before any session asks.
+    if (!this.install.mcpEntry() && this.install.engine() && this.familyWanted?.()) this.ensureTools()
   }
 
   /**
@@ -877,10 +949,10 @@ export class BrowserManager {
 
   private async launch(owner: BrowserOwner): Promise<RunningBrowser> {
     if (this.running.size >= MAX_BROWSERS) {
-      throw new Error(`Too many browsers are open (${MAX_BROWSERS}). Close one from Services before opening another.`)
+      throw new BrowserLaunchError('too_many_browsers', `Too many browsers are open (${MAX_BROWSERS}). Close one from Services before opening another.`)
     }
     const engine = this.install.engine()
-    if (!engine) throw new Error('No browser engine is installed. An administrator can install one under Settings › Agent tools.')
+    if (!engine) throw new BrowserLaunchError('no_engine', 'No browser engine is installed. An administrator can install one under Settings › Agent tools.')
 
     let projectId: string | null
     let profile: string
@@ -1164,7 +1236,7 @@ export class BrowserManager {
       return
     }
     if (message.t === 'newTab') {
-      const url = message.url ? withScheme(message.url) : this.homeOf(browser) ?? 'about:blank'
+      const url = message.url ? addressWithScheme(message.url) : this.homeOf(browser) ?? 'about:blank'
       const { targetId } = await browser.cdp.send<{ targetId: string }>('Target.createTarget', { url })
       browser.pinnedTargetId = targetId
       if (conversationId) this.handOver(browser, targetId, conversationId)
@@ -1203,10 +1275,14 @@ export class BrowserManager {
       case 'text':
         await send('Input.insertText', { text: message.text })
         return
-      case 'navigate':
-        await send('Page.navigate', { url: withScheme(message.url) })
+      case 'navigate': {
+        // A page that cannot load (refused, unknown host) answers with an error rather than
+        // failing: said to the person, who otherwise saw nothing happen.
+        const result = await send('Page.navigate', { url: addressWithScheme(message.url) }) as { errorText?: string } | undefined
         if (conversationId) this.handOver(browser, browser.cast?.targetId, conversationId)
+        if (result?.errorText) throw new BrowserNavigationError(result.errorText)
         return
+      }
       case 'home': {
         const home = this.homeOf(browser)
         if (home) await send('Page.navigate', { url: home })
@@ -1339,7 +1415,8 @@ export class BrowserManager {
   }
 
   private broadcastState(browser: RunningBrowser): void {
-    if (browser.viewers.size === 0) return
+    // A browser closing, or replaced since: its state is nobody's any more.
+    if (browser.viewers.size === 0 || this.running.get(browser.key) !== browser) return
     const dto = this.toDto(browser)
     const watching = this.watchedTarget(browser)
     for (const viewer of browser.viewers) viewer.send({ t: 'state', browser: dto, watching })
@@ -1407,7 +1484,9 @@ async function startEngine(engine: BrowserEngine, profile: string, extra: string
     if (port && path) return { child, endpoint: `ws://127.0.0.1:${port}${path}` }
   }
   child.kill()
-  throw new Error(exited ? `The browser engine exited at launch (${engine.path}).` : 'The browser did not start in time.')
+  throw exited
+    ? new BrowserLaunchError('engine_exited', `The browser engine exited at launch (${engine.path}).`)
+    : new BrowserLaunchError('start_timeout', 'The browser did not start in time.')
 }
 
 /**

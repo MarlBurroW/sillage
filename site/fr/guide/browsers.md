@@ -32,18 +32,26 @@ d’outils navigateur dont elles n’ont pas besoin.
 1. Un administrateur ouvre **Réglages › Outils des agents** et active
    **Navigateur** pour toute l’instance. Pour l’extension, la famille s’appelle
    **Ton navigateur**.
-2. En bas de la même page, sous **Outils de navigation**, clique sur
-   **Installer** si les outils ne sont pas prêts. Il télécharge Playwright MCP
-   (quelques Mo) et réutilise un Chrome, un Chromium ou un Edge trouvé sur la machine ; s’il n’y en a
-   aucun, il télécharge aussi un Chromium (environ 170 Mo). **Prêt**
-   s’affiche quand les deux éléments sont là.
+2. Sillage installe tout seul Playwright MCP (quelques Mo) et réutilise un Chrome, un Chromium ou
+   un Edge trouvé sur la machine. S’il n’y en a aucun, un administrateur télécharge un Chromium
+   (environ 170 Mo) : en bas de la même page, sous **Outils de navigation**, il clique sur
+   **Installer**, ou sur **Installer Chromium (environ 170 Mo)** dans l’onglet
+   **Navigateur** d’une conversation. **Prêt** s’affiche quand
+   les deux éléments sont là.
 3. Le propriétaire d’un projet peut choisir autrement pour ce projet, sous
    **Réglages du projet › Agents › Outils des agents** : chaque
    famille suit le réglage de l’instance, ou est forcée sur **Activé** ou
    **Désactivé**.
 
-Les changements s’appliquent au prochain démarrage du CLI d’une session ; les sessions en cours
-gardent ce qu’elles ont reçu.
+Une session reçoit les outils au démarrage de son CLI. Une session qui tournait déjà quand ils sont
+devenus prêts le signale dans son onglet **Navigateur** : son propriétaire clique sur
+**Donner l'accès à l'agent**. Claude les reçoit tout de suite ; les autres agents redémarrent
+à la fin de leur tour, sans perdre la conversation.
+
+L’onglet **Navigateur** dit toujours quand l’agent ne peut pas agir dans le navigateur
+qu’il montre, et pourquoi : outils en cours d’installation, aucun moteur, MCP strict dans cette
+conversation, ou famille désactivée pour le projet. **Pourquoi ?** à côté du message dit
+qui peut y remédier.
 
 ## Suivre le navigateur en direct
 
@@ -58,7 +66,8 @@ barre d’adresse.
    l’agent, clique sur **Prendre la main**. Tes clics et tes touches vont à la page. L’agent
    peut encore agir lui aussi.
 4. Clique sur **Rendre la main à l'agent** quand tu as terminé.
-5. **Fermer le navigateur** arrête le navigateur.
+5. **Fermer le navigateur** arrête le navigateur. Si l’agent s’en sert, une confirmation t’est
+   demandée d’abord : ses onglets et ses connexions partent avec lui.
 
 Un navigateur que personne ne regarde et qu’aucun agent n’utilise se ferme tout seul après dix
 minutes. Tu peux aussi ouvrir une page toi-même avant que l’agent ne commence, pour la préparer :
@@ -107,6 +116,12 @@ Playwright), et **Exporter les cookies** les enregistre. Une session ouverte ail
 refusée : certains sites la lient à l’adresse ou à l’appareil qui s’est connecté.
 **Supprimer** efface les connexions d’un profil.
 
+Ce que tu tapes dans la barre d’adresse va à la page quand c’est une adresse (`localhost:3000`
+s’ouvre en HTTP simple, comme les autres hôtes locaux), et sinon à ton moteur de recherche. Choisis-le
+dans **Réglages › Navigateurs Sillage**, sous **Moteur de recherche** :
+il vaut pour tous les navigateurs Sillage que tu pilotes, et les nouveaux profils prennent sa page
+comme page d’accueil.
+
 ### Garder les connexions en vie
 
 La vue **Sites suivis** d’un profil liste les sites que Sillage suit. Se connecter
@@ -139,6 +154,10 @@ L’agent sait quels profils il peut utiliser, avec leurs descriptions et les si
 connectés, et peut changer de profil lui-même. Il n’atteint que tes profils personnels et ceux du
 projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil : le
 fermer ferme aussi leurs onglets, et une confirmation t’est demandée. Tes connexions restent.
+
+Une conversation qui travaille dans ton profil personnel garde ce navigateur pour toi : les autres
+personnes qui lisent la conversation voient un message à la place de la page, et ne peuvent pas le
+piloter.
 
 ## Prêter ton propre Chrome aux agents
 

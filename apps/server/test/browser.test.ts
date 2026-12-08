@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { openDatabase, runMigrations } from '@sillage/db'
-import { BROWSER_MCP_SERVER_NAME, PLAYWRIGHT_MCP_PACKAGE, PLAYWRIGHT_MCP_VERSION } from '@sillage/protocol'
+import { BROWSER_MCP_SERVER_NAME, PLAYWRIGHT_MCP_PACKAGE, PLAYWRIGHT_MCP_VERSION, addressWithScheme, engineSearchUrl, looksLikeAddress } from '@sillage/protocol'
 import { BrowserManager } from '../src/browser/manager.js'
 import type { Config } from '../src/config.js'
 
@@ -47,4 +47,25 @@ test('sessions get the browser server only once installed, with a per-conversati
   assert.equal(browsers.verify('c1', 'short'), false)
   // Stable across daemon restarts: the key lives in the data directory.
   assert.equal(new BrowserManager(db, config).tokenFor('c1'), token)
+})
+
+test('typed addresses get the scheme a browser would give them, local hosts over plain HTTP', () => {
+  // `localhost:3000` once read as the scheme `localhost:` and went nowhere (card #234 audit, n°3).
+  assert.equal(addressWithScheme('localhost:3000'), 'http://localhost:3000')
+  assert.equal(addressWithScheme('app.localhost:8801/login'), 'http://app.localhost:8801/login')
+  assert.equal(addressWithScheme('127.0.0.1:5173'), 'http://127.0.0.1:5173')
+  assert.equal(addressWithScheme('192.168.1.20'), 'http://192.168.1.20')
+  assert.equal(addressWithScheme('github.com'), 'https://github.com')
+  assert.equal(addressWithScheme('example.com:8443/x'), 'https://example.com:8443/x')
+  assert.equal(addressWithScheme('http://example.com'), 'http://example.com')
+  assert.equal(addressWithScheme('about:blank'), 'about:blank')
+
+  assert.equal(looksLikeAddress('localhost:3000'), true)
+  assert.equal(looksLikeAddress('localhost'), true)
+  assert.equal(looksLikeAddress('sillage.dev/guide'), true)
+  assert.equal(looksLikeAddress('sillage'), false, 'one word is a search')
+  assert.equal(looksLikeAddress('fix login.ts bug'), false, 'spaces make a search')
+
+  assert.equal(engineSearchUrl('duckduckgo', 'a b'), 'https://duckduckgo.com/?q=a%20b')
+  assert.equal(engineSearchUrl('qwant', 'é'), 'https://www.qwant.com/?q=%C3%A9')
 })

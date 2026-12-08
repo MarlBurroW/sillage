@@ -113,7 +113,16 @@ export class BrowserInstall {
   private progress: string | null = null
   private error: string | null = null
 
-  constructor(private readonly root: string) {}
+  /** `onInstalled` runs after each installation that leaves the MCP server in place. */
+  constructor(private readonly root: string, private readonly onInstalled: () => void = () => {}) {}
+
+  get busy(): boolean {
+    return this.installing !== null
+  }
+
+  get lastError(): string | null {
+    return this.error
+  }
 
   /** npm prefix holding `@playwright/mcp` and its Playwright copy. */
   get mcpPrefix(): string {
@@ -169,11 +178,14 @@ export class BrowserInstall {
   }
 
   /**
-   * Installs the pinned MCP server, and a Chromium only when the machine has no usable browser.
-   * Runs in the background: the status reports progress, and a second request joins the first.
+   * Installs the pinned MCP server, and with `engine` a Chromium when the machine has no usable
+   * browser. Runs in the background: the status reports progress, and a second request joins the
+   * first. Sillage installs the MCP server by itself (a small package the family cannot work
+   * without); the engine download, about 170 MB, waits for an administrator.
    */
-  install(): Promise<void> {
-    if (this.installing) return this.installing
+  install({ engine = true }: { engine?: boolean } = {}): Promise<void> {
+    // Joining a server-only run would leave the engine an administrator asked for missing.
+    if (this.installing) return engine ? this.installing.then(() => (this.engine() ? undefined : this.install({ engine }))) : this.installing
     this.error = null
     this.installing = (async () => {
       try {
@@ -182,7 +194,7 @@ export class BrowserInstall {
           this.progress = `npm install ${PLAYWRIGHT_MCP_PACKAGE}@${PLAYWRIGHT_MCP_VERSION}`
           await this.run(resolveBinary('npm'), ['install', '--prefix', this.mcpPrefix, '--no-fund', '--no-audit', '--no-progress', '--omit=dev', `${PLAYWRIGHT_MCP_PACKAGE}@${PLAYWRIGHT_MCP_VERSION}`], {})
         }
-        if (!this.engine()) {
+        if (engine && !this.engine()) {
           // Playwright's CLI from the MCP's own dependency fetches the Chromium revision it expects.
           const cli = join(this.mcpPrefix, 'node_modules', 'playwright', 'cli.js')
           this.progress = 'playwright install chromium'
@@ -195,6 +207,7 @@ export class BrowserInstall {
         this.installing = null
         this.progress = null
       }
+      if (this.mcpEntry()) this.onInstalled()
     })()
     // Callers that do not await (the route answers at once) must not leave an unhandled rejection.
     this.installing.catch(() => {})

@@ -1,6 +1,7 @@
 import { UserBrowserOfferRefusal, type UserBrowserOffers } from '../user-browser/offers.js'
 import type { BrowserManager } from '../browser/manager.js'
-import { BrowserProfileRefusal, listBrowserProfiles, useBrowserProfile } from '../browser/profile-agents.js'
+import { BrowserProfileRefusal, browserMissingNote, listBrowserProfiles, useBrowserProfile } from '../browser/profile-agents.js'
+import { browserToolsAvailability } from '../browser/agent-access.js'
 import { publicUrlOf } from '../settings/app-settings.js'
 import { continueInProject } from '../conversations/continue-in-project.js'
 import { personalMemoryDir, writePersonalMemory } from '../memory/personal.js'
@@ -381,6 +382,12 @@ export class AgentRequests {
       } else if (request.kind === 'list_browser_profiles' || request.kind === 'use_browser_profile') {
         // A session's own browser: its owner's profiles and its project's, nobody else's.
         if (!conversation || !this.browsers) throw new Refusal('This tool is only available from a Sillage session with the browser tools.')
+        // Without the `sillage-browser` server, a profile changes nothing the agent can reach:
+        // answering "your tools now act in it" sent an agent to other browser tools (card #234).
+        if (this.browsers.agentToolsGiven(conversation.id) === false) {
+          const availability = browserToolsAvailability(this.ctx.db, this.ctx.config, this.browsers, conversation)
+          throw new Refusal(availability.available ? browserMissingNote('stale') : browserMissingNote(availability.reason, availability.error))
+        }
         const session = { id: conversation.id, userId: conversation.userId, projectId: conversation.projectId }
         try {
           this.settle(request.id, request.kind === 'list_browser_profiles'
