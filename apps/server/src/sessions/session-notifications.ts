@@ -12,6 +12,7 @@ const NOTIFIABLE: Partial<Record<SillageEvent['type'], string>> = {
   'mcp_install.requested': "L'agent propose d'installer un serveur MCP",
   'skill_install.requested': "L'agent propose d'installer un skill",
   'user_browser.offered': "L'agent propose d'utiliser ton navigateur",
+  'browser.signin_requested': "L'agent a besoin que tu te connectes",
   'turn.completed': "L'agent a terminé",
 }
 
@@ -33,6 +34,7 @@ function requestDetail(event: SillageEvent): string | null {
   if (event.type === 'mcp_install.requested') return clip(event.name)
   if (event.type === 'skill_install.requested') return clip(`${event.name} · ${event.repository}`)
   if (event.type === 'user_browser.offered') return event.purpose ? clip(event.purpose) : null
+  if (event.type === 'browser.signin_requested') return clip(event.reason ? `${event.site} : ${event.reason}` : event.site)
   return null
 }
 
@@ -44,6 +46,7 @@ const REQUEST_KINDS: Partial<Record<SillageEvent['type'], CliRequestKind>> = {
   'mcp_install.requested': 'mcpInstall',
   'skill_install.requested': 'skillInstall',
   'user_browser.offered': 'browserOffer',
+  'browser.signin_requested': 'browserSignin',
 }
 
 /** Notifies owners unless viewing conversations. Sockets are the only reliable presence signal: subscribed tabs already receive live events, so additional system pushes would announce content being read. Errors never propagate because notification failures must not interrupt agents (invariant I1). */

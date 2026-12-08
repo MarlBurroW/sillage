@@ -606,6 +606,26 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     /** The linked browser, “Chrome · macOS”; null when dismissed. */
     label: z.string().nullable().default(null),
   }),
+  /**
+   * An agent asks the user to sign in to a site in its Sillage browser (`request_browser_signin`,
+   * card #234): a login form, a single sign-on, a second factor or a bot check it should not pass
+   * itself. A card opens the panel on the page; the user's answer reaches the agent as a message.
+   */
+  z.object({
+    type: z.literal('browser.signin_requested'),
+    requestId: z.string(),
+    /** Host to sign in to, as the card names it. */
+    site: z.string(),
+    /** Page opened for it in the conversation's browser; null for the tab the agent is on. */
+    url: z.string().nullable().default(null),
+    /** One sentence from the agent on why. */
+    reason: z.string().nullable().default(null),
+  }),
+  z.object({
+    type: z.literal('browser.signin_resolved'),
+    requestId: z.string(),
+    outcome: z.enum(['done', 'dismissed']),
+  }),
 
   /**
    * An agent proposes a skill from a git repository through the Sillage tool `install_skill`.

@@ -3,6 +3,7 @@ import { UserBrowserOffers } from './user-browser/offers.js'
 import { createUserBrowserHub } from './user-browser/service.js'
 import { BrowserManager } from './browser/manager.js'
 import { handToolsToWarmSessions } from './browser/agent-access.js'
+import { BrowserSigninRequests } from './browser/signin-requests.js'
 import { familyWantedAnywhere } from './agents/agent-tools.js'
 import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -155,6 +156,8 @@ async function main(): Promise<void> {
   // running sessions that started without it get it as soon as it is there (card #234).
   browsers.familyWanted = () => familyWantedAnywhere(db, config, 'browser')
   browsers.onToolsReady(() => handToolsToWarmSessions(db, config, browsers, sessions))
+  // Agents asking the user to sign in to a site, answered from a card in the conversation.
+  browsers.signins = new BrowserSigninRequests(log, sessions, browsers)
   // The user's own browsers (tool family `userBrowser`), driven through the Sillage extension.
   const userBrowsers = createUserBrowserHub(db, config)
   sessions.setUserBrowsers(userBrowsers)

@@ -141,6 +141,16 @@ export interface UserBrowserOfferItem {
   label: string | null
 }
 
+/** The agent's request that the user sign in to a site in its browser (card #234), open or answered. */
+export interface BrowserSigninItem {
+  kind: 'browser_signin'
+  id: string
+  site: string
+  url: string | null
+  reason: string | null
+  status: 'pending' | 'done' | 'dismissed'
+}
+
 /** A library skill proposed by the agent from a repository, read at a fixed commit. */
 export interface SkillInstallItem {
   kind: 'skill_install'
@@ -244,6 +254,7 @@ export type ChatItem = (
   | ElicitationItem
   | McpInstallItem
   | UserBrowserOfferItem
+  | BrowserSigninItem
   | SkillInstallItem
   | PlanItem
   | ErrorItem
@@ -1292,6 +1303,17 @@ export function applyEvent(
       if (index !== -1) {
         replaceItem(state, index, { ...(state.items[index] as UserBrowserOfferItem), status: event.outcome, label: event.label ?? null })
       }
+      break
+    }
+
+    case 'browser.signin_requested': {
+      appendItem(state, { kind: 'browser_signin', id: event.requestId, site: event.site, url: event.url ?? null, reason: event.reason ?? null, status: 'pending' })
+      break
+    }
+
+    case 'browser.signin_resolved': {
+      const index = findLastIndex(state.items, (item) => item.kind === 'browser_signin' && item.id === event.requestId)
+      if (index !== -1) replaceItem(state, index, { ...(state.items[index] as BrowserSigninItem), status: event.outcome })
       break
     }
 

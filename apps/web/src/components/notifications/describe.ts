@@ -34,6 +34,7 @@ const REQUEST_TITLES: Record<CliRequestKind, MessageKey> = {
   mcpInstall: 'toast.cli.mcpInstall',
   skillInstall: 'toast.cli.skillInstall',
   browserOffer: 'toast.cli.browserOffer',
+  browserSignin: 'toast.cli.browserSignin',
 }
 
 /**

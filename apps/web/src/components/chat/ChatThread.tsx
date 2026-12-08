@@ -12,6 +12,7 @@ import { ElicitationPrompt } from './ElicitationPrompt'
 import { McpInstallPrompt } from './McpInstallPrompt'
 import { SkillInstallPrompt } from './SkillInstallPrompt'
 import { UserBrowserOfferCard } from './UserBrowserOfferCard'
+import { BrowserSigninCard } from './BrowserSigninCard'
 import { MessageBubble } from './MessageBubble'
 import { PermissionPrompt } from './PermissionPrompt'
 import { PlanReview } from './PlanReview'
@@ -208,6 +209,8 @@ export function ChatThread({
             )
           case 'user_browser_offer':
             return <UserBrowserOfferCard key={item.id} conversationId={conversationId} item={item} />
+          case 'browser_signin':
+            return <BrowserSigninCard key={item.id} conversationId={conversationId} item={item} />
           case 'skill_install':
             return (
               <SkillInstallPrompt

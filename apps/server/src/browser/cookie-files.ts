@@ -25,6 +25,11 @@ export function toCookieFile(cookie: CdpCookie): BrowserCookieExport {
   }
 }
 
+/** A browser's own cookie as DevTools sets it in another browser; null once expired. */
+export function toCookieParam(cookie: CdpCookie, now = Date.now()): CdpCookieParam | null {
+  return fromCookieFile(toCookieFile(cookie), now)
+}
+
 function sameSiteOf(value: string | null | undefined): CdpCookieParam['sameSite'] {
   switch ((value ?? '').toLowerCase()) {
     case 'strict': return 'Strict'

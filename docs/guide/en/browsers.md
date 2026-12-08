@@ -145,7 +145,22 @@ delete the profile's cookies and stored data for that site too.
    {{ui:browser.open}}: {{ui:browser.profile.none}}, one of your personal profiles, or one of the
    project's.
 3. Once it is open, the profile badge in the tab's bar opens a menu to switch the browser, and the
-   agent's, to another profile.
+   agent's, to another profile. Each profile shows the sites it is signed in to;
+   {{ui:browser.profile.manage}} leads to the settings.
+
+### Keep a sign-in made in the conversation's browser
+
+You can sign in right in the conversation's own browser, without going to the settings first. A
+badge then shows next to the profile, {{ui:browser.keep.chip.one}}:
+
+1. Click it, or choose {{ui:browser.keep.menu}} in the profile menu.
+2. Tick the sites to keep and choose the {{ui:browser.keep.target}}: an existing one, or
+   {{ui:browser.keep.new}} with its name.
+3. Click {{ui:browser.keep.submit}}. The conversation then works in that profile, on the same page,
+   and its agent stays signed in there once this browser closes.
+
+The sign-ins move with their cookies: a site that keeps its session elsewhere asks you to sign in
+once more. Closing the conversation's browser while sign-ins are not kept asks you first.
 
 The agent knows which profiles it can use, with their descriptions and the sites they are signed
 in to, and can switch profile itself. It only reaches your own personal profiles and the
@@ -156,6 +171,14 @@ profile's browser closes their tabs there too, and you are asked to confirm. You
 
 A conversation working in your personal profile keeps that browser yours: other people who read the
 conversation see a message instead of the page, and cannot drive it.
+
+### When the agent needs you to sign in
+
+On a login form, a company's single sign-on, a second factor or a bot check, the agent does not
+ask for your password: it opens the page in its browser and posts a card in the conversation.
+Click {{ui:browser.signin.open}}, sign in in the panel, then {{ui:browser.signin.done}}: the agent
+gets the hand back and continues. {{ui:browser.signin.dismiss}} tells it to do without. Only the
+conversation's owner answers.
 
 ## Lend your own Chrome to agents
 

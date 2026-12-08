@@ -1,5 +1,5 @@
 ---
-source: 31c2f02f66d2
+source: f79497379a62
 title: Donner un navigateur aux agents
 nav: Navigateurs
 summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
@@ -153,7 +153,23 @@ pour supprimer aussi les cookies et les données stockées du profil pour ce sit
    {{ui:browser.open}} : {{ui:browser.profile.none}}, un de tes profils personnels, ou un de ceux du
    projet.
 3. Une fois ouvert, le badge de profil dans la barre de l’onglet ouvre un menu pour faire passer le
-   navigateur, et celui de l’agent, sur un autre profil.
+   navigateur, et celui de l’agent, sur un autre profil. Chaque profil y montre les sites où il est
+   connecté ; {{ui:browser.profile.manage}} mène aux réglages.
+
+### Garder une connexion faite dans le navigateur de la conversation
+
+Tu peux te connecter directement dans le navigateur propre à la conversation, sans passer d’abord
+par les réglages. Un badge apparaît alors à côté du profil, {{ui:browser.keep.chip.one}} :
+
+1. Clique dessus, ou choisis {{ui:browser.keep.menu}} dans le menu du profil.
+2. Coche les sites à garder et choisis le {{ui:browser.keep.target}} : un profil existant, ou
+   {{ui:browser.keep.new}} avec son nom.
+3. Clique sur {{ui:browser.keep.submit}}. La conversation travaille ensuite dans ce profil, sur la
+   même page, et son agent y reste connecté une fois ce navigateur fermé.
+
+Les connexions passent avec leurs cookies : un site qui garde sa session ailleurs te demandera de te
+reconnecter une fois. Fermer le navigateur de la conversation alors que des connexions ne sont pas
+gardées te demande d’abord une confirmation.
 
 L’agent sait quels profils il peut utiliser, avec leurs descriptions et les sites où ils sont
 connectés, et peut changer de profil lui-même. Il n’atteint que tes profils personnels et ceux du
@@ -166,6 +182,15 @@ restent.
 Une conversation qui travaille dans ton profil personnel garde ce navigateur pour toi : les autres
 personnes qui lisent la conversation voient un message à la place de la page, et ne peuvent pas le
 piloter.
+
+### Quand l’agent a besoin que tu te connectes
+
+Devant un formulaire de connexion, une authentification unique d’entreprise, un second facteur ou un
+contrôle anti-robot, l’agent ne te demande pas ton mot de passe : il ouvre la page dans son
+navigateur et pose une carte dans la conversation. Clique sur {{ui:browser.signin.open}},
+connecte-toi dans le panneau, puis sur {{ui:browser.signin.done}} : l’agent reprend la main et
+continue. {{ui:browser.signin.dismiss}} lui dit de s’en passer. Seul le propriétaire de la
+conversation répond.
 
 ## Prêter ton propre Chrome aux agents
 

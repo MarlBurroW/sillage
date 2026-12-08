@@ -26,6 +26,7 @@ import { FaviconStore } from './favicons.js'
 import { BrowserHistory } from './history.js'
 import { profileReachable } from './profile-agents.js'
 import { BrowserSiteKeeper } from './sites.js'
+import type { BrowserSigninRequests } from './signin-requests.js'
 
 /** Each browser costs a few hundred MB; past this, a new one is refused with an explanation. */
 const MAX_BROWSERS = 6
@@ -392,6 +393,8 @@ export class BrowserManager {
   private autoInstallFailedAt = 0
   /** Whether some project or the instance has the family on; set by `main.ts`, absent in tests. */
   familyWanted: (() => boolean) | null = null
+  /** Agents' requests that the user sign in to a site; set by `main.ts`, absent in tests. */
+  signins: BrowserSigninRequests | null = null
 
   constructor(private readonly db: Db, private readonly config: Config) {
     const root = join(config.paths.data, 'browser')
@@ -1639,11 +1642,20 @@ export class BrowserManager {
    * page: a shared profile's other tabs are not its own (card #234). Never while an agent works on
    * a profile's screen tab, whose tab that may be.
    */
-  private async openIn(browser: RunningBrowser, scope: string): Promise<void> {
+  private async openIn(browser: RunningBrowser, scope: string, url?: string): Promise<void> {
     const home = this.homeOf(browser)
+    // A page for a conversation's own browser (a sign-in its agent asks for): a tab of its own.
+    if (browser.owner.kind === 'conversation' && url) {
+      const { targetId } = await browser.cdp.send<{ targetId: string }>('Target.createTarget', { url, newWindow: true })
+      this.scope(browser, scope).active = targetId
+      await this.refreshCasts(browser)
+      this.broadcastState(browser)
+      return
+    }
     if (browser.owner.kind === 'profile' && scope !== PROFILE_SCREEN) {
-      if (this.visibleTabs(browser, scope).length > 0) return
-      const { targetId } = await browser.cdp.send<{ targetId: string }>('Target.createTarget', { url: home ?? 'about:blank', newWindow: true })
+      // A page to carry over (the one a person kept the sign-ins of) opens whatever tabs exist.
+      if (!url && this.visibleTabs(browser, scope).length > 0) return
+      const { targetId } = await browser.cdp.send<{ targetId: string }>('Target.createTarget', { url: url ?? home ?? 'about:blank', newWindow: true })
       this.giveTab(browser, targetId, scope)
       this.scope(browser, scope).active = targetId
       await this.refreshCasts(browser)
@@ -1677,10 +1689,29 @@ export class BrowserManager {
    * a conversation, with a tab of the conversation's own; else on its home page when it is a
    * profile's showing only its blank launch tab.
    */
-  async openFor(owner: BrowserOwner, conversationId?: string): Promise<void> {
+  async openFor(owner: BrowserOwner, conversationId?: string, url?: string): Promise<void> {
     const browser = await this.ensure(owner)
     browser.lastActivity = Date.now()
-    await this.openIn(browser, conversationId ?? PROFILE_SCREEN)
+    await this.openIn(browser, conversationId ?? PROFILE_SCREEN, url)
+  }
+
+  /**
+   * The cookies of a conversation's own browser, values included, for a person keeping its
+   * sign-ins in a profile (card #234); null when it does not run.
+   */
+  async conversationCookies(conversationId: string): Promise<CdpCookie[] | null> {
+    const browser = this.running.get(keyOf({ kind: 'conversation', conversationId }))
+    if (!browser) return null
+    return (await browser.cdp.send<{ cookies: CdpCookie[] }>('Storage.getCookies')).cookies
+  }
+
+  /** The page a conversation's own browser shows its views, to open again elsewhere; null when blank or closed. */
+  watchedUrl(conversationId: string): string | null {
+    const browser = this.running.get(keyOf({ kind: 'conversation', conversationId }))
+    if (!browser) return null
+    const targetId = this.watchedTarget(browser, conversationId)
+    const url = targetId ? browser.tabs.get(targetId)?.url : undefined
+    return url && /^https?:/.test(url) ? url : null
   }
 
   /**

@@ -102,7 +102,8 @@ export function BrowserProfileSites({ profile }: { profile: BrowserProfileDto })
           <Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-browser-site-add>{t('browserSites.add')}</Button>
         </> : null}
       </div>
-      {data === undefined ? null : sites.length === 0 ? (
+      {/* Signed in somewhere already: the detected sites below say so, not an empty state above them. */}
+      {data === undefined || (sites.length === 0 && profile.canEdit && data.detected.length > 0) ? null : sites.length === 0 ? (
         <EmptyState icon={<Globe size={22} />} title={t('browserSites.empty')} description={t(profile.canEdit ? 'browserSites.empty.owner' : 'browserSites.empty.member')} />
       ) : (
         <SettingsGroup title={t('browserSites.followed')} count={sites.length}>

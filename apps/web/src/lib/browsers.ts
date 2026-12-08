@@ -2,6 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   BrowserAgentAccessDto,
+  BrowserSigninsDto,
+  KeepBrowserSigninsDto,
   BrowserClientMessage,
   BrowserCookieImportResultDto,
   BrowserDto,
@@ -179,6 +181,48 @@ export function useBrowserProfile(profileId: string, enabled = true) {
     enabled,
     // Scheduled site visits change how many sites need the person.
     refetchInterval: 30_000,
+  })
+}
+
+/**
+ * Sites the conversation's own browser looks signed in to, while it runs (card #234): what the
+ * panel offers to keep in a profile before the browser closes and forgets them.
+ */
+export function useConversationSignins(conversationId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['conversation-browser-signins', conversationId],
+    queryFn: () => api.get<BrowserSigninsDto>(`/api/conversations/${conversationId}/browser/signins`),
+    enabled: conversationId !== null && enabled,
+    refetchInterval: 5000,
+    select: (data) => data.sites,
+  })
+}
+
+/**
+ * Keeps the chosen sign-ins of a conversation's own browser in a profile, a new one created first
+ * when named; the conversation then works in that profile, on the page it showed.
+ */
+export function useKeepSignins(conversationId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ domains, profileId, newProfileName }: { domains: string[]; profileId: string | null; newProfileName: string | null }) => {
+      const target = profileId ?? (await api.post<BrowserProfileDto>('/api/browser-profiles', { name: newProfileName ?? '' })).id
+      return api.post<KeepBrowserSigninsDto>(`/api/conversations/${conversationId}/browser/keep-signins`, { profileId: target, domains })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: PROFILES_KEY })
+      void queryClient.invalidateQueries({ queryKey: PANEL_PROFILES_KEY })
+      void queryClient.invalidateQueries({ queryKey: ['conversation-browser-signins', conversationId] })
+      void queryClient.invalidateQueries({ queryKey: LIST_KEY })
+    },
+  })
+}
+
+/** Answers an agent's request to sign in: done, or not now; the agent gets the answer as a message. */
+export function useResolveBrowserSignin(conversationId: string) {
+  return useMutation({
+    mutationFn: ({ requestId, outcome }: { requestId: string; outcome: 'done' | 'dismissed' }) =>
+      api.post<void>(`/api/conversations/${encodeURIComponent(conversationId)}/browser/signin/${encodeURIComponent(requestId)}`, { outcome }),
   })
 }
 

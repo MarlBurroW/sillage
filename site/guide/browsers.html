@@ -210,8 +210,21 @@ delete the profile's cookies and stored data for that site too.</p>
 <span class="ui-path"><span class="ui">Open the browser</span></span>: <span class="ui-path"><span class="ui">No profile</span></span>, one of your personal profiles, or one of the
 project's.</li>
 <li>Once it is open, the profile badge in the tab's bar opens a menu to switch the browser, and the
-agent's, to another profile.</li>
+agent's, to another profile. Each profile shows the sites it is signed in to;
+<span class="ui-path"><span class="ui">Manage profiles</span></span> leads to the settings.</li>
 </ol>
+<h3 id="keep-a-sign-in-made-in-the-conversation-s-browser">Keep a sign-in made in the conversation's browser<a class="anchor" href="#keep-a-sign-in-made-in-the-conversation-s-browser" aria-label="Link to this section">#</a></h3>
+<p>You can sign in right in the conversation's own browser, without going to the settings first. A
+badge then shows next to the profile, <span class="ui-path"><span class="ui">1 sign-in to keep</span></span>:</p>
+<ol>
+<li>Click it, or choose <span class="ui-path"><span class="ui">Keep my sign-ins…</span></span> in the profile menu.</li>
+<li>Tick the sites to keep and choose the <span class="ui-path"><span class="ui">Profile</span></span>: an existing one, or
+<span class="ui-path"><span class="ui">New profile</span></span> with its name.</li>
+<li>Click <span class="ui-path"><span class="ui">Keep</span></span>. The conversation then works in that profile, on the same page,
+and its agent stays signed in there once this browser closes.</li>
+</ol>
+<p>The sign-ins move with their cookies: a site that keeps its session elsewhere asks you to sign in
+once more. Closing the conversation's browser while sign-ins are not kept asks you first.</p>
 <p>The agent knows which profiles it can use, with their descriptions and the sites they are signed
 in to, and can switch profile itself. It only reaches your own personal profiles and the
 profiles of the conversation's project. Several conversations can share one profile's browser:
@@ -220,6 +233,12 @@ with its conversation. A conversation's tab is driven from that conversation's p
 profile's browser closes their tabs there too, and you are asked to confirm. Your sign-ins stay.</p>
 <p>A conversation working in your personal profile keeps that browser yours: other people who read the
 conversation see a message instead of the page, and cannot drive it.</p>
+<h3 id="when-the-agent-needs-you-to-sign-in">When the agent needs you to sign in<a class="anchor" href="#when-the-agent-needs-you-to-sign-in" aria-label="Link to this section">#</a></h3>
+<p>On a login form, a company's single sign-on, a second factor or a bot check, the agent does not
+ask for your password: it opens the page in its browser and posts a card in the conversation.
+Click <span class="ui-path"><span class="ui">Open the browser</span></span>, sign in in the panel, then <span class="ui-path"><span class="ui">Done, I'm signed in</span></span>: the agent
+gets the hand back and continues. <span class="ui-path"><span class="ui">Not now</span></span> tells it to do without. Only the
+conversation's owner answers.</p>
 <h2 id="lend-your-own-chrome-to-agents">Lend your own Chrome to agents<a class="anchor" href="#lend-your-own-chrome-to-agents" aria-label="Link to this section">#</a></h2>
 <p>With the Sillage extension for Chrome, agents open tabs in your own browser, signed in to your
 accounts, while you allow it. They work in background tabs, framed in Sillage's colours. This

@@ -10,6 +10,8 @@ import { browserToolsAvailability, handToolsToWarmSessions } from '../src/browse
 import { BrowserManager } from '../src/browser/manager.js'
 import { browserMissingNote, browserToolsNote } from '../src/browser/profile-agents.js'
 import type { Config } from '../src/config.js'
+import { EventLog } from '../src/events/event-log.js'
+import { BrowserSigninRefusal, BrowserSigninRequests, pendingSignin } from '../src/browser/signin-requests.js'
 
 /**
  * Card #234: a session whose CLI lacked the `sillage-browser` server was offered the panel's
@@ -123,4 +125,32 @@ test('what happened to its browser reaches the agent once, the latest of each ki
   assert.deepEqual(browsers.takeNotes('c1'), ['opened /b', 'closed'])
   assert.deepEqual(browsers.takeNotes('c1'), [], 'said once')
   assert.deepEqual(browsers.takeNotes('c2'), ['other conversation'])
+})
+
+test('an agent asks the user to sign in: the page opens in its browser, one request at a time, and the answer comes back as a message', async (t) => {
+  const { db, browsers, conversation } = await harness(t)
+  conversation('c1')
+  const log = new EventLog(db)
+  const opened: Array<{ conversationId?: string; url?: string }> = []
+  browsers.openFor = async (_owner, conversationId, url) => { opened.push({ conversationId, url }) }
+  const released: string[] = []
+  browsers.releaseControl = (conversationId) => { released.push(conversationId) }
+  const sent: string[] = []
+  const signins = new BrowserSigninRequests(log, { sendMessage: async (_id: string, _key: string, text: string) => { sent.push(text) }, notifyRequest: () => {} } as never, browsers)
+
+  await assert.rejects(signins.request({ id: 'c1' }, { url: 'ftp://files.example.com' }), BrowserSigninRefusal)
+  await assert.rejects(signins.request({ id: 'c1' }, {}), BrowserSigninRefusal, 'a page or a site is needed')
+  const answer = await signins.request({ id: 'c1' }, { url: 'sso.example.com/login', reason: 'Spark needs your account' })
+  assert.match(answer, /End your turn now/)
+  assert.deepEqual(opened, [{ conversationId: 'c1', url: 'https://sso.example.com/login' }], 'the page opens in the conversation\'s browser')
+  await assert.rejects(signins.request({ id: 'c1' }, { site: 'other.example.com' }), BrowserSigninRefusal, 'one request at a time')
+
+  const pending = pendingSignin(log, 'c1')
+  assert.equal(pending?.site, 'sso.example.com')
+  assert.equal(await signins.resolve('c1', 'not-it', 'done'), false)
+  assert.equal(await signins.resolve('c1', pending!.requestId, 'done'), true)
+  assert.equal(pendingSignin(log, 'c1'), null)
+  assert.deepEqual(released, ['c1'], 'the hand goes back to the agent')
+  assert.match(sent[0] ?? '', /signed in to sso\.example\.com/)
+  assert.equal(await signins.resolve('c1', pending!.requestId, 'dismissed'), false, 'answered once')
 })

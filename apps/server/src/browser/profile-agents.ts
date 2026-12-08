@@ -158,7 +158,7 @@ export function useBrowserProfile(db: Db, browsers: BrowserManager, session: Pro
  * browser from Sillage's panel, and the profiles it may sign in through, if any.
  */
 export function browserToolsNote(db: Db, session: ProfileSession): string {
-  const panel = 'The user can open your browser from Sillage\'s Browser panel and prepare a page there for you (sign in, open a form): when they mention a page they opened, call `browser_tabs` to list the tabs and select it before acting.'
+  const panel = 'The user can open your browser from Sillage\'s Browser panel and prepare a page there for you (sign in, open a form): when they mention a page they opened, call `browser_tabs` to list the tabs and select it before acting. When a page needs their account (a login form, single sign-on, a second factor, a bot check), call `request_browser_signin` rather than asking for credentials or trying to pass it.'
   const profiles = browserProfilesNote(db, session)
   return [panel, profiles, OTHER_BROWSERS].filter((part) => part !== null).join('\n\n')
 }

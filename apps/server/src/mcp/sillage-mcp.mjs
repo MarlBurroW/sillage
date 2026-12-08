@@ -168,6 +168,8 @@ const REQUEST_WAIT_MS = {
   offer_user_browser: 15000,
   list_browser_profiles: 15000,
   use_browser_profile: 15000,
+  // Opening the page may start the conversation's browser first.
+  request_browser_signin: 30000,
   // skills.sh answers within its own 8 s timeout.
   search_skills: 20000,
   // A proposal shallow-clones the repository; Codex gives up on a tool call after 60 s by default.
@@ -1338,6 +1340,19 @@ const TOOLS = [
     },
   },
   {
+    name: 'request_browser_signin',
+    description:
+      "Ask the user to sign in to a site in your `sillage-browser` browser when a page needs their account: a login form, a company's single sign-on, a second factor, a captcha or bot check. Opens the page in a tab of your browser and posts a card in this conversation that takes the user there; never ask for their password nor type it yourself. Returns immediately: end your turn. Their answer arrives as a message once they are done; then check the page and continue.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Page to sign in on. Omit to use the tab you are on.' },
+        site: { type: 'string', description: 'The site, as the user knows it, when `url` is omitted (e.g. `spark.example.com`).' },
+        reason: { type: 'string', description: 'One sentence for the user on what you need the account for (at most 300 characters).' },
+      },
+    },
+  },
+  {
     name: 'search_skills',
     description:
       "Search for a skill (packaged instructions, sometimes with scripts, that a CLI loads when a task calls for it): in the Sillage skill library this session already receives, in the library's registered git sources, and on skills.sh, the public directory. Use when the user asks for a skill or a task would clearly benefit from one. Returns what each result needs for install_skill.",
@@ -1618,6 +1633,7 @@ function personalTools() {
     // A personal discussion reaches the account's own browser profiles.
     TOOLS.find(tool => tool.name === 'list_browser_profiles'),
     TOOLS.find(tool => tool.name === 'use_browser_profile'),
+    TOOLS.find(tool => tool.name === 'request_browser_signin'),
     ...PERSONAL_TOOLS,
   ]
 }
@@ -1645,10 +1661,11 @@ const SESSION_ONLY_TOOLS = new Set([
   'offer_user_browser',
   'list_browser_profiles',
   'use_browser_profile',
+  'request_browser_signin',
 ])
 
 /** Session tools a personal discussion keeps, though it runs without a project. */
-const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile'])
+const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin'])
 
 /** Tools permitting some calls without projects. */
 const PROJECT_OPTIONAL_TOOLS = new Set(['count_active_sessions', 'read_instructions', 'edit_instructions', 'write_instructions'])
@@ -1696,7 +1713,7 @@ function globalTools() {
 /** Global call project set in `callScope().projectId` and `callScope().memoryDir`, or rejection returned unchanged. Resolve by ID, exact name, then unique approximate name; guessing between two would write to the wrong project. */
 function selectProject(name, args) {
   if (name === 'list_projects') return null
-  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile'].includes(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
+  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin'].includes(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
     callScope().projectId = ''
     callScope().memoryDir = join(MEMORY_ROOT, 'users', USER.id)
     return null
@@ -3831,6 +3848,7 @@ async function callTool(name, args) {
     name === 'offer_user_browser' ||
     name === 'list_browser_profiles' ||
     name === 'use_browser_profile' ||
+    name === 'request_browser_signin' ||
     name === 'search_skills' ||
     name === 'install_skill' ||
     name === 'message_session' ||

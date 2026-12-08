@@ -63,7 +63,7 @@ export const SILLAGE_TOOL_FAMILIES: Record<AgentToolFamily, readonly string[]> =
   instructions: ['read_instructions', 'edit_instructions', 'write_instructions'],
   project: ['set_project_image', 'attach_project_folder', 'list_project_folders', 'list_mcp_servers', 'install_mcp_server', 'search_skills', 'install_skill'],
   /** The browser tools are a server of their own; these choose which browser they act in. */
-  browser: ['list_browser_profiles', 'use_browser_profile'],
+  browser: ['list_browser_profiles', 'use_browser_profile', 'request_browser_signin'],
   /** Offered while the account has no linked browser; the browser tools are a server of their own. */
   userBrowser: ['offer_user_browser'],
 }

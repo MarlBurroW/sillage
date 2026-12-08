@@ -96,6 +96,8 @@ try {
   const insert = (payload) => db.prepare('INSERT INTO events (conversation_id, seq, ts, type, payload) VALUES (?, ?, ?, ?, ?)').run(conversation.id, ++seq, Date.now(), payload.type, JSON.stringify(payload))
   insert({ type: 'tool.started', toolCallId: 'browser-check', name: 'mcp__sillage-browser__browser_navigate', input: { url: 'http://example.test/' }, parentToolCallId: null })
   insert({ type: 'tool.completed', toolCallId: 'browser-check', output: 'Navigated', isError: false, durationMs: 420 })
+  // The agent asks the user to sign in (card #234): its card in the thread.
+  insert({ type: 'browser.signin_requested', requestId: 'signin-check', site: 'spark.example.com', url: null, reason: 'Pour télécharger les classeurs des services.' })
   db.prepare('UPDATE conversations SET last_seq = ? WHERE id = ?').run(seq, conversation.id)
   db.close()
   server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
@@ -191,6 +193,11 @@ try {
 
   // The agent opens a page through Playwright MCP.
   const site = createHttpServer((request, response) => {
+    // A sign-in, by a session-like cookie, for the panel to offer keeping it.
+    if (request.url === '/set') {
+      response.writeHead(302, { 'set-cookie': 'sess=kept; Path=/', location: '/' }).end()
+      return
+    }
     response.setHeader('content-type', 'text/html')
     response.end('<title>Login</title><body style="font:20px sans-serif"><h1 style="position:absolute;left:40px;top:20px;margin:0">Sign in</h1><input id="name" placeholder="Name" style="position:absolute;left:40px;top:100px;width:200px;height:40px;font-size:20px"><button id="b" style="position:absolute;left:260px;top:100px;height:40px;font-size:20px" onclick="document.title=\'hello \'+document.getElementById(\'name\').value">Continue</button></body>')
   }).listen(0, '127.0.0.1')
@@ -244,6 +251,12 @@ try {
         await shortcut.waitFor({ timeout: 60000 })
         await shortcut.scrollIntoViewIfNeeded()
         await page.screenshot({ path: join(shots, `thread-${name}-${theme}.png`) })
+        if (first) {
+          const card = page.locator('[data-browser-signin]')
+          await card.scrollIntoViewIfNeeded()
+          assert.match(await card.innerText(), /spark\.example\.com/)
+          await card.screenshot({ path: join(shots, `signin-card-${name}-${theme}.png`) })
+        }
         await shortcut.click()
         const view = page.locator('[data-browser-view] img')
         await view.waitFor({ timeout: 30000 })
@@ -303,6 +316,25 @@ try {
           assert.match(await page.locator('[data-browser-profile-badge]').innerText(), /Sans profil/)
           await page.waitForTimeout(500)
           await page.screenshot({ path: join(shots, `open-${name}-${theme}.png`) })
+          // Signed in there: the panel offers to keep it; closing first asks (card #234, lot 3).
+          await page.locator('[data-browser-address]').fill(`http://127.0.0.1:${site.address().port}/set`)
+          await page.locator('[data-browser-address]').press('Enter')
+          await page.locator('[data-browser-keep]').waitFor({ timeout: 20000 })
+          await page.screenshot({ path: join(shots, `keep-chip-${name}-${theme}.png`) })
+          await page.locator('[data-browser-close]').click()
+          await page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'Fermer sans garder' }).waitFor()
+          await page.screenshot({ path: join(shots, `close-unsaved-${name}-${theme}.png`) })
+          await page.keyboard.press('Escape')
+          await page.locator('[data-browser-profile-badge]').click()
+          await page.getByRole('menuitem', { name: /Garder mes connexions/ }).waitFor()
+          await page.screenshot({ path: join(shots, `profile-menu-${name}-${theme}.png`) })
+          await page.getByRole('menuitem', { name: /Garder mes connexions/ }).click()
+          await page.locator('[data-keep-signins-name]').fill('Spark')
+          await page.screenshot({ path: join(shots, `keep-dialog-${name}-${theme}.png`) })
+          await page.getByRole('button', { name: 'Garder', exact: true }).click()
+          await page.locator('[data-browser-profile-badge]').filter({ hasText: 'Profil Spark' }).waitFor({ timeout: 60000 })
+          await page.waitForTimeout(800)
+          await page.screenshot({ path: join(shots, `kept-${name}-${theme}.png`) })
           // Closed when no longer needed; then opened in the profile chosen beside the button.
           await page.locator('[data-browser-close]').click()
           await page.locator('[data-browser-open]').waitFor({ timeout: 30000 })

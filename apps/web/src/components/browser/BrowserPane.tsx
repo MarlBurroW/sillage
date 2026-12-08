@@ -1,16 +1,16 @@
-import { Check, ChevronDown, Globe, Keyboard, LoaderCircle, MonitorPlay, Power, X } from 'lucide-react'
+import { Check, ChevronDown, Globe, Keyboard, KeyRound, LoaderCircle, MonitorPlay, Power, Settings2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { BrowserClientMessage, BrowserTabDto } from '@sillage/protocol'
 import { AgentAccessBanner, accessProblem } from './AgentAccess'
-import { browserProfilePath, useBrowserAgentAccess, useBrowserLive, useBrowserProfile, useBrowserProfileSites, useCloseBrowser, useConversationBrowserProfiles, useSetConversationBrowserProfile, type BrowserTarget } from '../../lib/browsers'
+import { KeepSigninsDialog } from './KeepSignins'
+import { browserProfilePath, useBrowserAgentAccess, useBrowserLive, useConversationSignins, useBrowserProfile, useBrowserProfileSites, useCloseBrowser, useConversationBrowserProfiles, useSetConversationBrowserProfile, type BrowserTarget } from '../../lib/browsers'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useMediaQuery } from '../../lib/viewport'
 import { BrowserBookmarks, BrowserTabs, BrowserToolbar } from './BrowserChrome'
 import { PhoneKeyboard, useFitViewport, useTouchGesture } from './touch-driving'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, InfoHint, Menu, MenuItem, MenuLabel, Select, cx } from '../ui'
-import { Tooltip } from '../ui/Tooltip'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, InfoHint, Menu, MenuItem, MenuLabel, MenuSeparator, Select, cx } from '../ui'
 
 /**
  * The server's errors in the interface's language, by code; its English message stays the detail
@@ -113,6 +113,13 @@ export function BrowserPane({ target, onSites }: {
   // Closing the conversation's own browser while its agent works there wipes its tabs and sign-ins.
   const [closingInUse, setClosingInUse] = useState(false)
   const [closingTab, setClosingTab] = useState<BrowserTabDto | null>(null)
+  // Sign-ins made in the conversation's own browser, which closing it forgets unless kept (card #234).
+  const ownBrowser = !own && live.browser !== null && live.browser.profile === null
+  // A disabled query keeps its last answer: once in a profile, there is nothing left to keep.
+  const { data: signinData } = useConversationSignins(conversationId, ownBrowser)
+  const signins = ownBrowser ? signinData ?? [] : []
+  const [keeping, setKeeping] = useState(false)
+  const [closingUnsaved, setClosingUnsaved] = useState(false)
   const image = useRef<HTMLImageElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const address = useRef<HTMLInputElement | null>(null)
@@ -309,10 +316,18 @@ export function BrowserPane({ target, onSites }: {
         <Keyboard size={15} />
       </IconButton>
     ) : null}
+    {/* Sign-ins made here, not kept yet: one click from keeping them (card #234). */}
+    {!own && signins.length ? (
+      <button type="button" onClick={() => setKeeping(true)} className="rounded-full focus-visible:outline-2 focus-visible:outline-accent" data-browser-keep>
+        <Badge tone="caution"><KeyRound size={11} aria-hidden />{t(signins.length > 1 ? 'browser.keep.chip.other' : 'browser.keep.chip.one', { count: signins.length })}</Badge>
+      </button>
+    ) : null}
     {own ? null : <ProfileBadge
       current={live.browser.profile}
       choices={choices?.profiles ?? []}
       onChoose={(profileId) => { if (profileId !== (live.browser?.profile?.id ?? null)) setProfile.mutate({ profileId, open: true }) }}
+      onKeep={signins.length ? () => setKeeping(true) : undefined}
+      onManage={() => navigate('/settings/navigateurs-sillage')}
     />}
     {own ? (
       <IconButton label={t('browser.closeProfile')} size="sm" disabled={close.isPending} onClick={() => close.mutate(target)} data-browser-close><Power size={14} /></IconButton>
@@ -329,7 +344,11 @@ export function BrowserPane({ target, onSites }: {
       ) : null
     ) : (
       <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} data-browser-close
-        onClick={() => { if (live.browser?.agentConnected) setClosingInUse(true); else close.mutate(target) }}>
+        onClick={() => {
+          if (live.browser?.agentConnected) setClosingInUse(true)
+          else if (signins.length) setClosingUnsaved(true)
+          else close.mutate(target)
+        }}>
         <X size={15} />
       </IconButton>
     )}
@@ -437,6 +456,20 @@ export function BrowserPane({ target, onSites }: {
       >
         <p>{t(otherSessions > 1 ? 'browser.closeShared.body.other' : 'browser.closeShared.body.one', { count: otherSessions })}</p>
       </ConfirmDialog>
+      {keeping && conversationId ? (
+        <KeepSigninsDialog conversationId={conversationId} sites={signins} profiles={choices?.profiles ?? []} onClose={() => setKeeping(false)} />
+      ) : null}
+      <ConfirmDialog
+        open={closingUnsaved}
+        onOpenChange={setClosingUnsaved}
+        title={t('browser.closeUnsaved.title')}
+        confirmLabel={t('browser.closeUnsaved.confirm')}
+        tone="critical"
+        busy={close.isPending}
+        onConfirm={() => close.mutate(target, { onSuccess: () => setClosingUnsaved(false) })}
+      >
+        <p>{t('browser.closeUnsaved.body', { sites: signins.map((site) => site.domain).join(', ') })}</p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={closingTab !== null}
         onOpenChange={(open) => { if (!open) setClosingTab(null) }}
@@ -503,25 +536,29 @@ function HandStrip({ own, hand, agentBusy, conversationTitle, onTake }: {
  * signed in to nothing. With profiles to choose from, it opens a menu that switches the browser
  * (its agent's included) to another one.
  */
-function ProfileBadge({ current, choices, onChoose }: {
+function ProfileBadge({ current, choices, onChoose, onKeep, onManage }: {
   current: { id: string; name: string } | null
-  choices: Array<{ id: string; name: string }>
+  choices: Array<{ id: string; name: string; sites: string[] }>
   onChoose: (profileId: string | null) => void
+  /** Keeps the sign-ins of the conversation's own browser in a profile; absent when there are none. */
+  onKeep?: () => void
+  onManage: () => void
 }) {
   const t = useTranslate()
   const name = current ? t('browsers.profile', { name: current.name }) : t('browser.profile.none')
-  const badge = <Badge tone={current ? 'accent' : 'neutral'}>{name}{choices.length ? <ChevronDown size={11} aria-hidden /> : null}</Badge>
-  if (!choices.length) {
-    return <Tooltip label={current ? name : t('browser.profile.none.hint')}><span data-browser-profile-badge>{badge}</span></Tooltip>
-  }
+  const badge = <Badge tone={current ? 'accent' : 'neutral'}>{name}<ChevronDown size={11} aria-hidden /></Badge>
   const mark = (on: boolean) => (on ? <Check size={13} /> : <span className="inline-block w-[13px]" />)
+  // Each profile says what choosing it brings: the sites it is signed in to (card #234).
   return (
     <Menu trigger={<button type="button" aria-label={t('browser.profile.switch', { name })} className="rounded-full focus-visible:outline-2 focus-visible:outline-accent" data-browser-profile-badge>{badge}</button>}>
       <MenuLabel>{t('browser.profile.label')}</MenuLabel>
-      <MenuItem icon={mark(!current)} onSelect={() => onChoose(null)}>{t('browser.profile.none')}</MenuItem>
+      <MenuItem icon={mark(!current)} hint={t('browser.profile.none.short')} onSelect={() => onChoose(null)}>{t('browser.profile.none')}</MenuItem>
       {choices.map((profile) => (
-        <MenuItem key={profile.id} icon={mark(current?.id === profile.id)} onSelect={() => onChoose(profile.id)}>{profile.name}</MenuItem>
+        <MenuItem key={profile.id} icon={mark(current?.id === profile.id)} hint={profile.sites.slice(0, 3).join(', ') || undefined} onSelect={() => onChoose(profile.id)}>{profile.name}</MenuItem>
       ))}
+      <MenuSeparator />
+      {onKeep ? <MenuItem icon={<KeyRound size={13} />} onSelect={onKeep}>{t('browser.keep.menu')}</MenuItem> : null}
+      <MenuItem icon={<Settings2 size={13} />} onSelect={onManage}>{t('browser.profile.manage')}</MenuItem>
     </Menu>
   )
 }

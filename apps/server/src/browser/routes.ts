@@ -1,16 +1,18 @@
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
-import { browserClientMessageSchema, setConversationBrowserProfileBodySchema, type BrowserAgentAccessDto, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto, type ConversationBrowserProfilesDto } from '@sillage/protocol'
+import { browserClientMessageSchema, keepBrowserSigninsBodySchema, resolveBrowserSigninBodySchema, setConversationBrowserProfileBodySchema, type BrowserAgentAccessDto, type BrowserSigninsDto, type KeepBrowserSigninsDto, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto, type ConversationBrowserProfilesDto } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
 import { HttpError, forbidden, notFound } from '../http/errors.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { browserToolsAvailability } from './agent-access.js'
+import { toCookieParam } from './cookie-files.js'
+import { cookiesForDomain, signedInHosts } from './sites.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { canReadConversation } from '../http/routes/conversations.js'
 import { BROWSER_CDP_PREFIX, type BrowserManager } from './manager.js'
 import { profilesForSession, setSessionProfile } from './profile-agents.js'
 import { browserProfileAccess, registerBrowserProfileRoutes } from './profile-routes.js'
-import { browserProfiles, conversations, type UserRow } from '@sillage/db'
+import { browserProfiles, conversations, type BrowserProfileRow, type UserRow } from '@sillage/db'
 import { eq } from 'drizzle-orm'
 
 export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, browsers: BrowserManager, sessions: Pick<SessionManager, 'isWarm' | 'reloadConfig'>): void {
@@ -95,10 +97,36 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
   })
 
   /**
+   * The person answers an agent's request to sign in: done, or not now (card #234). The
+   * conversation's owner, whose answer goes to the agent as a message.
+   */
+  app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/browser/signin/:requestId', async (request, reply) => {
+    const user = requireUser(request)
+    const body = resolveBrowserSigninBodySchema.parse(request.body)
+    if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    const conversation = ctx.db.select({ userId: conversations.userId }).from(conversations).where(eq(conversations.id, request.params.id)).get()
+    if (conversation?.userId !== user.id) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
+    if (!(await browsers.signins?.resolve(request.params.id, request.params.requestId, body.outcome))) throw notFound('browser_signin_not_found', 'This request is no longer open.')
+    return reply.status(204).send()
+  })
+
+  /**
    * The profiles a conversation's browser may work in: those its session reaches (its account's
    * own, its project's) that the viewer may also use, so nobody puts another account's sign-ins
    * behind a conversation they watch.
    */
+  /** The sites a profile is signed in to, followed or seen when its browser last ran. */
+  const profileSites = (row: BrowserProfileRow): string[] => {
+    let seen: unknown = []
+    try {
+      seen = JSON.parse(row.signedInSites)
+    } catch {
+      // A hand-edited value: the followed sites still say enough.
+    }
+    const others = Array.isArray(seen) ? seen.filter((entry): entry is string => typeof entry === 'string') : []
+    return [...new Set([...browsers.sites.list(row.id).map((site) => site.domain), ...others])]
+  }
+
   const panelProfiles = (conversationId: string, user: UserRow) => {
     if (!canReadConversation(ctx, conversationId, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     const conversation = ctx.db.select({ userId: conversations.userId, projectId: conversations.projectId }).from(conversations).where(eq(conversations.id, conversationId)).get()
@@ -113,8 +141,44 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     const owner = browsers.agentOwner(request.params.id)
     return {
       current: owner.kind === 'profile' ? owner.profileId : null,
-      profiles: profiles.map((row) => ({ id: row.id, name: row.name, projectId: row.projectId })),
+      profiles: profiles.map((row) => ({ id: row.id, name: row.name, projectId: row.projectId, sites: profileSites(row) })),
     }
+  })
+
+  /**
+   * Sites the conversation's own browser looks signed in to: what a person can keep in a profile
+   * before the browser closes and forgets them (card #234). None once it works in a profile.
+   */
+  app.get<{ Params: { id: string } }>('/api/conversations/:id/browser/signins', async (request): Promise<BrowserSigninsDto> => {
+    const user = requireUser(request)
+    if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    if (browsers.agentOwner(request.params.id).kind === 'profile') return { sites: [] }
+    const cookies = await browsers.conversationCookies(request.params.id).catch(() => null)
+    return { sites: cookies ? signedInHosts(cookies) : [] }
+  })
+
+  /**
+   * Keeps sign-ins made in the conversation's own browser: their cookies go into a profile the
+   * session reaches and the viewer may use, then the conversation works there, on the page it
+   * showed. Its own browser closes with whatever was not kept.
+   */
+  app.post<{ Params: { id: string } }>('/api/conversations/:id/browser/keep-signins', async (request): Promise<KeepBrowserSigninsDto> => {
+    const user = requireUser(request)
+    const body = keepBrowserSigninsBodySchema.parse(request.body)
+    const conversationId = request.params.id
+    if (!panelProfiles(conversationId, user).some((row) => row.id === body.profileId)) throw notFound('browser_profile_not_found', 'Browser profile not found.')
+    if (browsers.agentOwner(conversationId).kind === 'profile') throw new HttpError(409, 'browser_in_profile', 'This conversation already browses in a profile.')
+    const cookies = await browsers.conversationCookies(conversationId).catch(() => null)
+    if (!cookies) throw new HttpError(409, 'browser_closed', 'This browser is not open.')
+    const chosen = cookies.filter((cookie) => body.domains.some((domain) => cookiesForDomain(domain, [cookie]).length > 0))
+    const params = chosen.map((cookie) => toCookieParam(cookie)).filter((param) => param !== null)
+    const url = browsers.watchedUrl(conversationId)
+    const { imported } = await browsers.importCookies(body.profileId, params)
+    // Followed and listed at once, as a sign-in made in the profile itself would be.
+    await browsers.sites.discover(body.profileId).catch(() => [])
+    setSessionProfile(ctx.db, browsers, conversationId, body.profileId)
+    await browsers.openFor({ kind: 'profile', profileId: body.profileId }, conversationId, url ?? undefined).catch(() => {})
+    return { profileId: body.profileId, imported }
   })
 
   /**

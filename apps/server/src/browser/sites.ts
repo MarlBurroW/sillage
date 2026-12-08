@@ -36,8 +36,8 @@ const KNOWN_SESSION_COOKIES: Record<string, string[]> = {
   'stackoverflow.com': ['acct'],
 }
 
-/** Names that usually carry a session or a sign-in token. */
-const SESSION_NAME = /(^|[_.-])(sess|session|sessionid|sid|auth|token|login|logged|jwt|user)([_.-]|$)/i
+/** Names that usually carry a session or a sign-in token; "remember me" cookies too (audit of card #234, n°17). */
+const SESSION_NAME = /(^|[_.-])(sess|session|sessionid|sid|auth|token|login|logged|jwt|user|remember|rememberme)([_.-]|$)/i
 
 /** Where sites send someone signed out. */
 const SIGN_IN_PATH = /\/(log-?in|sign-?in|sign_in|auth|checkpoint|authwall|session\/new|accounts?\/login)([/?#]|$)|accounts\.google\.com\/(v3\/)?signin/i
@@ -170,6 +170,20 @@ export function detectedSites(cookies: BrowserCookie[], skip: string[]): Array<{
     .sort((a, b) => (found.get(b)?.count ?? 0) - (found.get(a)?.count ?? 0) || a.localeCompare(b))
     .slice(0, 12)
     .map((domain) => ({ domain, url: found.get(domain)?.url ?? `https://${domain}/` }))
+}
+
+/**
+ * Every host these cookies look signed in to: common sites by their known session cookie, others
+ * by a session-like name. For a person keeping a conversation's sign-ins in a profile (card #234).
+ */
+export function signedInHosts(cookies: BrowserCookie[], now = Date.now()): Array<{ domain: string; url: string }> {
+  const known: Array<{ domain: string; url: string }> = []
+  for (const [domain, names] of Object.entries(KNOWN_SESSION_COOKIES)) {
+    const signedIn = cookiesForDomain(domain, cookies).some((cookie) => names.includes(cookie.name) && (cookie.session || cookie.expires * 1000 > now))
+    const site = signedIn ? normalizeSite(domain) : null
+    if (site) known.push(site)
+  }
+  return [...known, ...detectedSites(cookies, [])]
 }
 
 /** The hosts a person stopped following in a profile, from its stored JSON list. */

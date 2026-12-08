@@ -210,8 +210,22 @@ pour supprimer aussi les cookies et les données stockées du profil pour ce sit
 <span class="ui-path"><span class="ui">Ouvrir le navigateur</span></span> : <span class="ui-path"><span class="ui">Sans profil</span></span>, un de tes profils personnels, ou un de ceux du
 projet.</li>
 <li>Une fois ouvert, le badge de profil dans la barre de l’onglet ouvre un menu pour faire passer le
-navigateur, et celui de l’agent, sur un autre profil.</li>
+navigateur, et celui de l’agent, sur un autre profil. Chaque profil y montre les sites où il est
+connecté ; <span class="ui-path"><span class="ui">Gérer les profils</span></span> mène aux réglages.</li>
 </ol>
+<h3 id="garder-une-connexion-faite-dans-le-navigateur-de-la-conversation">Garder une connexion faite dans le navigateur de la conversation<a class="anchor" href="#garder-une-connexion-faite-dans-le-navigateur-de-la-conversation" aria-label="Lien vers cette section">#</a></h3>
+<p>Tu peux te connecter directement dans le navigateur propre à la conversation, sans passer d’abord
+par les réglages. Un badge apparaît alors à côté du profil, <span class="ui-path"><span class="ui">1 connexion à garder</span></span> :</p>
+<ol>
+<li>Clique dessus, ou choisis <span class="ui-path"><span class="ui">Garder mes connexions…</span></span> dans le menu du profil.</li>
+<li>Coche les sites à garder et choisis le <span class="ui-path"><span class="ui">Profil</span></span> : un profil existant, ou
+<span class="ui-path"><span class="ui">Nouveau profil</span></span> avec son nom.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Garder</span></span>. La conversation travaille ensuite dans ce profil, sur la
+même page, et son agent y reste connecté une fois ce navigateur fermé.</li>
+</ol>
+<p>Les connexions passent avec leurs cookies : un site qui garde sa session ailleurs te demandera de te
+reconnecter une fois. Fermer le navigateur de la conversation alors que des connexions ne sont pas
+gardées te demande d’abord une confirmation.</p>
 <p>L’agent sait quels profils il peut utiliser, avec leurs descriptions et les sites où ils sont
 connectés, et peut changer de profil lui-même. Il n’atteint que tes profils personnels et ceux du
 projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil :
@@ -222,6 +236,13 @@ restent.</p>
 <p>Une conversation qui travaille dans ton profil personnel garde ce navigateur pour toi : les autres
 personnes qui lisent la conversation voient un message à la place de la page, et ne peuvent pas le
 piloter.</p>
+<h3 id="quand-l-agent-a-besoin-que-tu-te-connectes">Quand l’agent a besoin que tu te connectes<a class="anchor" href="#quand-l-agent-a-besoin-que-tu-te-connectes" aria-label="Lien vers cette section">#</a></h3>
+<p>Devant un formulaire de connexion, une authentification unique d’entreprise, un second facteur ou un
+contrôle anti-robot, l’agent ne te demande pas ton mot de passe : il ouvre la page dans son
+navigateur et pose une carte dans la conversation. Clique sur <span class="ui-path"><span class="ui">Ouvrir le navigateur</span></span>,
+connecte-toi dans le panneau, puis sur <span class="ui-path"><span class="ui">C'est fait, je suis connecté</span></span> : l’agent reprend la main et
+continue. <span class="ui-path"><span class="ui">Pas maintenant</span></span> lui dit de s’en passer. Seul le propriétaire de la
+conversation répond.</p>
 <h2 id="preter-ton-propre-chrome-aux-agents">Prêter ton propre Chrome aux agents<a class="anchor" href="#preter-ton-propre-chrome-aux-agents" aria-label="Lien vers cette section">#</a></h2>
 <p>Avec l’extension Sillage pour Chrome, les agents ouvrent des onglets dans ton propre navigateur,
 connecté à tes comptes, tant que tu l’autorises. Ils travaillent dans des onglets en arrière-plan,

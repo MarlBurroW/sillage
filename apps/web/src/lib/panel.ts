@@ -137,7 +137,29 @@ export type PanelTab = 'files' | 'git' | 'history' | 'terminals' | 'actions' | '
  * file switches to Files, and clicking a banner subagent must open the panel, choose its tab, and
  * select the subagent in one action.
  */
-let tab: PanelTab = 'files'
+/**
+ * Kept per browser tab across reloads: a reload put the Browser tab someone was driving back on
+ * Files (audit of card #234, n°15). Session storage, so a new browser tab still opens on Files.
+ */
+const TAB_KEY = 'sillage.panel.tab'
+const PANEL_TABS: readonly PanelTab[] = ['files', 'git', 'history', 'terminals', 'actions', 'agents', 'mcp', 'card', 'browser', 'preview']
+function storedTab(): PanelTab {
+  try {
+    const value = sessionStorage.getItem(TAB_KEY)
+    return PANEL_TABS.includes(value as PanelTab) ? value as PanelTab : 'files'
+  } catch {
+    return 'files'
+  }
+}
+function storeTab(value: PanelTab): void {
+  try {
+    sessionStorage.setItem(TAB_KEY, value)
+  } catch {
+    // Storage refused (private mode): the tab is simply not kept across a reload.
+  }
+}
+
+let tab: PanelTab = storedTab()
 let subAgentId: string | null = null
 
 export function usePanelTab(): PanelTab {
@@ -151,6 +173,7 @@ export function usePanelTab(): PanelTab {
 export function setPanelTab(next: PanelTab): void {
   if (next === tab) return
   tab = next
+  storeTab(next)
   // Clicking the tab means show subagents rather than reopen the previously viewed one: selection
   // survives thread navigation but not switching tabs. Likewise, returning to Git shows the
   // repository rather than the previously selected turn.
@@ -178,6 +201,7 @@ export function usePanelCheckpoint(): string | null {
 export function showCheckpoint(key: string): void {
   setPanelOpen(true)
   tab = 'git'
+  storeTab(tab)
   subAgentId = null
   checkpointKey = key
   for (const listener of listeners) listener()
@@ -187,6 +211,7 @@ export function showCheckpoint(key: string): void {
 export function showBrowser(): void {
   setPanelOpen(true)
   tab = 'browser'
+  storeTab(tab)
   subAgentId = null
   checkpointKey = null
   for (const listener of listeners) listener()
@@ -206,6 +231,7 @@ export function usePanelPreviewRequest(): { port: number; path: string | null } 
 export function showPreview(port: number, path: string | null = null): void {
   setPanelOpen(true)
   tab = 'preview'
+  storeTab(tab)
   subAgentId = null
   checkpointKey = null
   // A new object each time: asking again for the same page must still take effect.
@@ -237,6 +263,7 @@ export function useFocusedTerminal(): string | null {
 export function showTerminal(id: string): void {
   focusedTerminal = id
   tab = 'terminals'
+  storeTab(tab)
   setPanelOpen(true)
   for (const listener of listeners) listener()
 }
@@ -259,6 +286,7 @@ export function useSelectedSubAgent(): string | null {
 export function showSubAgent(id: string): void {
   subAgentId = id
   tab = 'agents'
+  storeTab(tab)
   // After both assignments: `setPanelOpen` notifies subscribers, which must find the tab and
   // selection already set.
   setPanelOpen(true)
@@ -298,6 +326,7 @@ export function parseAgentsSelection(id: string): AgentsSelection {
 export function showAgentList(): void {
   subAgentId = null
   tab = 'agents'
+  storeTab(tab)
   setPanelOpen(true)
   for (const listener of listeners) listener()
 }

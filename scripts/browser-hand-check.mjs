@@ -19,6 +19,9 @@ import { fileURLToPath } from 'node:url'
 // reconnecting it or moving its current tab. A person acting in the page takes the hand: the
 // agent's actions are refused with a message it reads while it can still read the page, and
 // handing back lets it act again. The view shows the agent at work while it sends commands.
+// Lot 3: a sign-in made in a conversation's own browser is kept in a new profile from the panel,
+// and the conversation goes on there on the same page; an agent's request that the user sign in
+// opens the page in its browser and is answered from the conversation.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
@@ -106,6 +109,10 @@ async function until(what, check, tries = 150) {
 const site = createHttpServer((request, response) => {
   const url = new URL(request.url, 'http://x')
   response.setHeader('content-type', 'text/html')
+  if (url.pathname === '/set') {
+    response.writeHead(302, { 'set-cookie': 'sess=kept; Path=/', location: '/signed' }).end()
+    return
+  }
   if (url.pathname === '/form') {
     response.end('<title>form</title><form><label>Name <input id="name" name="name" style="font-size:30px"></label><button>Send</button></form>')
     return
@@ -154,7 +161,7 @@ try {
 
   // Two of alex's sessions switch to the profile, as `use_browser_profile` does.
   const db = new Database(join(data, 'data', 'sillage.db'))
-  const [a, b] = db.prepare("SELECT c.id, c.project_id AS projectId, c.user_id AS userId FROM conversations c JOIN users u ON u.id = c.user_id WHERE u.username = 'alex' AND c.project_id IS NOT NULL ORDER BY c.updated_at DESC LIMIT 2").all()
+  const [a, b, c] = db.prepare("SELECT c.id, c.project_id AS projectId, c.user_id AS userId FROM conversations c JOIN users u ON u.id = c.user_id WHERE u.username = 'alex' AND c.project_id IS NOT NULL ORDER BY c.updated_at DESC LIMIT 3").all()
   const ask = async (kind, payload, from) => {
     const id = randomUUID()
     db.prepare('INSERT INTO agent_requests (id, project_id, conversation_id, user_id, kind, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -176,7 +183,7 @@ try {
   await agentA.call('browser_navigate', { url: `${siteUrl}/a` })
   await agentB.call('browser_navigate', { url: `${siteUrl}/b` })
 
-  const view = async (path) => {
+  const view = async (path, { running = true } = {}) => {
     const socket = new WebSocket(`ws://127.0.0.1:${apiPort}${path}`, { headers: { cookie } })
     socket.state = null
     socket.frames = 0
@@ -192,7 +199,7 @@ try {
       if (message.t === 'error') socket.errors.push(message)
     })
     await once(socket, 'open')
-    await until(`the state of ${path}`, () => socket.state?.browser)
+    await until(`the state of ${path}`, () => (running ? socket.state?.browser : socket.state))
     return socket
   }
   const panelA = await view(`/api/conversations/${a.id}/browser/live`)
@@ -259,6 +266,44 @@ try {
   await until('the hand back once nobody holds it', async () => (await agentA.attempt('browser_navigate', { url: `${siteUrl}/a4` })).failed === false)
   panelB.close()
   screen.close()
+
+  // Lot 3. A person signs in from a conversation's own browser, then keeps it in a new profile.
+  const ownPanel = await view(`/api/conversations/${c.id}/browser/live`, { running: false })
+  ownPanel.send(JSON.stringify({ t: 'open' }))
+  await until('the conversation\'s own browser', () => ownPanel.state?.browser?.conversationId === c.id, 300)
+  ownPanel.send(JSON.stringify({ t: 'navigate', url: `${siteUrl}/set` }))
+  const signins = await until('the sign-in to show', async () => {
+    const sites = (await call('GET', `/api/conversations/${c.id}/browser/signins`)).body.sites
+    return sites.some((site) => site.domain === '127.0.0.1') ? sites : null
+  })
+  console.log('sign-ins to keep', signins.map((site) => site.domain))
+  const kept = (await call('POST', '/api/browser-profiles', { name: 'Gardé' })).body
+  const keep = await call('POST', `/api/conversations/${c.id}/browser/keep-signins`, { profileId: kept.id, domains: ['127.0.0.1'] })
+  assert.equal(keep.status, 200, JSON.stringify(keep.body))
+  assert.ok(keep.body.imported >= 1, JSON.stringify(keep.body))
+  assert.equal((await call('GET', `/api/conversations/${c.id}/browser/profiles`)).body.current, kept.id, 'the conversation now works in that profile')
+  const exported = await (await fetch(`${api}/api/browser-profiles/${kept.id}/cookies/export`, { headers: { cookie } })).json()
+  assert.ok(exported.some((entry) => entry.name === 'sess' && entry.value === 'kept'), 'the sign-in is in the profile')
+  await until('the page carried over in the profile', async () => {
+    const browser = (await call('GET', '/api/browsers')).body.browsers.find((entry) => entry.profile?.id === kept.id)
+    return browser?.tabs.some((tab) => tab.url.endsWith('/signed') && tab.conversationId === c.id)
+  })
+  await until('its own browser closed', async () => !(await call('GET', '/api/browsers')).body.browsers.some((entry) => entry.conversationId === c.id))
+  ownPanel.close()
+
+  // The agent asks the user to sign in: the page opens in its browser, and the user answers.
+  const asked = await ask('request_browser_signin', { url: `${siteUrl}/login`, reason: 'Le tableau de bord demande ton compte' }, a)
+  assert.equal(asked.is_error, 0, asked.result)
+  const requested = await until('the request in the thread', () => db.prepare("SELECT payload FROM events WHERE conversation_id = ? AND type = 'browser.signin_requested' ORDER BY seq DESC LIMIT 1").get(a.id))
+  const request = JSON.parse(requested.payload)
+  assert.equal(request.site, '127.0.0.1')
+  await until('the page open in the agent\'s browser', async () => {
+    const browser = (await call('GET', '/api/browsers')).body.browsers.find((entry) => entry.profile?.id === profile.id)
+    return browser?.tabs.some((tab) => tab.url.endsWith('/login') && tab.conversationId === a.id)
+  })
+  assert.equal((await ask('request_browser_signin', { site: 'autre' }, a)).is_error, 1, 'one request at a time')
+  assert.equal((await call('POST', `/api/conversations/${a.id}/browser/signin/${request.requestId}`, { outcome: 'done' })).status, 204)
+  assert.ok(db.prepare("SELECT 1 FROM events WHERE conversation_id = ? AND type = 'browser.signin_resolved'").get(a.id), 'answered')
   db.close()
   console.log('browser hand check passed')
 } finally {

@@ -187,7 +187,32 @@ export interface BrowserProfileListDto {
  */
 export interface ConversationBrowserProfilesDto {
   current: string | null
-  profiles: Array<{ id: string; name: string; projectId: string | null }>
+  /** With the sites each is signed in to, followed or seen, so the panel says what choosing one brings. */
+  profiles: Array<{ id: string; name: string; projectId: string | null; sites: string[] }>
+}
+
+/**
+ * Sites a conversation's own browser looks signed in to (card #234): a person who signed in there
+ * keeps them in a profile from the panel, rather than losing them when the browser closes.
+ */
+export interface BrowserSigninsDto {
+  sites: Array<{ domain: string; url: string }>
+}
+
+/** Copies the sign-ins of these sites into a profile, and moves the conversation's browser there. */
+export const keepBrowserSigninsBodySchema = z.object({
+  profileId: z.string().min(1),
+  domains: z.array(z.string().trim().min(1).max(253)).min(1).max(50),
+})
+export type KeepBrowserSigninsBody = z.infer<typeof keepBrowserSigninsBodySchema>
+
+/** The person's answer to an agent's request to sign in (card #234). */
+export const resolveBrowserSigninBodySchema = z.object({ outcome: z.enum(['done', 'dismissed']) })
+
+export interface KeepBrowserSigninsDto {
+  profileId: string
+  /** Cookies copied. */
+  imported: number
 }
 
 export const setConversationBrowserProfileBodySchema = z.object({

@@ -174,6 +174,8 @@ export function BrowserProfileDialog({ projectId, profile, onClose }: { projectI
       />
       <Field
         label={t('browserProfiles.description')}
+        // Agents read it to choose between profiles (audit of card #234, n°28).
+        hint={t('browserProfiles.description.hint')}
         value={description}
         onChange={(event) => setDescription(event.target.value)}
         maxLength={BROWSER_PROFILE_DESCRIPTION_MAX}

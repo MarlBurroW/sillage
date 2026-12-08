@@ -2,6 +2,7 @@ import { UserBrowserOfferRefusal, type UserBrowserOffers } from '../user-browser
 import type { BrowserManager } from '../browser/manager.js'
 import { BrowserProfileRefusal, browserMissingNote, listBrowserProfiles, useBrowserProfile } from '../browser/profile-agents.js'
 import { browserToolsAvailability } from '../browser/agent-access.js'
+import { BrowserSigninRefusal } from '../browser/signin-requests.js'
 import { publicUrlOf } from '../settings/app-settings.js'
 import { continueInProject } from '../conversations/continue-in-project.js'
 import { personalMemoryDir, writePersonalMemory } from '../memory/personal.js'
@@ -395,6 +396,18 @@ export class AgentRequests {
             : useBrowserProfile(this.ctx.db, this.browsers, session, payload, publicUrlOf(this.ctx.db, this.ctx.config)), false)
         } catch (err) {
           if (err instanceof BrowserProfileRefusal) throw new Refusal(err.message)
+          throw err
+        }
+      } else if (request.kind === 'request_browser_signin') {
+        if (!conversation || !this.browsers?.signins) throw new Refusal('This tool is only available from a Sillage session with the browser tools.')
+        if (this.browsers.agentToolsGiven(conversation.id) === false) {
+          const availability = browserToolsAvailability(this.ctx.db, this.ctx.config, this.browsers, conversation)
+          throw new Refusal(availability.available ? browserMissingNote('stale') : browserMissingNote(availability.reason, availability.error))
+        }
+        try {
+          this.settle(request.id, await this.browsers.signins.request(conversation, payload), false)
+        } catch (err) {
+          if (err instanceof BrowserSigninRefusal) throw new Refusal(err.message)
           throw err
         }
       } else if (request.kind === 'offer_user_browser') {
