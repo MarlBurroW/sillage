@@ -630,6 +630,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experimental/session/{sessionID}/context/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get session context usage
+         * @description Experimental: may change without compatibility guarantees. Compute per-step provider-delta context occupancy and bucket breakdown for a session's active epoch.
+         */
+        get: operations["experimental.session.contextUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/session/{sessionID}/context/raw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get ordered raw session context index
+         * @description Experimental: may change without compatibility guarantees. Return a lightweight wire-ordered index of system prompt slices, tool definitions, and active epoch messages.
+         */
+        get: operations["experimental.session.contextRaw"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session/{sessionID}/context": {
         parameters: {
             query?: never;
@@ -3514,7 +3554,7 @@ export interface components {
             permissions?: components["schemas"]["Permission.Ruleset"];
             policies?: {
                 /** @enum {string} */
-                action: "provider.use" | "tool.use" | "experimental.tool.auto" | "experimental.permission.save" | "integration.connect" | "integration.use" | "mcp.use" | "skill.use" | "plugin.use" | "websearch.use";
+                action: "provider.use" | "tool.use" | "experimental.tool.auto" | "experimental.permission.save" | "experimental.server.pair" | "integration.connect" | "integration.use" | "mcp.use" | "skill.use" | "plugin.use" | "websearch.use";
                 resource: string;
                 /** @enum {string} */
                 effect: "allow" | "deny";
@@ -3588,8 +3628,8 @@ export interface components {
                 media_blob?: boolean;
                 artifacts?: boolean;
                 console_watches?: boolean;
-                model_speeds?: boolean;
                 full_codemode?: boolean;
+                codemode_repl?: boolean;
                 codemode_agents?: boolean;
                 machines?: boolean;
                 home_memory?: boolean;
@@ -3600,6 +3640,7 @@ export interface components {
                 sqlite_fts?: boolean;
                 google_ai_plan?: boolean;
                 browser_stream_tunnel?: boolean;
+                rich_media?: boolean;
                 video_generate?: boolean | {
                     model?: components["schemas"]["Config.ModelShort"] | {
                         providerID: string;
@@ -3617,9 +3658,10 @@ export interface components {
                 };
                 subagent_depth?: number;
                 location_idle_timeout?: string | false;
+                machine_relays?: string[] | false;
                 policies?: {
                     /** @enum {string} */
-                    action: "provider.use" | "tool.use" | "experimental.tool.auto" | "experimental.permission.save" | "integration.connect" | "integration.use" | "mcp.use" | "skill.use" | "plugin.use" | "websearch.use";
+                    action: "provider.use" | "tool.use" | "experimental.tool.auto" | "experimental.permission.save" | "experimental.server.pair" | "integration.connect" | "integration.use" | "mcp.use" | "skill.use" | "plugin.use" | "websearch.use";
                     resource: string;
                     /** @enum {string} */
                     effect: "allow" | "deny";
@@ -4297,6 +4339,7 @@ export interface components {
             reach: (components["schemas"]["Machine.Reach"] | {
                 /** @enum {string} */
                 type: "iroh";
+                relays?: string[];
             })[];
         };
         "Machine.Reach": {
@@ -4428,6 +4471,12 @@ export interface components {
             message: string;
         };
         "Artifact.ID": string;
+        ProviderNotFoundErrorEncoded: {
+            /** @enum {string} */
+            _tag: "ProviderNotFoundError";
+            providerID: string;
+            message: string;
+        };
         "Artifact.Info": {
             id: components["schemas"]["Artifact.ID"];
             provider: components["schemas"]["Artifact.ProviderIDEncoded"];
@@ -4435,12 +4484,15 @@ export interface components {
             title: string;
             entry: string;
             url: string;
+            visibility?: components["schemas"]["Artifact.Visibility"];
             time: components["schemas"]["Artifact.Time"];
         };
         "Artifact.Time": {
             created: number;
             updated: number;
         };
+        /** @enum {string} */
+        "Artifact.Visibility": "local" | "private" | "public";
         "Artifact.ProviderIDEncoded": string;
         "Artifact.UpdateInput": {
             title?: string;
@@ -4455,12 +4507,11 @@ export interface components {
             files: {
                 [key: string]: string;
             };
-        };
-        ProviderNotFoundErrorEncoded: {
+            omitted: {
+                [key: string]: number;
+            };
             /** @enum {string} */
-            _tag: "ProviderNotFoundError";
-            providerID: string;
-            message: string;
+            source: "live" | "snapshot";
         };
         "Artifact.CreateInput": {
             title: string;
@@ -4469,16 +4520,19 @@ export interface components {
             };
             entry?: string;
             provider?: string;
+            visibility?: components["schemas"]["Artifact.Visibility"];
             sessionID?: components["schemas"]["Session.ID"];
         };
         "Artifact.Provider": {
             id: components["schemas"]["Artifact.ProviderIDEncoded"];
             name: string;
             capabilities: components["schemas"]["Artifact.Capability"][];
+            audiences: components["schemas"]["Artifact.Visibility"][];
+            defaultAudience: components["schemas"]["Artifact.Visibility"];
             default: boolean;
         };
         /** @enum {string} */
-        "Artifact.Capability": "static" | "server-code" | "sqlite" | "durable-objects";
+        "Artifact.Capability": "static" | "spa" | "server-code" | "sqlite" | "kv" | "blob" | "cron" | "durable-objects";
         AutomationNotFoundErrorEncoded: {
             /** @enum {string} */
             _tag: "AutomationNotFoundError";
@@ -4502,6 +4556,7 @@ export interface components {
             lastRunAt?: number;
             lastOutcome?: components["schemas"]["Automation.Outcome"];
             lastOutput?: string;
+            running?: boolean;
             state?: unknown;
             time: {
                 created: number;
@@ -4533,9 +4588,12 @@ export interface components {
         "Automation.Target": {
             session: components["schemas"]["Session.ID"];
             subagent?: unknown;
+            model?: unknown;
         } | {
             subagent: components["schemas"]["Agent.ID"];
             session?: unknown;
+            /** @description A model written "providerID/modelID", or "providerID/modelID#variant" to include a variant. */
+            model?: string;
         };
         "Agent.ID": string;
         "Automation.Trigger_1": components["schemas"]["Automation.Trigger.At"] | components["schemas"]["Automation.Trigger.Every"] | components["schemas"]["Automation.Trigger.Cron"] | components["schemas"]["Automation.Trigger.Event"];
@@ -4588,7 +4646,7 @@ export interface components {
         "Automation.CodeActionInput": {
             /** @enum {string} */
             type: "code";
-            /** @description Code Mode JavaScript run on each trigger with no model (32 KB output cap). Call tools statically as tools.<ns>.<tool>(...) or tools["ns-name"].tool(...); each is authorized once at creation to run unattended. A shell command still running at its timeout is stopped and the call throws; it never moves to the background. Receives input = { state, now, runs, args } (also globals): state starts null, now is epoch ms, runs counts earlier runs. Event triggers also receive input.event = { id, timestamp, data }; data follows the event type's payloadSchema. Return nothing, or { state?, done?, send? }. JSON state is kept for the next run; done: true stops. lastOutput shows the delivery target and any logs. Return at most one send per run. { send: { prompt } } steers the creating session; { send: { prompt, to: { subagent } } } starts a permitted child that does not report back. No session IDs. Omit send to stay quiet. A rejected send commits neither state nor done. Example code string: if (runs < 2) return; return { done: true, send: { prompt: "Three checks elapsed. Review the build." } } */
+            /** @description Code Mode JavaScript run on each trigger with no model (32 KB output cap). Call tools statically as tools.<ns>.<tool>(...) or tools["ns-name"].tool(...); each is authorized once at creation to run unattended. A shell command still running at its timeout is stopped and the call throws; it never moves to the background. Receives input = { state, now, runs, args } (also globals): state starts null, now is epoch ms, runs counts earlier runs. Event triggers also receive input.event = { id, timestamp, data }; data follows the event type's payloadSchema. Return nothing, or { state?, done?, send? }. JSON state is kept for the next run; done: true stops. lastOutput shows the delivery target and any logs. Return at most one send per run. { send: { prompt } } steers the creating session; { send: { prompt, to: { subagent, model? } } } starts a permitted child that does not report back, where model "providerID/modelID" (or "providerID/modelID#variant") picks the child's model. No session IDs. Omit send to stay quiet. A rejected send commits neither state nor done. Example code string: if (runs < 2) return; return { done: true, send: { prompt: "Three checks elapsed. Review the build." } } */
             code: string;
             args?: unknown;
         };
@@ -7495,9 +7553,6 @@ export interface components {
             body?: Record<string, unknown>;
             capabilities: components["schemas"]["Model.Capabilities"];
             variants: components["schemas"]["Model.Variant"][];
-            experimental?: {
-                speed?: components["schemas"]["Model.Speed"];
-            };
             time: {
                 released: number;
             };
@@ -7523,11 +7578,6 @@ export interface components {
                 read: components["schemas"]["Money.USDPerMillionTokens"];
                 write: components["schemas"]["Money.USDPerMillionTokens"];
             };
-        };
-        "Model.Speed": {
-            base: string;
-            id: string;
-            faster: boolean;
         };
         "Model.Variant": {
             id: string;
@@ -8089,6 +8139,131 @@ export interface components {
             skills?: components["schemas"]["Prompt.SkillAttachment"][];
             metadata?: Record<string, unknown>;
         };
+        "SessionContextUsage.RawInfo": {
+            sessionID: components["schemas"]["Session.ID"];
+            throughSeq: number;
+            source: components["schemas"]["SessionContextUsage.PromptSource"];
+            model?: components["schemas"]["Model.Ref"];
+            measuredPrompt: number;
+            parts: components["schemas"]["SessionContextUsage.RawPart"][];
+        };
+        "SessionContextUsage.RawPart": {
+            index: number;
+            slot: components["schemas"]["SessionContextUsage.RawSlot"];
+            wire: string;
+            role: components["schemas"]["SessionContextUsage.RawRole"];
+            category: components["schemas"]["SessionContextUsage.BucketID"];
+            title: string;
+            chars: number;
+            tokens: number;
+            offsetTokens: number;
+            meta?: string;
+            ref?: components["schemas"]["SessionContextUsage.ItemRef"];
+            text?: string;
+        };
+        "SessionContextUsage.ItemRef": {
+            kind: components["schemas"]["SessionContextUsage.ItemRefKind"];
+            source?: string;
+            messageID?: components["schemas"]["Session.Message.ID"];
+            partID?: string;
+            index?: number;
+            name?: string;
+            toolName?: string;
+        };
+        /** @enum {string} */
+        "SessionContextUsage.ItemRefKind": "system" | "tools" | "instruction" | "message" | "part" | "compaction";
+        /** @enum {string} */
+        "SessionContextUsage.BucketID": "codemode" | "files" | "shell" | "agents" | "media" | "compaction" | "notices" | "skills" | "agents_global" | "agents_local" | "mcp" | "cm_catalog" | "baseline" | "reasoning" | "chat";
+        /** @enum {string} */
+        "SessionContextUsage.RawRole": "system" | "tools" | "user" | "assistant" | "tool";
+        /** @enum {string} */
+        "SessionContextUsage.RawSlot": "system" | "tools" | "messages";
+        /** @enum {string} */
+        "SessionContextUsage.PromptSource": "live" | "estimated";
+        "SessionContextUsage.Info": {
+            sessionID: components["schemas"]["Session.ID"];
+            throughSeq: number;
+            compacted: boolean;
+            compactionCount: number;
+            estimatedTotal: number;
+            window: components["schemas"]["SessionContextUsage.Window"];
+            cache: components["schemas"]["SessionContextUsage.Cache"];
+            media: components["schemas"]["SessionContextUsage.Media"];
+            prompt: components["schemas"]["SessionContextUsage.Prompt"];
+            buckets: components["schemas"]["SessionContextUsage.Bucket"][];
+            steps: components["schemas"]["SessionContextUsage.Step"][];
+        };
+        "SessionContextUsage.Step": {
+            seq: number;
+            messageID: components["schemas"]["Session.Message.ID"];
+            prompt: number;
+            input: number;
+            output: number;
+            reasoning: number;
+            cacheRead: number;
+            cacheWrite: number;
+            delta: number;
+            primary?: components["schemas"]["SessionContextUsage.BucketID"];
+            label: string;
+        };
+        "SessionContextUsage.Bucket": {
+            id: components["schemas"]["SessionContextUsage.BucketID"];
+            tokens: number;
+            count: number;
+            items: components["schemas"]["SessionContextUsage.BucketItem"][];
+            inTok?: number;
+            outTok?: number;
+        };
+        "SessionContextUsage.BucketItem": {
+            id: string;
+            label: string;
+            tokens: number;
+            chars: number;
+            ref?: components["schemas"]["SessionContextUsage.ItemRef"];
+            inTok?: number;
+            outTok?: number;
+        };
+        "SessionContextUsage.Prompt": {
+            source: components["schemas"]["SessionContextUsage.PromptSource"];
+            system: components["schemas"]["SessionContextUsage.PromptPart"][];
+            tools: components["schemas"]["SessionContextUsage.PromptPart"][];
+        };
+        "SessionContextUsage.PromptPart": {
+            label: string;
+            source: string;
+            chars: number;
+            tokens: number;
+            text?: string;
+        };
+        "SessionContextUsage.Media": {
+            count: number;
+            bytes: number;
+            dims?: components["schemas"]["SessionContextUsage.MediaDim"][];
+        };
+        "SessionContextUsage.MediaDim": {
+            width: number;
+            height: number;
+            mime: string;
+        };
+        "SessionContextUsage.Cache": {
+            last: components["schemas"]["SessionContextUsage.CacheTokens"];
+            session: components["schemas"]["SessionContextUsage.CacheTokens"];
+            misses: number;
+        };
+        "SessionContextUsage.CacheTokens": {
+            input: number;
+            cacheRead: number;
+            cacheWrite: number;
+        };
+        "SessionContextUsage.Window": {
+            measured: number;
+            limit: number;
+            compactionTrigger?: number;
+            reserve?: number;
+            lastOutput: number;
+            lastReasoning: number;
+            model?: components["schemas"]["Model.Ref"];
+        };
         SessionBusyErrorEncoded: {
             /** @enum {string} */
             _tag: "SessionBusyError";
@@ -8418,6 +8593,15 @@ export interface operations {
                     "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
                 };
             };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
+                };
+            };
         };
     };
     "server.connect": {
@@ -8456,6 +8640,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
                 };
             };
         };
@@ -10297,6 +10490,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionBusyErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.session.contextUsage": {
+        parameters: {
+            query?: {
+                topItems?: string & unknown;
+                includeText?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                sessionID: components["schemas"]["Session.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SessionContextUsage.Info"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description SessionNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotFoundErrorEncoded"];
+                };
+            };
+            /** @description UnknownError */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnknownErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.session.contextRaw": {
+        parameters: {
+            query?: {
+                includePrompt?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                sessionID: components["schemas"]["Session.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SessionContextUsage.RawInfo"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description SessionNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotFoundErrorEncoded"];
+                };
+            };
+            /** @description UnknownError */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnknownErrorEncoded"];
                 };
             };
         };
@@ -17130,13 +17448,13 @@ export interface operations {
                     "application/json": components["schemas"]["ForbiddenErrorEncoded"];
                 };
             };
-            /** @description ArtifactNotFoundError | LocationNotFoundError */
+            /** @description ProviderNotFoundError | ArtifactNotFoundError | LocationNotFoundError */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ArtifactNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
+                    "application/json": components["schemas"]["ProviderNotFoundErrorEncoded"] | components["schemas"]["ArtifactNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
                 };
             };
             /** @description ServiceUnavailableError */
@@ -17200,13 +17518,13 @@ export interface operations {
                     "application/json": components["schemas"]["ForbiddenErrorEncoded"];
                 };
             };
-            /** @description ArtifactNotFoundError | LocationNotFoundError */
+            /** @description ProviderNotFoundError | ArtifactNotFoundError | LocationNotFoundError */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ArtifactNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
+                    "application/json": components["schemas"]["ProviderNotFoundErrorEncoded"] | components["schemas"]["ArtifactNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
                 };
             };
             /** @description ServiceUnavailableError */
@@ -17279,13 +17597,13 @@ export interface operations {
                     "application/json": components["schemas"]["ForbiddenErrorEncoded"];
                 };
             };
-            /** @description SessionNotFoundError | ArtifactNotFoundError | LocationNotFoundError */
+            /** @description ProviderNotFoundError | SessionNotFoundError | ArtifactNotFoundError | LocationNotFoundError */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionNotFoundErrorEncoded"] | components["schemas"]["ArtifactNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
+                    "application/json": components["schemas"]["ProviderNotFoundErrorEncoded"] | components["schemas"]["SessionNotFoundErrorEncoded"] | components["schemas"]["ArtifactNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
                 };
             };
             /** @description ServiceUnavailableError */

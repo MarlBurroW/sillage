@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.4.5**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.4.6**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.4.5). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.4.6). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › CLI versions offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -220,6 +220,16 @@ panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown
 one call.
 
 ## Verification
+
+On December 8, 2026, OpenCode **2.4.6** (Linux x64, data directories isolated)
+passed `opencode:types:check`. The API changes are experimental: a per-session
+context breakdown (`/api/experimental/session/{id}/context/usage` and `/raw`), the
+`experimental.server.pair` policy action, artifact visibility, a `model` on
+subagent automations, and the removal of the `model_speeds` flag and
+`Model.Speed`, which Sillage never read. The `V2Event` union is unchanged. A real
+turn on the free `opencode/big-pickle` (edit with a permission) emitted no event
+the runner does not know, and the port-taken error still reads
+`Is port N in use?`.
 
 On December 5, 2026, OpenCode **2.4.5** (Linux x64, data directories isolated)
 passed `opencode:types:check` (additions apart from experimental routes: run an

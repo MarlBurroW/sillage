@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { createServer } from 'node:http'
 
 if (process.argv.includes('--version')) {
-  console.log('opencode v2.4.5')
+  console.log('opencode v2.4.6')
   process.exit(0)
 }
 
