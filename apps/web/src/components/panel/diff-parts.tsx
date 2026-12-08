@@ -81,7 +81,7 @@ export function FileDiff({
           {file.status === 'binary' ? (
             <p className="px-2.5 py-2 text-xs text-ink-faint">{t('changes.file.binary')}</p>
           ) : (
-            <DiffHunks hunks={file.hunks} path={file.path} />
+            <DiffHunks hunks={file.hunks} path={file.path} citable />
           )}
 
           {onOpenFile && file.status !== 'removed' ? (

@@ -1,50 +1,128 @@
+import { MessageSquareQuote, X } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { citationOf, citeInComposer, diffMarker as marker } from '../lib/code-citations'
+import { useComposerAvailable } from '../lib/composer-ref'
 import type { DiffHunk } from '../lib/diff'
 import { highlight, languageFromPath, useHighlighterReady } from '../lib/highlight'
+import { useTranslate } from '../lib/i18n'
 import { cx } from './ui'
+
+/** Rows picked in one hunk, by index; `to` may come before `from`. */
+interface Picked {
+  hunk: number
+  from: number
+  to: number
+}
 
 /**
  * Unified diff hunks shared by changes panels and tool renderers. Current state comes from Git,
  * history from logs, calls from payloads, but all show the same structure and need consistent
  * reading.
+ *
+ * `citable` views let the reader pick lines and cite them in the open conversation's message, to
+ * review what an agent changed: a click on a line number picks it, a click on another extends to
+ * a range, a third starts over. No modifier key, so it works by touch too.
  */
-export function DiffHunks({ hunks, path }: { hunks: DiffHunk[]; path: string }) {
+export function DiffHunks({ hunks, path, citable = false }: { hunks: DiffHunk[]; path: string; citable?: boolean }) {
+  const t = useTranslate()
   const ready = useHighlighterReady()
   const language = languageFromPath(path)
+  const composerOpen = useComposerAvailable()
+  const picking = citable && composerOpen
+  const [picked, setPicked] = useState<Picked | null>(null)
+
+  const pick = (hunk: number, row: number) => {
+    setPicked((current) =>
+      current && current.hunk === hunk && current.from === current.to && current.from !== row
+        ? { ...current, to: row }
+        : current && current.hunk === hunk && current.from === row && current.to === row ? null : { hunk, from: row, to: row },
+    )
+  }
 
   return (
     <>
-      {hunks.map((hunk) => (
-        <div key={hunk.header} className="overflow-x-auto">
-          <p className="bg-surface-high px-2.5 py-1 font-mono text-[0.625rem] text-ink-faint">
-            {hunk.header}
-          </p>
-          <table className="w-full border-collapse font-mono text-[0.6875rem]">
-            <tbody>
-              {hunk.lines.map((line, index) => (
-                <tr
-                  key={index}
-                  className={cx(
-                    line.kind === 'added' && 'bg-positive/12',
-                    line.kind === 'removed' && 'bg-critical/12',
-                  )}
-                >
-                  {/* Exclude line numbers from selection so copied diffs produce code rather than numbered code. */}
-                  <td className="w-8 border-r border-line/60 px-1 text-right text-ink-faint/70 select-none">
-                    {line.before ?? ''}
-                  </td>
-                  <td className="w-8 border-r border-line/60 px-1 text-right text-ink-faint/70 select-none">
-                    {line.after ?? ''}
-                  </td>
-                  <td className="px-1.5 whitespace-pre text-ink-soft">
-                    {line.kind === 'added' ? '+' : line.kind === 'removed' ? '-' : ' '}
-                    <DiffCode text={line.text} language={ready ? language : ''} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ))}
+      {hunks.map((hunk, hunkIndex) => {
+        const range = picking && picked?.hunk === hunkIndex
+          ? { low: Math.min(picked.from, picked.to), high: Math.max(picked.from, picked.to) }
+          : null
+        return (
+          <div key={hunk.header} className="overflow-x-auto">
+            <p className="bg-surface-high px-2.5 py-1 font-mono text-[0.625rem] text-ink-faint">
+              {hunk.header}
+            </p>
+            <table className="w-full border-collapse font-mono text-[0.6875rem]">
+              <tbody>
+                {hunk.lines.map((line, index) => {
+                  const selected = range !== null && index >= range.low && index <= range.high
+                  const number = line.after ?? line.before
+                  return (
+                    <Fragment key={index}>
+                      <tr
+                        className={cx(
+                          selected ? 'bg-accent-wash' : line.kind === 'added' ? 'bg-positive/12' : line.kind === 'removed' ? 'bg-critical/12' : null,
+                        )}
+                      >
+                        {/* Exclude line numbers from selection so copied diffs produce code rather than numbered code. */}
+                        <td className="w-8 border-r border-line/60 px-1 text-right text-ink-faint/70 select-none">
+                          {line.before ?? ''}
+                        </td>
+                        <td className="w-8 border-r border-line/60 p-0 text-right text-ink-faint/70 select-none">
+                          {picking && number !== null && line.kind !== 'meta' ? (
+                            <button
+                              type="button"
+                              aria-label={t(line.after === null ? 'citations.diff.pickRemoved' : 'citations.diff.pick', { line: number })}
+                              aria-pressed={selected}
+                              onClick={() => pick(hunkIndex, index)}
+                              className="block w-full cursor-pointer px-1 text-right hover:bg-accent-wash hover:text-ink pointer-coarse:min-h-6"
+                            >
+                              {/* A removed line has no new number: keep the button a line tall to stay clickable. */}
+                              {line.after ?? '\u00a0'}
+                            </button>
+                          ) : (
+                            <span className="block px-1">{line.after ?? ''}</span>
+                          )}
+                        </td>
+                        <td className="px-1.5 whitespace-pre text-ink-soft">
+                          {marker(line)}
+                          <DiffCode text={line.text} language={ready ? language : ''} />
+                        </td>
+                      </tr>
+                      {range && index === range.high ? (
+                        <tr>
+                          <td colSpan={3} className="border-y border-line bg-surface px-1.5 py-1">
+                            <span className="flex items-center gap-1 font-sans">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  citeInComposer(citationOf(path, hunk.lines.slice(range.low, range.high + 1)))
+                                  setPicked(null)
+                                }}
+                                className="inline-flex min-h-7 items-center gap-1.5 rounded px-2 text-xs text-accent hover:bg-accent-wash"
+                              >
+                                <MessageSquareQuote size={13} />
+                                {t('citations.cite')}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={t('citations.diff.clear')}
+                                title={t('citations.diff.clear')}
+                                onClick={() => setPicked(null)}
+                                className="inline-flex size-7 items-center justify-center rounded text-ink-faint hover:bg-surface-high hover:text-ink"
+                              >
+                                <X size={13} />
+                              </button>
+                            </span>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
+      })}
     </>
   )
 }

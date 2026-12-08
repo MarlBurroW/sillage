@@ -354,7 +354,7 @@ function FileDiffBody({ path, area }: { path: string; area: GitArea }) {
         </p>
       ) : null}
 
-      {file && file.hunks.length > 0 ? <DiffHunks hunks={file.hunks} path={path} /> : null}
+      {file && file.hunks.length > 0 ? <DiffHunks hunks={file.hunks} path={path} citable /> : null}
 
       {data?.truncated ? (
         <p className="px-2.5 py-1.5 text-[0.6875rem] sg-notice sg-notice-caution sg-notice-message">{t('changes.diff.truncated')}</p>

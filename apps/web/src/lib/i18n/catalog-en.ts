@@ -4718,6 +4718,17 @@ export const en = {
   'code.excerpt.liveHint': 'This turn has no capture (folder outside Git, or file outside the repository): the lines are read from the file as it is now.',
   'code.excerpt.more.one': 'Show {count} more line',
   'code.excerpt.more.many': 'Show {count} more lines',
+  'citations.label': 'Cited code',
+  'citations.comment': 'Comment…',
+  'citations.commentOn': 'Comment on {ref}',
+  'citations.remove': 'Remove {ref}',
+  'citations.message.on': 'On {ref}:',
+  'citations.message.before': '(lines removed, numbered as before the change)',
+  'citations.cite': 'Cite in the message',
+  'citations.citeSelection': 'Cite the selection in the message',
+  'citations.diff.pick': 'Select line {line} to cite it',
+  'citations.diff.pickRemoved': 'Select removed line {line} to cite it',
+  'citations.diff.clear': 'Clear the selection',
 
   // Thread search and turn navigation
   'thread.search.placeholder': 'Search in the conversation...',

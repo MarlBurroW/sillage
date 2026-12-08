@@ -4711,6 +4711,17 @@ export const fr: Catalog = {
   'code.excerpt.liveHint': 'Ce tour n’a pas de capture (dossier hors Git, ou fichier hors du dépôt) : les lignes sont lues dans le fichier tel qu’il est maintenant.',
   'code.excerpt.more.one': 'Voir {count} ligne de plus',
   'code.excerpt.more.many': 'Voir {count} lignes de plus',
+  'citations.label': 'Code cité',
+  'citations.comment': 'Commenter…',
+  'citations.commentOn': 'Commentaire sur {ref}',
+  'citations.remove': 'Retirer {ref}',
+  'citations.message.on': 'Sur {ref} :',
+  'citations.message.before': '(lignes supprimées, numérotées comme avant le changement)',
+  'citations.cite': 'Citer dans le message',
+  'citations.citeSelection': 'Citer la sélection dans le message',
+  'citations.diff.pick': 'Sélectionner la ligne {line} pour la citer',
+  'citations.diff.pickRemoved': 'Sélectionner la ligne supprimée {line} pour la citer',
+  'citations.diff.clear': 'Effacer la sélection',
 
   // Thread search and turn navigation
   'thread.search.placeholder': 'Rechercher dans la conversation...',

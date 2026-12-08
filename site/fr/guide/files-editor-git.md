@@ -82,6 +82,15 @@ Le graphe des commits dessine les branches et les merges, pour **Branche courant
 
 L’onglet **Historique** (conversations seulement) liste, tour par tour, les fichiers que cet agent a modifiés et les modifications elles-mêmes, d’après le journal de la conversation et non d’après le dépôt. Il répond à « qu’a fait l’agent », là où **Git** répond à « quel est l’état maintenant ».
 
+### Montrer des lignes de code à l’agent
+
+Pour poser une question ou commenter des lignes précises, cite-les dans ton message au lieu de les recopier :
+
+- Dans un diff (changements d’un tour, changements de **Git**, un commit), clique sur un numéro de ligne, puis sur un autre pour étendre la plage, et choisis **Citer dans le message**.
+- Dans l’éditeur, sélectionne les lignes et utilise **Citer la sélection dans le message** en bas.
+
+Chaque citation attend au-dessus du composeur avec un champ pour un commentaire facultatif : plusieurs citations commentées forment une revue envoyée en un seul message. Le message porte chaque référence (`src/app.ts:42-60`) avec les lignes telles que tu les as vues, puis ton commentaire.
+
 ## Checkpoints autour de chaque tour
 
 Dans un dépôt Git, Sillage capture le workspace avant et après chaque tour de l’agent, dans des références Git cachées : ta branche, ton index et tes commits ne sont pas touchés. Chaque tour qui a changé des fichiers reçoit une ligne sous lui dans le fil, « N fichiers changés par ce tour », avec les lignes ajoutées et retirées ; son info-bulle indique **Voir ce que ce tour a changé dans le dépôt**. Un dossier qui n’est pas un dépôt Git n’a pas de checkpoints.

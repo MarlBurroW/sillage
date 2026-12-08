@@ -1,5 +1,6 @@
 import { uuidv4 } from './uuid'
 import type { AttachmentDto } from '@sillage/protocol'
+import type { CodeCitation } from './code-citations'
 
 export interface MessageAttempt {
   id: string
@@ -27,6 +28,8 @@ export interface ComposerDraft {
   mentions: string[]
   /** Skills selected from suggestions by name. */
   skills: string[]
+  /** Lines cited from the editor or a diff, with their comments. Absent in drafts saved before. */
+  citations?: CodeCitation[]
 }
 
 const EMPTY: ComposerDraft = { text: '', attachments: [], mentions: [], skills: [] }
@@ -61,7 +64,7 @@ export function saveDraft(key: string, draft: ComposerDraft): void {
   // An empty draft is not a draft: retaining it grows the table with every visited conversation and
   // masks fork `initialText`.
   const before = hasUnsentDrafts()
-  if (draft.text.length === 0 && draft.attachments.length === 0) {
+  if (draft.text.length === 0 && draft.attachments.length === 0 && !draft.citations?.length) {
     drafts.delete(key)
   } else {
     drafts.set(key, draft)

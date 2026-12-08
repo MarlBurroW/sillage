@@ -34,6 +34,8 @@ import {
 export interface CodeEditorHandle {
   find: () => void
   goToLine: () => void
+  /** Whole lines under the selection, as shown (unsaved edits included); null when nothing is selected. */
+  selectedLines: () => { start: number; end: number; text: string } | null
 }
 
 // Memory-only state per account/workspace/file. Keep only one CodeMirror DOM mounted, restoring
@@ -143,7 +145,8 @@ export function CodeEditor({
   onSave: () => void
   sessionKey: string
   revision: number
-  onPosition: (line: number, column: number) => void
+  /** `selecting` is true while some text is selected. */
+  onPosition: (line: number, column: number, selecting: boolean) => void
   /** Read-only users can browse and search text. */
   readOnly?: boolean
   /**
@@ -171,6 +174,16 @@ export function CodeEditor({
   useImperativeHandle(ref, () => ({
     find: () => { if (current.current) openSearchPanel(current.current) },
     goToLine: () => { if (current.current) gotoLine(current.current) },
+    selectedLines: () => {
+      const view = current.current
+      const range = view?.state.selection.main
+      if (!view || !range || range.empty) return null
+      const { doc } = view.state
+      const first = doc.lineAt(range.from)
+      // A selection ending at the start of a line (a whole-line selection) does not cite that line.
+      const last = doc.lineAt(range.to > range.from && doc.lineAt(range.to).from === range.to ? range.to - 1 : range.to)
+      return { start: first.number, end: last.number, text: doc.sliceString(first.from, last.to) }
+    },
   }), [])
   /**
    * Read callbacks at event time rather than capturing them in extensions: recreating extensions
@@ -224,7 +237,7 @@ export function CodeEditor({
     const position = (state: EditorState) => {
       const head = state.selection.main.head
       const line = state.doc.lineAt(head)
-      handlers.current.onPosition(line.number, head - line.from + 1)
+      handlers.current.onPosition(line.number, head - line.from + 1, !state.selection.main.empty)
     }
     const extensions = [
         lineNumbers(),

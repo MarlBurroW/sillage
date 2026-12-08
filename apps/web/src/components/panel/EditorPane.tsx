@@ -1,6 +1,6 @@
 import { PanelEmptyState } from './PanelEmptyState'
 import { Tooltip, TooltipButton } from '../ui/Tooltip'
-import { Check, Code2, Download, Eye, FileDiff, Loader, MoreHorizontal, RotateCcw, Save, Search, WrapText, X } from 'lucide-react'
+import { Check, Code2, Download, Eye, FileDiff, Loader, MessageSquareQuote, MoreHorizontal, RotateCcw, Save, Search, WrapText, X } from 'lucide-react'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { lazyWithReload } from '../../lib/lazy-reload'
 import {
@@ -11,6 +11,8 @@ import {
 } from '@sillage/protocol'
 import { useEditorDocument, useEditorDraftPaths } from '../../lib/editor-documents'
 import { clearReveal, useReveal } from '../../lib/editor-reveal'
+import { citeInComposer, newCitation } from '../../lib/code-citations'
+import { useComposerAvailable } from '../../lib/composer-ref'
 import { useCurrentUser } from '../../lib/session'
 import {
   activateTab,
@@ -262,6 +264,12 @@ function Tab({
 function FileView({ userId, scope, path }: { userId: string; scope: string; path: string }) {
   const editor = useRef<CodeEditorHandle>(null)
   const [position, setPosition] = useState({ line: 1, column: 1 })
+  const [selecting, setSelecting] = useState(false)
+  const composerOpen = useComposerAvailable()
+  const cite = () => {
+    const lines = editor.current?.selectedLines()
+    if (lines) citeInComposer(newCitation({ path, start: lines.start, end: lines.end, code: lines.text, fromDiff: false }))
+  }
   const { document, dirty, load, save, refresh, rebase, edit } = useEditorDocument(userId, scope, path)
   const { file, content, error, conflict, disk, loading, saving, persisted, revision } = document
   /** Draft shown against the version on disk; meaningless once nothing differs. */
@@ -398,7 +406,7 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
             ref={editor}
             sessionKey={JSON.stringify([userId, scope, path])}
             revision={revision}
-            onPosition={(line, column) => setPosition({ line, column })}
+            onPosition={(line, column, selected) => { setPosition({ line, column }); setSelecting(selected) }}
             initial={content}
             path={file.path}
             lineBreak={style?.lineBreak}
@@ -435,6 +443,8 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
           </span>
         </Tooltip>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {showingSource && selecting && composerOpen ? <IconButton size="sm" label={t('citations.citeSelection')}
+            onMouseDown={(event) => event.preventDefault()} onClick={cite}><MessageSquareQuote size={14} /></IconButton> : null}
           {showingSource ? <IconButton size="sm" label={t('editor.find')} onClick={() => editor.current?.find()}><Search size={14} /></IconButton> : null}
           {showingSource ? <IconButton size="sm" label={t('editor.wrap')} aria-pressed={wrap}
             className={wrap ? 'bg-accent-wash text-ink' : undefined} onClick={() => setEditorWrap(!wrap)}><WrapText size={14} /></IconButton> : null}

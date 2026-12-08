@@ -36,6 +36,9 @@ import { useNavigate } from 'react-router-dom'
 import type { ContextState } from '../../lib/chat-fold'
 import { messageAttempt, readDraft, saveDraft } from '../../lib/composer-drafts'
 import { useComposerDrops, useComposerPrefill, useComposerReferences } from '../../lib/composer-ref'
+import { formatCitations, useComposerCitations, type CodeCitation } from '../../lib/code-citations'
+import { useOpenPanelFile } from '../../lib/editor-focus'
+import { CitationTray } from './CitationTray'
 import { ContextMeter } from './ContextMeter'
 import { ComposerInsert, useComposerPlaceholder, type ComposerPrefix } from './ComposerInsert'
 import { discardAttachment, uploadAttachment } from '../../lib/attachments'
@@ -263,6 +266,8 @@ export function Composer({
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [attachments, setAttachments] = useState<AttachmentDto[]>(restored.attachments)
+  const [citations, setCitations] = useState<CodeCitation[]>(restored.citations ?? [])
+  const openPanelFile = useOpenPanelFile()
   const [uploading, setUploading] = useState(0)
   const [token, setToken] = useState<MentionToken | null>(null)
   const [sessionToken, setSessionToken] = useState<MentionToken | null>(null)
@@ -354,11 +359,11 @@ export function Composer({
   useEffect(() => {
     saveDraft(draftKey, {
       text, failedAttempt,
-      attachments,
+      attachments, citations,
       mentions: [...mentioned],
       skills: [...invoked],
     })
-  }, [draftKey, text, attachments, mentioned, invoked, failedAttempt])
+  }, [draftKey, text, attachments, citations, mentioned, invoked, failedAttempt])
 
   const { data: files, isFetching: searching, isError: searchFailed } = useFileSuggestions(
     projectId,
@@ -470,6 +475,12 @@ export function Composer({
   }, [])
 
   useComposerReferences(referenceFile)
+
+  /** A citation lands with its comment field focused: the next thing typed is what to say about it. */
+  useComposerCitations((citation) => {
+    setCitations((current) => [...current, citation])
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-citation-comment="${citation.id}"]`)?.focus())
+  })
 
   /**
    * Next-message suggestion accepted beneath the thread. Replace empty input or append to existing
@@ -606,7 +617,7 @@ export function Composer({
 
   // Sending remains possible during turns: the server queues messages beneath activity instead of
   // rejecting input.
-  const canSend = (text.trim().length > 0 || attachments.length > 0) && !sending && !disabled
+  const canSend = (text.trim().length > 0 || attachments.length > 0 || citations.length > 0) && !sending && !disabled
 
   /**
    * Send field contents through the supplied action. Clear first for every gesture: messages
@@ -634,13 +645,21 @@ export function Composer({
     const invocations = [...invoked].filter((name) => value.includes(`$${name}`))
 
     const ids = sent.map(attachment => attachment.id)
-    const attempt = messageAttempt(failedAttempt, [action === onSteer ? 'steer' : 'send', value, ids, paths, invocations])
+    // Citations go last, after what the person wrote: the message reads as an instruction, then
+    // the places it is about. The field gets back only the typed text on failure.
+    const cited = citations
+    const message = cited.length === 0 ? value : [value, formatCitations(cited, {
+      on: (ref) => t('citations.message.on', { ref }),
+      before: t('citations.message.before'),
+    })].filter(Boolean).join('\n\n')
+    const attempt = messageAttempt(failedAttempt, [action === onSteer ? 'steer' : 'send', message, ids, paths, invocations])
     setFailedAttempt(undefined)
     setSending(true)
     setError(null)
     recall.current = null
     setText('')
     setAttachments([])
+    setCitations([])
     setMentioned(new Set())
     setInvoked(new Set())
     setToken(null)
@@ -648,12 +667,13 @@ export function Composer({
     setCardToken(null)
     setSessionToken(null)
     try {
-      await action(value, ids, paths, invocations, attempt.id)
+      await action(message, ids, paths, invocations, attempt.id)
     } catch (err) {
       // Silent send failures look like dead buttons: restore contents and display every failure cause.
       setFailedAttempt(attempt)
       setText(value)
       setAttachments(sent)
+      setCitations(cited)
       setMentioned(new Set(paths))
       setInvoked(new Set(invocations))
       setError(err instanceof Error ? err.message : t('composer.send.failed'))
@@ -674,6 +694,7 @@ export function Composer({
       parsed &&
       parsed.args.length === 0 &&
       attachments.length === 0 &&
+      citations.length === 0 &&
       NATIVE_SLASH_COMMANDS.has(parsed.name)
     if (native && onCommand) return submit(() => onCommand(parsed.name))
     return submit(onSend)
@@ -952,6 +973,13 @@ export function Composer({
             />
           ) : null}
           </div>
+
+          <CitationTray
+            citations={citations}
+            onChange={(id, comment) => setCitations((current) => current.map((entry) => entry.id === id ? { ...entry, comment } : entry))}
+            onRemove={(id) => setCitations((current) => current.filter((entry) => entry.id !== id))}
+            onOpen={variant === 'thread' ? (citation) => openPanelFile(draftKey, citation.path, { line: citation.start, column: 1, length: 0, endLine: citation.end }) : undefined}
+          />
 
           <AttachmentTray
             attachments={attachments}

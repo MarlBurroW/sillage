@@ -177,7 +177,7 @@ function FileDiffBody({
           {parsed?.status === 'binary' ? t('changes.file.binary') : t('git.changes.diffEmpty')}
         </p>
       ) : null}
-      {parsed && parsed.hunks.length > 0 ? <DiffHunks hunks={parsed.hunks} path={file.path} /> : null}
+      {parsed && parsed.hunks.length > 0 ? <DiffHunks hunks={parsed.hunks} path={file.path} citable /> : null}
       {data?.truncated ? (
         <p className="px-2.5 py-1.5 text-[0.6875rem] sg-notice sg-notice-caution sg-notice-message">{t('changes.diff.truncated')}</p>
       ) : null}

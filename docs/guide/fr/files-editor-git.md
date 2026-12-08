@@ -1,5 +1,5 @@
 ---
-source: 674c0f1c38de
+source: d2f826a0acb1
 title: Parcourir les fichiers, éditer le code et relire les changements Git
 nav: Fichiers, éditeur et Git
 summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
@@ -83,6 +83,15 @@ Le graphe des commits dessine les branches et les merges, pour {{ui:git.graph.cu
 ### Ce que l’agent a écrit
 
 L’onglet {{ui:panel.tab.history}} (conversations seulement) liste, tour par tour, les fichiers que cet agent a modifiés et les modifications elles-mêmes, d’après le journal de la conversation et non d’après le dépôt. Il répond à « qu’a fait l’agent », là où {{ui:panel.tab.git}} répond à « quel est l’état maintenant ».
+
+### Montrer des lignes de code à l’agent
+
+Pour poser une question ou commenter des lignes précises, cite-les dans ton message au lieu de les recopier :
+
+- Dans un diff (changements d’un tour, changements de {{ui:panel.tab.git}}, un commit), clique sur un numéro de ligne, puis sur un autre pour étendre la plage, et choisis {{ui:citations.cite}}.
+- Dans l’éditeur, sélectionne les lignes et utilise {{ui:citations.citeSelection}} en bas.
+
+Chaque citation attend au-dessus du composeur avec un champ pour un commentaire facultatif : plusieurs citations commentées forment une revue envoyée en un seul message. Le message porte chaque référence (`src/app.ts:42-60`) avec les lignes telles que tu les as vues, puis ton commentaire.
 
 ## Checkpoints autour de chaque tour
 

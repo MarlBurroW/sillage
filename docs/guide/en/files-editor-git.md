@@ -83,6 +83,15 @@ The commit graph draws branches and merges, for {{ui:git.graph.current}} or {{ui
 
 The {{ui:panel.tab.history}} tab (conversations only) lists, turn by turn, the files this agent edited and the edits themselves, from the conversation log rather than from the repository. It answers "what did the agent do", while {{ui:panel.tab.git}} answers "what is the state now".
 
+### Point the agent at lines of code
+
+To ask about or comment on precise lines, cite them in your message instead of copying them:
+
+- In a diff (a turn's changes, {{ui:panel.tab.git}} changes, a commit), click a line number, then another to extend the range, and choose {{ui:citations.cite}}.
+- In the editor, select the lines and use {{ui:citations.citeSelection}} at the bottom.
+
+Each citation waits above the composer with a field for an optional comment: several commented citations make a review sent in one message. The message carries each reference (`src/app.ts:42-60`) with the lines as you saw them, then your comment.
+
 ## Checkpoints around each turn
 
 In a Git repository, Sillage captures the workspace before and after each agent turn, in hidden Git references: your branch, index and commits are not touched. Each turn that changed files gets a line under it in the thread, "N files changed in this turn", with the added and removed lines; its tooltip reads {{ui:checkpoint.show.title}}. A folder that is not a Git repository has no checkpoints.
