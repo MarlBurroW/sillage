@@ -44,7 +44,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     // A profile's browser is shared: closing it from one session only ends that session's browsing.
     if (browsers.agentOwner(request.params.id).kind === 'profile') browsers.resetConversation(request.params.id)
-    else await browsers.close({ kind: 'conversation', conversationId: request.params.id })
+    else await browsers.closeByPerson({ kind: 'conversation', conversationId: request.params.id })
     return reply.status(204).send()
   })
 
@@ -128,7 +128,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     if (body.profileId !== null && !profiles.some((row) => row.id === body.profileId)) throw notFound('browser_profile_not_found', 'Browser profile not found.')
     setSessionProfile(ctx.db, browsers, request.params.id, body.profileId)
     if (body.open) {
-      await browsers.openFor(browsers.agentOwner(request.params.id)).catch((err: unknown) => {
+      await browsers.openFor(browsers.agentOwner(request.params.id), request.params.id).catch((err: unknown) => {
         throw new HttpError(502, 'browser_launch_failed', err instanceof Error ? err.message : String(err))
       })
     }

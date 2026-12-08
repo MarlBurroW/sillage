@@ -111,7 +111,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
     const scope = { ownerId: body.projectId === null ? user.id : null, projectId: body.projectId }
     if (nameTaken(scope, body.name)) throw taken()
     const now = Date.now()
-    const row: BrowserProfileRow = { id: randomUUID(), name: body.name, description: body.description, ...scope, ignoredSites: '[]', homeUrl: body.homeUrl ?? SEARCH_ENGINES[readUserSettings(ctx.db, user.id).searchEngine].home, lastUsedAt: null, createdAt: now, updatedAt: now }
+    const row: BrowserProfileRow = { id: randomUUID(), name: body.name, description: body.description, ...scope, ignoredSites: '[]', signedInSites: '[]', homeUrl: body.homeUrl ?? SEARCH_ENGINES[readUserSettings(ctx.db, user.id).searchEngine].home, lastUsedAt: null, createdAt: now, updatedAt: now }
     ctx.db.insert(browserProfiles).values(row).run()
     await browsers.prepareProfile(row.id)
     reply.status(201)
@@ -143,7 +143,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
   app.delete<{ Params: { id: string } }>('/api/browser-profiles/:id/browser', async (request, reply) => {
     const user = requireUser(request)
     const row = usable(request.params.id, user)
-    await browsers.close({ kind: 'profile', profileId: row.id })
+    await browsers.closeByPerson({ kind: 'profile', profileId: row.id })
     return reply.status(204).send()
   })
 

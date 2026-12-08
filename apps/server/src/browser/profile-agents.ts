@@ -56,11 +56,25 @@ const SITE_STATES: Record<BrowserSiteStatus, string> = {
   unknown: 'not checked yet',
 }
 
-/** The sites followed in a profile and what their last check found, for the agent. */
+/**
+ * Where a profile is signed in, for the agent: its followed sites with what their last check
+ * found, then the other hosts its cookies looked signed in to. Followed sites alone left a company's
+ * single sign-on unknown until someone followed it by hand (card #234).
+ */
 function sitesLine(db: Db, profileId: string): string | null {
   const sites = db.select({ domain: browserProfileSites.domain, status: browserProfileSites.status }).from(browserProfileSites)
     .where(eq(browserProfileSites.profileId, profileId)).orderBy(asc(browserProfileSites.domain)).all()
-  return sites.length ? sites.map((site) => `${site.domain} ${SITE_STATES[site.status]}`).join(', ') : null
+  const followed = sites.map((site) => `${site.domain} ${SITE_STATES[site.status]}`)
+  const raw = db.select({ signedInSites: browserProfiles.signedInSites }).from(browserProfiles).where(eq(browserProfiles.id, profileId)).get()?.signedInSites
+  let others: string[] = []
+  try {
+    const parsed = JSON.parse(raw ?? '[]') as unknown
+    if (Array.isArray(parsed)) others = parsed.filter((entry): entry is string => typeof entry === 'string' && !sites.some((site) => site.domain === entry))
+  } catch {
+    // A hand-edited value: the followed sites still say enough.
+  }
+  const parts = [...followed, ...others.map((domain) => `${domain} signed in when last opened`)]
+  return parts.length ? parts.join(', ') : null
 }
 
 export class BrowserProfileRefusal extends Error {}
@@ -74,7 +88,7 @@ export function listBrowserProfiles(db: Db, session: ProfileSession): string {
   const current = currentProfile(db, session)
   const lines = profiles.map((profile) => {
     const sites = sitesLine(db, profile.id)
-    return `- ${describe(profile)}, id ${profile.id}${profile.id === current?.id ? ' — in use by this session' : ''}${sites ? `\n  followed sites: ${sites}` : ''}`
+    return `- ${describe(profile)}, id ${profile.id}${profile.id === current?.id ? ' — in use by this session' : ''}${sites ? `\n  sites: ${sites}` : ''}`
   })
   return [
     'Browser profiles the user signed in to, which your `sillage-browser` tools can act in after `use_browser_profile`:',
@@ -89,6 +103,9 @@ export function listBrowserProfiles(db: Db, session: ProfileSession): string {
  * choice both go through here.
  */
 export function setSessionProfile(db: Db, browsers: BrowserManager, conversationId: string, profileId: string | null): void {
+  // Its own browser has no use left once it works in a profile: it ran on for ten minutes, and the
+  // thread's line kept pointing at it (audit of card #234, n°9).
+  if (profileId !== null) browsers.close({ kind: 'conversation', conversationId }).catch(() => {})
   if (profileId === null) {
     db.delete(conversationBrowserProfiles).where(eq(conversationBrowserProfiles.conversationId, conversationId)).run()
   } else {
@@ -128,8 +145,8 @@ export function useBrowserProfile(db: Db, browsers: BrowserManager, session: Pro
   const sites = sitesLine(db, profile.id)
   return [
     `Your \`sillage-browser\` tools now act in browser profile ${describe(profile)}, signed in to the user's own accounts. Your next \`sillage-browser\` tool call opens a tab there.`,
-    ...(sites ? [`Followed sites, as last checked: ${sites}. Other sites may be signed in too.`] : []),
-    "Its other tabs (the user's, other sessions') are hidden from you: work in tabs you open; they close when your browser connection ends.",
+    ...(sites ? [`Sites, as last checked or seen: ${sites}. Other sites may be signed in too.`] : []),
+    "You see this conversation's tabs there: those you open, and those the user opens for you from this conversation's Browser panel. Other sessions' tabs, and those of the profile's own screen, stay hidden.",
     'You act as the user on these sites: ask them before anything irreversible or public (sending, posting, buying, deleting, accepting).',
     `If a site shows you signed out, ask the user to sign in again from the profile's screen: ${screen}`,
     'Call `use_browser_profile` with `none` to return to your own browser.',

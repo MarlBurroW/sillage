@@ -113,6 +113,13 @@ export interface BrowserTabDto {
   targetId: string
   url: string
   title: string
+  /**
+   * In a profile's shared browser, the conversation the tab belongs to (card #234): its agent sees
+   * it and its panel shows it; null for the profile's own tabs, opened from its screen. Absent in a
+   * conversation's own browser, where every tab is the conversation's.
+   */
+  conversationId?: string | null
+  conversationTitle?: string
 }
 
 /**
@@ -125,14 +132,23 @@ export interface BrowserDto {
   profile: { id: string; name: string } | null
   projectId: string | null
   startedAt: number
-  /** The tab the live view follows by default: the one the agent used last. */
+  /** The tab the agent of this view's conversation acted in last, which the view follows by default. */
   activeTargetId: string | null
+  /** The tabs this view shows: a conversation's own, or all of them on a profile's screen and in lists. */
   tabs: BrowserTabDto[]
-  /** Agent connections (Playwright MCP) currently attached. */
+  /** This view's agent is connected: the conversation's, or any agent on a profile's screen. */
   agentConnected: boolean
   /** Conversations whose agent is connected: several share a profile's browser. */
   agentConversationIds: string[]
   viewers: number
+  /**
+   * Who has the hand in this view's conversation (card #234): `mine` when this viewer took it,
+   * `other` when another viewer did, null when the agent may act. While a person has it, the agent's
+   * actions are refused and the view stays on the tab they drive.
+   */
+  control: 'mine' | 'other' | null
+  /** The agent sent commands within the last moments: it is at work in this browser. */
+  agentActive: boolean
 }
 
 export interface BrowserListDto {
@@ -256,6 +272,11 @@ export const browserClientMessageSchema = z.discriminatedUnion('t', [
    * abandoned login; the view falls back to another tab. The last tab is kept.
    */
   z.object({ t: z.literal('closeTab'), targetId: z.string().min(1) }),
+  /**
+   * Takes the hand in the conversation's browser, or gives it back (card #234). Acting on the page
+   * takes it too. While a person has it, the agent's actions are refused with a message it reads.
+   */
+  z.object({ t: z.literal('control'), take: z.boolean() }),
   /**
    * Lays the watched page out at the viewer's size while they drive it from a narrow screen (a
    * phone), instead of a 1280-pixel page shrunk to illegible; null returns it to its own size.

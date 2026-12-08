@@ -127,21 +127,26 @@ shows, and why: tools being installed, no engine, strict MCP in this conversatio
 for the project. <span class="ui-path"><span class="ui">Why?</span></span> next to the message says who can fix it.</p>
 <h2 id="watch-the-browser-live">Watch the browser live<a class="anchor" href="#watch-the-browser-live" aria-label="Link to this section">#</a></h2>
 <p>When the family is on for the project, a conversation's panel has a
-<span class="ui-path"><span class="ui">Browser</span></span> tab. It shows the page the agent is working on, with tabs and an address
-bar.</p>
+<span class="ui-path"><span class="ui">Browser</span></span> tab. It shows the conversation's browser, with its tabs and an address
+bar. You and the agent see the same tabs: those it opens and those you open from this panel. The
+tab the agent works in carries its mark.</p>
 <ol>
 <li>Open <span class="ui-path"><span class="ui">The panel</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Browser</span></span>. While no browser is open, click
 <span class="ui-path"><span class="ui">Open the browser</span></span>. The agent opens it itself when it first browses.</li>
-<li>Follow the agent. A tool call in the thread offers <span class="ui-path"><span class="ui">Watch the browser</span></span>.</li>
-<li>To sign in, pass a bot check or fill something in for the agent, click <span class="ui-path"><span class="ui">Take over</span></span>.
-Your clicks and keys go to the page. The agent can still act too.</li>
-<li>Click <span class="ui-path"><span class="ui">Hand back to the agent</span></span> when you are done.</li>
+<li>Follow the agent. A tool call in the thread offers <span class="ui-path"><span class="ui">Watch the browser</span></span>. While the agent
+is at work, a line above the page says so and the page ignores your clicks.</li>
+<li>To sign in, pass a bot check or fill something in, act on the page, or click
+<span class="ui-path"><span class="ui">Take over</span></span> while the agent is at work. You have the hand: the agent's actions wait,
+and it is told why. It can still read the page.</li>
+<li>The hand goes back to the agent when you click <span class="ui-path"><span class="ui">Hand back to the agent</span></span>, or with your next message
+to it.</li>
 <li><span class="ui-path"><span class="ui">Close the browser</span></span> shuts the browser down. While the agent is using it, you are asked to
 confirm first: its tabs and sign-ins go with it.</li>
 </ol>
 <p>A browser that nobody watches and no agent uses closes by itself after ten minutes. You can also
 open a page yourself before the agent starts, to prepare it: sign in, open a form, then ask the
-agent to continue there. The <span class="ui-path"><span class="ui">Browsers</span></span> tab of the <span class="ui-path"><span class="ui">Services</span></span> view lists
+agent to continue there. It sees the page at once, and your next message tells it you prepared it;
+it also learns when you closed its browser. The <span class="ui-path"><span class="ui">Browsers</span></span> tab of the <span class="ui-path"><span class="ui">Services</span></span> view lists
 the agent browsers running on the host that you can see (those of conversations you can read and of
 profiles you can use), with <span class="ui-path"><span class="ui">Watch live</span></span>.</p>
 <h2 id="sign-in-once-with-a-browser-profile">Sign in once with a browser profile<a class="anchor" href="#sign-in-once-with-a-browser-profile" aria-label="Link to this section">#</a></h2>
@@ -210,7 +215,9 @@ agent's, to another profile.</li>
 <p>The agent knows which profiles it can use, with their descriptions and the sites they are signed
 in to, and can switch profile itself. It only reaches your own personal profiles and the
 profiles of the conversation's project. Several conversations can share one profile's browser:
-closing it closes their tabs there too, and you are asked to confirm. Your sign-ins stay.</p>
+each panel shows its own conversation's tabs, and the profile's own screen shows them all, each
+with its conversation. A conversation's tab is driven from that conversation's panel. Closing the
+profile's browser closes their tabs there too, and you are asked to confirm. Your sign-ins stay.</p>
 <p>A conversation working in your personal profile keeps that browser yours: other people who read the
 conversation see a message instead of the page, and cannot drive it.</p>
 <h2 id="lend-your-own-chrome-to-agents">Lend your own Chrome to agents<a class="anchor" href="#lend-your-own-chrome-to-agents" aria-label="Link to this section">#</a></h2>

@@ -170,9 +170,11 @@ export class RunnerContextFactory {
           text = () => browserMissingNote(reason, error)
         }
       }
-      if (key === browserNoteKey) return null
+      // What happened to its browser since its last message: a page the user prepared, a close.
+      const notes = browserGiven ? this.browsers.takeNotes(conversationId) : []
+      if (key === browserNoteKey) return notes.length ? notes.join('\n') : null
       browserNoteKey = key
-      return text()
+      return [text(), ...notes].filter((part) => part !== null).join('\n\n') || null
     }
     // The user's browser (family `userBrowser`): the offer until the account links one, then the
     // tools. Personal like the device itself: a session reaches its owner's browsers only.
@@ -288,6 +290,8 @@ export class RunnerContextFactory {
         // How the user prepares pages for its browser and the profiles it may act in, when its
         // browser tools are there; otherwise why they are not, so it neither guesses nor reaches
         // for other browser tools. Again whenever that changes.
+        // The user wrote to it: whatever they were doing by hand in its browser is done (card #234).
+        this.browsers?.releaseControl(conversationId)
         const browserToolsContext = agentBrowserNote()
         liveSent = true
         const references = sessionReferenceContext(

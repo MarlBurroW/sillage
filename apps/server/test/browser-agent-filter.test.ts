@@ -108,3 +108,15 @@ test('a page given to the agent (prepared for it from its conversation\'s panel)
   const listed = parsed(filter.fromBrowser(json({ id: 3, result: { targetInfos: [page('T-form'), page('T-user')] } })).toClient)[0] as { result: { targetInfos: { targetId: string }[] } }
   assert.deepEqual(listed.result.targetInfos.map((info) => info.targetId), ['T-form'])
 })
+
+test('the conversation learns each tab its agent gets by creating it or through a popup, and gives it the ones it owns (card #234)', () => {
+  const claimed: string[] = []
+  const owned = new Set(['T-prepared'])
+  const filter = new AgentTabFilter((targetId) => owned.has(targetId), (targetId) => claimed.push(targetId))
+  filter.fromClient(json({ id: 3, method: 'Target.createTarget', params: { url: 'about:blank' } }))
+  filter.fromBrowser(json({ id: 3, result: { targetId: 'T-new' } }))
+  filter.fromBrowser(attached('S-popup', page('T-popup', { openerId: 'T-new' })))
+  // A tab the person prepared for the conversation reaches the agent, attached on its connection.
+  assert.equal(filter.fromBrowser(attached('S-prepared', page('T-prepared'))).toClient.length, 1)
+  assert.deepEqual(claimed, ['T-new', 'T-popup'], 'a tab it was given is the conversation\'s already')
+})

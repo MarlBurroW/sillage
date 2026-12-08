@@ -48,7 +48,14 @@ export class AgentTabFilter {
   private held: Message[] = []
   private nextOwnId = OWN_ID_BASE
 
-  constructor(private readonly given: (targetId: string) => boolean = () => false) {}
+  /**
+   * `given`: whether a tab is the agent's though it did not open it (its conversation's, card #234).
+   * `claimed`: told of each tab the agent gets by creating it or by a popup of one of its own.
+   */
+  constructor(
+    private readonly given: (targetId: string) => boolean = () => false,
+    private readonly claimed: (targetId: string) => void = () => {},
+  ) {}
 
   fromClient(text: string): FilterOutput {
     const out: FilterOutput = { toClient: [], toBrowser: [] }
@@ -94,7 +101,10 @@ export class AgentTabFilter {
     if (method === 'Target.createTarget') {
       this.creating = Math.max(0, this.creating - 1)
       const targetId = message.result?.targetId
-      if (typeof targetId === 'string') this.owned.add(targetId)
+      if (typeof targetId === 'string') {
+        this.owned.add(targetId)
+        this.claimed(targetId)
+      }
       // The new page's attach event usually comes first: release it before the reply.
       if (this.creating === 0) this.release(out)
       out.toClient.push(text)
@@ -162,6 +172,7 @@ export class AgentTabFilter {
     }
     if (info.openerId && this.owned.has(info.openerId)) {
       this.owned.add(info.targetId)
+      this.claimed(info.targetId)
       return true
     }
     return !PAGE_TYPES.has(info.type) && !this.hidden.has(info.targetId) && info.type === 'browser'

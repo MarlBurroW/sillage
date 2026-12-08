@@ -112,3 +112,15 @@ test('what the agent is told names Sillage\'s browser tools apart from the user\
   assert.match(browserMissingNote('stale'), /Donner l'accès à l'agent/, 'the button the user will see, in French too')
   assert.match(browserMissingNote('install_failed', 'npm is not available'), /\(npm is not available\)/)
 })
+
+test('what happened to its browser reaches the agent once, the latest of each kind (card #234)', async (t) => {
+  const { browsers } = await harness(t)
+  const note = (conversationId: string, key: string, text: string) => browsers['note'](conversationId, key, text)
+  note('c1', 'tab:T1', 'opened /a')
+  note('c1', 'tab:T1', 'opened /b')
+  note('c1', 'closed', 'closed')
+  note('c2', 'closed', 'other conversation')
+  assert.deepEqual(browsers.takeNotes('c1'), ['opened /b', 'closed'])
+  assert.deepEqual(browsers.takeNotes('c1'), [], 'said once')
+  assert.deepEqual(browsers.takeNotes('c2'), ['other conversation'])
+})

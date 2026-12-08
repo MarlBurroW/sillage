@@ -254,7 +254,12 @@ export class BrowserSiteKeeper {
     const cookies = given ?? await this.browsers.profileCookiesIfRunning(profileId)
     const profile = this.db.select().from(browserProfiles).where(eq(browserProfiles.id, profileId)).get()
     if (!cookies || !profile) return []
-    const skip = [...this.list(profileId).map((site) => site.domain), ...ignoredSites(profile)]
+    const followed = this.list(profileId).map((site) => site.domain)
+    // Where else it looks signed in, for agents choosing a profile (card #234): kept, since the
+    // cookies can only be read while its browser runs.
+    const signedIn = JSON.stringify(detectedSites(cookies, followed).map((site) => site.domain))
+    if (signedIn !== profile.signedInSites) this.db.update(browserProfiles).set({ signedInSites: signedIn }).where(eq(browserProfiles.id, profileId)).run()
+    const skip = [...followed, ...ignoredSites(profile)]
     const now = Date.now()
     const added: BrowserProfileSiteRow[] = []
     for (const [domain, names] of Object.entries(KNOWN_SESSION_COOKIES)) {

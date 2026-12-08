@@ -352,27 +352,36 @@ try {
   assert.doesNotMatch(await mcp.call('browser_tabs', { action: 'list' }), /\?second/, 'the first agent does not see the second one\'s tab')
   await until('three tabs in the profile browser', async () => (await profileBrowser())?.tabs.length === 3)
   peer.child.kill()
-  await until('the second agent tab to close with its connection', async () => (await profileBrowser())?.tabs.length === 2)
+  // Its tab outlives its connection: it belongs to its conversation, whose panel shows it (card #234).
+  await until('the second agent to leave', async () => !(await profileBrowser())?.agentConversationIds.includes(other.id))
+  assert.equal((await profileBrowser()).tabs.find((tab) => tab.url.includes('?second'))?.conversationId, other.id, 'the second agent\'s tab stays its conversation\'s')
   const afterAgents = (await call('GET', `/api/browser-profiles/${profile.id}/suggestions?q=127.0.0.1`)).body.suggestions.map((entry) => entry.url)
   assert.ok(!afterAgents.some((url) => url.includes('?second')), `an agent's pages stay out of the history: ${afterAgents}`)
 
-  // The person prepares a page from the conversation's panel: its agent, connected, reconnects at
-  // its next call keeping its own tab, and sees both.
+  // The person prepares a page from the conversation's panel, which shows the conversation's tabs
+  // only. Its agent, connected, sees the page at once without reconnecting, and stays on its own
+  // tab (card #234).
   let panel = await openPanel(conversation.id)
   assert.equal(panel.state.browser?.profile?.id, profile.id, 'the panel shows the profile the agent works in')
   panel.send(JSON.stringify({ t: 'newTab', url: `${siteUrl}/form` }))
   const form = await until('the prepared page', async () => (await profileBrowser())?.tabs.find((tab) => tab.title === 'form')?.targetId)
-  const handed = await mcp.call('browser_tabs', { action: 'list' })
-  assert.match(handed, /form/, `the agent sees the page prepared for it:\n${handed}`)
+  const handed = await until('the agent to see the prepared page', async () => {
+    const listed = await mcp.call('browser_tabs', { action: 'list' })
+    return /form/.test(listed) ? listed : null
+  })
   assert.equal((handed.match(/^- \d+:/gm) ?? []).length, 2, `its own tab is kept beside it:\n${handed}`)
+  assert.match(handed.split('\n').find((line) => line.includes('(current)')) ?? '', new RegExp(siteUrl.replace(/[.:/]/g, '\\$&')), `the agent stays on its own tab:\n${handed}`)
+  await until('the panel to show the conversation\'s tabs only', () => {
+    const urls = panel.state.browser?.tabs.map((tab) => tab.url) ?? []
+    return urls.length === 2 && urls.some((url) => url.endsWith('/form')) && !urls.some((url) => url.includes('?second')) ? urls : null
+  })
   // The person's page stays theirs: closing it is theirs too.
   panel.send(JSON.stringify({ t: 'closeTab', targetId: form }))
   await until('the prepared page to close', async () => !(await profileBrowser())?.tabs.some((tab) => tab.targetId === form))
   panel.close()
 
-  // Back to its own browser: its tab in the profile closes, and its next call is signed out.
+  // Back to its own browser: its next call there is signed out.
   assert.equal((await ask('use_browser_profile', { profile: 'none' })).is_error, 0)
-  await until('the agent tab to close', async () => (await profileBrowser())?.tabs.length === 1)
   const own = await mcp.call('browser_navigate', { url: siteUrl })
   assert.doesNotMatch(own, /sess=a/, 'its own browser holds no sign-in')
   mcp.child.kill()

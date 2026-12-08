@@ -1,5 +1,5 @@
 ---
-source: dfe31cac755d
+source: 31c2f02f66d2
 title: Donner un navigateur aux agents
 nav: Navigateurs
 summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
@@ -56,22 +56,27 @@ qui peut y remédier.
 ## Suivre le navigateur en direct
 
 Quand la famille est active pour le projet, le panneau d’une conversation a un onglet
-{{ui:panel.tab.browser}}. Il montre la page sur laquelle l’agent travaille, avec ses onglets et sa
-barre d’adresse.
+{{ui:panel.tab.browser}}. Il montre le navigateur de la conversation, avec ses onglets et sa barre
+d’adresse. Toi et l’agent voyez les mêmes onglets : ceux qu’il ouvre et ceux que tu ouvres depuis ce
+panneau. L’onglet où travaille l’agent porte sa marque.
 
 1. Ouvre {{ui:tour.step.panel.title > panel.tab.browser}}. Tant qu’aucun navigateur n’est ouvert,
    clique sur {{ui:browser.open}}. L’agent l’ouvre lui-même à sa première navigation.
-2. Suis l’agent. Un appel d’outil dans le fil propose {{ui:toolcall.browser.view}}.
-3. Pour te connecter, passer un contrôle anti-robot ou remplir quelque chose à la place de
-   l’agent, clique sur {{ui:browser.takeOver}}. Tes clics et tes touches vont à la page. L’agent
-   peut encore agir lui aussi.
-4. Clique sur {{ui:browser.release}} quand tu as terminé.
+2. Suis l’agent. Un appel d’outil dans le fil propose {{ui:toolcall.browser.view}}. Pendant que
+   l’agent agit, une ligne au-dessus de la page l’indique, et la page ignore tes clics.
+3. Pour te connecter, passer un contrôle anti-robot ou remplir quelque chose, agis sur la page, ou
+   clique sur {{ui:browser.takeOver}} si l’agent est en train d’agir. Tu as la main : les actions de
+   l’agent attendent, et il sait pourquoi. Il peut toujours lire la page.
+4. La main revient à l’agent quand tu cliques sur {{ui:browser.release}}, ou avec ton prochain
+   message.
 5. {{ui:browser.close}} arrête le navigateur. Si l’agent s’en sert, une confirmation t’est
    demandée d’abord : ses onglets et ses connexions partent avec lui.
 
 Un navigateur que personne ne regarde et qu’aucun agent n’utilise se ferme tout seul après dix
 minutes. Tu peux aussi ouvrir une page toi-même avant que l’agent ne commence, pour la préparer :
-te connecter, ouvrir un formulaire, puis demander à l’agent de continuer là. L’onglet
+te connecter, ouvrir un formulaire, puis demander à l’agent de continuer là. Il voit la page tout de
+suite, et ton prochain message lui dit que tu l’as préparée ; il apprend aussi que tu as fermé son
+navigateur. L’onglet
 {{ui:services.tab.browsers}} de la vue {{ui:services.title}} liste les navigateurs d’agent qui
 tournent sur l’hôte et que tu peux voir (ceux des conversations que tu peux lire et des profils que tu
 peux utiliser), avec {{ui:browsers.watch}}.
@@ -152,8 +157,11 @@ pour supprimer aussi les cookies et les données stockées du profil pour ce sit
 
 L’agent sait quels profils il peut utiliser, avec leurs descriptions et les sites où ils sont
 connectés, et peut changer de profil lui-même. Il n’atteint que tes profils personnels et ceux du
-projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil : le
-fermer ferme aussi leurs onglets, et une confirmation t’est demandée. Tes connexions restent.
+projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil :
+chaque panneau montre les onglets de sa conversation, et l’écran du profil les montre tous, chacun
+avec sa conversation. L’onglet d’une conversation se pilote depuis le panneau de celle-ci. Fermer le
+navigateur du profil ferme aussi leurs onglets, et une confirmation t’est demandée. Tes connexions
+restent.
 
 Une conversation qui travaille dans ton profil personnel garde ce navigateur pour toi : les autres
 personnes qui lisent la conversation voient un message à la place de la page, et ne peuvent pas le

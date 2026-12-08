@@ -122,22 +122,27 @@ conversation, ou famille désactivée pour le projet. <span class="ui-path"><spa
 qui peut y remédier.</p>
 <h2 id="suivre-le-navigateur-en-direct">Suivre le navigateur en direct<a class="anchor" href="#suivre-le-navigateur-en-direct" aria-label="Lien vers cette section">#</a></h2>
 <p>Quand la famille est active pour le projet, le panneau d’une conversation a un onglet
-<span class="ui-path"><span class="ui">Navigateur</span></span>. Il montre la page sur laquelle l’agent travaille, avec ses onglets et sa
-barre d’adresse.</p>
+<span class="ui-path"><span class="ui">Navigateur</span></span>. Il montre le navigateur de la conversation, avec ses onglets et sa barre
+d’adresse. Toi et l’agent voyez les mêmes onglets : ceux qu’il ouvre et ceux que tu ouvres depuis ce
+panneau. L’onglet où travaille l’agent porte sa marque.</p>
 <ol>
 <li>Ouvre <span class="ui-path"><span class="ui">Le panneau</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateur</span></span>. Tant qu’aucun navigateur n’est ouvert,
 clique sur <span class="ui-path"><span class="ui">Ouvrir le navigateur</span></span>. L’agent l’ouvre lui-même à sa première navigation.</li>
-<li>Suis l’agent. Un appel d’outil dans le fil propose <span class="ui-path"><span class="ui">Voir le navigateur</span></span>.</li>
-<li>Pour te connecter, passer un contrôle anti-robot ou remplir quelque chose à la place de
-l’agent, clique sur <span class="ui-path"><span class="ui">Prendre la main</span></span>. Tes clics et tes touches vont à la page. L’agent
-peut encore agir lui aussi.</li>
-<li>Clique sur <span class="ui-path"><span class="ui">Rendre la main à l'agent</span></span> quand tu as terminé.</li>
+<li>Suis l’agent. Un appel d’outil dans le fil propose <span class="ui-path"><span class="ui">Voir le navigateur</span></span>. Pendant que
+l’agent agit, une ligne au-dessus de la page l’indique, et la page ignore tes clics.</li>
+<li>Pour te connecter, passer un contrôle anti-robot ou remplir quelque chose, agis sur la page, ou
+clique sur <span class="ui-path"><span class="ui">Prendre la main</span></span> si l’agent est en train d’agir. Tu as la main : les actions de
+l’agent attendent, et il sait pourquoi. Il peut toujours lire la page.</li>
+<li>La main revient à l’agent quand tu cliques sur <span class="ui-path"><span class="ui">Rendre la main à l'agent</span></span>, ou avec ton prochain
+message.</li>
 <li><span class="ui-path"><span class="ui">Fermer le navigateur</span></span> arrête le navigateur. Si l’agent s’en sert, une confirmation t’est
 demandée d’abord : ses onglets et ses connexions partent avec lui.</li>
 </ol>
 <p>Un navigateur que personne ne regarde et qu’aucun agent n’utilise se ferme tout seul après dix
 minutes. Tu peux aussi ouvrir une page toi-même avant que l’agent ne commence, pour la préparer :
-te connecter, ouvrir un formulaire, puis demander à l’agent de continuer là. L’onglet
+te connecter, ouvrir un formulaire, puis demander à l’agent de continuer là. Il voit la page tout de
+suite, et ton prochain message lui dit que tu l’as préparée ; il apprend aussi que tu as fermé son
+navigateur. L’onglet
 <span class="ui-path"><span class="ui">Navigateurs</span></span> de la vue <span class="ui-path"><span class="ui">Services</span></span> liste les navigateurs d’agent qui
 tournent sur l’hôte et que tu peux voir (ceux des conversations que tu peux lire et des profils que tu
 peux utiliser), avec <span class="ui-path"><span class="ui">Regarder en direct</span></span>.</p>
@@ -209,8 +214,11 @@ navigateur, et celui de l’agent, sur un autre profil.</li>
 </ol>
 <p>L’agent sait quels profils il peut utiliser, avec leurs descriptions et les sites où ils sont
 connectés, et peut changer de profil lui-même. Il n’atteint que tes profils personnels et ceux du
-projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil : le
-fermer ferme aussi leurs onglets, et une confirmation t’est demandée. Tes connexions restent.</p>
+projet de la conversation. Plusieurs conversations peuvent partager le navigateur d’un profil :
+chaque panneau montre les onglets de sa conversation, et l’écran du profil les montre tous, chacun
+avec sa conversation. L’onglet d’une conversation se pilote depuis le panneau de celle-ci. Fermer le
+navigateur du profil ferme aussi leurs onglets, et une confirmation t’est demandée. Tes connexions
+restent.</p>
 <p>Une conversation qui travaille dans ton profil personnel garde ce navigateur pour toi : les autres
 personnes qui lisent la conversation voient un message à la place de la page, et ne peuvent pas le
 piloter.</p>

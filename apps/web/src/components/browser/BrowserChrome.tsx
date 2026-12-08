@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, House, ListChecks, LoaderCircle, Lock, LockOpen, Plus, RotateCw, Search, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bot, House, ListChecks, LoaderCircle, Lock, LockOpen, Plus, RotateCw, Search, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { DEFAULT_SEARCH_ENGINE, engineSearchUrl, looksLikeAddress, type BrowserProfileSiteDto, type BrowserSuggestionDto, type BrowserTabDto, type SearchEngine } from '@sillage/protocol'
 import { hostOf, useBrowserSuggestions } from '../../lib/browsers'
@@ -30,11 +30,15 @@ function tabLabel(tab: BrowserTabDto, blank: string): string {
 /**
  * Tabs side by side, shrinking as they multiply, then scrolling. `onClose` and `onNew` are
  * offered where people manage tabs. The watched tab shows its page loading in place of its icon.
+ * The tab the agent works in carries its mark, and on a profile's screen a conversation's tab
+ * says whose it is: two tabs of one title could not be told apart (audit of card #234, n°19).
  */
-export function BrowserTabs({ tabs, watching, loading, onWatch, onClose, onNew }: {
+export function BrowserTabs({ tabs, watching, loading, agentTab = null, onWatch, onClose, onNew }: {
   tabs: BrowserTabDto[]
   watching: string | null
   loading: boolean
+  /** The tab the agent acts in, while one is connected. */
+  agentTab?: string | null
   onWatch: (targetId: string) => void
   onClose?: (targetId: string) => void
   onNew?: () => void
@@ -56,9 +60,13 @@ export function BrowserTabs({ tabs, watching, loading, onWatch, onClose, onNew }
             {active && loading
               ? <LoaderCircle size={14} aria-hidden className="shrink-0 text-accent motion-safe:animate-spin" />
               : <SiteIcon host={hostOf(tab.url)} size={14} />}
-            <button type="button" role="tab" aria-selected={active} title={tab.url} onClick={() => onWatch(tab.targetId)} className="min-w-0 flex-1 truncate py-1 text-left" data-browser-tab>
+            <button type="button" role="tab" aria-selected={active}
+              title={[tab.url, tab.targetId === agentTab ? t('browser.tab.agent') : null, tab.conversationTitle ? t('browser.tab.conversation', { title: tab.conversationTitle }) : null].filter(Boolean).join('\n')}
+              onClick={() => onWatch(tab.targetId)} className="min-w-0 flex-1 truncate py-1 text-left" data-browser-tab>
               {tabLabel(tab, blank)}
             </button>
+            {tab.targetId === agentTab ? <Bot size={12} aria-label={t('browser.tab.agent')} className="shrink-0 text-accent" data-browser-agent-tab /> : null}
+            {tab.conversationTitle ? <span className="max-w-20 shrink-0 truncate rounded-sm bg-accent/10 px-1 text-[10px] text-accent" title={t('browser.tab.conversation', { title: tab.conversationTitle })}>{tab.conversationTitle}</span> : null}
             {/* The last tab stays: there would be nothing left to show or type an address into. */}
             {onClose && tabs.length > 1 ? (
               <button type="button" aria-label={t('browser.closeTab')} onClick={() => onClose(tab.targetId)}

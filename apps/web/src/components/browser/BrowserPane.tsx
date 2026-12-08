@@ -1,7 +1,7 @@
-import { Check, ChevronDown, Globe, Hand, Keyboard, LoaderCircle, MonitorPlay, Power, X } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react'
+import { Check, ChevronDown, Globe, Keyboard, LoaderCircle, MonitorPlay, Power, X } from 'lucide-react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { BrowserClientMessage } from '@sillage/protocol'
+import type { BrowserClientMessage, BrowserTabDto } from '@sillage/protocol'
 import { AgentAccessBanner, accessProblem } from './AgentAccess'
 import { browserProfilePath, useBrowserAgentAccess, useBrowserLive, useBrowserProfile, useBrowserProfileSites, useCloseBrowser, useConversationBrowserProfiles, useSetConversationBrowserProfile, type BrowserTarget } from '../../lib/browsers'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
@@ -25,6 +25,7 @@ const ERRORS: Record<string, MessageKey> = {
   start_timeout: 'browser.error.startTimeout',
   navigation_failed: 'browser.error.navigation',
   profile_forbidden: 'browser.error.profileForbidden',
+  tab_of_conversation: 'browser.error.tabOfConversation',
 }
 
 /** CDP modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8. */
@@ -87,7 +88,17 @@ export function BrowserPane({ target, onSites }: {
   const profileId = target.kind === 'profile' ? target.profileId : live.browser?.profile?.id ?? null
   const { data: profile } = useBrowserProfile(profileId ?? '', profileId !== null)
   const { data: siteList } = useBrowserProfileSites(profileId ?? '', profileId !== null)
-  const [control, setControl] = useState(own)
+  // Who has the hand, as the server says (card #234). In a conversation's panel, a person acting
+  // on the page takes it, and the agent's page actions wait until they hand it back; while the
+  // agent is at work, the page ignores the person until they take it. A profile's screen drives
+  // its own tabs and only watches a conversation's, whose panel drives them.
+  const watchedTab = live.browser?.tabs.find((tab) => tab.targetId === live.watching) ?? null
+  const conversationTab = own && Boolean(watchedTab?.conversationId)
+  const hand = live.browser?.control ?? null
+  const agentBusy = !own && Boolean(live.browser?.agentActive) && hand === null
+  const control = own ? !conversationTab : hand === 'mine'
+  const canDrive = own ? !conversationTab : hand === 'mine' || (hand === null && !agentBusy)
+  const take = (value: boolean) => live.send({ t: 'control', take: value })
   // The person asked for the agent's browser and waits for it to start.
   const [opening, setOpening] = useState(false)
   // A conversation's panel chooses the profile its browser works in, the agent's included.
@@ -101,6 +112,7 @@ export function BrowserPane({ target, onSites }: {
   const [closingShared, setClosingShared] = useState(false)
   // Closing the conversation's own browser while its agent works there wipes its tabs and sign-ins.
   const [closingInUse, setClosingInUse] = useState(false)
+  const [closingTab, setClosingTab] = useState<BrowserTabDto | null>(null)
   const image = useRef<HTMLImageElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const address = useRef<HTMLInputElement | null>(null)
@@ -115,9 +127,12 @@ export function BrowserPane({ target, onSites }: {
   // When the view appears, take the panel's initial focus (its close button, whose tooltip would
   // cover this toolbar), but never focus someone is using elsewhere, such as the composer.
   const shown = live.browser !== null
+  // Opened by the person to prepare something: the hand is theirs as soon as it shows.
   useEffect(() => {
-    if (shown) setOpening(false)
-  }, [shown])
+    if (!shown || !opening) return
+    setOpening(false)
+    if (!own) live.send({ t: 'control', take: true })
+  }, [shown, opening, own, live])
   useEffect(() => {
     const active = document.activeElement
     if (shown && (active === document.body || active?.hasAttribute('data-panel-initial-focus'))) surface.current?.focus({ preventScroll: true })
@@ -140,8 +155,6 @@ export function BrowserPane({ target, onSites }: {
   const selectedProfile = chosen === undefined ? choices?.current ?? null : chosen
   const openBrowser = () => {
     setOpening(true)
-    // Opened to be used: in control from the start, as on a profile's screen.
-    setControl(true)
     // Another profile than the current one: set it (its agent's too) and open it in one go.
     if (conversationId && selectedProfile !== (choices?.current ?? null)) setProfile.mutate({ profileId: selectedProfile, open: true }, { onError: () => setOpening(false) })
     else live.send({ t: 'open' })
@@ -203,7 +216,7 @@ export function BrowserPane({ target, onSites }: {
   }
 
   const pointer = (type: 'mousePressed' | 'mouseReleased' | 'mouseMoved') => (event: PointerEvent<HTMLDivElement>) => {
-    if (!control) return
+    if (!canDrive) return
     if (event.pointerType === 'touch') {
       event.preventDefault()
       touch(type === 'mousePressed' ? 'down' : type === 'mouseReleased' ? 'up' : 'move', event, pagePoint)
@@ -223,7 +236,7 @@ export function BrowserPane({ target, onSites }: {
   }
 
   const wheel = (event: WheelEvent<HTMLDivElement>) => {
-    if (!control) return
+    if (!canDrive) return
     const point = pagePoint(event)
     if (!point) return
     live.send({ t: 'wheel', x: point.x, y: point.y, deltaX: event.deltaX, deltaY: event.deltaY, modifiers: modifiersOf(event) })
@@ -244,7 +257,7 @@ export function BrowserPane({ target, onSites }: {
   }
 
   const key = (type: 'keyDown' | 'keyUp') => (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!control) return
+    if (!canDrive) return
     const action = shortcut(event)
     if (action) {
       event.preventDefault()
@@ -296,17 +309,6 @@ export function BrowserPane({ target, onSites }: {
         <Keyboard size={15} />
       </IconButton>
     ) : null}
-    {own ? null : (
-      <IconButton
-        label={control ? t('browser.release') : t('browser.takeOver')}
-        size="sm"
-        aria-pressed={control}
-        className={cx(control && 'bg-accent/15 text-accent')}
-        onClick={() => setControl((value) => !value)}
-      >
-        <Hand size={15} />
-      </IconButton>
-    )}
     {own ? null : <ProfileBadge
       current={live.browser.profile}
       choices={choices?.profiles ?? []}
@@ -341,14 +343,18 @@ export function BrowserPane({ target, onSites }: {
           tabs={tabs}
           watching={live.watching}
           loading={live.loading}
+          agentTab={live.browser.agentConnected ? live.browser.activeTargetId : null}
           onWatch={(targetId) => live.send({ t: 'watch', targetId })}
-          // A sign-in popup left open after an abandoned login would otherwise stay forever.
-          onClose={(targetId) => live.send({ t: 'closeTab', targetId })}
-          // From a conversation's panel too: a tab the person opens there is one they prepare for the agent.
-          onNew={() => {
-            live.send({ t: 'newTab' })
-            setControl(true)
+          // A sign-in popup left open after an abandoned login would otherwise stay forever. A
+          // conversation's tab, from a profile's screen, is its agent's work: asked first.
+          onClose={(targetId) => {
+            const tab = tabs.find((entry) => entry.targetId === targetId)
+            if (own && tab?.conversationId) setClosingTab(tab)
+            else live.send({ t: 'closeTab', targetId })
           }}
+          // From a conversation's panel too: a tab the person opens there is one they prepare for the agent.
+          // Opening a tab takes the hand: the person prepares something there.
+          onNew={() => live.send({ t: 'newTab' })}
         />
       ) : null}
       <BrowserToolbar
@@ -371,8 +377,7 @@ export function BrowserPane({ target, onSites }: {
       ) : null}
 
       {conversationId ? <AgentAccessBanner conversationId={conversationId} /> : null}
-      {/* A profile's view is in control from the start and has no agent to hand back to. */}
-      {control && target.kind === 'conversation' ? <Banner tone="caution">{t('browser.control.banner')}</Banner> : null}
+      <HandStrip own={own} hand={hand} agentBusy={agentBusy} conversationTitle={conversationTab ? watchedTab?.conversationTitle ?? '' : null} onTake={take} />
       {error ? <Banner tone="critical">{error}</Banner> : null}
 
       <div
@@ -381,7 +386,11 @@ export function BrowserPane({ target, onSites }: {
         role="application"
         aria-label={t('browser.view', { title: current?.title || current?.url || '' })}
         data-browser-view
-        className={cx('relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-sunken outline-none', !own && 'p-2', control && 'touch-none', control && !own && 'ring-1 ring-inset ring-accent/60')}
+        className={cx(
+          'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-sunken outline-none', !own && 'p-2', canDrive && 'touch-none',
+          // The frame says who drives: the agent at work, or the person who took the hand.
+          agentBusy && 'ring-2 ring-inset ring-accent/70', control && !own && 'ring-2 ring-inset ring-caution/70',
+        )}
         onPointerDown={pointer('mousePressed')}
         onPointerUp={pointer('mouseReleased')}
         onPointerMove={pointer('mouseMoved')}
@@ -390,12 +399,12 @@ export function BrowserPane({ target, onSites }: {
         onKeyDown={key('keyDown')}
         onKeyUp={key('keyUp')}
         onPaste={(event) => {
-          if (!control) return
+          if (!canDrive) return
           event.preventDefault()
           const text = event.clipboardData.getData('text/plain')
           if (text) live.send({ t: 'text', text })
         }}
-        onContextMenu={(event) => { if (control) event.preventDefault() }}
+        onContextMenu={(event) => { if (canDrive) event.preventDefault() }}
       >
         {coarse && control ? <PhoneKeyboard ref={keyboard} send={live.send} label={t('browser.keyboard.field')} /> : null}
         {live.frame ? (
@@ -429,6 +438,19 @@ export function BrowserPane({ target, onSites }: {
         <p>{t(otherSessions > 1 ? 'browser.closeShared.body.other' : 'browser.closeShared.body.one', { count: otherSessions })}</p>
       </ConfirmDialog>
       <ConfirmDialog
+        open={closingTab !== null}
+        onOpenChange={(open) => { if (!open) setClosingTab(null) }}
+        title={t('browser.closeConversationTab.title', { title: closingTab?.conversationTitle ?? '' })}
+        confirmLabel={t('browser.closeConversationTab.confirm')}
+        tone="critical"
+        onConfirm={() => {
+          if (closingTab) live.send({ t: 'closeTab', targetId: closingTab.targetId })
+          setClosingTab(null)
+        }}
+      >
+        <p>{t('browser.closeConversationTab.body')}</p>
+      </ConfirmDialog>
+      <ConfirmDialog
         open={closingInUse}
         onOpenChange={setClosingInUse}
         title={t('browser.closeInUse.title')}
@@ -444,6 +466,37 @@ export function BrowserPane({ target, onSites }: {
 }
 
 const NO_PROFILE = '__none__'
+
+/**
+ * Who drives the page, always in view (card #234): the agent at work, with the hand to take; the
+ * person who took it, with the hand to give back; someone else; or, on a profile's screen, a
+ * conversation's tab, driven from its panel. People typed into the page while the agent worked
+ * there, unaware (audit n°5).
+ */
+function HandStrip({ own, hand, agentBusy, conversationTitle, onTake }: {
+  own: boolean
+  hand: 'mine' | 'other' | null
+  agentBusy: boolean
+  /** On a profile's screen, the conversation whose tab is shown; null otherwise. */
+  conversationTitle: string | null
+  onTake: (take: boolean) => void
+}) {
+  const t = useTranslate()
+  const line = (tone: string, text: string, action?: ReactNode, pulse = false) => (
+    <div className={cx('flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5 text-xs', tone)} role="status" data-browser-hand={hand ?? (agentBusy ? 'agent' : 'tab')}>
+      <span className="flex min-w-0 items-center gap-2">
+        <span aria-hidden className={cx('size-2 shrink-0 rounded-full bg-current', pulse && 'motion-safe:animate-pulse')} />
+        <span>{text}</span>
+      </span>
+      {action}
+    </div>
+  )
+  if (own) return conversationTitle !== null ? line('bg-accent/5 text-accent', t('browser.hand.conversationTab', { title: conversationTitle })) : null
+  if (hand === 'mine') return line('bg-caution/10 text-ink', t('browser.hand.mine'), <Button size="sm" variant="secondary" onClick={() => onTake(false)} data-browser-release>{t('browser.release')}</Button>)
+  if (hand === 'other') return line('bg-surface-high text-ink-soft', t('browser.hand.other'))
+  if (agentBusy) return line('bg-accent/10 text-accent', t('browser.hand.agent'), <Button size="sm" variant="secondary" onClick={() => onTake(true)} data-browser-take>{t('browser.takeOver')}</Button>, true)
+  return null
+}
 
 /**
  * Which profile a conversation's browser works in, as a badge: "No profile" for its own browser,

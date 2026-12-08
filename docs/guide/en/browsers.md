@@ -53,21 +53,26 @@ for the project. {{ui:browser.access.why}} next to the message says who can fix 
 ## Watch the browser live
 
 When the family is on for the project, a conversation's panel has a
-{{ui:panel.tab.browser}} tab. It shows the page the agent is working on, with tabs and an address
-bar.
+{{ui:panel.tab.browser}} tab. It shows the conversation's browser, with its tabs and an address
+bar. You and the agent see the same tabs: those it opens and those you open from this panel. The
+tab the agent works in carries its mark.
 
 1. Open {{ui:tour.step.panel.title > panel.tab.browser}}. While no browser is open, click
    {{ui:browser.open}}. The agent opens it itself when it first browses.
-2. Follow the agent. A tool call in the thread offers {{ui:toolcall.browser.view}}.
-3. To sign in, pass a bot check or fill something in for the agent, click {{ui:browser.takeOver}}.
-   Your clicks and keys go to the page. The agent can still act too.
-4. Click {{ui:browser.release}} when you are done.
+2. Follow the agent. A tool call in the thread offers {{ui:toolcall.browser.view}}. While the agent
+   is at work, a line above the page says so and the page ignores your clicks.
+3. To sign in, pass a bot check or fill something in, act on the page, or click
+   {{ui:browser.takeOver}} while the agent is at work. You have the hand: the agent's actions wait,
+   and it is told why. It can still read the page.
+4. The hand goes back to the agent when you click {{ui:browser.release}}, or with your next message
+   to it.
 5. {{ui:browser.close}} shuts the browser down. While the agent is using it, you are asked to
    confirm first: its tabs and sign-ins go with it.
 
 A browser that nobody watches and no agent uses closes by itself after ten minutes. You can also
 open a page yourself before the agent starts, to prepare it: sign in, open a form, then ask the
-agent to continue there. The {{ui:services.tab.browsers}} tab of the {{ui:services.title}} view lists
+agent to continue there. It sees the page at once, and your next message tells it you prepared it;
+it also learns when you closed its browser. The {{ui:services.tab.browsers}} tab of the {{ui:services.title}} view lists
 the agent browsers running on the host that you can see (those of conversations you can read and of
 profiles you can use), with {{ui:browsers.watch}}.
 
@@ -145,7 +150,9 @@ delete the profile's cookies and stored data for that site too.
 The agent knows which profiles it can use, with their descriptions and the sites they are signed
 in to, and can switch profile itself. It only reaches your own personal profiles and the
 profiles of the conversation's project. Several conversations can share one profile's browser:
-closing it closes their tabs there too, and you are asked to confirm. Your sign-ins stay.
+each panel shows its own conversation's tabs, and the profile's own screen shows them all, each
+with its conversation. A conversation's tab is driven from that conversation's panel. Closing the
+profile's browser closes their tabs there too, and you are asked to confirm. Your sign-ins stay.
 
 A conversation working in your personal profile keeps that browser yours: other people who read the
 conversation see a message instead of the page, and cannot drive it.

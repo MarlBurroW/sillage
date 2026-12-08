@@ -1,0 +1,1 @@
+ALTER TABLE `browser_profiles` ADD `signed_in_sites` text DEFAULT '[]' NOT NULL;

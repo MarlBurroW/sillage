@@ -2499,6 +2499,12 @@ export const browserProfiles = sqliteTable(
      * itself, and must not undo their choice.
      */
     ignoredSites: text('ignored_sites').notNull().default('[]'),
+    /**
+     * JSON list of the other hosts its cookies looked signed in to when last read (card #234): an
+     * agent learns where the profile is signed in beyond its followed sites, as a company's own
+     * single sign-on, which no rule follows by itself.
+     */
+    signedInSites: text('signed_in_sites').notNull().default('[]'),
     /** Page a new tab opens on, and the blank tab a launch leaves when someone opens the browser. */
     homeUrl: text('home_url').notNull().default('https://www.google.com/'),
     ownerId: text('owner_id').references(() => users.id, { onDelete: 'cascade' }),

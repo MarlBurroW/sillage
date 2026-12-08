@@ -1,11 +1,12 @@
 import { conversationPath, type BrowserDto } from '@sillage/protocol'
 import { Eye, Globe, X } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { browserProfilePath, targetOf, useCloseBrowser } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
 import { showBrowser } from '../../lib/panel'
 import { useProjects } from '../../lib/projects'
-import { Badge, Banner, EmptyState, IconButton } from '../ui'
+import { Badge, Banner, ConfirmDialog, EmptyState, IconButton } from '../ui'
 
 /** Every open browser, agent's or profile's: where it came from, what it shows, and a way to watch or close it. */
 export function BrowsersList({ browsers }: { browsers: BrowserDto[] }) {
@@ -13,6 +14,8 @@ export function BrowsersList({ browsers }: { browsers: BrowserDto[] }) {
   const navigate = useNavigate()
   const close = useCloseBrowser()
   const { data: projects = [] } = useProjects()
+  // Closing a browser an agent works in ends its work there: asked first, as the panel does (audit of card #234, n°11).
+  const [closing, setClosing] = useState<BrowserDto | null>(null)
 
   if (browsers.length === 0) {
     return <EmptyState icon={<Globe size={22} />} title={t('browsers.empty.title')} description={t('browsers.empty.description')} />
@@ -46,14 +49,32 @@ export function BrowsersList({ browsers }: { browsers: BrowserDto[] }) {
               </button>
               <div className="hidden shrink-0 items-center gap-2 sm:flex">
                 {browser.tabs.length > 1 ? <Badge>{t('browsers.tabs', { count: browser.tabs.length })}</Badge> : null}
-                {browser.profile ? null : <Badge tone={browser.agentConnected ? 'accent' : undefined}>{t(browser.agentConnected ? 'browsers.agent.active' : 'browsers.agent.idle')}</Badge>}
+                {browser.profile && !browser.agentConnected ? null : (
+                  <Badge tone={browser.agentConnected ? 'accent' : undefined}>
+                    {browser.profile ? t(browser.agentConversationIds.length > 1 ? 'browsers.agents.other' : 'browsers.agents.one', { count: browser.agentConversationIds.length }) : t(browser.agentConnected ? 'browsers.agent.active' : 'browsers.agent.idle')}
+                  </Badge>
+                )}
               </div>
               <IconButton label={t('browsers.watch')} onClick={open}><Eye size={16} /></IconButton>
-              <IconButton label={t('browser.close')} disabled={close.isPending} onClick={() => close.mutate(targetOf(browser))}><X size={16} /></IconButton>
+              <IconButton label={t('browser.close')} disabled={close.isPending}
+                onClick={() => { if (browser.agentConnected) setClosing(browser); else close.mutate(targetOf(browser)) }}>
+                <X size={16} />
+              </IconButton>
             </li>
           )
         })}
       </ul>
+      <ConfirmDialog
+        open={closing !== null}
+        onOpenChange={(open) => { if (!open) setClosing(null) }}
+        title={t('browser.closeInUse.title')}
+        confirmLabel={t('browser.closeInUse.confirm')}
+        tone="critical"
+        busy={close.isPending}
+        onConfirm={() => { if (closing) close.mutate(targetOf(closing), { onSuccess: () => setClosing(null) }) }}
+      >
+        <p>{t('browser.closeInUse.body')}</p>
+      </ConfirmDialog>
     </div>
   )
 }

@@ -254,20 +254,32 @@ try {
           // Take over: type a name and press the button, as a person finishing a login would.
           // The view takes the panel's initial focus, so the close button's tooltip does not cover the toolbar.
           assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-browser-view')), true)
-          await page.getByRole('button', { name: 'Prendre la main' }).click()
+          // The agent is idle: acting on the page takes the hand (card #234). Clicking its field does.
+          const fieldPoint = async () => {
+            const box = await view.boundingBox()
+            const frame = await view.evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight }))
+            // The page places its field at fixed page pixels; map them through the letterboxed image.
+            const scale = Math.min(box.width / frame.w, box.height / frame.h)
+            return { x: box.x + (box.width - frame.w * scale) / 2 + 140 * scale, y: box.y + (box.height - frame.h * scale) / 2 + 120 * scale }
+          }
+          // While the agent is still at work (its navigation a moment ago), the page ignores clicks:
+          // the strip's button takes the hand.
+          const takeButton = page.locator('[data-browser-take]')
+          if (await takeButton.isVisible()) {
+            await page.screenshot({ path: join(shots, `agent-busy-${name}-${theme}.png`) })
+            await takeButton.click()
+          }
+          const before = await fieldPoint()
+          await page.mouse.click(before.x, before.y)
+          await page.locator('[data-browser-hand="mine"]').waitFor({ timeout: 10000 })
           // Driven from a panel narrower than the page, the page is laid out at the panel's width.
           await page.waitForFunction(() => {
             const img = document.querySelector('[data-browser-view] img')
             return img instanceof HTMLImageElement && img.naturalWidth > 0 && img.naturalWidth / devicePixelRatio < 700
           }, null, { timeout: 10000 })
           await page.waitForTimeout(300)
-          const box = await view.boundingBox()
-          const frame = await view.evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight }))
-          // The page places its field at fixed page pixels; map them through the letterboxed image.
-          const scale = Math.min(box.width / frame.w, box.height / frame.h)
-          const left = box.x + (box.width - frame.w * scale) / 2
-          const top = box.y + (box.height - frame.h * scale) / 2
-          await page.mouse.click(left + 140 * scale, top + 120 * scale)
+          const after = await fieldPoint()
+          await page.mouse.click(after.x, after.y)
           await page.keyboard.type('Ada')
           await page.keyboard.press('Enter')
           await page.screenshot({ path: join(shots, `control-${name}-${theme}.png`) })
@@ -275,7 +287,8 @@ try {
           const snapshot = await rpc('tools/call', { name: 'browser_snapshot', arguments: {} })
           const text = JSON.stringify(snapshot)
           assert.match(text, /Ada/, 'typed text did not reach the page')
-          await page.getByRole('button', { name: "Rendre la main à l'agent" }).click()
+          await page.locator('[data-browser-release]').click()
+          await page.locator('[data-browser-hand="mine"]').waitFor({ state: 'detached' })
 
           // Another conversation, no browser yet: the panel opens one for the person, in control,
           // with tabs to prepare a page for the agent; without a profile, badged so.
@@ -285,7 +298,8 @@ try {
           await page.locator('[data-browser-open]').click()
           await page.locator('[data-browser-view] img').waitFor({ timeout: 60000 })
           await page.locator('[data-browser-new-tab]').waitFor()
-          await page.getByRole('button', { name: "Rendre la main à l'agent" }).waitFor()
+          // Opened to prepare a page: the hand is the person's.
+          await page.locator('[data-browser-release]').waitFor()
           assert.match(await page.locator('[data-browser-profile-badge]').innerText(), /Sans profil/)
           await page.waitForTimeout(500)
           await page.screenshot({ path: join(shots, `open-${name}-${theme}.png`) })
