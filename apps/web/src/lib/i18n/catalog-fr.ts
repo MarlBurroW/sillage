@@ -4701,6 +4701,10 @@ export const fr: Catalog = {
   'code.download': 'Télécharger le bloc',
   'code.copy': 'Copier le bloc',
   'code.copy.failed': 'Copie impossible',
+  'code.ref.open': 'Ouvrir dans l’éditeur',
+  'code.ref.unavailable': 'Aperçu indisponible',
+  'code.ref.more.one': 'Encore {count} ligne dans la plage',
+  'code.ref.more.many': 'Encore {count} lignes dans la plage',
 
   // Thread search and turn navigation
   'thread.search.placeholder': 'Rechercher dans la conversation...',

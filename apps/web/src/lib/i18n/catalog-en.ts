@@ -4708,6 +4708,10 @@ export const en = {
   'code.download': 'Download the block',
   'code.copy': 'Copy the block',
   'code.copy.failed': 'Copy failed',
+  'code.ref.open': 'Open in the editor',
+  'code.ref.unavailable': 'Preview unavailable',
+  'code.ref.more.one': '{count} more line in the range',
+  'code.ref.more.many': '{count} more lines in the range',
 
   // Thread search and turn navigation
   'thread.search.placeholder': 'Search in the conversation...',

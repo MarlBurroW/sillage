@@ -104,12 +104,38 @@ try {
       return route.fulfill({ json: [] })
     })
     await mount(page)
+    // On a phone a tap pins the preview; its Open button goes on to the editor.
     const press = async (name) => {
       const link = page.getByRole('button', { name, exact: true })
       await link.waitFor()
       if (width > 700) await link.click()
-      else await link.tap()
+      else {
+        await link.tap()
+        await page.getByRole('dialog').getByRole('button', { name: 'Ouvrir dans l’éditeur' }).tap()
+      }
       await delay(400)
+    }
+
+    // Preview before any click: the target lines, their neighbours, and nothing opened yet.
+    const range = page.getByRole('button', { name: 'src/app.ts:42-60', exact: true })
+    await range.waitFor()
+    if (width > 700) await range.hover()
+    else await range.tap()
+    const preview = page.locator('[data-file-ref-preview]')
+    await preview.getByText('export const line40 = 40').waitFor()
+    assert.equal(await preview.getAttribute('role'), width > 700 ? 'tooltip' : 'dialog')
+    assert.ok(await preview.getByText('export const line53 = 53').isVisible())
+    assert.equal(await preview.getByText('export const line54 = 54').count(), 0, 'a long range shows its first 12 lines')
+    assert.ok(await preview.getByText('Encore 7 lignes dans la plage').isVisible())
+    assert.equal(await page.locator('.cm-content').count(), 0, 'previewing does not open the file')
+    if (shots) await page.screenshot({ path: `${shots}/line-links-preview-${width}.png` })
+    if (width > 700) {
+      await page.mouse.move(5, 880)
+      await preview.waitFor({ state: 'detached' })
+    } else {
+      // A tap elsewhere dismisses the pinned preview.
+      await page.touchscreen.tap(200, 880)
+      await preview.waitFor({ state: 'detached' })
     }
 
     await press('src/app.ts:42-60')

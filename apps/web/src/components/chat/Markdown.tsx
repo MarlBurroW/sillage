@@ -6,6 +6,7 @@ import { FileLinkContext, useKnownFiles } from '../../lib/file-links'
 import { parseMarkdown, type MessageResources } from '../../lib/markdown'
 import { useCardRefPreview } from '../board/CardRefPreview'
 import { CodeBlock } from './CodeBlock'
+import { useFileRefPreview } from './FileRefPreview'
 import { ImageViewer, type ViewerImage } from './ImageViewer'
 import { useSessionReferencePortals } from './SessionReferencePortals'
 import { useSessionReferences } from '../../lib/session-references'
@@ -27,6 +28,9 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
   const { projectId, cards: cardsByNumber } = useCardRefs()
   const cards = useMemo(() => (cardsByNumber.size > 0 ? new Set(cardsByNumber.keys()) : undefined), [cardsByNumber])
   const cardRefs = useCardRefPreview(projectId, cardsByNumber)
+  const fileRefs = useFileRefPreview(conversationId, (path, target) => {
+    if (conversationId) openPanelFile(conversationId, path, target)
+  })
   const { sessions, ids: sessionIds, anyProject, loading: loadingSessions } = useSessionReferences(projectId ?? (conversationId ? null : undefined))
   const root = useRef<HTMLDivElement>(null)
   const origin = window.location.origin
@@ -80,9 +84,10 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
   return (
     // Listen on the whole container, not per segment: card references can occur inside separately
     // rendered table cells.
-    <div ref={root} className="sg-reading flex flex-col gap-3" {...cardRefs.handlers}>
+    <div ref={root} className="sg-reading flex flex-col gap-3" {...combineHandlers(cardRefs.handlers, fileRefs.handlers)}>
       {viewer && <ImageViewer images={viewer.images} initialIndex={viewer.index} onClose={() => setViewer(null)} />}
       {cardRefs.preview}
+      {fileRefs.preview}
       {sessionRefs}
       {segments.map((segment, index) => {
         // Use indices as keys: segments have no independent identity and rebuild fully whenever text changes.
@@ -100,6 +105,16 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
       })}
     </div>
   )
+}
+
+/** Both previews listen on the same container; each ignores events outside its own links. */
+function combineHandlers<A extends Record<string, (event: never) => void>, B extends Record<string, (event: never) => void>>(a: A, b: B) {
+  const merged: Record<string, (event: never) => void> = { ...a }
+  for (const [name, handler] of Object.entries(b)) {
+    const first = a[name]
+    merged[name] = first ? (event: never) => { first(event); handler(event) } : handler
+  }
+  return merged as A & B
 }
 
 /** Equal HTML must retain its DOM, including portal state and the reader's text selection. */

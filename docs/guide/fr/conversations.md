@@ -1,5 +1,5 @@
 ---
-source: 2b1e992f07b2
+source: 9f1e1f8b8307
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -76,7 +76,7 @@ Les images du fil s'ouvrent dans une visionneuse avec zoom, rotation, {{ui:image
 
 Chaque conversation a un dossier de sorties en dehors de tout dépôt, où l'agent range ce qu'il produit pour toi et qui n'a pas sa place dans le projet : captures, rendus, exports, fichiers générés, rapports. Il vit aussi longtemps que la conversation.
 
-Un chemin de fichier cité par l'agent devient un lien : clique dessus pour ouvrir le fichier dans le panneau, où tu peux le lire, le copier, le modifier ou le télécharger. Quand le chemin porte une ligne (`src/app.ts:42`) ou une plage (`src/app.ts:42-60`), l'éditeur s'ouvre à cet endroit avec ces lignes sélectionnées. Les chemins du projet, de ses dossiers et du dossier de sorties s'ouvrent toujours. Les fichiers ailleurs sur la machine s'ouvrent aussi, sauf si un admin a désactivé {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}} ; l'agent connaît ce réglage et te le signale quand un fichier ne peut pas s'ouvrir.
+Un chemin de fichier cité par l'agent devient un lien : clique dessus pour ouvrir le fichier dans le panneau, où tu peux le lire, le copier, le modifier ou le télécharger. Quand le chemin porte une ligne (`src/app.ts:42`) ou une plage (`src/app.ts:42-60`), l'éditeur s'ouvre à cet endroit avec ces lignes sélectionnées. Survole un tel lien pour voir ces lignes sans ouvrir le panneau ; au téléphone, un appui affiche l'aperçu et son bouton ouvre l'éditeur. Les chemins du projet, de ses dossiers et du dossier de sorties s'ouvrent toujours. Les fichiers ailleurs sur la machine s'ouvrent aussi, sauf si un admin a désactivé {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}} ; l'agent connaît ce réglage et te le signale quand un fichier ne peut pas s'ouvrir.
 
 ## Garder ses conversations en ordre
 
