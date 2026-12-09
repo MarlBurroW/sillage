@@ -109,6 +109,8 @@ try {
       })
       if (handshake) await context.addCookies([{ name: 'sillage_session', value: (await handshake).session, url: base, httpOnly: true, sameSite: 'Lax' }])
       else assert.ok((await context.request.post(base + '/api/auth/login', { data: { username: 'alex', password: 'fixture-password' } })).ok())
+      // On a clean commit the build carries its release's version, and the post-update window would cover the dialog.
+      assert.ok((await context.request.patch(base + '/api/me/settings', { data: { whatsNew: { lastSeenVersion: null, showAfterUpdate: false } } })).ok())
       const source = await context.request.get(base + '/api/conversations/export-session')
       assert.equal(source.status(), 200, await source.text())
       const page = await context.newPage(), errors = []
