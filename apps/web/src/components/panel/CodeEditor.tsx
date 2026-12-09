@@ -28,6 +28,7 @@ import {
   indentationOf,
   lineBreakOf,
   loadLanguage,
+  selectingClass,
   smallestChange,
 } from './editor-setup'
 
@@ -243,6 +244,7 @@ export function CodeEditor({
         lineNumbers(),
         highlightActiveLine(),
         highlightActiveLineGutter(),
+        selectingClass,
         foldGutter(),
         drawSelection(),
         history(),
@@ -354,8 +356,8 @@ export function CodeEditor({
     const { doc } = editor.state
     const line = doc.line(Math.min(Math.max(reveal.line, 1), doc.lines))
     const from = line.from + Math.min(Math.max(reveal.column - 1, 0), line.length)
-    // A range selects whole lines, up to the start of the next one as editors do: the caret's
-    // active-line background would otherwise hide the selection on the last line of the range.
+    // A range selects whole lines, up to the start of the next one as editors do, so that
+    // the last one is highlighted across its full width like the others.
     const last = reveal.endLine === undefined ? null : Math.min(Math.max(reveal.endLine, line.number), doc.lines)
     const head = last === null
       ? Math.min(from + reveal.length, line.to)

@@ -157,6 +157,16 @@ try {
     state = await selection(page)
     assert.equal(state.count, 0, 'a column puts a caret, without selecting')
 
+    // Selected up to the caret's own line: its background must not cover the selection behind it.
+    const caretLine = () => page.evaluate(() => getComputedStyle(document.querySelector('.cm-activeLine')).backgroundColor)
+    assert.notEqual(await caretLine(), 'rgba(0, 0, 0, 0)', 'the caret line shows without a selection')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Shift+ArrowDown')
+    await page.keyboard.press('Shift+End')
+    await delay(100)
+    assert.equal(await caretLine(), 'rgba(0, 0, 0, 0)', 'the caret line hides the selection')
+    if (shots) await page.screenshot({ path: `${shots}/line-links-caret-line-${width}.png` })
+
     await press('anchor')
     await page.waitForFunction(() => (window.getSelection()?.toString() ?? '').includes('line152 ='))
     state = await selection(page)

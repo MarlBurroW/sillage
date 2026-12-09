@@ -37,6 +37,9 @@ export const editorTheme = EditorView.theme({
     backgroundColor: 'var(--sg-surface-high)',
     color: 'var(--sg-ink-soft)',
   },
+  // CodeMirror draws the selection behind the text: the caret line's opaque background hid it
+  // there, and a selected paragraph looked unselected. The caret line only helps without one.
+  '&.cm-selecting .cm-activeLine, &.cm-selecting .cm-activeLineGutter': { backgroundColor: 'transparent' },
   // Without important, CodeMirror selection styling overrides the theme.
   '.cm-selectionBackground, ::selection': { backgroundColor: 'var(--sg-accent-wash) !important' },
   '&.cm-focused': { outline: 'none' },
@@ -336,6 +339,10 @@ export function lineBreakOf(text: string): '\n' | '\r\n' | '\r' {
  * which would pin a preview tab and rewrite the draft.
  */
 export const externalChange = Annotation.define<boolean>()
+
+/** Marks the editor while text is selected, for the theme to drop the caret line's background. */
+export const selectingClass = EditorView.editorAttributes.compute(['selection'], (state): Record<string, string> =>
+  state.selection.ranges.some((range) => !range.empty) ? { class: 'cm-selecting' } : {})
 
 /** Lines touched by a reread, or null to clear them. */
 export const flashLines = StateEffect.define<{ from: number; to: number } | null>()
