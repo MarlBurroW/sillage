@@ -192,6 +192,8 @@ try {
     const context = await browser.newContext({ locale: locale === 'fr' ? 'fr-FR' : 'en-GB', serviceWorkers: 'block', deviceScaleFactor: 2, ...options })
     await context.addInitScript(([theme, locale]) => { localStorage.setItem('sillage.locale', locale); localStorage.setItem('sillage.theme', theme) }, [theme, locale])
     assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username, password } })).ok())
+    // On a clean commit the build carries its release's version, and the post-update window would cover the cards.
+    assert.ok((await context.request.patch(`${base}/api/me/settings`, { data: { whatsNew: { lastSeenVersion: null, showAfterUpdate: false } } })).ok())
     const page = await context.newPage()
     page.setDefaultTimeout(15000)
     page.on('pageerror', (error) => errors.push(error.message))
