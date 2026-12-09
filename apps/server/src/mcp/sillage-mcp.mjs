@@ -170,6 +170,7 @@ const REQUEST_WAIT_MS = {
   use_browser_profile: 15000,
   // Opening the page may start the conversation's browser first.
   request_browser_signin: 30000,
+  request_git_access: 15000,
   // skills.sh answers within its own 8 s timeout.
   search_skills: 20000,
   // A proposal shallow-clones the repository; Codex gives up on a tool call after 60 s by default.
@@ -1353,6 +1354,19 @@ const TOOLS = [
     },
   },
   {
+    name: 'request_git_access',
+    description:
+      "Ask the user for an access token to a git forge when a git command fails for want of credentials: a push, fetch or clone over https refused (\"Authentication failed\", \"could not read Username\", 401/403, \"Permission denied to …\"), or a token lacking a scope (\"refusing to allow a Personal Access Token to create or update workflow\"). Posts a card in this conversation where the user pastes a token, saved to their Sillage Git access; git then gets it from Sillage on its next call. Never ask for the token in the conversation, nor tell the user to configure git, a keychain or gh by hand. Not for ssh remotes, which use keys. Returns immediately: end your turn. Their answer arrives as a message; then retry the command.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        host: { type: 'string', description: 'Forge host alone, e.g. `github.com` or `gitlab.example.com`.' },
+        remote: { type: 'string', description: 'The https remote URL that failed, instead of `host` (`git remote get-url origin`).' },
+        reason: { type: 'string', description: 'One sentence for the user on what failed, e.g. "git push to MarlBurroW/site was refused: no token" (at most 300 characters).' },
+      },
+    },
+  },
+  {
     name: 'search_skills',
     description:
       "Search for a skill (packaged instructions, sometimes with scripts, that a CLI loads when a task calls for it): in the Sillage skill library this session already receives, in the library's registered git sources, and on skills.sh, the public directory. Use when the user asks for a skill or a task would clearly benefit from one. Returns what each result needs for install_skill.",
@@ -1634,6 +1648,7 @@ function personalTools() {
     TOOLS.find(tool => tool.name === 'list_browser_profiles'),
     TOOLS.find(tool => tool.name === 'use_browser_profile'),
     TOOLS.find(tool => tool.name === 'request_browser_signin'),
+    TOOLS.find(tool => tool.name === 'request_git_access'),
     ...PERSONAL_TOOLS,
   ]
 }
@@ -1662,10 +1677,11 @@ const SESSION_ONLY_TOOLS = new Set([
   'list_browser_profiles',
   'use_browser_profile',
   'request_browser_signin',
+  'request_git_access',
 ])
 
 /** Session tools a personal discussion keeps, though it runs without a project. */
-const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin'])
+const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access'])
 
 /** Tools permitting some calls without projects. */
 const PROJECT_OPTIONAL_TOOLS = new Set(['count_active_sessions', 'read_instructions', 'edit_instructions', 'write_instructions'])
@@ -1713,7 +1729,7 @@ function globalTools() {
 /** Global call project set in `callScope().projectId` and `callScope().memoryDir`, or rejection returned unchanged. Resolve by ID, exact name, then unique approximate name; guessing between two would write to the wrong project. */
 function selectProject(name, args) {
   if (name === 'list_projects') return null
-  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin'].includes(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
+  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access'].includes(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
     callScope().projectId = ''
     callScope().memoryDir = join(MEMORY_ROOT, 'users', USER.id)
     return null
@@ -3849,6 +3865,7 @@ async function callTool(name, args) {
     name === 'list_browser_profiles' ||
     name === 'use_browser_profile' ||
     name === 'request_browser_signin' ||
+    name === 'request_git_access' ||
     name === 'search_skills' ||
     name === 'install_skill' ||
     name === 'message_session' ||

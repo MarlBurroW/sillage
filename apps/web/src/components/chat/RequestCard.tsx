@@ -5,7 +5,7 @@ import { Badge, InfoHint } from '../ui'
 
 /**
  * The frame of every card a session shows when it needs the user: permission, question, MCP input,
- * plan, MCP server, skill, browser offer, sign-in. One anatomy, so a person learns it once:
+ * plan, MCP server, skill, browser offer, sign-in, git token. One anatomy, so a person learns it once:
  *
  * - a header: the icon of what is asked, a sentence whose subject is who asks, then why;
  * - the explanation behind ⓘ, never as a paragraph;

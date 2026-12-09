@@ -3,6 +3,7 @@ import type { BrowserManager } from '../browser/manager.js'
 import { BrowserProfileRefusal, browserMissingNote, listBrowserProfiles, useBrowserProfile } from '../browser/profile-agents.js'
 import { browserToolsAvailability } from '../browser/agent-access.js'
 import { BrowserSigninRefusal } from '../browser/signin-requests.js'
+import { GitAccessRefusal, type GitAccessRequests } from '../git-credentials/access-requests.js'
 import { publicUrlOf } from '../settings/app-settings.js'
 import { continueInProject } from '../conversations/continue-in-project.js'
 import { personalMemoryDir, writePersonalMemory } from '../memory/personal.js'
@@ -80,6 +81,8 @@ export class AgentRequests {
   /** Offers to set up the user's browser; absent means `offer_user_browser` is rejected. */
   private userBrowserOffers: UserBrowserOffers | null = null
   private browsers: BrowserManager | null = null
+  /** Requests for a forge token; absent means `request_git_access` is rejected. */
+  private gitAccess: GitAccessRequests | null = null
   private readonly inFlight = new Set<string>()
   private logger: FastifyBaseLogger | null = null
   private readonly configs: LaunchConfigs
@@ -140,6 +143,10 @@ export class AgentRequests {
   /** Agent browsers; absent means `use_browser_profile` and `list_browser_profiles` are rejected. */
   setBrowsers(browsers: BrowserManager): void {
     this.browsers = browsers
+  }
+
+  setGitAccess(requests: GitAccessRequests): void {
+    this.gitAccess = requests
   }
 
   start(logger: FastifyBaseLogger): void {
@@ -408,6 +415,15 @@ export class AgentRequests {
           this.settle(request.id, await this.browsers.signins.request(conversation, payload), false)
         } catch (err) {
           if (err instanceof BrowserSigninRefusal) throw new Refusal(err.message)
+          throw err
+        }
+      } else if (request.kind === 'request_git_access') {
+        // The card is posted in the requesting conversation; the token goes to its owner's Git access.
+        if (!conversation || !this.gitAccess) throw new Refusal('This tool is only available from a Sillage session.')
+        try {
+          this.settle(request.id, this.gitAccess.request(conversation, payload), false)
+        } catch (err) {
+          if (err instanceof GitAccessRefusal) throw new Refusal(err.message)
           throw err
         }
       } else if (request.kind === 'offer_user_browser') {

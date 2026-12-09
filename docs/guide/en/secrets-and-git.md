@@ -91,3 +91,20 @@ The token for `github.com` also serves:
 
 The token follows the session's owner: a session acts with the Git access of the account that started
 it.
+
+## When an agent cannot push
+
+When a `git push`, `fetch` or `clone` over https fails for want of a token, or because the token lacks
+a scope (pushing a change to `.github/workflows` needs `workflow` on GitHub), the agent asks you in the
+conversation instead of sending you to the settings. A card names the host and what failed:
+
+1. If you need a new token, follow the card's link to create one: for GitHub and GitLab it opens the
+   forge's page with the scopes a push needs already ticked.
+2. Paste the token in the card and click {{ui:gitAccess.save}}. For a forge Sillage does not know, also
+   give the username the forge expects.
+
+The token goes into your {{ui:settings.section.git}}, exactly as if you had added it there: encrypted,
+never passed to the agent nor written in the thread. The agent then retries. When the host already has a token, the card asks to replace it. {{ui:request.decline}}
+tells the agent to go on without it. Only the conversation's owner can answer, since the session uses
+their Git access. A remote over SSH authenticates with a key: the agent tells you instead of asking
+for a token.

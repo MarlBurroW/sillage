@@ -81,3 +81,5 @@ A few tools are not in any family and cannot be switched off:
 - `search_guide` and `read_guide`, which let an agent answer from this user guide, for the installed
   version, when you ask what Sillage can do or where a setting lives: it replies with the page to open
   and who may change it.
+- Asking you for a git token when a push or a fetch fails for want of one, from a card in the
+  conversation ([Git access](secrets-and-git.md)).

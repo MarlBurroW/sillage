@@ -626,6 +626,26 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     requestId: z.string(),
     outcome: z.enum(['done', 'dismissed']),
   }),
+  /**
+   * An agent whose git command failed for want of credentials asks the user for an access token
+   * to a forge (`request_git_access`). A card in the conversation takes the token into the
+   * account's Git access settings; the agent never sees it, and learns the answer as a message.
+   */
+  z.object({
+    type: z.literal('git.access_requested'),
+    requestId: z.string(),
+    /** Forge host, as Git access stores it: `github.com`, `gitlab.example.com`. */
+    host: z.string(),
+    /** One sentence from the agent on what failed. */
+    reason: z.string().nullable().default(null),
+    /** The account already has a token for this host: the request is to replace it. */
+    replace: z.boolean().default(false),
+  }),
+  z.object({
+    type: z.literal('git.access_resolved'),
+    requestId: z.string(),
+    outcome: z.enum(['added', 'dismissed']),
+  }),
 
   /**
    * An agent proposes a skill from a git repository through the Sillage tool `install_skill`.

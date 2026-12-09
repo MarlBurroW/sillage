@@ -47,10 +47,15 @@ export function sessionGitEnv({
     [`GIT_CONFIG_KEY_${index}`]: 'credential.helper',
     [`GIT_CONFIG_VALUE_${index}`]: credentialHelperCommand(paths, ownerId),
   }
-  if (agent === 'copilot' || env.GH_TOKEN || env.GITHUB_TOKEN || !credentials) return result
+  if (!credentials || !ghReceivesSillageToken(agent, env, ghSignedIn)) return result
   const github = credentials.resolve(ownerId, GITHUB_HOST)
-  if (github && !ghSignedIn(env)) result.GH_TOKEN = github.token
+  if (github) result.GH_TOKEN = github.token
   return result
+}
+
+/** Whether a session's `gh` takes its token from the account's Git access: nothing else gives it one, and the CLI is not Copilot (see above). */
+export function ghReceivesSillageToken(agent: AgentKind, env: NodeJS.ProcessEnv = process.env, ghSignedIn = ghHasGitHubSignIn): boolean {
+  return agent !== 'copilot' && !env.GH_TOKEN && !env.GITHUB_TOKEN && !ghSignedIn(env)
 }
 
 /** Whether `gh auth login` was run for github.com on this machine: its `hosts.yml` then lists the host, wherever the token itself is kept. */

@@ -83,3 +83,5 @@ Quelques outils ne sont dans aucune famille et ne se coupent pas :
 - `search_guide` et `read_guide`, qui permettent à un agent de répondre depuis ce guide, pour la version
   installée, quand tu demandes ce que Sillage sait faire ou où se trouve un réglage : il répond avec la
   page à ouvrir et qui peut la modifier.
+- Te demander un jeton git quand un push ou un fetch échoue faute de jeton, depuis une carte dans la
+  conversation ([accès Git](secrets-and-git.md)).

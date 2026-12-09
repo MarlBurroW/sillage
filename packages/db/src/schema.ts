@@ -728,6 +728,8 @@ export const agentRequests = sqliteTable(
         'use_browser_profile',
         // Asks the user to sign in to a site in the session's browser, from a card (card #234).
         'request_browser_signin',
+        // Asks the user for a forge token after a git command failed for want of one, from a card.
+        'request_git_access',
         'create_automation',
         // Operations on an existing session, on behalf of an account: used by a sessionless MCP
         // client (`docs/mcp.md`), which has no runner to perform them itself.

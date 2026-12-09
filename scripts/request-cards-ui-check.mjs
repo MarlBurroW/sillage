@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// The cards a session shows when it needs the user, side by side: each real card in a real
+// The nine cards a session shows when it needs the user, side by side: each real card in a real
 // conversation of a disposable server, pending and answered, on a wide screen and on a phone. They
 // share one frame (RequestCard), and this measures that they still look like one family: same box,
 // same header, content on the same edge, main answer first, way out last, rim only while the viewer's
@@ -53,7 +53,7 @@ async function ready(url, child) {
 
 const skill = '---\nname: pdf\ndescription: Read, fill and merge PDF files.\n---\n\n# PDF\n\nUse `scripts/fill.py` to fill a form, then check the result with `scripts/check.py`.\nNever overwrite the original file.'
 
-/** `exit` is the way out each card offers last; most refuse, a question is left unanswered, a plan goes on. */
+/** `exit` is the way out each card offers last; seven refuse, a question is left unanswered, a plan goes on. */
 const CARDS = [
   { key: 'permission', exit: 'Refuser',
     request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'pnpm build && rsync -a dist/ deploy@nimbus.example:/srv/app' }, suggestions: [], title: null, description: 'Construire puis publier le site', displayName: null },
@@ -93,6 +93,10 @@ const CARDS = [
     request: { type: 'browser.signin_requested', site: 'dashboard.stripe.com', url: null, reason: 'Pour télécharger les factures de novembre.' },
     answer: { type: 'browser.signin_resolved', outcome: 'done' },
     refusal: { type: 'browser.signin_resolved', outcome: 'dismissed' } },
+  { key: 'git', exit: 'Refuser',
+    request: { type: 'git.access_requested', host: 'github.com', reason: 'git push refusé : aucun jeton pour github.com', replace: false },
+    answer: { type: 'git.access_resolved', outcome: 'added' },
+    refusal: { type: 'git.access_resolved', outcome: 'dismissed' } },
   // Other shapes of the same cards, held to the same rules.
   { key: 'question-several', exit: 'Ne pas répondre',
     request: { type: 'question.requested', blocking: false, questions: [
@@ -102,6 +106,8 @@ const CARDS = [
     request: { type: 'elicitation.requested', serverName: 'figma', mode: 'url', message: 'Autorise l’accès à tes fichiers Figma.', url: 'https://www.figma.com/oauth?client_id=nimbus&scope=files:read&state=0c1f9e', title: 'Connexion à Figma', fields: [] } },
   { key: 'mcp-stdio', exit: 'Refuser',
     request: { type: 'mcp_install.requested', name: 'slack_notes', transport: { type: 'stdio', command: 'npx', args: ['-y', 'slack-mcp', '--channel', 'équipe web'], env: { SLACK_TOKEN: '{{secret.SLACK_TOKEN}}' } }, purpose: 'Poster le résumé de la semaine.', scope: 'global', secretHints: {} } },
+  { key: 'git-forge', exit: 'Refuser',
+    request: { type: 'git.access_requested', host: 'git.example.org', reason: 'git fetch refusé', replace: false } },
 ]
 const fixtures = CARDS.flatMap((card, index) => ['pending', ...(card.answer ? ['answer', 'refusal'] : [])].map((state, place) => ({
   card, state, id: `00000000-0000-4000-8000-${String(index).padStart(6, '0')}${String(place).padStart(6, '0')}`,

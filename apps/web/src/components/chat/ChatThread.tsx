@@ -13,6 +13,7 @@ import { McpInstallPrompt } from './McpInstallPrompt'
 import { SkillInstallPrompt } from './SkillInstallPrompt'
 import { UserBrowserOfferCard } from './UserBrowserOfferCard'
 import { BrowserSigninCard } from './BrowserSigninCard'
+import { GitAccessCard } from './GitAccessCard'
 import { MessageBubble } from './MessageBubble'
 import { PermissionPrompt } from './PermissionPrompt'
 import { PlanReview } from './PlanReview'
@@ -211,6 +212,8 @@ export function ChatThread({
             return <UserBrowserOfferCard key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
           case 'browser_signin':
             return <BrowserSigninCard key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
+          case 'git_access':
+            return <GitAccessCard key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
           case 'skill_install':
             return (
               <SkillInstallPrompt

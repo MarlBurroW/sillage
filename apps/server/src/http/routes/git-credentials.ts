@@ -1,14 +1,21 @@
 import type { FastifyInstance } from 'fastify'
+import { eq } from 'drizzle-orm'
+import { conversations } from '@sillage/db'
 import {
   gitHostSchema,
   putGitCredentialBodySchema,
+  resolveGitAccessBodySchema,
   type GitCredentialListDto,
   type GitRepoListDto,
 } from '@sillage/protocol'
+import { pendingGitAccess, type GitAccessRequests } from '../../git-credentials/access-requests.js'
 import { GITHUB_HOST, GitHubError, type GitHubRepoCatalog } from '../../git-credentials/github.js'
 import type { GitCredentialStore } from '../../git-credentials/store.js'
-import { HttpError, badRequest, notFound } from '../errors.js'
+import type { EventLog } from '../../events/event-log.js'
+import type { AppContext } from '../context.js'
+import { HttpError, badRequest, forbidden, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
+import { canReadConversation } from './conversations.js'
 
 /**
  * Current user's git forge access.
@@ -93,5 +100,35 @@ export function registerGitCredentialRoutes(
       }
       throw err
     }
+  })
+}
+
+/**
+ * The person answers an agent's `request_git_access` from its card: the token goes into their own
+ * Git access for the requested host, then the agent is told. Only the conversation's owner, whose
+ * Git access the session's git reads; Git access stays personal, as in the settings.
+ */
+export function registerGitAccessRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  { log, requests, credentials, catalog }: { log: EventLog; requests: GitAccessRequests; credentials: GitCredentialStore; catalog: GitHubRepoCatalog },
+): void {
+  app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/git-access/:requestId', async (request, reply) => {
+    const user = requireUser(request)
+    const body = resolveGitAccessBodySchema.parse(request.body)
+    if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    const conversation = ctx.db.select({ userId: conversations.userId, agent: conversations.agent }).from(conversations).where(eq(conversations.id, request.params.id)).get()
+    if (!conversation || conversation.userId !== user.id) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
+    const pending = pendingGitAccess(log, request.params.id)
+    if (!pending || pending.requestId !== request.params.requestId) throw notFound('git_access_not_found', 'This request is no longer open.')
+    if (body.outcome === 'added') {
+      credentials.put(user.id, pending.host, body.username, body.token)
+      // As for a token saved from the settings: the cached repository list used the previous one.
+      catalog.forget(user.id)
+    }
+    if (!(await requests.resolve({ id: request.params.id, agent: conversation.agent }, pending.requestId, body.outcome))) {
+      throw notFound('git_access_not_found', 'This request is no longer open.')
+    }
+    return reply.status(204).send()
   })
 }

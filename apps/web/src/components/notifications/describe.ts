@@ -35,6 +35,7 @@ const REQUEST_TITLES: Record<CliRequestKind, MessageKey> = {
   skillInstall: 'toast.cli.skillInstall',
   browserOffer: 'toast.cli.browserOffer',
   browserSignin: 'toast.cli.browserSignin',
+  gitAccess: 'toast.cli.gitAccess',
 }
 
 /**

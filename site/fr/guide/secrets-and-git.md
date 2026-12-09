@@ -90,3 +90,21 @@ Le jeton de `github.com` sert en plus à :
 
 Le jeton suit le propriétaire de la session : une session agit avec l’accès Git du compte qui l’a
 lancée.
+
+## Quand un agent n’arrive pas à pousser
+
+Quand un `git push`, un `fetch` ou un `clone` en https échoue faute de jeton, ou parce que le jeton n’a
+pas la bonne portée (pousser une modification de `.github/workflows` demande `workflow` sur GitHub),
+l’agent te le demande dans la conversation au lieu de t’envoyer dans les réglages. Une carte nomme
+l’hôte et ce qui a échoué :
+
+1. S’il te faut un nouveau jeton, suis le lien de la carte pour en créer un : pour GitHub et GitLab,
+   la page de la forge s’ouvre avec les portées nécessaires au push déjà cochées.
+2. Colle le jeton dans la carte et clique sur **Enregistrer**. Pour une forge que Sillage ne
+   connaît pas, indique aussi le nom d’utilisateur qu’elle attend.
+
+Le jeton va dans ton **Accès git**, exactement comme si tu l’y avais ajouté : chiffré,
+jamais transmis à l’agent ni écrit dans le fil. L’agent réessaie ensuite. Quand l’hôte a déjà un jeton, la carte propose de le remplacer. **Refuser**
+dit à l’agent de continuer sans. Seul le propriétaire de la conversation peut répondre, puisque la
+session utilise son accès Git. Un remote en SSH s’authentifie avec une clé : l’agent te le dit au lieu
+de demander un jeton.

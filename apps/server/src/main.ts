@@ -4,6 +4,7 @@ import { createUserBrowserHub } from './user-browser/service.js'
 import { BrowserManager } from './browser/manager.js'
 import { handToolsToWarmSessions } from './browser/agent-access.js'
 import { BrowserSigninRequests } from './browser/signin-requests.js'
+import { GitAccessRequests } from './git-credentials/access-requests.js'
 import { familyWantedAnywhere } from './agents/agent-tools.js'
 import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -206,6 +207,8 @@ async function main(): Promise<void> {
   const userBrowserOffers = new UserBrowserOffers(log, sessions)
   agentRequests.setUserBrowserOffers(userBrowserOffers)
   agentRequests.setBrowsers(browsers)
+  // Agents whose git command failed for want of a token ask for one from a card.
+  agentRequests.setGitAccess(new GitAccessRequests(log, sessions, gitCredentials))
   // Followed sites of browser profiles: scheduled visits, and a notification when one signs out.
   browsers.sites.setNotifications(notifications)
   browsers.sites.start()

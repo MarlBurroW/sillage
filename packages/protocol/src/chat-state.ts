@@ -151,6 +151,17 @@ export interface BrowserSigninItem {
   status: 'pending' | 'done' | 'dismissed'
 }
 
+/** The agent's request for a forge access token after a failed git command, open or answered. */
+export interface GitAccessItem {
+  kind: 'git_access'
+  id: string
+  host: string
+  reason: string | null
+  /** The account already had a token for the host. */
+  replace: boolean
+  status: 'pending' | 'added' | 'dismissed'
+}
+
 /** A library skill proposed by the agent from a repository, read at a fixed commit. */
 export interface SkillInstallItem {
   kind: 'skill_install'
@@ -255,6 +266,7 @@ export type ChatItem = (
   | McpInstallItem
   | UserBrowserOfferItem
   | BrowserSigninItem
+  | GitAccessItem
   | SkillInstallItem
   | PlanItem
   | ErrorItem
@@ -1314,6 +1326,17 @@ export function applyEvent(
     case 'browser.signin_resolved': {
       const index = findLastIndex(state.items, (item) => item.kind === 'browser_signin' && item.id === event.requestId)
       if (index !== -1) replaceItem(state, index, { ...(state.items[index] as BrowserSigninItem), status: event.outcome })
+      break
+    }
+
+    case 'git.access_requested': {
+      appendItem(state, { kind: 'git_access', id: event.requestId, host: event.host, reason: event.reason ?? null, replace: event.replace ?? false, status: 'pending' })
+      break
+    }
+
+    case 'git.access_resolved': {
+      const index = findLastIndex(state.items, (item) => item.kind === 'git_access' && item.id === event.requestId)
+      if (index !== -1) replaceItem(state, index, { ...(state.items[index] as GitAccessItem), status: event.outcome })
       break
     }
 

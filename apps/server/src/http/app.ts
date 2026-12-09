@@ -63,7 +63,8 @@ import { SkillSources } from '../skill-library/sources.js'
 import { SkillLibrary } from '../skill-library/store.js'
 import { registerSecretRoutes } from './routes/secrets.js'
 import type { SecretStore } from '../secrets/store.js'
-import { registerGitCredentialRoutes } from './routes/git-credentials.js'
+import { registerGitAccessRoutes, registerGitCredentialRoutes } from './routes/git-credentials.js'
+import { GitAccessRequests } from '../git-credentials/access-requests.js'
 import { registerClaudeAccountRoutes } from './routes/claude-accounts.js'
 import { registerClaudeSandboxRoutes } from './routes/claude-sandbox.js'
 import { ClaudeSandboxSupport } from '../agents/claude/sandbox-support.js'
@@ -349,7 +350,10 @@ export async function buildApp(
   registerSkillSourceRoutes(app, ctx, skillLibrary, skillSources)
   registerSkillInstallRoutes(app, ctx, { log, library: skillLibrary, sources: skillSources, sessions })
   registerSecretRoutes(app, ctx, secrets)
-  registerGitCredentialRoutes(app, gitCredentials, new GitHubRepoCatalog())
+  const repoCatalog = new GitHubRepoCatalog()
+  registerGitCredentialRoutes(app, gitCredentials, repoCatalog)
+  // Stateless beside the agent-side instance in main.ts: the open request lives in the journal.
+  registerGitAccessRoutes(app, ctx, { log, requests: new GitAccessRequests(log, sessions, gitCredentials), credentials: gitCredentials, catalog: repoCatalog })
   const claudeHostStatus = new ClaudeHostStatus(ctx.db, () => registry.adapter('claude').cli.executable(), notifications, undefined, ctx.config.agents.claude.enabled)
   app.addHook('onReady', async () => { claudeHostStatus.start(app.log) })
   app.addHook('onClose', async () => { claudeHostStatus.stop() })

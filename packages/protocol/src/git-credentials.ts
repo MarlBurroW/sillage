@@ -41,6 +41,20 @@ export const putGitCredentialBodySchema = z.object({
   token: z.string().min(1),
 })
 
+/**
+ * The account answers an agent's `request_git_access` from the card: the token goes into its Git
+ * access for the requested host, or the request is declined.
+ */
+export const resolveGitAccessBodySchema = z.discriminatedUnion('outcome', [
+  z.object({
+    outcome: z.literal('added'),
+    username: putGitCredentialBodySchema.shape.username,
+    token: putGitCredentialBodySchema.shape.token,
+  }),
+  z.object({ outcome: z.literal('dismissed') }),
+])
+export type ResolveGitAccessBody = z.input<typeof resolveGitAccessBodySchema>
+
 export interface GitCredentialListDto {
   credentials: GitCredential[]
 }

@@ -1,5 +1,5 @@
 ---
-source: f9026852c414
+source: 67bef83ad90a
 title: Stocker des secrets et donner un accès Git aux agents
 nav: Secrets et accès Git
 summary: Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.
@@ -94,3 +94,21 @@ Le jeton de `github.com` sert en plus à :
 
 Le jeton suit le propriétaire de la session : une session agit avec l’accès Git du compte qui l’a
 lancée.
+
+## Quand un agent n’arrive pas à pousser
+
+Quand un `git push`, un `fetch` ou un `clone` en https échoue faute de jeton, ou parce que le jeton n’a
+pas la bonne portée (pousser une modification de `.github/workflows` demande `workflow` sur GitHub),
+l’agent te le demande dans la conversation au lieu de t’envoyer dans les réglages. Une carte nomme
+l’hôte et ce qui a échoué :
+
+1. S’il te faut un nouveau jeton, suis le lien de la carte pour en créer un : pour GitHub et GitLab,
+   la page de la forge s’ouvre avec les portées nécessaires au push déjà cochées.
+2. Colle le jeton dans la carte et clique sur {{ui:gitAccess.save}}. Pour une forge que Sillage ne
+   connaît pas, indique aussi le nom d’utilisateur qu’elle attend.
+
+Le jeton va dans ton {{ui:settings.section.git}}, exactement comme si tu l’y avais ajouté : chiffré,
+jamais transmis à l’agent ni écrit dans le fil. L’agent réessaie ensuite. Quand l’hôte a déjà un jeton, la carte propose de le remplacer. {{ui:request.decline}}
+dit à l’agent de continuer sans. Seul le propriétaire de la conversation peut répondre, puisque la
+session utilise son accès Git. Un remote en SSH s’authentifie avec une clé : l’agent te le dit au lieu
+de demander un jeton.

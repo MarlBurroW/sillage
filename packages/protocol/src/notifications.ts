@@ -32,7 +32,7 @@ export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true, update: true, notice: true, browserSite: true, terminal: true }
 
 /** What a CLI is waiting for, used in toast labels. */
-export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin'
+export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess'
 
 /**
  * A toast. Text is composed client-side in the user's language: the server sends only facts.
