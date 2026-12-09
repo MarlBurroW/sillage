@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- User launchd agent (macOS), counterpart of sillage.service.tmpl, rendered by
    install.sh into ~/Library/LaunchAgents. Placeholders __NODE__, __NODE_DIR__,
-   __INSTALL_DIR__, __DATA_DIR__, __HOME__, __SHELL__, and __LANG__ become absolute
+   __INSTALL_DIR__, __DATA_DIR__, __HEAP_MB__, __HOME__, __SHELL__, and __LANG__ become absolute
    values: launchd expands neither ~ nor environment variables. -->
 <plist version="1.0">
 <dict>
@@ -12,7 +12,7 @@
   <key>ProgramArguments</key>
   <array>
     <string>__NODE__</string>
-    <string>--max-old-space-size=256</string>
+    <string>--max-old-space-size=__HEAP_MB__</string>
     <string>__INSTALL_DIR__/current/server/main.js</string>
   </array>
   <key>WorkingDirectory</key>

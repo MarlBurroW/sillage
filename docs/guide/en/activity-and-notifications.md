@@ -101,7 +101,7 @@ no push: it keeps toasts and the sounds above.
    {{ui:push.prefs.column.devices}} for a notification on your subscribed devices. For example
    {{ui:push.prefs.decision}}, {{ui:push.prefs.cliRequest}}, {{ui:push.prefs.turnCompleted}},
    {{ui:push.prefs.usageLimit}}, {{ui:push.prefs.scheduleFailed}}, {{ui:push.prefs.notice}} and
-   {{ui:push.prefs.terminal}}. Administrators also get alerts about storage, updates and expiring
+   {{ui:push.prefs.terminal}}. Administrators also get alerts about storage, the server's memory, updates and expiring
    CLI sign-ins. Turning an alert off loses nothing: messages stay in
    {{ui:notifications.page.title}}, questions in {{ui:shell.overview.heading}}.
 4. Use {{ui:push.test.send}} to check, with a delay so you can close Sillage and lock your phone.

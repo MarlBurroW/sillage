@@ -1,14 +1,16 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { conversationPath, type DiskUsageDto, type ResourceConsumerDto, type ResourcesDto, type SillageDiskPlace } from '@sillage/protocol'
+import { conversationPath, type DiskUsageDto, type ResourceConsumerDto, type ResourcesDto, type ServerHeapDto, type SillageDiskPlace } from '@sillage/protocol'
 import { AlertTriangle, ArrowDown, ArrowUpRight, Box, Cpu, HardDrive, MemoryStick, Network, RefreshCw, Server, SquareTerminal, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AgentIcon } from '../AgentIcon'
+import { CodeBlock } from '../chat/CodeBlock'
 import { PortBadge } from '../PortBadge'
 import { Banner, Button, EmptyState, IconButton, InfoHint, Segmented, cx } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
 import { formatBytes } from '../../lib/attachments'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
+import { heapCommand } from '../../lib/heap-command'
 import { useDiskUsage, useMeasureDisk, useResources } from '../../lib/resources'
 import { useMediaQuery } from '../../lib/viewport'
 
@@ -31,10 +33,12 @@ export function ResourcesPanel({ projectFilter = everyProject }: { projectFilter
   const t = useTranslate()
   const query = useResources()
   const [diskOpen, setDiskOpen] = useState(false)
+  const [heapOpen, setHeapOpen] = useState(false)
   const data = query.data
   if (query.isPending) return <p role="status" className="text-sm text-ink-faint">{t('resources.loading')}</p>
   if (!data) return <Banner>{t('resources.loadError')} {query.error?.message}</Banner>
 
+  const { exhausted, raise } = data.heap
   const diskLow = !!data.disk && data.disk.free < data.disk.margin
   const envelope = data.envelope
   const ceilingShare = envelope?.ceiling ? envelope.held / envelope.ceiling : 0
@@ -49,6 +53,12 @@ export function ResourcesPanel({ projectFilter = everyProject }: { projectFilter
           {data.canInspectDisk ? <button type="button" onClick={() => setDiskOpen(true)} className="font-medium underline underline-offset-2">{t('resources.disk.see')}</button> : null}
         </Banner>
       ) : null}
+      {exhausted ? (
+        <Banner tone="critical">
+          {exhaustedText(t, exhausted)}{' '}
+          {raise ? <button type="button" onClick={() => setHeapOpen(true)} className="font-medium underline underline-offset-2">{t('resources.heap.raise')}</button> : null}
+        </Banner>
+      ) : null}
       {ceilingTone !== 'normal' ? (
         <Banner tone={ceilingTone === 'critical' ? 'critical' : 'caution'}>{t('resources.envelope.nearShort', { percent: percent(ceilingShare * 100) })}</Banner>
       ) : null}
@@ -61,11 +71,13 @@ export function ResourcesPanel({ projectFilter = everyProject }: { projectFilter
       </section>
 
       {envelope ? <Envelope envelope={envelope} tone={ceilingTone} /> : null}
+      <ServerHeap heap={data.heap} onRaise={raise ? () => setHeapOpen(true) : undefined} />
 
       {data.consumers ? <Consumers data={data} consumers={data.consumers} projectFilter={projectFilter} />
         : <EmptyState icon={<Server size={22} />} title={t('resources.consumers.unsupported')} />}
 
       {data.canInspectDisk && data.disk ? <DiskDialog open={diskOpen} onOpenChange={setDiskOpen} mount={data.disk.mount} /> : null}
+      {raise ? <HeapDialog open={heapOpen} onOpenChange={setHeapOpen} raise={raise} /> : null}
     </div>
   )
 }
@@ -210,6 +222,60 @@ function Envelope({ envelope, tone }: { envelope: NonNullable<ResourcesDto['enve
         { value: Math.max(0, scale - held - cache), className: 'bg-sunken', label: t('resources.envelope.room'), detail: '' },
       ]} />
     </section>
+  )
+}
+
+// ── The server's own memory ───────────────────────────────────────────────────────────────────
+
+function exhaustedText(t: Translate, { at, count }: NonNullable<ServerHeapDto['exhausted']>) {
+  const date = new Date(at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
+  return count > 1 ? t('resources.heap.exhaustedCount', { count, date }) : t('resources.heap.exhausted', { date })
+}
+
+/** The server's JavaScript heap against the limit that restarts it, agents excluded. */
+function ServerHeap({ heap, onRaise }: { heap: ServerHeapDto; onRaise?: () => void }) {
+  const t = useTranslate()
+  const used = Math.min(heap.used, heap.limit)
+  const high = used / heap.limit > 0.85
+  return (
+    <section aria-labelledby="resources-heap" className="surface flex flex-col gap-2.5 rounded-lg border border-line p-4">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+        <h2 id="resources-heap" className="text-sm font-medium">{t('resources.heap.title')}</h2>
+        <InfoHint label={t('resources.heap.title')} size={13}>{t('resources.heap.hint')}</InfoHint>
+        {onRaise ? <button type="button" onClick={onRaise} className="ml-2 rounded px-1 text-xs text-accent hover:underline">{t('resources.heap.raise')}</button> : null}
+        <span className="ml-auto text-sm tabular-nums">{formatBytes(heap.used)} / {formatBytes(heap.limit)}</span>
+      </div>
+      <Stacked label={t('resources.heap.title')} total={heap.limit} segments={[
+        { value: used, className: high ? 'bg-critical' : 'bg-accent', label: t('resources.memory.used'), detail: '' },
+        { value: heap.limit - used, className: 'bg-sunken', label: t('resources.envelope.room'), detail: '' },
+      ]} />
+    </section>
+  )
+}
+
+/** What to run or write on this installation, ready to copy. */
+function HeapDialog({ open, onOpenChange, raise }: { open: boolean; onOpenChange: (open: boolean) => void; raise: NonNullable<ServerHeapDto['raise']> }) {
+  const t = useTranslate()
+  const { language, code } = heapCommand(raise)
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
+        <Dialog.Content aria-describedby={undefined}
+          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl border border-line shadow-pop sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[min(40rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
+          <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+            <MemoryStick size={16} className="shrink-0 text-ink-faint" />
+            <Dialog.Title className="truncate text-sm font-semibold">{t('resources.heap.dialog.title', { limit: formatBytes(raise.toMb * 1024 ** 2) })}</Dialog.Title>
+            <Dialog.Close asChild><IconButton label={t('resources.diskDialog.close')} className="ml-auto"><X size={18} /></IconButton></Dialog.Close>
+          </div>
+          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-4 text-sm">
+            <p>{t(`resources.heap.how.${raise.how}`)}</p>
+            <CodeBlock language={language} code={code} />
+            <p className="text-xs text-ink-faint">{t('resources.heap.dialog.restart')}</p>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 

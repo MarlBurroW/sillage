@@ -74,6 +74,7 @@
 <ul>
 <li>Journaux : <code>journalctl --user -u sillage -f</code>.</li>
 <li>Mémoire : le service et tout ce qu’il lance peuvent utiliser jusqu’à 75 % de la RAM avant que systemd le ralentisse. Change-le avec <code>systemctl --user edit sillage</code> et une ligne <code>MemoryHigh=</code> sous <code>[Service]</code> ; ce réglage survit aux réinstallations.</li>
+<li>Mémoire du serveur seul : 1 Go, sans compter les agents ; l’atteindre redémarre Sillage. <span class="ui-path"><span class="ui">Ressources</span></span> montre l’usage et comment l’augmenter. Les installations antérieures à ce réglage gardent 256 Mo jusqu’à ce que tu relances le script : la mise à jour depuis l’interface n’y change rien.</li>
 </ul>
 <h2 id="macos-apple-silicon">macOS (Apple Silicon)<a class="anchor" href="#macos-apple-silicon" aria-label="Lien vers cette section">#</a></h2>
 <p>Lance la même commande dans le Terminal. Git doit être présent : sinon, lance d’abord <code>xcode-select --install</code>. Le script installe sous <code>~/.local/share/sillage</code> et fait tourner Sillage comme un agent launchd : il démarre avec ta session et continue Terminal fermé, mais rien ne tourne pendant la veille du Mac. Pour une app dans sa propre fenêtre, utilise plutôt <a href="install-desktop.html">install-desktop</a>.</p>

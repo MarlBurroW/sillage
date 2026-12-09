@@ -1,5 +1,5 @@
 ---
-source: fc82ac446300
+source: f9d0dad06b41
 title: Savoir quand Sillage a besoin de toi
 nav: Activité et notifications
 summary: Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.
@@ -111,7 +111,7 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.
    devant toi, et {{ui:push.prefs.column.devices}} pour une notification sur tes appareils abonnés.
    Par exemple {{ui:push.prefs.decision}}, {{ui:push.prefs.cliRequest}},
    {{ui:push.prefs.turnCompleted}}, {{ui:push.prefs.usageLimit}}, {{ui:push.prefs.scheduleFailed}},
-   {{ui:push.prefs.notice}} et {{ui:push.prefs.terminal}}. Les administrateurs reçoivent aussi des alertes sur le stockage, les mises
+   {{ui:push.prefs.notice}} et {{ui:push.prefs.terminal}}. Les administrateurs reçoivent aussi des alertes sur le stockage, la mémoire du serveur, les mises
    à jour et l’expiration des connexions des CLI. Couper une alerte ne fait rien perdre : les messages
    restent dans {{ui:notifications.page.title}}, les questions dans {{ui:shell.overview.heading}}.
 4. Utilise {{ui:push.test.send}} pour vérifier, avec un délai qui te laisse fermer Sillage et

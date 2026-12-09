@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -67,7 +67,11 @@ try {
   db.close()
   const member = { username: 'sam' }
 
-  const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
+  // What Node leaves when the previous server filled its heap: read at startup, then deleted.
+  const reports = join(env.SILLAGE_DATA_DIR, 'fatal-reports')
+  await mkdir(reports, { recursive: true })
+  await writeFile(join(reports, 'fatal.json'), JSON.stringify({ header: { trigger: 'OOMError', dumpEventTimeStamp: String(Date.now()), commandLine: ['node', '--max-old-space-size=1024', 'main.js'] } }))
+  const server = run(['--max-old-space-size=1024', '--import', 'tsx', 'src/main.ts'], serverDir, env)
   const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
   const base = `http://127.0.0.1:${webPort}`
   await Promise.all([ready(`${base}/api/health`, server), ready(base, vite)])
@@ -118,6 +122,24 @@ try {
   assert.equal(await cpuHeader.getAttribute('aria-pressed'), 'true')
   if (shots) await page.screenshot({ path: join(shots, 'resources-admin.png'), fullPage: true })
 
+  // The server ran out of memory before this start: the banner leads to the change to make here.
+  assert.deepEqual(await readdir(reports), [])
+  assert.equal(second.heap.limit, 1024 ** 3)
+  await page.getByText('Sillage a manqué de mémoire et a redémarré').waitFor()
+  await page.getByRole('button', { name: 'Augmenter la limite' }).first().click()
+  const raise = page.getByRole('dialog')
+  await raise.getByText('--max-old-space-size=2048').waitFor()
+  if (shots) await page.screenshot({ path: join(shots, 'resources-heap.png') })
+  await raise.getByRole('button', { name: 'Fermer' }).click()
+  const history = await (await page.request.get(`${base}/api/notifications`)).json()
+  const notice = history.notifications.find((entry) => entry.kind === 'serverMemory')
+  assert.equal(notice?.data.limitMb, 1024)
+  await page.goto(`${base}/notifications`)
+  await page.getByText('Sillage a manqué de mémoire').first().waitFor()
+  if (shots) await page.screenshot({ path: join(shots, 'notifications-heap.png') })
+  await page.goto(`${base}/resources`)
+  await page.getByRole('heading', { name: 'Serveur Sillage' }).waitFor()
+
   // The disk window measures the (small) home of the run and names Sillage's own places.
   if (process.platform === 'linux') {
     await page.getByRole('button', { name: 'Détail' }).click()
@@ -133,6 +155,7 @@ try {
   const memberView = await open(member.username, { width: 1440, height: 900 })
   const memberData = await (await memberView.page.request.get(`${base}/api/resources`)).json()
   assert.equal(memberData.canInspectDisk, false)
+  assert.deepEqual([memberData.heap.exhausted, memberData.heap.raise], [null, null])
   assert.ok(memberData.consumers.every((entry) => entry.kind !== 'other' || entry.id.startsWith('process:')))
   assert.equal(await memberView.page.getByRole('button', { name: 'Détail' }).count(), 0)
   assert.equal((await memberView.page.request.post(`${base}/api/resources/disk/measure`, { data: {} })).status(), 403)

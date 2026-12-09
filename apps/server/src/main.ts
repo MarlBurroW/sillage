@@ -78,6 +78,8 @@ import { watchMergedCards } from './worktrees/merged-cards.js'
 import { WorktreeStatusService } from './worktrees/status-service.js'
 import { WorktreeRemoteStatus } from './worktrees/remote-status.js'
 import { detach } from './detach.js'
+import { ServerHeap, takeHeapReport, watchHeap } from './instance/heap.js'
+import { detectChannel } from './update/channel.js'
 import { conversationOutputsRoot, migrateLegacyOutputsRoot } from './conversations/outputs.js'
 
 /** Below the Desktop launcher's 15 s grace and systemd's TimeoutStopSec, so the process ends on its own terms. */
@@ -98,6 +100,10 @@ async function main(): Promise<void> {
   // Before anything touches the database: migrations, purges and restart recovery all rewrite
   // state a running daemon owns. Held for the life of the process.
   const lock = await acquireInstanceLock(config.paths.database, { role: 'daemon', version: CURRENT_VERSION })
+  // Under the lock: the report is this database's previous daemon's.
+  const heapReports = join(config.paths.data, 'fatal-reports')
+  const heapReport = takeHeapReport(heapReports)
+  watchHeap(heapReports)
   // Under the lock, since a running daemon writes there; before creating the new root, or the old
   // folder would never move.
   migrateLegacyOutputsRoot(config.paths.data, (message, details) =>
@@ -322,6 +328,8 @@ async function main(): Promise<void> {
       (err: unknown) => app.log.warn({ err, port: previews.listenerPort }, 'preview listener unavailable'),
     )
   }
+  if (heapReport) app.log.warn(heapReport, 'the previous server process ran out of JavaScript memory')
+  void new ServerHeap(db, detectChannel()).started(heapReport, notifications).catch((err: unknown) => app.log.warn({ err }, 'server memory notice failed'))
   // After listening: reading years of journals must not delay the first page.
   void turnUsage.importHistory().catch((err: unknown) => app.log.warn({ err }, 'Turn usage history import failed'))
   // Once, for conversations journaled before rows kept an excerpt: one grouped read of the message index.

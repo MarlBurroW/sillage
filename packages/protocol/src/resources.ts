@@ -47,12 +47,23 @@ export interface ResourcesDto {
     /** Share of the last 10 s where tasks waited for memory (`memory.pressure` some avg10); null when unreadable. */
     pressure: number | null
   } | null
+  heap: ServerHeapDto
   /** Null where processes cannot be attributed (no /proc). */
   consumers: ResourceConsumerDto[] | null
   /** What a non-administrator may not see, folded into one line. */
   rest: { count: number; memory: number; cpuPercent: number } | null
   /** Administrators on Linux may measure what fills the disk. */
   canInspectDisk: boolean
+}
+
+/** The server's own JavaScript memory, agents excluded: reaching the limit restarts Sillage. */
+export interface ServerHeapDto {
+  used: number
+  limit: number
+  /** Administrators: when the server last ran out of it, and how many times under that limit. */
+  exhausted: { at: number; count: number } | null
+  /** Administrators: what to change on this installation, and the next sensible limit. Null where Sillage sets none. */
+  raise: { how: 'systemd' | 'installer' | 'docker' | 'helm' | 'command'; toMb: number } | null
 }
 
 export type ResourceConsumerKind = 'session' | 'terminal' | 'app' | 'sillage' | 'other'

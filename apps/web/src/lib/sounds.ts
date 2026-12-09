@@ -48,6 +48,7 @@ const EVENT_OF: Record<NotificationKind, SoundEvent> = {
   browserSite: 'problem',
   terminal: 'attention',
   storage: 'problem',
+  serverMemory: 'problem',
   update: 'attention',
   notice: 'attention',
 }

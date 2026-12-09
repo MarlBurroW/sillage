@@ -1,5 +1,5 @@
 ---
-source: 96ed080327f5
+source: 026bb119ddb8
 title: Voir ce qui tourne sur l’hôte et ce que ça coûte
 nav: Services et ressources
 summary: La page Services liste les processus lancés par Sillage, avec leurs ports, et permet de les arrêter ; la page Ressources montre processeur, mémoire, disque et réseau, et quelles sessions les utilisent.
@@ -45,6 +45,7 @@ Ouvre {{ui:resources.title}} dans le rail. Une ligne indique que les chiffres so
 
 - **{{ui:resources.machine}}** : des jauges pour {{ui:resources.cpu.title}}, {{ui:resources.memory.title}} (utilisée, cache, libre, swap), disque et {{ui:resources.network.title}} (reçu et envoyé), chacune avec deux minutes d’historique. Survole un graphique pour lire la valeur sous le pointeur.
 - **{{ui:resources.envelope.title}}** : le serveur, les CLI et tout ce qu’ils lancent partagent une même enveloppe de mémoire. Quand elle approche de son plafond, le système ralentit tout ce qui est dedans, shells des agents compris. Un bandeau prévient quand le plafond est proche.
+- **{{ui:resources.heap.title}}** : la mémoire du serveur lui-même, sans les agents, face à la limite qui le fait redémarrer. Si Sillage en a manqué, un bandeau dit aux administrateurs quand, et {{ui:resources.heap.raise}} donne le changement exact pour ton installation, prêt à copier. Desktop ne fixe pas de limite, il montre donc seulement le chiffre.
 - **{{ui:resources.consumers.title}}** : chaque session compte son CLI et tout ce qu’elle a lancé (shells, tests, navigateurs), à côté des apps, des terminaux et de Sillage lui-même. Filtre par {{ui:resources.consumers.sessions}}, {{ui:resources.consumers.apps}} ou {{ui:resources.consumers.outside}}, et trie en cliquant sur la colonne {{ui:resources.consumers.memory}} ou {{ui:resources.consumers.cpu}}.
 
 Un bandeau prévient quand le disque est presque plein : garde de la place, car les journaux, les sauvegardes et les builds échouent sous la marge indiquée. Les administrateurs ont {{ui:resources.disk.see}}, qui mesure ce qui remplit le disque (la base de Sillage, les worktrees, les pièces jointes, les CLI installés, les plus gros dossiers du répertoire personnel) et renvoie vers la gestion du stockage ; vois [stockage et sauvegarde](storage-and-backup.md).

@@ -7,7 +7,8 @@
 #
 # Idempotent: run it again to update to the latest release. Pin a version with
 # SILLAGE_VERSION=1.2.3, or install an archive already on disk (a CI build) with
-# SILLAGE_ARCHIVE=path/to/sillage-*.tar.gz. Everything lives under ~/.local/share/sillage;
+# SILLAGE_ARCHIVE=path/to/sillage-*.tar.gz. Raise the server's own memory limit with
+# SILLAGE_HEAP_MB=2048 (1024 by default; a higher one is kept on later runs). Everything lives under ~/.local/share/sillage;
 # the application itself under app/releases/<version> with an atomic `current` symlink,
 # which is also what the in-app updater manages.
 #
@@ -303,11 +304,22 @@ fi
 
 # --- service -----------------------------------------------------------------
 
+# JavaScript memory of the server, in MB. A limit raised earlier is kept on reinstall, where it
+# lives in the rendered file (macOS, or a previous SILLAGE_HEAP_MB=... run of this script).
+DEFAULT_HEAP_MB=1024
+heap_mb() {
+  local current=""
+  if [ -n "${SILLAGE_HEAP_MB:-}" ]; then echo "$SILLAGE_HEAP_MB"; return; fi
+  [ ! -f "$1" ] || current="$(sed -nE 's/.*(SILLAGE_HEAP_MB|max-old-space-size)=([0-9]+).*/\2/p' "$1" | head -1)"
+  if [ "${current:-0}" -gt "$DEFAULT_HEAP_MB" ]; then echo "$current"; else echo "$DEFAULT_HEAP_MB"; fi
+}
+
 render_service() {
   sed -e "s|__NODE__|$NODE_BIN|g" \
       -e "s|__NODE_DIR__|$(dirname "$NODE_BIN")|g" \
       -e "s|__INSTALL_DIR__|$APP_DIR|g" \
       -e "s|__DATA_DIR__|$DATA_DIR|g" \
+      -e "s|__HEAP_MB__|$HEAP_MB|g" \
       -e "s|__HOME__|$HOME|g" \
       -e "s|__SHELL__|${SERVICE_SHELL:-}|g" \
       -e "s|__LANG__|${SERVICE_LANG:-}|g" \
@@ -328,6 +340,8 @@ if [ "$PLATFORM" = "darwin" ]; then
   case "${LANG:-}" in *UTF-8*|*utf8*) SERVICE_LANG="$LANG" ;; *) SERVICE_LANG="en_US.UTF-8" ;; esac
 
   mkdir -p "$HOME/Library/LaunchAgents" "$DATA_DIR/logs"
+  # Read before the redirection empties the file.
+  HEAP_MB="$(heap_mb "$PLIST")"
   render_service sillage.plist.tmpl > "$PLIST"
 
   say "Starting the service…"
@@ -349,6 +363,7 @@ if [ "$PLATFORM" = "darwin" ]; then
   Over SSH, someone must be logged in to the Mac's desktop: the agent runs in that session."
 else
   mkdir -p "$UNIT_DIR"
+  HEAP_MB="$(heap_mb "$UNIT_DIR/sillage.service")"
   render_service sillage.service.tmpl > "$UNIT_DIR/sillage.service"
 
   say "Starting the service…"

@@ -90,6 +90,15 @@ The service, agents and the dev servers they start included, may use up to 75% o
 the RAM before systemd slows it down. To change that, run `systemctl --user edit
 sillage` and set `MemoryHigh=` under `[Service]`: the override survives reinstalls.
 
+The server process has its own limit on top, for its JavaScript memory alone: 1024 MB in
+the service, the launchd agent and the Docker image. It is a ceiling, not a reservation. A
+server that reaches it is restarted, and the administrators get a notification. **Resources**
+shows the current use and the exact change for your setup: `SILLAGE_HEAP_MB` in the unit
+(`Environment=SILLAGE_HEAP_MB=2048` in a drop-in), in the container's environment, or passed
+to the script on macOS (`curl … | SILLAGE_HEAP_MB=2048 bash`). Linux and macOS installations
+made before this variable existed keep 256 MB until the script runs again: the in-app update
+does not rewrite the service.
+
 The service uses the system's Node when it is 22.14 or newer. Otherwise the
 installer downloads the current Node LTS under `~/.local/share/sillage/node`, for
 Sillage alone, and refreshes it on each run. Any Node from 22.14 up works: every

@@ -11,7 +11,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=%h/projects/sillage
-ExecStart=/usr/bin/node --max-old-space-size=256 %h/projects/sillage/apps/server/dist/main.js
+ExecStart=/usr/bin/node --max-old-space-size=1024 %h/projects/sillage/apps/server/dist/main.js
 Environment=NODE_ENV=production
 # Systemd unit PATH lacks ~/.local/bin and global npm binaries:
 # without this line, service cannot find agent CLIs.

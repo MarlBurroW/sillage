@@ -101,7 +101,7 @@ no push: it keeps toasts and the sounds above.
    **Devices** for a notification on your subscribed devices. For example
    **Decisions to make**, **Agent requests**, **Finished turns**,
    **Usage limit reached**, **Scheduled task failing**, **Messages from tasks and automations** and
-   **Terminal bells**. Administrators also get alerts about storage, updates and expiring
+   **Terminal bells**. Administrators also get alerts about storage, the server's memory, updates and expiring
    CLI sign-ins. Turning an alert off loses nothing: messages stay in
    **Notifications**, questions in **Activity**.
 4. Use **Send a test notification** to check, with a delay so you can close Sillage and lock your phone.

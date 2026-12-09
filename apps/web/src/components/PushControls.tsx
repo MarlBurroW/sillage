@@ -234,6 +234,7 @@ const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey
   { kind: 'credentialExpiry', label: 'push.prefs.credentialExpiry', hint: 'push.prefs.credentialExpiry.hint', group: 'messages', admin: true },
   { kind: 'update', label: 'push.prefs.update', hint: 'push.prefs.update.hint', group: 'messages', admin: true },
   { kind: 'storage', label: 'push.prefs.storage', hint: 'push.prefs.storage.hint', group: 'messages', admin: true },
+  { kind: 'serverMemory', label: 'push.prefs.serverMemory', hint: 'push.prefs.serverMemory.hint', group: 'messages', admin: true },
 ]
 
 /** Each group names the place that keeps its kinds, with that place's own rail icon. */

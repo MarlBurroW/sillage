@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/main.ts",
     "build": "tsup && mkdir -p dist/migrations dist/mcp dist/git-credential dist/exports dist/storage && cp -r ../../packages/db/migrations/. dist/migrations/ && cp src/mcp/*.mjs dist/mcp/ && mkdir -p dist/mcp/guide && cp ../../site/guide/index.json dist/mcp/guide/ && cp src/git-credential/*.mjs dist/git-credential/ && cp src/exports/*.mjs dist/exports/ && cp src/storage/*.mjs dist/storage/",
-    "start": "node --max-old-space-size=256 dist/main.js",
+    "start": "node --max-old-space-size=1024 dist/main.js",
     "migrate": "tsx src/cli/migrate.ts",
     "user:create": "tsx src/cli/user-create.ts",
     "demo:seed": "tsx src/cli/demo-seed.ts",

@@ -25,6 +25,7 @@ Ouvre `http://localhost:7317` dans un navigateur sur cet hôte (ou par ton propr
 
 - Journaux : `journalctl --user -u sillage -f`.
 - Mémoire : le service et tout ce qu’il lance peuvent utiliser jusqu’à 75 % de la RAM avant que systemd le ralentisse. Change-le avec `systemctl --user edit sillage` et une ligne `MemoryHigh=` sous `[Service]` ; ce réglage survit aux réinstallations.
+- Mémoire du serveur seul : 1 Go, sans compter les agents ; l’atteindre redémarre Sillage. **Ressources** montre l’usage et comment l’augmenter. Les installations antérieures à ce réglage gardent 256 Mo jusqu’à ce que tu relances le script : la mise à jour depuis l’interface n’y change rien.
 
 ## macOS (Apple Silicon)
 

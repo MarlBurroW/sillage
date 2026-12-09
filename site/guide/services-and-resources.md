@@ -41,6 +41,7 @@ Open **Resources** in the rail. A line says the figures are live, with their int
 
 - ****Machine****: gauges for **Processor**, **Memory** (used, cache, free, swap), disk and **Network** (received and sent), each with two minutes of history. Hover a graph for the value under the pointer.
 - ****Sillage and its sessions****: the server, the CLIs and everything they start share one memory envelope. When it nears its ceiling, the system slows everything inside, agent shells included. A banner warns when the ceiling is close.
+- ****Sillage server****: the memory of the server itself, without the agents, against the limit that restarts it. If Sillage ran out of it, a banner tells administrators when, and **Raise the limit** gives the exact change for your installation, ready to copy. Desktop sets no limit of its own, so it only shows the figure.
 - ****Who uses what****: each session counts its CLI and everything it started (shells, tests, browsers), next to apps, terminals and Sillage itself. Filter by **Sessions**, **Apps** or **Outside Sillage**, and sort by clicking the **Memory** or **Processor** column.
 
 A banner warns when the disk is almost full: keep room, since logs, backups and builds fail below the margin shown. Administrators get **See what fills it**, which measures what fills the disk (Sillage's database, worktrees, attachments, installed CLIs, the largest folders of the home) and links to storage management; see [storage and backup](storage-and-backup.md).

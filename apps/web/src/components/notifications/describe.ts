@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, Globe, Hourglass, KeyRound, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, Globe, Hourglass, KeyRound, MemoryStick, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
 import { NOTIFICATIONS_PATH, conversationPath, notificationPath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/attachments'
@@ -63,6 +63,15 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         detail: t('toast.storage.detail'),
         openLabel: t('toast.storage.open'),
         target: { to: '/settings/stockage' },
+      }
+    case 'serverMemory':
+      return {
+        icon: MemoryStick,
+        title: t('toast.serverMemory.title'),
+        headline: t('toast.serverMemory.headline', { limit: formatBytes(notification.limitMb * 1024 ** 2) }),
+        detail: null,
+        openLabel: t('toast.serverMemory.open'),
+        target: { to: '/resources' },
       }
     case 'decision':
       return {

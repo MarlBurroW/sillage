@@ -52,7 +52,8 @@ RUN mkdir -p /home/node/.local/share/sillage /home/node/.config/sillage \
 ENV NODE_ENV=production \
     SILLAGE_HOST=0.0.0.0 \
     SILLAGE_WEB_ROOT=/app/web \
-    SILLAGE_UPDATE_CHANNEL=docker
+    SILLAGE_UPDATE_CHANNEL=docker \
+    SILLAGE_HEAP_MB=1024
 
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app
@@ -60,4 +61,5 @@ COPY --from=build --chown=node:node /out /app
 # 7318: dev-server previews (docs/previews.md), reached by the reverse proxy for pv-* hosts.
 EXPOSE 7317 7318
 ENTRYPOINT ["tini", "--"]
-CMD ["node", "--max-old-space-size=512", "/app/server/main.js"]
+# SILLAGE_HEAP_MB: JavaScript memory of the server alone, a ceiling. `exec` leaves node the signals.
+CMD ["sh", "-c", "exec node --max-old-space-size=$SILLAGE_HEAP_MB /app/server/main.js"]

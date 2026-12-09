@@ -1114,7 +1114,7 @@ export interface PushPayload {
    * What the notification announces, so the service worker can compose a title in the device
    * language; `title` remains the fallback.
    */
-  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'storage' | 'update' | 'notice' | 'browserSite' | 'terminal'
+  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'storage' | 'serverMemory' | 'update' | 'notice' | 'browserSite' | 'terminal'
   /** `browserSite` only: the site and what happened, for a body composed in the device language. */
   domain?: string
   siteState?: 'signed_out' | 'challenge'
@@ -1125,6 +1125,8 @@ export interface PushPayload {
   resumeAt?: number | null
   /** Pending decisions, for the installed app icon badge. */
   badge?: number
+  /** `serverMemory` only: the limit reached, for a body composed in the device language. */
+  limitMb?: number
   /** `update` only: the new version, for a body composed in the device language. */
   version?: string
   /** The kept record, so a button pressed on the system notification opens Sillage on it. */

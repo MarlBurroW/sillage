@@ -16,7 +16,10 @@ StartLimitBurst=5
 [Service]
 Type=simple
 WorkingDirectory=__INSTALL_DIR__/current
-ExecStart=__NODE__ --max-old-space-size=256 __INSTALL_DIR__/current/server/main.js
+# JavaScript memory of the server alone, agents excluded: a ceiling, not a reservation.
+# Reaching it kills the process. Resources in the interface shows usage and how to raise it.
+Environment=SILLAGE_HEAP_MB=__HEAP_MB__
+ExecStart=__NODE__ --max-old-space-size=${SILLAGE_HEAP_MB} __INSTALL_DIR__/current/server/main.js
 Environment=NODE_ENV=production
 Environment=SILLAGE_WEB_ROOT=__INSTALL_DIR__/current/web
 # Tell server it runs under installer layout so it can offer integrated updates.

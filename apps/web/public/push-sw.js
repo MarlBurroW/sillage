@@ -23,6 +23,7 @@ const TITLES = {
     terminal: 'Un terminal sonne',
     scheduleFailed: 'Une tâche planifiée échoue',
     storage: 'Stockage',
+    serverMemory: 'Sillage a manqué de mémoire',
     update: 'Mise à jour disponible',
     test: 'Notification de test',
   },
@@ -39,6 +40,7 @@ const TITLES = {
     terminal: 'A terminal rang',
     scheduleFailed: 'A scheduled task is failing',
     storage: 'Storage',
+    serverMemory: 'Sillage ran out of memory',
     update: 'Update available',
     test: 'Test notification',
   },
@@ -86,6 +88,11 @@ function bodyOf(payload) {
   }
   if (payload.kind === 'update' && typeof payload.version === 'string') {
     return french ? `Sillage ${payload.version} est disponible. Les nouveautés sont dans Réglages › À propos.` : `Sillage ${payload.version} is out. See what changed in Settings › About.`
+  }
+  if (payload.kind === 'serverMemory' && typeof payload.limitMb === 'number') {
+    return french
+      ? `Le serveur a atteint sa limite de ${payload.limitMb} Mo et a redémarré. Ressources montre comment l'augmenter.`
+      : `The server reached its ${payload.limitMb} MB limit and restarted. Resources shows how to raise it.`
   }
   if (payload.kind === 'browserSite' && typeof payload.domain === 'string') {
     if (payload.siteState === 'challenge') {

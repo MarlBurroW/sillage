@@ -53,7 +53,8 @@ The resulting rules are nonnegotiable:
 
 1. No transcript in memory. Events are written to the database as they arrive;
    clients read them from the database.
-2. `--max-old-space-size=256` on the daemon.
+2. `--max-old-space-size=1024` on the daemon: a ceiling against leaks, not a budget. It was 256 until
+   one batch of heavy journal rows reached it and restarted the server in a loop.
 3. No CLI hook forking a process per event.
 4. Frontend built and served statically by Fastify, no frontend Node server.
 5. Configurable concurrent-agent-session limit (default: 3), queued beyond it.

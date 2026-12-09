@@ -10,7 +10,7 @@ import type { UsageLimitResumeReason } from './usage-limit-resume.js'
  */
 
 /** Notification kinds, individually disableable by each account. */
-export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage', 'update', 'notice', 'browserSite', 'terminal'])
+export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage', 'serverMemory', 'update', 'notice', 'browserSite', 'terminal'])
 export type NotificationKind = z.infer<typeof notificationKindSchema>
 
 export const notificationPrefsSchema = z.object({
@@ -22,6 +22,7 @@ export const notificationPrefsSchema = z.object({
   credentialExpiry: z.boolean().default(true),
   scheduleFailed: z.boolean().default(true),
   storage: z.boolean().default(true),
+  serverMemory: z.boolean().default(true),
   update: z.boolean().default(true),
   notice: z.boolean().default(true),
   browserSite: z.boolean().default(true),
@@ -29,7 +30,7 @@ export const notificationPrefsSchema = z.object({
 })
 export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>
 
-export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true, update: true, notice: true, browserSite: true, terminal: true }
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true, serverMemory: true, update: true, notice: true, browserSite: true, terminal: true }
 
 /** What a CLI is waiting for, used in toast labels. */
 export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess'
@@ -43,6 +44,11 @@ export type InAppNotification =
       kind: 'storage'
       reason: 'database' | 'disk'
       bytes: number
+    }
+  | {
+      /** Administrators: the server filled its JavaScript heap and was restarted. */
+      kind: 'serverMemory'
+      limitMb: number
     }
   | {
       /** Administrators: a newer Sillage release is out. */
