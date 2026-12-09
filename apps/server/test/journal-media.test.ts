@@ -131,3 +131,11 @@ test('journals written before the move are rewritten in place, and the move wait
   // Moved journals are not read again.
   assert.equal((await maintenance.moveAll()).conversations, 0)
 })
+
+test('journal rows of several megabytes are moved and lightened within a 128 MiB JS heap', { timeout: 90_000 }, async () => {
+  const { execFile } = await import('node:child_process')
+  const { promisify } = await import('node:util')
+  for (const mode of ['move', 'lighten']) {
+    await promisify(execFile)(process.execPath, ['--max-old-space-size=128', '--import', import.meta.resolve('tsx'), fileURLToPath(new URL('./fixtures/journal-media-memory.mts', import.meta.url)), mode], { timeout: 40_000 })
+  }
+})

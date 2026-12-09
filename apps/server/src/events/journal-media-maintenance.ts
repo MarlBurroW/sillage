@@ -18,7 +18,10 @@ import type { JournalMedia } from './journal-media.js'
 export function moveFreeFloor(totalBytes: number): number {
   return Math.max(10 * 1024 ** 3, totalBytes * 0.05)
 }
-/** Rows read per pass; one row can hold several megabytes of base64. */
+/**
+ * Rows moved per transaction. They are read one at a time: a row can hold over ten megabytes of
+ * base64, twice that once decoded by V8, and twenty of them together exceed the daemon's heap.
+ */
 const BATCH = 20
 /** A file younger than this may belong to an event whose transaction has not committed yet. */
 const COLLECT_MIN_AGE_MS = 24 * 60 * 60 * 1000
@@ -54,21 +57,24 @@ export class JournalMediaMaintenance {
     let saved = 0
     for (;;) {
       if (await this.room() <= 0) return { events: moved, bytes: saved, done: false }
-      const rows = this.db.select({ seq: events.seq, payload: events.payload, raw: events.raw }).from(events)
+      const batch = this.db.select({ seq: events.seq }).from(events)
         .where(and(eq(events.conversationId, conversationId), gt(events.seq, cursor),
           sql`(instr(${events.payload}, '"base64"') > 0 or instr(${events.payload}, ';base64,') > 0
             or instr(coalesce(${events.raw}, ''), '"base64"') > 0 or instr(coalesce(${events.raw}, ''), ';base64,') > 0)`))
         .orderBy(events.seq).limit(BATCH).all()
-      if (rows.length === 0) break
-      cursor = rows.at(-1)!.seq
+      if (batch.length === 0) break
+      cursor = batch.at(-1)!.seq
       writeTransaction(this.db, (tx) => {
-        for (const row of rows) {
+        for (const { seq } of batch) {
+          const row = tx.select({ payload: events.payload, raw: events.raw }).from(events)
+            .where(and(eq(events.conversationId, conversationId), eq(events.seq, seq))).get()
+          if (!row) continue
           const stored = this.media.externalize({ payload: JSON.parse(row.payload) as unknown, raw: row.raw === null ? null : JSON.parse(row.raw) as unknown })
           if (stored.hashes.length === 0) continue
           const payload = JSON.stringify(stored.value.payload)
           const raw = row.raw === null ? null : JSON.stringify(stored.value.raw)
           for (const hash of stored.hashes) tx.insert(journalMedia).values({ conversationId, hash }).onConflictDoNothing().run()
-          tx.update(events).set({ payload, raw }).where(and(eq(events.conversationId, conversationId), eq(events.seq, row.seq))).run()
+          tx.update(events).set({ payload, raw }).where(and(eq(events.conversationId, conversationId), eq(events.seq, seq))).run()
           const before = Buffer.byteLength(row.payload) + (row.raw === null ? 0 : Buffer.byteLength(row.raw))
           const after = Buffer.byteLength(payload) + (raw === null ? 0 : Buffer.byteLength(raw))
           saved += before - after

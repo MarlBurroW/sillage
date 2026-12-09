@@ -47,15 +47,19 @@ export async function lightenConversation(db: Db, conversationId: string): Promi
   let cursor = 0
   let saved = 0
   for (;;) {
-    const rows = db.select({ seq: events.seq, type: events.type, payload: events.payload, raw: events.raw }).from(events)
+    const batch = db.select({ seq: events.seq }).from(events)
       .where(and(eq(events.conversationId, conversationId), gt(events.seq, cursor),
         sql`((${events.raw} is not null and ${events.type} <> 'turn.completed')
           or (${events.type} = 'tool.completed' and octet_length(${events.payload} -> '$.output') > ${MAX_OUTPUT_BYTES}))`))
       .orderBy(asc(events.seq)).limit(BATCH).all()
-    if (rows.length === 0) break
-    cursor = rows.at(-1)!.seq
+    if (batch.length === 0) break
+    cursor = batch.at(-1)!.seq
     writeTransaction(db, (tx) => {
-      for (const row of rows) {
+      for (const { seq } of batch) {
+        // One at a time: a row can weigh over ten megabytes, a batch of them more than the daemon's heap.
+        const row = tx.select({ type: events.type, payload: events.payload, raw: events.raw }).from(events)
+          .where(and(eq(events.conversationId, conversationId), eq(events.seq, seq))).get()
+        if (!row) continue
         let payload = row.payload
         if (row.type === 'tool.completed') {
           const event = JSON.parse(row.payload) as { output?: unknown; outputLightened?: number }
@@ -64,7 +68,7 @@ export async function lightenConversation(db: Db, conversationId: string): Promi
         }
         const raw = row.type === 'turn.completed' ? row.raw : null
         saved += Buffer.byteLength(row.payload) - Buffer.byteLength(payload) + (row.raw === null ? 0 : Buffer.byteLength(row.raw)) - (raw === null ? 0 : Buffer.byteLength(raw))
-        tx.update(events).set({ payload, raw }).where(and(eq(events.conversationId, conversationId), eq(events.seq, row.seq))).run()
+        tx.update(events).set({ payload, raw }).where(and(eq(events.conversationId, conversationId), eq(events.seq, seq))).run()
       }
     })
     // Inside the daemon: let requests through between batches.
