@@ -60,10 +60,12 @@ When the agent needs you, the conversation shows {{ui:signal.awaiting}} and the 
 
 - **Permission**: a card titled "… is requesting a permission" shows the command or path. Click {{ui:permission.allow}}, {{ui:permission.allowSession}} or {{ui:permission.deny}}.
 - **Question**: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. {{ui:question.skip}} declines.
-- **Plan**: for CLIs that submit plans (Claude Code and Grok Build), click {{ui:plan.review.approve}} or {{ui:plan.review.continuePlanning}}.
-- **Service input**: an MCP server may ask for information; answer or {{ui:elicitation.action.decline}}.
+- **Plan**: for CLIs that submit plans (Claude Code and Grok Build), read the plan, then approve it, choosing how freely the agent may act ({{ui:plan.followUp.acceptEdits}} or {{ui:plan.followUp.ask}}), or {{ui:plan.review.continuePlanning}}.
+- **Service input**: an MCP server may ask for information; answer or {{ui:request.decline}}.
 
-Only the owner of a conversation can decide. Other members see {{ui:permission.ownerOnly}}.
+Every request is a card built the same way: what is asked and why, the main answer first, the way out last, explanations behind the info icon. A coloured rim around a card means your answer is expected; it goes once you have answered, and the card shrinks to what was decided.
+
+Only the owner of a conversation can decide. Other members see the request without the rim, and {{ui:request.ownerOnly}}.
 
 ## Attach files, images and media
 

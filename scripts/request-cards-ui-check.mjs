@@ -1,0 +1,363 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+
+// The cards a session shows when it needs the user, side by side: each real card in a real
+// conversation of a disposable server, pending and answered, on a wide screen and on a phone. They
+// share one frame (RequestCard), and this measures that they still look like one family: same box,
+// same header, content on the same edge, main answer first, way out last, rim only while the viewer's
+// answer is expected. No CLI enabled: requests are journal entries.
+const root = fileURLToPath(new URL('../', import.meta.url))
+const serverDir = join(root, 'apps/server')
+const webDir = join(root, 'apps/web')
+const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
+const shots = process.env.SILLAGE_UI_SHOTS || '/var/tmp/sillage-request-cards-shots'
+const data = await mkdtemp(join(tmpdir(), 'sillage-request-cards-'))
+const processes = []
+let browser
+
+async function freePort() {
+  const socket = createServer().listen(0, '127.0.0.1')
+  await once(socket, 'listening')
+  const port = socket.address().port
+  await new Promise((resolve) => socket.close(resolve))
+  return port
+}
+
+function run(args, cwd, env) {
+  const child = spawn(process.execPath, args, { cwd, env, stdio: 'pipe' })
+  processes.push(child)
+  child.diagnostics = ''
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on('data', (chunk) => { child.diagnostics = (child.diagnostics + chunk).slice(-6000) })
+  }
+  return child
+}
+
+async function ready(url, child) {
+  for (let i = 0; i < 150; i++) {
+    if (child.exitCode !== null) throw new Error(child.diagnostics)
+    if (await fetch(url).then((response) => response.ok).catch(() => false)) return
+    await delay(100)
+  }
+  throw new Error(`Server did not start: ${child.diagnostics}`)
+}
+
+const skill = '---\nname: pdf\ndescription: Read, fill and merge PDF files.\n---\n\n# PDF\n\nUse `scripts/fill.py` to fill a form, then check the result with `scripts/check.py`.\nNever overwrite the original file.'
+
+/** `exit` is the way out each card offers last; most refuse, a question is left unanswered, a plan goes on. */
+const CARDS = [
+  { key: 'permission', exit: 'Refuser',
+    request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'pnpm build && rsync -a dist/ deploy@nimbus.example:/srv/app' }, suggestions: [], title: null, description: 'Construire puis publier le site', displayName: null },
+    answer: { type: 'permission.resolved', decision: 'allowed', scope: 'once', decidedBy: null },
+    refusal: { type: 'permission.resolved', decision: 'denied', scope: 'once', decidedBy: null } },
+  { key: 'question', exit: 'Ne pas répondre',
+    request: { type: 'question.requested', blocking: true, questions: [{ id: 'source', header: 'Source', question: 'Quelle source pour les prévisions horaires ?', multiSelect: false, allowOther: true, secret: false, options: [
+      { label: 'Open-Meteo', description: 'Gratuit, sans clé, déjà utilisé pour les villes.', preview: null },
+      { label: 'Météo-France', description: 'Plus précis en France, demande une clé d’API.', preview: null },
+      { label: 'Les deux', description: 'Météo-France en France, Open-Meteo ailleurs.', preview: null }] }] },
+    answer: { type: 'question.resolved', status: 'answered', answers: { source: ['Open-Meteo'] }, decidedBy: null },
+    refusal: { type: 'question.resolved', status: 'cancelled', answers: {}, decidedBy: null } },
+  { key: 'elicitation', exit: 'Refuser',
+    request: { type: 'elicitation.requested', serverName: 'linear', mode: 'form', message: 'Dans quelle équipe créer le ticket ?', url: null, title: null, fields: [
+      { name: 'team', label: 'Équipe', description: null, required: true, kind: 'select', options: [{ value: 'web', label: 'Web' }, { value: 'mobile', label: 'Mobile' }], default: null },
+      { name: 'urgent', label: 'Urgent', description: 'Prévient l’astreinte.', required: false, kind: 'boolean', default: false }] },
+    answer: { type: 'elicitation.resolved', status: 'accept', content: { team: 'web', urgent: false }, decidedBy: null },
+    refusal: { type: 'elicitation.resolved', status: 'decline', content: {}, decidedBy: null } },
+  { key: 'plan', exit: 'Continuer à planifier',
+    request: { type: 'plan.review_requested', plan: '## Mode hors ligne\n\n1. Mettre en cache la dernière prévision de chaque ville.\n2. Afficher l’âge des données quand le réseau manque.\n3. Ajouter un test qui coupe le réseau.', followUpOptions: [
+      { id: 'acceptEdits', label: 'Valider et laisser écrire', hint: '' }, { id: 'manual', label: 'Valider et demander', hint: '' }] },
+    answer: { type: 'plan.review_resolved', decision: 'approved', followUpMode: 'acceptEdits', decidedBy: null },
+    refusal: { type: 'plan.review_resolved', decision: 'rejected', followUpMode: null, decidedBy: null } },
+  { key: 'mcp', exit: 'Refuser',
+    request: { type: 'mcp_install.requested', name: 'linear', transport: { type: 'http', url: 'https://mcp.linear.app/mcp', headers: { Authorization: 'Bearer {{secret.LINEAR_API_KEY}}' } }, purpose: 'Lire et créer les tickets de l’équipe Web.', scope: 'project', secretHints: { LINEAR_API_KEY: 'linear.app/settings/api' } },
+    answer: { type: 'mcp_install.resolved', decision: 'installed', serverId: null, name: 'linear', scope: 'project', decidedBy: null },
+    refusal: { type: 'mcp_install.resolved', decision: 'declined', serverId: null, name: null, scope: null, decidedBy: null } },
+  { key: 'skill', exit: 'Refuser',
+    request: { type: 'skill_install.requested', name: 'pdf', skill: 'pdf', description: 'Read, fill and merge PDF files.', repository: 'anthropics/skills', url: 'https://github.com/anthropics/skills.git', sourceId: null, path: 'skills/pdf', commit: '4f2c9a1d0b7e3f5a6c8d9e0f1a2b3c4d5e6f7a8b', hash: 'h', files: ['SKILL.md', 'scripts/fill.py', 'scripts/check.py'], main: skill, mainTruncated: false, scripts: true, purpose: 'Remplir le formulaire de la mairie sans le retaper.', scope: 'project' },
+    answer: { type: 'skill_install.resolved', decision: 'installed', skillId: null, name: 'pdf', scope: 'project', decidedBy: null },
+    refusal: { type: 'skill_install.resolved', decision: 'declined', skillId: null, name: null, scope: null, decidedBy: null } },
+  { key: 'user-browser', exit: 'Refuser',
+    request: { type: 'user_browser.offered', purpose: 'Ouvrir le tableau de bord Stripe où tu es déjà connecté.' },
+    answer: { type: 'user_browser.resolved', outcome: 'linked', label: 'Chrome · macOS' },
+    refusal: { type: 'user_browser.resolved', outcome: 'dismissed', label: null } },
+  { key: 'signin', exit: 'Refuser',
+    request: { type: 'browser.signin_requested', site: 'dashboard.stripe.com', url: null, reason: 'Pour télécharger les factures de novembre.' },
+    answer: { type: 'browser.signin_resolved', outcome: 'done' },
+    refusal: { type: 'browser.signin_resolved', outcome: 'dismissed' } },
+  // Other shapes of the same cards, held to the same rules.
+  { key: 'question-several', exit: 'Ne pas répondre',
+    request: { type: 'question.requested', blocking: false, questions: [
+      { id: 'tests', header: 'Tests', question: 'Quels tests lancer avant de publier ?', multiSelect: true, allowOther: false, secret: false, options: [{ label: 'Unitaires', description: '', preview: null }, { label: 'Interface', description: '', preview: null }] },
+      { id: 'note', header: '', question: 'Une note pour l’équipe ?', multiSelect: false, allowOther: true, secret: false, options: [] }] } },
+  { key: 'elicitation-url', exit: 'Refuser',
+    request: { type: 'elicitation.requested', serverName: 'figma', mode: 'url', message: 'Autorise l’accès à tes fichiers Figma.', url: 'https://www.figma.com/oauth?client_id=nimbus&scope=files:read&state=0c1f9e', title: 'Connexion à Figma', fields: [] } },
+  { key: 'mcp-stdio', exit: 'Refuser',
+    request: { type: 'mcp_install.requested', name: 'slack_notes', transport: { type: 'stdio', command: 'npx', args: ['-y', 'slack-mcp', '--channel', 'équipe web'], env: { SLACK_TOKEN: '{{secret.SLACK_TOKEN}}' } }, purpose: 'Poster le résumé de la semaine.', scope: 'global', secretHints: {} } },
+]
+const fixtures = CARDS.flatMap((card, index) => ['pending', ...(card.answer ? ['answer', 'refusal'] : [])].map((state, place) => ({
+  card, state, id: `00000000-0000-4000-8000-${String(index).padStart(6, '0')}${String(place).padStart(6, '0')}`,
+  events: [card.request, ...(state === 'pending' ? [] : [card[state]])].map((event) => ({ ...event, requestId: 'request' })),
+})))
+
+/** What the eye compares from one card to the next. */
+const measure = (card) => {
+  const box = card.getBoundingClientRect()
+  const style = getComputedStyle(card)
+  const inner = { left: box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft), right: box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight) }
+  const round = (value) => Math.round(value * 10) / 10
+  const header = card.firstElementChild
+  const icon = header.querySelector('svg').getBoundingClientRect()
+  const title = card.querySelector('p[id]')
+  const titleStyle = getComputedStyle(title)
+  const actions = card.querySelector('.sg-request-actions')
+  const buttons = [...(actions?.children ?? [])].map((button) => {
+    const rect = button.getBoundingClientRect()
+    return { label: button.innerText.trim(), top: round(rect.top), left: rect.left, right: rect.right, height: round(rect.height), primary: button.classList.contains('sg-primary'), danger: button.classList.contains('text-critical') }
+  })
+  // Everything under the header starts on the card's edge: wells, fields, options, actions.
+  const body = [...card.querySelectorAll('.sg-request-well, fieldset, input:not([type=checkbox]), select, dl, .sg-request-actions, details')]
+    .filter((node) => node.checkVisibility() && !node.closest('label')?.querySelector('input[type=checkbox]'))
+  const strays = body.filter((node) => {
+    const field = node.matches('input, select') ? (node.closest('.tap-target') ?? node) : node
+    return field.getBoundingClientRect().left < inner.left - 0.5 || field.getBoundingClientRect().right > inner.right + 0.5
+  }).map((node) => node.tagName)
+  const starts = body.filter((node) => !node.parentElement.closest('.sg-request-well, fieldset fieldset')).map((node) => (node.matches('input, select') ? (node.closest('.tap-target') ?? node) : node).getBoundingClientRect().left)
+  return {
+    frame: {
+      width: round(box.width), padding: style.padding, radius: style.borderTopLeftRadius,
+      icon: [round(icon.left - inner.left), round(icon.width)],
+      title: [round(title.getBoundingClientRect().left - inner.left), titleStyle.fontSize, titleStyle.fontWeight, titleStyle.lineHeight],
+    },
+    awaiting: card.dataset.awaiting !== undefined, border: style.borderTopWidth, layers: style.backgroundImage.split('gradient(').length - 1,
+    edge: starts.length ? round(Math.min(...starts) - inner.left) : 0, strays, buttons,
+    inner: round(inner.right - inner.left), left: inner.left, right: inner.right,
+    badge: [...header.querySelectorAll('.rounded-full')].map((node) => ({ text: node.innerText, positive: node.classList.contains('text-positive'), right: round(inner.right - node.getBoundingClientRect().right) }))[0] ?? null,
+    overflow: document.documentElement.scrollWidth > innerWidth,
+    paragraphs: [...card.querySelectorAll('p')].filter((node) => node.checkVisibility() && !node.closest('.sg-request-well, .sg-markdown') && node.innerText.length > 120).map((node) => node.innerText),
+  }
+}
+
+try {
+  await mkdir(shots, { recursive: true })
+  const apiPort = await freePort()
+  const webPort = await freePort()
+  const config = join(data, 'config.toml')
+  await writeFile(config, ['claude', 'codex', 'opencode', 'grok'].map((agent) => `[agents.${agent}]\nenabled = false\n`).join(''))
+  // A scratch server must never pass for the installed one.
+  const { SILLAGE_INSTALL_DIR: _install, SILLAGE_UPDATE_CHANNEL: _channel, ...inherited } = process.env
+  const env = { ...inherited, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1', SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, 'data'), SILLAGE_WEB_ROOT: join(data, 'web') }
+  const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
+  const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
+  const base = `http://127.0.0.1:${webPort}`
+  await Promise.all([ready(`http://127.0.0.1:${apiPort}/api/health`, server), ready(base, vite)])
+  const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
+  assert.equal((await once(seed, 'exit'))[0], 0, seed.diagnostics)
+
+  const dbPath = join(data, 'data', 'sillage.db')
+  const db = new Database(dbPath)
+  const project = db.prepare("SELECT id, owner_id AS owner FROM projects WHERE name = 'Nimbus'").get()
+  const setup = run(['--import', 'tsx', '--input-type=module', '-e', [
+    "import { openDatabase, conversations } from '@sillage/db'",
+    "import { DEFAULT_CLAUDE_CONFIG } from '@sillage/protocol'",
+    'const [dbPath, raw] = process.argv.slice(1); const f = JSON.parse(raw)',
+    'const { db, sqlite } = openDatabase(dbPath)',
+    "for (const c of f.items) db.insert(conversations).values({ id: c.id, title: c.title, projectId: f.project, userId: f.owner, agent: 'claude', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), status: 'idle', createdAt: Date.now(), updatedAt: Date.now() - 86400000 }).run()",
+    'sqlite.close()',
+  ].join('\n'), dbPath, JSON.stringify({ project: project.id, owner: project.owner, items: fixtures.map((f) => ({ id: f.id, title: `Carte ${f.card.key} ${f.state}` })) })], serverDir, env)
+  assert.equal((await once(setup, 'exit'))[0], 0, setup.diagnostics)
+  const write = db.prepare('INSERT INTO events (conversation_id, seq, ts, type, payload) VALUES (?, ?, ?, ?, ?)')
+  for (const fixture of fixtures) {
+    fixture.events.forEach((event, index) => write.run(fixture.id, index + 1, Date.now(), event.type, JSON.stringify(event)))
+    db.prepare('UPDATE conversations SET last_seq = ? WHERE id = ?').run(fixture.events.length, fixture.id)
+  }
+
+  browser = await chromium.launch()
+  const errors = []
+  const open = async ({ theme = 'dark', locale = 'fr', username = 'alex', password = 'sillage-demo', ...options }) => {
+    const context = await browser.newContext({ locale: locale === 'fr' ? 'fr-FR' : 'en-GB', serviceWorkers: 'block', deviceScaleFactor: 2, ...options })
+    await context.addInitScript(([theme, locale]) => { localStorage.setItem('sillage.locale', locale); localStorage.setItem('sillage.theme', theme) }, [theme, locale])
+    assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username, password } })).ok())
+    const page = await context.newPage()
+    page.setDefaultTimeout(15000)
+    page.on('pageerror', (error) => errors.push(error.message))
+    const show = async (fixture) => {
+      await page.goto(`${base}/p/${project.id}/c/${fixture.id}`)
+      const card = page.locator('.sg-request')
+      await card.waitFor()
+      // The account's synced appearance wins over this browser's stored theme.
+      await page.evaluate((theme) => { document.documentElement.dataset.theme = theme }, theme)
+      // Cards fade in, and the rim turns once.
+      await delay(400)
+      await card.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)))
+      assert.equal(await card.count(), 1)
+      return card
+    }
+    return { context, page, show }
+  }
+  const find = (key, state = 'pending') => fixtures.find((fixture) => fixture.card.key === key && fixture.state === state)
+
+  // Tall windows: the longest cards must fit whole, clear of the header and composer.
+  const VIEWS = { desktop: { viewport: { width: 1440, height: 2000 } }, phone: { viewport: { width: 390, height: 2000 }, isMobile: true, hasTouch: true } }
+  for (const theme of ['dark', 'light']) {
+    for (const [view, options] of Object.entries(VIEWS)) {
+      const { context, show } = await open({ theme, ...options })
+      let frame
+      for (const fixture of fixtures) {
+        const name = `${fixture.card.key} ${fixture.state} (${view}, ${theme})`
+        const card = await show(fixture)
+        const seen = await card.evaluate(measure)
+        const { x, y, width, height } = await card.boundingBox()
+        await card.page().screenshot({ path: join(shots, `${fixture.card.key}-${fixture.state}-${view}-${theme}.png`), clip: { x: Math.max(0, x - 12), y: Math.max(0, y - 12), width: Math.min(width + 24, options.viewport.width), height: height + 36 } })
+        // One box and one header for all.
+        frame ??= seen.frame
+        assert.deepEqual(seen.frame, frame, `${name}: frame`)
+        assert.equal(seen.overflow, false, `${name}: page overflow`)
+        assert.deepEqual(seen.strays, [], `${name}: content outside the card's edges`)
+        assert.equal(seen.edge, 0, `${name}: content starts on the card's edge`)
+        assert.deepEqual(seen.paragraphs, [], `${name}: long explanations belong behind the info icon`)
+        // The rim says an answer is expected, and nothing else.
+        assert.equal(seen.awaiting, fixture.state === 'pending', `${name}: rim`)
+        assert.equal(seen.layers, fixture.state === 'pending' ? 3 : 1, `${name}: rim, glow and surface`)
+        if (fixture.state !== 'pending') {
+          assert.equal(seen.buttons.length, 0, `${name}: no answer left to give`)
+          assert.equal(seen.badge?.positive, fixture.state === 'answer', `${name}: badge ${JSON.stringify(seen.badge)}`)
+          assert.equal(seen.badge.right, 0, `${name}: badge on the right edge`)
+          if (fixture.state === 'refusal' && fixture.card.exit === 'Refuser') assert.equal(seen.badge.text, 'Refusé', name)
+          continue
+        }
+        assert.equal(seen.badge, null, name)
+        assert.deepEqual(seen.buttons.map((button) => button.primary), seen.buttons.map((_, index) => index === 0), `${name}: one main answer, first`)
+        assert.equal(seen.buttons.at(-1).label, fixture.card.exit, `${name}: way out last`)
+        assert.deepEqual(seen.buttons.map((button) => button.danger), seen.buttons.map((button) => button.label === 'Refuser'), `${name}: refusing is the only red`)
+        assert.ok(seen.buttons.every((button) => button.height === (view === 'phone' ? 44 : 36)), `${name}: button heights`)
+        // Narrow cards: each line of answers spans the card, so none is left alone in a corner.
+        const lines = Object.values(Object.groupBy(seen.buttons, (button) => button.top))
+        if (view === 'phone') {
+          for (const line of lines) {
+            assert.ok(Math.abs(line[0].left - seen.left) < 1 && Math.abs(line.at(-1).right - seen.right) < 1, `${name}: ${line.map((button) => button.label)} fill the line`)
+          }
+          if (!fixture.card.key.startsWith('plan')) assert.equal(lines.length, 1, `${name}: answers on one line, got ${lines.map((line) => line.map((button) => button.label)).join(' / ')}`)
+        } else assert.equal(lines.length, 1, `${name}: answers on one line`)
+      }
+      await context.close()
+    }
+  }
+  console.log('frame, edges, answers and badges: the same on every card')
+
+  // High contrast keeps its promise: no gradient, no shadow, no motion.
+  {
+    const { context, show } = await open({ theme: 'dark-contrast', ...VIEWS.desktop })
+    for (const state of ['pending', 'answer']) {
+      const style = await (await show(find('permission', state))).evaluate((node) => { const s = getComputedStyle(node); return [s.backgroundImage, s.boxShadow, node.getAnimations().length] })
+      assert.deepEqual(style, ['none', 'none', 0], `contrast ${state}`)
+    }
+    await (await show(find('permission'))).screenshot({ path: join(shots, 'permission-contrast.png') })
+    await context.close()
+  }
+
+  // The rim turns once on arrival, and not at all when motion is to be reduced.
+  for (const [reducedMotion, expected] of [['no-preference', 1], ['reduce', 0]]) {
+    const { context, page } = await open({ ...VIEWS.desktop, reducedMotion })
+    await page.goto(`${base}/p/${project.id}/c/${find('permission').id}`)
+    const turns = await page.locator('.sg-request').evaluate((node) => node.getAnimations().map((animation) => animation.effect.getTiming().iterations))
+    assert.deepEqual(turns, Array(expected).fill(1), reducedMotion)
+    await context.close()
+  }
+
+  // Send stays available and says what is missing; nothing leaves meanwhile.
+  {
+    const { context, page, show } = await open(VIEWS.desktop)
+    const posts = []
+    page.on('request', (request) => { if (request.method() === 'POST' && /\/(questions|elicitations|mcp-installs)\//.test(request.url())) posts.push(request.url()) })
+    const single = await show(find('question'))
+    await single.getByRole('button', { name: 'Envoyer', exact: true }).click()
+    await single.getByRole('alert').getByText('Choisis une réponse ou écris la tienne.').waitFor()
+    await single.getByRole('button', { name: /^Open-Meteo/ }).click()
+    assert.equal(await single.getByRole('alert').count(), 0, 'choosing clears the reminder')
+    const several = await show(find('question-several'))
+    await several.getByText('Il continue son travail en attendant.').waitFor()
+    await several.getByRole('button', { name: 'Unitaires' }).click()
+    await several.getByRole('button', { name: 'Envoyer', exact: true }).click()
+    await several.getByText('Il reste une question sans réponse.').waitFor()
+    assert.equal(await several.getByRole('textbox').evaluate((node) => node === document.activeElement), true, 'the field left empty gets the focus')
+    const form = await show(find('elicitation'))
+    await form.getByRole('button', { name: 'Envoyer', exact: true }).click()
+    assert.equal(await form.locator('select').evaluate((node) => node.matches(':invalid')), true)
+
+    // A proposed server shows all it will run; correcting it is one click away, and an invalid field opens the form.
+    const stdio = await show(find('mcp-stdio'))
+    assert.equal((await stdio.locator('.sg-request-well').first().innerText()).trim(), "SLACK_TOKEN={{secret.SLACK_TOKEN}} npx -y slack-mcp --channel 'équipe web'")
+    await stdio.getByText('Modifier les paramètres').click()
+    await stdio.getByRole('textbox', { name: 'Commande' }).fill('')
+    await stdio.getByText('Modifier les paramètres').click()
+    await stdio.getByLabel('SLACK_TOKEN', { exact: true }).fill('xoxb')
+    await stdio.getByRole('button', { name: 'Installer', exact: true }).click()
+    await stdio.getByRole('textbox', { name: 'Commande' }).waitFor()
+    assert.deepEqual(posts, [], 'nothing was sent')
+    const http = await show(find('mcp'))
+    assert.equal((await http.locator('.sg-request-well').first().innerText()).trim(), 'https://mcp.linear.app/mcp\nAuthorization: Bearer {{secret.LINEAR_API_KEY}}')
+
+    // Answered: the answer shows, what it was picked from is one click away.
+    const answered = await show(find('question', 'answer'))
+    await answered.locator('[data-request-answer]').getByText('Open-Meteo', { exact: true }).waitFor()
+    assert.equal(await answered.getByRole('button', { name: /^Météo-France/ }).count(), 0)
+    await answered.getByText('Voir les choix (3)').click()
+    await answered.getByRole('button', { name: /^Météo-France/ }).waitFor()
+    const sent = await show(find('elicitation', 'answer'))
+    assert.equal((await sent.locator('[data-request-answer]').innerText()).replace(/\s+/g, ' '), 'Équipe Web Urgent Non')
+    const plan = await show(find('plan', 'answer'))
+    assert.equal(await plan.getByText('Mode hors ligne').isVisible(), false)
+    await plan.getByText('Lire le plan').click()
+    await plan.getByText('Mode hors ligne').waitFor()
+    await plan.getByText('Lire le plan').click()
+    assert.equal(await plan.getByText('Mode hors ligne').isVisible(), false)
+    await page.getByRole('button', { name: 'Rechercher dans la conversation' }).first().click()
+    await page.keyboard.type('coupe le réseau')
+    await plan.getByText('coupe le réseau').waitFor()
+    await context.close()
+  }
+
+  // Plan answers come from the server in French: the reader's language wins.
+  {
+    const { context, show } = await open({ ...VIEWS.desktop, locale: 'en' })
+    const plan = await show(find('plan'))
+    assert.deepEqual(await plan.locator('.sg-request-actions > *').allInnerTexts(), ['Approve and let it write', 'Approve and ask', 'Keep planning'])
+    await context.close()
+  }
+
+  // Someone reading another member's conversation: the request is there, nothing is expected from them.
+  {
+    const owner = await open(VIEWS.desktop)
+    assert.ok((await owner.context.request.post(`${base}/api/users`, { data: { username: 'sam', displayName: 'Sam', password: 'sillage-member', isAdmin: false } })).ok())
+    assert.ok((await owner.context.request.patch(`${base}/api/projects/${project.id}`, { data: { visibility: 'shared' } })).ok())
+    await owner.context.close()
+    const { context, show } = await open({ ...VIEWS.desktop, username: 'sam', password: 'sillage-member' })
+    await context.request.patch(`${base}/api/me/settings`, { data: { onboarding: { pending: false } } })
+    for (const { key } of CARDS) {
+      const card = await show(find(key))
+      const seen = await card.evaluate(measure)
+      assert.equal(seen.awaiting, false, `${key}: no rim for a reader`)
+      assert.equal(seen.buttons.length, 0, `${key}: no answers for a reader`)
+      await card.getByText('Seul le propriétaire de la conversation peut répondre.', { exact: true }).waitFor()
+    }
+    await context.close()
+  }
+
+  assert.deepEqual(errors, [])
+  db.close()
+  console.log(`request cards UI check passed. Screenshots: ${shots}`)
+} finally {
+  await browser?.close()
+  for (const child of processes) child.kill()
+  await delay(300)
+  await rm(data, { recursive: true, force: true })
+}

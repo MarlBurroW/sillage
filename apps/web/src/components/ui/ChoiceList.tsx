@@ -30,7 +30,7 @@ export function ChoiceList<T extends string>({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-ink-soft">{label}</span>
+      <span className="text-sm font-medium text-ink-soft">{label}</span>
       <div role="radiogroup" aria-label={label} className="flex flex-col gap-1.5">
         {options.map((option) => {
           const selected = option.value === value

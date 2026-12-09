@@ -309,6 +309,99 @@ input:-webkit-autofill {
   }
 }
 
+@layer components {
+  /*
+   * Card of a session that needs the user (RequestCard). Light comes from above: a bright top edge,
+   * the content sunk in, the card lifted off the thread. --shine and --depth carry the difference
+   * between themes: a white edge reads on dark, a soft shadow on light.
+   */
+  .sg-request {
+    --shine: 0.09;
+    --depth: 0.5;
+    --edge: inset 0 1px 0 oklch(1 0 0 / var(--shine));
+    container: request / inline-size;
+    border: 1px solid var(--sg-line);
+    border-radius: var(--radius-lg);
+    padding: 0.75rem;
+    background: var(--sg-gradient-surface);
+    background-color: var(--sg-surface);
+    box-shadow: var(--edge), var(--sg-shadow-sm);
+  }
+  :root[data-theme='light'] .sg-request {
+    --shine: 0.9;
+    --depth: 0.1;
+  }
+  /* Native checkboxes and date pickers follow the theme; light ones glared on the dark card. */
+  :root[data-theme^='dark'] .sg-request {
+    color-scheme: dark;
+  }
+  /*
+   * An answer is expected: the primary button's rim around the card, and a glow from the icon. The
+   * rim turns once as the request arrives, then stands still so the button keeps the only motion.
+   */
+  .sg-request[data-awaiting] {
+    border: 1.5px solid transparent;
+    background:
+      radial-gradient(
+          38rem 12rem at 0 0,
+          var(--sg-accent-wash),
+          color-mix(in oklab, var(--sg-accent-wash), transparent 55%) 35%,
+          transparent 78%
+        )
+        padding-box,
+      var(--sg-gradient-surface) padding-box,
+      conic-gradient(
+          from var(--sg-aurora-angle),
+          var(--sg-accent),
+          oklch(0.72 0.15 calc(var(--sg-hue) + 60)),
+          oklch(0.7 0.14 calc(var(--sg-hue) - 40)),
+          var(--sg-accent)
+        )
+        border-box;
+    box-shadow:
+      var(--edge),
+      0 10px 30px -14px color-mix(in oklch, var(--sg-accent), transparent 40%),
+      var(--sg-shadow-sm);
+    animation: sg-aurora-turn 1.6s cubic-bezier(0.3, 0.6, 0.2, 1) 1;
+  }
+  .sg-request-well {
+    border: 1px solid color-mix(in oklch, var(--sg-line), transparent 30%);
+    border-radius: var(--radius-md);
+    background: var(--sg-sunken);
+    box-shadow: inset 0 1px 4px oklch(0.05 0.03 var(--sg-hue) / var(--depth));
+  }
+  /* A plan opening on a heading keeps the well's own padding above it. */
+  .sg-request-well .sg-markdown > :first-child {
+    margin-top: 0;
+  }
+  .sg-request-narrow {
+    display: none;
+  }
+  @container request (max-width: 28rem) {
+    .sg-request-actions > * {
+      flex-grow: 1;
+    }
+    .sg-request-wide {
+      display: none;
+    }
+    .sg-request-narrow {
+      display: inline;
+    }
+  }
+  /* High contrast forbids gradients and shadows: a flat card with an accent border. */
+  :root[data-theme='dark-contrast'] .sg-request {
+    background: var(--sg-surface);
+    box-shadow: none;
+  }
+  :root[data-theme='dark-contrast'] .sg-request[data-awaiting] {
+    border: 1px solid var(--sg-accent);
+    animation: none;
+  }
+  :root[data-theme='dark-contrast'] .sg-request-well {
+    box-shadow: none;
+  }
+}
+
 @property --sg-aurora-angle {
   syntax: '<angle>';
   initial-value: 0deg;
@@ -320,6 +413,7 @@ input:-webkit-autofill {
 @media (prefers-reduced-motion: reduce) {
   /* The idle rim stands still; the busy comet keeps turning, slower, as the only progress cue. */
   .sg-primary { animation: none; }
+  .sg-request[data-awaiting] { animation: none; }
   .sg-primary[aria-busy='true']::after { animation-duration: 2.4s; }
   .sg-card-comet::after { animation: none; }
 }

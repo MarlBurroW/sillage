@@ -1,10 +1,21 @@
 import { ClipboardCheck } from 'lucide-react'
-import { useState } from 'react'
 import type { PlanItem } from '../../lib/chat-fold'
 import { decidePlan } from '../../lib/conversations'
-import { useTranslate } from '../../lib/i18n'
-import { Badge, Button, cx } from '../ui'
+import { useTranslate, type MessageKey } from '../../lib/i18n'
+import { Button } from '../ui'
 import { Markdown } from './Markdown'
+import { RequestActions, RequestCard, RequestFold, useRequestAnswer } from './RequestCard'
+
+/**
+ * Follow-ups the adapters offer (`PLAN_FOLLOW_UP_OPTIONS`), in the reader's language: the journal
+ * carries the server's French wording. An id this client does not know keeps that wording.
+ */
+const FOLLOW_UPS: Record<string, { label: MessageKey; hint: MessageKey }> = {
+  acceptEdits: { label: 'plan.followUp.acceptEdits', hint: 'plan.followUp.acceptEdits.hint' },
+  manual: { label: 'plan.followUp.ask', hint: 'plan.followUp.ask.hint' },
+  default: { label: 'plan.followUp.ask', hint: 'plan.followUp.ask.hint' },
+  auto: { label: 'plan.followUp.auto', hint: 'plan.followUp.auto.hint' },
+}
 
 export function PlanReview({
   conversationId,
@@ -15,99 +26,53 @@ export function PlanReview({
   item: PlanItem
   canDecide: boolean
 }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const t = useTranslate()
+  const { answer, button, error } = useRequestAnswer<string>()
+  const pending = item.status === 'pending'
 
   const STATUS_LABEL: Record<Exclude<PlanItem['status'], 'pending'>, string> = {
     approved: t('plan.status.approved'),
     rejected: t('plan.status.rejected'),
-    expired: t('plan.status.expired'),
+    expired: t('request.status.expired'),
   }
-
-  const pending = item.status === 'pending'
 
   /**
    * Plan approval also chooses execution mode from adapter options, since only adapters know
    * CLI-supported follow-ups. Older logs without this field approve without mode changes.
    */
-  const followUp = item.followUpOptions
+  const followUps = item.followUpOptions.length > 0
+    ? item.followUpOptions.map((option) => {
+        const known = FOLLOW_UPS[option.id]
+        return { id: option.id, label: known ? t(known.label) : option.label, hint: known ? t(known.hint) : option.hint }
+      })
+    : [{ id: null, label: t('plan.review.approve'), hint: undefined }]
 
-  const decide = async (decision: 'approved' | 'rejected', followUpMode: string | null) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await decidePlan(conversationId, item.id, decision, followUpMode)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('plan.review.decideError'))
-      setBusy(false)
-    }
-  }
+  const plan = <div className="sg-request-well max-h-96 overflow-y-auto p-2.5"><Markdown text={item.plan} /></div>
 
   return (
-    <div
-      className={cx(
-        'rounded-lg border p-3',
-        pending ? 'border-accent bg-accent-wash/40 shadow-card' : 'border-line bg-surface/60',
-      )}
+    <RequestCard
+      icon={ClipboardCheck}
+      title={t(pending ? 'plan.review.pendingTitle' : 'plan.review.title')}
+      pending={pending}
+      canAnswer={canDecide}
+      outcome={item.status === 'pending' ? null : { label: STATUS_LABEL[item.status], positive: item.status === 'approved' }}
+      error={error}
     >
-      <div className="flex items-start gap-2.5">
-        <ClipboardCheck size={16} className="mt-0.5 shrink-0 text-accent" />
-        <p className="min-w-0 flex-1 text-sm font-medium">
-          {pending ? t('plan.review.pendingTitle') : t('plan.review.title')}
-        </p>
-        {item.status !== 'pending' ? (
-          <Badge tone={item.status === 'approved' ? 'positive' : 'neutral'}>
-            {STATUS_LABEL[item.status]}
-          </Badge>
-        ) : null}
-      </div>
-
-      <div className="mt-2 max-h-96 overflow-y-auto rounded-md border border-line bg-surface p-2.5">
-        <Markdown text={item.plan} />
-      </div>
+      {pending ? <div className="mt-2.5">{plan}</div> : <div className="mt-1"><RequestFold label={t('plan.review.read')}>{plan}</RequestFold></div>}
 
       {pending && canDecide ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {followUp.length > 0 ? (
-            followUp.map((option, index) => (
-              <Button
-                key={option.id}
-                size="sm"
-                variant={index === 0 ? 'primary' : 'secondary'}
-                title={option.hint}
-                disabled={busy}
-                onClick={() => void decide('approved', option.id)}
-              >
-                {option.label}
-              </Button>
-            ))
-          ) : (
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={busy}
-              onClick={() => void decide('approved', null)}
-            >
-              {t('plan.review.approve')}
+        <RequestActions>
+          {followUps.map((option, index) => (
+            <Button key={option.id ?? 'approve'} size="sm" variant={index === 0 ? 'primary' : 'secondary'} title={option.hint}
+              {...button(option.id ?? 'approve')} onClick={() => void answer(option.id ?? 'approve', () => decidePlan(conversationId, item.id, 'approved', option.id))}>
+              {option.label}
             </Button>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => void decide('rejected', null)}
-          >
+          ))}
+          <Button size="sm" variant="ghost" {...button('rejected')} onClick={() => void answer('rejected', () => decidePlan(conversationId, item.id, 'rejected', null))}>
             {t('plan.review.continuePlanning')}
           </Button>
-        </div>
+        </RequestActions>
       ) : null}
-
-      {pending && !canDecide ? (
-        <p className="mt-2 text-xs text-ink-faint">{t('plan.review.ownerOnly')}</p>
-      ) : null}
-
-      {error ? <p className="mt-2 text-xs sg-notice sg-notice-critical sg-notice-message">{error}</p> : null}
-    </div>
+    </RequestCard>
   )
 }

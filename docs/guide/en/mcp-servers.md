@@ -76,10 +76,10 @@ When a sign-in expires, the server shows {{ui:mcp.oauth.reconnect}}.
 
 ## Let an agent propose a server
 
-When a task needs an integration, an agent can propose one in the conversation. You see a form
-with the parameters it wrote: check them, choose the {{ui:mcpInstall.scope.label}} (project or
+When a task needs an integration, an agent can propose one in the conversation. You see
+what it would run or call, whole: check it, correct it under {{ui:mcpInstall.edit}}, choose the {{ui:mcpInstall.scope.label}} (project or
 global), type any secrets yourself, then click {{ui:mcpInstall.install}} or
-{{ui:mcpInstall.decline}}. Nothing is written before you confirm, and the secrets you type never
+{{ui:request.decline}}. Nothing is written before you confirm, and the secrets you type never
 reach the agent or the conversation.
 
 Installing in a project's scope takes its owner; in the global scope, an administrator.

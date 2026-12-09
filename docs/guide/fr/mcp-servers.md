@@ -1,5 +1,5 @@
 ---
-source: 54b1b9e4fdb3
+source: 8fb2d0c3f666
 title: Brancher des serveurs MCP
 nav: Serveurs MCP
 summary: Déclare une intégration une seule fois, pour toute l’instance ou pour un projet, et chaque agent qui doit s’en servir la reçoit.
@@ -79,9 +79,9 @@ CLI ne les détient. Quand une connexion expire, le serveur affiche {{ui:mcp.oau
 ## Laisser un agent proposer un serveur
 
 Quand une tâche demande une intégration, un agent peut en proposer une dans la conversation. Tu
-vois un formulaire avec les paramètres qu’il a écrits : vérifie-les, choisis la
+vois en entier ce qu’il lancerait ou appellerait : vérifie-le, corrige-le sous {{ui:mcpInstall.edit}}, choisis la
 {{ui:mcpInstall.scope.label}} (projet ou globale), tape toi-même les secrets, puis clique sur
-{{ui:mcpInstall.install}} ou {{ui:mcpInstall.decline}}. Rien n’est écrit avant ta confirmation,
+{{ui:mcpInstall.install}} ou {{ui:request.decline}}. Rien n’est écrit avant ta confirmation,
 et les secrets que tu tapes n’atteignent jamais l’agent ni la conversation.
 
 L’installation dans la portée d’un projet revient à son propriétaire ; dans la portée globale, à

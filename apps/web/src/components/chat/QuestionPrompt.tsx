@@ -1,10 +1,11 @@
 import { Check, MessageCircleQuestion } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { AgentQuestion } from '@sillage/protocol'
 import type { QuestionItem } from '../../lib/chat-fold'
 import { answerQuestion } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
-import { Badge, Button, cx } from '../ui'
+import { Button, cx, inputClass } from '../ui'
+import { RequestActions, RequestCard, RequestFold, useRequestAnswer } from './RequestCard'
 
 /**
  * Agent questions. Display and submit multiple questions together like the CLI. Offer free text
@@ -21,14 +22,14 @@ export function QuestionPrompt({
 }) {
   const [choices, setChoices] = useState<Record<string, string[]>>({})
   const [other, setOther] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const t = useTranslate()
+  const { answer, busy, button, error, setError } = useRequestAnswer<'answered' | 'cancelled'>()
+  const fields = useRef<HTMLDivElement>(null)
 
   const STATUS_LABEL: Record<Exclude<QuestionItem['status'], 'pending'>, string> = {
     answered: t('question.status.answered'),
     cancelled: t('question.status.cancelled'),
-    expired: t('question.status.expired'),
+    expired: t('request.status.expired'),
   }
 
   const pending = item.status === 'pending'
@@ -46,9 +47,10 @@ export function QuestionPrompt({
   }
 
   const answers = pending ? collect() : item.answers
-  const complete = item.questions.every((question) => (answers[question.id]?.length ?? 0) > 0)
+  const missing = item.questions.findIndex((question) => (answers[question.id]?.length ?? 0) === 0)
 
   const toggle = (question: AgentQuestion, label: string) => {
+    setError(null)
     setChoices((current) => {
       const selected = current[question.id] ?? []
       if (!question.multiSelect) {
@@ -64,134 +66,119 @@ export function QuestionPrompt({
     })
   }
 
-  const submit = async (status: 'answered' | 'cancelled') => {
-    setBusy(true)
-    setError(null)
-    try {
-      await answerQuestion(conversationId, item.id, status, status === 'answered' ? answers : {})
-    } catch (err) {
-      // Await question.resolved from the server rather than predicting state, preserving pure log-fold display.
-      setError(err instanceof Error ? err.message : t('question.error.generic'))
-      setBusy(false)
+  // Send stays available, as on the other cards: a greyed button does not say which answer it waits for.
+  const submit = () => {
+    if (missing !== -1) {
+      setError(t(item.questions.length > 1 ? 'question.missing.one' : 'question.missing'))
+      fields.current?.children[missing]?.querySelector<HTMLElement>('button, input')?.focus()
+      return
     }
+    void answer('answered', () => answerQuestion(conversationId, item.id, 'answered', answers))
   }
 
+  const options = (question: AgentQuestion): ReactNode => question.options.map((option) => {
+    const selected = (answers[question.id] ?? []).includes(option.label)
+    return (
+      <button
+        key={option.label}
+        type="button"
+        disabled={!pending || !canDecide || busy}
+        onClick={() => toggle(question, option.label)}
+        aria-pressed={selected}
+        className={cx(
+          'flex items-start gap-2.5 rounded-md border px-3 py-2 text-left transition-colors',
+          selected ? 'border-accent bg-accent-wash' : 'border-line',
+          !selected && pending && canDecide && 'hover:border-line-strong hover:bg-surface-high',
+          (!pending || !canDecide) && 'cursor-default',
+        )}
+      >
+        <span
+          className={cx(
+            'mt-0.5 flex size-4 shrink-0 items-center justify-center border',
+            question.multiSelect ? 'rounded-sm' : 'rounded-full',
+            selected ? 'border-accent bg-accent text-accent-ink' : 'border-line-strong',
+          )}
+        >
+          {selected ? <Check size={11} strokeWidth={3} /> : null}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm">{option.label}</span>
+          {option.description ? <span className="block text-xs text-ink-faint">{option.description}</span> : null}
+          {option.preview ? (
+            <pre className="sg-request-well mt-1.5 max-h-40 overflow-auto p-2 font-mono text-[0.6875rem] whitespace-pre">{option.preview}</pre>
+          ) : null}
+        </span>
+      </button>
+    )
+  })
+
   return (
-    <div
-      className={cx(
-        'rounded-lg border p-3',
-        pending ? 'border-accent bg-accent-wash/40 shadow-card' : 'border-line bg-surface/60',
-      )}
+    <RequestCard
+      icon={MessageCircleQuestion}
+      title={t(pending ? 'question.prompt.title' : 'question.prompt.pastTitle')}
+      // Codex and others may ask without stopping: said here, as it changes how soon to answer.
+      detail={pending && !item.blocking ? t('question.prompt.async') : null}
+      info={item.blocking ? null : t('question.prompt.asyncHint')}
+      pending={pending}
+      canAnswer={canDecide}
+      outcome={item.status === 'pending' ? null : { label: STATUS_LABEL[item.status], positive: item.status === 'answered' }}
+      error={error}
     >
-      <div className="flex items-start gap-2.5">
-        <MessageCircleQuestion size={16} className="mt-0.5 shrink-0 text-accent" />
-        <p className="min-w-0 flex-1 text-sm font-medium">
-          {pending ? t(item.blocking ? 'question.prompt.title' : 'question.prompt.asyncTitle') : t('question.prompt.pastTitle')}
-        </p>
-        {item.status !== 'pending' ? <Badge>{STATUS_LABEL[item.status]}</Badge> : null}
-      </div>
+      <div ref={fields} className="mt-2.5 flex flex-col gap-4">
+        {item.questions.map((question) => {
+          const given = item.answers[question.id] ?? []
+          return (
+            <fieldset key={question.id} className="min-w-0">
+              {question.header ? <legend className="mb-0.5 text-xs font-medium text-ink-faint">{question.header}</legend> : null}
+              <p className="text-sm text-ink">{question.question}</p>
 
-      {pending && !item.blocking ? <p className="mt-2 text-xs text-ink-faint">{t('question.prompt.asyncHint')}</p> : null}
-
-      <div className="mt-3 flex flex-col gap-4">
-        {item.questions.map((question) => (
-          <fieldset key={question.id} className="min-w-0">
-            <legend className="text-[0.6875rem] font-semibold tracking-wide text-ink-faint uppercase">
-              {question.header}
-            </legend>
-            <p className="mt-1 text-sm text-ink">{question.question}</p>
-
-            <div className="mt-2 flex flex-col gap-1.5">
-              {question.options.map((option) => {
-                const selected = (answers[question.id] ?? []).includes(option.label)
-                return (
-                  <button
-                    key={option.label}
-                    type="button"
-                    disabled={!pending || !canDecide || busy}
-                    onClick={() => toggle(question, option.label)}
-                    aria-pressed={selected}
-                    className={cx(
-                      'flex items-start gap-2 rounded-md border px-2.5 py-2 text-left transition-colors',
-                      selected
-                        ? 'border-accent bg-accent-wash/60'
-                        : 'border-line bg-surface hover:border-line-strong',
-                      (!pending || !canDecide) && 'cursor-default',
-                    )}
-                  >
-                    <span
-                      className={cx(
-                        'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border',
-                        question.multiSelect ? 'rounded-sm' : 'rounded-full',
-                        selected ? 'border-accent bg-accent text-accent-ink' : 'border-line-strong',
-                      )}
-                    >
-                      {selected ? <Check size={11} strokeWidth={3} /> : null}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm">{option.label}</span>
-                      <span className="block text-xs text-ink-faint">{option.description}</span>
-                      {option.preview ? (
-                        <pre className="mt-1.5 max-h-40 overflow-auto rounded border border-line bg-sunken p-2 font-mono text-[0.6875rem] whitespace-pre">
-                          {option.preview}
-                        </pre>
-                      ) : null}
-                    </span>
-                  </button>
-                )
-              })}
-
-              {question.allowOther && pending && canDecide ? (
-                <input
-                  type={question.secret ? 'password' : 'text'}
-                  value={other[question.id] ?? ''}
-                  aria-label={question.question}
-                  onChange={(event) =>
-                    setOther((current) => ({ ...current, [question.id]: event.target.value }))
-                  }
-                  disabled={busy}
-                  placeholder={
-                    question.options.length > 0
-                      ? t('question.other.placeholderWithOptions')
-                      : t('question.other.placeholder')
-                  }
-                  className={cx(
-                    'h-9 w-full rounded-md border border-line bg-surface px-2.5 text-sm',
-                    'text-ink outline-none placeholder:text-ink-faint focus:border-accent',
-                  )}
-                />
-              ) : null}
-              {!pending && (item.answers[question.id]?.length ?? 0) > 0 ? (
-                <p className="text-sm whitespace-pre-wrap break-words">
-                  {question.secret ? '••••••••' : item.answers[question.id]!.join(' · ')}
-                </p>
-              ) : null}
-            </div>
-          </fieldset>
-        ))}
+              {pending ? (
+                <div className="mt-2 flex flex-col gap-1.5">
+                  {options(question)}
+                  {question.allowOther && canDecide ? (
+                    <input
+                      type={question.secret ? 'password' : 'text'}
+                      value={other[question.id] ?? ''}
+                      aria-label={question.question}
+                      onChange={(event) => {
+                        setError(null)
+                        setOther((current) => ({ ...current, [question.id]: event.target.value }))
+                      }}
+                      disabled={busy}
+                      placeholder={t(question.options.length > 0 ? 'question.other.placeholderWithOptions' : 'question.other.placeholder')}
+                      className={cx(inputClass, 'w-full')}
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                // Once answered, the answer is what one comes back for; the choices it was picked from fold away.
+                <div className="mt-1 flex flex-col gap-1">
+                  {given.length > 0 ? (
+                    <p className="flex items-start gap-1.5 text-sm break-words whitespace-pre-wrap text-ink-soft" data-request-answer>
+                      <Check size={14} className="mt-[3px] shrink-0 text-positive" aria-hidden />
+                      <span className="min-w-0">{question.secret ? '••••••••' : given.join(' · ')}</span>
+                    </p>
+                  ) : null}
+                  {question.options.length > 0 ? (
+                    <RequestFold label={t('question.options', { count: question.options.length })}>
+                      <div className="flex flex-col gap-1.5">{options(question)}</div>
+                    </RequestFold>
+                  ) : null}
+                </div>
+              )}
+            </fieldset>
+          )
+        })}
       </div>
 
       {pending && canDecide ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy || !complete} onClick={() => void submit('answered')}>
-            {t('question.submit')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => void submit('cancelled')}
-          >
+        <RequestActions>
+          <Button size="sm" {...button('answered')} onClick={submit}>{t('question.submit')}</Button>
+          <Button size="sm" variant="ghost" {...button('cancelled')} onClick={() => void answer('cancelled', () => answerQuestion(conversationId, item.id, 'cancelled', {}))}>
             {t('question.skip')}
           </Button>
-        </div>
+        </RequestActions>
       ) : null}
-
-      {pending && !canDecide ? (
-        <p className="mt-2 text-xs text-ink-faint">{t('question.ownerOnly')}</p>
-      ) : null}
-
-      {error ? <p className="mt-2 text-xs sg-notice sg-notice-critical sg-notice-message">{error}</p> : null}
-    </div>
+    </RequestCard>
   )
 }

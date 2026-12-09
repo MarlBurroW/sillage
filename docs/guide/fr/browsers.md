@@ -1,5 +1,5 @@
 ---
-source: f79497379a62
+source: 1afc4e09759e
 title: Donner un navigateur aux agents
 nav: Navigateurs
 summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
@@ -189,7 +189,7 @@ Devant un formulaire de connexion, une authentification unique d’entreprise, u
 contrôle anti-robot, l’agent ne te demande pas ton mot de passe : il ouvre la page dans son
 navigateur et pose une carte dans la conversation. Clique sur {{ui:browser.signin.open}},
 connecte-toi dans le panneau, puis sur {{ui:browser.signin.done}} : l’agent reprend la main et
-continue. {{ui:browser.signin.dismiss}} lui dit de s’en passer. Seul le propriétaire de la
+continue. {{ui:request.decline}} lui dit de s’en passer. Seul le propriétaire de la
 conversation répond.
 
 ## Prêter ton propre Chrome aux agents
@@ -226,5 +226,5 @@ lien. Une extension trop ancienne affiche {{ui:userBrowser.settings.update}}.
 
 Un agent qui a besoin de ton navigateur peut proposer l’extension dans la conversation
 ({{ui:userBrowser.offer.title}}) : {{ui:userBrowser.offer.install}} ou
-{{ui:userBrowser.offer.dismiss}}. Seul le propriétaire de la conversation peut lier un navigateur
+{{ui:request.decline}}. Seul le propriétaire de la conversation peut lier un navigateur
 depuis cette carte.

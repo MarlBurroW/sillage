@@ -1,5 +1,5 @@
 ---
-source: a98893d2e68a
+source: d4eb8d3d0ec1
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -61,10 +61,12 @@ Quand l'agent a besoin de toi, la conversation affiche {{ui:signal.awaiting}} et
 
 - **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur {{ui:permission.allow}}, {{ui:permission.allowSession}} ou {{ui:permission.deny}}.
 - **Question** : choisis une option ou écris ta propre réponse, puis envoie. Certaines questions ne suspendent pas le tour : tu réponds pendant que l'agent continue, et rien n'est choisi à ta place. {{ui:question.skip}} refuse de répondre.
-- **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), clique sur {{ui:plan.review.approve}} ou {{ui:plan.review.continuePlanning}}.
-- **Saisie d'un service** : un serveur MCP peut demander une information ; réponds ou {{ui:elicitation.action.decline}}.
+- **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), lis le plan, puis valide-le en choisissant la liberté laissée à l'agent ({{ui:plan.followUp.acceptEdits}} ou {{ui:plan.followUp.ask}}), ou {{ui:plan.review.continuePlanning}}.
+- **Saisie d'un service** : un serveur MCP peut demander une information ; réponds ou {{ui:request.decline}}.
 
-Seul le propriétaire d'une conversation peut décider. Les autres membres voient {{ui:permission.ownerOnly}}.
+Chaque demande est une carte construite de la même façon : ce qui est demandé et pourquoi, la réponse principale en premier, la sortie en dernier, les explications derrière l'icône d'information. Un liseré coloré autour d'une carte veut dire que ta réponse est attendue ; il disparaît dès que tu as répondu, et la carte se réduit à ce qui a été décidé.
+
+Seul le propriétaire d'une conversation peut décider. Les autres membres voient la demande sans le liseré, et {{ui:request.ownerOnly}}.
 
 ## Joindre des fichiers, des images et des médias
 

@@ -110,6 +110,9 @@ export function ThreadSearch({
 
     if (supportsHighlight()) CSS.highlights.set(CURRENT, new Highlight(range))
 
+    // A match inside a fold (an answered plan, a notice's details) has no place on screen until it opens.
+    for (let fold = range.startContainer.parentElement?.closest('details'); fold && container.contains(fold); fold = fold.parentElement?.closest('details')) fold.open = true
+
     const target = range.getBoundingClientRect()
     const view = container.getBoundingClientRect()
     if (target.top < view.top + SCROLL_MARGIN_PX || target.bottom > view.bottom) {

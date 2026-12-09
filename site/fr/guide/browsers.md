@@ -188,8 +188,8 @@ piloter.
 Devant un formulaire de connexion, une authentification unique d’entreprise, un second facteur ou un
 contrôle anti-robot, l’agent ne te demande pas ton mot de passe : il ouvre la page dans son
 navigateur et pose une carte dans la conversation. Clique sur **Ouvrir le navigateur**,
-connecte-toi dans le panneau, puis sur **C'est fait, je suis connecté** : l’agent reprend la main et
-continue. **Pas maintenant** lui dit de s’en passer. Seul le propriétaire de la
+connecte-toi dans le panneau, puis sur **C'est fait** : l’agent reprend la main et
+continue. **Refuser** lui dit de s’en passer. Seul le propriétaire de la
 conversation répond.
 
 ## Prêter ton propre Chrome aux agents
@@ -226,5 +226,5 @@ lien. Une extension trop ancienne affiche **Mettre à jour**.
 
 Un agent qui a besoin de ton navigateur peut proposer l’extension dans la conversation
 (**L’agent propose d’utiliser ton navigateur**) : **Installer l’extension** ou
-**Pas maintenant**. Seul le propriétaire de la conversation peut lier un navigateur
+**Refuser**. Seul le propriétaire de la conversation peut lier un navigateur
 depuis cette carte.

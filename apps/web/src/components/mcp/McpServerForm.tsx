@@ -6,7 +6,7 @@ import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { useSecrets } from '../../lib/secrets'
 import { useCurrentUser } from '../../lib/session'
-import { Banner, Button, Field, IconButton, InfoHint, Select, cx } from '../ui'
+import { Banner, Button, Field, IconButton, InfoHint, Select, cx, inputClass } from '../ui'
 
 /**
  * MCP server form shared by the settings registry and the in-conversation installation prompt.
@@ -70,9 +70,7 @@ const isAuthorization = (key: string) => key.trim().toLowerCase() === 'authoriza
 const SECRET_REFERENCE = /^\{\{\s*secret\.([A-Za-z0-9_]+)\s*\}\}$/
 
 /** Shared row-field styling, with each field retaining its own width. */
-const ROW_INPUT =
-  'tap-target min-w-0 rounded-md border border-line bg-sunken px-3 font-mono text-sm text-ink ' +
-  'outline-none transition-colors placeholder:text-ink-faint hover:border-line-strong focus:border-accent'
+const ROW_INPUT = `${inputClass} font-mono`
 
 let nextRowId = 0
 const emptyRow = (): Row => ({ id: `row-${nextRowId++}`, key: '', value: '' })

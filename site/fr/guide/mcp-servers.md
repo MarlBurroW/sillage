@@ -77,7 +77,7 @@ CLI ne les détient. Quand une connexion expire, le serveur affiche **Se reconne
 ## Laisser un agent proposer un serveur
 
 Quand une tâche demande une intégration, un agent peut en proposer une dans la conversation. Tu
-vois un formulaire avec les paramètres qu’il a écrits : vérifie-les, choisis la
+vois en entier ce qu’il lancerait ou appellerait : vérifie-le, corrige-le sous **Modifier les paramètres**, choisis la
 **Portée** (projet ou globale), tape toi-même les secrets, puis clique sur
 **Installer** ou **Refuser**. Rien n’est écrit avant ta confirmation,
 et les secrets que tu tapes n’atteignent jamais l’agent ni la conversation.

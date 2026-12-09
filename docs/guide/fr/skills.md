@@ -1,5 +1,5 @@
 ---
-source: 0c90d7c0ac14
+source: 2ff226f60da5
 title: Gérer la bibliothèque de skills
 nav: Skills
 summary: Garde des skills pour tes agents, globaux ou par projet, installe-les et mets-les à jour depuis des sources git et skills.sh, et laisse les agents proposer ceux dont ils ont besoin.
@@ -103,7 +103,7 @@ skills déjà dans la bibliothèque, tes sources et skills.sh, puis en proposer 
 apparaît dans la conversation avec le dépôt, le commit et le SKILL.md et les fichiers complets, pour que
 tu lises ce que l’agent va suivre. Choisis la {{ui:skillInstall.scope.label}}
 ({{ui:skillInstall.scope.project}} ou {{ui:skillInstall.scope.global}}), puis clique sur
-{{ui:skillInstall.install}} ou {{ui:skillInstall.decline}}. Rien n’est installé avant ta confirmation,
+{{ui:skillInstall.install}} ou {{ui:request.decline}}. Rien n’est installé avant ta confirmation,
 et le skill installé atteint la session sans que tu la redémarres.
 
 Seul le propriétaire de la conversation répond. Les droits habituels s’appliquent : installer dans un

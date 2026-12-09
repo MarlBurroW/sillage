@@ -136,7 +136,7 @@ try {
   await page.getByText('scripts/fill.py', { exact: true }).waitFor()
   await page.getByText('Read the form fields, then run', { exact: false }).waitFor()
 
-  const card = () => title.locator('xpath=ancestor::div[contains(@class, "rounded-lg")][1]')
+  const card = () => page.locator('.sg-request').filter({ has: title })
   for (const [label, viewport] of [['wide', { width: 1440, height: 1100 }], ['phone', { width: 390, height: 844 }]]) {
     await page.setViewportSize(viewport)
     await page.reload()
@@ -157,7 +157,7 @@ try {
   assert.ok(answer.ok(), await answer.text())
   await page.getByText('Installé', { exact: true }).waitFor()
   await page.getByText(`Portée projet : disponible dans toutes les conversations de ${project.name}.`).waitFor()
-  await page.getByText('Skill tax-forms proposé par l’agent').locator('xpath=ancestor::div[contains(@class, "rounded-lg")][1]').screenshot({ path: join(shots, 'installed.png') })
+  await page.locator('.sg-request').filter({ hasText: 'Skill tax-forms proposé par l’agent' }).screenshot({ path: join(shots, 'installed.png') })
   const library = await (await context.request.get(`${base}/api/skill-library?projectId=${project.id}`)).json()
   const skill = library.skills.find(entry => entry.name === 'tax-forms')
   assert.ok(skill)

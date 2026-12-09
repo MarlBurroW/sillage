@@ -208,9 +208,9 @@ export function ChatThread({
               />
             )
           case 'user_browser_offer':
-            return <UserBrowserOfferCard key={item.id} conversationId={conversationId} item={item} />
+            return <UserBrowserOfferCard key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
           case 'browser_signin':
-            return <BrowserSigninCard key={item.id} conversationId={conversationId} item={item} />
+            return <BrowserSigninCard key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
           case 'skill_install':
             return (
               <SkillInstallPrompt

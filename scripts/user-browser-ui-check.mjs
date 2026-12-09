@@ -267,7 +267,7 @@ try {
       await tab.locator('[data-user-browser-install]').waitFor()
       await tab.screenshot({ path: join(shots, 'install-dialog.png') })
       await tab.keyboard.press('Escape')
-      await card.getByRole('button', { name: /Not now|Pas maintenant/ }).click()
+      await card.getByRole('button', { name: /Decline|Refuser/ }).click()
       await card.getByText(/Declined|Refusé/).waitFor()
       log('offer dismissed from the card')
     }

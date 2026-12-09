@@ -116,7 +116,9 @@ try {
   const title = page.getByText('L’agent propose d’installer le serveur MCP gh_issues')
   await title.waitFor({ timeout: 15000 })
   await page.getByText('Lire les issues et les pull requests').waitFor()
-  // Every parameter the agent wrote is visible and editable.
+  // Every parameter the agent wrote is in sight, and editable behind a fold.
+  await page.locator('.sg-request-well').getByText('Authorization: Bearer {{secret.GITHUB_TOKEN}}').waitFor()
+  await page.getByText('Modifier les paramètres').click()
   assert.equal(await page.getByRole('textbox', { name: 'Nom', exact: true }).inputValue(), 'gh_issues')
   assert.equal(await page.getByRole('textbox', { name: 'URL' }).inputValue(), 'https://api.githubcopilot.com/mcp/')
   assert.equal(await page.getByLabel('Valeur du jeton', { exact: true }).inputValue(), '{{secret.GITHUB_TOKEN}}')
@@ -128,7 +130,7 @@ try {
   await page.getByRole('radio', { name: /^Global/ }).waitFor()
 
   // The whole card, at both sizes; reload at phone size so the sidebar drawer closes.
-  const card = () => title.locator('xpath=ancestor::div[contains(@class, "rounded-lg")][1]')
+  const card = () => page.locator('.sg-request').filter({ has: title })
   for (const [label, viewport] of [['wide', { width: 1440, height: 1100 }], ['phone', { width: 390, height: 844 }]]) {
     await page.setViewportSize(viewport)
     await page.reload()
@@ -233,7 +235,8 @@ try {
   await page.getByText('Installer en portée projet revient au propriétaire du projet').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Installer', exact: true }).count(), 0)
   assert.equal(await page.getByRole('radio').count(), 0)
-  assert.ok(await page.getByRole('textbox', { name: 'Nom', exact: true }).isDisabled())
+  assert.equal(await page.getByText('Modifier les paramètres').count(), 0, 'no form for someone who cannot install')
+  await page.locator('.sg-request-well').getByText('https://wiki.example.com/mcp').waitFor()
   await page.getByText('Serveur MCP', { exact: false }).first().scrollIntoViewIfNeeded()
   await page.screenshot({ path: join(shots, 'member-prompt.png') })
   // The server refuses what the interface does not offer.

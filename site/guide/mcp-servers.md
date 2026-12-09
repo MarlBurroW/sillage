@@ -75,8 +75,8 @@ When a sign-in expires, the server shows **Sign in again**.
 
 ## Let an agent propose a server
 
-When a task needs an integration, an agent can propose one in the conversation. You see a form
-with the parameters it wrote: check them, choose the **Scope** (project or
+When a task needs an integration, an agent can propose one in the conversation. You see
+what it would run or call, whole: check it, correct it under **Edit the parameters**, choose the **Scope** (project or
 global), type any secrets yourself, then click **Install** or
 **Decline**. Nothing is written before you confirm, and the secrets you type never
 reach the agent or the conversation.

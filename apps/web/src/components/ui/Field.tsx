@@ -11,6 +11,11 @@ export interface FieldProps extends Omit<ComponentPropsWithRef<'input'>, 'id'> {
   trailing?: ReactNode
 }
 
+/** The box of a field, for an input that carries its name some other way than a visible label. */
+export const inputClass =
+  'tap-target min-w-0 rounded-md border border-line bg-sunken px-3 text-sm text-ink outline-none ' +
+  'transition-colors placeholder:text-ink-faint hover:border-line-strong focus:border-accent disabled:opacity-60'
+
 export function Field({ label, hint, error, icon, trailing, className, ...props }: FieldProps) {
   const id = useId()
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined

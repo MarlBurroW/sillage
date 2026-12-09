@@ -96,7 +96,7 @@ library, your sources and skills.sh, then propose one. The proposal appears in t
 the repository, the commit and the full SKILL.md and files, so you can read what the agent will follow.
 Choose the {{ui:skillInstall.scope.label}} ({{ui:skillInstall.scope.project}} or
 {{ui:skillInstall.scope.global}}), then click {{ui:skillInstall.install}} or
-{{ui:skillInstall.decline}}. Nothing is installed before you confirm, and the installed skill reaches
+{{ui:request.decline}}. Nothing is installed before you confirm, and the installed skill reaches
 the session without you restarting it.
 
 Only the conversation's owner answers. The usual rights apply: installing in a project takes its owner,

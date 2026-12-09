@@ -177,7 +177,7 @@ conversation see a message instead of the page, and cannot drive it.
 On a login form, a company's single sign-on, a second factor or a bot check, the agent does not
 ask for your password: it opens the page in its browser and posts a card in the conversation.
 Click {{ui:browser.signin.open}}, sign in in the panel, then {{ui:browser.signin.done}}: the agent
-gets the hand back and continues. {{ui:browser.signin.dismiss}} tells it to do without. Only the
+gets the hand back and continues. {{ui:request.decline}} tells it to do without. Only the
 conversation's owner answers.
 
 ## Lend your own Chrome to agents
@@ -210,5 +210,5 @@ and {{ui:userBrowser.settings.remove}} cuts the link. An outdated extension show
 {{ui:userBrowser.settings.update}}.
 
 An agent that needs your browser can offer the extension in the conversation
-({{ui:userBrowser.offer.title}}): {{ui:userBrowser.offer.install}} or {{ui:userBrowser.offer.dismiss}}.
+({{ui:userBrowser.offer.title}}): {{ui:userBrowser.offer.install}} or {{ui:request.decline}}.
 Only the conversation's owner can link a browser from that card.

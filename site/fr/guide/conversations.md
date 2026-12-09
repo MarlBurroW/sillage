@@ -59,10 +59,12 @@ Quand l'agent a besoin de toi, la conversation affiche **Attente de réponse** e
 
 - **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur **Autoriser**, **Autoriser pour la session** ou **Refuser**.
 - **Question** : choisis une option ou écris ta propre réponse, puis envoie. Certaines questions ne suspendent pas le tour : tu réponds pendant que l'agent continue, et rien n'est choisi à ta place. **Ne pas répondre** refuse de répondre.
-- **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), clique sur **Valider le plan** ou **Continuer à planifier**.
+- **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), lis le plan, puis valide-le en choisissant la liberté laissée à l'agent (**Valider et laisser écrire** ou **Valider et demander**), ou **Continuer à planifier**.
 - **Saisie d'un service** : un serveur MCP peut demander une information ; réponds ou **Refuser**.
 
-Seul le propriétaire d'une conversation peut décider. Les autres membres voient **Seul le propriétaire de la conversation peut décider.**.
+Chaque demande est une carte construite de la même façon : ce qui est demandé et pourquoi, la réponse principale en premier, la sortie en dernier, les explications derrière l'icône d'information. Un liseré coloré autour d'une carte veut dire que ta réponse est attendue ; il disparaît dès que tu as répondu, et la carte se réduit à ce qui a été décidé.
+
+Seul le propriétaire d'une conversation peut décider. Les autres membres voient la demande sans le liseré, et **Seul le propriétaire de la conversation peut répondre.**.
 
 ## Joindre des fichiers, des images et des médias
 
