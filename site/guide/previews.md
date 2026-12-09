@@ -7,7 +7,7 @@
 - Who: Anyone sees and opens the dev servers of projects they can open. Demo links are each account's own. The preview domain is set by an administrator.
 - Editions: Desktop and Server
 
-When an agent starts a dev server (Vite, Next, Django and the like), you can look at the running app without leaving the conversation. The panel's **Preview** tab shows it live, reloads it as the code changes, and lets you point at an element to describe it to the agent.
+When an agent starts a dev server (Vite, Next, Django and the like), you can look at the running app without leaving the conversation. The panel's **Preview** tab shows it live, reloads it as the code changes, and lets you point at an element to describe it to the agent. For a single button or menu, the agent can also [show a mockup in the thread](#see-a-mockup-in-the-thread), without any server.
 
 How it works depends on the edition:
 
@@ -50,6 +50,25 @@ On Desktop outside Linux, Sillage cannot list listening ports: type the port in 
 3. Sillage writes into your message the element's selector, its text, its size and position, and its HTML. Add what you want changed and send.
 
 Picking works through a small script Sillage adds to the pages of previews opened from Sillage, never to demo links.
+
+## See a mockup in the thread
+
+Ask for the design of one element ("a button to add a favorite, three options") and the agent can show it inside its answer, live: hover it, click it, open its menus. This needs no dev server and no preview domain, so it works the same on Desktop and on every Server.
+
+The agent decides between the two: a mockup for one element or a small block with invented data, a dev server for a whole page or anything that uses your project's real code. You can ask for the other one.
+
+Several options share one card, shown one at a time at their real size. On the card:
+
+- **Previous option** and **Next option**, or the arrow keys, go through the options.
+- **Take this one** writes your choice in your message. Nothing is sent: add what you want changed, then send.
+- **Pick an element for the message** works as in the **Preview** tab: click a part of the mockup to describe it to the agent.
+- **Show in light** or **Show in dark** switches the mockup's theme, when it has both.
+- **Phone width** narrows it, and **Enlarge** shows it full screen.
+- Click the name to open its file.
+
+Each message keeps the mockup as it was when the agent showed it, so earlier options stay comparable after the agent reworks the file. **Current version** means no copy was kept (a file outside the conversation's folders, for example) and the card shows the file as it is now.
+
+A mockup is a drawing in HTML, not your component: it imitates your project's styles, and the agent still has to write the real code. It runs apart from Sillage, without access to your session. It can load libraries, fonts and images from a few public CDNs (Tailwind, jsDelivr, unpkg, cdnjs, esm.sh, Google Fonts) and nothing else, so it may lose its styles when you are offline.
 
 ## Give a demo link to someone without an account
 

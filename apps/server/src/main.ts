@@ -81,6 +81,7 @@ import { detach } from './detach.js'
 import { ServerHeap, takeHeapReport, watchHeap } from './instance/heap.js'
 import { detectChannel } from './update/channel.js'
 import { conversationOutputsRoot, migrateLegacyOutputsRoot } from './conversations/outputs.js'
+import { MockupStore, mockupsRoot } from './mockups/store.js'
 
 /** Below the Desktop launcher's 15 s grace and systemd's TimeoutStopSec, so the process ends on its own terms. */
 const SHUTDOWN_DEADLINE_MS = 12_000
@@ -175,7 +176,9 @@ async function main(): Promise<void> {
   // Dev-server previews on their own loopback listener (Server only; Desktop opens ports directly).
   const previews = INSTANCE_PROFILE === 'desktop' ? null : new PreviewService(db, config)
   const antigravityLogin = new AntigravityLoginService(antigravityAccounts.homes, antigravityAccounts.store, () => registry.adapter('antigravity').cli.executable(), (id) => sessions.stopAntigravityAccount(id))
-  const attachments = new AttachmentStore(db, config.paths.attachments, conversationOutputsRoot(config.paths.data))
+  const attachments = new AttachmentStore(db, config.paths.attachments, conversationOutputsRoot(config.paths.data), mockupsRoot(config.paths.data))
+  const mockups = new MockupStore(db, config.paths.data)
+  log.subscribeAll((entry) => mockups.observe(entry))
   const terminals = new TerminalManager(config)
   // Project buttons execute commands in terminals or systemd units.
   const actions = new ActionRunner(db, config, terminals)

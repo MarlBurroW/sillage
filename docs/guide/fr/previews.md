@@ -1,17 +1,17 @@
 ---
-source: 5a55f097885d
+source: 423fb3ddf2fd
 title: Prévisualiser ce qu’un agent construit
 nav: Aperçus
 summary: Ouvre le serveur de dev d’un agent dans le panneau avec rechargement à chaud, désigne un élément de la page pour l’envoyer à l’agent, et sur Server donne un lien de démo à des personnes sans compte.
 who: Chacun voit et ouvre les serveurs de dev des projets qu’il peut ouvrir. Les liens de démo sont propres à chaque compte. Le domaine des aperçus est fixé par un administrateur.
 editions: [desktop, server]
 where: ["{{ui:tour.step.panel.title > panel.tab.preview}}", "{{ui:settings.title > settings.section.previews}} | /settings/apercus"]
-keywords: [serveur de dev, vite, next, django, rechargement à chaud, iframe, localhost, port, partager, lien public, wildcard, dns, certificat, reverse proxy, sélecteur d’élément]
+keywords: [serveur de dev, vite, next, django, rechargement à chaud, iframe, localhost, port, partager, lien public, wildcard, dns, certificat, reverse proxy, sélecteur d’élément, maquette, design, HTML, bouton, tailwind]
 features: [previews, demo-links]
 related: [terminals-and-actions, services-and-resources, remote-access, install-server, coordinate-sessions]
 ---
 
-Quand un agent démarre un serveur de dev (Vite, Next, Django et autres), tu peux regarder l’application qui tourne sans quitter la conversation. L’onglet {{ui:panel.tab.preview}} du panneau l’affiche en direct, le recharge quand le code change, et te laisse désigner un élément pour le décrire à l’agent.
+Quand un agent démarre un serveur de dev (Vite, Next, Django et autres), tu peux regarder l’application qui tourne sans quitter la conversation. L’onglet {{ui:panel.tab.preview}} du panneau l’affiche en direct, le recharge quand le code change, et te laisse désigner un élément pour le décrire à l’agent. Pour un simple bouton ou un menu, l’agent peut aussi [montrer une maquette dans le fil](#voir-une-maquette-dans-le-fil), sans serveur.
 
 Le fonctionnement dépend de l’édition :
 
@@ -54,6 +54,25 @@ Sur Desktop hors Linux, Sillage ne peut pas lister les ports en écoute : saisis
 3. Sillage écrit dans ton message le sélecteur de l’élément, son texte, sa taille et sa position, et son HTML. Ajoute ce que tu veux changer et envoie.
 
 La sélection passe par un petit script que Sillage ajoute aux pages des aperçus ouverts depuis Sillage, jamais aux liens de démo.
+
+## Voir une maquette dans le fil
+
+Demande le design d’un élément (« un bouton pour ajouter un favori, trois pistes ») et l’agent peut le montrer dans sa réponse, en direct : survole-le, clique dessus, ouvre ses menus. Il n’y a besoin ni de serveur de dev ni de domaine d’aperçu, donc cela marche de la même façon sur Desktop et sur tout Server.
+
+C’est l’agent qui choisit entre les deux : une maquette pour un élément ou un petit bloc avec des données inventées, un serveur de dev pour une page entière ou pour tout ce qui utilise le vrai code de ton projet. Tu peux lui demander l’autre.
+
+Plusieurs pistes partagent une même carte, une à la fois et à leur taille réelle. Sur la carte :
+
+- {{ui:mockup.previous}} et {{ui:mockup.next}}, ou les flèches du clavier, passent d’une piste à l’autre.
+- {{ui:mockup.choose}} écrit ton choix dans ton message. Rien n’est envoyé : ajoute ce que tu veux changer, puis envoie.
+- {{ui:mockup.pick}} fonctionne comme dans l’onglet {{ui:panel.tab.preview}} : clique sur une partie de la maquette pour la décrire à l’agent.
+- {{ui:mockup.light}} ou {{ui:mockup.dark}} change le thème de la maquette, quand elle a les deux.
+- {{ui:mockup.phone}} la rétrécit, et {{ui:mockup.enlarge}} la montre en plein écran.
+- Clique sur son nom pour ouvrir son fichier.
+
+Chaque message garde la maquette telle que l’agent l’a montrée : les pistes précédentes restent comparables après une retouche du fichier. {{ui:mockup.current}} signifie qu’aucune copie n’a été gardée (un fichier hors des dossiers de la conversation, par exemple) et que la carte montre le fichier tel qu’il est maintenant.
+
+Une maquette est un dessin en HTML, pas ton composant : elle imite les styles de ton projet, et l’agent doit encore écrire le vrai code. Elle tourne à l’écart de Sillage, sans accès à ta session. Elle peut charger des bibliothèques, des polices et des images depuis quelques CDN publics (Tailwind, jsDelivr, unpkg, cdnjs, esm.sh, Google Fonts) et rien d’autre : hors connexion, elle peut donc perdre ses styles.
 
 ## Donner un lien de démo à quelqu’un sans compte
 

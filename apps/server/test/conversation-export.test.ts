@@ -218,6 +218,19 @@ test('selected images are frozen, require review, and cannot escape the workspac
   assert.ok(!html.includes('attacker.example'))
 })
 
+test('a mockup leaves its name in an export: no path to review, no image to pick', async t => {
+  const f = await fixture(t)
+  f.message('a', 'assistant', 'Two options.\n\n![Option A](</home/alice/outputs/a b.html>)\n![Option B](/home/alice/outputs/b.html)\n\nYours to choose.')
+  const draft = await f.ready()
+  assert.deepEqual(f.service.items(draft.id, 'owner', 0, '').items[0]!.images, [])
+  const report = await f.analyze(draft)
+  assert.deepEqual(report.findings, [])
+  const { html } = await f.render(report)
+  assert.match(html, /Interactive mockup, not included · Option A/)
+  assert.match(html, /Option B/)
+  assert.ok(!html.includes('alice'))
+})
+
 test('Desktop and Server without a public URL retain HTML export without publishing', async t => {
   const f = await fixture(t)
   const desktop = new ConversationExports(f.ctx, f.log, false)

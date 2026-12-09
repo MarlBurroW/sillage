@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { conversations, instructions, users, type Db, type InstructionsRow } from '@sillage/db'
 import {
+  MOCKUP_CDN_HOSTS,
   REPO_INSTRUCTION_FILES,
   type InstructionsAuthorDto,
   type InstructionsMode,
@@ -129,7 +130,18 @@ function filesForUser(outputsDir: string | undefined, outsideFiles: boolean): st
   if (!outputsDir) {
     return `${intro} Use an https URL the user's browser can load, or a path inside your working directory or the project's folders. ${reach}`
   }
-  return `${intro} Use an https URL the user's browser can load, or a file path. This conversation has an outputs folder outside the repository, \`${outputsDir}\` (also \`$SILLAGE_OUTPUT_DIR\`), that lasts as long as the conversation: put there the files you make for the user that do not belong in the project (screenshots, renders, charts, exports, generated data, reports), and copy there any image you want to show from a temporary or download directory or the attachments folder. Always write a file path between angle brackets, as in \`![description](<${join(outputsDir, 'screenshot.png')}>)\`: a bare path stops at its first space. Paths in your working directory, the project's folders and the outputs folder always open. ${reach}`
+  return `${intro} Use an https URL the user's browser can load, or a file path. This conversation has an outputs folder outside the repository, \`${outputsDir}\` (also \`$SILLAGE_OUTPUT_DIR\`), that lasts as long as the conversation: put there the files you make for the user that do not belong in the project (screenshots, renders, charts, exports, generated data, reports), and copy there any image you want to show from a temporary or download directory or the attachments folder. Always write a file path between angle brackets, as in \`![description](<${join(outputsDir, 'screenshot.png')}>)\`: a bare path stops at its first space. Paths in your working directory, the project's folders and the outputs folder always open. ${reach} ${mockupsForUser(outputsDir)}`
+}
+
+/**
+ * HTML files shown as images render live in the thread (`MockupCard` in the web app). The agent
+ * chooses between that and a dev server, so the criterion is spelled out: a card suits one element
+ * with invented data, while anything needing the project's real code belongs to the preview. The
+ * hosts are named because a page loading anything else shows up unstyled without an error.
+ */
+function mockupsForUser(outputsDir: string): string {
+  const hosts = MOCKUP_CDN_HOSTS.map((host) => host.replace('https://', '')).join(', ')
+  return `An HTML file shown with the same image syntax renders live in the thread, in a sandbox: \`![Button, option A](<${join(outputsDir, 'button-a.html')}>)\`. Use it when the user asks for the design of one element or small block (a button, a dropdown, a tooltip, a card) or has to choose between several: visual only, invented data, and just the JavaScript its interaction needs. Write one self-contained file per option, in the project's own colors, fonts and spacing, fitting a phone's thread too (about 340 px) and without outer margins, which the frame adds, and put the options on consecutive lines so that they share one card. Pages load scripts, styles, fonts and images only from ${hosts} and can fetch nothing; \`prefers-color-scheme\` and Tailwind's \`dark:\` follow the user's theme. Each message keeps the version it showed, so edit the same file to iterate. For a whole page, several screens, the project's real components or data, or anything that needs a build or a backend, start a dev server and present its preview instead.`
 }
 
 interface AppendixInput {

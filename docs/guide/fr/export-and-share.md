@@ -1,5 +1,5 @@
 ---
-source: b6f1b0058eeb
+source: f6928a94ec00
 title: Exporter et partager une conversation
 nav: Exporter et partager
 summary: Construis une copie autonome d'une conversation, vérifie qu'elle ne contient ni identifiants ni données personnelles, puis télécharge-la ou publie un lien public.
@@ -21,7 +21,7 @@ Un export est une page HTML unique qui contient la conversation que tu as sélec
 2. Dans {{ui:export.step.content}}, remplis {{ui:export.document.title}} (obligatoire), puis si tu veux une {{ui:export.document.introduction}} et un {{ui:export.document.author}} pour signer tes messages (sans pseudonyme, ils sont signés « Auteur » ; le nom de ton compte n'apparaît jamais). Choisis la {{ui:export.document.language}}.
 3. Choisis la plage. Décoche tout message à laisser de côté, et utilise {{ui:export.range.beginHere}} et {{ui:export.range.endHere}} pour partager un passage plus court ; {{ui:export.range.reset}} rétablit toute la conversation. {{ui:export.search}} ne fait que filtrer la liste : cela ne change pas ce qui est partagé.
 4. Sous {{ui:export.tools}}, choisis {{ui:export.tools.summary}} (le type d'action, sans commandes, chemins, entrées ni sorties), {{ui:export.tools.hidden}} ou {{ui:export.tools.details}} avec {{ui:export.tools.input}} et {{ui:export.tools.output}}. {{ui:export.tools.override}} règle un appel isolé.
-5. Les images sont facultatives : coche {{ui:export.images.select}} sur celles que tu veux. Elles sont incluses telles quelles, et les autres pièces jointes sont exclues.
+5. Les images sont facultatives : coche {{ui:export.images.select}} sur celles que tu veux. Elles sont incluses telles quelles, et les autres pièces jointes sont exclues. Une [maquette](previews.md#voir-une-maquette-dans-le-fil) n'y laisse que son nom, car un export n'exécute aucun JavaScript.
 6. Clique sur {{ui:export.analyze}}.
 
 La fenêtre compte ce qui est inclus. Il faut un titre et au moins un message ou un appel d'outil. Tu peux avoir deux exports en préparation en même temps (huit sur toute l'instance), et une préparation expire au bout d'une heure. Une page est limitée à 50 Mo.

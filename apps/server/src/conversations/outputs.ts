@@ -89,6 +89,11 @@ export function isConversationOutputsPath(root: string, path: string): boolean {
   return outputsTarget(root, path) !== null
 }
 
+/** The conversation whose outputs folder `path` points into, readable or not. */
+export function outputsConversation(root: string, path: string): string | null {
+  return outputsTarget(root, path)?.conversationId ?? null
+}
+
 /**
  * Real file behind a path in an outputs folder, for a reader of that folder's conversation. Not
  * only the conversation being read: a fork or a handoff quotes files from its source, and whoever

@@ -7,7 +7,7 @@
 - Qui : Chacun voit et ouvre les serveurs de dev des projets qu’il peut ouvrir. Les liens de démo sont propres à chaque compte. Le domaine des aperçus est fixé par un administrateur.
 - Éditions : Desktop et Server
 
-Quand un agent démarre un serveur de dev (Vite, Next, Django et autres), tu peux regarder l’application qui tourne sans quitter la conversation. L’onglet **Aperçu** du panneau l’affiche en direct, le recharge quand le code change, et te laisse désigner un élément pour le décrire à l’agent.
+Quand un agent démarre un serveur de dev (Vite, Next, Django et autres), tu peux regarder l’application qui tourne sans quitter la conversation. L’onglet **Aperçu** du panneau l’affiche en direct, le recharge quand le code change, et te laisse désigner un élément pour le décrire à l’agent. Pour un simple bouton ou un menu, l’agent peut aussi [montrer une maquette dans le fil](#voir-une-maquette-dans-le-fil), sans serveur.
 
 Le fonctionnement dépend de l’édition :
 
@@ -50,6 +50,25 @@ Sur Desktop hors Linux, Sillage ne peut pas lister les ports en écoute : saisis
 3. Sillage écrit dans ton message le sélecteur de l’élément, son texte, sa taille et sa position, et son HTML. Ajoute ce que tu veux changer et envoie.
 
 La sélection passe par un petit script que Sillage ajoute aux pages des aperçus ouverts depuis Sillage, jamais aux liens de démo.
+
+## Voir une maquette dans le fil
+
+Demande le design d’un élément (« un bouton pour ajouter un favori, trois pistes ») et l’agent peut le montrer dans sa réponse, en direct : survole-le, clique dessus, ouvre ses menus. Il n’y a besoin ni de serveur de dev ni de domaine d’aperçu, donc cela marche de la même façon sur Desktop et sur tout Server.
+
+C’est l’agent qui choisit entre les deux : une maquette pour un élément ou un petit bloc avec des données inventées, un serveur de dev pour une page entière ou pour tout ce qui utilise le vrai code de ton projet. Tu peux lui demander l’autre.
+
+Plusieurs pistes partagent une même carte, une à la fois et à leur taille réelle. Sur la carte :
+
+- **Piste précédente** et **Piste suivante**, ou les flèches du clavier, passent d’une piste à l’autre.
+- **Je prends celle-ci** écrit ton choix dans ton message. Rien n’est envoyé : ajoute ce que tu veux changer, puis envoie.
+- **Choisir un élément pour le message** fonctionne comme dans l’onglet **Aperçu** : clique sur une partie de la maquette pour la décrire à l’agent.
+- **Voir en clair** ou **Voir en sombre** change le thème de la maquette, quand elle a les deux.
+- **Largeur téléphone** la rétrécit, et **Agrandir** la montre en plein écran.
+- Clique sur son nom pour ouvrir son fichier.
+
+Chaque message garde la maquette telle que l’agent l’a montrée : les pistes précédentes restent comparables après une retouche du fichier. **Version actuelle** signifie qu’aucune copie n’a été gardée (un fichier hors des dossiers de la conversation, par exemple) et que la carte montre le fichier tel qu’il est maintenant.
+
+Une maquette est un dessin en HTML, pas ton composant : elle imite les styles de ton projet, et l’agent doit encore écrire le vrai code. Elle tourne à l’écart de Sillage, sans accès à ta session. Elle peut charger des bibliothèques, des polices et des images depuis quelques CDN publics (Tailwind, jsDelivr, unpkg, cdnjs, esm.sh, Google Fonts) et rien d’autre : hors connexion, elle peut donc perdre ses styles.
 
 ## Donner un lien de démo à quelqu’un sans compte
 

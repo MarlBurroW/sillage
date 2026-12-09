@@ -2,10 +2,11 @@ import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
 import { open, readFile, realpath, stat, writeFile } from 'node:fs/promises'
-import { basename, extname, isAbsolute } from 'node:path'
+import { basename, extname, isAbsolute, resolve } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import {
   MAX_EDITABLE_BYTES,
+  MAX_MOCKUP_BYTES,
   VIEWABLE_DOCUMENT_TYPES,
   VIEWABLE_IMAGE_TYPES,
   VIEWABLE_MEDIA_TYPES,
@@ -13,10 +14,14 @@ import {
   filePathQuerySchema,
   fileWriteBodySchema,
   filesExistBodySchema,
+  isMockupPath,
+  mockupQuerySchema,
   type FileContentDto,
 } from '@sillage/protocol'
-import { conversationOutputsFile, conversationOutputsRoot, isConversationOutputsPath } from '../../conversations/outputs.js'
+import { conversationOutputsFile, conversationOutputsRoot, isConversationOutputsPath, outputsConversation } from '../../conversations/outputs.js'
 import { readableConversation } from '../../conversations/access.js'
+import { MISSING_PAGE, MOCKUP_POLICY, mockupPage } from '../../mockups/page.js'
+import { MockupStore } from '../../mockups/store.js'
 import { outsideFilePath } from '../../outside-files.js'
 import { listProjectFolders } from '../../projects/folders.js'
 import { resolveRealInside, resolveWritableInside } from '../../workspace.js'
@@ -58,6 +63,17 @@ function fingerprint(size: number, mtimeMs: number, absolute: string): string {
 
 /** Workspace file reads and writes for the panel editor. Invariant I2 does not apply: files are live disk state rather than events. Nothing here is journaled. */
 export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void {
+  const mockups = new MockupStore(ctx.db, ctx.config.paths.data)
+
+  const canRead = (conversationId: string, userId: string): boolean => {
+    try {
+      readableConversation(ctx.db, conversationId, userId)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   // Conversation and project scopes: see `workspace-scopes.ts`.
   for (const { base, cwdOf } of fileWorkspaceScopes) {
     /** Any project viewer can read and write, including shared projects. */
@@ -230,6 +246,35 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
           .send(createReadStream(absolute, { start: range.start, end: range.end }))
       }
       return reply.header('content-length', info.size).send(createReadStream(absolute))
+    })
+
+    /**
+     * An HTML mockup a message shows, as the thread's sandboxed frame loads it. Prefers the copy
+     * taken with the message (`MockupStore`). A fork repeats its source's messages under a new
+     * conversation, so the copy is also looked up in the conversation whose outputs folder the
+     * path names, when this account can read it.
+     */
+    if (base === '/api/conversations/:id') app.get(`${base}/mockup`, async (request, reply) => {
+      const user = requireUser(request)
+      const { id } = request.params as { id: string }
+      const { path, message, scheme } = mockupQuerySchema.parse(request.query)
+      if (!isMockupPath(path)) throw new HttpError(415, 'not_viewable', 'This file type cannot be displayed.')
+
+      const absolute = resolve(workspaceOf(id, user.id), path)
+      const source = outputsConversation(conversationOutputsRoot(ctx.config.paths.data), absolute)
+      const owners = source && source !== id && canRead(source, user.id) ? [id, source] : [id]
+      const frozen = message ? owners.map((owner) => mockups.frozen(owner, message, absolute)).find((file) => file !== null) : undefined
+      const file = frozen ?? await locate(id, user.id, path, 'read').catch(() => null)
+      const info = file ? await stat(file).catch(() => null) : null
+
+      reply
+        .header('content-type', 'text/html; charset=utf-8')
+        .header('content-security-policy', MOCKUP_POLICY)
+        .header('x-content-type-options', 'nosniff')
+        .header('referrer-policy', 'no-referrer')
+        .header('cache-control', 'no-store')
+      if (!file || !info?.isFile() || info.size > MAX_MOCKUP_BYTES) return reply.code(404).send(MISSING_PAGE)
+      return reply.send(mockupPage(await readFile(file, 'utf8'), { state: frozen ? 'frozen' : 'current', scheme }))
     })
 
     /** All formats can be downloaded without loading entire files into memory. */

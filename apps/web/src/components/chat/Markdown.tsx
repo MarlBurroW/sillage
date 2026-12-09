@@ -12,6 +12,8 @@ import { ImageViewer, type ViewerImage } from './ImageViewer'
 import { useSessionReferencePortals } from './SessionReferencePortals'
 import { useSessionReferences } from '../../lib/session-references'
 import { MarkdownTable } from './MarkdownTable'
+import { MockupCard } from './MockupCard'
+import { MockupMessageContext } from '../../lib/mockups'
 
 /**
  * Markdown rendering split into React code blocks and tables with toolbars; other content remains
@@ -35,11 +37,13 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
   const { sessions, ids: sessionIds, anyProject, loading: loadingSessions } = useSessionReferences(projectId ?? (conversationId ? null : undefined))
   const root = useRef<HTMLDivElement>(null)
   const origin = window.location.origin
+  // Only an agent's message shows mockups: elsewhere an HTML file stays a link.
+  const mockups = useContext(MockupMessageContext) !== null && conversationId !== null
 
   // First pass collects cited paths without file links; its HTML displays while awaiting the server.
   const found = useMemo(
-    () => parseMarkdown(text, { scope: conversationId ?? undefined, base, cards, sessionIds, projectId: projectId ?? null, anyProject, origin, resources }),
-    [text, conversationId, base, cards, sessionIds, projectId, anyProject, origin, resources],
+    () => parseMarkdown(text, { scope: conversationId ?? undefined, base, cards, sessionIds, projectId: projectId ?? null, anyProject, origin, resources, mockups }),
+    [text, conversationId, base, cards, sessionIds, projectId, anyProject, origin, resources, mockups],
   )
   const known = useKnownFiles(found.candidates)
 
@@ -51,10 +55,10 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
   const segments = useMemo(
     () =>
       linkable
-        ? parseMarkdown(text, { knownFiles: known, scope: conversationId ?? undefined, base, cards, sessionIds, projectId: projectId ?? null, origin, resources })
+        ? parseMarkdown(text, { knownFiles: known, scope: conversationId ?? undefined, base, cards, sessionIds, projectId: projectId ?? null, origin, resources, mockups })
             .segments
         : found.segments,
-    [linkable, text, known, conversationId, base, cards, found.segments, sessionIds, projectId, origin, resources],
+    [linkable, text, known, conversationId, base, cards, found.segments, sessionIds, projectId, origin, resources, mockups],
   )
 
   const sessionRefs = useSessionReferencePortals({ root, segments, sessions, loading: loadingSessions })
@@ -105,6 +109,16 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
               path={segment.path}
               spec={segment.spec}
               onOpen={(path, target) => { if (conversationId) openPanelFile(conversationId, path, target) }}
+            />
+          )
+        }
+        if (segment.kind === 'mockups') {
+          return (
+            <MockupCard
+              key={key}
+              conversationId={conversationId!}
+              items={segment.items}
+              onOpen={(path) => { if (conversationId) openPanelFile(conversationId, path, null) }}
             />
           )
         }

@@ -1,7 +1,7 @@
 import MarkdownIt from 'markdown-it'
 import { sessionReference, sessionReferenceRanges } from '@sillage/protocol'
 import type Token from 'markdown-it/lib/token.mjs'
-import { VIEWABLE_IMAGE_TYPES, cardReferenceRanges } from '@sillage/protocol'
+import { VIEWABLE_IMAGE_TYPES, cardReferenceRanges, isMockupPath } from '@sillage/protocol'
 import { highlightRanges } from './composer-highlights'
 import { rawFileUrl } from './files-io'
 import type { WorkspaceScope } from './workspace-scope'
@@ -537,6 +537,8 @@ interface MarkdownEnv {
   cards?: Set<number>
   /** What a user message carried beyond its text. See `markResources`. */
   resources?: MessageResources
+  /** Show HTML files written as images live (agent messages), rather than as links to the file. */
+  mockups?: boolean
 }
 
 export interface MessageResources {
@@ -552,6 +554,13 @@ export type MarkdownSegment =
   | { kind: 'table'; html: string; rows: string[][] }
   /** A confirmed file link with a line range alone in its paragraph: show those lines. */
   | { kind: 'excerpt'; path: string; spec: string }
+  /** HTML files written as images, alone in their paragraphs: options of one design, shown live. */
+  | { kind: 'mockups'; items: MockupRef[] }
+
+export interface MockupRef {
+  path: string
+  label: string
+}
 
 export interface MarkdownDocument {
   segments: MarkdownSegment[]
@@ -575,6 +584,23 @@ function excerptLink(inline: Token | undefined): { path: string; spec: string } 
   const path = first.attrGet('data-sg-path')
   const spec = first.attrGet('data-sg-line')
   return path && spec?.includes('-') ? { path, spec } : null
+}
+
+/**
+ * Mockups of a paragraph made only of images naming HTML files. Not checked against the server's
+ * known files: the message keeps its own copy, which outlives the file, and the frame says when
+ * there is neither.
+ */
+function mockupImages(inline: Token | undefined, base: string | undefined): MockupRef[] {
+  if (inline?.type !== 'inline') return []
+  const items: MockupRef[] = []
+  for (const child of inline.children ?? []) {
+    if (child.type === 'softbreak' || child.type === 'hardbreak' || (child.type === 'text' && !child.content.trim())) continue
+    const path = child.type === 'image' ? pathTarget(child.attrGet('src'), base) : null
+    if (!path || !isMockupPath(path)) return []
+    items.push({ path, label: child.content.trim() || (path.split('/').pop() ?? path) })
+  }
+  return items
 }
 
 /** Cell text with markup removed, for CSV export. */
@@ -643,6 +669,25 @@ export function parseMarkdown(
       })
       htmlStart = i + 1
       continue
+    }
+
+    // Consecutive mockups are options of the same thing: one card to compare them.
+    if (options.mockups && token.type === 'paragraph_open' && token.level === 0) {
+      const items: MockupRef[] = []
+      let end = i
+      while (tokens[end]?.type === 'paragraph_open' && tokens[end + 2]?.type === 'paragraph_close') {
+        const found = mockupImages(tokens[end + 1], options.base)
+        if (found.length === 0) break
+        items.push(...found)
+        end += 3
+      }
+      if (items.length > 0) {
+        flushHtml(i)
+        segments.push({ kind: 'mockups', items })
+        htmlStart = end
+        i = end - 1
+        continue
+      }
     }
 
     const excerpt = token.type === 'paragraph_open' && token.level === 0 ? excerptLink(tokens[i + 1]) : null

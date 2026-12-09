@@ -127,3 +127,15 @@ test('a bare #12 is never a card: it names a pull request or an issue', () => {
 test('a code span with spaces is a phrase, not a path', () => {
   assert.deepEqual([...parseMarkdown('see `docs/my notes.md`').candidates], [])
 })
+
+test('HTML files written as images are mockups in agent messages, consecutive ones together', () => {
+  const text = ['Intro', '', '![A](</out/a b.html>)', '![B](</out/b.html>)', '', '![](</out/c.html>)', '', 'Outro'].join('\n')
+  const { segments } = parseMarkdown(text, { mockups: true })
+  assert.deepEqual(segments.map((segment) => segment.kind), ['html', 'mockups', 'html'])
+  assert.deepEqual(segments[1], { kind: 'mockups', items: [{ path: '/out/a b.html', label: 'A' }, { path: '/out/b.html', label: 'B' }, { path: '/out/c.html', label: 'c.html' }] })
+  // Elsewhere, or beside text, the file stays a link.
+  assert.deepEqual(parseMarkdown(text).segments.map((segment) => segment.kind), ['html'])
+  for (const other of ['See ![A](/out/a.html) here', '![A](https://example.com/a.html)', '- ![A](/out/a.html)', '![A](/out/a.png)', '`![A](/out/a.html)`']) {
+    assert.ok(parseMarkdown(other, { mockups: true }).segments.every((segment) => segment.kind === 'html'), other)
+  }
+})

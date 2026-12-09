@@ -1,5 +1,6 @@
 import { Copy, Crosshair, ExternalLink, MonitorPlay, RotateCw, Share2 } from 'lucide-react'
 import { prefillComposer } from '../../lib/composer-ref'
+import { describePicked, useElementPicker } from '../../lib/element-picker'
 import { copyText } from '../../lib/clipboard'
 import { PreviewShareDialog } from './PreviewShareDialog'
 import { StopPreviewButton } from './StopPreviewButton'
@@ -60,34 +61,14 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
   const opened = open.data && open.variables?.port === chosen ? open.data : null
   const frame = opened ? { url: reloads ? `${opened.address}${chosenPath?.slice(1) ?? ''}` : opened.url, address: opened.address, key: `${chosen}-${reloads}` } : null
 
-  // Element picking talks to the page the proxy injected, on its own origin. `pickable` waits for
-  // the page's hello, so the button never offers what a page cannot do.
+  // Element picking talks to the page the proxy injected, on its own origin.
   const frameRef = useRef<HTMLIFrameElement>(null)
-  const frameOrigin = frame ? new URL(frame.address).origin : null
-  const [pickable, setPickable] = useState(false)
-  const [picking, setPicking] = useState(false)
-  useEffect(() => { setPickable(false); setPicking(false) }, [frame?.key])
-  useEffect(() => {
-    if (!frameOrigin) return
-    const receive = (event: MessageEvent) => {
-      if (event.origin !== frameOrigin || event.source !== frameRef.current?.contentWindow) return
-      const message = event.data as { type?: string } & Partial<PickedElement>
-      if (message.type === 'sillage-picker-ready') setPickable(true)
-      else if (message.type === 'sillage-picker-stopped') setPicking(false)
-      else if (message.type === 'sillage-picked') {
-        setPicking(false)
-        prefillComposer(describePicked(message as PickedElement, chosen ?? 0, t))
-      }
-    }
-    window.addEventListener('message', receive)
-    return () => window.removeEventListener('message', receive)
-  }, [frameOrigin, chosen, t])
-  const togglePicking = () => {
-    if (!frameOrigin) return
-    const next = !picking
-    frameRef.current?.contentWindow?.postMessage({ type: 'sillage-picker', action: next ? 'start' : 'stop' }, frameOrigin)
-    setPicking(next)
-  }
+  const { pickable, picking, toggle: togglePicking } = useElementPicker({
+    frame: frameRef,
+    origin: frame ? new URL(frame.address).origin : null,
+    page: frame?.key,
+    onPicked: (picked) => prefillComposer(describePicked(picked, t('preview.pick.message', { port: chosen ?? 0, path: picked.path, tag: picked.tag }), t)),
+  })
 
   if (data?.mode === 'unconfigured') {
     return (
@@ -195,35 +176,4 @@ function ManualPort({ value, onChange, onOpen }: { value: string; onChange: (val
       <Button type="submit" disabled={!valid}>{t('preview.manual.open')}</Button>
     </form>
   )
-}
-
-/** What the page's picker sends back (see `apps/server/src/previews/picker.ts`). */
-interface PickedElement {
-  selector: string
-  tag: string
-  text: string
-  html: string
-  truncated: boolean
-  path: string
-  rect: { x: number; y: number; width: number; height: number }
-  viewport: { width: number; height: number }
-}
-
-/**
- * The picked element as the user's message to the agent: where it is, how to find it in the
- * code, and its markup. Text the person goes on writing below.
- */
-function describePicked(picked: PickedElement, port: number, t: ReturnType<typeof useTranslate>): string {
-  const fence = picked.html.includes('```') ? '~~~' : '```'
-  return [
-    t('preview.pick.message', { port, path: picked.path, tag: picked.tag }),
-    `- ${t('preview.pick.selector')} \`${picked.selector}\``,
-    picked.text ? `- ${t('preview.pick.text', { text: picked.text })}` : null,
-    `- ${t('preview.pick.box', { width: picked.rect.width, height: picked.rect.height, x: picked.rect.x, y: picked.rect.y, viewport: `${picked.viewport.width}×${picked.viewport.height}` })}`,
-    '',
-    `${fence}html`,
-    picked.html + (picked.truncated ? '\n<!-- … -->' : ''),
-    fence,
-    '',
-  ].filter((line) => line !== null).join('\n')
 }

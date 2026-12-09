@@ -17,6 +17,7 @@
     "test:project-loading-ui": "node scripts/project-loading-ui-check.mjs",
     "test:code-citations-ui": "pnpm --filter @sillage/server exec tsx ../../scripts/code-citations-ui-check.mjs",
     "test:code-excerpt-ui": "pnpm --filter @sillage/server exec tsx ../../scripts/code-excerpt-ui-check.mjs",
+    "test:mockups-ui": "pnpm --filter @sillage/server exec tsx ../../scripts/mockups-ui-check.mjs",
     "test:line-links-ui": "pnpm --filter @sillage/server exec tsx ../../scripts/line-links-ui-check.mjs",
     "test:outputs-files-ui": "pnpm --filter @sillage/server exec tsx ../../scripts/outputs-files-ui-check.mjs",
     "test:api-mcp-ui": "node scripts/api-mcp-ui-check.mjs",

@@ -20,7 +20,7 @@ An export is a single HTML page that contains the conversation you selected, wit
 2. In {{ui:export.step.content}}, fill {{ui:export.document.title}} (required), then if you like an {{ui:export.document.introduction}} and a {{ui:export.document.author}} to sign your messages (without one they are signed "Author"; your account name never appears). Choose the {{ui:export.document.language}}.
 3. Choose the range. Uncheck any message you want to leave out, and use {{ui:export.range.beginHere}} and {{ui:export.range.endHere}} to share a shorter passage; {{ui:export.range.reset}} restores the whole conversation. {{ui:export.search}} only filters the list: it does not change what is shared.
 4. Under {{ui:export.tools}}, choose {{ui:export.tools.summary}} (the kind of action, without commands, paths, inputs or outputs), {{ui:export.tools.hidden}} or {{ui:export.tools.details}} with {{ui:export.tools.input}} and {{ui:export.tools.output}}. {{ui:export.tools.override}} adjusts one call.
-5. Images are optional: tick {{ui:export.images.select}} on those you want. They are included unchanged, and other attachments are excluded.
+5. Images are optional: tick {{ui:export.images.select}} on those you want. They are included unchanged, and other attachments are excluded. A [mockup](previews.md#see-a-mockup-in-the-thread) leaves its name only, since an export runs no JavaScript.
 6. Click {{ui:export.analyze}}.
 
 The dialog counts what is included. It needs a title and at least one message or tool call. You can have two exports in preparation at once (eight on the whole instance), and a preparation expires after an hour. A page is limited to 50 MB.

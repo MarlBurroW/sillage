@@ -1411,6 +1411,12 @@ export const OPENABLE_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'obj', 'fbx', '
 
 export const filePathQuerySchema = z.object({ path: z.string().min(1).max(1024) })
 
+/** HTML mockup shown by a message: `message` selects the copy taken with it. */
+export const mockupQuerySchema = filePathQuerySchema.extend({
+  message: z.string().max(256).optional(),
+  scheme: z.enum(['light', 'dark']).default('light'),
+})
+
 /**
  * Paths the thread checks for existing files so only valid ones become clickable.
  *

@@ -17,7 +17,7 @@ An export is a single HTML page that contains the conversation you selected, wit
 2. In **Content**, fill **Title** (required), then if you like an **Introduction (optional)** and a **Pseudonym (optional)** to sign your messages (without one they are signed "Author"; your account name never appears). Choose the **Page language**.
 3. Choose the range. Uncheck any message you want to leave out, and use **Start here** and **End here** to share a shorter passage; **Reset the range** restores the whole conversation. **Find an exchange** only filters the list: it does not change what is shared.
 4. Under **Tool activity**, choose **Summarized activity** (the kind of action, without commands, paths, inputs or outputs), **No tools** or **Selected details** with **Include inputs** and **Include outputs**. **Customize this call** adjusts one call.
-5. Images are optional: tick **Include this image** on those you want. They are included unchanged, and other attachments are excluded.
+5. Images are optional: tick **Include this image** on those you want. They are included unchanged, and other attachments are excluded. A [mockup](previews.md#see-a-mockup-in-the-thread) leaves its name only, since an export runs no JavaScript.
 6. Click **Check private information**.
 
 The dialog counts what is included. It needs a title and at least one message or tool call. You can have two exports in preparation at once (eight on the whole instance), and a preparation expires after an hour. A page is limited to 50 MB.

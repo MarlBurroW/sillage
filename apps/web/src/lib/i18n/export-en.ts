@@ -159,6 +159,7 @@ export const exportEn = {
   "export.page.plan": "Plan",
   "export.page.noAnswer": "No answer recorded",
   "export.page.imageOmitted": "Image not shared",
+  "export.page.mockup": "Interactive mockup, not included",
   "export.page.mask.secret": "[secret masked]",
   "export.page.mask.email": "[email masked]",
   "export.page.mask.ip": "[IP address masked]",

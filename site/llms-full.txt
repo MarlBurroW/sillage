@@ -824,7 +824,7 @@ Images in the thread open in a viewer with zoom, rotation, **Copy image** and **
 
 #### Files the agent makes for you
 
-Each conversation has an outputs folder outside every repository, where its agent puts what it makes for you that does not belong in the project: screenshots, renders, exports, generated files, reports. It lasts as long as the conversation.
+Each conversation has an outputs folder outside every repository, where its agent puts what it makes for you that does not belong in the project: screenshots, renders, exports, generated files, reports. It lasts as long as the conversation. An HTML mockup the agent makes there can show live in its answer: see [mockups in the thread](previews.md#see-a-mockup-in-the-thread).
 
 A file path the agent cites becomes a link: click it to open the file in the panel, where you can read, copy, edit or download it. When the path carries a line (`src/app.ts:42`) or a range (`src/app.ts:42-60`), the editor opens there with those lines selected. Hover such a link to preview those lines without opening the panel; on a phone, a tap shows the preview and its button opens the editor. A range written alone on its own line shows those lines in the thread, as they stood at the end of the turn; **Changed since** means the file has changed since, and **Current version** means the turn had no capture (a folder outside Git), so the lines come from the file as it is now. Paths in the project, its folders and the outputs folder always open. Files elsewhere on the machine open too, unless an admin turned off **Files outside projects** in **Settings** › **Files**; the agent knows that setting and tells you about it when a file cannot open.
 
@@ -1603,7 +1603,7 @@ Approval is not execution: after it, the action runs only when you, or an agent,
 - Who: Anyone sees and opens the dev servers of projects they can open. Demo links are each account's own. The preview domain is set by an administrator.
 - Editions: Desktop and Server
 
-When an agent starts a dev server (Vite, Next, Django and the like), you can look at the running app without leaving the conversation. The panel's **Preview** tab shows it live, reloads it as the code changes, and lets you point at an element to describe it to the agent.
+When an agent starts a dev server (Vite, Next, Django and the like), you can look at the running app without leaving the conversation. The panel's **Preview** tab shows it live, reloads it as the code changes, and lets you point at an element to describe it to the agent. For a single button or menu, the agent can also [show a mockup in the thread](#see-a-mockup-in-the-thread), without any server.
 
 How it works depends on the edition:
 
@@ -1646,6 +1646,25 @@ On Desktop outside Linux, Sillage cannot list listening ports: type the port in 
 3. Sillage writes into your message the element's selector, its text, its size and position, and its HTML. Add what you want changed and send.
 
 Picking works through a small script Sillage adds to the pages of previews opened from Sillage, never to demo links.
+
+### See a mockup in the thread
+
+Ask for the design of one element ("a button to add a favorite, three options") and the agent can show it inside its answer, live: hover it, click it, open its menus. This needs no dev server and no preview domain, so it works the same on Desktop and on every Server.
+
+The agent decides between the two: a mockup for one element or a small block with invented data, a dev server for a whole page or anything that uses your project's real code. You can ask for the other one.
+
+Several options share one card, shown one at a time at their real size. On the card:
+
+- **Previous option** and **Next option**, or the arrow keys, go through the options.
+- **Take this one** writes your choice in your message. Nothing is sent: add what you want changed, then send.
+- **Pick an element for the message** works as in the **Preview** tab: click a part of the mockup to describe it to the agent.
+- **Show in light** or **Show in dark** switches the mockup's theme, when it has both.
+- **Phone width** narrows it, and **Enlarge** shows it full screen.
+- Click the name to open its file.
+
+Each message keeps the mockup as it was when the agent showed it, so earlier options stay comparable after the agent reworks the file. **Current version** means no copy was kept (a file outside the conversation's folders, for example) and the card shows the file as it is now.
+
+A mockup is a drawing in HTML, not your component: it imitates your project's styles, and the agent still has to write the real code. It runs apart from Sillage, without access to your session. It can load libraries, fonts and images from a few public CDNs (Tailwind, jsDelivr, unpkg, cdnjs, esm.sh, Google Fonts) and nothing else, so it may lose its styles when you are offline.
 
 ### Give a demo link to someone without an account
 
@@ -3660,7 +3679,7 @@ An export is a single HTML page that contains the conversation you selected, wit
 2. In **Content**, fill **Title** (required), then if you like an **Introduction (optional)** and a **Pseudonym (optional)** to sign your messages (without one they are signed "Author"; your account name never appears). Choose the **Page language**.
 3. Choose the range. Uncheck any message you want to leave out, and use **Start here** and **End here** to share a shorter passage; **Reset the range** restores the whole conversation. **Find an exchange** only filters the list: it does not change what is shared.
 4. Under **Tool activity**, choose **Summarized activity** (the kind of action, without commands, paths, inputs or outputs), **No tools** or **Selected details** with **Include inputs** and **Include outputs**. **Customize this call** adjusts one call.
-5. Images are optional: tick **Include this image** on those you want. They are included unchanged, and other attachments are excluded.
+5. Images are optional: tick **Include this image** on those you want. They are included unchanged, and other attachments are excluded. A [mockup](previews.md#see-a-mockup-in-the-thread) leaves its name only, since an export runs no JavaScript.
 6. Click **Check private information**.
 
 The dialog counts what is included. It needs a title and at least one message or tool call. You can have two exports in preparation at once (eight on the whole instance), and a preparation expires after an hour. A page is limited to 50 MB.

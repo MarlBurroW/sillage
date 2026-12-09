@@ -72,6 +72,8 @@ export class AttachmentStore {
      * uploads. Optional for tests that never touch it.
      */
     readonly outputsRoot?: string,
+    /** HTML mockups copied with their messages (`mockups/store.ts`), one folder per conversation too. */
+    readonly mockupsRoot?: string,
   ) {}
 
   /** Writes files then records metadata. Contents never enter the database: SQLite is not blob storage, and journals must remain cheap to replay. */
@@ -159,7 +161,7 @@ export class AttachmentStore {
       .all()
 
     for (const row of rows) await rm(row.storagePath, { force: true })
-    if (this.outputsRoot) await removeConversationOutputs(this.outputsRoot, conversationIds)
+    for (const root of this.conversationRoots()) await removeConversationOutputs(root, conversationIds)
     return rows.length
   }
 
@@ -207,6 +209,13 @@ export class AttachmentStore {
 
   /** Outputs folders whose conversation is gone; see `purgeOrphanOutputs`. */
   async purgeOrphanOutputs(): Promise<number> {
-    return this.outputsRoot ? purgeOrphanOutputs(this.db, this.outputsRoot) : 0
+    let removed = 0
+    for (const root of this.conversationRoots()) removed += await purgeOrphanOutputs(this.db, root)
+    return removed
+  }
+
+  /** Roots holding one folder per conversation, which leave with it. */
+  private conversationRoots(): string[] {
+    return [this.outputsRoot, this.mockupsRoot].filter((root) => root !== undefined)
   }
 }

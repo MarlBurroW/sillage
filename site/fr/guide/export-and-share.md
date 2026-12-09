@@ -17,7 +17,7 @@ Un export est une page HTML unique qui contient la conversation que tu as sélec
 2. Dans **Contenu**, remplis **Titre** (obligatoire), puis si tu veux une **Introduction (facultative)** et un **Pseudonyme (facultatif)** pour signer tes messages (sans pseudonyme, ils sont signés « Auteur » ; le nom de ton compte n'apparaît jamais). Choisis la **Langue de la page**.
 3. Choisis la plage. Décoche tout message à laisser de côté, et utilise **Commencer ici** et **Terminer ici** pour partager un passage plus court ; **Réinitialiser la plage** rétablit toute la conversation. **Retrouver un échange** ne fait que filtrer la liste : cela ne change pas ce qui est partagé.
 4. Sous **Activité des outils**, choisis **Activité résumée** (le type d'action, sans commandes, chemins, entrées ni sorties), **Aucun outil** ou **Détails choisis** avec **Inclure les entrées** et **Inclure les sorties**. **Personnaliser cet appel** règle un appel isolé.
-5. Les images sont facultatives : coche **Inclure cette image** sur celles que tu veux. Elles sont incluses telles quelles, et les autres pièces jointes sont exclues.
+5. Les images sont facultatives : coche **Inclure cette image** sur celles que tu veux. Elles sont incluses telles quelles, et les autres pièces jointes sont exclues. Une [maquette](previews.md#voir-une-maquette-dans-le-fil) n'y laisse que son nom, car un export n'exécute aucun JavaScript.
 6. Clique sur **Vérifier le contenu**.
 
 La fenêtre compte ce qui est inclus. Il faut un titre et au moins un message ou un appel d'outil. Tu peux avoir deux exports en préparation en même temps (huit sur toute l'instance), et une préparation expire au bout d'une heure. Une page est limitée à 50 Mo.

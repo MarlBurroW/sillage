@@ -5,6 +5,7 @@ import { applyEvent, emptyChatState, type ChatItem } from '@sillage/protocol/cha
 import type { EventLog } from '../events/event-log.js'
 import { coalesceDeltas } from '../events/coalesce.js'
 import { badRequest } from '../http/errors.js'
+import { replaceMockups } from '../mockups/markdown.js'
 import { exportText } from './labels.js'
 
 export interface ExportImage { id: string; label: string; source: string; available: boolean; data?: string }
@@ -27,6 +28,7 @@ export interface ExportDocument {
   excerpt: boolean
 }
 const markdown = new MarkdownIt({ html: false })
+
 const retained = new Set([
   'message.completed', 'message.delta', 'tool.started', 'tool.input_updated', 'tool.completed',
   'turn.started', 'turn.completed', 'session.ended',
@@ -95,8 +97,11 @@ function toEntry(item: ChatItem, locale: 'en' | 'fr'): ExportEntry[] {
   if (item.kind === 'message') {
     for (const block of item.blocks) {
       if (block.type === 'text') {
-        text(block.text, 'message')
-        for (const token of markdown.parse(block.text, {})) for (const child of token.children ?? []) {
+        // An exported page runs no script: a mockup leaves its name. Done before the privacy
+        // review, which would otherwise ask about the path of each file.
+        const shown = replaceMockups(block.text, (label) => `*${exportText(locale)('export.page.mockup')}${label ? ` · ${label}` : ''}*`)
+        text(shown, 'message')
+        for (const token of markdown.parse(shown, {})) for (const child of token.children ?? []) {
           if (child.type === 'image') image(child.attrGet('src') ?? '', child.content)
         }
       }

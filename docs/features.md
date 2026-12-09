@@ -283,6 +283,15 @@ The periodic cleanup removes expired, revoked and orphaned files.
   preview opened from Sillage; a click adds the element to your message: page, CSS selector, text,
   size and position, and its HTML. Sillage injects a small script into the preview's HTML pages
   for this, never into demo links. Desktop's direct previews have no picker.
+- **Mockups in the thread.** An HTML file an agent shows with the Markdown image syntax
+  (`![Button, option A](<…/button-a.html>)`) renders live in its answer, for the design of one
+  element: options written on consecutive lines share a card, shown one at a time, with light and
+  dark, phone width, an enlarged view, the element picker, and a button that writes the choice in
+  your message. The agent's instructions tell it when a mockup fits and when a dev server does.
+  The file is copied as the message completes (`conversation-mockups/` in the data directory), so
+  a thread keeps every version. The page runs in a sandboxed frame with an opaque origin: no
+  Sillage session, nothing to fetch, and scripts, styles, fonts and images only from a short list
+  of CDNs (`packages/protocol/src/mockups.ts`). It needs no preview domain, so Desktop has it too.
 - **Choose the tools agents get.** Sillage's own tools come in families (history,
   board, coordination, schedules and automations, worktrees, project actions,
   instructions, project setup) plus extra tools such as the browser. An administrator

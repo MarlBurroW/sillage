@@ -161,6 +161,7 @@ export const exportFr: Record<keyof typeof exportEn, string> = {
   "export.page.plan": "Plan",
   "export.page.noAnswer": "Aucune réponse enregistrée",
   "export.page.imageOmitted": "Image non partagée",
+  "export.page.mockup": "Maquette interactive, non incluse",
   "export.page.mask.secret": "[secret masqué]",
   "export.page.mask.email": "[e-mail masqué]",
   "export.page.mask.ip": "[adresse IP masquée]",

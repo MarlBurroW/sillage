@@ -7,6 +7,7 @@ import { isAudioType, isPlayableMediaType, parseSessionMessage, type ContentBloc
 import { formatBytes } from '../../lib/attachments'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
+import { MockupMessageContext } from '../../lib/mockups'
 import { locale, useTranslate } from '../../lib/i18n'
 import { sessionHref, useSessionReferences } from '../../lib/session-references'
 import { thinkingDuration, useThinkingDisplay, type ThinkingDisplay } from '../../lib/thinking-display'
@@ -113,6 +114,8 @@ export const MessageBubble = memo(function MessageBubble({
     .join('\n\n')
   // What left with a user message beyond its text, tinted like the composer showed it.
   const resources = useMemo(() => messageResources(message.blocks), [message.blocks])
+  // Mockups it shows read the copy taken as it completed.
+  const mockupMessage = useMemo(() => ({ id: message.id, writing: !text }), [message.id, text])
   const images = blocks.filter((block) => block.type === 'image')
   const files = blocks.filter((block) => block.type === 'file')
 
@@ -180,7 +183,9 @@ export const MessageBubble = memo(function MessageBubble({
            * content serves as the target.
            */}
           <div className="sg-bubble min-w-0 rounded-lg">
-            <Markdown text={shown} />
+            <MockupMessageContext.Provider value={mockupMessage}>
+              <Markdown text={shown} />
+            </MockupMessageContext.Provider>
           </div>
           <MessageFooter ts={message.ts} text={shown} label={t('message.copy.agent')} align="start" />
         </>
