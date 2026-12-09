@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { TranscriptionDto } from '@sillage/protocol'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { DictationSetupDto, TranscriptionDto } from '@sillage/protocol'
 import { ApiRequestError } from './api'
-import { useAppSettings } from './app-settings'
+import { APP_SETTINGS_KEY, useAppSettings } from './app-settings'
 import { locale, translate, translateError } from './i18n'
+import { SECRETS_KEY } from './secrets'
 
 /**
  * Composer voice dictation: browser recording, then server transcription (`/api/stt/transcribe`)
@@ -20,10 +22,10 @@ export function useSttEnabled(): boolean {
  * Send directly with `fetch`, like attachments: let the browser build the multipart `content-type`
  * header with its boundary.
  */
-async function postAudio(path: string, audio: Blob, projectId?: string): Promise<unknown> {
+async function postAudio(path: string, audio: Blob, fields: Record<string, string> = {}): Promise<unknown> {
   const extension = audio.type.includes('mp4') ? 'mp4' : 'webm'
   const body = new FormData()
-  if (projectId) body.append('projectId', projectId)
+  for (const [name, value] of Object.entries(fields)) body.append(name, value)
   // Dictate in the UI language: forcing it prevents automatic detection from interpreting an
   // isolated test as German.
   body.append('language', locale())
@@ -56,7 +58,7 @@ async function postAudio(path: string, audio: Blob, projectId?: string): Promise
 }
 
 async function requestTranscription(audio: Blob, projectId?: string): Promise<string> {
-  const parsed = await postAudio('/api/stt/transcribe', audio, projectId)
+  const parsed = await postAudio('/api/stt/transcribe', audio, projectId ? { projectId } : {})
   return (parsed as TranscriptionDto).text
 }
 
@@ -68,6 +70,27 @@ async function requestTranscription(audio: Blob, projectId?: string): Promise<st
 export async function testDictation(): Promise<{ cleanupTested: boolean }> {
   const audio = await recordTestTone()
   return (await postAudio('/api/stt/test', audio)) as { cleanupTested: boolean }
+}
+
+/** A provider as the guided setup describes it, with the key the user just pasted. */
+export interface DictationSetup {
+  baseUrl: string
+  model: string
+  cleanupModel: string
+  apiKey: string
+}
+
+/** Try a provider and its key, then keep both: the server stores nothing that did not work. */
+export function useSetupDictation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (setup: DictationSetup) =>
+      (await postAudio('/api/stt/setup', await recordTestTone(), { ...setup })) as DictationSetupDto,
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: APP_SETTINGS_KEY }),
+      queryClient.invalidateQueries({ queryKey: SECRETS_KEY }),
+    ]),
+  })
 }
 
 async function recordTestTone(): Promise<Blob> {
@@ -142,6 +165,12 @@ export function useDictation({ projectId, onText, onError }: DictationOptions) {
 
   const start = async () => {
     if (state !== 'idle') return
+
+    // Browsers hide the microphone from pages served over plain HTTP: no permission was refused.
+    if (!window.isSecureContext) {
+      callbacks.current.onError(translate('composer.dictate.insecure'))
+      return
+    }
 
     // Create and resume within the touch gesture before awaiting: after awaiting microphone access,
     // the gesture is consumed and mobile Safari and Chrome Android refuse to resume a suspended

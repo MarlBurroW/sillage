@@ -4,6 +4,7 @@ import type { Secret } from '@sillage/protocol'
 import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
+import { useAppSettings } from '../lib/app-settings'
 import { locale, useTranslate } from '../lib/i18n'
 import { useDeleteSecret, usePutSecret, useSecrets } from '../lib/secrets'
 import { useCurrentUser } from '../lib/session'
@@ -108,7 +109,9 @@ function SecretRow({ secret }: { secret: Secret }) {
   const t = useTranslate()
   const deleteSecret = useDeleteSecret()
   const [confirming, setConfirming] = useState(false)
-  const used = secret.usedBy.length > 0
+  const { data: settings } = useAppSettings()
+  // Dictation is not an MCP server, but deleting its key silences the microphone just as surely.
+  const usedBy = [...secret.usedBy, ...(settings?.sttSecret === secret.name ? [t('stt.section.title')] : [])]
 
   return (
     <SettingsRow
@@ -117,7 +120,7 @@ function SecretRow({ secret }: { secret: Secret }) {
       // Usage sites make deletion decidable: without them, deleting is a bet that no MCP server
       // depends on the secret.
       detail={[
-        used ? t('secrets.usedBy', { servers: secret.usedBy.join(', ') }) : t('secrets.usedBy.none'),
+        usedBy.length > 0 ? t('secrets.usedBy', { servers: usedBy.join(', ') }) : t('secrets.usedBy.none'),
         t('secrets.updatedAt', { date: new Date(secret.updatedAt).toLocaleString(locale()) }),
       ].join(' · ')}
     >

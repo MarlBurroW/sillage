@@ -73,12 +73,8 @@ Enabled sources are checked hourly while news is on, and **Recent articles** lis
 
 ## Dictation
 
-Dictation lets you speak a prompt: the composer's microphone button, **Dictate a message**, records, Sillage transcribes the recording and puts the text in the message box at the cursor. It needs a transcription provider, which is one setting for the whole instance, so an administrator sets it up. Until then, the button opens **Dictation is not set up**, with **Open the settings** leading to this section.
+Dictation lets you speak a prompt: the composer's microphone button, **Dictate a message**, records, Sillage transcribes the recording and puts the text in the message box at the cursor. It needs a transcription provider, which is one setting for the whole instance, so an administrator sets it up: the first click on the microphone opens **Set up dictation**, where they pick a provider, paste its API key and click **Turn on**.
 
-1. Open **Settings › Dictation** (administrators only).
-2. Enter the **API base URL** of any OpenAI-compatible transcription API and the **Transcription model**. Leave the address empty to turn dictation off.
-3. Pick the **API key** from your secrets: store the key first in **Settings › Secrets** (see [secrets-and-git](secrets-and-git.md)).
-4. Optionally set a **Cleanup model**: a chat model from the same provider that fixes technical terms and punctuation and builds a glossary per project. Leave it empty to skip the pass.
-5. Click **Test the connection**.
+**Settings › Dictation** (administrators only) shows the provider in use, with **Test the connection**, **Change** and the **Advanced** fields. See [the composer](composer-and-status-line.md) for the steps.
 
 Recordings go from the browser to the Sillage server, which forwards them to the provider with a short glossary of the project, so names and technical terms come out right.

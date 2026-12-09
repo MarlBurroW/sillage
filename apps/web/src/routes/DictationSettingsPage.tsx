@@ -1,11 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
-import { KeyRound, RadioTower, ShieldCheck, Sparkles } from 'lucide-react'
+import { ChevronRight, KeyRound, Mic, RadioTower, ShieldCheck, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Banner, Button, EmptyState, Field, Select, cx } from '../components/ui'
-import { SettingsForm, SettingsHeader } from '../components/settings/SettingsKit'
+import { DictationSetupDialog } from '../components/dictation/DictationSetupDialog'
+import { Banner, Button, EmptyState, Field, Select } from '../components/ui'
+import { SettingsForm, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useAppSettings, useUpdateAppSettings } from '../lib/app-settings'
+import { dictationProviderOf } from '../lib/dictation-providers'
 import { useTranslate } from '../lib/i18n'
 import { useSecrets } from '../lib/secrets'
 import { useCurrentUser } from '../lib/session'
@@ -14,60 +15,17 @@ import { testDictation } from '../lib/stt'
 /**
  * Voice dictation through any OpenAI-compatible API.
  *
- * Presets only simplify input: there is one client underneath, and unlisted providers are
- * configured by URL. API keys live in the secret store; this page handles names only.
+ * One row and one button: the setup window does the rest, key included. The raw settings (address,
+ * models, an existing secret) stay reachable, folded.
  */
-
-interface Preset {
-  name: string
-  baseUrl: string
-  model: string
-  cleanupModel: string
-}
-
-const PRESETS: Preset[] = [
-  {
-    name: 'Mistral',
-    baseUrl: 'https://api.mistral.ai/v1',
-    model: 'voxtral-mini-latest',
-    cleanupModel: 'mistral-small-latest',
-  },
-  {
-    name: 'Groq',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    model: 'whisper-large-v3-turbo',
-    cleanupModel: 'llama-3.3-70b-versatile',
-  },
-  {
-    name: 'OpenAI',
-    baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-4o-mini-transcribe',
-    cleanupModel: 'gpt-4o-mini',
-  },
-]
-
 export function DictationSettingsPage() {
   const t = useTranslate()
   const { data: me } = useCurrentUser()
   const isAdmin = me?.isAdmin === true
   const { data: settings } = useAppSettings()
   const { data: secretList } = useSecrets(isAdmin)
-  const update = useUpdateAppSettings()
   const test = useMutation({ mutationFn: testDictation })
-
-  const [baseUrl, setBaseUrl] = useState('')
-  const [model, setModel] = useState('')
-  const [secret, setSecret] = useState('')
-  const [cleanupModel, setCleanupModel] = useState('')
-  // Fields follow server values until edited; otherwise they remain empty on first
-  // render before the request returns.
-  useEffect(() => {
-    if (!settings) return
-    setBaseUrl(settings.sttBaseUrl)
-    setModel(settings.sttModel)
-    setSecret(settings.sttSecret)
-    setCleanupModel(settings.sttCleanupModel)
-  }, [settings])
+  const [settingUp, setSettingUp] = useState(false)
 
   if (!isAdmin) {
     return (
@@ -79,19 +37,71 @@ export function DictationSettingsPage() {
     )
   }
 
-  const urlValid = baseUrl === '' || /^https?:\/\//.test(baseUrl)
-  const configured =
-    settings !== undefined &&
-    settings.sttBaseUrl !== '' &&
-    settings.sttModel !== '' &&
-    settings.sttSecret !== ''
-  const dirty =
-    settings !== undefined &&
-    (baseUrl !== settings.sttBaseUrl ||
-      model !== settings.sttModel ||
-      secret !== settings.sttSecret ||
-      cleanupModel !== settings.sttCleanupModel)
+  const configured = Boolean(settings?.sttBaseUrl && settings.sttModel && settings.sttSecret)
   const secrets = secretList?.secrets ?? []
+
+  return (
+    <div className="flex flex-col gap-4">
+      <SettingsHeader title={t('stt.section.title')} description={t('stt.section.description')} hint={t('stt.how')} />
+
+      {settings ? (
+        <SettingsGroup>
+          <SettingsRow
+            icon={<Mic size={16} />}
+            title={configured ? dictationProviderOf(settings.sttBaseUrl)?.name ?? settings.sttBaseUrl : t('stt.state.off')}
+            detail={configured ? settings.sttModel : undefined}
+          >
+            {configured ? (
+              <Button size="sm" variant="ghost" icon={<RadioTower size={14} />} busy={test.isPending} onClick={() => test.mutate()}>
+                {t('stt.test.button')}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant={configured ? 'ghost' : 'primary'}
+              onClick={() => {
+                // A displayed test verdict applies only to the settings it tested.
+                test.reset()
+                setSettingUp(true)
+              }}
+            >
+              {t(configured ? 'stt.setup.change' : 'stt.setup.open')}
+            </Button>
+          </SettingsRow>
+        </SettingsGroup>
+      ) : null}
+
+      {test.error instanceof Error ? <Banner tone="critical">{test.error.message}</Banner> : null}
+      {test.data ? (
+        <Banner tone="positive">{t(test.data.cleanupTested ? 'stt.test.okCleanup' : 'stt.test.ok')}</Banner>
+      ) : null}
+
+      {/* Without any key stored there is nothing to assemble by hand: the setup window is the way in. */}
+      {configured || secrets.length > 0 ? (
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-1 px-1 py-1 text-sm text-ink-soft hover:text-ink [&::-webkit-details-marker]:hidden">
+            <ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden />
+            {t('stt.advanced')}
+          </summary>
+          <div className="mt-2">
+            <AdvancedForm secrets={secrets.map(({ name }) => name)} onSaved={() => test.reset()} />
+          </div>
+        </details>
+      ) : null}
+
+      <DictationSetupDialog open={settingUp} onOpenChange={setSettingUp} />
+    </div>
+  )
+}
+
+function AdvancedForm({ secrets, onSaved }: { secrets: string[]; onSaved: () => void }) {
+  const t = useTranslate()
+  const { data: settings } = useAppSettings()
+  const update = useUpdateAppSettings()
+  const [baseUrl, setBaseUrl] = useState('')
+  const [model, setModel] = useState('')
+  const [secret, setSecret] = useState('')
+  const [cleanupModel, setCleanupModel] = useState('')
 
   const reset = () => {
     if (!settings) return
@@ -100,137 +110,61 @@ export function DictationSettingsPage() {
     setSecret(settings.sttSecret)
     setCleanupModel(settings.sttCleanupModel)
   }
+  // Fields follow server values until edited, including those the setup window just wrote.
+  useEffect(reset, [settings])
+
+  const urlValid = baseUrl === '' || /^https?:\/\//.test(baseUrl)
+  const dirty =
+    settings !== undefined &&
+    (baseUrl !== settings.sttBaseUrl ||
+      model !== settings.sttModel ||
+      secret !== settings.sttSecret ||
+      cleanupModel !== settings.sttCleanupModel)
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsHeader title={t('stt.section.title')} description={t('stt.section.description')} hint={t('stt.how')} />
-
-      <SettingsForm
-        title={t('stt.provider.title')}
-        dirty={dirty}
-        busy={update.isPending}
-        invalid={!urlValid}
-        onSubmit={() => {
-          // A displayed test verdict applies only to the settings it tested.
-          test.reset()
-          update.mutate({
-            sttBaseUrl: baseUrl,
-            sttModel: model,
-            sttSecret: secret,
-            sttCleanupModel: cleanupModel,
-          })
-        }}
-        onReset={reset}
-        extra={<>
-          {/*
-           * Use saved settings, not the form: testing values unknown to the server would
-           * validate something different from what dictation uses.
-           */}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            icon={<RadioTower size={14} />}
-            disabled={!configured || dirty || test.isPending}
-            onClick={() => test.mutate()}
-          >
-            {t('stt.test.button')}
-          </Button>
-          {/* A disabled button without a visible reason looks broken; one line explains it. */}
-          {update.isSuccess && !dirty ? (
-            <span className="text-xs text-positive">{t('settings.saved')}</span>
-          ) : dirty ? (
-            <span className="text-xs text-ink-faint">{t('stt.test.saveFirst')}</span>
-          ) : settings && !configured ? (
-            <span className="text-xs text-ink-faint">{t('stt.test.needsConfig')}</span>
-          ) : null}
-        </>}
-      >
-        <div className="flex flex-wrap gap-1.5">
-          {PRESETS.map((preset) => (
-            <button
-              key={preset.name}
-              type="button"
-              onClick={() => {
-                setBaseUrl(preset.baseUrl)
-                setModel(preset.model)
-                setCleanupModel(preset.cleanupModel)
-              }}
-              className={cx(
-                'rounded-md border px-2 py-0.5 text-xs transition-colors',
-                preset.baseUrl === baseUrl && preset.model === model
-                  ? 'border-accent bg-accent-wash text-ink'
-                  : 'border-line text-ink-faint hover:border-line-strong hover:text-ink-soft',
-              )}
-            >
-              {preset.name}
-            </button>
-          ))}
-        </div>
-
-        <Field
-          label={t('stt.baseUrl.label')}
-          hint={t('stt.baseUrl.hint')}
-          error={urlValid ? undefined : t('stt.baseUrl.invalid')}
-          value={baseUrl}
-          spellCheck={false}
-          placeholder="https://api.mistral.ai/v1"
-          onChange={(event) => setBaseUrl(event.target.value)}
-        />
-
-        <Field
-          label={t('stt.model.label')}
-          value={model}
-          spellCheck={false}
-          placeholder="voxtral-mini-latest"
-          onChange={(event) => setModel(event.target.value)}
-        />
-
-        {secrets.length > 0 ? (
-          <Select
-            label={t('stt.secret.label')}
-            value={secret}
-            placeholder={t('stt.secret.placeholder')}
-            options={secrets.map(({ name }) => ({
-              value: name,
-              label: name,
-              icon: <KeyRound size={14} />,
-            }))}
-            onChange={setSecret}
-          />
-        ) : (
-          // A call to action, not an explanation: without a secret there is nothing to pick.
-          <Banner tone="info">
-            {t('stt.secret.none')}{' '}
-            <Link to="/settings/secrets" className="underline">
-              {t('stt.secret.manage')}
-            </Link>
-          </Banner>
-        )}
-
-        <Field
-          label={t('stt.cleanupModel.label')}
-          hint={t('stt.cleanupModel.hint')}
-          icon={<Sparkles size={14} />}
-          value={cleanupModel}
-          spellCheck={false}
-          placeholder="mistral-small-latest"
-          onChange={(event) => setCleanupModel(event.target.value)}
-        />
-
-        {update.error instanceof ApiRequestError ? (
-          <Banner tone="critical">{update.error.message}</Banner>
-        ) : null}
-
-        {test.error instanceof Error ? (
-          <Banner tone="critical">{test.error.message}</Banner>
-        ) : null}
-        {test.data ? (
-          <Banner tone="positive">
-            {test.data.cleanupTested ? t('stt.test.okCleanup') : t('stt.test.ok')}
-          </Banner>
-        ) : null}
-      </SettingsForm>
-    </div>
+    <SettingsForm
+      dirty={dirty}
+      busy={update.isPending}
+      invalid={!urlValid}
+      onSubmit={() =>
+        update.mutate(
+          { sttBaseUrl: baseUrl, sttModel: model, sttSecret: secret, sttCleanupModel: cleanupModel },
+          { onSuccess: onSaved },
+        )
+      }
+      onReset={reset}
+      extra={update.isSuccess && !dirty ? <span className="text-xs text-positive">{t('settings.saved')}</span> : null}
+    >
+      <Field
+        label={t('stt.baseUrl.label')}
+        hint={t('stt.baseUrl.hint')}
+        error={urlValid ? undefined : t('stt.baseUrl.invalid')}
+        value={baseUrl}
+        spellCheck={false}
+        onChange={(event) => setBaseUrl(event.target.value)}
+      />
+      <Field
+        label={t('stt.model.label')}
+        value={model}
+        spellCheck={false}
+        onChange={(event) => setModel(event.target.value)}
+      />
+      <Select
+        label={t('stt.secret.label')}
+        value={secret}
+        placeholder={t('stt.secret.placeholder')}
+        options={secrets.map((name) => ({ value: name, label: name, icon: <KeyRound size={14} /> }))}
+        onChange={setSecret}
+      />
+      <Field
+        label={t('stt.cleanupModel.label')}
+        hint={t('stt.cleanupModel.hint')}
+        icon={<Sparkles size={14} />}
+        value={cleanupModel}
+        spellCheck={false}
+        onChange={(event) => setCleanupModel(event.target.value)}
+      />
+      {update.error instanceof ApiRequestError ? <Banner tone="critical">{update.error.message}</Banner> : null}
+    </SettingsForm>
   )
 }

@@ -1249,9 +1249,8 @@ export const fr: Catalog = {
   'composer.dictate.denied': "L'accès au micro a été refusé par le navigateur.",
   'composer.dictate.failed': 'La transcription a échoué.',
   'composer.dictate.unconfigured.title': "La dictée n'est pas configurée",
-  'composer.dictate.unconfigured.body':
-    "Cette instance n'a pas encore de fournisseur de transcription. Un administrateur peut en brancher un depuis les réglages de dictée.",
-  'composer.dictate.unconfigured.action': 'Ouvrir les réglages',
+  'composer.dictate.unconfigured.body': "Demande à un administrateur de ce Sillage de l'activer.",
+  'composer.dictate.insecure': "Le navigateur n'ouvre le micro que sur une adresse HTTPS.",
   'composer.dictate.recording': 'Enregistrement en cours',
   'composer.dictate.silent': 'Aucun son capté. Vérifie le micro sélectionné.',
 
@@ -2217,7 +2216,7 @@ export const fr: Catalog = {
 
   // Dictation
   'stt.section.title': 'Dictée',
-  'stt.section.description': 'Dicter les prompts par une API de transcription au format OpenAI',
+  'stt.section.description': 'Dis tes prompts au lieu de les taper',
   'stt.adminOnly.title': 'Administrateurs uniquement',
   'stt.adminOnly.description': "Les réglages de dictée valent pour tous les comptes de l'instance.",
   'stt.provider.title': 'Fournisseur',
@@ -2228,8 +2227,6 @@ export const fr: Catalog = {
   'stt.model.label': 'Modèle de transcription',
   'stt.secret.label': "Clé d'API",
   'stt.secret.placeholder': 'Choisir un secret',
-  'stt.secret.none': "Aucun secret enregistré. Ajouter d'abord la clé d'API au dépôt de secrets.",
-  'stt.secret.manage': 'Ouvrir les secrets',
   'stt.cleanupModel.label': 'Modèle de nettoyage',
   'stt.cleanupModel.hint':
     'Modèle de chat du même fournisseur qui corrige les termes techniques et la ponctuation, et construit le lexique par projet. Vide pour couper la passe.',
@@ -2238,6 +2235,19 @@ export const fr: Catalog = {
   'stt.test.okCleanup': 'Fournisseur joint, modèles de transcription et de nettoyage opérationnels.',
   'stt.how':
     "L'audio part du navigateur au serveur Sillage, qui le relaie au fournisseur avec un court lexique du projet pour que les noms propres et les termes techniques sortent justes.",
+  'stt.setup.title': 'Configurer la dictée',
+  'stt.setup.open': 'Configurer',
+  'stt.setup.change': 'Changer',
+  'stt.setup.other': 'Autre',
+  'stt.setup.getKey': 'Obtenir une clé {provider}',
+  'stt.setup.submit': 'Activer',
+  'stt.setup.keyHint': 'Chiffrée, jamais réaffichée.',
+  'stt.setup.done': 'La dictée est prête.',
+  'stt.setup.doneNoCleanup': "La dictée est prête, sans nettoyage du texte : son modèle n'a pas répondu.",
+  'stt.setup.dictate': 'Dicter maintenant',
+  'stt.state.off': 'Non configurée',
+  'stt.advanced': 'Avancé',
+  'error.stt_key_rejected': "Le fournisseur a refusé cette clé. Vérifie que tu l'as copiée en entier.",
   'error.stt_not_configured': "La dictée n'est pas configurée sur cette instance.",
   'error.stt_secret_missing': "Le secret {name} n'existe pas.",
   'error.stt_provider_unreachable': 'Impossible de joindre {baseUrl} : {reason}.',
@@ -5857,8 +5867,6 @@ export const fr: Catalog = {
   'apiTokens.scope.mcp': "Outils de projet : historique, board, mémoire, consignes, services et lancements de sessions (REST et MCP)",
   'users.create.open': 'Créer un compte',
   'users.delete.body': "Refusé tant que le compte possède des projets ou des conversations. Ses sessions ouvertes sont déconnectées.",
-  'stt.test.needsConfig': "Enregistre d'abord une URL, un modèle et un secret.",
-  'stt.test.saveFirst': 'Enregistre avant de tester.',
   'checkpoint.summary.one': '{count} fichier changé par ce tour',
   'checkpoint.summary.many': '{count} fichiers changés par ce tour',
   'checkpoint.summary.truncated': '(liste partielle)',

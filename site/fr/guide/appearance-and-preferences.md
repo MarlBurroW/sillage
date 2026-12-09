@@ -73,12 +73,8 @@ Les sources actives sont relevées toutes les heures tant que l’actualité est
 
 ## Dictée
 
-La dictée te permet de dire un prompt à voix haute : le bouton micro du composeur, **Dicter un message**, enregistre, Sillage transcrit l’enregistrement et place le texte dans la zone de message, au curseur. Elle demande un fournisseur de transcription, qui est un réglage unique pour toute l’instance : c’est donc un administrateur qui le configure. Tant qu’il ne l’a pas fait, le bouton ouvre **La dictée n'est pas configurée**, avec **Ouvrir les réglages** qui mène à cette section.
+La dictée te permet de dire un prompt à voix haute : le bouton micro du composeur, **Dicter un message**, enregistre, Sillage transcrit l’enregistrement et place le texte dans la zone de message, au curseur. Elle demande un fournisseur de transcription, qui est un réglage unique pour toute l’instance : c’est donc un administrateur qui le configure. Le premier clic sur le micro ouvre **Configurer la dictée** : il y choisit un fournisseur, colle sa clé d’API et clique sur **Activer**.
 
-1. Ouvre **Réglages › Dictée** (administrateurs seulement).
-2. Saisis l’**URL de base de l'API** de n’importe quelle API de transcription compatible OpenAI et le **Modèle de transcription**. Laisse l’adresse vide pour désactiver la dictée.
-3. Choisis la **Clé d'API** parmi tes secrets : enregistre d’abord la clé dans **Réglages › Secrets** (voir [secrets-and-git](secrets-and-git.md)).
-4. Si tu veux, définis un **Modèle de nettoyage** : un modèle de conversation du même fournisseur qui corrige les termes techniques et la ponctuation, et construit un glossaire par projet. Laisse-le vide pour ignorer cette passe.
-5. Clique sur **Tester la connexion**.
+**Réglages › Dictée** (administrateurs seulement) montre le fournisseur en service, avec **Tester la connexion**, **Changer** et les champs **Avancé**. Les étapes sont dans [le composeur](composer-and-status-line.md).
 
 Les enregistrements vont du navigateur au serveur Sillage, qui les transmet au fournisseur avec un court glossaire du projet, pour que les noms et les termes techniques ressortent bien.

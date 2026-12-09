@@ -1259,9 +1259,8 @@ export const en = {
   'composer.dictate.denied': 'Microphone access was denied by the browser.',
   'composer.dictate.failed': 'Transcription failed.',
   'composer.dictate.unconfigured.title': 'Dictation is not set up',
-  'composer.dictate.unconfigured.body':
-    'This instance has no transcription provider yet. An administrator can plug one in from the dictation settings.',
-  'composer.dictate.unconfigured.action': 'Open the settings',
+  'composer.dictate.unconfigured.body': 'Ask an administrator of this Sillage to turn it on.',
+  'composer.dictate.insecure': 'The browser only opens the microphone on an HTTPS address.',
   'composer.dictate.recording': 'Recording in progress',
   'composer.dictate.silent': 'No sound picked up. Check the selected microphone.',
 
@@ -2226,7 +2225,7 @@ export const en = {
 
   // Dictation
   'stt.section.title': 'Dictation',
-  'stt.section.description': 'Dictate prompts through an OpenAI-compatible transcription API',
+  'stt.section.description': 'Speak your prompts instead of typing them',
   'stt.adminOnly.title': 'Administrators only',
   'stt.adminOnly.description': 'Dictation settings apply to every account on the instance.',
   'stt.provider.title': 'Provider',
@@ -2236,8 +2235,6 @@ export const en = {
   'stt.model.label': 'Transcription model',
   'stt.secret.label': 'API key',
   'stt.secret.placeholder': 'Pick a secret',
-  'stt.secret.none': 'No secret saved yet. Add the API key to the secret store first.',
-  'stt.secret.manage': 'Open secrets',
   'stt.cleanupModel.label': 'Cleanup model',
   'stt.cleanupModel.hint':
     'Chat model from the same provider that fixes technical terms and punctuation, and builds the per-project glossary. Empty turns the pass off.',
@@ -2246,6 +2243,19 @@ export const en = {
   'stt.test.okCleanup': 'Provider reached, transcription and cleanup models working.',
   'stt.how':
     'Recordings go from the browser to the Sillage server, which forwards them to the provider along with a short glossary of the project so names and technical terms come out right.',
+  'stt.setup.title': 'Set up dictation',
+  'stt.setup.open': 'Set up',
+  'stt.setup.change': 'Change',
+  'stt.setup.other': 'Other',
+  'stt.setup.getKey': 'Get a {provider} key',
+  'stt.setup.submit': 'Turn on',
+  'stt.setup.keyHint': 'Stored encrypted, never displayed again.',
+  'stt.setup.done': 'Dictation is ready.',
+  'stt.setup.doneNoCleanup': 'Dictation is ready, without text cleanup: its model did not answer.',
+  'stt.setup.dictate': 'Start dictating',
+  'stt.state.off': 'Not set up',
+  'stt.advanced': 'Advanced',
+  'error.stt_key_rejected': 'The provider refused this key. Check that you copied it whole.',
   'error.stt_not_configured': 'Dictation is not configured on this instance.',
   'error.stt_secret_missing': 'Secret {name} does not exist.',
   'error.stt_provider_unreachable': 'Could not reach {baseUrl}: {reason}.',
@@ -5866,8 +5876,6 @@ export const en = {
   'apiTokens.scope.mcp': "Project tools: history, board, memory, instructions, services and session launches (REST and MCP)",
   'users.create.open': 'Create an account',
   'users.delete.body': 'Refused while the account still owns projects or conversations. Its open sessions are signed out.',
-  'stt.test.needsConfig': 'Save a URL, a model and a secret first.',
-  'stt.test.saveFirst': 'Save before testing.',
   'checkpoint.summary.one': '{count} file changed in this turn',
   'checkpoint.summary.many': '{count} files changed in this turn',
   'checkpoint.summary.truncated': '(partial list)',

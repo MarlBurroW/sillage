@@ -85,12 +85,16 @@ Recordings go from the browser to the Sillage server, which forwards them to a t
 
 ### Set up dictation
 
-Dictation is off until an administrator connects a provider; without one, the microphone explains **Dictation is not set up** and offers **Open the settings**.
+Dictation is off until an administrator connects a transcription provider. Until then, the microphone opens **Set up dictation**; other accounts are told to ask an administrator.
 
-1. Store the provider's API key as a secret (**Settings › Secrets**).
-2. Open **Settings › Dictation**.
-3. Click a preset (Mistral, Groq or OpenAI) or fill **API base URL** (any OpenAI-compatible API; empty turns dictation off) and **Transcription model**, then pick the **API key** among the secrets.
-4. Optional: set a **Cleanup model**. This chat model from the same provider fixes terms and punctuation and builds the project glossary. Empty turns the pass off.
-5. Save, then click **Test the connection**.
+1. Click the microphone and pick Groq, Mistral, OpenAI or ElevenLabs.
+2. Follow the link to the provider's key page, create an API key and paste it under **API key**. If you restrict an ElevenLabs key, give it access to Speech to Text.
+3. Click **Turn on**. Sillage tries the key first and keeps it, encrypted, only if it works; then **Start dictating** starts right away.
+
+**Other** takes any OpenAI-compatible transcription API: give its **API base URL** and **Transcription model**.
+
+To change provider or check the connection later, open **Settings › Dictation**. There, **Advanced** holds the address, the models and the stored key. The **Cleanup model** is a chat model from the same provider that fixes terms and punctuation and builds the project glossary; empty turns that pass off. ElevenLabs has no such model: it drops hesitations itself, without the glossary. An empty address turns dictation off.
+
+On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses.
 
 The settings apply to every account on the instance. See [secrets and Git access](secrets-and-git.md).

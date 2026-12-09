@@ -183,14 +183,15 @@
 <p>Your browser asks for microphone access the first time; if you refuse, dictation reports it.</p>
 <p>Recordings go from the browser to the Sillage server, which forwards them to a transcription provider. In a project, Sillage also sends the current branch and, when a cleanup model is set, a short glossary of the project (names and technical terms read from files such as <code>README.md</code>, <code>CLAUDE.md</code> or <code>package.json</code>) so that your code's vocabulary comes out right.</p>
 <h3 id="set-up-dictation">Set up dictation<a class="anchor" href="#set-up-dictation" aria-label="Link to this section">#</a></h3>
-<p>Dictation is off until an administrator connects a provider; without one, the microphone explains <span class="ui-path"><span class="ui">Dictation is not set up</span></span> and offers <span class="ui-path"><span class="ui">Open the settings</span></span>.</p>
+<p>Dictation is off until an administrator connects a transcription provider. Until then, the microphone opens <span class="ui-path"><span class="ui">Set up dictation</span></span>; other accounts are told to ask an administrator.</p>
 <ol>
-<li>Store the provider's API key as a secret (<span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Secrets</span></span>).</li>
-<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Dictation</span></span>.</li>
-<li>Click a preset (Mistral, Groq or OpenAI) or fill <span class="ui-path"><span class="ui">API base URL</span></span> (any OpenAI-compatible API; empty turns dictation off) and <span class="ui-path"><span class="ui">Transcription model</span></span>, then pick the <span class="ui-path"><span class="ui">API key</span></span> among the secrets.</li>
-<li>Optional: set a <span class="ui-path"><span class="ui">Cleanup model</span></span>. This chat model from the same provider fixes terms and punctuation and builds the project glossary. Empty turns the pass off.</li>
-<li>Save, then click <span class="ui-path"><span class="ui">Test the connection</span></span>.</li>
+<li>Click the microphone and pick Groq, Mistral, OpenAI or ElevenLabs.</li>
+<li>Follow the link to the provider's key page, create an API key and paste it under <span class="ui-path"><span class="ui">API key</span></span>. If you restrict an ElevenLabs key, give it access to Speech to Text.</li>
+<li>Click <span class="ui-path"><span class="ui">Turn on</span></span>. Sillage tries the key first and keeps it, encrypted, only if it works; then <span class="ui-path"><span class="ui">Start dictating</span></span> starts right away.</li>
 </ol>
+<p><span class="ui-path"><span class="ui">Other</span></span> takes any OpenAI-compatible transcription API: give its <span class="ui-path"><span class="ui">API base URL</span></span> and <span class="ui-path"><span class="ui">Transcription model</span></span>.</p>
+<p>To change provider or check the connection later, open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Dictation</span></span>. There, <span class="ui-path"><span class="ui">Advanced</span></span> holds the address, the models and the stored key. The <span class="ui-path"><span class="ui">Cleanup model</span></span> is a chat model from the same provider that fixes terms and punctuation and builds the project glossary; empty turns that pass off. ElevenLabs has no such model: it drops hesitations itself, without the glossary. An empty address turns dictation off.</p>
+<p>On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses.</p>
 <p>The settings apply to every account on the instance. See <a href="secrets-and-git.html">secrets and Git access</a>.</p>
         </div>
         <footer class="guide-footer">

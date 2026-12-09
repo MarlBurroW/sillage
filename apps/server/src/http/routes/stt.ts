@@ -4,14 +4,17 @@ import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import type { Multipart } from '@fastify/multipart'
 import { projects } from '@sillage/db'
-import type { TranscriptionDto } from '@sillage/protocol'
+import { setupDictationBodySchema, type DictationSetupDto, type TranscriptionDto } from '@sillage/protocol'
 import type { SecretStore } from '../../secrets/store.js'
-import { readAppSettings } from '../../settings/app-settings.js'
+import { readAppSettings, writeAppSettings } from '../../settings/app-settings.js'
 import { projectLexicon, type ChatCall, type Lexicon } from '../../stt/lexicon.js'
-import { complete, transcribe, type SttProvider } from '../../stt/provider.js'
+import { complete, keyRejected, transcribe, type SttProvider } from '../../stt/provider.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
 import { requireAdmin, requireUser } from '../require-user.js'
+
+/** Where the guided setup keeps the key. A name of its own: replacing it can never break an MCP server that uses another key of the same provider. */
+const DICTATION_SECRET = 'DICTATION_API_KEY'
 
 /** Voice dictation sends browser audio to the configured OpenAI-compatible provider and returns composer-ready text. Two optional stages improve on raw Whisper: the transcription `prompt` receives the project lexicon (`stt/lexicon.ts`) and current branch to avoid phonetic corruption of proper names; a configured chat model then restores exact spellings and removes hesitations. Failures in either stage are silent because raw dictation is preferable to an error. */
 export function registerSttRoutes(
@@ -75,15 +78,55 @@ export function registerSttRoutes(
       { content, filename: file.filename || 'test.webm', mimeType: file.mimetype },
       {},
     )
-    if (cleanupModel) {
-      await complete(
-        { ...provider, model: cleanupModel },
-        'You are a connectivity check.',
-        'Reply with the single word OK.',
-      )
-    }
+    if (cleanupModel) await checkCleanup(provider, cleanupModel)
     return { cleanupTested: Boolean(cleanupModel) }
   })
+
+  /** Guided setup: try the given provider and key first, store them only once they work. A bad key therefore never replaces a working configuration. */
+  app.post('/api/stt/setup', async (request): Promise<DictationSetupDto> => {
+    requireAdmin(request)
+
+    const file = await request.file()
+    const content = file ? await file.toBuffer().catch(() => null) : null
+    if (!file || !content || content.byteLength === 0) {
+      throw badRequest('no_audio', 'No audio received.')
+    }
+    const body = setupDictationBodySchema.parse(
+      Object.fromEntries(
+        ['baseUrl', 'model', 'cleanupModel', 'apiKey'].map((name) => [name, textField(file.fields, name) ?? undefined]),
+      ),
+    )
+    // Anything else cannot travel in a header, and fetch would report an unreachable provider.
+    if (!/^[\x21-\x7e]+$/.test(body.apiKey)) throw keyRejected()
+
+    const provider: SttProvider = {
+      baseUrl: body.baseUrl.replace(/\/+$/, ''),
+      model: body.model,
+      apiKey: body.apiKey,
+    }
+    await transcribe(
+      provider,
+      { content, filename: file.filename || 'test.webm', mimeType: file.mimetype },
+      {},
+    )
+    // Cleanup is optional: without it dictation still works, so it must not block the setup.
+    const cleanup = !body.cleanupModel
+      ? 'none'
+      : await checkCleanup(provider, body.cleanupModel).then(() => 'ok' as const, () => 'failed' as const)
+
+    secrets.put(DICTATION_SECRET, body.apiKey)
+    writeAppSettings(ctx.db, {
+      sttBaseUrl: provider.baseUrl,
+      sttModel: provider.model,
+      sttSecret: DICTATION_SECRET,
+      sttCleanupModel: cleanup === 'ok' ? body.cleanupModel : '',
+    })
+    return { cleanup }
+  })
+}
+
+async function checkCleanup(provider: SttProvider, model: string): Promise<void> {
+  await complete({ ...provider, model }, 'You are a connectivity check.', 'Reply with the single word OK.')
 }
 
 /** Resolves settings into a ready-to-call client, including appropriate rejections. */

@@ -85,12 +85,16 @@ Les enregistrements vont du navigateur au serveur Sillage, qui les transmet à u
 
 ### Configurer la dictée
 
-La dictée est désactivée tant qu'un administrateur n'a pas relié un fournisseur ; sans lui, le micro affiche **La dictée n'est pas configurée** et propose **Ouvrir les réglages**.
+La dictée est désactivée tant qu'un administrateur n'a pas relié un fournisseur de transcription. D'ici là, le micro ouvre **Configurer la dictée** ; les autres comptes sont invités à demander à un administrateur.
 
-1. Enregistre la clé d'API du fournisseur comme secret (**Réglages › Secrets**).
-2. Ouvre **Réglages › Dictée**.
-3. Clique sur un préréglage (Mistral, Groq ou OpenAI) ou renseigne **URL de base de l'API** (toute API compatible OpenAI ; vide, la dictée est désactivée) et **Modèle de transcription**, puis choisis la **Clé d'API** parmi les secrets.
-4. Facultatif : renseigne un **Modèle de nettoyage**. Ce modèle de chat du même fournisseur corrige les termes et la ponctuation et construit le glossaire du projet. Vide, cette passe est désactivée.
-5. Enregistre, puis clique sur **Tester la connexion**.
+1. Clique sur le micro et choisis Groq, Mistral, OpenAI ou ElevenLabs.
+2. Suis le lien vers la page des clés du fournisseur, crée une clé d'API et colle-la sous **Clé d'API**. Si tu restreins une clé ElevenLabs, donne-lui l'accès à Speech to Text.
+3. Clique sur **Activer**. Sillage essaie d'abord la clé et ne la garde, chiffrée, que si elle fonctionne ; **Dicter maintenant** démarre ensuite aussitôt.
+
+**Autre** accepte toute API de transcription compatible OpenAI : donne son **URL de base de l'API** et son **Modèle de transcription**.
+
+Pour changer de fournisseur ou vérifier la connexion plus tard, ouvre **Réglages › Dictée**. **Avancé** y contient l'adresse, les modèles et la clé enregistrée. Le **Modèle de nettoyage** est un modèle de chat du même fournisseur qui corrige les termes et la ponctuation et construit le glossaire du projet ; vide, cette passe est désactivée. ElevenLabs n'a pas de modèle de ce type : il retire lui-même les hésitations, sans le glossaire. Une adresse vide coupe la dictée.
+
+Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples.
 
 Ces réglages s'appliquent à tous les comptes de l'instance. Vois [secrets et accès Git](secrets-and-git.md).

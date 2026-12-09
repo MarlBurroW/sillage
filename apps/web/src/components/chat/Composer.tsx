@@ -32,7 +32,6 @@ import {
   type McpServerStatus,
   type SlashCommandDto,
 } from '@sillage/protocol'
-import { useNavigate } from 'react-router-dom'
 import type { ContextState } from '../../lib/chat-fold'
 import { messageAttempt, readDraft, saveDraft } from '../../lib/composer-drafts'
 import { useComposerDrops, useComposerPrefill, useComposerReferences } from '../../lib/composer-ref'
@@ -48,7 +47,8 @@ import { useDictation, useSttEnabled } from '../../lib/stt'
 import { useTranslate } from '../../lib/i18n'
 import { useUpdateComposerLayout, useUserSettings } from '../../lib/user-settings'
 import { matchAgents, matchCommands, matchSkills, type PickerEntry } from '../../lib/composer-tokens'
-import { ConfirmDialog, cx } from '../ui'
+import { cx } from '../ui'
+import { DictationSetupDialog } from '../dictation/DictationSetupDialog'
 import { AttachmentTray } from './AttachmentTray'
 import { DictationStrip } from './DictationStrip'
 import { useAgentSettings } from './agent-settings'
@@ -581,7 +581,6 @@ export function Composer({
   // Keep the microphone visible when unconfigured: absence hides the feature; a dialog explains and
   // links to settings.
   const [sttNotice, setSttNotice] = useState(false)
-  const navigate = useNavigate()
 
   // Drops target the thread rather than the field: files land here with the same limits and errors
   // as paste or file selection.
@@ -1300,19 +1299,11 @@ export function Composer({
                 <ArrowUp size={17} strokeWidth={2.5} />
               </TooltipButton>
             </div>
-            <ConfirmDialog
-              open={sttNotice}
-              onOpenChange={setSttNotice}
-              title={t('composer.dictate.unconfigured.title')}
-              confirmLabel={t('composer.dictate.unconfigured.action')}
-              onConfirm={() => navigate('/settings/dictee')}
-            >
-              <p>{t('composer.dictate.unconfigured.body')}</p>
-            </ConfirmDialog>
-
           </div>
         </div>
       </form>
+      {/* Outside the form: React bubbles a dialog's submit through its portal, which would send the message. */}
+      <DictationSetupDialog open={sttNotice} onOpenChange={setSttNotice} onDictate={() => void dictation.toggle()} />
 
       <div className={cx("mx-auto flex sg-conversation-width items-start gap-2", concentration && "hidden")}>
         <ComposerInsert inputRef={textarea} disabled={disabled} project={Boolean(projectId)}

@@ -1,5 +1,5 @@
 ---
-source: 855e59d2c897
+source: 568df202bd19
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -88,12 +88,16 @@ Les enregistrements vont du navigateur au serveur Sillage, qui les transmet à u
 
 ### Configurer la dictée
 
-La dictée est désactivée tant qu'un administrateur n'a pas relié un fournisseur ; sans lui, le micro affiche {{ui:composer.dictate.unconfigured.title}} et propose {{ui:composer.dictate.unconfigured.action}}.
+La dictée est désactivée tant qu'un administrateur n'a pas relié un fournisseur de transcription. D'ici là, le micro ouvre {{ui:stt.setup.title}} ; les autres comptes sont invités à demander à un administrateur.
 
-1. Enregistre la clé d'API du fournisseur comme secret ({{ui:settings.title > settings.section.secrets}}).
-2. Ouvre {{ui:settings.title > settings.section.stt}}.
-3. Clique sur un préréglage (Mistral, Groq ou OpenAI) ou renseigne {{ui:stt.baseUrl.label}} (toute API compatible OpenAI ; vide, la dictée est désactivée) et {{ui:stt.model.label}}, puis choisis la {{ui:stt.secret.label}} parmi les secrets.
-4. Facultatif : renseigne un {{ui:stt.cleanupModel.label}}. Ce modèle de chat du même fournisseur corrige les termes et la ponctuation et construit le glossaire du projet. Vide, cette passe est désactivée.
-5. Enregistre, puis clique sur {{ui:stt.test.button}}.
+1. Clique sur le micro et choisis Groq, Mistral, OpenAI ou ElevenLabs.
+2. Suis le lien vers la page des clés du fournisseur, crée une clé d'API et colle-la sous {{ui:stt.secret.label}}. Si tu restreins une clé ElevenLabs, donne-lui l'accès à Speech to Text.
+3. Clique sur {{ui:stt.setup.submit}}. Sillage essaie d'abord la clé et ne la garde, chiffrée, que si elle fonctionne ; {{ui:stt.setup.dictate}} démarre ensuite aussitôt.
+
+{{ui:stt.setup.other}} accepte toute API de transcription compatible OpenAI : donne son {{ui:stt.baseUrl.label}} et son {{ui:stt.model.label}}.
+
+Pour changer de fournisseur ou vérifier la connexion plus tard, ouvre {{ui:settings.title > settings.section.stt}}. {{ui:stt.advanced}} y contient l'adresse, les modèles et la clé enregistrée. Le {{ui:stt.cleanupModel.label}} est un modèle de chat du même fournisseur qui corrige les termes et la ponctuation et construit le glossaire du projet ; vide, cette passe est désactivée. ElevenLabs n'a pas de modèle de ce type : il retire lui-même les hésitations, sans le glossaire. Une adresse vide coupe la dictée.
+
+Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples.
 
 Ces réglages s'appliquent à tous les comptes de l'instance. Vois [secrets et accès Git](secrets-and-git.md).

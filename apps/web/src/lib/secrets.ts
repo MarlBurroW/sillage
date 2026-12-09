@@ -8,7 +8,7 @@ import { api } from './api'
  * than pretend to display secrets.
  */
 
-const SECRETS_KEY = ['secrets']
+export const SECRETS_KEY = ['secrets']
 
 export function useSecrets(enabled: boolean) {
   return useQuery({

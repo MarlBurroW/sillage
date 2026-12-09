@@ -1,6 +1,6 @@
 import { HttpError } from '../http/errors.js'
 
-/** Minimal OpenAI-compatible API client, the common dialect of Groq, Mistral, OpenAI and self-hosted Whisper. No SDK: two endpoints suffice, and per-provider SDKs would defeat the shared format's purpose. */
+/** Minimal OpenAI-compatible API client, the common dialect of Groq, Mistral, OpenAI and self-hosted Whisper. ElevenLabs is the one exception, recognized by its address: its own transcription route and key header, and no chat models. No SDK: two endpoints suffice, and per-provider SDKs would defeat the shared format's purpose. */
 export interface SttProvider {
   /** No trailing slash, for example `https://api.mistral.ai/v1`. */
   baseUrl: string
@@ -45,19 +45,50 @@ async function requestTranscription(
   audio: AudioPayload,
   hints: TranscriptionHints,
 ): Promise<string> {
+  if (isElevenLabs(provider)) return requestElevenLabs(provider, audio, hints)
+
   const body = new FormData()
   body.append('model', provider.model)
   body.append('file', new Blob([audio.content], { type: audio.mimeType }), audio.filename)
   if (hints.prompt) body.append('prompt', hints.prompt)
-  if (hints.language) body.append('language', hints.language)
+  if (hints.language) {
+    // OpenAI's gpt-transcribe replaced the single field with a list and refuses the old one.
+    body.append(provider.model.startsWith('gpt-transcribe') ? 'languages[]' : 'language', hints.language)
+  }
 
   const payload = await call(provider, '/audio/transcriptions', {
     body,
     timeoutMs: 120_000,
   })
+  return transcriptOf(payload)
+}
+
+function transcriptOf(payload: unknown): string {
   const text = (payload as { text?: unknown }).text
   if (typeof text !== 'string') throw providerError('no transcript in the response')
   return text
+}
+
+/** Any of its regional hosts (`api.us.elevenlabs.io`, data residency). */
+function isElevenLabs(provider: SttProvider): boolean {
+  return URL.canParse(provider.baseUrl) && new URL(provider.baseUrl).hostname.endsWith('.elevenlabs.io')
+}
+
+/** `POST /speech-to-text`. No vocabulary bias: `keyterms` costs extra and takes terms, not the sentence `prompt` holds. */
+async function requestElevenLabs(
+  provider: SttProvider,
+  audio: AudioPayload,
+  hints: TranscriptionHints,
+): Promise<string> {
+  const body = new FormData()
+  body.append('model_id', provider.model)
+  body.append('file', new Blob([audio.content], { type: audio.mimeType }), audio.filename)
+  // A prompt wants neither « (laughter) » nor hesitations, and no cleanup model follows to drop them.
+  body.append('tag_audio_events', 'false')
+  // Scribe v1 refuses it.
+  if (!provider.model.startsWith('scribe_v1')) body.append('no_verbatim', 'true')
+  if (hints.language) body.append('language_code', hints.language)
+  return transcriptOf(await call(provider, '/speech-to-text', { body, timeoutMs: 120_000 }))
 }
 
 /** `POST /chat/completions` for lexicon generation and cleanup. */
@@ -66,10 +97,27 @@ export async function complete(
   system: string,
   user: string,
 ): Promise<string> {
+  try {
+    return await requestCompletion(provider, system, user, 0.2)
+  } catch (err) {
+    // Reasoning models may refuse any temperature but their own.
+    if (err instanceof HttpError && err.code === 'stt_provider_error') {
+      return requestCompletion(provider, system, user)
+    }
+    throw err
+  }
+}
+
+async function requestCompletion(
+  provider: SttProvider,
+  system: string,
+  user: string,
+  temperature?: number,
+): Promise<string> {
   const payload = await call(provider, '/chat/completions', {
     body: JSON.stringify({
       model: provider.model,
-      temperature: 0.2,
+      temperature,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
@@ -82,6 +130,11 @@ export async function complete(
     ?.message?.content
   if (typeof content !== 'string') throw providerError('no completion in the response')
   return content
+}
+
+/** Its own code: a mistyped key is the usual failure, and the raw provider body says it badly. */
+export function keyRejected(): HttpError {
+  return new HttpError(502, 'stt_key_rejected', 'The provider refused this API key.')
 }
 
 /** Always include `detail` because translated error codes interpolate it. */
@@ -99,7 +152,9 @@ async function call(
   const response = await fetch(`${provider.baseUrl}${path}`, {
     method: 'POST',
     headers: {
-      authorization: `Bearer ${provider.apiKey}`,
+      ...(isElevenLabs(provider)
+        ? { 'xi-api-key': provider.apiKey }
+        : { authorization: `Bearer ${provider.apiKey}` }),
       ...(options.contentType ? { 'content-type': options.contentType } : {}),
     },
     body: options.body,
@@ -112,6 +167,15 @@ async function call(
   })
 
   const text = await response.text()
+  // ElevenLabs answers 400 to a malformed key, and 401 to a valid one without credit or without the
+  // Speech to Text permission: there the provider's own words help, not « check your key ».
+  if (
+    !response.ok &&
+    (text.includes('invalid_api_key') ||
+      (response.status === 401 && !/missing_permissions|quota_exceeded/.test(text)))
+  ) {
+    throw keyRejected()
+  }
   if (!response.ok) {
     // Provider error bodies are the only diagnostic clue (incorrect
     // model, revoked key, quota): return it truncated rather than replace it.

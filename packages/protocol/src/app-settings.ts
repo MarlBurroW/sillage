@@ -29,7 +29,7 @@ export interface AppSettingsDto {
   autoArchiveDays: number
   autoArchiveSchedule: string
   /**
-   * Voice dictation through any OpenAI-compatible API (`/audio/transcriptions`).
+   * Voice dictation through any OpenAI-compatible API (`/audio/transcriptions`), or ElevenLabs.
    *
    * `sttSecret` names a stored secret, never the key itself: its value stays on the server.
    * Empty first three fields disable dictation; empty `sttCleanupModel` disables only the
@@ -122,6 +122,25 @@ export const updateAppSettingsBodySchema = z.object({
     .optional(),
   outsideFiles: z.boolean().optional(),
 })
+
+/**
+ * Everything dictation needs, sent at once by the guided setup. The key travels this way only: it
+ * is tried against the provider, then kept in the secret store.
+ */
+export const setupDictationBodySchema = z.object({
+  baseUrl: z
+    .string()
+    .trim()
+    .regex(/^https?:\/\//, 'Base URL must start with http:// or https://.'),
+  model: z.string().trim().min(1).max(200),
+  cleanupModel: z.string().trim().max(200).default(''),
+  apiKey: z.string().trim().min(1).max(1000),
+})
+
+export interface DictationSetupDto {
+  /** `failed`: dictation is on without its cleanup pass, whose model did not answer. */
+  cleanup: 'ok' | 'failed' | 'none'
+}
 
 /** Transcribed dictation result. */
 export interface TranscriptionDto {

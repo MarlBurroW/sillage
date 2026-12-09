@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AppSettingsDto, ArchiveRunDto } from '@sillage/protocol'
 import { api } from './api'
 
-const APP_SETTINGS_KEY = ['app-settings']
+export const APP_SETTINGS_KEY = ['app-settings']
 
 export function useAppSettings() {
   return useQuery({

@@ -106,6 +106,7 @@
     "test:board-feedback-ui": "node scripts/board-feedback-ui-check.mjs",
     "test:session-references-ui": "node scripts/session-references-ui-check.mjs",
     "test:git-access-ui": "node scripts/git-access-ui-check.mjs",
+    "test:dictation-ui": "node scripts/dictation-ui-check.mjs",
     "test:request-cards-ui": "node scripts/request-cards-ui-check.mjs",
     "test:sidebar-resize-ui": "node scripts/sidebar-resize-ui-check.mjs",
     "test:sidebar-ui": "node scripts/sidebar-ui-check.mjs",

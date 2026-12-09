@@ -176,14 +176,15 @@
 <p>Ton navigateur demande l'accès au micro la première fois ; si tu refuses, la dictée le signale.</p>
 <p>Les enregistrements vont du navigateur au serveur Sillage, qui les transmet à un fournisseur de transcription. Dans un projet, Sillage envoie aussi la branche courante et, quand un modèle de nettoyage est réglé, un court glossaire du projet (noms et termes techniques lus dans des fichiers comme <code>README.md</code>, <code>CLAUDE.md</code> ou <code>package.json</code>) pour que le vocabulaire de ton code soit bien écrit.</p>
 <h3 id="configurer-la-dictee">Configurer la dictée<a class="anchor" href="#configurer-la-dictee" aria-label="Lien vers cette section">#</a></h3>
-<p>La dictée est désactivée tant qu'un administrateur n'a pas relié un fournisseur ; sans lui, le micro affiche <span class="ui-path"><span class="ui ui-long">La dictée n'est pas configurée</span></span> et propose <span class="ui-path"><span class="ui">Ouvrir les réglages</span></span>.</p>
+<p>La dictée est désactivée tant qu'un administrateur n'a pas relié un fournisseur de transcription. D'ici là, le micro ouvre <span class="ui-path"><span class="ui">Configurer la dictée</span></span> ; les autres comptes sont invités à demander à un administrateur.</p>
 <ol>
-<li>Enregistre la clé d'API du fournisseur comme secret (<span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Secrets</span></span>).</li>
-<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Dictée</span></span>.</li>
-<li>Clique sur un préréglage (Mistral, Groq ou OpenAI) ou renseigne <span class="ui-path"><span class="ui">URL de base de l'API</span></span> (toute API compatible OpenAI ; vide, la dictée est désactivée) et <span class="ui-path"><span class="ui">Modèle de transcription</span></span>, puis choisis la <span class="ui-path"><span class="ui">Clé d'API</span></span> parmi les secrets.</li>
-<li>Facultatif : renseigne un <span class="ui-path"><span class="ui">Modèle de nettoyage</span></span>. Ce modèle de chat du même fournisseur corrige les termes et la ponctuation et construit le glossaire du projet. Vide, cette passe est désactivée.</li>
-<li>Enregistre, puis clique sur <span class="ui-path"><span class="ui">Tester la connexion</span></span>.</li>
+<li>Clique sur le micro et choisis Groq, Mistral, OpenAI ou ElevenLabs.</li>
+<li>Suis le lien vers la page des clés du fournisseur, crée une clé d'API et colle-la sous <span class="ui-path"><span class="ui">Clé d'API</span></span>. Si tu restreins une clé ElevenLabs, donne-lui l'accès à Speech to Text.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Activer</span></span>. Sillage essaie d'abord la clé et ne la garde, chiffrée, que si elle fonctionne ; <span class="ui-path"><span class="ui">Dicter maintenant</span></span> démarre ensuite aussitôt.</li>
 </ol>
+<p><span class="ui-path"><span class="ui">Autre</span></span> accepte toute API de transcription compatible OpenAI : donne son <span class="ui-path"><span class="ui">URL de base de l'API</span></span> et son <span class="ui-path"><span class="ui">Modèle de transcription</span></span>.</p>
+<p>Pour changer de fournisseur ou vérifier la connexion plus tard, ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Dictée</span></span>. <span class="ui-path"><span class="ui">Avancé</span></span> y contient l'adresse, les modèles et la clé enregistrée. Le <span class="ui-path"><span class="ui">Modèle de nettoyage</span></span> est un modèle de chat du même fournisseur qui corrige les termes et la ponctuation et construit le glossaire du projet ; vide, cette passe est désactivée. ElevenLabs n'a pas de modèle de ce type : il retire lui-même les hésitations, sans le glossaire. Une adresse vide coupe la dictée.</p>
+<p>Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples.</p>
 <p>Ces réglages s'appliquent à tous les comptes de l'instance. Vois <a href="secrets-and-git.html">secrets et accès Git</a>.</p>
         </div>
         <footer class="guide-footer">

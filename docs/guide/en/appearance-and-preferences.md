@@ -73,12 +73,8 @@ Enabled sources are checked hourly while news is on, and {{ui:news.recent}} list
 
 ## Dictation
 
-Dictation lets you speak a prompt: the composer's microphone button, {{ui:composer.dictate.start}}, records, Sillage transcribes the recording and puts the text in the message box at the cursor. It needs a transcription provider, which is one setting for the whole instance, so an administrator sets it up. Until then, the button opens {{ui:composer.dictate.unconfigured.title}}, with {{ui:composer.dictate.unconfigured.action}} leading to this section.
+Dictation lets you speak a prompt: the composer's microphone button, {{ui:composer.dictate.start}}, records, Sillage transcribes the recording and puts the text in the message box at the cursor. It needs a transcription provider, which is one setting for the whole instance, so an administrator sets it up: the first click on the microphone opens {{ui:stt.setup.title}}, where they pick a provider, paste its API key and click {{ui:stt.setup.submit}}.
 
-1. Open {{ui:settings.title > settings.section.stt}} (administrators only).
-2. Enter the {{ui:stt.baseUrl.label}} of any OpenAI-compatible transcription API and the {{ui:stt.model.label}}. Leave the address empty to turn dictation off.
-3. Pick the {{ui:stt.secret.label}} from your secrets: store the key first in {{ui:settings.title > settings.section.secrets}} (see [secrets-and-git](secrets-and-git.md)).
-4. Optionally set a {{ui:stt.cleanupModel.label}}: a chat model from the same provider that fixes technical terms and punctuation and builds a glossary per project. Leave it empty to skip the pass.
-5. Click {{ui:stt.test.button}}.
+{{ui:settings.title > settings.section.stt}} (administrators only) shows the provider in use, with {{ui:stt.test.button}}, {{ui:stt.setup.change}} and the {{ui:stt.advanced}} fields. See [the composer](composer-and-status-line.md) for the steps.
 
 Recordings go from the browser to the Sillage server, which forwards them to the provider with a short glossary of the project, so names and technical terms come out right.
