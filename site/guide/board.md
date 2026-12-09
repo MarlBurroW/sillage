@@ -46,6 +46,10 @@ then **Save** (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The description is Markdown
 Write `card:12` to reference another card: the reference becomes a link, and the target lists the
 card under **Referenced by**.
 
+To cite a card in a message, type `#` in the composer and pick it by number or title. The field
+shows it as `#12`, tinted, with the card's preview on hover; the agent receives `card:12`. A `#12`
+you type without picking stays plain text, as it usually means a pull request.
+
 Notes in the **Activity** tab hold what the next session cannot rediscover alone: a
 decision, a constraint, a dead end. You and the agents add them with **Add a note**.
 Attachments take up to 20 MB per file and agents can read them.

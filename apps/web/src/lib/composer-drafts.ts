@@ -1,6 +1,7 @@
 import { uuidv4 } from './uuid'
 import type { AttachmentDto } from '@sillage/protocol'
 import type { CodeCitation } from './code-citations'
+import type { EntitySpan } from './composer-references'
 
 export interface MessageAttempt {
   id: string
@@ -30,6 +31,8 @@ export interface ComposerDraft {
   skills: string[]
   /** Lines cited from the editor or a diff, with their comments. Absent in drafts saved before. */
   citations?: CodeCitation[]
+  /** Card and session labels in `text`, sent as references. */
+  entities?: EntitySpan[]
 }
 
 const EMPTY: ComposerDraft = { text: '', attachments: [], mentions: [], skills: [] }

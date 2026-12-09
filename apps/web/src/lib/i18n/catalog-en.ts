@@ -1226,7 +1226,6 @@ export const en = {
   'sessionRef.loading': 'Loading sessions…',
   'sessionRef.empty': 'No matching session.',
   'sessionRef.archived': 'Archived',
-  'sessionRef.attached': 'Referenced sessions',
   'sessionRef.unavailable': 'Session unavailable',
   'sessionRef.open': 'Open session',
   'sessionRef.copy': 'Copy reference',

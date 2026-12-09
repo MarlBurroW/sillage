@@ -11,13 +11,13 @@ import {
   useState,
   type ClipboardEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import {
   DEFAULT_COMPOSER_LAYOUT,
   sessionMentionAt,
   sessionReference,
-  cardReference,
   sessionReferenceRanges,
   type ConversationDto,
   MAX_ATTACHMENTS_PER_MESSAGE,
@@ -42,7 +42,7 @@ import { CitationTray } from './CitationTray'
 import { ContextMeter } from './ContextMeter'
 import { ComposerInsert, useComposerPlaceholder, type ComposerPrefix } from './ComposerInsert'
 import { discardAttachment, uploadAttachment } from '../../lib/attachments'
-import { useCardSuggestions } from '../../lib/cards'
+import { useCards, useCardSuggestions } from '../../lib/cards'
 import { mentionPath, useFileSuggestions, type FileMatchDto } from '../../lib/files'
 import { useDictation, useSttEnabled } from '../../lib/stt'
 import { useTranslate } from '../../lib/i18n'
@@ -59,11 +59,16 @@ import { SkillsControl } from './SkillsControl'
 import { CardPicker } from './CardPicker'
 import { MentionPicker } from './MentionPicker'
 import { SessionPicker } from './SessionPicker'
-import { SessionReference } from './SessionReference'
+import { SessionPreviewAt } from './SessionReference'
+import { CardPreview } from '../board/CardRefPreview'
 import { matchSessions, useSessionReferences } from '../../lib/session-references'
 import { tourAnchor } from '../tour/steps'
 import { ComposerHighlights } from './ComposerHighlights'
-import { highlightRanges, mentionsIn } from '../../lib/composer-highlights'
+import { highlightRanges, mentionsIn, withoutOverlaps } from '../../lib/composer-highlights'
+import {
+  caretOutside, entityAtCaret, entityLabel, entityRanges, entityToDelete, remapSpans, toDisplay, toWire,
+  type EntityRange, type EntityReference, type EntitySpan, type KnownEntities,
+} from '../../lib/composer-references'
 import { recallStep, type Recall } from '../../lib/composer-history'
 
 /** The `@...` mention around the cursor. */
@@ -142,6 +147,9 @@ function defaultPastedName(mimeType: string): string {
  */
 const PASTE_AS_FILE_LINES = 40
 const PASTE_AS_FILE_CHARS = 4000
+
+/** As in the thread: a pointer passing over a card or session label does not open its preview. */
+const ENTITY_HOVER_DELAY_MS = 250
 
 /** Beyond this height scroll the field instead of consuming the conversation. */
 const MAX_TEXTAREA_PX = 200
@@ -273,7 +281,33 @@ export function Composer({
   const [sessionToken, setSessionToken] = useState<MentionToken | null>(null)
   const { sessions: referenceSessions, anyProject: referencesAnyProject, loading: searchingSessions } = useSessionReferences(projectId)
   const sessionSuggestions = useMemo(() => matchSessions(referenceSessions, sessionToken?.query ?? '', draftKey), [referenceSessions, sessionToken, draftKey])
-  const referencedIds = useMemo(() => [...new Set(sessionReferenceRanges(text, window.location.origin).filter(ref => projectId === null || referencesAnyProject || !ref.projectId || ref.projectId === projectId).filter(ref => ref.explicit || referenceSessions.has(ref.id)).map(ref => ref.id))], [text, referenceSessions, projectId, referencesAnyProject])
+  const { data: projectCards } = useCards(projectId ?? undefined)
+  const cardsByNumber = useMemo(() => new Map((projectCards ?? []).map((card) => [card.number, card])), [projectCards])
+  const knownEntities = useMemo<KnownEntities>(
+    () => ({ cards: cardsByNumber, sessions: referenceSessions, origin: window.location.origin }),
+    [cardsByNumber, referenceSessions],
+  )
+  /**
+   * Card and session labels with the text they were placed in (see composer-references). Each
+   * change of the field carries them along, one edit at a time, before the next paint.
+   */
+  const [placed, setPlaced] = useState<{ text: string; spans: EntitySpan[] }>(() => ({ text: restored.text || initialText, spans: restored.entities ?? [] }))
+  const spans = placed.text === text ? placed.spans : remapSpans(placed.text, text, placed.spans)
+  useLayoutEffect(() => {
+    setPlaced((current) => current.text === text ? current : { text, spans: remapSpans(current.text, text, current.spans) })
+  }, [text])
+  const entities = useMemo(() => entityRanges(text, spans, knownEntities), [text, spans, knownEntities])
+  /** Replace the field together with its labels, when a whole message or a pick arrives. */
+  const fill = (next: string, nextSpans: EntitySpan[]) => {
+    setText(next)
+    setPlaced({ text: next, spans: nextSpans })
+  }
+  /** Ranges of `value` once the labels follow it there, for handlers that run before it renders. */
+  const entitiesIn = (value: string) => value === text ? entities : entityRanges(value, remapSpans(text, value, spans), knownEntities)
+  /** Preview of a card or session in the field, under the pointer or at the caret. */
+  const [entityPreview, setEntityPreview] = useState<{ range: EntityRange; rect: DOMRect; by: 'pointer' | 'caret' } | null>(null)
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (hoverTimer.current) clearTimeout(hoverTimer.current) }, [])
   const [cardToken, setCardToken] = useState<MentionToken | null>(null)
   const [sigil, setSigil] = useState<SigilToken | null>(null)
   // Shared by suggestion lists: tokens are mutually exclusive, since no cursor position opens @, /,
@@ -290,6 +324,10 @@ export function Composer({
    */
   const [invoked, setInvoked] = useState<Set<string>>(() => new Set(restored.skills))
   const textarea = useRef<HTMLTextAreaElement>(null)
+  const field = useRef<HTMLDivElement>(null)
+  /** Last caret position, and whether a pointer placed the current one (see keepCaretOutside). */
+  const lastCaret = useRef<number | null>(null)
+  const pointerCaret = useRef(false)
   const recall = useRef<Recall>(null)
   /** Attachments made from a long paste: they alone offer to go back into the field as text. */
   const [pasted, setPasted] = useState<Set<string>>(() => new Set())
@@ -362,8 +400,21 @@ export function Composer({
       attachments, citations,
       mentions: [...mentioned],
       skills: [...invoked],
+      entities: spans,
     })
-  }, [draftKey, text, attachments, citations, mentioned, invoked, failedAttempt])
+  }, [draftKey, text, attachments, citations, mentioned, invoked, failedAttempt, spans])
+
+  // A forked message arrives with its references written out: show them by label once their
+  // targets are known, unless the user started editing meanwhile.
+  const labelInitial = useRef(!restored.text && initialText.length > 0)
+  useEffect(() => {
+    if (!labelInitial.current || (projectId && !projectCards) || searchingSessions) return
+    labelInitial.current = false
+    if (text !== initialText) return
+    const display = toDisplay(text, knownEntities)
+    if (display.text !== text) fill(display.text, display.spans)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the targets load
+  }, [projectCards, searchingSessions, knownEntities])
 
   const { data: files, isFetching: searching, isError: searchFailed } = useFileSuggestions(
     projectId,
@@ -424,19 +475,23 @@ export function Composer({
     })
   }
 
+  /** Put a picked card or session in place of the token typed to find it, as its label. */
+  const placeEntity = (token: { start: number; end: number }, entity: EntityReference): number => {
+    const label = entityLabel(entity)
+    const next = `${text.slice(0, token.start)}${label} ${text.slice(token.end)}`
+    fill(next, [...remapSpans(text, next, spans), { start: token.start, end: token.start + label.length, entity }])
+    return token.start + label.length + 1
+  }
+
   /**
-   * Replace the current token with the selected card. Write only its number, which the server can
-   * resolve; inserting titles would freeze text that may later change.
+   * Replace the current token with the selected card, shown `#12` and sent `card:12`. Only its
+   * number leaves: the server resolves it, where a title would freeze text that may later change.
    */
   const pickCard = (card: CardLinkDto) => {
     const node = textarea.current
     if (!cardToken || !node) return
 
-    const reference = cardReference(card.number)
-    const next = `${text.slice(0, cardToken.start)}${reference} ${text.slice(cardToken.end)}`
-    const caret = cardToken.start + reference.length + 1
-
-    setText(next)
+    const caret = placeEntity(cardToken, { kind: 'card', number: card.number })
     setCardToken(null)
     requestAnimationFrame(() => {
       node.focus()
@@ -447,10 +502,7 @@ export function Composer({
   const pickSession = (session: ConversationDto) => {
     const node = textarea.current
     if (!sessionToken || !node) return
-    const reference = sessionReference(session.id)
-    const next = `${text.slice(0, sessionToken.start)}${reference} ${text.slice(sessionToken.end)}`
-    const caret = sessionToken.start + reference.length + 1
-    setText(next)
+    const caret = placeEntity(sessionToken, { kind: 'session', id: session.id, title: session.title })
     setSessionToken(null)
     requestAnimationFrame(() => { node.focus(); node.setSelectionRange(caret, caret) })
   }
@@ -543,8 +595,11 @@ export function Composer({
   // rule here rather than requiring every future composer caller to copy it.
   /** Resources that leave with the message, tinted in place (see ComposerHighlights). */
   const highlights = useMemo(
-    () => highlightRanges(text, { mentions: [...mentioned, ...agents.map((agent) => agent.name)], skills: invoked, commands: commands.map((command) => command.name) }),
-    [text, mentioned, invoked, commands, agents],
+    () => withoutOverlaps([
+      ...highlightRanges(text, { mentions: [...mentioned, ...agents.map((agent) => agent.name)], skills: invoked, commands: commands.map((command) => command.name) }),
+      ...entities,
+    ]),
+    [text, mentioned, invoked, commands, agents, entities],
   )
   // These CLIs publish their skills among their slash commands: one prefix reaches both.
   const combinedCommands = config.agent === 'claude' || config.agent === 'grok' || config.agent === 'copilot'
@@ -554,6 +609,76 @@ export function Composer({
   )
   const placeholder = useComposerPlaceholder({ disabled })
 
+  /** The tinted span of a label in the layer under the field: the textarea draws no element per word. */
+  const markOf = (start: number) => field.current?.querySelector<HTMLElement>(`[data-composer-highlights] mark[data-start="${start}"]`) ?? null
+
+  /**
+   * The caret on a label shows what it cites, by keyboard or touch, once the layer has caught up
+   * with the text. A touch on a label leaves the caret at either edge: both count then.
+   */
+  const followCaret = (ranges: readonly EntityRange[], caret: number) => {
+    const node = textarea.current
+    const collapsed = node && document.activeElement === node && node.selectionStart === node.selectionEnd
+    const range = !collapsed ? null
+      : pointerCaret.current ? ranges.find((entry) => entry.start <= caret && caret <= entry.end) ?? null
+        : entityAtCaret(ranges, caret)
+    if (!range) {
+      setEntityPreview((current) => current?.by === 'caret' ? null : current)
+      return
+    }
+    requestAnimationFrame(() => {
+      const rect = markOf(range.start)?.getBoundingClientRect()
+      if (rect) setEntityPreview({ range, rect, by: 'caret' })
+    })
+  }
+
+  /**
+   * Keep a collapsed caret out of labels, as around a chip: a letter typed inside would silently
+   * turn the reference back into text. Keys move from the last caret; a pointer has no direction.
+   */
+  const keepCaretOutside = (node: HTMLTextAreaElement): boolean => {
+    const caret = node.selectionStart
+    const from = pointerCaret.current ? null : lastCaret.current
+    lastCaret.current = caret
+    if (caret !== node.selectionEnd) return false
+    const to = caretOutside(entitiesIn(node.value), caret, from)
+    if (to === null) return false
+    node.setSelectionRange(to, to)
+    lastCaret.current = to
+    return true
+  }
+
+  /** The textarea lies over the layer: find the label under the pointer from the layer's boxes. */
+  const hoverField = (event: MouseEvent<HTMLTextAreaElement>) => {
+    let hit: { range: EntityRange; rect: DOMRect } | null = null
+    for (const range of entities) {
+      for (const rect of markOf(range.start)?.getClientRects() ?? []) {
+        if (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) hit = { range, rect }
+      }
+    }
+    if (hit && entityPreview?.range.start === hit.range.start) return
+    if (hoverTimer.current) clearTimeout(hoverTimer.current)
+    if (!hit) {
+      setEntityPreview((current) => current?.by === 'pointer' ? null : current)
+      return
+    }
+    const found = hit
+    hoverTimer.current = setTimeout(() => setEntityPreview({ ...found, by: 'pointer' }), ENTITY_HOVER_DELAY_MS)
+  }
+  const leaveField = () => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current)
+    setEntityPreview((current) => current?.by === 'pointer' ? null : current)
+  }
+
+  /** The same previews as the thread's references; none once the label is gone. */
+  const shownPreview = entityPreview && entities.some((range) => range.start === entityPreview.range.start && range.end === entityPreview.range.end) ? entityPreview : null
+  const previewEntity = shownPreview?.range.entity
+  const previewCard = previewEntity?.kind === 'card' ? cardsByNumber.get(previewEntity.number) : undefined
+  const previewSession = previewEntity?.kind === 'session' ? referenceSessions.get(previewEntity.id) : undefined
+  const entityPreviewNode = !shownPreview ? null
+    : previewCard ? <CardPreview shown={{ card: previewCard, rect: shownPreview.rect }} />
+      : previewSession ? <SessionPreviewAt conversation={previewSession} rect={shownPreview.rect} /> : null
+
   const syncToken = (value: string, caret: number | null) => {
     const position = caret ?? value.length
     const dismissed = dismissedSessionToken.current
@@ -562,7 +687,11 @@ export function Composer({
       setSessionToken(sessionMentionAt(value, position))
     }
     setToken(mentionAt(value, position))
-    setCardToken(cardAt(value, position))
+    // The caret at the end of a placed `#12` is not someone looking for a card.
+    const card = cardAt(value, position)
+    const ranges = entitiesIn(value)
+    setCardToken(card && !ranges.some((range) => range.kind === 'card' && !range.raw && range.start === card.start && range.end === card.end) ? card : null)
+    followCaret(ranges, position)
     // Prefixes without published CLI entries open no list: better offer nothing than announce
     // emptiness for every dollar sign in a cited shell command.
     const found = sigilAt(value, position)
@@ -635,7 +764,9 @@ export function Composer({
   ) => {
     if (!canSend) return
 
-    let value = text.trim()
+    // Labels become references before trimming, which would shift their positions.
+    const shown = { text, spans }
+    let value = toWire(text, entities).trim()
     const sent = attachments
     // Mentions or skills deleted from text after selection must not be sent: current text is
     // authoritative, not previous clicks.
@@ -671,7 +802,7 @@ export function Composer({
     } catch (err) {
       // Silent send failures look like dead buttons: restore contents and display every failure cause.
       setFailedAttempt(attempt)
-      setText(value)
+      fill(shown.text, shown.spans)
       setAttachments(sent)
       setCitations(cited)
       setMentioned(new Set(paths))
@@ -758,7 +889,19 @@ export function Composer({
     if (files.length === 0) {
       const pastedText = event.clipboardData.getData('text/plain')
       const lines = pastedText.split('\n').length
-      if (lines < PASTE_AS_FILE_LINES && pastedText.length < PASTE_AS_FILE_CHARS) return
+      if (lines < PASTE_AS_FILE_LINES && pastedText.length < PASTE_AS_FILE_CHARS) {
+        // A copied `card:12` or session address lands as its label, as if picked.
+        const display = toDisplay(pastedText, knownEntities)
+        if (display.spans.length === 0) return
+        event.preventDefault()
+        const node = event.currentTarget
+        const start = node.selectionStart
+        const next = `${text.slice(0, start)}${display.text}${text.slice(node.selectionEnd)}`
+        const caret = start + display.text.length
+        fill(next, [...remapSpans(text, next, spans), ...display.spans.map((span) => ({ ...span, start: span.start + start, end: span.end + start }))])
+        requestAnimationFrame(() => node.setSelectionRange(caret, caret))
+        return
+      }
       event.preventDefault()
       const name = t('composer.paste.filename', { lines })
       void addFiles([new File([pastedText], name, { type: 'text/plain' })]).then((added) => {
@@ -777,6 +920,7 @@ export function Composer({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    pointerCaret.current = false
     // Open lists capture navigation and confirmation first or Enter would send instead of insert.
     // Mutually exclusive tokens allow only one list at a time.
     if (event.nativeEvent.isComposing) return
@@ -839,13 +983,29 @@ export function Composer({
       }
     }
 
-    if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+    if ((event.key === 'Backspace' || event.key === 'Delete') && !event.altKey && !event.metaKey && !event.ctrlKey) {
       const node = event.currentTarget
-      const move = recallStep(event.key, { history, recall: recall.current, text, caretStart: node.selectionStart, caretEnd: node.selectionEnd })
+      const range = node.selectionStart === node.selectionEnd ? entityToDelete(entities, node.selectionStart, event.key) : null
+      if (range) {
+        event.preventDefault()
+        const next = `${text.slice(0, range.start)}${text.slice(range.end)}`
+        setText(next)
+        syncToken(next, range.start)
+        requestAnimationFrame(() => node.setSelectionRange(range.start, range.start))
+        return
+      }
+    }
+
+    // Only from an empty field or while browsing (see recallStep): recalled messages show their
+    // references by label, so the history is read in that form too.
+    if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && (text.length === 0 || recall.current !== null)) {
+      const node = event.currentTarget
+      const shownHistory = history.map((entry) => toDisplay(entry, knownEntities))
+      const move = recallStep(event.key, { history: shownHistory.map((entry) => entry.text), recall: recall.current, text, caretStart: node.selectionStart, caretEnd: node.selectionEnd })
       if (move) {
         event.preventDefault()
         recall.current = move.recall
-        setText(move.text)
+        fill(move.text, move.recall === null ? [] : shownHistory[move.recall]?.spans ?? [])
         // Caret at the end, as a shell does; the next ↑ first walks up a multi-line message.
         requestAnimationFrame(() => node.setSelectionRange(move.text.length, move.text.length))
         return
@@ -989,16 +1149,12 @@ export function Composer({
             onInline={(id) => void inlineAttachment(id)}
           />
 
-          {referencedIds.length > 0 && <div className="flex flex-wrap gap-1 px-2 py-1" aria-label={t('sessionRef.attached')}>
-            {referencedIds.map(id => <SessionReference key={id} id={id} conversation={referenceSessions.get(id)} loading={searchingSessions} />)}
-          </div>}
-
           {dictation.state === 'recording' && dictation.analyser ? (
             <DictationStrip analyser={dictation.analyser} onStop={() => void dictation.toggle()} />
           ) : null}
 
           {/* Hide rather than unmount during dictation to preserve cursor insertion position. */}
-          <div className={cx('relative', dictation.state === 'recording' && 'hidden')}>
+          <div ref={field} className={cx('relative', dictation.state === 'recording' && 'hidden')}>
           <ComposerHighlights text={text} ranges={highlights} textarea={textarea} className={TEXT_BOX} />
           <textarea
             ref={textarea}
@@ -1010,15 +1166,20 @@ export function Composer({
             }}
             // The cursor can enter or leave existing @ mentions without text changes: suggestions
             // follow cursor movement too.
-            onSelect={(event) =>
-              syncToken(event.currentTarget.value, event.currentTarget.selectionStart)
-            }
+            onSelect={(event) => {
+              if (!keepCaretOutside(event.currentTarget)) syncToken(event.currentTarget.value, event.currentTarget.selectionStart)
+            }}
+            onPointerDown={() => { pointerCaret.current = true }}
             onBlur={() => {
               setToken(null)
               setCardToken(null)
               setSessionToken(null)
               setSigil(null)
+              setEntityPreview(null)
             }}
+            onMouseMove={hoverField}
+            onMouseLeave={leaveField}
+            onScroll={() => setEntityPreview(null)}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             aria-controls={sessionToken ? 'session-suggestions' : undefined}
@@ -1034,6 +1195,7 @@ export function Composer({
               variant === 'draft' && 'min-h-28',
             )}
           />
+          {entityPreviewNode}
           </div>
 
           <div ref={bar} className={cx('flex items-center gap-1', split && 'flex-wrap')}>

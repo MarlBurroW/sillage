@@ -51,7 +51,7 @@ The original is untouched. The chosen message comes back in the branch's compose
 
 ## Reference another conversation
 
-Type `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: a `session:` reference is inserted, and the sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the {{ui:composer.insert.trigger}} menu under the composer also offers {{ui:composer.insert.session}}. {{ui:sessionRef.copy}} in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.
+Type `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: the field shows its title, tinted, with the session's details on hover, and the agent receives a `session:` reference. The title goes as one piece: <kbd>Backspace</kbd> removes it whole. The sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the {{ui:composer.insert.trigger}} menu under the composer also offers {{ui:composer.insert.session}}. {{ui:sessionRef.copy}} in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.
 
 References in your messages and in the agent's replies show the session's title, agent and state, and open the original thread. An agent receiving a reference can read that conversation through its Sillage tools.
 

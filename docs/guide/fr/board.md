@@ -1,5 +1,5 @@
 ---
-source: 23c77ba129f1
+source: ac9bb85acce2
 title: Planifier le travail sur le board du projet
 nav: Board
 summary: Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.
@@ -51,6 +51,10 @@ Clique sur une carte pour l’ouvrir dans un panneau à droite, avec trois ongle
 <kbd>Ctrl</kbd>+<kbd>Entrée</kbd>). La description est en Markdown. Écris `card:12` pour référencer
 une autre carte : la référence devient un lien, et la carte visée la liste sous
 {{ui:board.card.referencedBy}}.
+
+Pour citer une carte dans un message, tape `#` dans le composeur et choisis-la par numéro ou par
+titre. Le champ l’affiche `#12`, teinté, avec l’aperçu de la carte au survol ; l’agent reçoit
+`card:12`. Un `#12` tapé sans le choisir reste du texte, car il désigne en général une pull request.
 
 Les notes de l’onglet {{ui:board.card.activity}} gardent ce que la session suivante ne retrouvera pas
 seule : une décision, une contrainte, une impasse. Toi et les agents les ajoutez avec

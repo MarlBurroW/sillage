@@ -1,11 +1,11 @@
 /**
  * Spans of composer text that leave with the message as more than text: files picked from `@`
- * suggestions (sent as mentions), skills picked from `$` suggestions, and a leading `/command`
- * the CLI knows. Typed look-alikes are not resolved and stay plain, so a highlight means the
- * resource is attached.
+ * suggestions (sent as mentions), skills picked from `$` suggestions, a leading `/command` the
+ * CLI knows, and cited cards and sessions (see composer-references). Typed look-alikes are not
+ * resolved and stay plain, so a highlight means the resource is attached.
  */
 
-export type HighlightKind = 'mention' | 'skill' | 'command'
+export type HighlightKind = 'mention' | 'skill' | 'command' | 'card' | 'session'
 
 export interface HighlightRange {
   start: number
@@ -21,14 +21,25 @@ function endsAt(text: string, index: number): boolean {
   return next !== '.' || !/[\w]/.test(text[index + 1] ?? '')
 }
 
-function occurrences(text: string, token: string, kind: HighlightKind): HighlightRange[] {
-  const ranges: HighlightRange[] = []
+/** Whether `text[start, end)` stands as a whole token: after a space or an opening mark, before a boundary. */
+export function isWholeToken(text: string, start: number, end: number): boolean {
+  const before = text[start - 1]
+  if (before !== undefined && !/\s|[([{"'`]/.test(before)) return false
+  return endsAt(text, end)
+}
+
+/** Start of every whole-token occurrence of `token`. */
+export function tokenStarts(text: string, token: string): number[] {
+  const starts: number[] = []
+  if (!token) return starts
   for (let start = text.indexOf(token); start >= 0; start = text.indexOf(token, start + 1)) {
-    const before = text[start - 1]
-    if (before !== undefined && !/\s|[([{"'`]/.test(before)) continue
-    if (endsAt(text, start + token.length)) ranges.push({ start, end: start + token.length, kind })
+    if (isWholeToken(text, start, start + token.length)) starts.push(start)
   }
-  return ranges
+  return starts
+}
+
+function occurrences(text: string, token: string, kind: HighlightKind): HighlightRange[] {
+  return tokenStarts(text, token).map((start) => ({ start, end: start + token.length, kind }))
 }
 
 /**
@@ -52,9 +63,13 @@ export function highlightRanges(
   if (command && new Set(commands).has(command[1]!) && endsAt(text, command[0].length)) {
     ranges.push({ start: 0, end: command[0].length, kind: 'command' })
   }
-  // Longest first so a path containing another keeps one span; then in text order.
-  ranges.sort((a, b) => a.start - b.start || b.end - a.end)
-  const kept: HighlightRange[] = []
-  for (const range of ranges) if (!kept.length || range.start >= kept[kept.length - 1]!.end) kept.push(range)
+  return withoutOverlaps(ranges)
+}
+
+/** In text order without overlaps; where spans start together the longest wins, so a path containing another keeps one span. */
+export function withoutOverlaps<T extends HighlightRange>(ranges: T[]): T[] {
+  const sorted = [...ranges].sort((a, b) => a.start - b.start || b.end - a.end)
+  const kept: T[] = []
+  for (const range of sorted) if (!kept.length || range.start >= kept[kept.length - 1]!.end) kept.push(range)
   return kept
 }

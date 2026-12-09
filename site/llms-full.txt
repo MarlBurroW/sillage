@@ -1052,7 +1052,7 @@ The original is untouched. The chosen message comes back in the branch's compose
 
 ### Reference another conversation
 
-Type `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: a `session:` reference is inserted, and the sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the **Shortcuts** menu under the composer also offers **Session**. **Copy reference** in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.
+Type `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: the field shows its title, tinted, with the session's details on hover, and the agent receives a `session:` reference. The title goes as one piece: <kbd>Backspace</kbd> removes it whole. The sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the **Shortcuts** menu under the composer also offers **Session**. **Copy reference** in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.
 
 References in your messages and in the agent's replies show the session's title, agent and state, and open the original thread. An agent receiving a reference can read that conversation through its Sillage tools.
 
@@ -1771,6 +1771,10 @@ Click a card to open it in a panel on the right, with three tabs: **Details**
 then **Save** (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The description is Markdown.
 Write `card:12` to reference another card: the reference becomes a link, and the target lists the
 card under **Referenced by**.
+
+To cite a card in a message, type `#` in the composer and pick it by number or title. The field
+shows it as `#12`, tinted, with the card's preview on hover; the agent receives `card:12`. A `#12`
+you type without picking stays plain text, as it usually means a pull request.
 
 Notes in the **Activity** tab hold what the next session cannot rediscover alone: a
 decision, a constraint, a dead end. You and the agents add them with **Add a note**.

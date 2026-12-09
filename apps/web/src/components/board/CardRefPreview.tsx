@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'r
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import type { CardDto } from '@sillage/protocol'
+import { anchoredPosition } from '../../lib/anchored'
 import { cardHref } from '../../lib/card-refs'
 import { useTranslate } from '../../lib/i18n'
 import { COLUMN_DOTS, columnLabel } from './columns'
@@ -74,19 +75,17 @@ export function useCardRefPreview(projectId: string | null, cards: Map<number, C
   return { handlers, preview: shown ? <CardPreview shown={shown} /> : null }
 }
 
-function CardPreview({ shown }: { shown: Shown }) {
+/** Column, title and excerpt of a card, next to the text that cites it. Also shown from the composer. */
+export function CardPreview({ shown }: { shown: Shown }) {
   const t = useTranslate()
   const { card, rect } = shown
   const excerpt = card.description.trim().replace(/\s+/g, ' ')
   const issue = card.external && !card.external.detached ? card.external : null
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - WIDTH_PX - 8))
-  const below = rect.bottom + ROOM_PX < window.innerHeight
-  const position = below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }
 
   return createPortal(
     <div
       role="tooltip"
-      style={{ left, width: WIDTH_PX, ...position }}
+      style={anchoredPosition(rect, WIDTH_PX, ROOM_PX)}
       className="surface pointer-events-none fixed z-50 flex flex-col gap-2 rounded-lg border border-line p-3 text-left shadow-pop"
     >
       <div className="flex items-center gap-2 text-[0.6875rem] text-ink-faint">

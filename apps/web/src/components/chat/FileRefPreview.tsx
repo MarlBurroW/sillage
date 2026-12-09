@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { anchoredPosition } from '../../lib/anchored'
 import { lineTarget, type RevealTarget } from '../../lib/editor-reveal'
 import { splitLines, useCurrentFileText } from '../../lib/file-excerpt'
 import { useTranslate } from '../../lib/i18n'
@@ -118,10 +119,7 @@ function FileRefPreview({ scope, shown, onOpen }: { scope: WorkspaceScope; shown
   const { path, spec, target, rect, pinned } = shown
   const file = useCurrentFileText(scope, path)
 
-  const width = Math.min(WIDTH_PX, window.innerWidth - 16)
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
-  const below = rect.bottom + ROOM_PX < window.innerHeight
-  const position = below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }
+  const position = anchoredPosition(rect, WIDTH_PX, ROOM_PX)
 
   const lines = file.data === undefined ? [] : splitLines(file.data)
   const start = Math.min(Math.max(target.line, 1), Math.max(lines.length, 1))
@@ -137,7 +135,7 @@ function FileRefPreview({ scope, shown, onOpen }: { scope: WorkspaceScope; shown
     <div
       role={pinned ? 'dialog' : 'tooltip'}
       data-file-ref-preview=""
-      style={{ left, width, ...position }}
+      style={position}
       className={`surface fixed z-50 flex flex-col overflow-hidden rounded-lg border border-line text-left shadow-pop ${pinned ? '' : 'pointer-events-none'}`}
     >
       <div className="flex min-h-8 items-center gap-2 border-b border-line px-3 font-mono text-[0.6875rem] text-ink-faint">

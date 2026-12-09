@@ -1,8 +1,10 @@
 import { Info, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import type { ConversationDto } from '@sillage/protocol'
 import { sessionReference } from '@sillage/protocol'
+import { anchoredPosition } from '../../lib/anchored'
 import { useLiveBackground, useLiveLoops, useLiveMetrics, useLiveStatus } from '../../lib/conversation-status'
 import { useTranslate } from '../../lib/i18n'
 import { sessionHref } from '../../lib/session-references'
@@ -19,6 +21,24 @@ function ReferenceDetails({ conversation }: { conversation: ConversationDto }) {
   const metrics = useLiveMetrics(conversation.id) ?? conversation.metrics
   const signals = useMemo(() => buildSidebarSignals({ status, background, loops }), [status, background, loops])
   return <SessionDetails conversation={conversation} metrics={metrics} signals={signals} />
+}
+
+/** Same width as the sidebar's session preview; its height decides whether it opens above. */
+const PREVIEW_WIDTH_PX = 400
+const PREVIEW_ROOM_PX = 320
+
+/**
+ * The details a reference shows on hover, opened from a span of text that is not an element of
+ * its own (the composer's field). Ignores the pointer, like the card preview.
+ */
+export function SessionPreviewAt({ conversation, rect }: { conversation: ConversationDto; rect: DOMRect }) {
+  return createPortal(
+    <div role="tooltip" style={anchoredPosition(rect, PREVIEW_WIDTH_PX, PREVIEW_ROOM_PX)}
+      className="session-preview-tooltip pointer-events-none fixed z-50 max-h-[60vh]">
+      <ReferenceDetails conversation={conversation} />
+    </div>,
+    document.body,
+  )
 }
 
 /** Navigation and details have separate targets, including on touch screens. */

@@ -50,7 +50,7 @@ L'original n'est pas touché. Le message choisi revient dans le composeur de la 
 
 ## Référencer une autre conversation
 
-Tape `@@` dans le composeur pour chercher des sessions par titre, agent ou identifiant. Choisis-en une avec <kbd>Entrée</kbd> ou <kbd>Tab</kbd> : une référence `session:` est insérée, et le message envoyé l'affiche comme un lien avec un aperçu. Les sessions archivées apparaissent dès que tu tapes une recherche. Dans une conversation de projet, le menu **Raccourcis** sous le composeur propose aussi **Session**. **Copier la référence**, dans le menu d'une session, copie sa référence pour la coller où tu veux, et une adresse de conversation Sillage collée fonctionne aussi.
+Tape `@@` dans le composeur pour chercher des sessions par titre, agent ou identifiant. Choisis-en une avec <kbd>Entrée</kbd> ou <kbd>Tab</kbd> : le champ affiche son titre, teinté, avec le détail de la session au survol, et l'agent reçoit une référence `session:`. Le titre forme un bloc : <kbd>Retour arrière</kbd> l'efface d'un coup. Le message envoyé l'affiche comme un lien avec un aperçu. Les sessions archivées apparaissent dès que tu tapes une recherche. Dans une conversation de projet, le menu **Raccourcis** sous le composeur propose aussi **Session**. **Copier la référence**, dans le menu d'une session, copie sa référence pour la coller où tu veux, et une adresse de conversation Sillage collée fonctionne aussi.
 
 Les références dans tes messages et dans les réponses de l'agent montrent le titre, l'agent et l'état de la session, et ouvrent le fil d'origine. Un agent qui reçoit une référence peut lire cette conversation avec ses outils Sillage.
 

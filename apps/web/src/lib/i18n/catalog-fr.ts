@@ -1216,7 +1216,6 @@ export const fr: Catalog = {
   'sessionRef.loading': 'Chargement des sessions…',
   'sessionRef.empty': 'Aucune session ne correspond.',
   'sessionRef.archived': 'Archivée',
-  'sessionRef.attached': 'Sessions référencées',
   'sessionRef.unavailable': 'Session indisponible',
   'sessionRef.open': 'Ouvrir la session',
   'sessionRef.copy': 'Copier la référence',
