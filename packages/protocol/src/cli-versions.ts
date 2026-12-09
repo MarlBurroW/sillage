@@ -34,7 +34,7 @@ export interface PreferredCliRelease {
 
 export const PREFERRED_CLI_RELEASES: Record<AgentKind, PreferredCliRelease> = {
   claude: { package: '@anthropic-ai/claude-code', version: '2.1.337' },
-  codex: { package: '@openai/codex', version: '0.174.0' },
+  codex: { package: '@openai/codex', version: '0.175.0' },
   // OpenCode 2 moved to another package. Its first start migrates the machine's 1.x session
   // database in place (sessions keep their IDs, 1.x still reads it), see docs/OPENCODE.md.
   opencode: { package: '@opencode/cli', version: '2.4.6', alsoSupported: ['1.19.5'], replaces: ['opencode-ai'] },

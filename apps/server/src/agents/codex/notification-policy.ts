@@ -153,4 +153,6 @@ export const NOTIFICATION_POLICY: Record<string, 'handled' | 'notice' | 'ignore'
   'thread/prediction/updated': 'ignore',
   // Partial results of thread/search/stream (0.171), a method Sillage never calls.
   'thread/search/partial': 'ignore',
+  // Provisional text of a thread/sample request (0.175), a method Sillage never calls.
+  'thread/sample/textDelta': 'ignore',
 } satisfies Record<ServerNotification['method'], 'handled' | 'notice' | 'ignore'>
