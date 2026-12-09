@@ -1579,6 +1579,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experimental/mcp/{server}/app/resource": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read MCP App resource
+         * @description Read a resource of an MCP server for its MCP App's view shown in a Session, such as the view's own ui:// document. Resources other than ui:// ones are asked for as the read_mcp_resource tool asks. Requires the mcp_apps flag. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.mcp.app.resource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/mcp/{server}/app/call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call MCP tool from an MCP App
+         * @description Call a tool of an MCP server for its MCP App's view shown in a Session, asking for permission as the model's call of the tool would. Only tools the server lets its app call run; a failed call returns a result with isError. Requires the mcp_apps flag. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.mcp.app.call"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experimental/client-mcp/token": {
         parameters: {
             query?: never;
@@ -3513,6 +3553,9 @@ export interface components {
                     model?: components["schemas"]["Config.ModelShort"] | null;
                 };
             };
+            experimental?: {
+                mcp_apps?: boolean | null;
+            };
         };
         "Config.ModelShort": string;
         "ConfigShell.Option": {
@@ -3641,6 +3684,7 @@ export interface components {
                 google_ai_plan?: boolean;
                 browser_stream_tunnel?: boolean;
                 rich_media?: boolean;
+                mcp_apps?: boolean;
                 video_generate?: boolean | {
                     model?: components["schemas"]["Config.ModelShort"] | {
                         providerID: string;
@@ -7004,6 +7048,38 @@ export interface components {
             value: components["schemas"]["Credential.Value"];
             activate?: boolean;
         };
+        "Mcp.AppCallResult": {
+            isError: boolean;
+            content: Record<string, unknown>[];
+            structuredContent?: unknown;
+            _meta?: Record<string, unknown>;
+        };
+        McpServerNotFoundErrorEncoded: {
+            /** @enum {string} */
+            _tag: "McpServerNotFoundError";
+            server: string;
+            message: string;
+        };
+        "Mcp.ResourceContent": {
+            server: string;
+            uri: string;
+            contents: components["schemas"]["Mcp.ResourceContentPart"][];
+        };
+        "Mcp.ResourceContentPart": {
+            /** @enum {string} */
+            type: "text";
+            uri: string;
+            text: string;
+            mimeType?: string;
+            _meta?: Record<string, unknown>;
+        } | {
+            /** @enum {string} */
+            type: "blob";
+            uri: string;
+            blob: string;
+            mimeType?: string;
+            _meta?: Record<string, unknown>;
+        };
         "Mcp.ResourceCatalog": {
             resources: components["schemas"]["Mcp.Resource"][];
             templates: components["schemas"]["Mcp.ResourceTemplate"][];
@@ -7021,12 +7097,6 @@ export interface components {
             uri: string;
             description?: string;
             mimeType?: string;
-        };
-        McpServerNotFoundErrorEncoded: {
-            /** @enum {string} */
-            _tag: "McpServerNotFoundError";
-            server: string;
-            message: string;
         };
         "Mcp.Server": {
             name: string;
@@ -13637,6 +13707,153 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.mcp.app.resource": {
+        parameters: {
+            query?: {
+                location?: {
+                    /** @description Absolute path of the directory. */
+                    directory?: string | null;
+                } & unknown;
+            };
+            header?: never;
+            path: {
+                server: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sessionID: components["schemas"]["Session.ID"] & unknown;
+                    uri: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        location: components["schemas"]["Location.PublicRef"];
+                        data: components["schemas"]["Mcp.ResourceContent"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
+                };
+            };
+            /** @description McpServerNotFoundError | SessionNotFoundError | LocationNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServerNotFoundErrorEncoded"] | components["schemas"]["SessionNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.mcp.app.call": {
+        parameters: {
+            query?: {
+                location?: {
+                    /** @description Absolute path of the directory. */
+                    directory?: string | null;
+                } & unknown;
+            };
+            header?: never;
+            path: {
+                server: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sessionID: components["schemas"]["Session.ID"] & unknown;
+                    name: string & unknown;
+                    arguments?: Record<string, unknown> | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        location: components["schemas"]["Location.PublicRef"];
+                        data: components["schemas"]["Mcp.AppCallResult"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
+                };
+            };
+            /** @description SessionNotFoundError | LocationNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
                 };
             };
         };
