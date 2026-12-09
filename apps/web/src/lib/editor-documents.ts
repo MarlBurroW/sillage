@@ -36,6 +36,12 @@ const DEVICE_BUDGET = 2_000_000
 const documents = new Map<string, Document>()
 const listeners = new Set<() => void>()
 const recovered = new Set<string>()
+/**
+ * Documents whose file changed while they were loading or saving. The change used to be dropped:
+ * the reread in flight could have started before the write, and the tab then kept the old text
+ * until the next change, which made following an agent's edits work only some of the time.
+ */
+const changedWhileBusy = new Set<string>()
 const dirty = (document: Document) => document.file !== null && document.content !== document.file.content
 const keyOf = (userId: string, scope: string, path: string) => PREFIX + JSON.stringify([userId, scope, path])
 
@@ -145,6 +151,7 @@ async function load(key: string, scope: string, path: string, discard: boolean) 
   } catch (error) {
     update(key, { error: { kind: 'read', message: error instanceof Error ? error.message : translate('editor.error.read') } })
   } finally { update(key, { loading: false }) }
+  if (changedWhileBusy.delete(key)) await refresh(key, scope, path)
 }
 
 async function save(key: string, scope: string, path: string, force: boolean) {
@@ -164,6 +171,7 @@ async function save(key: string, scope: string, path: string, force: boolean) {
   } finally { update(key, { saving: false }) }
   // Fetch what is on disk now, so the draft can be compared with it.
   if (stale) await load(key, scope, path, false)
+  else if (changedWhileBusy.delete(key)) await refresh(key, scope, path)
 }
 
 /**
@@ -173,7 +181,11 @@ async function save(key: string, scope: string, path: string, force: boolean) {
  */
 async function refresh(key: string, scope: string, path: string) {
   const before = read(key)
-  if (!before.file || before.loading || before.saving) return
+  if (before.loading || before.saving) {
+    changedWhileBusy.add(key)
+    return
+  }
+  if (!before.file) return
   // Unreachable server: the next change or return to the page tries again.
   const latest = await readFingerprint(scope, path).then(({ fingerprint }) => fingerprint, () => undefined)
   if (latest === undefined) return

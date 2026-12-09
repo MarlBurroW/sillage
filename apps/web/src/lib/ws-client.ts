@@ -343,6 +343,11 @@ class WsClient {
       // Threads catch up using cursors; statuses have no backing log and must be reread separately.
       if (this.opened) {
         for (const watcher of this.statusWatchers) watcher.onResync()
+        // Disk changes made while disconnected were never reported: reread every watched
+        // directory and open file, as if each had changed.
+        for (const [scope, paths] of this.treePaths) {
+          for (const path of paths.keys()) for (const listener of this.treeListeners) listener(scope, path)
+        }
       }
       this.opened = true
       this.broadcastConnection(true)
