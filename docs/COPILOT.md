@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.122**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.123**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,9 +8,9 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** to **1.0.122** were then compared with it on the
+cover the same ground; **1.0.117** to **1.0.123** were then compared with it on the
 scripted provider only (see [1.0.117](#10117), [1.0.118](#10118), [1.0.119](#10119),
-[1.0.120](#10120), [1.0.121](#10121) and [1.0.122](#10122)):
+[1.0.120](#10120), [1.0.121](#10121), [1.0.122](#10122) and [1.0.123](#10123)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -428,6 +428,43 @@ real jump from 1.0.116. What differs:
 - The release notes say new prompts no longer wait for background sub-agents' shell
   commands or permission requests. Sillage already ends the reply on `assistant.idle`, so
   this only shortens what Copilot itself kept pending; nothing to adapt.
+
+## 1.0.123
+
+Compared with 1.0.122 on the scripted provider (9 Dec 2026), with fresh `COPILOT_HOME`
+and `COPILOT_CACHE_HOME` folders; no signed-in turn. The `initialize` and `session/new`
+answers, the command list, the tools and system prompt sent to the model, and the frames
+of a turn with a shell call in Plan mode are identical. `CopilotRunner` itself drove both
+binaries, and resumed under 1.0.123 sessions written by 1.0.116 (the host's real
+version) and by 1.0.122, with their history. What differs:
+
+- **Skill budget warning.** When the skills offered to the model exceed
+  `SKILL_CHAR_BUDGET` (15,000 characters by default), 1.0.123 sends a `session.warning`
+  of type `skill_budget` during `session/new` ("30 of 43 skills exceeded the 15,000-character
+  skill prompt budget and were partially or completely redacted…") and repeats it as an
+  agent message chunk without a message ID. The runner already turns it into one
+  `copilot_warning_skill_budget` notice and drops the echo. The redaction itself is not
+  new: 1.0.122 redacted silently. The 25 skills of the host's global library stay under
+  the budget; a library about twice that size crosses it.
+- `session.skills_loaded` gains optional `truncation` and per-skill `truncated` fields.
+  They never reach an ACP client in that case: a `session.skills_loaded` notification over
+  32 KB is replaced by `{omitted: "too-large", bytes, limit}` (also on 1.0.122). The
+  runner then gets no `skills` array: the library's skills are still offered (Sillage
+  lists them itself), but skills Copilot found on its own (the repository's, the user's)
+  are reachable only as slash commands.
+- `copilot help config` lists `programmaticToolCalling` (off by default, read at start):
+  the model may call tools from a short program through `run_program`. Sillage does not
+  turn it on. `tool.execution_*` already carried `programToolCallId` before.
+- `session-events.schema.json` adds two experimental events for a "flex" service tier,
+  `assistant.service_tier_wait` and `session.service_tier_changed`, and `retryAfterSeconds`
+  on errors (`flex_capacity_unavailable`). The tier is set only through the SDK's
+  `session.model.setServiceTier`, which ACP does not expose, so Sillage never sees them.
+  `api.schema.json` adds other internal SDK methods.
+- `copilot help environment` documents Session Memory rollover, which replaces compaction
+  for some models (`mai-code-2`); not probed, since no such model is in the scripted
+  catalog.
+- The release notes say the "Disabled tools" notice no longer lands in assistant replies
+  under `copilot --acp`. Sillage passes no tool filter, so it never received it.
 
 ## Sources
 
