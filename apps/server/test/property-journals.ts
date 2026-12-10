@@ -101,8 +101,8 @@ type Step =
   | { kind: 'diffs'; patches: string[] }
   /** A permission or a question; unanswered, the end of the turn expires it. */
   | { kind: 'prompt'; question: boolean; blocking: boolean; answered: boolean }
-  /** A sub-agent: its spawning call, its task, its own output, and a report that may come after the turn. */
-  | { kind: 'agent'; text: string[]; background: boolean; reported: 'in-turn' | 'later' | 'never' }
+  /** A sub-agent: its spawning call, its task, its own output, and a report that may come after the turn. `twice` is a report the CLI announces again once resumed, as Claude does for agents a restart cut. */
+  | { kind: 'agent'; text: string[]; background: boolean; reported: 'in-turn' | 'later' | 'never' | 'twice' }
   /** A message queued during the turn, leaving at its end unless cancelled or still waiting. */
   | { kind: 'queued'; fate: 'sent' | 'cancelled' | 'waiting' }
   | { kind: 'event'; event: SillageEvent }
@@ -112,7 +112,7 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 5, arbitrary: fc.record({ kind: fc.constant('tool' as const), output: fc.array(word, { maxLength: 4 }), completed: fc.boolean(), reuse: fc.boolean(), thread, edits: fc.boolean() }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('diffs' as const), patches: fc.array(word, { minLength: 1, maxLength: 4 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('prompt' as const), question: fc.boolean(), blocking: fc.boolean(), answered: fc.boolean() }) },
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant('agent' as const), text: fc.array(word, { maxLength: 3 }), background: fc.boolean(), reported: fc.constantFrom('in-turn' as const, 'later' as const, 'never' as const) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('agent' as const), text: fc.array(word, { maxLength: 3 }), background: fc.boolean(), reported: fc.constantFrom('in-turn' as const, 'later' as const, 'never' as const, 'twice' as const) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('queued' as const), fate: fc.constantFrom('sent' as const, 'cancelled' as const, 'waiting' as const) }) },
   { weight: 3, arbitrary: fc.oneof(planUpdated, commandsUpdated, skillsUpdated, mcpUpdated, usageUpdated, notice, thinkingProgress, suggestion, injected, sessionStarted,
     fc.constant(parsed({ type: 'error', code: 'send_failed', message: 'failed', recoverable: true }))).map((event) => ({ kind: 'event' as const, event })) },
@@ -163,6 +163,8 @@ export const cliThread = (maxTurns = 6): fc.Arbitrary<{ events: SillageEvent[]; 
   let returned = false
   /** Sub-agents whose report comes after their turn. */
   let late: string[] = []
+  /** Sub-agents reported in their turn and announced again in the next. */
+  let again: string[] = []
   let waiting: string[] = []
   turns.forEach((entry, index) => {
     // A conversation opens with a request: edits before any user message have nothing to be grouped under.
@@ -200,6 +202,8 @@ export const cliThread = (maxTurns = 6): fc.Arbitrary<{ events: SillageEvent[]; 
     }
     for (const task of late) push({ type: 'task.completed', taskId: task, status: 'completed', summary: 'reported late' })
     late = []
+    for (const task of again) push({ type: 'task.completed', taskId: task, status: 'stopped', summary: 'did not finish before the previous session ended' })
+    again = []
     const pending: { id: string; question: boolean }[] = []
     for (const part of entry.steps) {
       if (part.kind === 'event') events.push(part.event)
@@ -236,10 +240,12 @@ export const cliThread = (maxTurns = 6): fc.Arbitrary<{ events: SillageEvent[]; 
         push({ type: 'task.progress', taskId: task, activity: 'working', toolUses: 1, totalTokens: 10, durationMs: 100 })
         if (part.background) push({ type: 'background.updated', tasks: [{ id: task, kind: 'agent', description: call }] })
         // A backgrounded agent's call returns at once; a tracked one returns with its result.
-        if (part.background || part.reported === 'in-turn') push({ type: 'tool.completed', toolCallId: call, output: 'launched', isError: false, durationMs: 5 })
-        if (part.reported === 'in-turn') {
+        const inTurn = part.reported === 'in-turn' || part.reported === 'twice'
+        if (part.background || inTurn) push({ type: 'tool.completed', toolCallId: call, output: 'launched', isError: false, durationMs: 5 })
+        if (inTurn) {
           push({ type: 'task.completed', taskId: task, status: 'completed', summary: 'done' })
           if (part.background) push({ type: 'background.updated', tasks: [] })
+          if (part.reported === 'twice') again.push(task)
         } else if (part.reported === 'later') late.push(task)
       } else {
         const id = `queued-${queue += 1}`

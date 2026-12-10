@@ -269,3 +269,31 @@ test('a later batch of the projection knows that the last message already has it
   assert.deepEqual(stored.checkpoints.map((checkpoint) => [checkpoint.key, checkpoint.openerId]), [['k1', 'u1'], ['k2', 'u2']])
   assert.deepEqual(unordered(stored), unordered(reference(shared.log, id, true)))
 })
+
+// Reduced from a real journal: after a daemon restart, the resumed CLI announced again the agents
+// the restart had cut, in a batch that no longer held their reports.
+test('a task reported again in a later batch of the projection keeps a single report', () => {
+  const id = shared.conversation()
+  const task = { id: 'task-1', kind: 'agent', description: 'explore' }
+  write(shared.log, id, [
+    { type: 'message.completed', messageId: 'u1', role: 'user', blocks: [{ type: 'text', text: 'go' }], parentToolCallId: null },
+    { type: 'turn.started' },
+    { type: 'tool.started', toolCallId: 'call-1', name: 'Agent', input: { description: 'explore' }, parentToolCallId: null },
+    { type: 'task.started', taskId: 'task-1', toolCallId: 'call-1', kind: 'agent', description: 'explore', workflowName: null },
+    { type: 'background.updated', tasks: [task] },
+    { type: 'tool.completed', toolCallId: 'call-1', output: 'launched', isError: false, durationMs: 5 },
+    { type: 'session.ended', reason: 'interrupted' },
+    { type: 'task.completed', taskId: 'task-1', status: 'stopped', summary: 'stopped with the daemon', durationMs: null, ambient: false },
+    // The report is no longer the last item, which every batch reloads.
+    { type: 'message.completed', messageId: 'u2', role: 'user', blocks: [{ type: 'text', text: 'resume' }], parentToolCallId: null },
+  ])
+  const projection = new ThreadProjection(shared.db, shared.log)
+  while (!projection.advance(id));
+  write(shared.log, id, [{ type: 'task.completed', taskId: 'task-1', status: 'stopped', summary: 'did not finish before the previous session ended', durationMs: null, ambient: false }])
+  while (!projection.advance(id));
+
+  const stored = projected(projection, id)
+  assert.equal(stored.items.filter((item) => item.kind === 'task').length, 1)
+  assert.deepEqual(unordered(stored), unordered(reference(shared.log, id, true)))
+})
+

@@ -2,7 +2,7 @@ import { setImmediate as yieldLoop } from 'node:timers/promises'
 import { sql } from 'drizzle-orm'
 import { writeTransaction, type Db } from '@sillage/db'
 import {
-  applyEvent, emptyChatState, serializeChatState, deserializeChatState,
+  applyEvent, emptyChatState, serializeChatState, deserializeChatState, taskReportId,
   type ChatItem, type ChatState, type SerializedChatState, type ThreadPage,
 } from '@sillage/protocol/chat-state'
 import type { EventLog } from './event-log.js'
@@ -89,6 +89,10 @@ export class ThreadProjection {
         if (key in event) keys.add(String((event as unknown as Record<string, unknown>)[key]))
       }
       if (event.type === 'background.updated') for (const task of event.tasks) keys.add(task.id)
+      // A completion announced twice (a CLI resumed after a restart lists its lost agents again)
+      // is recognized by the report already in the thread: without that row, each later batch
+      // gave the task one more report.
+      if (event.type === 'task.completed') keys.add(taskReportId(event.taskId, event.runId))
     }
     let state = deserializeChatState(JSON.parse(header.state) as SerializedChatState)
     if (state.planId) keys.add(state.planId)

@@ -773,6 +773,15 @@ function putTask(state: ChatState, task: TaskState): void {
 }
 
 /**
+ * The thread item reporting the end of a task. Each run of a resumed task reports once: one ID per
+ * run keeps the reports apart. Exported for the stored projection, which has to reload that item
+ * before folding a completion: the fold looks for it to tell a report announced twice.
+ */
+export function taskReportId(taskId: string, runId?: string | null): string {
+  return runId ? `task-${taskId}-${runId}` : `task-${taskId}`
+}
+
+/**
  * True when a frame names a run older than the one on record. Frames or records without a run id
  * are never late: older CLIs send none, and Sillage's own closing events carry none.
  */
@@ -1599,7 +1608,7 @@ export function applyEvent(
       // the resumed CLI announces the same lost agents again ("didn't finish before the previous
       // session ended", Claude Code 2.1.332): a second card per agent. Keyed on the card, not on
       // `done`: a run closed silently at session end has no card yet and keeps its one report.
-      const reportId = event.runId ? `task-${event.taskId}-${event.runId}` : `task-${event.taskId}`
+      const reportId = taskReportId(event.taskId, event.runId)
       if (known?.done && state.items.some((item) => item.kind === 'task' && item.id === reportId)) {
         state.background = state.background.filter((live) => live.id !== event.taskId)
         break
@@ -1621,7 +1630,6 @@ export function applyEvent(
       if (known?.unattended && !event.ambient) {
         appendItem(state, {
           kind: 'task',
-          // Each run of a resumed task reports once: one id per run keeps the reports apart.
           id: reportId,
           description: known.description,
           status: event.status,
