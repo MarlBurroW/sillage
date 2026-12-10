@@ -16,6 +16,14 @@ export function coalesceDeltas(entries: JournalEntry[]): JournalEntry[] {
   for (const entry of entries) {
     const delta = textDelta(entry.event)
     if (!delta) {
+      // A completion empties the message's streaming buffers, and one message completes in several
+      // parts under one ID (Claude: two reasoning blocks, then the calls). Fragments that follow
+      // belong to the next part: merged into the group before the completion, they were erased
+      // with it, and a part still streaming or cut short came back empty.
+      if (entry.event.type === 'message.completed') {
+        groupAt.delete(`message.delta ${entry.event.messageId}`)
+        groupAt.delete(`thinking.delta ${entry.event.messageId}`)
+      }
       merged.push(entry)
       continue
     }
