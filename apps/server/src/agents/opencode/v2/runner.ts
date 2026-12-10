@@ -41,7 +41,7 @@ import { failedStatuses } from '../../mcp-registry.js'
 import { describeOutgoingMessage } from '../../outgoing.js'
 import { agentProcessEnv } from '../../process-env.js'
 import { journalDeath } from '../../session-close.js'
-import { opencodeErrorCode } from '../errors.js'
+import { isUsageLimit, opencodeErrorCode } from '../errors.js'
 import { parseModel } from '../model.js'
 import { readAgents2, readCommands2, readModels2, readSkills2, toAgentSkills, toSlashCommands2 } from './catalog.js'
 import { OpencodeServer } from '../server.js'
@@ -212,6 +212,8 @@ export class Opencode2Runner implements AgentRunner {
   private readonly sessionTotals = new Map<string, SessionTotals>()
   private turnAborted = false
   private turnFailed = false
+  /** A quota refused a turn: the next answered step lifts the limit shown on the conversation. */
+  private limitReached = false
   private compacting = false
   private lastAssistantMessageId: string | null = null
 
@@ -474,7 +476,7 @@ export class Opencode2Runner implements AgentRunner {
         return
       case 'session.step.failed':
         if (!this.inTree(event.data.sessionID)) return
-        if (event.data.tokens) this.onStepUsage(event.data.sessionID, event.data.assistantMessageID, event.data.tokens, event.data.cost ?? 0)
+        if (event.data.tokens) this.onStepUsage(event.data.sessionID, event.data.assistantMessageID, event.data.tokens, event.data.cost ?? 0, false)
         if (this.isRoot(event.data.sessionID)) this.reportError(event.data.error, event)
         return
       case 'session.retry.scheduled':
@@ -662,6 +664,11 @@ export class Opencode2Runner implements AgentRunner {
     if (this.turnFailed) return
     this.turnFailed = true
     this.ctx.emit({ type: 'error', code: opencodeErrorCode(error.type), message: error.message || error.type, recoverable: true }, raw)
+    if (!isUsageLimit(error.type)) return
+    // Reported like the other CLIs' limits, so the thread says when it lifts and can resume then.
+    this.limitReached = true
+    const resetsAt = error.retryAfterMs === undefined ? null : Date.now() + error.retryAfterMs
+    this.ctx.emit({ type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, context: null, rateLimit: { type: 'quota', status: 'rejected', utilization: null, resetsAt } })
   }
 
   private rememberModel(messageId: string, model: ModelRef | undefined): void {
@@ -678,7 +685,7 @@ export class Opencode2Runner implements AgentRunner {
   }
 
   /** Step usage. Like 1.x, `input` excludes cache: context occupancy sums all three. */
-  private onStepUsage(sessionId: string, messageId: string, tokens: TokenUsage, cost: number): void {
+  private onStepUsage(sessionId: string, messageId: string, tokens: TokenUsage, cost: number, answered = true): void {
     const step = usageOf(tokens, cost)
     const { unreported } = this.totalsOf(sessionId)
     for (const field of USAGE_FIELDS) {
@@ -689,13 +696,15 @@ export class Opencode2Runner implements AgentRunner {
     const used = tokens.input + tokens.cache.read + tokens.cache.write
     const model = this.isRoot(sessionId) ? this.assistantModels.get(messageId) : undefined
     const limit = model ? this.contextLimits.get(model) : undefined
+    const lifted = this.limitReached && answered && this.isRoot(sessionId)
+    if (lifted) this.limitReached = false
     this.ctx.emit({
       type: 'usage.updated',
       costUsd: cost,
       inputTokens: tokens.input,
       outputTokens: tokens.output + tokens.reasoning,
       context: limit && used > 0 ? { usedTokens: used, maxTokens: limit, ratio: used / limit } : null,
-      rateLimit: null,
+      rateLimit: lifted ? { type: 'quota', status: 'allowed', utilization: null, resetsAt: null } : null,
     })
   }
 

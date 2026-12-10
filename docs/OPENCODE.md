@@ -211,6 +211,17 @@ the list is read first. OAuth and device-code methods (ChatGPT, Copilot, OpenCod
 account) and per-account isolation are not offered yet; 1.x keeps
 `opencode auth login`.
 
+## Failures and usage limits
+
+2.x names failures `provider.<kind>`; `errors.ts` maps them to the codes the other CLIs
+use, so the thread titles them in the user's language above OpenCode's own message. The
+kinds that last until a quota resets (`provider.quota`, the ChatGPT, Go, free and budget
+limits) are also journaled as a rejected rate limit, reset time included when OpenCode
+gives `retryAfterMs` (since 2.5.1 for a Claude plan used through the Claude Agent
+provider): the usage-limit notice, notification and automatic resume then work as with
+the other CLIs. The next answered step clears the limit. Checked with the fixture only:
+no account was run out of quota.
+
 ## Outside the scope so far
 
 Signing in to providers by OAuth or device code, and cumulative cost, on both

@@ -90,6 +90,12 @@ test('modèle, codes d\'erreur et configuration', () => {
   assert.equal(opencodeErrorCode('ContextOverflowError'), 'context_overflow')
   assert.equal(opencodeErrorCode('APIError'), 'api_error')
   assert.equal(opencodeErrorCode('UnknownError'), 'turn_failed')
+  // OpenCode 2 names.
+  assert.equal(opencodeErrorCode('provider.auth'), 'provider_unauthorized')
+  assert.equal(opencodeErrorCode('provider.quota'), 'usage_limit_exceeded')
+  assert.equal(opencodeErrorCode('provider.content-filter'), 'misalignment_policy_violation')
+  assert.equal(opencodeErrorCode('provider.no-route'), 'turn_failed')
+  assert.equal(opencodeErrorCode('unknown'), 'turn_failed')
 
   // Configurations predating settings load with defaults.
   const stored = parseAgentConfig(JSON.stringify({ agent: 'opencode', model: 'a/b' }))

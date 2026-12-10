@@ -20,9 +20,40 @@ const RENAMED: Record<string, string> = {
   UnknownError: 'turn_failed',
 }
 
+/**
+ * OpenCode 2 names failures `provider.<kind>` (`to-session-error.ts`, read at 2.5.1). Kinds
+ * without a counterpart keep the generic title: the banner shows OpenCode's own message anyway.
+ */
+const PROVIDER_CODES: Record<string, string> = {
+  auth: 'provider_unauthorized',
+  'rate-limit': 'rate_limit_exceeded',
+  'content-filter': 'misalignment_policy_violation',
+  'invalid-request': 'bad_request',
+  internal: 'internal_server_error',
+  transport: 'http_connection_failed',
+}
+
+/**
+ * Refusals that last until a quota resets, unlike `provider.rate-limit` which OpenCode retries.
+ * 2.5.1 reports the Claude plan limit this way, with the time left in `retryAfterMs`.
+ */
+const USAGE_LIMITS = new Set([
+  'quota', 'free-limit', 'go-limit', 'budget-limit', 'model-budget-limit', 'chatgpt-limit', 'chatgpt-workspace-limit',
+])
+
+const PROVIDER = 'provider.'
+
+/** Whether an OpenCode 2 error says the account ran out of quota. */
+export function isUsageLimit(type: string): boolean {
+  return type.startsWith(PROVIDER) && USAGE_LIMITS.has(type.slice(PROVIDER.length))
+}
+
 export function opencodeErrorCode(name: string): string {
   const renamed = RENAMED[name]
   if (renamed) return renamed
+  if (isUsageLimit(name)) return 'usage_limit_exceeded'
+  if (name === 'unknown') return 'turn_failed'
+  if (name.startsWith(PROVIDER)) return PROVIDER_CODES[name.slice(PROVIDER.length)] ?? 'turn_failed'
   const code = name
     .replace(/Error$/, '')
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')

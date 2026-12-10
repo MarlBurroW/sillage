@@ -411,6 +411,28 @@ test('OpenCode 2 : interruption, échec et reprise', async (t) => {
   assert.equal(f.of('turn.completed')[1]?.stopReason, 'failed')
 })
 
+test('OpenCode 2 : un quota épuisé annonce son heure de retour, levé à la réponse suivante', async (t) => {
+  const f = await runner2Fixture(t)
+  const limits = () => f.of('usage.updated').map((event) => event.rateLimit).filter(Boolean)
+  const error = { type: 'provider.quota', message: "You've hit your session limit", retryAfterMs: 3_600_000 }
+  const before = Date.now()
+  await f.turn([
+    started(),
+    { type: 'session.step.failed', data: { sessionID: ROOT, assistantMessageID: 'msg_a', error } },
+    { type: 'session.execution.failed', data: { sessionID: ROOT, error } },
+  ])
+  assert.deepEqual(f.of('error').map((event) => [event.code, event.message]), [['usage_limit_exceeded', error.message]])
+  const [refused, ...more] = limits()
+  assert.equal(more.length, 0)
+  assert.equal(refused?.status, 'rejected')
+  const resetsAt = refused?.resetsAt ?? 0
+  assert.ok(resetsAt >= before + error.retryAfterMs && resetsAt <= Date.now() + error.retryAfterMs)
+  assert.equal(f.of('turn.completed')[0]?.stopReason, 'failed')
+
+  await f.turn([started(), step('msg_b'), stepEnded('msg_b', { input: 10, output: 5 }), succeeded()])
+  assert.deepEqual(limits().slice(1), [{ type: 'quota', status: 'allowed', utilization: null, resetsAt: null }])
+})
+
 test('OpenCode 2 : skills proposées et jointes au prompt, commandes séparées', async (t) => {
   const f = await runner2Fixture(t)
   await until(() => f.count('skills.updated') > 0)
