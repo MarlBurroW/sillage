@@ -50,7 +50,8 @@ Cross-project reach is a related switch in the same project card, see
    machine, with its version, and offers {{ui:agentTools.browser.install}} to download what is missing:
    Playwright MCP, and a Chromium of about 170 MB when no browser is found. When Sillage has a more
    recent Chromium to offer, or the browser found cannot run here, a button downloads one next to it:
-   browsers already open keep theirs until they close.
+   browsers already open keep theirs until they close. When the engine does not start, the group says
+   why and [what to change](browsers.md#when-a-browser-does-not-open).
 
 The same choice is offered when you first set Sillage up, and these defaults apply to every project
 that does not override them.

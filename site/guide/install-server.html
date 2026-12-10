@@ -107,6 +107,17 @@ docker compose up -d
 <p>Without a browser at hand, create the first administrator from the command line:</p>
 <pre><code class="language-bash">docker compose exec -it sillage node /app/server/cli/user-create.js
 </code></pre>
+<h3 id="browsers-for-agents-in-a-container">Browsers for agents in a container<a class="anchor" href="#browsers-for-agents-in-a-container" aria-label="Link to this section">#</a></h3>
+<p>The <a href="browsers.html">agents' browsers</a> are off by default. Once they are on, the container needs one more option: Chromium opens pages in a sandbox, which Docker's default security profile forbids. Download Sillage's profile next to <code>docker-compose.yml</code>. It is Docker's own, plus what this sandbox needs:</p>
+<pre><code class="language-bash">curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/sillage-seccomp.json
+</code></pre>
+<p>Add it to the service, then run <code>docker compose up -d</code>:</p>
+<pre><code class="language-yaml">services:
+  sillage:
+    security_opt:
+      - seccomp=./sillage-seccomp.json
+</code></pre>
+<p>Where you cannot place a file, <code>seccomp=unconfined</code> works too, and lifts the whole profile. <code>--privileged</code> is not a shortcut: on Ubuntu, the host itself then refuses the sandbox.</p>
 <h2 id="kubernetes-helm">Kubernetes (Helm)<a class="anchor" href="#kubernetes-helm" aria-label="Link to this section">#</a></h2>
 <p>A chart builds on the same image and volumes as Compose.</p>
 <pre><code class="language-bash">helm install sillage ./deploy/helm/sillage \
@@ -114,7 +125,7 @@ docker compose up -d
   --set storage.data.storageClass=&lt;a-block-storage-class&gt; \
   --set ingress.enabled=true --set ingress.host=sillage.example.com
 </code></pre>
-<p>Open the ingress host: the tour creates the first account. Without a browser, <code>kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js</code> does the same. Sillage runs as a single replica: its state is a SQLite database on a <code>ReadWriteOnce</code> volume, so give it a block storage class rather than NFS. The <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md">chart README</a> covers ingress, WebSocket timeouts, egress and what to back up.</p>
+<p>Open the ingress host: the tour creates the first account. Without a browser, <code>kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js</code> does the same. Sillage runs as a single replica: its state is a SQLite database on a <code>ReadWriteOnce</code> volume, so give it a block storage class rather than NFS. The <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md">chart README</a> covers ingress, WebSocket timeouts, egress, the agents' browsers where the cluster applies a seccomp profile, and what to back up.</p>
 <h2 id="the-first-account">The first account<a class="anchor" href="#the-first-account" aria-label="Link to this section">#</a></h2>
 <p>The first-run tour's account step asks for a <span class="ui-path"><span class="ui">Display name</span></span>, a <span class="ui-path"><span class="ui">Username</span></span> and a <span class="ui-path"><span class="ui">Password</span></span>. This account administers the instance. There is no open sign-up: an administrator creates other accounts in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accounts</span></span>, with a temporary password that each person can replace at the start of their own tour, on first sign-in. See <a href="users-and-permissions.html">users-and-permissions</a>.</p>
 <p>Agents and the terminal run under the host's system user, so whoever signs in can read and write that user's files. Use a strong password and keep Sillage behind a VPN or a protected HTTPS proxy rather than open on the Internet.</p>

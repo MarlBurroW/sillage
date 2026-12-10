@@ -30,6 +30,7 @@
     "test:browser-hand": "node scripts/browser-hand-check.mjs",
     "test:browser-orphans": "node scripts/browser-orphans-check.mjs",
     "test:browser-failures-ui": "node scripts/browser-failures-ui-check.mjs",
+    "test:docker-browsers": "node scripts/docker-browsers-check.mjs",
     "test:dev-previews": "node scripts/dev-previews-check.mjs",
     "test:mcp-auth-ui": "node scripts/mcp-auth-ui-check.mjs",
     "test:mcp-install-ui": "node scripts/mcp-install-ui-check.mjs",

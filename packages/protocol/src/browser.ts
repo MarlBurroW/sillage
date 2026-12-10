@@ -7,7 +7,11 @@ import { z } from 'zod'
  * Browser profiles (card #215) add persistent browsers people sign in to, watched the same way.
  */
 
-/** Pinned like the CLIs: the MCP server's tool names and flags are what agents and Sillage rely on. */
+/**
+ * Pinned like the CLIs: the MCP server's tool names and flags are what agents and Sillage rely on.
+ * It also decides which Chromium is downloaded, whose libraries the Docker image has to have:
+ * `pnpm test:docker-browsers` opens one there.
+ */
 export const PLAYWRIGHT_MCP_PACKAGE = '@playwright/mcp'
 export const PLAYWRIGHT_MCP_VERSION = '0.0.86'
 
@@ -36,6 +40,13 @@ export type BrowserLaunchCode =
   | 'missing_libraries'
   | 'shutting_down'
 
+/**
+ * What refuses Chromium its sandbox on this server, hence what allows it (card #254): an option of
+ * its container, in Docker's or the Helm chart's words, or a profile for Ubuntu's AppArmor, which
+ * lets only the programs it knows create user namespaces.
+ */
+export type BrowserSandboxSetup = 'docker' | 'helm' | 'apparmor'
+
 export interface BrowserStatusDto {
   /** The browser tools need both: the MCP server agents call, and an engine to drive. */
   mcp: { installed: boolean; version: string | null }
@@ -46,8 +57,11 @@ export interface BrowserStatusDto {
     version: string | null
     /** The Chromium milestone an installation would bring over it; null when it would bring nothing. */
     update: number | null
-    /** Why it could not start on this machine the last time it was tried. */
-    problem: { code: BrowserLaunchCode; message: string } | null
+    /**
+     * Why it could not start on this machine the last time it was tried. `allowWith`, for
+     * `no_sandbox`: what to change here, null when Sillage cannot tell.
+     */
+    problem: { code: BrowserLaunchCode; message: string; allowWith: BrowserSandboxSetup | null } | null
   } | null
   /** Ready to hand to sessions: both parts present. */
   ready: boolean

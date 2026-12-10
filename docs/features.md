@@ -326,6 +326,8 @@ The periodic cleanup removes expired, revoked and orphaned files.
   full disk, a blocked sandbox, a missing library, or Chromium's own words. So does a page
   that crashes while its browser goes on. **Settings › Agent tools** shows the engine's
   version and offers a more recent Chromium, or one that runs where the machine's does not.
+  The Docker image has the libraries and fonts Chromium needs; where a container's options or
+  Ubuntu refuse it its sandbox, the same screen gives the lines that allow it there.
 - **Browser profiles, signed in by you.** A profile is a browser of its own that Sillage
   runs on the server (not a profile of your own browser, and no extension needed), which
   you open and sign in to yourself (LinkedIn, GitHub, Reddit…): **Settings › Sillage

@@ -49,6 +49,8 @@ réglage voisin dans la même carte de projet, voir [coordonner des sessions](co
    manque : Playwright MCP, et un Chromium d’environ 170 Mo quand aucun navigateur n’est trouvé. Quand
    Sillage a un Chromium plus récent à proposer, ou que le navigateur trouvé ne fonctionne pas ici, un
    bouton en télécharge un à côté : les navigateurs déjà ouverts gardent le leur jusqu’à leur fermeture.
+   Quand le moteur ne démarre pas, le groupe dit pourquoi et
+   [quoi changer](browsers.md#quand-un-navigateur-ne-s-ouvre-pas).
 
 Le même choix est proposé à la première configuration de Sillage, et ces défauts s’appliquent à chaque
 projet qui ne les remplace pas.

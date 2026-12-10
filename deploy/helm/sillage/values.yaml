@@ -119,7 +119,8 @@ extraEnv: []
 # One Claude session costs 400–500 MB RSS; agent processes are server children
 # counting toward container limit. Cover daemon (~110 MB) plus
 # max_concurrent_sessions sessions. Exceeding container memory means OOMKill
-# without warning.
+# without warning. Agents' browsers, off by default, count too: about 300 MB each while
+# open on an ordinary page, six at most.
 resources:
   requests:
     cpu: 100m
@@ -140,6 +141,10 @@ containerSecurityContext:
     drop: ["ALL"]
   # No readOnlyRootFilesystem: npm installs agent CLIs on demand and PTYs write /tmp.
   readOnlyRootFilesystem: false
+  # Agents' browsers open pages in a sandbox the RuntimeDefault profile forbids. Kubernetes
+  # applies no profile unless asked to: set this only where yours does. See README.
+  # seccompProfile:
+  #   type: Unconfined
 
 # Migrations run before HTTP listening. Large databases take time: startupProbe
 # allows up to 30 × 10 s = 5 min before failure instead of CrashLoop.

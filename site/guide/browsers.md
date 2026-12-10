@@ -36,7 +36,8 @@ do not need.
    under **Browser tools** at the bottom of the same page, click
    **Install**, or click **Install Chromium (about 170 MB)** in a
    conversation's **Browser** tab. **Ready** appears once both
-   parts are there.
+   parts are there. In a Docker container, the browser also needs
+   [an option of the container](install-server.md#browsers-for-agents-in-a-container).
 3. A project's owner can choose differently for one project, under
    **Project settings › Agents › Agent tools**: each family
    follows the instance default, or is forced **On** or
@@ -200,8 +201,12 @@ library at fault. The agent reads the same reason and can tell you. An administr
 - **The server cannot write the browser's data.** Its disk, or its temporary folder, is full: free
   some space. Or the browser found on the machine may not write in Sillage's folder, which Ubuntu's
   own Chromium may not: the same screen offers Sillage's instead.
-- **The server blocks the browser's sandbox, or misses libraries.** The details name what to allow or
-  install.
+- **The server blocks the browser's sandbox**, which keeps the pages it opens away from the server.
+  Docker does by default, and so do recent versions of Ubuntu. On the same screen,
+  **Show how** gives the lines that allow it on this server, and
+  **Check again** tries again once they are in place.
+- **The server misses libraries.** The details name the first one, and the command that installs
+  them. Sillage's Docker image has them all.
 
 When a profile does not open while nobody is watching, for an agent's work or the visit of a site,
 its owner gets one notification, and no other until it has opened again.

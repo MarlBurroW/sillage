@@ -37,7 +37,8 @@ d’outils navigateur dont elles n’ont pas besoin.
    (environ 170 Mo) : en bas de la même page, sous **Outils de navigation**, il clique sur
    **Installer**, ou sur **Installer Chromium (environ 170 Mo)** dans l’onglet
    **Navigateur** d’une conversation. **Prêt** s’affiche quand
-   les deux éléments sont là.
+   les deux éléments sont là. Dans un conteneur Docker, le navigateur demande aussi
+   [une option du conteneur](install-server.md#des-navigateurs-pour-les-agents-dans-un-conteneur).
 3. Le propriétaire d’un projet peut choisir autrement pour ce projet, sous
    **Réglages du projet › Agents › Outils des agents** : chaque
    famille suit le réglage de l’instance, ou est forcée sur **Activé** ou
@@ -215,8 +216,12 @@ régler ces cas :
   est plein : libère de la place. Ou bien le navigateur trouvé sur la machine n’a pas le droit
   d’écrire dans le dossier de Sillage, comme le Chromium d’Ubuntu : le même écran propose celui de
   Sillage à la place.
-- **Le serveur bloque le bac à sable du navigateur, ou il lui manque des bibliothèques.** Les détails
-  nomment ce qu’il faut autoriser ou installer.
+- **Le serveur bloque le bac à sable du navigateur**, qui tient les pages ouvertes à l’écart du
+  serveur. Docker le fait par défaut, et les versions récentes d’Ubuntu aussi. Sur le même écran,
+  **Voir comment** donne les lignes qui l’autorisent sur ce serveur, et
+  **Vérifier à nouveau** réessaie une fois qu’elles sont en place.
+- **Il manque des bibliothèques au serveur.** Les détails nomment la première, et la commande qui les
+  installe. L’image Docker de Sillage les contient toutes.
 
 Quand un profil ne s’ouvre pas alors que personne ne regarde, pour le travail d’un agent ou la visite
 d’un site, son propriétaire reçoit une notification, et pas d’autre tant qu’il ne s’est pas rouvert.

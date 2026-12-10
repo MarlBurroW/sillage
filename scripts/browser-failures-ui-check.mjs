@@ -16,7 +16,8 @@ import { chromium } from 'playwright'
 // closed from elsewhere, kept shut because a newer one was last used on it, a directory the server
 // may not write, an engine that stops at launch, the same in a conversation's panel and as cookies
 // are exported, then a site visited with nobody watching, whose owner is told. An error is gone
-// once what it was about is. Settings › Agent tools names the engine, its problem and its update.
+// once what it was about is. Settings › Agent tools names the engine, its problem and its update;
+// refused its sandbox, also what allows it on each kind of server (card #254), and tries it again.
 // On a large screen in French and a phone in English. The engine is this repository's Chromium,
 // behind a script that can be broken at will. Linux and macOS.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -62,6 +63,7 @@ async function setEngine(words = null) {
   await chmod(engine, 0o755)
 }
 const LAST_WORDS = '[1:1:1210/120000.000000:FATAL:content/app/example.cc(42)] Example library is broken. Goodbye.'
+const NO_SANDBOX = '[1:1:1210/120000.000000:FATAL:content/browser/zygote_host/zygote_host_impl_linux.cc:129] No usable sandbox!'
 
 /** Crashes the page a browser of this check has open at an address, its other tabs going on. */
 async function crashPage(dir, url) {
@@ -293,6 +295,49 @@ try {
       await shot('settings-engine-updating')
       await page.unroute('**/api/browser/status')
       await page.unroute('**/api/browser/install')
+
+      // Refused its sandbox: each server is told what to paste, for the engine it has.
+      await setEngine(NO_SANDBOX)
+      await page.goto(`${base}/settings/outils-agents`)
+      const check = page.locator('[data-browser-engine-check]')
+      await check.click()
+      await error('no_sandbox').waitFor({ timeout: 30000 })
+      const refused = await call('GET', '/api/browser/status')
+      assert.equal(refused.engine.problem.code, 'no_sandbox')
+      const path = '/data/browser/engines/chromium-1255/chrome-linux64/chrome'
+      for (const [allowWith, ...lines] of [
+        ['docker', /curl -fsSLO https:\/\/raw\.githubusercontent\.com\/\S+\/deploy\/sillage-seccomp\.json/, /seccomp=\.\/sillage-seccomp\.json/],
+        ['helm', /seccompProfile:\s+type: Unconfined/],
+        ['apparmor', /"\/data\/browser\/engines\/chromium-\*\/chrome-linux\*\/chrome"/, /sudo apparmor_parser -r/],
+        [null],
+      ]) {
+        await page.route('**/api/browser/status', (route) => route.fulfill({ json: { ...refused, engine: { ...refused.engine, path, problem: { ...refused.engine.problem, allowWith } } } }))
+        await page.reload()
+        await error('no_sandbox').waitFor({ timeout: 30000 })
+        const show = page.locator('[data-browser-sandbox]')
+        assert.equal(await show.count(), allowWith ? 1 : 0, 'nothing to show where Sillage cannot tell')
+        if (allowWith) {
+          await error('no_sandbox').scrollIntoViewIfNeeded()
+          if (allowWith === 'docker') await shot('settings-no-sandbox')
+          await show.click()
+          const dialog = page.getByRole('dialog', { name: french ? 'Autoriser le bac à sable du navigateur' : 'Allow the browser’s sandbox' })
+          await dialog.waitFor()
+          for (const line of lines) assert.match(await dialog.innerText(), line)
+          await shot(`settings-sandbox-${allowWith}`)
+          await page.keyboard.press('Escape')
+          await dialog.waitFor({ state: 'detached' })
+        }
+        await page.unroute('**/api/browser/status')
+      }
+      // Allowed since: seen at the next try, without waiting for an agent to need a browser.
+      await page.reload()
+      await error('no_sandbox').waitFor({ timeout: 30000 })
+      await setEngine()
+      await check.click()
+      await error('no_sandbox').waitFor({ state: 'detached', timeout: 30000 })
+      assert.equal(await check.count(), 0)
+      await shot('settings-sandbox-allowed')
+      await setEngine(LAST_WORDS)
 
       // Nobody watching: the owner is told once, in the app, with the way to the profile.
       const followed = await call('POST', `/api/browser-profiles/${profile.id}/sites`, { url: siteUrl })

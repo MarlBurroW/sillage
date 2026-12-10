@@ -12,7 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { CdpConnection, CdpTimeout } from '../src/browser/cdp.js'
-import { BrowserLaunchError, chromiumCommand, directoriesInUse, launchFailure, preparationFailure, reclaimProfile, startChromium, stopChromium } from '../src/browser/chromium.js'
+import { BrowserLaunchError, chromiumCommand, directoriesInUse, launchFailure, preparationFailure, reclaimProfile, sandboxRefused, startChromium, stopChromium, type SandboxHost } from '../src/browser/chromium.js'
 
 /**
  * The processes behind Sillage's browsers (card #253). The outputs judged here are Chromium's own,
@@ -89,8 +89,10 @@ test('a failed launch is told by what Chromium said, for whoever can act on it',
 
   const sandbox = fail(null, '[1:1:1210/120000.0:FATAL:content/browser/zygote_host/zygote_host_impl_linux.cc:129] No usable sandbox! If you are running on Ubuntu 23.10+…', 'SIGABRT')
   assert.equal(sandbox.code, 'no_sandbox')
-  assert.ok(sandbox.message.includes(engine), 'the path an AppArmor profile must name')
-  assert.equal(fail(1, '[1:1:1:ERROR:zygote_host_impl_linux.cc(101)] Running as root without --no-sandbox is not supported.').code, 'no_sandbox')
+  assert.ok(sandbox.message.includes(engine))
+  const root = fail(1, '[1:1:1:ERROR:zygote_host_impl_linux.cc(101)] Running as root without --no-sandbox is not supported.')
+  assert.deepEqual([root.code, root.allowWith], ['no_sandbox', null], 'nothing on the server to allow')
+  assert.match(root.message, /does not run as root/)
 
   const library = fail(127, `${engine}: error while loading shared libraries: libnss3.so: cannot open shared object file: No such file or directory\n`)
   assert.equal(library.code, 'missing_libraries')
@@ -102,6 +104,33 @@ test('a failed launch is told by what Chromium said, for whoever can act on it',
   assert.match(fail(1, '[1:1:1:ERROR:chrome/x.cc:1] The reason\n[1:1:0100/000000.5:ERROR:content/zygote/zygote_linux.cc:662] write: Broken pipe (32)\n').message, /It said: The reason$/, 'nor the helpers it leaves')
 
   assert.equal(launchFailure(engine, null, '').code, 'start_timeout')
+})
+
+test('a refused sandbox says what to change on this very server', () => {
+  const engine = '/data/browser/engines/chromium-1255/chrome-linux64/chrome'
+  const on = (host: Partial<SandboxHost>) => {
+    const refusal = sandboxRefused(engine, { off: false, unconfined: false, container: null, filtered: false, ...host })
+    assert.equal(refusal.code, 'no_sandbox')
+    assert.ok(refusal.message.includes(engine))
+    assert.doesNotMatch(refusal.message, /no-sandbox/, 'never offered')
+    return refusal
+  }
+  assert.equal(on({ container: 'docker', filtered: true }).allowWith, 'docker')
+  assert.equal(on({ container: 'helm', filtered: true }).allowWith, 'helm')
+  assert.equal(on({ unconfined: true }).allowWith, 'apparmor')
+  // What Sillage has lines for would not help there, or is in place already.
+  for (const [host, message] of [
+    [{ container: 'docker', unconfined: true }, /--privileged/],
+    [{ container: 'docker', unconfined: true, filtered: true }, /--privileged/],
+    [{ container: 'docker', off: true, filtered: true }, /user\.max_user_namespaces/],
+    [{ off: true, unconfined: true }, /user\.max_user_namespaces/],
+    [{ container: 'helm' }, /in this container, where something forbids/],
+    [{}, /on this server, where something forbids/],
+  ] as const) {
+    const refusal = on(host)
+    assert.equal(refusal.allowWith, null, refusal.message)
+    assert.match(refusal.message, message)
+  }
 })
 
 test('a browser is recognised by its command line, on every system, and nothing else is', () => {

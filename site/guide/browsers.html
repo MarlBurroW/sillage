@@ -112,7 +112,8 @@ found on the machine. When there is none, an administrator downloads a Chromium 
 under <span class="ui-path"><span class="ui">Browser tools</span></span> at the bottom of the same page, click
 <span class="ui-path"><span class="ui">Install</span></span>, or click <span class="ui-path"><span class="ui ui-long">Install Chromium (about 170 MB)</span></span> in a
 conversation's <span class="ui-path"><span class="ui">Browser</span></span> tab. <span class="ui-path"><span class="ui">Ready</span></span> appears once both
-parts are there.</li>
+parts are there. In a Docker container, the browser also needs
+<a href="install-server.html#browsers-for-agents-in-a-container">an option of the container</a>.</li>
 <li>A project's owner can choose differently for one project, under
 <span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agent tools</span></span>: each family
 follows the instance default, or is forced <span class="ui-path"><span class="ui">On</span></span> or
@@ -256,8 +257,12 @@ process on the server.</li>
 <li><strong>The server cannot write the browser's data.</strong> Its disk, or its temporary folder, is full: free
 some space. Or the browser found on the machine may not write in Sillage's folder, which Ubuntu's
 own Chromium may not: the same screen offers Sillage's instead.</li>
-<li><strong>The server blocks the browser's sandbox, or misses libraries.</strong> The details name what to allow or
-install.</li>
+<li><strong>The server blocks the browser's sandbox</strong>, which keeps the pages it opens away from the server.
+Docker does by default, and so do recent versions of Ubuntu. On the same screen,
+<span class="ui-path"><span class="ui">Show how</span></span> gives the lines that allow it on this server, and
+<span class="ui-path"><span class="ui">Check again</span></span> tries again once they are in place.</li>
+<li><strong>The server misses libraries.</strong> The details name the first one, and the command that installs
+them. Sillage's Docker image has them all.</li>
 </ul>
 <p>When a profile does not open while nobody is watching, for an agent's work or the visit of a site,
 its owner gets one notification, and no other until it has opened again.</p>

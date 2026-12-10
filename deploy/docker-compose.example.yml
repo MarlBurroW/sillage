@@ -41,6 +41,12 @@ services:
       - ~/.grok:/home/node/.grok
       # Your repositories: Sillage projects point to these paths.
       - ~/projects:/home/node/workspace
+    # The agents' browsers (Settings > Agent tools, off by default) open pages in a sandbox that
+    # Docker's own security profile forbids. To use them, download Sillage's next to this file:
+    #   curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/sillage-seccomp.json
+    # then uncomment:
+    # security_opt:
+    #   - seccomp=./sillage-seccomp.json
 
 volumes:
   sillage-data:

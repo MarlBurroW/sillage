@@ -1,14 +1,16 @@
-import { AppWindow, Bot, CalendarClock, Cpu, Download, FileText, FolderCog, GitBranch, Globe, History, PackageCheck, ShieldCheck, SquareKanban, Wrench, Zap } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { AGENT_TOOL_DEFAULTS, AGENT_TOOL_FAMILIES, SILLAGE_TOOL_FAMILIES, resolveAgentTools, type AgentToolFamily, type AgentToolSettings } from '@sillage/protocol'
+import { AppWindow, Bot, CalendarClock, Cpu, Download, FileText, FolderCog, GitBranch, Globe, History, PackageCheck, RefreshCw, ShieldCheck, SquareKanban, Wrench, Zap } from 'lucide-react'
+import { Fragment, useState, type ReactNode } from 'react'
+import { AGENT_TOOL_DEFAULTS, AGENT_TOOL_FAMILIES, SILLAGE_TOOL_FAMILIES, resolveAgentTools, type AgentToolFamily, type AgentToolSettings, type BrowserStatusDto } from '@sillage/protocol'
 import { BrowserErrorBanner } from '../browser/BrowserErrorBanner'
+import { CodeBlock } from '../chat/CodeBlock'
 import { Badge, Banner, Button, Card, CardBody, CardHeader, EmptyState, Select, Switch } from '../ui'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../settings/SettingsKit'
+import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../settings/SettingsKit'
 import { useBrowserStatus, useInstallBrowser } from '../../lib/browsers'
 import { ApiRequestError } from '../../lib/api'
 import { useAppSettings, useUpdateAppSettings } from '../../lib/app-settings'
 import { useUpdateProject } from '../../lib/projects'
 import { useTranslate } from '../../lib/i18n'
+import { sandboxSteps } from '../../lib/sandbox-command'
 import { useCurrentUser } from '../../lib/session'
 
 const FAMILY_ICONS: Record<AgentToolFamily, ReactNode> = {
@@ -176,14 +178,46 @@ function BrowserInstall() {
           </Button>
         ) : null}
       </SettingsRow>
-      {status.installing || status.error || engine?.problem ? (
+      {status.progress || status.error || engine?.problem ? (
         <li className="flex flex-col gap-2 px-5 py-3">
-          {engine?.problem ? <BrowserErrorBanner error={engine.problem} /> : null}
-          {status.installing ? <Banner tone="info">{t('agentTools.browser.installing', { step: status.progress ?? '…' })}</Banner> : null}
+          {engine?.problem ? <EngineProblem engine={engine} problem={engine.problem} checking={status.installing || install.isPending} onCheck={() => install.mutate()} /> : null}
+          {status.progress ? <Banner tone="info">{t('agentTools.browser.installing', { step: status.progress })}</Banner> : null}
           {status.error ? <Banner tone="critical">{status.error}</Banner> : null}
         </li>
       ) : null}
     </SettingsGroup>
+  )
+}
+
+type Engine = NonNullable<BrowserStatusDto['engine']>
+
+/**
+ * Why the engine does not start here, what to change on this server when Sillage knows, and a way to
+ * check again: what an administrator fixes outside Sillage is only seen at the next launch.
+ */
+function EngineProblem({ engine, problem, checking, onCheck }: { engine: Engine; problem: NonNullable<Engine['problem']>; checking: boolean; onCheck: () => void }) {
+  const t = useTranslate()
+  const [open, setOpen] = useState(false)
+  const { allowWith } = problem
+  return (
+    <div className="flex flex-col gap-2">
+      <BrowserErrorBanner error={problem} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} busy={checking} onClick={onCheck} data-browser-engine-check>{t('agentTools.browser.retry')}</Button>
+        {allowWith ? <Button size="sm" variant="secondary" onClick={() => setOpen(true)} data-browser-sandbox={allowWith}>{t('agentTools.browser.sandbox.show')}</Button> : null}
+      </div>
+      {allowWith ? (
+        <FormDialog open={open} onOpenChange={setOpen} title={t('agentTools.browser.sandbox.title')} footer={null}>
+          {sandboxSteps(allowWith, engine.path).map(({ text, language, code }) => (
+            <Fragment key={text}>
+              <p className="text-sm">{t(text)}</p>
+              <CodeBlock language={language} code={code} />
+            </Fragment>
+          ))}
+          {allowWith === 'apparmor' ? null : <p className="text-xs text-ink-faint">{t('resources.heap.dialog.restart')}</p>}
+        </FormDialog>
+      ) : null}
+    </div>
   )
 }
 

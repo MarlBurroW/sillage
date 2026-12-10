@@ -65,6 +65,25 @@ Without a browser at hand, create the first administrator from the command line:
 docker compose exec -it sillage node /app/server/cli/user-create.js
 ```
 
+### Browsers for agents in a container
+
+The [agents' browsers](browsers.md) are off by default. Once they are on, the container needs one more option: Chromium opens pages in a sandbox, which Docker's default security profile forbids. Download Sillage's profile next to `docker-compose.yml`. It is Docker's own, plus what this sandbox needs:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/sillage-seccomp.json
+```
+
+Add it to the service, then run `docker compose up -d`:
+
+```yaml
+services:
+  sillage:
+    security_opt:
+      - seccomp=./sillage-seccomp.json
+```
+
+Where you cannot place a file, `seccomp=unconfined` works too, and lifts the whole profile. `--privileged` is not a shortcut: on Ubuntu, the host itself then refuses the sandbox.
+
 ## Kubernetes (Helm)
 
 A chart builds on the same image and volumes as Compose.
@@ -76,7 +95,7 @@ helm install sillage ./deploy/helm/sillage \
   --set ingress.enabled=true --set ingress.host=sillage.example.com
 ```
 
-Open the ingress host: the tour creates the first account. Without a browser, `kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js` does the same. Sillage runs as a single replica: its state is a SQLite database on a `ReadWriteOnce` volume, so give it a block storage class rather than NFS. The [chart README](https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md) covers ingress, WebSocket timeouts, egress and what to back up.
+Open the ingress host: the tour creates the first account. Without a browser, `kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js` does the same. Sillage runs as a single replica: its state is a SQLite database on a `ReadWriteOnce` volume, so give it a block storage class rather than NFS. The [chart README](https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md) covers ingress, WebSocket timeouts, egress, the agents' browsers where the cluster applies a seccomp profile, and what to back up.
 
 ## The first account
 

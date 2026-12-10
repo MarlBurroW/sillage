@@ -7,6 +7,7 @@ import { describe, test, type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { PLAYWRIGHT_MCP_VERSION } from '@sillage/protocol'
+import { sandboxRefused } from '../src/browser/chromium.js'
 import { BrowserInstall } from '../src/browser/engine.js'
 
 /**
@@ -178,6 +179,8 @@ describe('engines', { skip: process.platform === 'linux' ? false : 'the machine\
       return [engine?.problem?.code, engine?.update]
     }
     assert.deepEqual(await tried('no-sandbox'), ['no_sandbox', null], 'another one would meet the same')
+    const refusal = sandboxRefused(join(dir, 'bin', 'chromium'))
+    assert.deepEqual((await install.status()).engine?.problem, { code: 'no_sandbox', message: refusal.message, allowWith: refusal.allowWith }, 'with what allows it on this very machine')
     assert.deepEqual(await tried('confined'), ['data_unwritable', 160])
     const own = await put(install.enginesDir, 1300, '160.0.8200.1')
     assert.equal((await install.choose(await directory())).engine.path, own)

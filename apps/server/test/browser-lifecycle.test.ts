@@ -328,10 +328,11 @@ describe('browsers', { skip: process.platform === 'win32' ? 'the stand-in is a s
     meanwhile.detach()
     const reason = refused.received.find((message) => message.id === 1)?.error?.message ?? ''
     assert.match(reason, /cannot create its sandbox/)
-    assert.ok(reason.endsWith('by not running Sillage as root.'), reason)
+    const { problem } = (await browsers.install.status()).engine!
+    assert.ok(reason.endsWith(problem!.message), reason)
     assert.equal(refused.closed[0]?.code, 1011)
     assert.ok(Buffer.byteLength(refused.closed[0]?.reason ?? '') <= 123, 'a longer close reason throws')
-    assert.equal((await browsers.install.status()).engine?.problem?.code, 'no_sandbox', 'and Settings show it')
+    assert.equal(problem!.code, 'no_sandbox', 'and Settings show it')
 
     delete process.env.FAKE_CHROMIUM
     const opened = agent('c1')

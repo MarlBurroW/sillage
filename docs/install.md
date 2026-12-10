@@ -40,6 +40,34 @@ docker compose exec -it sillage node /app/server/cli/user-create.js   # first ac
 Update by pulling a newer image tag. The UI tells you when a release is available
 and what changed.
 
+### The agents' browsers in a container
+
+[Browsers for agents](guide/en/browsers.md) are off by default. The image has the
+libraries and fonts they need, and Sillage downloads the Chromium itself into the data
+volume when you ask for it. One option is missing: Chromium opens pages in a sandbox, and
+Docker's default seccomp profile forbids the user namespaces it is made of. Download
+Sillage's profile next to `docker-compose.yml`:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/sillage-seccomp.json
+```
+
+Then add it to the service, and run `docker compose up -d`:
+
+```yaml
+services:
+  sillage:
+    security_opt:
+      - seccomp=./sillage-seccomp.json
+```
+
+[That profile](../deploy/sillage-seccomp.json) is Docker's own plus three rules, for the
+calls the sandbox makes ([`scripts/docker-seccomp.mjs`](../scripts/docker-seccomp.mjs)
+writes it). They apply to everything in the container, agents included, which is why the
+example leaves them out. Where you cannot place a file, `seccomp=unconfined` works as well,
+and lifts the whole profile. Do not use `--privileged` or `apparmor=unconfined` for this: on
+Ubuntu the host itself then refuses the sandbox. Sillage never starts a browser without one.
+
 ## Kubernetes (Helm)
 
 A chart lives in [`deploy/helm/sillage`](../deploy/helm/sillage), built on the same
@@ -67,7 +95,8 @@ cluster has several default StorageClasses, Kubernetes picks the most recent one
 without a word.
 
 The [chart README](../deploy/helm/sillage/README.md) covers the rest: ingress and
-WebSocket timeouts, egress the pod needs, and what to back up.
+WebSocket timeouts, egress the pod needs, the agents' browsers on clusters that apply a
+seccomp profile, and what to back up.
 
 ## One-line script (Linux, no Docker)
 

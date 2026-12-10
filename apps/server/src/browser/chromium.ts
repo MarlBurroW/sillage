@@ -1,15 +1,16 @@
 import { execFile, spawn, type ChildProcess, type StdioOptions } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { readdir, readFile, readlink, rm, unlink } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
-import type { BrowserLaunchCode } from '@sillage/protocol'
+import type { BrowserLaunchCode, BrowserSandboxSetup } from '@sillage/protocol'
 import { resolveBinary } from '../agents/cli-binary.js'
 import { HttpError } from '../http/errors.js'
+import { containerSetup } from '../update/channel.js'
 import { CdpConnection } from './cdp.js'
 
 /**
@@ -37,7 +38,8 @@ const OUTPUT_KEPT = 16_000
  * browser to answer with it.
  */
 export class BrowserLaunchError extends HttpError {
-  constructor(override readonly code: BrowserLaunchCode, message: string) {
+  /** `allowWith`: what allows the sandbox on this server, for the settings to show. */
+  constructor(override readonly code: BrowserLaunchCode, message: string, readonly allowWith: BrowserSandboxSetup | null = null) {
     super(502, code, message)
   }
 }
@@ -197,15 +199,59 @@ export function launchFailure(engine: string, exit: ProcessExit | null, output: 
   if (!exit) return new BrowserLaunchError('start_timeout', `The browser did not start within ${LAUNCH_TIMEOUT_MS / 1000} seconds (${engine}).`)
   // 21 is Chromium's own code for it; the text tells apart a lock from another host and a live one.
   if (exit.code === 21 || /ProcessSingleton|profile appears to be in use/.test(output)) return profileBusy()
-  if (/No usable sandbox|Running as root without --no-sandbox/.test(output)) {
-    return new BrowserLaunchError('no_sandbox', `The browser engine cannot create its sandbox on this server (${engine}). An administrator can allow it: on Ubuntu with an AppArmor profile for ${engine.replace(/chromium-\d+/, 'chromium-*')} (https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md), and by not running Sillage as root.`)
+  if (output.includes('Running as root without --no-sandbox')) {
+    return new BrowserLaunchError('no_sandbox', `The browser engine does not run as root, as Sillage does here (${engine}). An administrator can run Sillage as another user.`)
   }
+  if (output.includes('No usable sandbox')) return sandboxRefused(engine)
   const library = /error while loading shared libraries: ([^:\s]+)/.exec(output)?.[1]
   if (library) {
     return new BrowserLaunchError('missing_libraries', `The browser engine misses system libraries on this server, starting with ${library} (${engine}). An administrator can install them: on Debian or Ubuntu with \`npx playwright install-deps chromium\`.`)
   }
   const words = lastWords(output)
   return new BrowserLaunchError('engine_exited', `The browser engine stopped at launch, ${describeExit(exit)} (${engine}).${words ? ` It said: ${words}` : ''}`)
+}
+
+/** What may refuse user namespaces here, which Chromium's sandbox is made of. */
+export interface SandboxHost {
+  /** Off for everyone, in the kernel's settings. */
+  off: boolean
+  /** Ubuntu since 23.10: only programs under an AppArmor profile may create them, and this server has none. */
+  unconfined: boolean
+  container: 'docker' | 'helm' | null
+  /** Whether a seccomp profile filters the calls of this server, and of its browsers. */
+  filtered: boolean
+}
+
+function sandboxHost(): SandboxHost {
+  const read = (path: string) => {
+    try {
+      return readFileSync(join('/proc', path), 'utf8').trim()
+    } catch {
+      return ''
+    }
+  }
+  return {
+    off: read('sys/user/max_user_namespaces') === '0' || read('sys/kernel/unprivileged_userns_clone') === '0',
+    unconfined: read('sys/kernel/apparmor_restrict_unprivileged_userns') === '1' && read('self/attr/current') === 'unconfined',
+    container: containerSetup(),
+    filtered: /^Seccomp:\s*[12]$/m.test(read('self/status')),
+  }
+}
+
+/**
+ * Chromium found no sandbox to hold pages in, and refuses to do without it, as does Sillage: it is
+ * what stands between a hostile page and the server. What to change depends on what refuses it.
+ * Docker's seccomp profile does; its AppArmor profile does not, and a container without it meets
+ * Ubuntu's own refusal instead (card #254, probed with Docker 29 and containerd 2.3 on 26.04).
+ */
+export function sandboxRefused(engine: string, host = sandboxHost()): BrowserLaunchError {
+  const refused = (where: string, cure: string, allowWith: BrowserSandboxSetup | null = null) =>
+    new BrowserLaunchError('no_sandbox', `The browser engine cannot create its sandbox ${where} (${engine}). An administrator can allow it: ${cure}.`, allowWith)
+  if (host.off) return refused('on this server, whose kernel settings forbid user namespaces', 'with user.max_user_namespaces and kernel.unprivileged_userns_clone')
+  if (host.unconfined && host.container) return refused('in this container, where Ubuntu allows user namespaces only under an AppArmor profile', 'by leaving the container Docker\'s own, which --privileged and apparmor=unconfined take away')
+  if (host.unconfined) return refused('on this server, where AppArmor allows user namespaces only to programs it knows', 'Settings › Agent tools shows the command', 'apparmor')
+  if (host.container && host.filtered) return refused('in this container, whose seccomp profile forbids user namespaces', 'Settings › Agent tools shows what to add to its options', host.container)
+  return refused(`${host.container ? 'in this container' : 'on this server'}, where something forbids user namespaces`, 'by letting the user Sillage runs as create them')
 }
 
 /** `exit code 1` or `signal SIGKILL`; a process that never ran has neither. */

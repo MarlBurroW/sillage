@@ -53,9 +53,20 @@ pod replacement. You then authenticate them from inside the pod
 (`~/.claude`, `~/.codex`, `~/.local/share/opencode`, where OpenCode also keeps its
 sessions, and `~/.grok` for Grok Build) across restarts.
 
+**The agents' browsers need user namespaces.** They are off by default (**Settings ›
+Agent tools**), and install like the CLIs. Chromium opens pages in a sandbox made of
+user namespaces, which the `RuntimeDefault` seccomp profile forbids. Kubernetes applies
+no seccomp profile unless the pod or the kubelet (`--seccomp-default`) asks for one, so
+most clusters have nothing to change. Where yours does, set
+`containerSecurityContext.seccompProfile.type` to `Unconfined`, or to `Localhost` with
+[`sillage-seccomp.json`](../../sillage-seccomp.json) copied to the nodes and named in
+`localhostProfile`. Nothing else is needed: no capability, no privileged pod. Count about
+300 MB of the pod's memory per open browser, six at most.
+
 **The pod needs egress** to the npm registry (installing the CLIs), the GitHub
-API (update check), the agent APIs and the browsers' Web Push endpoints. A strict
-NetworkPolicy will break CLI installation.
+API (update check), the agent APIs and the browsers' Web Push endpoints, plus
+`cdn.playwright.dev` to download the agents' browser. A strict NetworkPolicy will break
+CLI installation.
 
 **Sillage does not do TLS.** Terminate it at the ingress. The server runs with
 `trustProxy`, so it trusts `X-Forwarded-*` headers: do not expose the Service
@@ -76,7 +87,8 @@ with an intact database. The PVCs the chart creates carry
 | `storage.home.enabled` | `true` | agent CLI credentials |
 | `storage.workspace.enabled` | `false` | your git repositories |
 | `config` | `""` | contents of `config.toml` |
-| `resources.limits.memory` | `3Gi` | ~110 MB daemon + 400–500 MB per session |
+| `resources.limits.memory` | `3Gi` | ~110 MB daemon + 400–500 MB per session, more with agents' browsers |
+| `containerSecurityContext.seccompProfile` | unset | `type: Unconfined` for the agents' browsers, only where `RuntimeDefault` applies |
 | `ingress.className` | `nginx` | set it to match your controller |
 
 Behind an ingress, set `[server] public_url = "https://sillage.example.com"` in

@@ -106,7 +106,8 @@ un Edge trouvé sur la machine. S’il n’y en a aucun, un administrateur tél�
 (environ 170 Mo) : en bas de la même page, sous <span class="ui-path"><span class="ui">Outils de navigation</span></span>, il clique sur
 <span class="ui-path"><span class="ui">Installer</span></span>, ou sur <span class="ui-path"><span class="ui ui-long">Installer Chromium (environ 170 Mo)</span></span> dans l’onglet
 <span class="ui-path"><span class="ui">Navigateur</span></span> d’une conversation. <span class="ui-path"><span class="ui">Prêt</span></span> s’affiche quand
-les deux éléments sont là.</li>
+les deux éléments sont là. Dans un conteneur Docker, le navigateur demande aussi
+<a href="install-server.html#des-navigateurs-pour-les-agents-dans-un-conteneur">une option du conteneur</a>.</li>
 <li>Le propriétaire d’un projet peut choisir autrement pour ce projet, sous
 <span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span> : chaque
 famille suit le réglage de l’instance, ou est forcée sur <span class="ui-path"><span class="ui">Activé</span></span> ou
@@ -264,8 +265,12 @@ de Sillage : arrête ce processus sur le serveur.</li>
 est plein : libère de la place. Ou bien le navigateur trouvé sur la machine n’a pas le droit
 d’écrire dans le dossier de Sillage, comme le Chromium d’Ubuntu : le même écran propose celui de
 Sillage à la place.</li>
-<li><strong>Le serveur bloque le bac à sable du navigateur, ou il lui manque des bibliothèques.</strong> Les détails
-nomment ce qu’il faut autoriser ou installer.</li>
+<li><strong>Le serveur bloque le bac à sable du navigateur</strong>, qui tient les pages ouvertes à l’écart du
+serveur. Docker le fait par défaut, et les versions récentes d’Ubuntu aussi. Sur le même écran,
+<span class="ui-path"><span class="ui">Voir comment</span></span> donne les lignes qui l’autorisent sur ce serveur, et
+<span class="ui-path"><span class="ui">Vérifier à nouveau</span></span> réessaie une fois qu’elles sont en place.</li>
+<li><strong>Il manque des bibliothèques au serveur.</strong> Les détails nomment la première, et la commande qui les
+installe. L’image Docker de Sillage les contient toutes.</li>
 </ul>
 <p>Quand un profil ne s’ouvre pas alors que personne ne regarde, pour le travail d’un agent ou la visite
 d’un site, son propriétaire reçoit une notification, et pas d’autre tant qu’il ne s’est pas rouvert.</p>

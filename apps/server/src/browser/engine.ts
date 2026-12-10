@@ -417,7 +417,7 @@ export class BrowserInstall {
         ...engine,
         version: (await readVersion(engine.path)).join('.') || null,
         update: await this.updateOver(engine),
-        problem: problem ? { code: problem.code, message: problem.message } : null,
+        problem: problem ? { code: problem.code, message: problem.message, allowWith: problem.allowWith } : null,
       },
       ready: mcp.installed && engine !== null,
       installing: this.installing !== null,

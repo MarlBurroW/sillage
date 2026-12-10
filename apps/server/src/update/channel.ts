@@ -35,6 +35,12 @@ export function detectChannel(modulePath: string = MODULE_PATH): UpdateChannel {
   return 'none'
 }
 
+/** Where the options of this server's container are written, Docker's or the Helm chart's; null outside a container. */
+export function containerSetup(channel: UpdateChannel = detectChannel(), env: NodeJS.ProcessEnv = process.env): 'docker' | 'helm' | null {
+  if (channel !== 'docker') return null
+  return env.KUBERNETES_SERVICE_HOST ? 'helm' : 'docker'
+}
+
 /** Installer layout root containing releases and the current symlink. */
 export function installDir(): string {
   const dir = process.env.SILLAGE_INSTALL_DIR

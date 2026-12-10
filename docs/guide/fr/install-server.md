@@ -1,5 +1,5 @@
 ---
-source: ad0912a8902a
+source: cd68a438b926
 title: Installer Sillage Server
 nav: Installer Server
 summary: Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.
@@ -66,6 +66,25 @@ Sans navigateur sous la main, crée le premier administrateur en ligne de comman
 docker compose exec -it sillage node /app/server/cli/user-create.js
 ```
 
+### Des navigateurs pour les agents dans un conteneur
+
+Les [navigateurs des agents](browsers.md) sont éteints par défaut. Une fois activés, ils demandent une option de plus au conteneur : Chromium ouvre les pages dans un bac à sable, que le profil de sécurité par défaut de Docker interdit. Télécharge celui de Sillage à côté de `docker-compose.yml`. C’est celui de Docker, plus ce dont ce bac à sable a besoin :
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/sillage-seccomp.json
+```
+
+Ajoute-le au service, puis lance `docker compose up -d` :
+
+```yaml
+services:
+  sillage:
+    security_opt:
+      - seccomp=./sillage-seccomp.json
+```
+
+Là où tu ne peux pas poser de fichier, `seccomp=unconfined` fonctionne aussi, et lève tout le profil. `--privileged` n’est pas un raccourci : sur Ubuntu, c’est alors l’hôte lui-même qui refuse le bac à sable.
+
 ## Kubernetes (Helm)
 
 Un chart s’appuie sur la même image et les mêmes volumes que Compose.
@@ -77,7 +96,7 @@ helm install sillage ./deploy/helm/sillage \
   --set ingress.enabled=true --set ingress.host=sillage.example.com
 ```
 
-Ouvre l’hôte de l’ingress : la visite crée le premier compte. Sans navigateur, `kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js` fait la même chose. Sillage tourne en un seul réplica : son état est une base SQLite sur un volume `ReadWriteOnce`, donne-lui donc une classe de stockage bloc plutôt que du NFS. Le [README du chart](https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md) couvre l’ingress, les délais WebSocket, les sorties réseau et ce qu’il faut sauvegarder.
+Ouvre l’hôte de l’ingress : la visite crée le premier compte. Sans navigateur, `kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js` fait la même chose. Sillage tourne en un seul réplica : son état est une base SQLite sur un volume `ReadWriteOnce`, donne-lui donc une classe de stockage bloc plutôt que du NFS. Le [README du chart](https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md) couvre l’ingress, les délais WebSocket, les sorties réseau, les navigateurs des agents là où le cluster applique un profil seccomp, et ce qu’il faut sauvegarder.
 
 ## Le premier compte
 

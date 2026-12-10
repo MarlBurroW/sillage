@@ -100,6 +100,17 @@ docker compose up -d
 <p>Sans navigateur sous la main, crée le premier administrateur en ligne de commande :</p>
 <pre><code class="language-bash">docker compose exec -it sillage node /app/server/cli/user-create.js
 </code></pre>
+<h3 id="des-navigateurs-pour-les-agents-dans-un-conteneur">Des navigateurs pour les agents dans un conteneur<a class="anchor" href="#des-navigateurs-pour-les-agents-dans-un-conteneur" aria-label="Lien vers cette section">#</a></h3>
+<p>Les <a href="browsers.html">navigateurs des agents</a> sont éteints par défaut. Une fois activés, ils demandent une option de plus au conteneur : Chromium ouvre les pages dans un bac à sable, que le profil de sécurité par défaut de Docker interdit. Télécharge celui de Sillage à côté de <code>docker-compose.yml</code>. C’est celui de Docker, plus ce dont ce bac à sable a besoin :</p>
+<pre><code class="language-bash">curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/sillage-seccomp.json
+</code></pre>
+<p>Ajoute-le au service, puis lance <code>docker compose up -d</code> :</p>
+<pre><code class="language-yaml">services:
+  sillage:
+    security_opt:
+      - seccomp=./sillage-seccomp.json
+</code></pre>
+<p>Là où tu ne peux pas poser de fichier, <code>seccomp=unconfined</code> fonctionne aussi, et lève tout le profil. <code>--privileged</code> n’est pas un raccourci : sur Ubuntu, c’est alors l’hôte lui-même qui refuse le bac à sable.</p>
 <h2 id="kubernetes-helm">Kubernetes (Helm)<a class="anchor" href="#kubernetes-helm" aria-label="Lien vers cette section">#</a></h2>
 <p>Un chart s’appuie sur la même image et les mêmes volumes que Compose.</p>
 <pre><code class="language-bash">helm install sillage ./deploy/helm/sillage \
@@ -107,7 +118,7 @@ docker compose up -d
   --set storage.data.storageClass=&lt;a-block-storage-class&gt; \
   --set ingress.enabled=true --set ingress.host=sillage.example.com
 </code></pre>
-<p>Ouvre l’hôte de l’ingress : la visite crée le premier compte. Sans navigateur, <code>kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js</code> fait la même chose. Sillage tourne en un seul réplica : son état est une base SQLite sur un volume <code>ReadWriteOnce</code>, donne-lui donc une classe de stockage bloc plutôt que du NFS. Le <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md">README du chart</a> couvre l’ingress, les délais WebSocket, les sorties réseau et ce qu’il faut sauvegarder.</p>
+<p>Ouvre l’hôte de l’ingress : la visite crée le premier compte. Sans navigateur, <code>kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js</code> fait la même chose. Sillage tourne en un seul réplica : son état est une base SQLite sur un volume <code>ReadWriteOnce</code>, donne-lui donc une classe de stockage bloc plutôt que du NFS. Le <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md">README du chart</a> couvre l’ingress, les délais WebSocket, les sorties réseau, les navigateurs des agents là où le cluster applique un profil seccomp, et ce qu’il faut sauvegarder.</p>
 <h2 id="le-premier-compte">Le premier compte<a class="anchor" href="#le-premier-compte" aria-label="Lien vers cette section">#</a></h2>
 <p>L’étape de compte de la visite demande un <span class="ui-path"><span class="ui">Nom affiché</span></span>, un <span class="ui-path"><span class="ui">Identifiant</span></span> et un <span class="ui-path"><span class="ui">Mot de passe</span></span>. Ce compte administre l’instance. Il n’y a pas d’inscription libre : un administrateur crée les autres comptes dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Comptes</span></span>, avec un mot de passe temporaire que chacun peut remplacer au début de sa propre visite, à sa première connexion. Voir <a href="users-and-permissions.html">users-and-permissions</a>.</p>
 <p>Les agents et le terminal tournent sous l’utilisateur système de l’hôte : qui se connecte peut lire et écrire les fichiers de cet utilisateur. Utilise un mot de passe solide et garde Sillage derrière un VPN ou un proxy HTTPS protégé, plutôt qu’ouvert sur Internet.</p>

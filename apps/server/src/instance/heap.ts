@@ -7,6 +7,7 @@ import { users, type Db } from '@sillage/db'
 import type { NotificationSource, ServerHeapDto, UpdateChannel } from '@sillage/protocol'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { readJson, writeJson } from '../storage/settings.js'
+import { containerSetup } from '../update/channel.js'
 
 /**
  * The server's own JavaScript memory: its limit, and whether the last process died of it. V8
@@ -92,7 +93,8 @@ export function heapRaise({ channel, execArgv, env, platform, totalMemory }: Hea
   const toMb = Math.min(Math.max(1024, limitMb * 2), Math.floor((totalMemory / MB) * 0.75))
   // The machine itself is the limit.
   if (toMb <= limitMb) return null
-  if (channel === 'docker') return { how: env.KUBERNETES_SERVICE_HOST ? 'helm' : 'docker', toMb }
+  const container = containerSetup(channel, env)
+  if (container) return { how: container, toMb }
   // Units written before the variable existed carry the number in their command: only the installer rewrites it.
   if (channel === 'installer') return { how: platform === 'linux' && env[HEAP_VARIABLE] === String(limitMb) ? 'systemd' : 'installer', toMb }
   return { how: 'command', toMb }
