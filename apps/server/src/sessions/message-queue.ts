@@ -157,17 +157,22 @@ export class MessageQueue {
     })
   }
 
-  /** A restart cannot prove what an external process did between our write and its acknowledgement. */
-  recover(): void {
+  /**
+   * A restart cannot prove what an external process did between our write and its acknowledgement.
+   * Returns the conversations whose delivery was cut on its way: it had opened a turn.
+   */
+  recover(): string[] {
+    const cut = new Set<string>()
     let after = 0
     for (;;) {
       const ids = this.db.select({ position: messageDeliveries.position }).from(messageDeliveries).where(and(
         gt(messageDeliveries.position, after), isNotNull(messageDeliveries.payload),
         inArray(messageDeliveries.state, ['queued', 'preparing', 'handing', 'steering']),
       )).orderBy(asc(messageDeliveries.position)).limit(128).all()
-      if (!ids.length) return
+      if (!ids.length) return [...cut]
       for (const { position } of ids) {
         const row = this.db.select().from(messageDeliveries).where(eq(messageDeliveries.position, position)).get()!
+        if (row.state !== 'queued') cut.add(row.conversationId)
         this.hold(row, row.state === 'handing' || row.state === 'steering' ? 'uncertain' : 'held')
         after = position
       }

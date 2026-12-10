@@ -458,6 +458,22 @@ test('Stop closes a turn left open when no CLI can answer it', async (t) => {
   assert.equal(h.sessions.activeCount(), 0, 'the dead runner no longer holds a slot')
 })
 
+test('a shutdown closes the turn of a conversation its CLI marked idle before confirming the stop', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  await h.run('c', 'm1')
+  // As Claude does once the CLI acknowledged the interrupt, while its closing result is awaited.
+  await h.sessions.interrupt('c')
+  h.runners.get('c')!.ctx.setStatus('idle')
+  assert.equal(h.events('c').some((event) => event.type === 'turn.completed'), false)
+
+  await h.sessions.stopAll()
+  // Restart recovery only looks at conversations still marked running: this one is idle.
+  assert.deepEqual(h.restart().recoverInterrupted(), [])
+  const last = h.events('c').findLast((event) => event.type === 'turn.started' || event.type === 'turn.completed' || event.type === 'session.ended')
+  assert.ok(last?.type === 'turn.completed' && last.stopReason === 'interrupted')
+  assert.equal(h.row('c').status, 'idle')
+})
+
 test('a configuration restart cannot replace a runner with an unconfirmed exit', async (t) => {
   const h = await harness(t, { c: 'idle' })
   const { pool } = h.sessions as unknown as { pool: RunnerPool }

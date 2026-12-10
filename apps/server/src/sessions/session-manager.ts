@@ -211,7 +211,10 @@ export class SessionManager {
   /** At startup no conversations can legitimately run: runners died with the previous process. Leaving `running` would misrepresent state and block messages. */
   recoverInterrupted(): string[] {
     const interrupted = recoverInterrupted(this.db, this.log)
-    this.queue.recover()
+    // A delivery cut by the restart had opened its turn. The call above closed it where the
+    // conversation was still marked running; a Stop during the hand-over marks it idle before the
+    // CLI has a turn to stop, and the thread then kept showing that turn in progress.
+    for (const conversationId of this.queue.recover()) closeOpenTurn(this.log, conversationId, 'interrupted')
     return interrupted
   }
 
@@ -456,6 +459,10 @@ export class SessionManager {
         }`,
         recoverable: true,
       })
+      // That message now waits for the user. No turn ran, so no turn end will come to send the
+      // ones queued behind it: they stayed queued on an idle conversation, and the next message
+      // typed went ahead of them.
+      await this.flushQueue(conversationId)
     }
   }
 
@@ -595,7 +602,10 @@ export class SessionManager {
       if (remaining > 0) this.steering.set(conversationId, remaining)
       else {
         this.steering.delete(conversationId)
-        if (!this.closing && this.phase(conversationId) === 'idle') detach(this.settleIdle(conversationId), 'queue flush after a steer')
+        // Messages sent during the steer were queued behind it. Cold counts too: with the CLI
+        // stopped meanwhile, no turn end would ever send them.
+        const phase = this.phase(conversationId)
+        if (!this.closing && (phase === 'idle' || phase === 'cold')) detach(this.settleIdle(conversationId), 'queue flush after a steer')
       }
     }
   }
@@ -803,6 +813,9 @@ export class SessionManager {
       expireOpenPrompts(this.log, conversationId)
       await this.pool.stop(conversationId)
     }
+    // A stopped CLI says nothing more: ACP and Codex runners journal no end for the turn they were
+    // stopped in, and the thread kept its activity indicator on a conversation marked interrupted.
+    closeOpenTurn(this.log, conversationId, 'interrupted')
     // CLIs may die before announcing turn completion.
     const { status } = this.loadConversation(conversationId)
     if (status === 'running' || status === 'awaiting_input') this.setStatus(conversationId, 'interrupted')
@@ -919,7 +932,13 @@ export class SessionManager {
     // A delivery waiting for its CLI has no runner in the map yet, but its turn is open all the same.
     for (const conversationId of new Set([...this.runners.keys(), ...this.pendingDeliveries.keys()])) {
       const phase = this.phase(conversationId)
-      if (phase !== 'running' && phase !== 'awaiting' && phase !== 'delivering') continue
+      if (phase !== 'running' && phase !== 'awaiting' && phase !== 'delivering') {
+        // A CLI asked to stop marks its conversation idle before it confirms the end of the turn
+        // (Claude waits for the CLI's result, up to a grace period). Stopped now, it will journal
+        // nothing more, and restart recovery only looks at conversations still marked running.
+        closeOpenTurn(this.log, conversationId, 'interrupted')
+        continue
+      }
       try {
         closeInterruptedTurn(this.db, this.log, conversationId, 'The daemon stopped during this conversation. The agent was interrupted.')
         const delivery = this.pendingDeliveries.get(conversationId)
