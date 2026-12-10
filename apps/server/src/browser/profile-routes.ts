@@ -26,6 +26,7 @@ import { forbidden, HttpError, notFound } from '../http/errors.js'
 import { requireUser } from '../http/require-user.js'
 import { visibleProject } from '../http/routes/projects.js'
 import { assertScopeWriter } from '../http/scope-access.js'
+import { BrowserLaunchError } from './chromium.js'
 import { fromCookieFile, toCookieFile } from './cookie-files.js'
 import { validFaviconHost } from './favicons.js'
 import type { BrowserManager } from './manager.js'
@@ -134,6 +135,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
     const row = editable(request.params.id, user)
     // Their open notifications go with them.
     for (const site of browsers.sites.list(row.id)) browsers.sites.remove(site)
+    browsers.sites.settled(row.id)
     ctx.db.delete(browserProfiles).where(eq(browserProfiles.id, row.id)).run()
     await browsers.removeProfile(row.id)
     return reply.status(204).send()
@@ -204,6 +206,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
       try {
         await browsers.sites.signOut(row)
       } catch (err) {
+        if (err instanceof BrowserLaunchError) throw err
         throw new HttpError(502, 'browser_sign_out_failed', err instanceof Error ? err.message : String(err))
       }
     } else {

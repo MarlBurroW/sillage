@@ -1121,9 +1121,10 @@ export interface PushPayload {
    * language; `title` remains the fallback.
    */
   kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'storage' | 'serverMemory' | 'update' | 'notice' | 'browserSite' | 'terminal'
-  /** `browserSite` only: the site and what happened, for a body composed in the device language. */
+  /** `browserSite` only: the site, or the profile that does not open, and what happened, for a body composed in the device language. */
   domain?: string
-  siteState?: 'signed_out' | 'challenge'
+  profileName?: string
+  siteState?: 'signed_out' | 'challenge' | 'unopened'
   /** Host CLI sign-in expiry, for a warning composed in the device language. */
   loginExpiresAt?: string
   /** `usageLimit` only: when the limit lifts and when the session resumes, for a body composed in the device language. */

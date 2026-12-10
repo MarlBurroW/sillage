@@ -280,7 +280,8 @@ try {
           const takeButton = page.locator('[data-browser-take]')
           if (await takeButton.isVisible()) {
             await page.screenshot({ path: join(shots, `agent-busy-${name}-${theme}.png`) })
-            await takeButton.click()
+            // Gone three seconds after the agent's last call, maybe meanwhile: the click below takes the hand then.
+            await takeButton.click({ timeout: 3000 }).catch(() => {})
           }
           const before = await fieldPoint()
           await page.mouse.click(before.x, before.y)

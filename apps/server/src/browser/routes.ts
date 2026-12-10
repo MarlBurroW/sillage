@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
-import { browserClientMessageSchema, keepBrowserSigninsBodySchema, resolveBrowserSigninBodySchema, setConversationBrowserProfileBodySchema, type BrowserAgentAccessDto, type BrowserSigninsDto, type KeepBrowserSigninsDto, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto, type ConversationBrowserProfilesDto } from '@sillage/protocol'
+import { browserClientMessageSchema, installBrowserBodySchema, keepBrowserSigninsBodySchema, resolveBrowserSigninBodySchema, setConversationBrowserProfileBodySchema, type BrowserAgentAccessDto, type BrowserSigninsDto, type KeepBrowserSigninsDto, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto, type ConversationBrowserProfilesDto } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
 import { HttpError, forbidden, notFound } from '../http/errors.js'
 import type { SessionManager } from '../sessions/session-manager.js'
@@ -21,11 +21,12 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     return browsers.install.status()
   })
 
-  /** Answers at once; the status reports progress and the outcome. */
+  /** Installs what is missing, or with `update` a more recent engine. Answers at once; the status reports progress and the outcome. */
   app.post('/api/browser/install', async (request, reply): Promise<BrowserStatusDto> => {
     requireAdmin(request)
+    const { update } = installBrowserBodySchema.parse(request.body ?? {})
     // Failures are kept in the status the screen polls.
-    browsers.install.install().catch(() => {})
+    browsers.install.install(update ? 'update' : 'missing').catch(() => {})
     reply.status(202)
     return browsers.install.status()
   })
@@ -191,11 +192,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     const profiles = panelProfiles(request.params.id, user)
     if (body.profileId !== null && !profiles.some((row) => row.id === body.profileId)) throw notFound('browser_profile_not_found', 'Browser profile not found.')
     setSessionProfile(ctx.db, browsers, request.params.id, body.profileId)
-    if (body.open) {
-      await browsers.openFor(browsers.agentOwner(request.params.id), request.params.id).catch((err: unknown) => {
-        throw new HttpError(502, 'browser_launch_failed', err instanceof Error ? err.message : String(err))
-      })
-    }
+    if (body.open) await browsers.openFor(browsers.agentOwner(request.params.id), request.params.id)
     return { current: body.profileId }
   })
 

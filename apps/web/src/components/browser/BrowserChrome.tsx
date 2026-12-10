@@ -276,7 +276,9 @@ function AddressField({ url, profileId, onNavigate, inputRef }: {
             setTyped(full ? null : '')
             setHighlight(-1)
             const field = event.target
-            requestAnimationFrame(() => field.select())
+            // Selecting takes the focus back: an address sent before this frame, on a busy machine,
+            // left the field on the previous page's.
+            requestAnimationFrame(() => { if (document.activeElement === field) field.select() })
           }}
           onBlur={() => {
             setEditing(false)

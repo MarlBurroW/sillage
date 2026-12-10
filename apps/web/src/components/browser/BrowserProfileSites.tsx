@@ -1,21 +1,22 @@
-import { Download, Globe, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { Download, Globe, LoaderCircle, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { useState, type ChangeEvent } from 'react'
 import { BROWSER_COOKIE_IMPORT_MAX, BROWSER_SITE_INTERVALS, type BrowserCookieImportResultDto, type BrowserProfileDto, type BrowserProfileSiteDto, type BrowserSiteStatus } from '@sillage/protocol'
 import { relativeDate } from '../../lib/dates'
 import { type MessageKey, useTranslate } from '../../lib/i18n'
 import {
-  cookieExportUrl,
   siteSaveFailure,
   useAddBrowserProfileSite,
   useBrowserProfileSites,
   useBrowserSiteCookies,
   useDeleteBrowserProfileSite,
+  useExportBrowserCookies,
   useImportBrowserCookies,
   useRefreshBrowserProfileSite,
   useUpdateBrowserProfileSite,
 } from '../../lib/browsers'
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, InfoHint, Select, cx } from '../ui'
 import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { BrowserFailure } from './BrowserErrorBanner'
 import { SiteIcon } from './SiteIcon'
 
 /**
@@ -85,6 +86,7 @@ export function BrowserProfileSites({ profile }: { profile: BrowserProfileDto })
   const { data } = useBrowserProfileSites(profile.id)
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
+  const exporter = useExportBrowserCookies(profile)
   const sites = data?.sites ?? []
 
   return (
@@ -98,10 +100,13 @@ export function BrowserProfileSites({ profile }: { profile: BrowserProfileDto })
         {profile.canEdit ? <>
           {/* Whoever holds these cookies holds the accounts: the profile's editor only. */}
           <IconButton size="sm" label={t('browserCookies.import')} onClick={() => setImporting(true)} data-browser-cookies-import><Upload size={15} /></IconButton>
-          <IconButton size="sm" label={t('browserCookies.export')} onClick={() => { location.href = cookieExportUrl(profile.id) }} data-browser-cookies-export><Download size={15} /></IconButton>
+          <IconButton size="sm" label={t('browserCookies.export')} disabled={exporter.isPending} onClick={() => exporter.mutate()} data-browser-cookies-export>
+            {exporter.isPending ? <LoaderCircle size={15} className="motion-safe:animate-spin" /> : <Download size={15} />}
+          </IconButton>
           <Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-browser-site-add>{t('browserSites.add')}</Button>
         </> : null}
       </div>
+      {exporter.error ? <BrowserFailure error={exporter.error}><Banner tone="critical">{t('browserCookies.export.failed')}</Banner></BrowserFailure> : null}
       {/* Signed in somewhere already: the detected sites below say so, not an empty state above them. */}
       {data === undefined || (sites.length === 0 && profile.canEdit && data.detected.length > 0) ? null : sites.length === 0 ? (
         <EmptyState icon={<Globe size={22} />} title={t('browserSites.empty')} description={t(profile.canEdit ? 'browserSites.empty.owner' : 'browserSites.empty.member')} />
@@ -193,7 +198,7 @@ export function RemoveSiteDialog({ profileId, site, onClose }: { profileId: stri
         <input type="checkbox" checked={signOut} onChange={(event) => setSignOut(event.target.checked)} className="size-4 accent-[var(--color-accent)]" data-browser-site-sign-out />
         {t('browserSites.remove.signOutToggle')}
       </label>
-      {remove.error ? <Banner tone="critical">{t('browserSites.remove.failed')}</Banner> : null}
+      {remove.error ? <BrowserFailure error={remove.error}><Banner tone="critical">{t('browserSites.remove.failed')}</Banner></BrowserFailure> : null}
     </ConfirmDialog>
   )
 }
@@ -259,7 +264,7 @@ function ImportCookiesDialog({ profileId, onClose }: { profileId: string; onClos
       </label>
       {text.trim() && !cookies ? <Banner tone="caution">{t('browserCookies.import.unreadable')}</Banner> : null}
       {tooMany ? <Banner tone="caution">{t('browserCookies.import.tooMany', { max: BROWSER_COOKIE_IMPORT_MAX })}</Banner> : null}
-      {importer.error ? <Banner tone="critical">{t('browserCookies.import.failed')}</Banner> : null}
+      {importer.error ? <BrowserFailure error={importer.error}><Banner tone="critical">{t('browserCookies.import.failed')}</Banner></BrowserFailure> : null}
     </FormDialog>
   )
 }
@@ -349,7 +354,7 @@ function EditSiteDialog({ profileId, site, onClose }: { profileId: string; site:
         ]}
       />
       {cookies.isLoading ? <p className="text-xs text-ink-faint">{t('browserSites.cookie.loading')}</p> : null}
-      {cookies.error ? <Banner tone="caution">{t('browserSites.cookie.failed')}</Banner> : null}
+      {cookies.error ? <BrowserFailure error={cookies.error}><Banner tone="caution">{t('browserSites.cookie.failed')}</Banner></BrowserFailure> : null}
       <Select<string>
         label={t('browserSites.frequency')}
         value={frequency}

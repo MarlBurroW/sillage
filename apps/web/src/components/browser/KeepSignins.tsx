@@ -4,6 +4,7 @@ import { useKeepSignins } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
 import { FormDialog } from '../settings/SettingsKit'
 import { Banner, Field, InfoHint, Select } from '../ui'
+import { BrowserFailure } from './BrowserErrorBanner'
 import { SiteIcon } from './SiteIcon'
 
 const NEW_PROFILE = '__new__'
@@ -85,7 +86,7 @@ export function KeepSigninsDialog({ conversationId, sites, profiles, onClose }: 
           data-keep-signins-name
         />
       ) : null}
-      {keep.isError ? <Banner>{t('browser.keep.failed')}</Banner> : null}
+      {keep.isError ? <BrowserFailure error={keep.error}><Banner>{t('browser.keep.failed')}</Banner></BrowserFailure> : null}
     </FormDialog>
   )
 }

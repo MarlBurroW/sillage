@@ -20,10 +20,35 @@ export const BROWSER_MCP_SERVER_NAME = 'sillage-browser'
 /** Where the browser engine came from, so the settings screen can explain what runs. */
 export type BrowserEngineSource = 'config' | 'system' | 'playwright-cache' | 'sillage'
 
+/**
+ * Why a browser did not open (card #253), as the live view, notifications and settings name it: the
+ * interface words each one in its language. Agents and the log get the server's English message.
+ */
+export type BrowserLaunchCode =
+  | 'too_many_browsers'
+  | 'no_engine'
+  | 'engine_outdated'
+  | 'engine_exited'
+  | 'start_timeout'
+  | 'profile_busy'
+  | 'data_unwritable'
+  | 'no_sandbox'
+  | 'missing_libraries'
+  | 'shutting_down'
+
 export interface BrowserStatusDto {
   /** The browser tools need both: the MCP server agents call, and an engine to drive. */
   mcp: { installed: boolean; version: string | null }
-  engine: { path: string; source: BrowserEngineSource } | null
+  engine: {
+    path: string
+    source: BrowserEngineSource
+    /** Its full version; null when it does not say. */
+    version: string | null
+    /** The Chromium milestone an installation would bring over it; null when it would bring nothing. */
+    update: number | null
+    /** Why it could not start on this machine the last time it was tried. */
+    problem: { code: BrowserLaunchCode; message: string } | null
+  } | null
   /** Ready to hand to sessions: both parts present. */
   ready: boolean
   installing: boolean
@@ -32,6 +57,10 @@ export interface BrowserStatusDto {
   /** Last install failure, cleared by the next attempt. */
   error: string | null
 }
+
+/** `update` replaces an engine older than the browser tools were made for, which a plain installation leaves alone. */
+export const installBrowserBodySchema = z.object({ update: z.boolean().default(false) })
+export type InstallBrowserBody = z.input<typeof installBrowserBodySchema>
 
 /**
  * Search engines an account can choose for what it types in a browser's address bar (card #234):
@@ -316,7 +345,8 @@ export type BrowserClientMessage = z.infer<typeof browserClientMessageSchema>
 
 /** Daemon → viewer. */
 export type BrowserServerMessage =
-  | { t: 'state'; browser: BrowserDto | null; watching: string | null }
+  /** With no browser, `starting` says that one is on its way. */
+  | { t: 'state'; browser: BrowserDto | null; watching: string | null; starting?: boolean }
   /** JPEG frame (base64) with the page size it was drawn at, for mapping pointer coordinates. */
   | { t: 'frame'; data: string; width: number; height: number }
   /** After a tap or click: whether the page now has a text field focused, for a phone to open its keyboard. */

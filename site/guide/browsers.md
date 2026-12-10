@@ -77,6 +77,10 @@ it also learns when you closed its browser. The **Browsers** tab of the **Servic
 the agent browsers running on the host that you can see (those of conversations you can read and of
 profiles you can use), with **Watch live**.
 
+The host runs six agent browsers at most. When another one is needed, the one unused for longest
+closes to make room: never one somebody is watching, one an agent used in the last ten minutes, or a
+conversation's own browser you signed in to. When all six are in use, the new one does not open.
+
 ## Sign in once with a browser profile
 
 A profile is a browser of its own that Sillage runs on the host: not a profile of your own
@@ -131,10 +135,11 @@ Sillage visits each followed site at the chosen frequency, from a tab nobody see
 the visit extends the session, and the cookies read afterwards say whether you are still signed
 in and until when. Each site shows **Signed in**,
 **Signed out**, **Check required** or
-**Visit failed**. **Check now** checks one now. When a site signs you
-out or a bot check stops the visit, you get a notification with a link to sign in again (see
-[activity and notifications](activity-and-notifications.md)). Some sites end sessions after a
-fixed time whatever happens: you then sign in again.
+**Visit failed**. **Check now** checks one now. A visit that fails,
+because the site or the browser did not respond, is tried again an hour later, up to five times in a
+row. When a site signs you out or a bot check stops the visit, you get a notification with a link to
+sign in again (see [activity and notifications](activity-and-notifications.md)). Some sites end
+sessions after a fixed time whatever happens: you then sign in again.
 
 **Remove the site** stops following a site. Choose **Sign out and remove** to
 delete the profile's cookies and stored data for that site too.
@@ -180,6 +185,32 @@ ask for your password: it opens the page in its browser and posts a card in the 
 Click **Open the browser**, sign in in the panel, then **Done**: the agent
 gets the hand back and continues. **Decline** tells it to do without. Only the
 conversation's owner answers.
+
+## When a browser does not open
+
+The **Browser** tab, or the profile's screen, says why in a sentence. When something
+needs fixing on the server, **Details** next to it names the version, the file or the
+library at fault. The agent reads the same reason and can tell you. An administrator can fix these:
+
+- **The profile was last opened with a more recent browser.** An older one could erase its sign-ins,
+  so Sillage does not open it. Update the browser in **Browser tools**, under
+  **Settings › Agent tools**.
+- **Another process uses the browser's data.** A browser was started on it outside Sillage: end that
+  process on the server.
+- **The server cannot write the browser's data.** Its disk, or its temporary folder, is full: free
+  some space. Or the browser found on the machine may not write in Sillage's folder, which Ubuntu's
+  own Chromium may not: the same screen offers Sillage's instead.
+- **The server blocks the browser's sandbox, or misses libraries.** The details name what to allow or
+  install.
+
+When a profile does not open while nobody is watching, for an agent's work or the visit of a site,
+its owner gets one notification, and no other until it has opened again.
+
+A page can also crash while its browser goes on, most often for lack of memory: the panel says so,
+and **Reload** brings it back.
+
+A server that stops, even abruptly, leaves no browser behind: they quit with it, and any that did not
+is closed when it starts again. Profiles keep their sign-ins.
 
 ## Lend your own Chrome to agents
 

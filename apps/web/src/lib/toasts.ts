@@ -66,7 +66,7 @@ function keyOf(notification: ToastNotice, record?: NotificationRecordRef): strin
   if (notification.kind === 'decision') return `decision:${notification.decisionId}`
   if (notification.kind === 'usageLimit') return `limit:${notification.conversationId}`
   if (notification.kind === 'credentialExpiry') return `expiry:${notification.agent}`
-  if (notification.kind === 'browserSite') return `site:${notification.profileId}:${notification.domain}`
+  if (notification.kind === 'browserSite') return `site:${notification.profileId}:${notification.domain ?? ''}`
   if (notification.kind === 'terminal') return `terminal:${notification.terminalId}`
   if (notification.kind === 'scheduleFailed') return `schedule:${notification.taskId}`
   if (notification.kind === 'storage') return `storage:${notification.reason}`

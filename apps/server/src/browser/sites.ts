@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { browserProfiles, browserProfileSites, projects, type BrowserProfileRow, type BrowserProfileSiteRow, type Db } from '@sillage/db'
-import { BROWSER_SITE_DEFAULT_INTERVAL, type BrowserProfileSiteDto, type BrowserSiteStatus, type NotificationSource } from '@sillage/protocol'
+import { BROWSER_SITE_DEFAULT_INTERVAL, type BrowserLaunchCode, type BrowserProfileSiteDto, type BrowserSiteStatus, type NotificationSource } from '@sillage/protocol'
 import type { Notifications } from '../notifications/dispatcher.js'
+import { BrowserLaunchError } from './chromium.js'
 import type { BrowserCookie, BrowserManager, SiteVisit } from './manager.js'
 
 /**
@@ -199,6 +200,17 @@ export function ignoredSites(profile: Pick<BrowserProfileRow, 'ignoredSites'>): 
 /** Statuses that need the person: notified when a site enters one, resolved when it signs in again. */
 const NEEDS_PERSON: readonly BrowserSiteStatus[] = ['signed_out', 'challenge']
 
+/**
+ * A visit that failed, the browser not opening or the site not answering, is tried again after
+ * this long rather than at the site's own frequency, a few times in a row: a failure that cleared
+ * in an hour left sites unchecked for a day or more (card #253).
+ */
+const RETRY_MS = 3_600_000
+const MAX_RETRIES = 5
+
+/** Launch refusals that pass by themselves: nobody needs to hear of them. */
+const PASSING: readonly BrowserLaunchCode[] = ['too_many_browsers', 'start_timeout', 'shutting_down']
+
 /** Why a site cannot be followed or changed; the code reaches the interface, which words it. */
 export class BrowserSiteRefusal extends Error {
   constructor(readonly code: 'invalid' | 'taken' | 'other_host', message: string) {
@@ -215,7 +227,12 @@ export class BrowserSiteKeeper {
   private notifications: Notifications | null = null
   private readonly chains = new Map<string, Promise<unknown>>()
   private readonly refreshing = new Set<string>()
+  /** Failed visits in a row, per site. */
+  private readonly failures = new Map<string, number>()
+  /** Profiles whose owner was told that they do not open. */
+  private readonly unopenedProfiles = new Set<string>()
   private ticking = false
+  private stopped = false
 
   constructor(private readonly db: Db, private readonly browsers: BrowserManager) {}
 
@@ -226,13 +243,16 @@ export class BrowserSiteKeeper {
 
   start(): void {
     if (this.timer) return
+    this.stopped = false
     this.timer = setInterval(() => { this.tick().catch(() => {}) }, 60_000)
     this.timer.unref()
   }
 
+  /** A visit under way loses its browser as the daemon stops, which says nothing of its site. */
   stop(): void {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
+    this.stopped = true
   }
 
   toDto(row: BrowserProfileSiteRow): BrowserProfileSiteDto {
@@ -388,8 +408,7 @@ export class BrowserSiteKeeper {
     this.ticking = true
     try {
       for (const profileId of this.browsers.runningProfileIds()) await this.discover(profileId).catch(() => [])
-      const due = this.db.select().from(browserProfileSites).all()
-        .filter((site) => site.intervalHours > 0 && !this.refreshing.has(site.id) && (site.lastRefreshAt === null || site.lastRefreshAt + site.intervalHours * 3_600_000 <= now))
+      const due = this.db.select().from(browserProfileSites).all().filter((site) => !this.refreshing.has(site.id) && this.isDue(site, now))
       const byProfile = new Map<string, string[]>()
       for (const site of due) byProfile.set(site.profileId, [...(byProfile.get(site.profileId) ?? []), site.id])
       for (const ids of byProfile.values()) {
@@ -398,6 +417,50 @@ export class BrowserSiteKeeper {
     } finally {
       this.ticking = false
     }
+  }
+
+  private isDue(site: BrowserProfileSiteRow, now: number): boolean {
+    if (site.intervalHours === 0) return false
+    if (site.lastRefreshAt === null) return true
+    const interval = site.intervalHours * 3_600_000
+    const retrying = site.status === 'error' && (this.failures.get(site.id) ?? 0) <= MAX_RETRIES
+    return site.lastRefreshAt + (retrying ? Math.min(RETRY_MS, interval) : interval) <= now
+  }
+
+  /**
+   * A profile's browser did not start for a visit or for an agent, with nobody there to see it:
+   * its owner is told, once, until it opens again. One stayed shut for a day in silence, its
+   * scheduled work failing behind it (9 Dec 2026).
+   */
+  unopened(profileId: string, err: unknown): void {
+    if (!(err instanceof BrowserLaunchError) || PASSING.includes(err.code) || this.unopenedProfiles.has(profileId)) return
+    const notifications = this.notifications
+    const profile = this.db.select().from(browserProfiles).where(eq(browserProfiles.id, profileId)).get()
+    const recipient = profile ? profileOwner(this.db, profile) : null
+    if (!notifications || !profile || !recipient) return
+    this.unopenedProfiles.add(profileId)
+    const to = `/browser-profiles/${profile.id}`
+    notifications.dispatch(recipient, {
+      kind: 'browserSite',
+      source: profileSource(profileId),
+      projectId: profile.projectId,
+      push: {
+        kind: 'browserSite',
+        title: `Browser profile “${profile.name}” does not open`,
+        body: err.message,
+        url: to,
+        tag: `browser-profile-${profile.id}`,
+        profileName: profile.name,
+        siteState: 'unopened',
+      },
+      toast: { kind: 'browserSite', profileId: profile.id, profileName: profile.name, domain: null, state: 'unopened', reason: err.code },
+    }).catch((dispatchErr: unknown) => process.stderr.write(`[browser-sites] notification failed: ${String(dispatchErr)}\n`))
+  }
+
+  /** Nothing left to tell of it: it opened, or it is deleted. */
+  settled(profileId: string): void {
+    this.unopenedProfiles.delete(profileId)
+    this.notifications?.resolve(profileSource(profileId))
   }
 
   private async visit(siteId: string): Promise<BrowserProfileSiteRow | null> {
@@ -415,8 +478,12 @@ export class BrowserSiteKeeper {
       }
     } catch (err) {
       visit = { error: err instanceof Error ? err.message : String(err) }
+      this.unopened(site.profileId, err)
     }
+    if (this.stopped) return null
     const outcome = judgeVisit(site, visit, cookies, anonymous)
+    if (outcome.status === 'error') this.failures.set(siteId, (this.failures.get(siteId) ?? 0) + 1)
+    else this.failures.delete(siteId)
     const now = Date.now()
     // Still there? The site may have been removed during the visit.
     const changed = this.db.update(browserProfileSites).set({
@@ -491,6 +558,10 @@ export class BrowserSiteKeeper {
 
 function siteSource(siteId: string): NotificationSource {
   return { type: 'system', id: `browser-site:${siteId}` }
+}
+
+function profileSource(profileId: string): NotificationSource {
+  return { type: 'system', id: `browser-profile:${profileId}` }
 }
 
 /** Who hears about a profile: its account, or the owner of its project. */

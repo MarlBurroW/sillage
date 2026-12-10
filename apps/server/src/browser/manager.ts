@@ -1,8 +1,8 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { eq } from 'drizzle-orm'
 import { browserProfiles, conversationBrowserProfiles, conversations, type Db } from '@sillage/db'
@@ -16,34 +16,35 @@ import {
   type McpServer,
 } from '@sillage/protocol'
 import { loopbackAuthority } from '../http/loopback.js'
-import { resolveBinary } from '../agents/cli-binary.js'
 import type { Config } from '../config.js'
 import { processOrigins } from '../services/origins.js'
 import { AgentTabFilter } from './agent-filter.js'
-import { CdpConnection } from './cdp.js'
-import { BrowserInstall, type BrowserEngine } from './engine.js'
+import { CdpConnection, CdpTimeout } from './cdp.js'
+import { BrowserLaunchError, describeExit, directoriesInUse, lastWords, launchFailure, preparationFailure, reclaimProfile, shuttingDown, startChromium, stopChromium, within, type Chromium } from './chromium.js'
+import { BrowserInstall, TRIAL_PREFIX } from './engine.js'
 import { FaviconStore } from './favicons.js'
 import { BrowserHistory } from './history.js'
 import { profileReachable } from './profile-agents.js'
-import { BrowserSiteKeeper } from './sites.js'
+import { BrowserSiteKeeper, signedInHosts } from './sites.js'
 import type { BrowserSigninRequests } from './signin-requests.js'
 
-/** Each browser costs a few hundred MB; past this, a new one is refused with an explanation. */
+/** Each browser costs a few hundred MB; past this, one nobody uses any more makes room, or the new one is refused with an explanation. */
 const MAX_BROWSERS = 6
 /** Closed after this long with neither the agent connected nor anyone watching. */
 const IDLE_MS = 10 * 60_000
-const LAUNCH_TIMEOUT_MS = 20_000
+/** Longest wait for a browser's answer to the minute's health check, and how many it may miss in a row. */
+const HEALTH_MS = 10_000
+const MAX_SILENCES = 3
+/** Longest wait for browsers to close as the daemon stops, which has 12 s for everything. */
+const SHUTDOWN_MS = 7000
+/** Longest wait for a running browser to take an agent's connection. */
+const AGENT_CONNECT_MS = 10_000
 /** Path prefix of the agent's CDP proxy; authenticated by its token, not a session cookie. */
 export const BROWSER_CDP_PREFIX = '/api/browser-cdp/'
 
-/**
- * A launch refused or failed, with a code the interface words in its own language; the English
- * message reaches agents, through Playwright's error.
- */
-export class BrowserLaunchError extends Error {
-  constructor(readonly code: 'too_many_browsers' | 'no_engine' | 'engine_exited' | 'start_timeout', message: string) {
-    super(message)
-  }
+/** Screenshots, snapshots and downloads of agents' browsers: one folder per conversation, which leaves with it. */
+export function browserOutputRoot(dataDir: string): string {
+  return join(dataDir, 'browser', 'output')
 }
 
 /** A typed address the page could not load, with Chromium's reason (`net::ERR_CONNECTION_REFUSED`). */
@@ -94,8 +95,8 @@ export interface BrowserCookie {
   sourcePort?: number
 }
 
-async function readCookies(browser: RunningBrowser): Promise<BrowserCookie[]> {
-  const { cookies } = await browser.cdp.send<{ cookies: BrowserCookie[] }>('Storage.getCookies')
+async function readCookies(browser: RunningBrowser, timeoutMs?: number): Promise<BrowserCookie[]> {
+  const { cookies } = await browser.cdp.send<{ cookies: BrowserCookie[] }>('Storage.getCookies', {}, null, timeoutMs)
   return cookies.map(({ name, domain, expires, session, httpOnly, sourceScheme, sourcePort }) => ({ name, domain, expires, session, httpOnly, sourceScheme, sourcePort }))
 }
 
@@ -158,6 +159,12 @@ const PERSON_HOLDS = new Set([
   'Page.close', 'Page.bringToFront', 'Target.createTarget', 'Target.closeTarget', 'Target.activateTarget',
 ])
 
+/** A view's commands that load a page in the tab it watches. */
+const LOADS: ReadonlySet<BrowserClientMessage['t']> = new Set(['navigate', 'home', 'history'])
+
+/** Told to whoever watches a page that crashed, until it draws again. */
+const PAGE_CRASHED: BrowserServerMessage = { t: 'error', code: 'page_crashed', message: 'This page crashed. Reload it, or open another one.' }
+
 /** What the agent reads, through Playwright's error, when a person has the hand. */
 const PERSON_HAS_CONTROL = 'The user has taken the hand in this browser, from Sillage, to do something themselves: this action was not run. Do not retry at once: wait until they hand it back (their next message does), or ask them what they are doing. You can still read the page.'
 
@@ -204,11 +211,12 @@ interface AgentLink {
   adopt: (targetId: string) => void
 }
 
-/** A view waiting for a browser of its key to run, joined as soon as one starts. */
+/** A view waiting for a browser of its key to run: joined as soon as one has started, told why one did not. */
 interface WaitingView {
   conversationId?: string
   reset?: () => void
   attach: (browser: RunningBrowser) => void
+  failed: (err: unknown) => void
 }
 
 /** The agent end of a CDP proxy connection: Playwright MCP's socket. */
@@ -221,6 +229,8 @@ interface RunningBrowser {
   owner: BrowserOwner
   key: string
   process: ChildProcess
+  /** The end of the process's error output, for the log when it stops by itself. */
+  output: () => string
   profile: string
   /** `ws://127.0.0.1:<port>/devtools/browser/<id>`, the endpoint agents are proxied to. */
   endpoint: string
@@ -231,6 +241,8 @@ interface RunningBrowser {
   openers: Map<string, string>
   /** Background tabs of the daemon's own site visits: listed nowhere, followed by no view. */
   internal: Set<string>
+  /** Tabs whose page crashed, until one loads there again. */
+  crashed: Set<string>
   /**
    * In a profile's shared browser, the conversation each tab belongs to (card #234): its agent sees
    * it and its panel shows it, whoever opened it. Tabs opened from the profile's screen belong to
@@ -264,6 +276,9 @@ interface RunningBrowser {
    * not held) are told apart from the daemon's own later attaches, which register nothing.
    */
   attachingExisting: boolean
+  /** Health checks it has not answered in a row. */
+  silences: number
+  /** When a person, an agent or Sillage last used it: never a page acting by itself. */
   lastActivity: number
 }
 
@@ -368,8 +383,19 @@ export class BrowserManager {
   readonly history: BrowserHistory
   /** Site icons for tabs and lists. */
   readonly favicons: FaviconStore
+  /**
+   * A browser's life by key, one step after the other (card #253): its directory takes a single
+   * Chromium, so a launch waits for the previous one to be gone, and a close for a launch under way.
+   */
   private readonly running = new Map<string, RunningBrowser>()
   private readonly launching = new Map<string, Promise<RunningBrowser>>()
+  private readonly closing = new Map<string, Promise<void>>()
+  /** Launches given a place among the open browsers (`makeRoom`). */
+  private readonly starting = new Set<string>()
+  /** What earlier runs left, cleared before the first launch (`recover`). */
+  private recovered: Promise<void> = Promise.resolve()
+  /** Aborted as the daemon stops: no browser starts any more. */
+  private readonly stopping = new AbortController()
   /** Live agent connections per conversation, dropped when its browser changes. */
   private readonly agentClients = new Map<string, Set<{ client: AgentClient }>>()
   /** What each conversation's agent should learn with its next message, by kind and tab (card #234). */
@@ -379,8 +405,6 @@ export class BrowserManager {
   /** Views of a browser not running yet, joined to it as soon as it starts, whoever starts it. */
   private readonly waiting = new Map<string, Set<WaitingView>>()
   private readonly key: Buffer
-  /** Desktop user agent per engine binary, learnt once from the engine itself. */
-  private readonly userAgents = new Map<string, Promise<string>>()
   private sweeper: NodeJS.Timeout | null = null
   private titles: NodeJS.Timeout | null = null
   /**
@@ -453,7 +477,7 @@ export class BrowserManager {
         type: 'stdio',
         command: process.execPath,
         // Screenshots and traces go to the session's temporary folder rather than the repository.
-        args: [entry, '--cdp-endpoint', endpoint, '--output-dir', join(this.root, 'output', conversationId)],
+        args: [entry, '--cdp-endpoint', endpoint, '--output-dir', join(browserOutputRoot(this.config.paths.data), conversationId)],
         env: {},
       },
       createdAt: 0,
@@ -485,7 +509,7 @@ export class BrowserManager {
     if (this.install.mcpEntry()) return false
     if (this.install.busy) return true
     if (this.install.lastError && Date.now() - this.autoInstallFailedAt < 60 * 60_000) return false
-    this.install.install({ engine: false }).catch(() => { this.autoInstallFailedAt = Date.now() })
+    this.install.install('none').catch(() => { this.autoInstallFailedAt = Date.now() })
     return true
   }
 
@@ -521,7 +545,7 @@ export class BrowserManager {
   }
 
   private async refreshTabs(browser: RunningBrowser): Promise<boolean> {
-    const result = await browser.cdp.send<{ targetInfos: { targetId: string; type: string; url: string; title: string }[] }>('Target.getTargets').catch(() => null)
+    const result = await browser.cdp.send<{ targetInfos: { targetId: string; type: string; url: string; title: string }[] }>('Target.getTargets', {}, null, 3000).catch(() => null)
     if (!result) return false
     let changed = false
     for (const info of result.targetInfos) {
@@ -570,6 +594,8 @@ export class BrowserManager {
       )
       : null
     const queued: string[] = []
+    /** Commands it sent while its browser starts, answered with the reason if it never does. */
+    const unanswered: Array<{ id: number; sessionId?: string }> = []
     let upstream: WebSocket | null = null
     let counted = false
     let closed = false
@@ -620,6 +646,15 @@ export class BrowserManager {
       if (filter) browser.filters.delete(filter)
       this.broadcastState(browser)
     }
+    // Answered to the commands it waits on, the reason reaches the agent first and whole: as a
+    // close reason alone, it came cut short after "Target page, context or browser has been closed"
+    // (probed on @playwright/mcp 0.0.86).
+    const fail = (message: string) => {
+      if (closed) return
+      for (const command of unanswered.splice(0)) client.send(JSON.stringify({ ...command, error: { code: -32000, message } }))
+      client.close(1011, closeReason(message))
+      finish()
+    }
 
     this.ensure(owner).then((running) => {
       if (closed) return
@@ -628,12 +663,22 @@ export class BrowserManager {
       running.links.add(link)
       const remote = new WebSocket(running.endpoint)
       upstream = remote
+      const lost = () => fail(counted ? 'This browser closed. Your next call opens one again.' : 'Sillage could not reach the browser it opened. Call the tool again.')
+      const timer = setTimeout(lost, AGENT_CONNECT_MS)
       remote.addEventListener('open', () => {
+        clearTimeout(timer)
+        if (closed) {
+          remote.close()
+          return
+        }
+        unanswered.length = 0
         counted = true
         running.agents++
         running.agentConversations.set(conversationId, (running.agentConversations.get(conversationId) ?? 0) + 1)
         running.lastActivity = Date.now()
         this.broadcastState(running)
+        // The commands it sent meanwhile count as any later one: at work, and told if this ends.
+        if (queued.length > 0) this.agentAt(running, conversationId)
         for (const text of queued.splice(0)) remote.send(text)
       })
       remote.addEventListener('message', (event) => {
@@ -647,20 +692,23 @@ export class BrowserManager {
         for (const message of out.toClient) toClient(message)
       })
       remote.addEventListener('close', () => {
+        clearTimeout(timer)
         finish()
         client.close(1000, 'browser_closed')
       })
-      remote.addEventListener('error', () => client.close(1011, 'browser_unreachable'))
+      remote.addEventListener('error', lost)
     }).catch((err: unknown) => {
-      // The reason reaches Playwright's error, so the agent can relay it.
-      const reason = err instanceof Error ? err.message : String(err)
-      client.close(1011, reason.slice(0, 120))
-      finish()
+      fail(messageOf(err))
+      if (owner.kind === 'profile') this.sites.unopened(owner.profileId, err)
     })
 
     return {
       receive: (text) => {
         if (closed) return
+        if (upstream?.readyState !== WebSocket.OPEN) {
+          const message = parseMessage(text)
+          if (message?.id !== undefined) unanswered.push({ id: message.id, ...(message.sessionId ? { sessionId: message.sessionId } : {}) })
+        }
         const command = this.agentCommand(browser, conversationId, text, sessions)
         if (command.refusal) {
           client.send(command.refusal)
@@ -813,50 +861,70 @@ export class BrowserManager {
     const scope = owner.kind === 'conversation' ? owner.conversationId : PROFILE_SCREEN
     const viewer: Viewer = { send, reset, scope, watching: null, ...(owner.kind === 'conversation' ? { conversationId: owner.conversationId } : {}) }
     let detached = false
-    // Asked for by this person: opened on its home page like a profile's own screen.
+    // Asked for by this person: opened on its home page like a profile's own screen. Once: one
+    // started later by the agent is not theirs to open a page in.
     let opening = owner.kind === 'profile'
-    const launchFailed = (err: unknown) => send({ t: 'error', code: err instanceof BrowserLaunchError ? err.code : 'browser_launch_failed', message: err instanceof Error ? err.message : String(err) })
+    const takeOpening = () => {
+      const asked = opening
+      opening = owner.kind === 'profile'
+      return asked
+    }
+    const failed = (err: unknown) => send({ t: 'error', code: err instanceof BrowserLaunchError ? err.code : 'browser_launch_failed', message: messageOf(err) })
     const attach = (browser: RunningBrowser) => {
       if (detached || browser.viewers.has(viewer)) return
+      const asked = takeOpening()
       browser.viewers.add(viewer)
       browser.lastActivity = Date.now()
       this.sendState(browser, viewer)
-      this.refreshCasts(browser).then(() => (opening ? this.openIn(browser, scope) : undefined)).catch(ignore)
+      this.refreshCasts(browser).then(() => (asked ? this.openIn(browser, scope) : undefined)).catch(ignore)
     }
-    viewer.waiting = { conversationId: viewer.conversationId, reset, attach }
-    const initial = this.running.get(key)
+    const waiting: WaitingView = {
+      conversationId: viewer.conversationId,
+      reset,
+      attach,
+      failed: (err) => {
+        takeOpening()
+        failed(err)
+      },
+    }
+    viewer.waiting = waiting
+    // A browser counts as running a moment before its launch has settled its tabs, which would
+    // close the one opened for this person: joined after (`ensure`).
+    const ready = () => (this.launching.has(key) ? undefined : this.running.get(key))
+    const initial = ready()
     if (initial) {
       attach(initial)
     } else {
-      send({ t: 'state', browser: null, watching: null })
-      this.wait(key, viewer.waiting)
-      if (owner.kind === 'profile') this.ensure(target).catch(launchFailed)
+      this.wait(key, waiting)
+      if (owner.kind === 'profile') this.ensure(target).catch(ignore)
+      send({ t: 'state', browser: null, watching: null, starting: this.launching.has(key) })
     }
     return {
       handle: async (message) => {
-        const browser = this.running.get(key) ?? null
+        const browser = ready()
         if (!browser) {
           if (message.t === 'open') {
             opening = true
-            await this.ensure(target).catch(launchFailed)
-            return
+            await this.ensure(target).catch(ignore)
+          } else if (message.t === 'copy') {
+            send({ t: 'clipboard', text: '' })
           }
-          send({ t: 'error', code: 'browser_closed', message: 'This browser is not open.' })
+          // Anything else crossed the news of its closing, a pointer moving over the page for one:
+          // an error here took the place of the one saying why it closed (card #253).
           return
         }
         browser.viewers.add(viewer)
         browser.lastActivity = Date.now()
-        if (message.t === 'open') {
-          await this.openIn(browser, scope).catch(launchFailed)
-          return
-        }
         if (message.t === 'copy') {
           send({ t: 'clipboard', text: await this.selectedText(browser, viewer).catch(() => '') })
           return
         }
-        await this.handle(browser, message, viewer).catch((err: unknown) => {
+        const done = message.t === 'open' ? this.openIn(browser, scope) : this.handle(browser, message, viewer)
+        await done.catch((err: unknown) => {
+          // Cut short by the end of the browser, which the view learns with its reason.
+          if (this.running.get(key) !== browser) return
           const code = err instanceof BrowserNavigationError ? 'navigation_failed' : err instanceof BrowserViewRefusal ? err.code : 'browser_command_failed'
-          send({ t: 'error', code, message: err instanceof Error ? err.message : String(err) })
+          send({ t: 'error', code, message: messageOf(err) })
         })
       },
       detach: () => {
@@ -874,15 +942,23 @@ export class BrowserManager {
     }
   }
 
-  /**
-   * Closes a browser cleanly: asked to quit over DevTools before any signal. A headless Chromium
-   * stopped by SIGTERM lost all its cookies, persistent ones included (card #215 probe);
-   * `Browser.close` writes them first.
-   */
-  async close(owner: BrowserOwner): Promise<void> {
+  /** Closes a browser, out of use from now on: one starting once it has started, one already closing once it is gone. */
+  close(owner: BrowserOwner): Promise<void> {
     const key = keyOf(owner)
+    const launching = this.launching.get(key)
+    if (launching) return launching.catch(ignore).then(() => this.close(owner))
     const browser = this.running.get(key)
-    if (!browser) return
+    return browser ? this.end(browser) : this.closing.get(key) ?? Promise.resolve()
+  }
+
+  /**
+   * Takes a browser out of use at once, then ends it. Its key stays taken until its process is
+   * gone and its directory settled: a browser opened again right after a close started on a
+   * directory still in use and failed, or lost it to the end of that close (card #253).
+   */
+  private end(browser: RunningBrowser): Promise<void> {
+    const { key } = browser
+    if (this.running.get(key) !== browser) return this.closing.get(key) ?? Promise.resolve()
     this.running.delete(key)
     // Its views wait for the next browser of theirs: opened again, or another profile chosen.
     for (const viewer of browser.viewers) {
@@ -898,33 +974,68 @@ export class BrowserManager {
       clearTimeout(this.idleTimers.get(timerKey))
       this.idleTimers.delete(timerKey)
     }
-    // The sites signed in to during this run are followed from the cookies it leaves.
-    if (owner.kind === 'profile') {
-      const cookies = await withTimeout(readCookies(browser), 3000).catch(() => null)
-      if (cookies) await this.sites.discover(owner.profileId, cookies).catch(ignore)
-    }
-    await withTimeout(browser.cdp.send('Browser.close'), 3000).catch(ignore)
-    browser.cdp.close()
-    // Wait for Chromium to exit before removing a profile: it writes there until the end.
-    await stopProcess(browser.process)
-    if (owner.kind === 'conversation') await rm(browser.profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+    const ending = this.finish(browser)
+      .catch((err: unknown) => log(`${labelOf(browser.owner)} not closed cleanly: ${messageOf(err)}`))
+      .finally(() => this.closing.delete(key))
+    this.closing.set(key, ending)
+    return ending
   }
 
   /**
-   * Closed by a person, from a panel, a profile's screen or Services: the agents that worked there
-   * learn it with their next message, rather than finding a fresh, empty browser without a word
-   * (audit of card #234, n°4).
+   * Asked to quit over DevTools before any signal: Chromium then writes its cookies, where SIGTERM
+   * lost those of the last moments on some versions and SIGKILL those of the last half minute
+   * (card #253 probe).
    */
+  private async finish(browser: RunningBrowser): Promise<void> {
+    const { owner, cdp } = browser
+    // Given up on, it is not asked anything more. Any other may only be slow, and has the time to
+    // write its last cookies.
+    const hung = browser.silences >= MAX_SILENCES
+    if (!hung) {
+      // The sites signed in to during this run are followed from the cookies it leaves.
+      const cookies = owner.kind === 'profile' ? await readCookies(browser, 3000).catch(() => null) : null
+      if (cookies && owner.kind === 'profile') await this.sites.discover(owner.profileId, cookies).catch(ignore)
+      await cdp.send('Browser.close', {}, null, 3000).catch(ignore)
+    }
+    cdp.close()
+    // Wait for Chromium to exit before removing a profile: it writes there until the end.
+    await stopChromium(browser.process, hung ? 1000 : 5000)
+    if (owner.kind === 'conversation') await rm(browser.profile, { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
+  }
+
+  /**
+   * A browser gone, or given up on, without anyone asking: whoever used it learns it, and the log
+   * says why, which nothing did (card #253).
+   */
+  private lost(browser: RunningBrowser, reason: string): void {
+    if (this.running.get(browser.key) !== browser) return
+    for (const viewer of browser.viewers) viewer.send({ t: 'error', code: 'browser_crashed', message: `The browser stopped by itself: ${reason}.` })
+    this.tellAgents(browser, browser.owner.kind === 'profile' ? 'The browser of the profile you were working in stopped by itself' : 'Your browser stopped by itself')
+    this.end(browser).then(() => {
+      const { exitCode: code, signalCode: signal } = browser.process
+      const words = lastWords(browser.output())
+      log(`${labelOf(browser.owner)} stopped by itself: ${reason}, ${describeExit({ code, signal })}${words ? `. It said: ${words}` : ''}`)
+    }).catch(ignore)
+  }
+
+  /**
+   * Tells the agents that worked in a browser that it closed, with their next message, rather than
+   * letting them find a fresh, empty one without a word (audit of card #234, n°4).
+   */
+  private tellAgents(browser: RunningBrowser, what: string): void {
+    const rest = browser.owner.kind === 'profile'
+      ? 'your tabs there are gone. Your next `sillage-browser` call opens it again, still signed in.'
+      : 'its tabs, and any sign-in made in it, are gone. Your next `sillage-browser` call starts a fresh one.'
+    for (const conversationId of new Set([...browser.agentSeen.keys(), ...browser.agentConversations.keys()])) {
+      // One that works in another browser by now opens that one next.
+      if (keyOf(this.agentOwner(conversationId)) === browser.key) this.note(conversationId, 'closed', `${what}: ${rest}`)
+    }
+  }
+
+  /** Closed by a person, from a panel, a profile's screen or Services. */
   async closeByPerson(owner: BrowserOwner): Promise<void> {
     const browser = this.running.get(keyOf(owner))
-    if (browser) {
-      const profile = owner.kind === 'profile'
-      for (const conversationId of new Set([...browser.agentSeen.keys(), ...browser.agentConversations.keys()])) {
-        this.note(conversationId, 'closed', profile
-          ? 'The user closed the browser of the profile you were working in: your tabs there are gone. Your next `sillage-browser` call opens it again, still signed in.'
-          : 'The user closed your browser: its tabs, and any sign-in made in it, are gone. Your next `sillage-browser` call starts a fresh one.')
-      }
-    }
+    if (browser) this.tellAgents(browser, owner.kind === 'profile' ? 'The user closed the browser of the profile you were working in' : 'The user closed your browser')
     await this.close(owner)
   }
 
@@ -979,7 +1090,7 @@ export class BrowserManager {
       const { sessionId } = await browser.cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true })
       await browser.cdp.send('Page.enable', {}, sessionId)
       const loaded = nextEvent(browser.cdp, 'Page.loadEventFired', sessionId, VISIT_LOAD_MS)
-      const navigation = await browser.cdp.send<{ errorText?: string }>('Page.navigate', { url }, sessionId)
+      const navigation = await navigateTo(browser.cdp, url, sessionId)
       if (navigation.errorText) return { error: navigation.errorText }
       await loaded
       // Sites finish signing in or redirecting after the load event.
@@ -1012,7 +1123,7 @@ export class BrowserManager {
       const { sessionId } = await browser.cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true })
       await browser.cdp.send('Page.enable', {}, sessionId)
       const loaded = nextEvent(browser.cdp, 'Page.loadEventFired', sessionId, VISIT_LOAD_MS)
-      const navigation = await browser.cdp.send<{ errorText?: string }>('Page.navigate', { url }, sessionId)
+      const navigation = await navigateTo(browser.cdp, url, sessionId)
       if (!navigation.errorText) {
         await loaded
         await delay(2000)
@@ -1082,17 +1193,49 @@ export class BrowserManager {
     await rm(this.profileDir(profileId), { recursive: true, force: true, maxRetries: 3 })
   }
 
+  /**
+   * Closes every browser, those starting included, and lets none start any more. All at once, and
+   * for so long only: one that hangs must not keep the others, nor the daemon, from ending well. It
+   * quits by itself as the daemon goes, or is closed by the next one (`recover`).
+   */
   async shutdown(): Promise<void> {
+    this.stopping.abort()
     this.sites.stop()
     if (this.sweeper) clearInterval(this.sweeper)
     if (this.titles) clearInterval(this.titles)
-    await Promise.all([...this.running.values()].map((browser) => this.close(browser.owner)))
+    for (const browser of [...this.running.values()]) this.end(browser).catch(ignore)
+    await within(Promise.allSettled([...this.launching.values(), ...this.closing.values()]), SHUTDOWN_MS)
+  }
+
+  /**
+   * Clears what the previous daemon left if it did not stop by itself: the browsers it did not
+   * close, the directories of conversations' throwaway ones. Called once at startup, under the
+   * instance lock, when no browser of this data directory can be in use; launches wait for it.
+   */
+  recover(): Promise<void> {
+    this.recovered = this.clearLeftovers().catch((err: unknown) => log(`leftovers of the previous run not cleared: ${messageOf(err)}`))
+    return this.recovered
+  }
+
+  private async clearLeftovers(): Promise<void> {
+    const inside = (dir: string) => readdir(dir).then((names) => names.map((name) => join(dir, name)), () => [] as string[])
+    const throwaway = [...await inside(join(this.root, 'profiles')), ...(await inside(this.root)).filter((dir) => basename(dir).startsWith(TRIAL_PREFIX))]
+    // Windows tells from each directory itself; elsewhere the processes do, at once for all.
+    const left = process.platform === 'win32' ? [...throwaway, ...await inside(join(this.root, 'persistent'))] : await directoriesInUse(this.root)
+    await Promise.all(left.map((dir) => this.reclaim(dir).catch((err: unknown) => log(`${dir}: ${messageOf(err)}`))))
+    for (const dir of throwaway) await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
+    await this.install.removeSuperseded(this.stopping.signal)
+  }
+
+  private async reclaim(dir: string): Promise<void> {
+    if (await reclaimProfile(dir)) log(`closed a browser an earlier run had left on ${dir}`)
   }
 
   private sweep(): void {
     const now = Date.now()
     for (const browser of this.running.values()) {
       if (browser.agents === 0 && browser.viewers.size === 0 && now - browser.lastActivity > IDLE_MS) this.close(browser.owner).catch(ignore)
+      else this.checkHealth(browser).catch(ignore)
     }
     this.sweepProfiles().catch(ignore)
     // A family switched on in settings gets its MCP server within a minute, before any session asks.
@@ -1100,42 +1243,115 @@ export class BrowserManager {
   }
 
   /**
+   * A browser that stopped answering would fail its agents' calls and every look at it until
+   * someone closed it by hand. Several misses in a row: a busy machine answers late now and then.
+   */
+  private async checkHealth(browser: RunningBrowser): Promise<void> {
+    const answers = await browser.cdp.send('Browser.getVersion', {}, null, HEALTH_MS).then(() => true, () => false)
+    browser.silences = answers ? 0 : browser.silences + 1
+    if (browser.silences >= MAX_SILENCES) this.lost(browser, 'it no longer answered')
+  }
+
+  /**
    * Profiles whose row is gone, deleted with their project or account: close their browser and
    * remove their directory. Rows cascade in the database; nothing else would reach the disk.
    */
   async sweepProfiles(): Promise<void> {
-    const known = new Set(this.db.select({ id: browserProfiles.id }).from(browserProfiles).all().map((row) => row.id))
-    for (const browser of [...this.running.values()]) {
-      if (browser.owner.kind === 'profile' && !known.has(browser.owner.profileId)) await this.close(browser.owner)
-    }
     const dir = join(this.root, 'persistent')
     const entries = await readdir(dir).catch(() => [] as string[])
-    for (const name of entries) {
-      if (!known.has(name) && !this.launching.has(`profile:${name}`)) await rm(join(dir, name), { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
+    // Read after the directories: one created meanwhile for a new profile is not taken for a deleted one's.
+    const known = new Set(this.db.select({ id: browserProfiles.id }).from(browserProfiles).all().map((row) => row.id))
+    for (const profileId of new Set([...this.runningProfileIds(), ...entries])) {
+      if (known.has(profileId)) continue
+      this.sites.settled(profileId)
+      await this.close({ kind: 'profile', profileId })
+      await rm(join(dir, profileId), { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
     }
   }
 
   private ensure(owner: BrowserOwner): Promise<RunningBrowser> {
     const key = keyOf(owner)
-    const running = this.running.get(key)
-    if (running) return Promise.resolve(running)
+    // First: a browser counts as running a moment before its launch has settled its tabs, and the
+    // tab an agent opened in that moment was closed with the restored ones.
     const pending = this.launching.get(key)
     if (pending) return pending
-    const launch = this.launch(owner).finally(() => this.launching.delete(key))
+    const running = this.running.get(key)
+    if (running) return Promise.resolve(running)
+    const launch = this.launch(owner).then((browser) => {
+      this.launching.delete(key)
+      const waiting = this.waiting.get(key) ?? []
+      this.waiting.delete(key)
+      for (const view of waiting) view.attach(browser)
+      return browser
+    }, (err: unknown) => {
+      this.launching.delete(key)
+      for (const view of this.waiting.get(key) ?? []) view.failed(err)
+      throw err
+    })
     this.launching.set(key, launch)
     return launch
   }
 
   private async launch(owner: BrowserOwner): Promise<RunningBrowser> {
-    if (this.running.size >= MAX_BROWSERS) {
-      throw new BrowserLaunchError('too_many_browsers', `Too many browsers are open (${MAX_BROWSERS}). Close one from Services before opening another.`)
+    const key = keyOf(owner)
+    await this.recovered
+    await this.closing.get(key)
+    await this.makeRoom(key)
+    try {
+      const browser = await this.start(owner)
+      if (owner.kind === 'profile') this.sites.settled(owner.profileId)
+      return browser
+    } catch (err) {
+      throw preparationFailure(err)
+    } finally {
+      this.starting.delete(key)
     }
-    const engine = this.install.engine()
-    if (!engine) throw new BrowserLaunchError('no_engine', 'No browser engine is installed. An administrator can install one under Settings › Agent tools.')
+  }
 
+  /**
+   * Takes a place among the open browsers for one about to start. Past the limit, the one unused
+   * for longest gives its own up: nobody watches it, and no agent has used it for a while. Agents
+   * stay connected for as long as their CLI lives, so browsers long done with kept new ones from
+   * opening. Profiles go first, losing only their tabs; a conversation's own browser where someone
+   * signed in never does, nothing else having these sign-ins.
+   */
+  private async makeRoom(key: string): Promise<void> {
+    for (;;) {
+      if (this.stopping.signal.aborted) throw shuttingDown()
+      if (new Set([...this.running.keys(), ...this.starting, ...this.closing.keys()]).size < MAX_BROWSERS) {
+        this.starting.add(key)
+        return
+      }
+      if (this.closing.size > 0) {
+        await Promise.race(this.closing.values())
+        continue
+      }
+      const idle = await this.longestUnused()
+      if (!idle) throw new BrowserLaunchError('too_many_browsers', `Too many browsers are open (${MAX_BROWSERS}), all in use. Close one from Services before opening another.`)
+      this.tellAgents(idle, idle.owner.kind === 'profile' ? 'Sillage closed the browser of the profile you were working in, long unused, to open another one' : 'Sillage closed your browser, long unused, to open another one')
+      await this.end(idle)
+    }
+  }
+
+  private async longestUnused(): Promise<RunningBrowser | null> {
+    const lastUse = (browser: RunningBrowser) => Math.max(browser.lastActivity, ...browser.agentSeen.values())
+    const unused = (browser: RunningBrowser) => this.running.get(browser.key) === browser && !this.starting.has(browser.key) && browser.viewers.size === 0 && Date.now() - lastUse(browser) > IDLE_MS
+    const candidates = [...this.running.values()].filter(unused)
+      .sort((a, b) => Number(b.owner.kind === 'profile') - Number(a.owner.kind === 'profile') || lastUse(a) - lastUse(b))
+    for (const browser of candidates) {
+      if (browser.owner.kind === 'conversation') {
+        const cookies = await readCookies(browser, 3000).catch(() => null)
+        if (!cookies || signedInHosts(cookies).length > 0) continue
+      }
+      // Used again while its cookies were read.
+      if (unused(browser)) return browser
+    }
+    return null
+  }
+
+  private async start(owner: BrowserOwner): Promise<RunningBrowser> {
     let projectId: string | null
     let profile: string
-    let extra: string[] = []
     let origin: string | null = null
     if (owner.kind === 'conversation') {
       const conversation = this.db.select({ projectId: conversations.projectId }).from(conversations).where(eq(conversations.id, owner.conversationId)).get()
@@ -1143,33 +1359,48 @@ export class BrowserManager {
       projectId = conversation.projectId
       origin = owner.conversationId
       profile = join(this.root, 'profiles', owner.conversationId)
+      await this.reclaim(profile)
       await rm(profile, { recursive: true, force: true })
       await mkdir(profile, { recursive: true })
-      extra = profileArgs(await this.desktopUserAgent(engine))
     } else {
       const row = this.db.select({ projectId: browserProfiles.projectId }).from(browserProfiles).where(eq(browserProfiles.id, owner.profileId)).get()
       if (!row) throw new Error('Unknown browser profile.')
       projectId = row.projectId
       profile = await this.prepareProfile(owner.profileId)
-      extra = profileArgs(await this.desktopUserAgent(engine))
+      await this.reclaim(profile)
     }
 
-    const env = { ...process.env, ...processOrigins(this.config.paths.data).environment(projectId, origin) }
+    const { signal } = this.stopping
+    const { engine, userAgent } = await this.install.choose(profile, signal)
     const key = keyOf(owner)
-    const started = await startEngine(engine, profile, extra, env, `sillage-browser-${key.replace(/[^a-z0-9]/gi, '').slice(0, 15)}`)
-    const { child, endpoint } = started
-    const cdp = await CdpConnection.open(endpoint)
+    const chromium = await startChromium({
+      engine: engine.path,
+      profile,
+      args: profileArgs(userAgent),
+      env: { ...process.env, ...processOrigins(this.config.paths.data).environment(projectId, origin) },
+      unit: `sillage-browser-${key.replace(/[^a-z0-9]/gi, '').slice(0, 15)}`,
+      signal,
+    })
+    let cdp: CdpConnection
+    try {
+      cdp = await CdpConnection.open(chromium.endpoint)
+    } catch (err) {
+      await stopChromium(chromium.child)
+      throw setupFailure(engine.path, chromium, err)
+    }
     const browser: RunningBrowser = {
       owner,
       key,
-      process: child,
+      process: chromium.child,
+      output: chromium.output,
       profile,
-      endpoint,
+      endpoint: chromium.endpoint,
       cdp,
       startedAt: Date.now(),
       tabs: new Map(),
       openers: new Map(),
       internal: new Set(),
+      crashed: new Set(),
       owners: new Map(),
       agents: 0,
       filters: new Set(),
@@ -1182,62 +1413,38 @@ export class BrowserManager {
       casts: new Map(),
       castQueue: Promise.resolve(),
       attachingExisting: false,
+      silences: 0,
       lastActivity: Date.now(),
     }
-    cdp.on('event', (method: string, params: Record<string, unknown>, sessionId: string | null) => this.onEvent(browser, method, params, sessionId))
-    cdp.on('close', () => { if (this.running.get(key) === browser) this.close(owner).catch(ignore) })
-    child.once('exit', () => { if (this.running.get(key) === browser) this.close(owner).catch(ignore) })
-    this.running.set(key, browser)
-    await cdp.send('Target.setDiscoverTargets', { discover: true })
-    // Every page, existing or new, held at its start until its passkey requests are refused.
-    browser.attachingExisting = true
-    await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
-    browser.attachingExisting = false
-    if (owner.kind === 'profile') {
-      this.db.update(browserProfiles).set({ lastUsedAt: Date.now() }).where(eq(browserProfiles.id, owner.profileId)).run()
-      await this.settleTabs(browser).catch(ignore)
-    }
-    for (const entry of [...(this.waiting.get(key) ?? [])]) entry.attach(browser)
-    this.waiting.delete(key)
-    return browser
-  }
-
-  /**
-   * The engine's own user agent without `HeadlessChrome`, read once from a throwaway headless
-   * launch rather than composed: the platform part differs per OS and Windows engines do not
-   * report their version on the command line. Cached per binary and modification time, so an
-   * engine update is picked up.
-   */
-  private desktopUserAgent(engine: BrowserEngine): Promise<string> {
-    let stamp = 0
-    try {
-      stamp = statSync(engine.path).mtimeMs
-    } catch {
-      // Unreadable: fall back to the path alone.
-    }
-    const cacheKey = `${engine.path}:${stamp}`
-    const cached = this.userAgents.get(cacheKey)
-    if (cached) return cached
-    const learn = (async () => {
-      const dir = await mkdtemp(join(this.root, 'ua-'))
+    cdp.on('event', (method: string, params: Record<string, unknown>, sessionId: string | null) => {
+      // Thrown from here, an error stops the daemon: a page that moved while its profile was being
+      // deleted did, the history having nothing left to write it under (card #253).
       try {
-        const { child, endpoint } = await startEngine(engine, dir, [], process.env, `sillage-browser-ua-${randomBytes(3).toString('hex')}`)
-        const cdp = await CdpConnection.open(endpoint)
-        try {
-          const version = await cdp.send<{ userAgent: string }>('Browser.getVersion')
-          return version.userAgent.replace('HeadlessChrome/', 'Chrome/')
-        } finally {
-          await withTimeout(cdp.send('Browser.close'), 3000).catch(ignore)
-          cdp.close()
-          await stopProcess(child)
-        }
-      } finally {
-        await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
+        this.onEvent(browser, method, params, sessionId)
+      } catch (err) {
+        log(`${labelOf(owner)}: ${method} not followed: ${messageOf(err)}`)
       }
-    })()
-    this.userAgents.set(cacheKey, learn)
-    learn.catch(() => this.userAgents.delete(cacheKey))
-    return learn
+    })
+    cdp.on('close', () => this.lost(browser, 'its connection closed'))
+    chromium.child.once('exit', () => this.lost(browser, 'its process ended'))
+    this.running.set(key, browser)
+    try {
+      await cdp.send('Target.setDiscoverTargets', { discover: true })
+      // Every page, existing or new, held at its start until its passkey requests are refused.
+      browser.attachingExisting = true
+      await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
+      browser.attachingExisting = false
+      if (owner.kind === 'profile') {
+        this.db.update(browserProfiles).set({ lastUsedAt: Date.now() }).where(eq(browserProfiles.id, owner.profileId)).run()
+        await this.settleTabs(browser).catch(ignore)
+      }
+      if (this.running.get(key) !== browser) throw new Error('The browser stopped while its tabs settled.')
+      if (signal.aborted) throw shuttingDown()
+    } catch (err) {
+      await this.end(browser)
+      throw signal.aborted ? shuttingDown() : setupFailure(engine.path, chromium, err)
+    }
+    return browser
   }
 
   private onEvent(browser: RunningBrowser, method: string, params: Record<string, unknown>, sessionId: string | null): void {
@@ -1261,6 +1468,7 @@ export class BrowserManager {
       }
       const known = browser.tabs.get(info.targetId)
       browser.tabs.set(info.targetId, { targetId: info.targetId, url: info.url, title: info.title })
+      if (browser.crashed.delete(info.targetId)) this.reviveCast(browser, info.targetId)
       if (!known && info.openerId) {
         browser.openers.set(info.targetId, info.openerId)
         // A popup belongs where its opener does: a sign-in window opened from a conversation's tab
@@ -1270,8 +1478,11 @@ export class BrowserManager {
         // Followed even where a person picked the opener: they would keep looking at a page waiting for it.
         for (const view of browser.scopes.values()) if (view.pinned === info.openerId) view.pinned = info.targetId
       }
-      // A new tab or a navigation: the views of the tab's conversation follow it.
+      // A new tab or a navigation: the views of the tab's conversation follow it, whatever comes of
+      // the history, written last.
       if (!known || known.url !== info.url) this.scope(browser, this.scopeOfTab(browser, info.targetId)).active = info.targetId
+      this.refreshCasts(browser).catch(ignore)
+      this.broadcastState(browser)
       // Agents' tabs are tracked too, though never recorded: a later event at the same address (its
       // session detaching as the agent leaves, its filter gone) must not record it then.
       if (browser.owner.kind === 'profile' && browser.recorded.get(info.targetId) !== info.url) {
@@ -1281,14 +1492,24 @@ export class BrowserManager {
         const stale = known !== undefined && known.url !== info.url && info.title === known.title
         if (!this.agentTab(browser, info.targetId, info.openerId)) this.history.record(browser.owner.profileId, info.url, stale ? '' : info.title)
       }
-      browser.lastActivity = Date.now()
-      this.refreshCasts(browser).catch(ignore)
-      this.broadcastState(browser)
+      return
+    }
+    // A page that stopped alone, for lack of memory most often: its last picture stayed on screen as
+    // if it ran, and a click there answered "Internal error" (card #253). Its agent needs nothing:
+    // Playwright opens the next page in the same tab (probed on @playwright/mcp 0.0.86).
+    if (method === 'Target.targetCrashed') {
+      const targetId = params.targetId as string
+      if (!browser.tabs.has(targetId)) return
+      browser.crashed.add(targetId)
+      const cast = browser.casts.get(targetId)
+      if (cast) this.setLoading(browser, targetId, cast, false)
+      for (const viewer of browser.viewers) if (viewer.watching === targetId) viewer.send(PAGE_CRASHED)
       return
     }
     if (method === 'Target.targetDestroyed') {
       const targetId = params.targetId as string
       browser.recorded.delete(targetId)
+      browser.crashed.delete(targetId)
       if (browser.internal.delete(targetId)) return
       if (!browser.tabs.delete(targetId)) return
       const opener = browser.openers.get(targetId)
@@ -1312,7 +1533,7 @@ export class BrowserManager {
       this.setLoading(browser, found.targetId, found.cast, method === 'Page.frameStartedLoading')
       // A page loaded in a fitted tab came out drawn at its former scale, like a tab just
       // attached (`startCast`): the same size, set again, redraws it.
-      if (method === 'Page.frameStoppedLoading' && found.cast.viewport) this.applyViewport(browser, found.cast).catch(ignore)
+      if (method === 'Page.frameStoppedLoading' && found.cast.viewport) this.applyViewport(browser, found.targetId, found.cast).catch(ignore)
       return
     }
     if (method === 'Page.screencastFrame' && sessionId) {
@@ -1399,6 +1620,7 @@ export class BrowserManager {
       const cast = viewer.watching ? browser.casts.get(viewer.watching) : undefined
       if (!cast || !viewer.watching) continue
       viewer.send({ t: 'loading', value: cast.loading })
+      if (browser.crashed.has(viewer.watching)) viewer.send(PAGE_CRASHED)
       await this.sendStill(browser, viewer.watching, [viewer]).catch(ignore)
     }
   }
@@ -1415,8 +1637,30 @@ export class BrowserManager {
     // A new tab starts idle; page events say when it loads.
     const cast: Cast = { sessionId, loading: false, viewport: null }
     browser.casts.set(targetId, cast)
+    // A crashed page answers neither: they wait for the next one (`reviveCast`).
+    if (browser.crashed.has(targetId)) return
     await withTimeout(browser.cdp.send('Page.enable', {}, sessionId), CAST_STEP_MS).catch(ignore)
     await withTimeout(browser.cdp.send('Page.startScreencast', screencastOptions(cast), sessionId), CAST_STEP_MS).catch(ignore)
+  }
+
+  /** A page loads where one had crashed: its frames and its size start again, neither coming back by itself. */
+  private reviveCast(browser: RunningBrowser, targetId: string): void {
+    const cast = browser.casts.get(targetId)
+    if (!cast) return
+    const revive = async () => {
+      await browser.cdp.send('Page.enable', {}, cast.sessionId)
+      await this.redraw(browser, targetId, cast)
+    }
+    browser.castQueue = browser.castQueue.then(() => withTimeout(revive(), CAST_STEP_MS)).catch(ignore)
+  }
+
+  /** Lays a watched tab out at the size of its cast, and sends its frames at that size. */
+  private async redraw(browser: RunningBrowser, targetId: string, cast: Cast): Promise<void> {
+    await this.applyViewport(browser, targetId, cast)
+    // A page fitted to a large view must not arrive shrunk to 1600 pixels.
+    await browser.cdp.send('Page.stopScreencast', {}, cast.sessionId).catch(ignore)
+    await browser.cdp.send('Page.startScreencast', screencastOptions(cast), cast.sessionId)
+    await this.sendStill(browser, targetId, browser.viewers)
   }
 
   /**
@@ -1426,7 +1670,7 @@ export class BrowserManager {
    */
   private async sendStill(browser: RunningBrowser, targetId: string, viewers: Iterable<Viewer>): Promise<void> {
     const cast = browser.casts.get(targetId)
-    if (!cast) return
+    if (!cast || browser.crashed.has(targetId)) return
     const { sessionId } = cast
     await withTimeout(browser.cdp.send('Runtime.evaluate', { expression: NEXT_FRAMES, awaitPromise: true }, sessionId), 1000).catch(ignore)
     const shot = await withTimeout(browser.cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 70 }, sessionId), CAST_STEP_MS)
@@ -1440,9 +1684,12 @@ export class BrowserManager {
     const cast = browser.casts.get(targetId)
     if (!cast) return
     browser.casts.delete(targetId)
-    // A narrowed page would stay narrow for the agent once nobody watches it.
-    if (cast.viewport) await withTimeout(browser.cdp.send('Emulation.clearDeviceMetricsOverride', {}, cast.sessionId), CAST_STEP_MS).catch(ignore)
-    await withTimeout(browser.cdp.send('Page.stopScreencast', {}, cast.sessionId), CAST_STEP_MS).catch(ignore)
+    // A crashed page may answer neither, and the end of the session undoes both.
+    if (!browser.crashed.has(targetId)) {
+      // A narrowed page would stay narrow for the agent once nobody watches it.
+      if (cast.viewport) await withTimeout(browser.cdp.send('Emulation.clearDeviceMetricsOverride', {}, cast.sessionId), CAST_STEP_MS).catch(ignore)
+      await withTimeout(browser.cdp.send('Page.stopScreencast', {}, cast.sessionId), CAST_STEP_MS).catch(ignore)
+    }
     await withTimeout(browser.cdp.send('Target.detachFromTarget', { sessionId: cast.sessionId }), CAST_STEP_MS).catch(ignore)
   }
 
@@ -1452,8 +1699,12 @@ export class BrowserManager {
    * responsive sites adapt. Set again once the screencast runs: frames of a tab attached with the
    * size already set kept the page drawn at its former scale in a corner, until something
    * repainted (probed on Chromium 159 with a fractional scale).
+   *
+   * Never while its page is crashed, until the next one: resizing such a tab took the whole of
+   * Chromium 151 down, and the banner telling of the crash resizes the view (probe of card #253).
    */
-  private async applyViewport(browser: RunningBrowser, cast: Cast): Promise<void> {
+  private async applyViewport(browser: RunningBrowser, targetId: string, cast: Cast): Promise<void> {
+    if (browser.crashed.has(targetId)) return
     const size = cast.viewport
     if (size) await browser.cdp.send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.scale, mobile: false }, cast.sessionId)
     else await browser.cdp.send('Emulation.clearDeviceMetricsOverride', {}, cast.sessionId)
@@ -1510,11 +1761,7 @@ export class BrowserManager {
       const cast = targetId ? browser.casts.get(targetId) : undefined
       if (!cast || !targetId) return
       cast.viewport = message.size
-      await this.applyViewport(browser, cast)
-      // Frames at the new size: a page fitted to a large view must not arrive shrunk to 1600 pixels.
-      await browser.cdp.send('Page.stopScreencast', {}, cast.sessionId).catch(() => {})
-      await browser.cdp.send('Page.startScreencast', screencastOptions(cast), cast.sessionId)
-      await this.sendStill(browser, targetId, browser.viewers)
+      if (!browser.crashed.has(targetId)) await this.redraw(browser, targetId, cast)
       return
     }
     if (message.t === 'newTab') {
@@ -1540,6 +1787,8 @@ export class BrowserManager {
     const targetId = viewer.watching
     const cast = targetId ? browser.casts.get(targetId) : undefined
     if (!cast || !targetId) throw new Error('No tab to act on.')
+    // Nothing answers in a crashed page: only loading one brings it back.
+    if (browser.crashed.has(targetId) && !LOADS.has(message.t)) return
     // A conversation's tab, from the profile's screen: its agent works there, and the hand is
     // taken from its panel. Driven from here, the agent never knew (audit of card #234, n°10).
     if (scope === PROFILE_SCREEN && browser.owners.has(targetId)) {
@@ -1548,6 +1797,8 @@ export class BrowserManager {
     // Pointing and scrolling to look do not take the hand: clicks, keys and navigations do.
     if (message.t !== 'wheel' && !(message.t === 'mouse' && message.type === 'mouseMoved')) this.takeControl(browser, viewer)
     const send = (method: string, params: Record<string, unknown> = {}) => browser.cdp.send(method, params, cast.sessionId)
+    // Answered once the site responds, which a development server compiling a page may take a minute to do.
+    const navigate = (url: string) => browser.cdp.send<{ errorText?: string } | undefined>('Page.navigate', { url }, cast.sessionId, 0)
     // Input is acknowledged once the page handled it, and a click that opens a popup window was
     // never acknowledged (probed on Chromium 155): bounded, and a late answer is no failure.
     const input = (method: string, params: Record<string, unknown>) => withTimeout(send(method, params), INPUT_MS).catch((err: unknown) => {
@@ -1578,14 +1829,14 @@ export class BrowserManager {
         // A page that cannot load (refused, unknown host) answers with an error rather than
         // failing: said to the person, who otherwise saw nothing happen.
         const url = addressWithScheme(message.url)
-        const result = await send('Page.navigate', { url }) as { errorText?: string } | undefined
+        const result = await navigate(url)
         if (scope !== PROFILE_SCREEN) this.notePrepared(scope, targetId, url)
         if (result?.errorText) throw new BrowserNavigationError(result.errorText)
         return
       }
       case 'home': {
         const home = this.homeOf(browser)
-        if (home) await send('Page.navigate', { url: home })
+        if (home) await navigate(home)
         return
       }
       case 'history': {
@@ -1721,7 +1972,7 @@ export class BrowserManager {
   private async selectedText(browser: RunningBrowser, viewer: Viewer): Promise<string> {
     await this.refreshCasts(browser)
     const cast = viewer.watching ? browser.casts.get(viewer.watching) : undefined
-    if (!cast) return ''
+    if (!cast || !viewer.watching || browser.crashed.has(viewer.watching)) return ''
     const result = await browser.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression: SELECTION, returnByValue: true }, cast.sessionId)
     return typeof result.result.value === 'string' ? result.result.value.slice(0, 100_000) : ''
   }
@@ -1823,51 +2074,44 @@ export class BrowserManager {
 }
 
 /**
- * Starts Chromium on a user data directory and waits for its DevTools endpoint. Outside Sillage's
- * cgroup on Linux, like other heavy jobs: Chromium's memory must not count against the daemon's
- * limit and throttle every session. `--scope` execs the command, so the child is Chromium itself.
- */
-async function startEngine(engine: BrowserEngine, profile: string, extra: string[], env: NodeJS.ProcessEnv, unit: string): Promise<{ child: ChildProcess; endpoint: string }> {
-  const args = [
-    '--headless=new',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${profile}`,
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-features=Translate,MediaRouter,OptimizationHints',
-    '--window-size=1280,800',
-    '--password-store=basic',
-    '--use-mock-keychain',
-    ...extra,
-    'about:blank',
-  ]
-  // A previous run of a kept profile leaves its port file behind: never read a stale endpoint.
-  const portFile = join(profile, 'DevToolsActivePort')
-  await rm(portFile, { force: true })
-  const systemdRun = process.platform === 'linux' && process.env.XDG_RUNTIME_DIR ? resolveBinary('systemd-run') : null
-  const child = systemdRun
-    ? spawn(systemdRun, ['--user', '--scope', '--quiet', '--collect', `--unit=${unit}-${randomBytes(3).toString('hex')}`, '--', engine.path, ...args], { env, stdio: 'ignore' })
-    : spawn(engine.path, args, { env, stdio: 'ignore', windowsHide: true })
-  let exited = false
-  child.once('exit', () => { exited = true })
-  child.once('error', () => { exited = true })
-
-  for (const started = Date.now(); Date.now() - started < LAUNCH_TIMEOUT_MS && !exited; await delay(100)) {
-    const content = await readFile(portFile, 'utf8').catch(() => '')
-    const [port, path] = content.trim().split('\n')
-    if (port && path) return { child, endpoint: `ws://127.0.0.1:${port}${path}` }
-  }
-  child.kill()
-  throw exited
-    ? new BrowserLaunchError('engine_exited', `The browser engine exited at launch (${engine.path}).`)
-    : new BrowserLaunchError('start_timeout', 'The browser did not start in time.')
-}
-
-/**
  * Detached browser work (screencast switches, idle closes) must never reject unhandled: that would
  * stop the daemon. A failed switch only leaves the view on its previous frame.
  */
 function ignore(): void {}
+
+function log(message: string): void {
+  process.stderr.write(`[browser] ${message}\n`)
+}
+
+function messageOf(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
+function labelOf(owner: BrowserOwner): string {
+  return owner.kind === 'profile' ? `browser of profile ${owner.profileId}` : `browser of conversation ${owner.conversationId}`
+}
+
+/** Why a browser that did start could not be set up, once it is gone: it stopped by itself, or never answered. */
+function setupFailure(engine: string, { child, output }: Chromium, err: unknown): BrowserLaunchError {
+  if (err instanceof BrowserLaunchError) return err
+  if (err instanceof CdpTimeout) return new BrowserLaunchError('start_timeout', `The browser started but did not answer (${engine}).`)
+  return launchFailure(engine, { code: child.exitCode, signal: child.signalCode }, output())
+}
+
+/** The part of a text that fits a WebSocket close reason, 123 bytes; `ws` throws past them. */
+function closeReason(text: string): string {
+  let reason = text.slice(0, 123)
+  while (Buffer.byteLength(reason) > 123) reason = reason.slice(0, -1)
+  return reason
+}
+
+/** A site that does not answer is its own failure, as Chromium would put it, not the browser's. */
+async function navigateTo(cdp: CdpConnection, url: string, sessionId: string): Promise<{ errorText?: string }> {
+  return cdp.send<{ errorText?: string }>('Page.navigate', { url }, sessionId).catch((err: unknown) => {
+    if (err instanceof CdpTimeout) return { errorText: 'net::ERR_TIMED_OUT' }
+    throw err
+  })
+}
 
 /**
  * Screencast frames as large as the page is laid out (a fitted viewport at its pixel ratio), or the
@@ -1896,20 +2140,6 @@ function parseMessage(text: string): { id?: number; method?: string; params?: Re
 /** A DevTools call to a browser that hangs must not hold a close forever. */
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, delay(ms).then(() => { throw new Error('timeout') })])
-}
-
-async function stopProcess(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return
-  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
-  // Usually already quitting after `Browser.close`; give it the time to write its profile.
-  const quit = await Promise.race([exited.then(() => true), delay(5000).then(() => false)])
-  if (quit) return
-  child.kill()
-  const settled = await Promise.race([exited.then(() => true), delay(5000).then(() => false)])
-  if (!settled) {
-    child.kill('SIGKILL')
-    await Promise.race([exited, delay(2000)])
-  }
 }
 
 /** A 32-byte key kept in a file, created on first use; shared by token-signing services. */

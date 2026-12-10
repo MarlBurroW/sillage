@@ -32,7 +32,7 @@ test('sessions get the browser server only once installed, with a per-conversati
   await mkdir(pkg, { recursive: true })
   await writeFile(join(pkg, 'package.json'), JSON.stringify({ version: PLAYWRIGHT_MCP_VERSION }))
   await writeFile(join(pkg, 'cli.js'), '')
-  assert.equal(browsers.install.status().ready, true)
+  assert.equal((await browsers.install.status()).ready, true)
 
   const server = browsers.mcpServerFor('c1')
   assert.equal(server?.name, BROWSER_MCP_SERVER_NAME)

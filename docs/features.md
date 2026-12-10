@@ -318,7 +318,14 @@ The periodic cleanup removes expired, revoked and orphaned files.
   in it, and its sign-ins stay. **Services ›
   Browsers** lists every open browser. A browser is one Chromium per conversation,
   isolated from the others, closed after ten minutes with neither the agent nor anyone
-  watching; at most six run at once. On Linux it runs outside Sillage's service cgroup.
+  watching. At most six run at once: the one unused for longest makes room for another,
+  never one somebody watches, an agent works in, or holding the only copy of a sign-in. On
+  Linux it runs outside Sillage's service cgroup. It quits with the daemon, even one that
+  is killed, and a start closes whatever an earlier run left. A browser that does not open
+  or stops by itself says why, to people and agents alike: another process on its data, a
+  full disk, a blocked sandbox, a missing library, or Chromium's own words. So does a page
+  that crashes while its browser goes on. **Settings › Agent tools** shows the engine's
+  version and offers a more recent Chromium, or one that runs where the machine's does not.
 - **Browser profiles, signed in by you.** A profile is a browser of its own that Sillage
   runs on the server (not a profile of your own browser, and no extension needed), which
   you open and sign in to yourself (LinkedIn, GitHub, Reddit…): **Settings › Sillage
@@ -347,7 +354,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   conversation's agent, which sees it beside its own, and it stays open when the agent
   leaves. The browser runs headless without announcing it, so sites
   treat it like a desktop Chrome, and Cloudflare's automatic check clears; its "Verify you
-  are human" box needs a person. Deleting a profile erases its sign-ins.
+  are human" box needs a person. A profile is never opened with an older Chromium than its
+  last one, which would silently erase its sign-ins: the launch is refused until an
+  administrator updates the engine. When a profile does not open with nobody watching, its
+  owner gets one notification. Deleting a profile erases its sign-ins.
 - **Followed sites keep their sessions in view.** Signing in to a common site (GitHub,
   LinkedIn, Reddit, Google, X…) in a profile is enough: Sillage follows it by itself, and a
   site you stop following is not added back. Other sites whose cookies look like a sign-in
@@ -358,7 +368,8 @@ The periodic cleanup removes expired, revoked and orphaned files.
   cookies and stored data deleted, so signing in again follows it anew); unticked, the
   profile stays signed in and only the checks stop. Sillage visits each at the
   chosen frequency (daily by default) from a tab nobody sees: on most sites the visit
-  itself extends the session. The session cookie is known for common sites (GitHub,
+  itself extends the session. A visit that fails is tried again every hour, five times at
+  most. The session cookie is known for common sites (GitHub,
   LinkedIn, Reddit, Google…), otherwise found by comparing with an anonymous visit, and
   can be chosen by hand. When a site that was signed in signs the profile out, or a bot
   check stops the visit, its owner gets a notification with a link to sign in again;

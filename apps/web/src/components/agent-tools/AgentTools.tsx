@@ -1,6 +1,7 @@
 import { AppWindow, Bot, CalendarClock, Cpu, Download, FileText, FolderCog, GitBranch, Globe, History, PackageCheck, ShieldCheck, SquareKanban, Wrench, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AGENT_TOOL_DEFAULTS, AGENT_TOOL_FAMILIES, SILLAGE_TOOL_FAMILIES, resolveAgentTools, type AgentToolFamily, type AgentToolSettings } from '@sillage/protocol'
+import { BrowserErrorBanner } from '../browser/BrowserErrorBanner'
 import { Badge, Banner, Button, Card, CardBody, CardHeader, EmptyState, Select, Switch } from '../ui'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../settings/SettingsKit'
 import { useBrowserStatus, useInstallBrowser } from '../../lib/browsers'
@@ -152,12 +153,13 @@ function BrowserInstall() {
   const { data: status } = useBrowserStatus()
   const install = useInstallBrowser()
   if (!status) return null
-  const engineLabel = status.engine ? t(`agentTools.browser.engine.${status.engine.source}`) : t('agentTools.browser.engine.none')
+  const { engine } = status
+  const engineLabel = engine ? t(`agentTools.browser.engine.${engine.source}`) : t('agentTools.browser.engine.none')
   return (
     <SettingsGroup title={t('agentTools.browser.title')} hint={status.ready ? t('agentTools.browser.ready') : undefined}>
       <SettingsRow icon={<PackageCheck size={16} />} title={t('agentTools.browser.mcp')}
         detail={status.mcp.installed ? `Playwright MCP ${status.mcp.version}` : t('agentTools.browser.missing')}
-        hint={status.ready ? undefined : t(status.engine ? 'agentTools.browser.install.hintMcp' : 'agentTools.browser.install.hintEngine')}
+        hint={status.ready ? undefined : t(engine ? 'agentTools.browser.install.hintMcp' : 'agentTools.browser.install.hintEngine')}
         status={status.ready ? <Badge tone="positive">{t('agentTools.browser.readyShort')}</Badge> : null}>
         {status.ready ? null : (
           <Button size="sm" variant="secondary" icon={<Download size={14} />} disabled={status.installing || install.isPending} onClick={() => install.mutate()}>
@@ -166,9 +168,17 @@ function BrowserInstall() {
         )}
       </SettingsRow>
       <SettingsRow icon={<Cpu size={16} />} title={t('agentTools.browser.engine')}
-        detail={status.engine ? <span title={status.engine.path}>{engineLabel} · <span className="font-mono">{status.engine.path}</span></span> : engineLabel} />
-      {status.installing || status.error ? (
+        hint={engine?.update ? t('agentTools.browser.update.hint') : undefined}
+        detail={engine ? <span title={engine.path}>{engine.version ? `${engine.version} · ` : null}{engineLabel} · <span className="font-mono">{engine.path}</span></span> : engineLabel}>
+        {engine?.update ? (
+          <Button size="sm" variant="secondary" icon={<Download size={14} />} disabled={status.installing || install.isPending} onClick={() => install.mutate({ update: true })} data-browser-engine-update>
+            {t('agentTools.browser.update', { version: engine.update })}
+          </Button>
+        ) : null}
+      </SettingsRow>
+      {status.installing || status.error || engine?.problem ? (
         <li className="flex flex-col gap-2 px-5 py-3">
+          {engine?.problem ? <BrowserErrorBanner error={engine.problem} /> : null}
           {status.installing ? <Banner tone="info">{t('agentTools.browser.installing', { step: status.progress ?? '…' })}</Banner> : null}
           {status.error ? <Banner tone="critical">{status.error}</Banner> : null}
         </li>

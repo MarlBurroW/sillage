@@ -8,6 +8,7 @@ import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, projectFolders, projects, runMigrations, users } from '@sillage/db'
 import { AttachmentStore } from '../src/attachments/store.js'
+import { browserOutputRoot } from '../src/browser/manager.js'
 import { conversationOutputsRoot, ensureConversationOutputsDir, migrateLegacyOutputsRoot, purgeOrphanOutputs } from '../src/conversations/outputs.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerFileRoutes } from '../src/http/routes/files.js'
@@ -131,10 +132,14 @@ test('outputs folders leave with their conversation', async (t) => {
   const h = await harness(t)
   await h.shot('private-session')
   await h.shot('shared-session')
-  const attachments = new AttachmentStore(h.db, join(h.data, 'attachments'), h.root)
+  const saved = browserOutputRoot(h.data)
+  for (const id of ['private-session', 'shared-session']) ensureConversationOutputsDir(saved, id)
+  const attachments = new AttachmentStore(h.db, join(h.data, 'attachments'), h.root, undefined, saved)
   await attachments.removeForConversations(['private-session'])
   await assert.rejects(access(join(h.root, 'private-session')))
+  await assert.rejects(access(join(saved, 'private-session')), 'what its agent\'s browser saved too')
   await access(join(h.root, 'shared-session'))
+  await access(join(saved, 'shared-session'))
 
   // A folder whose conversation vanished another way goes at the next sweep.
   ensureConversationOutputsDir(h.root, 'ghost')

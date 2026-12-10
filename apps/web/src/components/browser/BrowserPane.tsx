@@ -3,30 +3,15 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import { useNavigate } from 'react-router-dom'
 import type { BrowserClientMessage, BrowserTabDto } from '@sillage/protocol'
 import { AgentAccessBanner, accessProblem } from './AgentAccess'
+import { BrowserErrorBanner } from './BrowserErrorBanner'
 import { KeepSigninsDialog } from './KeepSignins'
-import { browserProfilePath, useBrowserAgentAccess, useBrowserLive, useConversationSignins, useBrowserProfile, useBrowserProfileSites, useCloseBrowser, useConversationBrowserProfiles, useSetConversationBrowserProfile, type BrowserTarget } from '../../lib/browsers'
-import { useTranslate, type MessageKey } from '../../lib/i18n'
+import { browserProfilePath, launchError, useBrowserAgentAccess, useBrowserLive, useConversationSignins, useBrowserProfile, useBrowserProfileSites, useCloseBrowser, useConversationBrowserProfiles, useSetConversationBrowserProfile, type BrowserTarget } from '../../lib/browsers'
+import { useTranslate } from '../../lib/i18n'
 import { useMediaQuery } from '../../lib/viewport'
 import { BrowserBookmarks, BrowserTabs, BrowserToolbar } from './BrowserChrome'
 import { PhoneKeyboard, useFitViewport, useTouchGesture } from './touch-driving'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, InfoHint, Menu, MenuItem, MenuLabel, MenuSeparator, Select, cx } from '../ui'
-
-/**
- * The server's errors in the interface's language, by code; its English message stays the detail
- * where it says something (Chromium's reason for a page that would not load). Unknown codes show
- * the message itself (audit of card #234, n°13).
- */
-const ERRORS: Record<string, MessageKey> = {
-  browser_closed: 'browser.error.closed',
-  too_many_browsers: 'browser.error.tooMany',
-  no_engine: 'browser.error.noEngine',
-  engine_exited: 'browser.error.engineExited',
-  start_timeout: 'browser.error.startTimeout',
-  navigation_failed: 'browser.error.navigation',
-  profile_forbidden: 'browser.error.profileForbidden',
-  tab_of_conversation: 'browser.error.tabOfConversation',
-}
 
 /** CDP modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8. */
 function modifiersOf(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): number {
@@ -78,8 +63,6 @@ export function BrowserPane({ target, onSites }: {
 }) {
   const t = useTranslate()
   const live = useBrowserLive(target)
-  const errorKey = live.errorCode ? ERRORS[live.errorCode] : undefined
-  const error = live.error ? (errorKey ? t(errorKey, { detail: live.error }) : live.error) : null
   const close = useCloseBrowser()
   const navigate = useNavigate()
   const own = target.kind === 'profile'
@@ -99,7 +82,7 @@ export function BrowserPane({ target, onSites }: {
   const control = own ? !conversationTab : hand === 'mine'
   const canDrive = own ? !conversationTab : hand === 'mine' || (hand === null && !agentBusy)
   const take = (value: boolean) => live.send({ t: 'control', take: value })
-  // The person asked for the agent's browser and waits for it to start.
+  // The person asked for the browser and waits for it to start.
   const [opening, setOpening] = useState(false)
   // A conversation's panel chooses the profile its browser works in, the agent's included.
   const conversationId = target.kind === 'conversation' ? target.conversationId : null
@@ -140,6 +123,15 @@ export function BrowserPane({ target, onSites }: {
     setOpening(false)
     if (!own) live.send({ t: 'control', take: true })
   }, [shown, opening, own, live])
+  // One that failed is over: opened later by the agent, its browser must not be taken from it.
+  useEffect(() => {
+    if (live.error) setOpening(false)
+  }, [live.error])
+  // Nor is a failed choice of profile still news once a browser opened since has closed.
+  const { reset: forgetChoice } = setProfile
+  useEffect(() => {
+    if (shown) forgetChoice()
+  }, [shown, forgetChoice])
   useEffect(() => {
     const active = document.activeElement
     if (shown && (active === document.body || active?.hasAttribute('data-panel-initial-focus'))) surface.current?.focus({ preventScroll: true })
@@ -162,22 +154,36 @@ export function BrowserPane({ target, onSites }: {
   const selectedProfile = chosen === undefined ? choices?.current ?? null : chosen
   const openBrowser = () => {
     setOpening(true)
+    live.forgetError()
     // Another profile than the current one: set it (its agent's too) and open it in one go.
-    if (conversationId && selectedProfile !== (choices?.current ?? null)) setProfile.mutate({ profileId: selectedProfile, open: true }, { onError: () => setOpening(false) })
-    else live.send({ t: 'open' })
+    if (conversationId && selectedProfile !== (choices?.current ?? null)) {
+      setProfile.mutate({ profileId: selectedProfile, open: true }, { onError: () => setOpening(false) })
+      return
+    }
+    setProfile.reset()
+    live.send({ t: 'open' })
   }
 
   if (!live.browser) {
-    // A profile's browser is starting (opening the view launches it), unless it could not. A
-    // conversation's waits for its agent, or for the person to open it and prepare a page.
+    // A profile's browser starts as its screen opens; closed since, or unable to start, it waits
+    // for the person. A conversation's waits for its agent, or for the person to prepare a page.
+    const open = (
+      <Button size="sm" icon={<MonitorPlay size={14} />} busy={opening || live.starting === true} disabled={!live.connected} onClick={openBrowser} data-browser-open>
+        {t('browser.open')}
+      </Button>
+    )
+    // The view told it itself, unless it was still reconnecting to the profile just chosen.
+    const problem = live.error ?? launchError(setProfile.error)
     return (
       <PanelEmptyState>
+        {problem ? <div className="w-full max-w-xl"><BrowserErrorBanner error={problem} /></div> : null}
         {own
-          ? error ? <Banner tone="critical">{error}</Banner> : <EmptyState icon={<LoaderCircle size={22} className="motion-safe:animate-spin" />} title={t('browser.profile.starting')} />
+          ? opening || live.starting !== false
+            ? <EmptyState icon={<LoaderCircle size={22} className="motion-safe:animate-spin" />} title={t('browser.profile.starting')} />
+            : <EmptyState icon={<Globe size={22} />} title={t('browser.error.closed')} action={open} />
           : (
             <>
-              {error ? <Banner tone="critical">{error}</Banner> : null}
-              {setProfile.error ? <Banner tone="critical">{t('browser.profile.failed')}</Banner> : null}
+              {setProfile.error && !problem ? <Banner tone="critical">{t('browser.profile.failed')}</Banner> : null}
               {conversationId ? <AgentAccessBanner conversationId={conversationId} /> : null}
               <EmptyState
                 icon={<Globe size={22} />}
@@ -196,9 +202,7 @@ export function BrowserPane({ target, onSites }: {
                         ]}
                       />
                     ) : null}
-                    <Button size="sm" icon={<MonitorPlay size={14} />} busy={opening && !live.error && !setProfile.error} disabled={!live.connected} onClick={openBrowser} data-browser-open>
-                      {t('browser.open')}
-                    </Button>
+                    {open}
                   </div>
                 )}
               />
@@ -397,7 +401,7 @@ export function BrowserPane({ target, onSites }: {
 
       {conversationId ? <AgentAccessBanner conversationId={conversationId} /> : null}
       <HandStrip own={own} hand={hand} agentBusy={agentBusy} conversationTitle={conversationTab ? watchedTab?.conversationTitle ?? '' : null} onTake={take} />
-      {error ? <Banner tone="critical">{error}</Banner> : null}
+      {live.error ? <BrowserErrorBanner error={live.error} /> : null}
 
       <div
         ref={surface}

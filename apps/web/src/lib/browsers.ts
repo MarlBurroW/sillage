@@ -7,6 +7,7 @@ import type {
   BrowserClientMessage,
   BrowserCookieImportResultDto,
   BrowserDto,
+  BrowserLaunchCode,
   BrowserListDto,
   BrowserProfileDto,
   BrowserProfileListDto,
@@ -19,9 +20,12 @@ import type {
   BrowserSuggestionListDto,
   ConversationBrowserProfilesDto,
   CreateBrowserProfileBody,
+  InstallBrowserBody,
   UpdateBrowserProfileBody,
 } from '@sillage/protocol'
 import { api, ApiRequestError } from './api'
+import { downloadText } from './download'
+import type { MessageKey, translate } from './i18n'
 
 /**
  * Agent browsers (card #112) and browser profiles (card #215): data and the live connection.
@@ -68,6 +72,55 @@ export function targetOf(browser: BrowserDto): BrowserTarget {
   return browser.profile ? { kind: 'profile', profileId: browser.profile.id } : { kind: 'conversation', conversationId: browser.conversationId ?? '' }
 }
 
+/** An error of the server about a browser: its code, and its English message. */
+export interface BrowserError {
+  code: string
+  message: string
+}
+
+const LAUNCH_ERRORS: Record<BrowserLaunchCode, MessageKey> = {
+  too_many_browsers: 'browser.error.tooMany',
+  no_engine: 'browser.error.noEngine',
+  engine_outdated: 'browser.error.engineOutdated',
+  engine_exited: 'browser.error.engineExited',
+  start_timeout: 'browser.error.startTimeout',
+  profile_busy: 'browser.error.profileBusy',
+  data_unwritable: 'browser.error.dataUnwritable',
+  no_sandbox: 'browser.error.noSandbox',
+  missing_libraries: 'browser.error.missingLibraries',
+  shutting_down: 'browser.error.shuttingDown',
+}
+
+const ERRORS: Record<string, MessageKey> = {
+  ...LAUNCH_ERRORS,
+  browser_crashed: 'browser.error.crashed',
+  page_crashed: 'browser.error.pageCrashed',
+  navigation_failed: 'browser.error.navigation',
+  profile_forbidden: 'browser.error.profileForbidden',
+  tab_of_conversation: 'browser.error.tabOfConversation',
+}
+
+/** Those about a page of a running browser; any other says why there is no browser. */
+const OF_A_PAGE: readonly string[] = ['page_crashed', 'navigation_failed', 'tab_of_conversation', 'browser_command_failed']
+
+/** Those whose message names what to fix on the machine: a version, a path, a library, Chromium's own words. */
+const DETAILED: readonly string[] = ['engine_outdated', 'engine_exited', 'data_unwritable', 'no_sandbox', 'missing_libraries'] satisfies BrowserLaunchCode[]
+
+/**
+ * A browser's error in the interface's language, with the server's message as a detail where it
+ * says more. An unknown code gives the message itself (audit of card #234, n°13).
+ */
+export function browserError({ code, message }: BrowserError, t: typeof translate): { text: string; detail: string | null } {
+  const key = ERRORS[code]
+  if (!key) return { text: message, detail: null }
+  return { text: t(key, { detail: message }), detail: DETAILED.includes(code) ? message : null }
+}
+
+/** Why a request failed when it is for want of its browser, which did not open; null for another reason. */
+export function launchError(error: unknown): BrowserError | null {
+  return error instanceof ApiRequestError && Object.hasOwn(LAUNCH_ERRORS, error.code) ? { code: error.code, message: error.message } : null
+}
+
 const STATUS_KEY = ['browser-status']
 const LIST_KEY = ['browsers']
 
@@ -83,7 +136,7 @@ export function useBrowserStatus() {
 export function useInstallBrowser() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => api.post<BrowserStatusDto>('/api/browser/install'),
+    mutationFn: (body: InstallBrowserBody | void) => api.post<BrowserStatusDto>('/api/browser/install', body ?? {}),
     onSuccess: (status) => {
       queryClient.setQueryData(STATUS_KEY, status)
       void queryClient.invalidateQueries({ queryKey: AGENT_ACCESS_KEY })
@@ -344,9 +397,15 @@ export function useClearBrowserHistory(profileId: string) {
   })
 }
 
-/** Where the profile's cookies download, as a Cookie-Editor file; `domain` keeps one site's. */
-export function cookieExportUrl(profileId: string, domain?: string): string {
-  return `/api/browser-profiles/${profileId}/cookies/export${domain ? `?domain=${encodeURIComponent(domain)}` : ''}`
+/**
+ * Saves the profile's cookies as a Cookie-Editor file. Read here rather than opened as a download:
+ * its browser has to start, and an address that fails takes the place of the whole interface.
+ */
+export function useExportBrowserCookies(profile: Pick<BrowserProfileDto, 'id' | 'name'>) {
+  return useMutation({
+    mutationFn: () => api.get<unknown[]>(`/api/browser-profiles/${profile.id}/cookies/export`),
+    onSuccess: (cookies) => downloadText(`${profile.name}-cookies.json`, JSON.stringify(cookies, null, 2), 'application/json'),
+  })
 }
 
 /** Adds the cookies of a file (Cookie-Editor or Playwright JSON, already parsed) to the profile. */
@@ -380,11 +439,13 @@ export interface BrowserFrame {
 export interface BrowserLive {
   connected: boolean
   browser: BrowserDto | null
+  /** With no browser: whether one is on its way; null until the server says. */
+  starting: boolean | null
   watching: string | null
   frame: BrowserFrame | null
-  /** The server's last error: its English message, and the code screens word it by. */
-  error: string | null
-  errorCode: string | null
+  /** The last error, until a frame arrives, what it is about is over or the next try forgets it. */
+  error: BrowserError | null
+  forgetError: () => void
   /** Whether the last click left a text field focused; `seq` changes on every report. */
   editable: { value: boolean; seq: number } | null
   /** The watched tab is loading a page. */
@@ -403,9 +464,10 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
   const path = target.kind === 'conversation' ? `/api/conversations/${target.conversationId}/browser/live` : `/api/browser-profiles/${target.profileId}/live`
   const [connected, setConnected] = useState(false)
   const [browser, setBrowser] = useState<BrowserDto | null>(null)
+  const [starting, setStarting] = useState<boolean | null>(null)
   const [watching, setWatching] = useState<string | null>(null)
   const [frame, setFrame] = useState<BrowserFrame | null>(null)
-  const [error, setError] = useState<{ code: string; message: string } | null>(null)
+  const [error, setError] = useState<BrowserError | null>(null)
   const [editable, setEditable] = useState<BrowserLive['editable']>(null)
   const [loading, setLoading] = useState(false)
   const socket = useRef<WebSocket | null>(null)
@@ -418,6 +480,7 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
     let current: string | null = null
 
     const connect = () => {
+      let first = true
       const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}`)
       socket.current = ws
       ws.onopen = () => setConnected(true)
@@ -425,7 +488,13 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
         const message = JSON.parse(String(event.data)) as BrowserServerMessage
         if (message.t === 'state') {
           setBrowser(message.browser)
+          setStarting(message.starting === true)
           setWatching(message.watching)
+          // Over with the connection that told it (the server may have restarted since), and with
+          // the browser or the lack of one it is about.
+          const fresh = first
+          setError((last) => (last && !fresh && OF_A_PAGE.includes(last.code) === (message.browser !== null) ? last : null))
+          first = false
           if (!message.browser) {
             setFrame(null)
             setLoading(false)
@@ -445,6 +514,7 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
           copies.current.shift()?.(message.text)
         } else {
           setError({ code: message.code, message: message.message })
+          setStarting(false)
         }
       }
       ws.onclose = (event) => {
@@ -463,9 +533,13 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
       socket.current = null
       if (current) URL.revokeObjectURL(current)
       setBrowser(null)
+      setStarting(null)
+      setError(null)
       setFrame(null)
     }
   }, [path])
+
+  const forgetError = useCallback(() => setError(null), [])
 
   const send = useCallback((message: BrowserClientMessage) => {
     const ws = socket.current
@@ -482,5 +556,5 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
     ws.send(JSON.stringify({ t: 'copy' } satisfies BrowserClientMessage))
   }), [])
 
-  return { connected, browser, watching, frame, error: error?.message ?? null, errorCode: error?.code ?? null, editable, loading, send, selection }
+  return { connected, browser, starting, watching, frame, error, forgetError, editable, loading, send, selection }
 }

@@ -1,5 +1,5 @@
 ---
-source: 08032739cb8c
+source: a2f9042015df
 title: Choisir les outils que Sillage donne à tes agents
 nav: Outils des agents
 summary: Active ou coupe les familles d’outils de Sillage pour toute l’instance et pour chaque projet, et sache quels outils restent toujours actifs.
@@ -49,8 +49,10 @@ réglage voisin dans la même carte de projet, voir [coordonner des sessions](co
 1. Ouvre {{ui:settings.title > settings.section.agentTools}} (administrateurs seulement).
 2. Active ou coupe chaque famille.
 3. Pour la famille navigateur, le groupe {{ui:agentTools.browser.title}} montre le moteur trouvé sur la
-   machine et propose {{ui:agentTools.browser.install}} pour télécharger ce qui manque : Playwright MCP,
-   et un Chromium d’environ 170 Mo quand aucun navigateur n’est trouvé.
+   machine, avec sa version, et propose {{ui:agentTools.browser.install}} pour télécharger ce qui
+   manque : Playwright MCP, et un Chromium d’environ 170 Mo quand aucun navigateur n’est trouvé. Quand
+   Sillage a un Chromium plus récent à proposer, ou que le navigateur trouvé ne fonctionne pas ici, un
+   bouton en télécharge un à côté : les navigateurs déjà ouverts gardent le leur jusqu’à leur fermeture.
 
 Le même choix est proposé à la première configuration de Sillage, et ces défauts s’appliquent à chaque
 projet qui ne les remplace pas.

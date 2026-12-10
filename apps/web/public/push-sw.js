@@ -20,6 +20,7 @@ const TITLES = {
     usageLimit: "Limite d'usage atteinte",
     credentialExpiry: 'Connexion Claude à renouveler',
     browserSite: 'Un site de profil demande ton attention',
+    browserProfile: "Un profil de navigateur ne s'ouvre pas",
     terminal: 'Un terminal sonne',
     scheduleFailed: 'Une tâche planifiée échoue',
     storage: 'Stockage',
@@ -37,6 +38,7 @@ const TITLES = {
     usageLimit: 'Usage limit reached',
     credentialExpiry: 'Claude sign-in needs attention',
     browserSite: 'A profile site needs you',
+    browserProfile: 'A browser profile does not open',
     terminal: 'A terminal rang',
     scheduleFailed: 'A scheduled task is failing',
     storage: 'Storage',
@@ -57,7 +59,8 @@ function language() {
 }
 
 function titleOf(payload) {
-  return (payload.kind && TITLES[language()][payload.kind]) || payload.title
+  const kind = payload.siteState === 'unopened' ? 'browserProfile' : payload.kind
+  return (kind && TITLES[language()][kind]) || payload.title
 }
 
 /** Buttons where the platform shows them (not Safari or iOS); pressing one opens Sillage, which confirms. */
@@ -93,6 +96,9 @@ function bodyOf(payload) {
     return french
       ? `Le serveur a atteint sa limite de ${payload.limitMb} Mo et a redémarré. Ressources montre comment l'augmenter.`
       : `The server reached its ${payload.limitMb} MB limit and restarted. Resources shows how to raise it.`
+  }
+  if (payload.siteState === 'unopened' && typeof payload.profileName === 'string') {
+    return french ? `Ouvre le profil « ${payload.profileName} » dans Sillage pour voir pourquoi.` : `Open the profile “${payload.profileName}” in Sillage to see why.`
   }
   if (payload.kind === 'browserSite' && typeof payload.domain === 'string') {
     if (payload.siteState === 'challenge') {

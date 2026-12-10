@@ -2,6 +2,7 @@ import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Da
 import { NOTIFICATIONS_PATH, conversationPath, notificationPath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/attachments'
+import { browserError, browserProfilePath } from '../../lib/browsers'
 import { openDecision } from '../../lib/decisions'
 import { locale, type MessageKey, type translate } from '../../lib/i18n'
 import { describeUsageLimitStop } from '../../lib/usage-limit'
@@ -92,10 +93,20 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         target: { to: conversationPath({ projectId: notification.projectId, id: notification.conversationId }) },
       }
     case 'browserSite':
+      if (notification.state === 'unopened') {
+        return {
+          icon: Globe,
+          title: t('notifications.browserSite.unopened'),
+          headline: notification.profileName,
+          detail: notification.reason ? browserError({ code: notification.reason, message: '' }, t).text : null,
+          openLabel: t('notifications.browserSite.openProfile'),
+          target: { to: browserProfilePath(notification.profileId) },
+        }
+      }
       return {
         icon: Globe,
         title: t(notification.state === 'challenge' ? 'notifications.browserSite.challenge' : 'notifications.browserSite.signedOut'),
-        headline: notification.domain,
+        headline: notification.domain ?? '',
         detail: t('notifications.browserSite.detail', { profile: notification.profileName }),
         openLabel: t('notifications.browserSite.open'),
         target: { to: `/browser-profiles/${notification.profileId}?tab=sites` },

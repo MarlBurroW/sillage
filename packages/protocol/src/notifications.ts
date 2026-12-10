@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { AttachmentDto } from './api.js'
+import type { BrowserLaunchCode } from './browser.js'
 import type { DecisionSourceKind } from './decisions.js'
 import type { UsageLimitResumeReason } from './usage-limit-resume.js'
 
@@ -88,12 +89,18 @@ export type InAppNotification =
       loginExpiresAt: string
     }
   | {
-      /** A site followed in a browser profile signed the profile out, or a bot check stopped the visit. */
+      /**
+       * A site followed in a browser profile signed the profile out, or a bot check stopped the
+       * visit; or the profile's browser itself does not open (`unopened`, card #253).
+       */
       kind: 'browserSite'
       profileId: string
       profileName: string
-      domain: string
-      state: 'signed_out' | 'challenge'
+      /** Null when no site is at fault. */
+      domain: string | null
+      state: 'signed_out' | 'challenge' | 'unopened'
+      /** With `unopened`. */
+      reason?: BrowserLaunchCode
     }
   | {
       kind: 'decision'

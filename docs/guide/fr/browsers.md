@@ -1,5 +1,5 @@
 ---
-source: 1afc4e09759e
+source: 0bfa44c80234
 title: Donner un navigateur aux agents
 nav: Navigateurs
 summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
@@ -81,6 +81,11 @@ navigateur. L’onglet
 tournent sur l’hôte et que tu peux voir (ceux des conversations que tu peux lire et des profils que tu
 peux utiliser), avec {{ui:browsers.watch}}.
 
+L’hôte fait tourner six navigateurs d’agent au plus. Quand il en faut un de plus, celui qui n’a pas
+servi depuis le plus longtemps se ferme pour faire de la place : jamais un navigateur que quelqu’un
+regarde, ni un navigateur dont un agent s’est servi dans les dix dernières minutes, ni celui d’une
+conversation où tu t’es connecté. Quand les six servent, le nouveau ne s’ouvre pas.
+
 ## Se connecter une fois avec un profil de navigateur
 
 Un profil est un navigateur à part que Sillage fait tourner sur l’hôte : ce n’est pas un profil de
@@ -138,10 +143,12 @@ Sillage visite chaque site suivi à la fréquence choisie, depuis un onglet que 
 la plupart des sites, la visite prolonge la session, et les cookies lus ensuite disent si tu es
 toujours connecté et jusqu’à quand. Chaque site affiche {{ui:browserSites.status.signed_in}},
 {{ui:browserSites.status.signed_out}}, {{ui:browserSites.status.challenge}} ou
-{{ui:browserSites.status.error}}. {{ui:browserSites.test}} en vérifie un tout de suite. Quand un
-site te déconnecte ou qu’un contrôle anti-robot bloque la visite, tu reçois une notification avec
-un lien pour te reconnecter (voir [activité et notifications](activity-and-notifications.md)).
-Certains sites coupent les sessions après un délai fixe quoi qu’il arrive : tu te reconnectes alors.
+{{ui:browserSites.status.error}}. {{ui:browserSites.test}} en vérifie un tout de suite. Une visite
+qui échoue, parce que le site ou le navigateur n’a pas répondu, est retentée une heure plus tard,
+jusqu’à cinq fois de suite. Quand un site te déconnecte ou qu’un contrôle anti-robot bloque la
+visite, tu reçois une notification avec un lien pour te reconnecter (voir
+[activité et notifications](activity-and-notifications.md)). Certains sites coupent les sessions
+après un délai fixe quoi qu’il arrive : tu te reconnectes alors.
 
 {{ui:browserSites.remove}} arrête de suivre un site. Choisis {{ui:browserSites.remove.signOut}}
 pour supprimer aussi les cookies et les données stockées du profil pour ce site.
@@ -191,6 +198,34 @@ navigateur et pose une carte dans la conversation. Clique sur {{ui:browser.signi
 connecte-toi dans le panneau, puis sur {{ui:browser.signin.done}} : l’agent reprend la main et
 continue. {{ui:request.decline}} lui dit de s’en passer. Seul le propriétaire de la
 conversation répond.
+
+## Quand un navigateur ne s’ouvre pas
+
+L’onglet {{ui:panel.tab.browser}}, ou l’écran du profil, dit pourquoi en une phrase. Quand il faut
+réparer quelque chose sur le serveur, {{ui:browser.error.details}} à côté nomme la version, le fichier
+ou la bibliothèque en cause. L’agent lit la même raison et peut te la dire. Un administrateur peut
+régler ces cas :
+
+- **Le profil a été ouvert avec un navigateur plus récent.** Un plus ancien pourrait effacer ses
+  connexions, donc Sillage ne l’ouvre pas. Mets le navigateur à jour dans
+  {{ui:agentTools.browser.title}}, sous {{ui:settings.title > settings.section.agentTools}}.
+- **Un autre processus utilise les données du navigateur.** Un navigateur a été lancé dessus en dehors
+  de Sillage : arrête ce processus sur le serveur.
+- **Le serveur ne peut pas écrire les données du navigateur.** Son disque, ou son dossier temporaire,
+  est plein : libère de la place. Ou bien le navigateur trouvé sur la machine n’a pas le droit
+  d’écrire dans le dossier de Sillage, comme le Chromium d’Ubuntu : le même écran propose celui de
+  Sillage à la place.
+- **Le serveur bloque le bac à sable du navigateur, ou il lui manque des bibliothèques.** Les détails
+  nomment ce qu’il faut autoriser ou installer.
+
+Quand un profil ne s’ouvre pas alors que personne ne regarde, pour le travail d’un agent ou la visite
+d’un site, son propriétaire reçoit une notification, et pas d’autre tant qu’il ne s’est pas rouvert.
+
+Une page peut aussi planter sans que son navigateur s’arrête, le plus souvent par manque de mémoire :
+le panneau le dit, et {{ui:browser.reload}} la ramène.
+
+Un serveur qui s’arrête, même brutalement, ne laisse aucun navigateur derrière lui : ils quittent avec
+lui, et celui qui serait resté est fermé au démarrage suivant. Les profils gardent leurs connexions.
 
 ## Prêter ton propre Chrome aux agents
 

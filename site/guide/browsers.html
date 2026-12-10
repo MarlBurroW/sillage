@@ -149,6 +149,9 @@ agent to continue there. It sees the page at once, and your next message tells i
 it also learns when you closed its browser. The <span class="ui-path"><span class="ui">Browsers</span></span> tab of the <span class="ui-path"><span class="ui">Services</span></span> view lists
 the agent browsers running on the host that you can see (those of conversations you can read and of
 profiles you can use), with <span class="ui-path"><span class="ui">Watch live</span></span>.</p>
+<p>The host runs six agent browsers at most. When another one is needed, the one unused for longest
+closes to make room: never one somebody is watching, one an agent used in the last ten minutes, or a
+conversation's own browser you signed in to. When all six are in use, the new one does not open.</p>
 <h2 id="sign-in-once-with-a-browser-profile">Sign in once with a browser profile<a class="anchor" href="#sign-in-once-with-a-browser-profile" aria-label="Link to this section">#</a></h2>
 <p>A profile is a browser of its own that Sillage runs on the host: not a profile of your own
 browser, and no extension needed. You sign in to it yourself, and its sign-ins last across
@@ -197,10 +200,11 @@ follow it; other sites show under <span class="ui-path"><span class="ui">Detecte
 the visit extends the session, and the cookies read afterwards say whether you are still signed
 in and until when. Each site shows <span class="ui-path"><span class="ui">Signed in</span></span>,
 <span class="ui-path"><span class="ui">Signed out</span></span>, <span class="ui-path"><span class="ui">Check required</span></span> or
-<span class="ui-path"><span class="ui">Visit failed</span></span>. <span class="ui-path"><span class="ui">Check now</span></span> checks one now. When a site signs you
-out or a bot check stops the visit, you get a notification with a link to sign in again (see
-<a href="activity-and-notifications.html">activity and notifications</a>). Some sites end sessions after a
-fixed time whatever happens: you then sign in again.</p>
+<span class="ui-path"><span class="ui">Visit failed</span></span>. <span class="ui-path"><span class="ui">Check now</span></span> checks one now. A visit that fails,
+because the site or the browser did not respond, is tried again an hour later, up to five times in a
+row. When a site signs you out or a bot check stops the visit, you get a notification with a link to
+sign in again (see <a href="activity-and-notifications.html">activity and notifications</a>). Some sites end
+sessions after a fixed time whatever happens: you then sign in again.</p>
 <p><span class="ui-path"><span class="ui">Remove the site</span></span> stops following a site. Choose <span class="ui-path"><span class="ui">Sign out and remove</span></span> to
 delete the profile's cookies and stored data for that site too.</p>
 <h2 id="choose-the-profile-a-conversation-works-in">Choose the profile a conversation works in<a class="anchor" href="#choose-the-profile-a-conversation-works-in" aria-label="Link to this section">#</a></h2>
@@ -239,6 +243,28 @@ ask for your password: it opens the page in its browser and posts a card in the 
 Click <span class="ui-path"><span class="ui">Open the browser</span></span>, sign in in the panel, then <span class="ui-path"><span class="ui">Done</span></span>: the agent
 gets the hand back and continues. <span class="ui-path"><span class="ui">Decline</span></span> tells it to do without. Only the
 conversation's owner answers.</p>
+<h2 id="when-a-browser-does-not-open">When a browser does not open<a class="anchor" href="#when-a-browser-does-not-open" aria-label="Link to this section">#</a></h2>
+<p>The <span class="ui-path"><span class="ui">Browser</span></span> tab, or the profile's screen, says why in a sentence. When something
+needs fixing on the server, <span class="ui-path"><span class="ui">Details</span></span> next to it names the version, the file or the
+library at fault. The agent reads the same reason and can tell you. An administrator can fix these:</p>
+<ul>
+<li><strong>The profile was last opened with a more recent browser.</strong> An older one could erase its sign-ins,
+so Sillage does not open it. Update the browser in <span class="ui-path"><span class="ui">Browser tools</span></span>, under
+<span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agent tools</span></span>.</li>
+<li><strong>Another process uses the browser's data.</strong> A browser was started on it outside Sillage: end that
+process on the server.</li>
+<li><strong>The server cannot write the browser's data.</strong> Its disk, or its temporary folder, is full: free
+some space. Or the browser found on the machine may not write in Sillage's folder, which Ubuntu's
+own Chromium may not: the same screen offers Sillage's instead.</li>
+<li><strong>The server blocks the browser's sandbox, or misses libraries.</strong> The details name what to allow or
+install.</li>
+</ul>
+<p>When a profile does not open while nobody is watching, for an agent's work or the visit of a site,
+its owner gets one notification, and no other until it has opened again.</p>
+<p>A page can also crash while its browser goes on, most often for lack of memory: the panel says so,
+and <span class="ui-path"><span class="ui">Reload</span></span> brings it back.</p>
+<p>A server that stops, even abruptly, leaves no browser behind: they quit with it, and any that did not
+is closed when it starts again. Profiles keep their sign-ins.</p>
 <h2 id="lend-your-own-chrome-to-agents">Lend your own Chrome to agents<a class="anchor" href="#lend-your-own-chrome-to-agents" aria-label="Link to this section">#</a></h2>
 <p>With the Sillage extension for Chrome, agents open tabs in your own browser, signed in to your
 accounts, while you allow it. They work in background tabs, framed in Sillage's colours. This
@@ -275,7 +301,7 @@ Only the conversation's owner can link a browser from that card.</p>
           <p class="guide-tools"><a href="browsers.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/browsers.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
         </footer>
       </article>
-      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#turn-the-browser-tools-on">Turn the browser tools on</a></li><li><a href="#watch-the-browser-live">Watch the browser live</a></li><li><a href="#sign-in-once-with-a-browser-profile">Sign in once with a browser profile</a></li><li><a href="#choose-the-profile-a-conversation-works-in">Choose the profile a conversation works in</a></li><li><a href="#lend-your-own-chrome-to-agents">Lend your own Chrome to agents</a></li></ol></div></aside>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#turn-the-browser-tools-on">Turn the browser tools on</a></li><li><a href="#watch-the-browser-live">Watch the browser live</a></li><li><a href="#sign-in-once-with-a-browser-profile">Sign in once with a browser profile</a></li><li><a href="#choose-the-profile-a-conversation-works-in">Choose the profile a conversation works in</a></li><li><a href="#when-a-browser-does-not-open">When a browser does not open</a></li><li><a href="#lend-your-own-chrome-to-agents">Lend your own Chrome to agents</a></li></ol></div></aside>
     </div>
   </main>
   <footer class="footer">

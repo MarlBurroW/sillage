@@ -74,6 +74,8 @@ export class AttachmentStore {
     readonly outputsRoot?: string,
     /** HTML mockups copied with their messages (`mockups/store.ts`), one folder per conversation too. */
     readonly mockupsRoot?: string,
+    /** What agents' browsers saved (`browser/manager.ts`), likewise. */
+    readonly browserOutputRoot?: string,
   ) {}
 
   /** Writes files then records metadata. Contents never enter the database: SQLite is not blob storage, and journals must remain cheap to replay. */
@@ -216,6 +218,6 @@ export class AttachmentStore {
 
   /** Roots holding one folder per conversation, which leave with it. */
   private conversationRoots(): string[] {
-    return [this.outputsRoot, this.mockupsRoot].filter((root) => root !== undefined)
+    return [this.outputsRoot, this.mockupsRoot, this.browserOutputRoot].filter((root) => root !== undefined)
   }
 }

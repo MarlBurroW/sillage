@@ -194,3 +194,66 @@ test('signing in to a common site follows it by itself, without a visit, unless 
   jar = null
   assert.deepEqual(await keeper.discover('perso'), [])
 })
+
+test('a visit that fails is tried again in an hour, five times, then as often as the site asks', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-browser-retries-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  t.after(() => sqlite.close())
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'me', username: 'me', displayName: 'me', passwordHash: '', isAdmin: false, createdAt: 1 }).run()
+  db.insert(browserProfiles).values({ id: 'perso', name: 'Perso', description: '', ownerId: 'me', projectId: null, lastUsedAt: null, createdAt: 1, updatedAt: 1 }).run()
+
+  let failing: Error | null = new Error('The browser engine stopped at launch.')
+  let visits = 0
+  let held: Promise<never> | null = null
+  const browsers = {
+    visitPage: async (_profileId: string, url: string) => {
+      visits++
+      if (held) return held
+      if (failing) throw failing
+      return page(url)
+    },
+    profileCookies: async () => [cookie('user_session', 'github.com')],
+    runningProfileIds: () => [],
+  } as unknown as BrowserManager
+  const keeper = new BrowserSiteKeeper(db, browsers)
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000_000_000 })
+  /** Visits made each hour, for a number of hours. */
+  const hours = async (count: number) => {
+    const before = visits
+    for (let i = 0; i < count; i++) {
+      t.mock.timers.setTime(Date.now() + 3_600_000)
+      await keeper.tick()
+    }
+    return visits - before
+  }
+  const site = keeper.add('perso', 'github.com')
+  keeper.update(keeper.list('perso')[0]!, { intervalHours: 24 })
+  await keeper.refresh(site.id)
+  assert.equal(visits, 2, 'its first visit, and the one just asked for')
+
+  // Two failures so far: four more hourly visits, then one a day.
+  assert.equal(await hours(4), 4)
+  assert.equal(await hours(23), 0)
+  assert.equal(await hours(1), 1)
+  assert.equal(keeper.list('perso')[0]?.status, 'error')
+  failing = null
+  assert.equal(await hours(24), 1)
+  assert.equal(keeper.list('perso')[0]?.status, 'signed_in')
+  // Settled: the next failure is tried again as the first was.
+  failing = new Error('net::ERR_TIMED_OUT')
+  assert.equal(await hours(24), 1)
+  assert.equal(await hours(2), 2)
+
+  // The daemon stopping takes the browser away from a visit: its site is left as it was known.
+  failing = null
+  await keeper.refresh(site.id)
+  let drop = () => {}
+  held = new Promise((_resolve, reject) => { drop = () => reject(new Error('DevTools connection closed')) })
+  const visit = keeper.refresh(site.id)
+  keeper.stop()
+  drop()
+  assert.equal(await visit, null)
+  assert.equal(keeper.list('perso')[0]?.status, 'signed_in')
+})

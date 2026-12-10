@@ -1,7 +1,7 @@
 import { PreviewService } from './previews/service.js'
 import { UserBrowserOffers } from './user-browser/offers.js'
 import { createUserBrowserHub } from './user-browser/service.js'
-import { BrowserManager } from './browser/manager.js'
+import { BrowserManager, browserOutputRoot } from './browser/manager.js'
 import { handToolsToWarmSessions } from './browser/agent-access.js'
 import { BrowserSigninRequests } from './browser/signin-requests.js'
 import { GitAccessRequests } from './git-credentials/access-requests.js'
@@ -160,6 +160,7 @@ async function main(): Promise<void> {
   copilotLogin.onHostSignedIn(() => sessions.releaseHostRunners('copilot'))
   // Agent browsers (tool family `browser`): launched on the agent's first use, closed when idle.
   const browsers = new BrowserManager(db, config)
+  detach(browsers.recover(), 'browser recovery')
   sessions.setBrowsers(browsers)
   // The MCP server installs by itself once a project or the instance turns the family on, and
   // running sessions that started without it get it as soon as it is there (card #234).
@@ -177,7 +178,7 @@ async function main(): Promise<void> {
   // Dev-server previews on their own loopback listener (Server only; Desktop opens ports directly).
   const previews = INSTANCE_PROFILE === 'desktop' ? null : new PreviewService(db, config)
   const antigravityLogin = new AntigravityLoginService(antigravityAccounts.homes, antigravityAccounts.store, () => registry.adapter('antigravity').cli.executable(), (id) => sessions.stopAntigravityAccount(id))
-  const attachments = new AttachmentStore(db, config.paths.attachments, conversationOutputsRoot(config.paths.data), mockupsRoot(config.paths.data))
+  const attachments = new AttachmentStore(db, config.paths.attachments, conversationOutputsRoot(config.paths.data), mockupsRoot(config.paths.data), browserOutputRoot(config.paths.data))
   const mockups = new MockupStore(db, config.paths.data)
   log.subscribeAll((entry) => mockups.observe(entry))
   const terminals = new TerminalManager(config)
@@ -410,9 +411,9 @@ async function main(): Promise<void> {
     }
     await step('antigravityLogin', () => antigravityLogin.closeAll())
     await step('copilotLogin', () => copilotLogin.closeAll())
-    await step('sessions', () => sessions.stopAll())
+    // Together: sessions slow to stop must not leave browsers to the deadline, their profiles unsaved.
+    await Promise.all([step('sessions', () => sessions.stopAll()), step('browsers', () => browsers.shutdown())])
     await step('terminals', () => terminals.shutdown())
-    await step('browsers', () => browsers.shutdown())
     await step('previews', () => previews?.close())
     await step('http', () => app.close())
     await step('database', () => sqlite.close())

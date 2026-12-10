@@ -146,6 +146,10 @@ navigateur. L’onglet
 <span class="ui-path"><span class="ui">Navigateurs</span></span> de la vue <span class="ui-path"><span class="ui">Services</span></span> liste les navigateurs d’agent qui
 tournent sur l’hôte et que tu peux voir (ceux des conversations que tu peux lire et des profils que tu
 peux utiliser), avec <span class="ui-path"><span class="ui">Regarder en direct</span></span>.</p>
+<p>L’hôte fait tourner six navigateurs d’agent au plus. Quand il en faut un de plus, celui qui n’a pas
+servi depuis le plus longtemps se ferme pour faire de la place : jamais un navigateur que quelqu’un
+regarde, ni un navigateur dont un agent s’est servi dans les dix dernières minutes, ni celui d’une
+conversation où tu t’es connecté. Quand les six servent, le nouveau ne s’ouvre pas.</p>
 <h2 id="se-connecter-une-fois-avec-un-profil-de-navigateur">Se connecter une fois avec un profil de navigateur<a class="anchor" href="#se-connecter-une-fois-avec-un-profil-de-navigateur" aria-label="Lien vers cette section">#</a></h2>
 <p>Un profil est un navigateur à part que Sillage fait tourner sur l’hôte : ce n’est pas un profil de
 ton propre navigateur, et aucune extension n’est nécessaire. Tu t’y connectes toi-même, et ses
@@ -197,10 +201,12 @@ suivre ; les autres apparaissent sous <span class="ui-path"><span class="ui">D
 la plupart des sites, la visite prolonge la session, et les cookies lus ensuite disent si tu es
 toujours connecté et jusqu’à quand. Chaque site affiche <span class="ui-path"><span class="ui">Connecté</span></span>,
 <span class="ui-path"><span class="ui">Déconnecté</span></span>, <span class="ui-path"><span class="ui">Vérification requise</span></span> ou
-<span class="ui-path"><span class="ui">Visite en échec</span></span>. <span class="ui-path"><span class="ui">Vérifier maintenant</span></span> en vérifie un tout de suite. Quand un
-site te déconnecte ou qu’un contrôle anti-robot bloque la visite, tu reçois une notification avec
-un lien pour te reconnecter (voir <a href="activity-and-notifications.html">activité et notifications</a>).
-Certains sites coupent les sessions après un délai fixe quoi qu’il arrive : tu te reconnectes alors.</p>
+<span class="ui-path"><span class="ui">Visite en échec</span></span>. <span class="ui-path"><span class="ui">Vérifier maintenant</span></span> en vérifie un tout de suite. Une visite
+qui échoue, parce que le site ou le navigateur n’a pas répondu, est retentée une heure plus tard,
+jusqu’à cinq fois de suite. Quand un site te déconnecte ou qu’un contrôle anti-robot bloque la
+visite, tu reçois une notification avec un lien pour te reconnecter (voir
+<a href="activity-and-notifications.html">activité et notifications</a>). Certains sites coupent les sessions
+après un délai fixe quoi qu’il arrive : tu te reconnectes alors.</p>
 <p><span class="ui-path"><span class="ui">Retirer le site</span></span> arrête de suivre un site. Choisis <span class="ui-path"><span class="ui">Déconnecter et retirer</span></span>
 pour supprimer aussi les cookies et les données stockées du profil pour ce site.</p>
 <h2 id="choisir-le-profil-d-une-conversation">Choisir le profil d’une conversation<a class="anchor" href="#choisir-le-profil-d-une-conversation" aria-label="Lien vers cette section">#</a></h2>
@@ -243,6 +249,30 @@ navigateur et pose une carte dans la conversation. Clique sur <span class="ui-pa
 connecte-toi dans le panneau, puis sur <span class="ui-path"><span class="ui">C'est fait</span></span> : l’agent reprend la main et
 continue. <span class="ui-path"><span class="ui">Refuser</span></span> lui dit de s’en passer. Seul le propriétaire de la
 conversation répond.</p>
+<h2 id="quand-un-navigateur-ne-s-ouvre-pas">Quand un navigateur ne s’ouvre pas<a class="anchor" href="#quand-un-navigateur-ne-s-ouvre-pas" aria-label="Lien vers cette section">#</a></h2>
+<p>L’onglet <span class="ui-path"><span class="ui">Navigateur</span></span>, ou l’écran du profil, dit pourquoi en une phrase. Quand il faut
+réparer quelque chose sur le serveur, <span class="ui-path"><span class="ui">Détails</span></span> à côté nomme la version, le fichier
+ou la bibliothèque en cause. L’agent lit la même raison et peut te la dire. Un administrateur peut
+régler ces cas :</p>
+<ul>
+<li><strong>Le profil a été ouvert avec un navigateur plus récent.</strong> Un plus ancien pourrait effacer ses
+connexions, donc Sillage ne l’ouvre pas. Mets le navigateur à jour dans
+<span class="ui-path"><span class="ui">Outils de navigation</span></span>, sous <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span>.</li>
+<li><strong>Un autre processus utilise les données du navigateur.</strong> Un navigateur a été lancé dessus en dehors
+de Sillage : arrête ce processus sur le serveur.</li>
+<li><strong>Le serveur ne peut pas écrire les données du navigateur.</strong> Son disque, ou son dossier temporaire,
+est plein : libère de la place. Ou bien le navigateur trouvé sur la machine n’a pas le droit
+d’écrire dans le dossier de Sillage, comme le Chromium d’Ubuntu : le même écran propose celui de
+Sillage à la place.</li>
+<li><strong>Le serveur bloque le bac à sable du navigateur, ou il lui manque des bibliothèques.</strong> Les détails
+nomment ce qu’il faut autoriser ou installer.</li>
+</ul>
+<p>Quand un profil ne s’ouvre pas alors que personne ne regarde, pour le travail d’un agent ou la visite
+d’un site, son propriétaire reçoit une notification, et pas d’autre tant qu’il ne s’est pas rouvert.</p>
+<p>Une page peut aussi planter sans que son navigateur s’arrête, le plus souvent par manque de mémoire :
+le panneau le dit, et <span class="ui-path"><span class="ui">Recharger</span></span> la ramène.</p>
+<p>Un serveur qui s’arrête, même brutalement, ne laisse aucun navigateur derrière lui : ils quittent avec
+lui, et celui qui serait resté est fermé au démarrage suivant. Les profils gardent leurs connexions.</p>
 <h2 id="preter-ton-propre-chrome-aux-agents">Prêter ton propre Chrome aux agents<a class="anchor" href="#preter-ton-propre-chrome-aux-agents" aria-label="Lien vers cette section">#</a></h2>
 <p>Avec l’extension Sillage pour Chrome, les agents ouvrent des onglets dans ton propre navigateur,
 connecté à tes comptes, tant que tu l’autorises. Ils travaillent dans des onglets en arrière-plan,
@@ -283,7 +313,7 @@ depuis cette carte.</p>
           <p class="guide-tools"><a href="browsers.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/browsers.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
         </footer>
       </article>
-      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#activer-les-outils-navigateur">Activer les outils navigateur</a></li><li><a href="#suivre-le-navigateur-en-direct">Suivre le navigateur en direct</a></li><li><a href="#se-connecter-une-fois-avec-un-profil-de-navigateur">Se connecter une fois avec un profil de navigateur</a></li><li><a href="#choisir-le-profil-d-une-conversation">Choisir le profil d’une conversation</a></li><li><a href="#preter-ton-propre-chrome-aux-agents">Prêter ton propre Chrome aux agents</a></li></ol></div></aside>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#activer-les-outils-navigateur">Activer les outils navigateur</a></li><li><a href="#suivre-le-navigateur-en-direct">Suivre le navigateur en direct</a></li><li><a href="#se-connecter-une-fois-avec-un-profil-de-navigateur">Se connecter une fois avec un profil de navigateur</a></li><li><a href="#choisir-le-profil-d-une-conversation">Choisir le profil d’une conversation</a></li><li><a href="#quand-un-navigateur-ne-s-ouvre-pas">Quand un navigateur ne s’ouvre pas</a></li><li><a href="#preter-ton-propre-chrome-aux-agents">Prêter ton propre Chrome aux agents</a></li></ol></div></aside>
     </div>
   </main>
   <footer class="footer">
