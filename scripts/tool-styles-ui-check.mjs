@@ -43,7 +43,7 @@ async function mount(page) {
     const { ToolStyleControls } = await import('/src/components/ToolStyleControls.tsx')
     const { ChatThread } = await import('/src/components/chat/ChatThread.tsx')
     const { useAppearanceSync } = await import('/src/lib/appearance-sync.ts')
-    const { useThreadLayout } = await import('/src/lib/use-thread-layout.ts')
+    const { followAfterScroll, useThreadLayout } = await import('/src/lib/use-thread-layout.ts')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { buildRows } = await import('/src/lib/tool-rows.ts')
     const { toolOrigin, toolLabel } = await import('/src/lib/tool-presentation.ts')
@@ -114,17 +114,15 @@ async function mount(page) {
       const scroller = React.useRef(null)
       const lastTop = React.useRef(0)
       window.threadLastTop = lastTop
-      useThreadLayout(scroller, following)
+      useThreadLayout(scroller, following, lastTop)
       window.setItems = setItems
       window.follow = () => { setFollowing(true); scroller.current.scrollTop=scroller.current.scrollHeight }
       const rows = buildRows(items,null,true)
       return React.createElement('main',{className:'mx-auto flex h-dvh max-w-4xl flex-col p-3'},
         React.createElement('details',{id:'settings'},React.createElement('summary',null,'Apparence'),React.createElement(ToolStyleControls)),
         React.createElement('div',{id:'thread',ref:scroller,className:'min-h-0 flex-1 overflow-y-auto',onScroll:()=>{
-          const node=scroller.current;const top=node.scrollTop
-          if(node.scrollHeight-top-node.clientHeight<48)setFollowing(true)
-          else if(top<lastTop.current-1)setFollowing(false)
-          lastTop.current=top
+          const follow=followAfterScroll(scroller.current,lastTop,48)
+          if(follow!==null)setFollowing(follow)
         }},React.createElement('div',{className:'flex flex-col gap-3 p-3'},React.createElement(ChatThread,{rows,conversationId:'fixture',mayCollapseTools:following,revealTools:reveal}))))
     }
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider,{client:new QueryClient({defaultOptions:{queries:{retry:false}}})},React.createElement(MemoryRouter,null,React.createElement(TooltipProvider,null,React.createElement(Screen)))))

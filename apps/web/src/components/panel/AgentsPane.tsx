@@ -1,4 +1,4 @@
-import { useThreadLayout } from '../../lib/use-thread-layout'
+import { followAfterScroll, useThreadLayout } from '../../lib/use-thread-layout'
 import { PanelEmptyState } from './PanelEmptyState'
 import { TooltipButton } from '../ui/Tooltip'
 import { AGENT_CAPABILITIES, type AgentKind } from '@sillage/protocol'
@@ -587,11 +587,12 @@ function PaneHeader({
 function FollowedThread({ children }: { children: (following: boolean) => ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
   const [following, setFollowing] = useState(true)
-  useThreadLayout(scroller, following)
+  const lastTop = useRef(0)
+  useThreadLayout(scroller, following, lastTop)
   return (
     <div ref={scroller} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3" onScroll={(event) => {
-      const node = event.currentTarget
-      setFollowing(node.scrollHeight - node.scrollTop - node.clientHeight < 48)
+      const follow = followAfterScroll(event.currentTarget, lastTop, 48)
+      if (follow !== null) setFollowing(follow)
     }}>
       <div className="flex flex-col gap-3">{children(following)}</div>
     </div>

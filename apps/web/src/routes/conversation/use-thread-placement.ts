@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useState, useRef, type RefObject } from 'react'
 import { recordPerformance } from '../../lib/performance-diagnostics'
-import { useThreadLayout } from '../../lib/use-thread-layout'
+import { movedUpFrom, useThreadLayout } from '../../lib/use-thread-layout'
 
-/** Distance within which the user is considered to be following the thread bottom. */
+/** Distance from the bottom within which scrolling down, or opening there, follows it again. */
 export const STICKY_THRESHOLD_PX = 120
 
 /**
@@ -20,12 +20,14 @@ const SLOW_REPLAY_MS = 400
  *
  * Calculate the target instead of relying on clamping an oversized `scrollTop`, then reapply
  * next frame: code blocks and images still change thread height after the jump, and targeting
- * an outdated height stops short of the end.
+ * an outdated height stops short of the end. Unless the reader left in between: that second
+ * jump would cancel their gesture.
  */
 export function scrollToBottom(node: HTMLElement): void {
   node.scrollTop = node.scrollHeight - node.clientHeight
+  const reached = node.scrollTop
   requestAnimationFrame(() => {
-    node.scrollTop = node.scrollHeight - node.clientHeight
+    if (!movedUpFrom(node, reached)) node.scrollTop = node.scrollHeight - node.clientHeight
   })
 }
 
@@ -50,7 +52,7 @@ export function useThreadPlacement(
 ): ThreadPlacement {
   const [stuckToBottom, setStuckToBottom] = useState(true)
   /**
-   * Position from the last scroll event, used to recognize a reading gesture.
+   * Position from the last scroll event or jump to the bottom, used to recognize a reading gesture.
    *
    * Following the bottom cannot rely solely on distance to it: content continues growing after
    * snapping, as code highlights or images load, so the snap event is processed against an
@@ -67,7 +69,7 @@ export function useThreadPlacement(
    * previous thread remains mounted.
    */
   const [placed, setPlaced] = useState(false)
-  useThreadLayout(scroller, stuckToBottom, placed)
+  useThreadLayout(scroller, stuckToBottom, lastTop, placed)
   /** Replay has lasted long enough for a hidden thread to look like a dead screen. */
   const [slowReplay, setSlowReplay] = useState(false)
 

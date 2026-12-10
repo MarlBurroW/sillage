@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 
 import { useSearchParams } from 'react-router-dom'
 import type { ConversationDto } from '@sillage/protocol'
 import type { ChatStream } from '../../lib/use-chat-stream'
+import { followAfterScroll, movedUpFrom } from '../../lib/use-thread-layout'
 import { readThreadScroll, saveThreadScroll } from '../../lib/thread-scroll'
 import { STICKY_THRESHOLD_PX, scrollToBottom, type ThreadPlacement } from './use-thread-placement'
 
@@ -76,16 +77,8 @@ export function useThreadPositioning({
     // before it even appeared.
     if (!node || !placed) return
 
-    // One-pixel tolerance: mobile scrolling is fractional, and rounding noise during
-    // downward momentum would otherwise look like upward movement.
-    const top = node.scrollTop
-    const wentUp = top < lastTop.current - 1
-    lastTop.current = top
-
-    // The bottom takes precedence: it also applies when content shrinks and the browser
-    // clamps `scrollTop`, moving the position upwards without user scrolling.
-    if (node.scrollHeight - top - node.clientHeight < STICKY_THRESHOLD_PX) setStuckToBottom(true)
-    else if (wentUp) setStuckToBottom(false)
+    const follow = followAfterScroll(node, lastTop, STICKY_THRESHOLD_PX)
+    if (follow !== null) setStuckToBottom(follow)
 
     if (visibilityFrame.current !== null) return
     visibilityFrame.current = requestAnimationFrame(() => {
@@ -184,8 +177,11 @@ export function useThreadPositioning({
   useLayoutEffect(() => {
     if (!placed || !stuckToBottom) return
     const node = scroller.current
-    if (node) scrollToBottom(node)
-  }, [stream.state.items, stream.state.lastSeq, stuckToBottom, placed, scroller])
+    // The reader may have moved since the last scroll event, which then detaches the thread.
+    if (!node || movedUpFrom(node, lastTop.current)) return
+    scrollToBottom(node)
+    lastTop.current = node.scrollTop
+  }, [stream.state.items, stream.state.lastSeq, stuckToBottom, placed, scroller, lastTop])
 
   // Opening the keyboard shrinks the thread viewport: without realignment, the latest
   // message is hidden just when the user replies.
