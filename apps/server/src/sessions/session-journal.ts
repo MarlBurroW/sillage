@@ -88,11 +88,15 @@ export function closeDetachedWork(log: EventLog, conversationId: string, hadLoop
   if (hadLoops) log.append(conversationId, { type: 'loops.updated', loops: [] })
 }
 
-/** Journals the end of a turn the journal still shows as open, so the thread stops showing it as running. No-op when the last turn already ended. */
+/**
+ * Journals the end of a turn the thread still shows as open, so it stops showing it as running.
+ * No-op when the last turn already ended. The thread also takes main-thread output arriving
+ * without a `turn.started` for a turn in progress: judged on the markers alone, such a turn was
+ * left open, with a Stop button that closed nothing.
+ */
 export function closeOpenTurn(log: EventLog, conversationId: string, stopReason: 'interrupted' | 'failed'): void {
   try {
-    const last = log.latest(conversationId, ['turn.started', 'turn.completed', 'session.ended'], 1)[0]
-    if (last?.event.type !== 'turn.started') return
+    if (!log.turnShownOpen(conversationId)) return
     log.append(conversationId, { type: 'turn.completed', stopReason, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
   } catch (err) {
     console.error(`sillage: closing the open turn of ${conversationId} failed`, err)

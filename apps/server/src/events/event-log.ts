@@ -766,6 +766,24 @@ export class EventLog {
     return last?.type === 'message.queued'
   }
 
+  /**
+   * Whether the thread shows a turn in progress, decided as the client's fold decides it
+   * (`applyEvent`): `turn.started` opens one, and so do main-thread output and reasoning, which
+   * prove a turn no marker announced; `turn.completed`, `session.ended` and an unrecoverable error
+   * close it. Only the journal's tail after the last marker is read.
+   */
+  turnShownOpen(conversationId: string): boolean {
+    const marker = this.latest(conversationId, ['turn.started', 'turn.completed', 'session.ended'], 1)[0]
+    const tail = this.db.get<{ type: string }>(sql`SELECT type FROM events
+      WHERE conversation_id = ${conversationId} AND seq > ${marker?.seq ?? 0}
+        AND (type = 'thinking.progress'
+          OR (type IN ('message.delta', 'tool.started') AND payload ->> '$.parentToolCallId' IS NULL)
+          OR (type = 'error' AND payload ->> '$.recoverable' = 0))
+      ORDER BY seq DESC LIMIT 1`)
+    if (tail) return tail.type !== 'error'
+    return marker?.event.type === 'turn.started'
+  }
+
   /** Validate events during replay rather than merely cast them. Applies schema defaults to entries predating fields: indefinitely replayable journals (invariant I2) must render old forms correctly instead of producing `NaN`. */
   private parseStored(seq: number, payload: string, bodies = false): SillageEvent {
     const raw: unknown = bodies ? prepareBodyPayload(this.restore(payload)) : JSON.parse(this.restore(payload))
