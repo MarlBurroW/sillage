@@ -32,6 +32,8 @@ import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.j
  *   sub-agent still working does not reopen it;
  * - the queue the thread shows is the queue the database holds, with the confirmation token the
  *   server expects;
+ * - the snapshot taken before a turn is taken for the message then handed over, so the thread can
+ *   attach the checkpoint to it (`turn-checkpoints.test.ts` follows it into a real repository);
  * - the daemon reports no failure of its own detached work.
  *
  * Not modelled: attachments, several conversations sharing the session limit, project moves and
@@ -137,6 +139,8 @@ interface Daemon {
   log: EventLog
   clis: Cli[]
   held: Held[]
+  /** The message the last before snapshot was asked for. */
+  snapshotFor: string | null
 }
 
 /** What the user knows of one message, and what the CLI was given. */
@@ -237,6 +241,10 @@ function harness(t: TestContext) {
       const stored = rows()
       const mine = stored.find((row) => row.clientMessageId === message.clientMessageId)
       if (!mine) { problems.push(`${text} reached the CLI without a delivery row`); return }
+      if (daemon.snapshotFor !== mine.queueId) {
+        const other = stored.find((row) => row.queueId === daemon.snapshotFor)
+        problems.push(`${text} reached the CLI after a snapshot taken for ${other ? textOf(other) : daemon.snapshotFor ?? 'no message'}`)
+      }
       // This delivery began when its turn was announced. A message resumed since then did not wait
       // before it; one queued earlier and still waiting was overtaken.
       const journal = daemon.log.read(id, 0, 100_000)
@@ -304,8 +312,11 @@ function harness(t: TestContext) {
       const log = new EventLog(db)
       // Nothing reads the stored projection here; its timer would outlive the run.
       log.thread.stop()
-      const daemon: Daemon = { log, clis: [], held: [], sessions: undefined as unknown as SessionManager }
+      const daemon: Daemon = { log, clis: [], held: [], snapshotFor: null, sessions: undefined as unknown as SessionManager }
       daemon.sessions = makeSessionManager({ db, log, config, adapters: [fakeAdapter('codex', config.paths.agents, (ctx) => fakeCli(daemon, ctx))] })
+      const manager = daemon.sessions as unknown as { openCheckpoint(conversation: unknown, messageId: string): Promise<void> }
+      const open = manager.openCheckpoint.bind(manager)
+      manager.openCheckpoint = (conversation, messageId) => { daemon.snapshotFor = messageId; return open(conversation, messageId) }
       daemon.sessions.recoverInterrupted()
       return daemon
     }

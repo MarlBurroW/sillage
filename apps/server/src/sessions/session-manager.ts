@@ -145,7 +145,7 @@ export class SessionManager {
     this.delivery = new MessageDelivery(log, this.pool, this.turnCheckpoints, this.queue, {
       closing: () => this.closing,
       waitingForRestore: (conversation) => this.waitingForRestore(conversation),
-      openCheckpoint: (conversation) => this.openCheckpoint(conversation),
+      openCheckpoint: (conversation, messageId) => this.openCheckpoint(conversation, messageId),
       setStatus: (conversationId, status) => this.setStatus(conversationId, status),
       settleIdle: (conversationId) => this.settleIdle(conversationId),
     })
@@ -655,8 +655,8 @@ export class SessionManager {
   }
 
   /** Captures pre-turn workspace state when enabled; see `TurnCheckpoints.open`. A method of its own so tests can hold a delivery between the CLI start and the hand-over. */
-  private async openCheckpoint(conversation: ConversationRow): Promise<void> {
-    await this.turnCheckpoints.open(conversation)
+  private async openCheckpoint(conversation: ConversationRow, messageId: string): Promise<void> {
+    await this.turnCheckpoints.open(conversation, messageId)
   }
 
   /**

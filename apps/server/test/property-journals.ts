@@ -56,7 +56,7 @@ const taskProgress = taskId.map((id) => parsed({ type: 'task.progress', taskId: 
 const taskCompleted = fc.tuple(taskId, fc.constantFrom('completed', 'failed', 'stopped'), fc.boolean()).map(([id, status, ambient]) => parsed({ type: 'task.completed', taskId: id, status, summary: 'done', ambient }))
 const backgroundUpdated = fc.subarray(['k1', 'k2', 't1']).map((ids) => parsed({ type: 'background.updated', tasks: ids.map((id) => ({ id, kind: 'agent', description: id })) }))
 const fileEdited = fc.tuple(toolId, fc.constantFrom('a.ts', 'b.ts'), fc.constantFrom('created', 'modified', 'deleted')).map(([id, path, action]) => parsed({ type: 'file.edited', toolCallId: id, path, action }))
-const checkpointStarted = checkpointKey.map((key) => parsed({ type: 'checkpoint.started', key }))
+const checkpointStarted = fc.tuple(checkpointKey, fc.constantFrom(undefined, undefined, 'u1', 'u2', 'u3')).map(([key, opener]) => parsed({ type: 'checkpoint.started', key, ...(opener ? { messageId: opener } : {}) }))
 const checkpointCompleted = fc.tuple(checkpointKey, fc.constantFrom('ready', 'failed')).map(([key, status]) => parsed({ type: 'checkpoint.completed', key, status }))
 const checkpointRestored = fc.tuple(checkpointKey, fc.boolean()).map(([key, undone]) => parsed({ type: 'checkpoint.restored', key, written: 1, deleted: 0, undone }))
 const failure = fc.boolean().map((recoverable) => parsed({ type: 'error', code: 'runner_failed', message: 'failed', recoverable }))
@@ -121,26 +121,39 @@ const step: fc.Arbitrary<Step> = fc.oneof(
 interface Turn {
   /** A turn the manager opened for a message; false is output of a resumed session, which has no `turn.started`. */
   announced: boolean
+  /** The message of the previous announced turn, delivered again after a failure: nothing new is journaled for it. */
+  resent: boolean
   /** The runner's own `turn.started`, after the manager's. */
   echoed: boolean
-  /** A before snapshot, journaled once the message is. */
-  checkpoint: boolean
+  /**
+   * The before snapshot's marker, in the three layouts journals hold. `named` carries its message's
+   * ID. `unnamed` follows the message without naming it, as it did until then. `first` is the
+   * oldest: the marker, then the message, and the turn opened by the runner.
+   */
+  checkpoint: 'none' | 'named' | 'unnamed' | 'first'
+  /** What a cold start journals between the message and the marker. */
+  start: SillageEvent[]
   steps: Step[]
   end: 'completed' | 'interrupted' | 'died' | 'open'
 }
 
 const turn: fc.Arbitrary<Turn> = fc.record({
   announced: fc.boolean(),
+  resent: fc.boolean(),
   echoed: fc.boolean(),
-  checkpoint: fc.boolean(),
+  checkpoint: fc.constantFrom('none' as const, 'named' as const, 'named' as const, 'unnamed' as const, 'first' as const),
+  start: fc.array(fc.oneof(notice, sessionStarted, skillsUpdated, mcpUpdated), { maxLength: 3 }),
   steps: fc.array(step, { maxLength: 6 }),
   end: fc.constantFrom('completed' as const, 'completed' as const, 'interrupted' as const, 'died' as const, 'open' as const),
 })
 
-/** Turns as runners journal them; only the last may be left open. */
-export const cliJournal = (maxTurns = 6): fc.Arbitrary<SillageEvent[]> => fc.array(turn, { minLength: 1, maxLength: maxTurns }).map((turns) => {
+/** Turns as runners journal them, only the last of which may be left open, and the message each checkpoint was taken for. */
+export const cliThread = (maxTurns = 6): fc.Arbitrary<{ events: SillageEvent[]; openers: Map<string, string> }> => fc.array(turn, { minLength: 1, maxLength: maxTurns }).map((turns) => {
   const events: SillageEvent[] = []
+  const openers = new Map<string, string>()
   const push = (event: unknown) => { events.push(parsed(event)) }
+  /** The last message sent, and whether a checkpoint was taken for it. */
+  let sent: { id: string; captured: boolean } | null = null
   let messages = 0
   let tools = 0
   let prompts = 0
@@ -156,11 +169,34 @@ export const cliJournal = (maxTurns = 6): fc.Arbitrary<SillageEvent[]> => fc.arr
     const announced = entry.announced || index === 0
     for (const id of waiting) push({ type: 'message.dequeued', queueId: id, reason: 'sent' })
     waiting = []
+    const key = `checkpoint-${index}`
+    /** Whether this turn's marker is journaled; decided below, with its layout. */
+    let captured = false
     if (announced) {
-      push({ type: 'message.completed', messageId: `user-${index}`, role: 'user', blocks: [{ type: 'text', text: `request ${index}` }], parentToolCallId: null })
-      push({ type: 'turn.started' })
-      if (entry.checkpoint) push({ type: 'checkpoint.started', key: `checkpoint-${index}` })
-      if (entry.echoed) push({ type: 'turn.started' })
+      const resent = entry.resent && sent !== null
+      const id = resent ? sent!.id : `user-${index}`
+      const message = { type: 'message.completed', messageId: id, role: 'user', blocks: [{ type: 'text', text: `request ${index}` }], parentToolCallId: null }
+      // Only a marker that names its message can follow one delivered again: nothing but the name
+      // says which message that is. And without a name, a marker written first cannot be told from
+      // one following a message that got no checkpoint and no answer: the oldest layout is kept
+      // for turns whose previous message has its own.
+      const layout = resent && entry.checkpoint !== 'none' ? 'named'
+        : entry.checkpoint === 'first' && sent !== null && !sent.captured ? 'unnamed'
+          : entry.checkpoint
+      captured = layout !== 'none'
+      if (captured) openers.set(key, id)
+      if (layout === 'first') {
+        push({ type: 'checkpoint.started', key })
+        push(message)
+        push({ type: 'turn.started' })
+      } else {
+        if (!resent) push(message)
+        push({ type: 'turn.started' })
+        events.push(...entry.start)
+        if (layout !== 'none') push({ type: 'checkpoint.started', key, ...(layout === 'named' ? { messageId: id } : {}) })
+        if (entry.echoed) push({ type: 'turn.started' })
+      }
+      sent = { id, captured: captured || (resent && sent!.captured) }
     }
     for (const task of late) push({ type: 'task.completed', taskId: task, status: 'completed', summary: 'reported late' })
     late = []
@@ -224,7 +260,9 @@ export const cliJournal = (maxTurns = 6): fc.Arbitrary<SillageEvent[]> => fc.arr
     if (entry.end === 'completed' || (entry.end === 'open' && !last)) push({ type: 'turn.completed', stopReason: 'end_turn', ...usage })
     else if (entry.end === 'interrupted') push({ type: 'turn.completed', stopReason: 'interrupted', ...usage })
     else if (entry.end === 'died') { push({ type: 'error', code: 'runner_failed', message: 'died', recoverable: true }); push({ type: 'session.ended', reason: 'interrupted' }); late = [] }
-    if (announced && entry.checkpoint && !(cut && entry.end === 'open')) push({ type: 'checkpoint.completed', key: `checkpoint-${index}`, status: 'ready' })
+    if (captured && !(cut && entry.end === 'open')) push({ type: 'checkpoint.completed', key, status: 'ready' })
   })
-  return events
+  return { events, openers }
 })
+
+export const cliJournal = (maxTurns = 6): fc.Arbitrary<SillageEvent[]> => cliThread(maxTurns).map((thread) => thread.events)

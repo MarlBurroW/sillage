@@ -970,13 +970,20 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
   /**
    * Turn checkpoints: workspace state captured before and after.
    *
-   * Two events because these are distinct moments: `checkpoint.started` precedes the user
-   * message; `checkpoint.completed` arrives after the final snapshot, after `turn.completed`
-   * and possibly the next message. Their key links them and identifies the snapshot's git refs.
+   * Two events because these are distinct moments: `checkpoint.started` follows the user message
+   * that opens the turn; `checkpoint.completed` arrives after the final snapshot, after
+   * `turn.completed` and possibly the next message. Their key links them and identifies the
+   * snapshot's git refs.
    */
   z.object({
     type: z.literal('checkpoint.started'),
     key: z.string(),
+    /**
+     * The user message that opens the captured turn. The marker is journaled while the CLI starts,
+     * so anything can sit between the two, and a message sent again after a failed delivery is far
+     * above it. Absent from older journals, where the thread guesses from the marker's position.
+     */
+    messageId: z.string().optional(),
   }),
   z.object({
     type: z.literal('checkpoint.completed'),

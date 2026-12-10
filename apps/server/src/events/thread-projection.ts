@@ -10,7 +10,7 @@ import { coalesceDeltas } from './coalesce.js'
 import { detach } from '../detach.js'
 
 /** Bump whenever fold semantics or the stored projection format change. */
-export const THREAD_PROJECTION_VERSION = 5
+export const THREAD_PROJECTION_VERSION = 6
 const PAGE_ITEMS = 200
 const PAGE_BYTES = 512 * 1024
 const BATCH_ROWS = 256
@@ -94,14 +94,18 @@ export class ThreadProjection {
     if (state.planId) keys.add(state.planId)
     if (state.diffId) keys.add(state.diffId)
     const wanted = JSON.stringify([...keys])
-    // Last user/edit supply turn attribution. Live rows include nonblocking questions, unfinished
-    // checkpoints and tools; targeted historical rows handle late/reused native identifiers.
+    // Last user/edit supply turn attribution, and the checkpoints of that last message tell a
+    // marker without a message ID whether it is still free. Live rows include nonblocking
+    // questions, unfinished checkpoints and tools; targeted historical rows handle late/reused
+    // native identifiers.
     const rows = this.db.all<Row>(sql`
       select * from thread_projection_rows where conversation_id=${id} and live=1
       union select * from thread_projection_rows where conversation_id=${id} and entry_key in (select value from json_each(${wanted}))
       union select * from thread_projection_rows where conversation_id=${id} and category='task' and related in (select value from json_each(${wanted}))
       union select * from (select * from thread_projection_rows where conversation_id=${id} and category='item' order by position desc limit 1)
       union select * from (select * from thread_projection_rows where conversation_id=${id} and item_kind='user' order by position desc limit 1)
+      union select * from thread_projection_rows where conversation_id=${id} and category='checkpoint' and related=(
+        select entry_key from thread_projection_rows where conversation_id=${id} and item_kind='user' order by position desc limit 1)
       union select * from (select * from thread_projection_rows where conversation_id=${id} and category='edit' order by position desc limit 1)
       order by position`)
     state = hydrate(state, rows)

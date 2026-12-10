@@ -25,8 +25,8 @@ const SLOW_SEND_MS = 1_000
 export interface MessageDeliveryHooks {
   closing(): boolean
   waitingForRestore(conversation: ConversationRow): Promise<unknown> | undefined
-  /** Before snapshot of the turn; see `SessionManager.openCheckpoint`. */
-  openCheckpoint(conversation: ConversationRow): Promise<void>
+  /** Before snapshot of the turn the message opens; see `SessionManager.openCheckpoint`. */
+  openCheckpoint(conversation: ConversationRow, messageId: string): Promise<void>
   setStatus(conversationId: string, status: ConversationStatus): void
   /** The conversation is idle again: pending moves, restarts and queued messages go now. */
   settleIdle(conversationId: string): Promise<void>
@@ -81,7 +81,7 @@ export class MessageDelivery {
       }
       // Cold starts and the before snapshot are independent, and both are slow on Windows:
       // overlap them rather than paying for one after the other.
-      const [runner] = await Promise.all([this.pool.ensure(conversation), this.hooks.openCheckpoint(conversation)])
+      const [runner] = await Promise.all([this.pool.ensure(conversation), this.hooks.openCheckpoint(conversation, queueId)])
       if (delivery?.cancel) {
         await this.drop(conversationId, delivery.cancel)
         return false
@@ -103,7 +103,7 @@ export class MessageDelivery {
       this.pool.touch(conversationId)
       return true
     } catch (err) {
-      this.turnCheckpoints.forget(conversationId)
+      this.turnCheckpoints.abandon(conversationId)
       if (this.hooks.closing() && delivery?.handing) return false
       // Stopped while its CLI was starting: the stop explains the failure and has closed the turn.
       if (delivery?.cancel) {

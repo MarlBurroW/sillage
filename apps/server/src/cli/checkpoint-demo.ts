@@ -27,7 +27,6 @@ async function main(): Promise<void> {
 
   const key = randomUUID()
   await captureSnapshot(cwd, checkpointRef(conversation.id, key, 'before'))
-  log.append(conversation.id, { type: 'checkpoint.started', key })
   const messageId = `msg_${randomUUID()}`
   log.append(conversation.id, {
     type: 'message.completed',
@@ -37,6 +36,7 @@ async function main(): Promise<void> {
     parentToolCallId: null,
   })
   log.append(conversation.id, { type: 'turn.started' })
+  log.append(conversation.id, { type: 'checkpoint.started', key, messageId })
 
   // Turn work: one created file, one modified and one deleted.
   const edits: { path: string; action: 'created' | 'modified' | 'deleted'; content: string | null }[] = [

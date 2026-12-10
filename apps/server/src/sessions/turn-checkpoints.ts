@@ -42,6 +42,8 @@ export interface RestoreResult {
 /** Per-turn workspace snapshots: the before capture at send, the after capture and diff at turn end, restoration, and copies for forks. Busy checks stay with the session manager, which knows which turns run. */
 export class TurnCheckpoints {
   private readonly active = new Map<string, ActiveCheckpoint>()
+  /** Openings still waiting for their before snapshot, by conversation; see `abandon`. */
+  private readonly opening = new Map<string, symbol>()
 
   constructor(
     private readonly db: Db,
@@ -55,13 +57,28 @@ export class TurnCheckpoints {
     this.active.get(conversationId)?.edited.add(path)
   }
 
-  /** Drops the open checkpoint without capturing anything: the turn never reached the CLI, or the conversation is going away. */
-  forget(conversationId: string): void {
+  /**
+   * Gives up the checkpoint of a delivery that failed: no turn will close it. An opening still
+   * waiting for its snapshot is cancelled too. The CLI start and the snapshot run side by side, and
+   * a start that failed first used to leave the checkpoint open behind it: the next message got
+   * none, and its turn's changes were shown under the message that never left. A marker already
+   * journaled is closed as failed rather than left pending in the thread for good.
+   */
+  abandon(conversationId: string): void {
+    this.opening.delete(conversationId)
+    const active = this.active.get(conversationId)
+    if (!active) return
     this.active.delete(conversationId)
+    try {
+      this.fail(conversationId, active.key, 'The message did not reach the CLI.')
+    } catch (err) {
+      // The delivery may have failed on the journal itself, or on a conversation deleted meanwhile.
+      console.warn(`[checkpoints] abandoned checkpoint not journaled (${conversationId}):`, err)
+    }
   }
 
-  /** Captures pre-turn workspace state when enabled. Failure never blocks delivery: snapshots are convenience; turns are the work. Outside git, do nothing silently. */
-  async open(conversation: ConversationRow): Promise<void> {
+  /** Captures pre-turn workspace state when enabled, for the turn `messageId` opens. Failure never blocks delivery: snapshots are convenience; turns are the work. Outside git, do nothing silently. */
+  async open(conversation: ConversationRow, messageId: string): Promise<void> {
     if (conversation.projectId === null || this.active.has(conversation.id)) return
     const project = this.db
       .select({ turnCheckpoints: projects.turnCheckpoints })
@@ -82,6 +99,8 @@ export class TurnCheckpoints {
       },
     )
     const entry: ActiveCheckpoint = { key, cwd, edited: new Set(), capture }
+    const opening = Symbol(key)
+    this.opening.set(conversation.id, opening)
 
     let timer: NodeJS.Timeout | undefined
     const settled = await Promise.race([
@@ -91,12 +110,14 @@ export class TurnCheckpoints {
       }),
     ])
     clearTimeout(timer)
-    if (settled === false) return
+    const abandoned = this.opening.get(conversation.id) !== opening
+    if (!abandoned) this.opening.delete(conversation.id)
+    if (abandoned || settled === false) return
 
-    // Journal the opening now even when the capture is still running: the thread attaches each
-    // checkpoint to the next user message, so the marker must precede it.
+    // Journal the opening now even when the capture is still running: the hand-over waits for
+    // this call, and the marker must precede whatever the turn writes.
     this.active.set(conversation.id, entry)
-    this.log.append(conversation.id, { type: 'checkpoint.started', key })
+    this.log.append(conversation.id, { type: 'checkpoint.started', key, messageId })
     if (settled === null) {
       detach(capture.then((ok) => {
         if (ok || this.active.get(conversation.id) !== entry) return
@@ -192,6 +213,7 @@ export class TurnCheckpoints {
 
   /** Removes deleted/archived conversation snapshots without blocking. */
   async drop(conversationId: string): Promise<void> {
+    this.opening.delete(conversationId)
     this.active.delete(conversationId)
     try {
       await deleteCheckpoints(this.workingDirectory(conversationId), conversationId)

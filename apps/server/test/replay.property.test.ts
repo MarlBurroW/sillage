@@ -6,7 +6,7 @@ import { deserializeChatState, emptyChatState, type ChatState } from '@sillage/p
 import { coalesceDeltas } from '../src/events/coalesce.js'
 import type { EventLog } from '../src/events/event-log.js'
 import { ThreadProjection } from '../src/events/thread-projection.js'
-import { anyJournal, cliJournal } from './property-journals.js'
+import { anyJournal, cliJournal, cliThread } from './property-journals.js'
 import { fold, journalDatabase, runs, shown } from './property-support.js'
 
 /**
@@ -119,6 +119,13 @@ test('property: the stored projection, built in batches and paged, is the folded
   }), runs(80))
 })
 
+test('property: every checkpoint is attached to the message its turn was opened for', () => {
+  fc.assert(fc.property(cliThread(8), ({ events, openers }) => {
+    const state = fold(emptyChatState(), events.map((event, index) => ({ seq: index + 1, ts: index + 1, event })))
+    assert.deepEqual(new Map(state.checkpoints.map((checkpoint) => [checkpoint.key, checkpoint.openerId])), openers)
+  }), runs(300))
+})
+
 test('property: any journal at all can be read back: replay ends at its last event, the projection builds', () => {
   fc.assert(fc.property(anyJournal(60), limits, fc.boolean(), (events, page, bodies) => {
     const id = shared.conversation()
@@ -199,4 +206,66 @@ test('merging keeps the fragments streamed after a message\'s first completed pa
     assert.ok(message?.kind === 'message')
     assert.equal(index === 0 ? message.streamingText : message.streamingThinking, 'second')
   }
+})
+
+// Reduced from real journals. Read by position alone, the first two attached each checkpoint to
+// the message after its own: its changes showed under the next turn, and restoring it rewound one
+// turn too far.
+test('a checkpoint finds its message in every layout journals hold', () => {
+  const user = (id: string): SillageEvent => ({ type: 'message.completed', messageId: id, role: 'user', blocks: [{ type: 'text', text: `ask ${id}` }], parentToolCallId: null })
+  const reply = (id: string): SillageEvent => ({ type: 'message.completed', messageId: id, role: 'assistant', blocks: [{ type: 'text', text: 'done' }], parentToolCallId: null })
+  const started: SillageEvent = { type: 'turn.started' }
+  const completed: SillageEvent = { type: 'turn.completed', stopReason: 'end_turn', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 }
+  const notice: SillageEvent = { type: 'agent.notice', code: 'warning', message: 'starting', level: 'info' }
+  const session: SillageEvent = { type: 'session.started', agent: 'codex', agentSessionId: 's', model: 'm', cwd: '/tmp', tools: [] }
+  const marker = (key: string, messageId?: string): SillageEvent => ({ type: 'checkpoint.started', key, ...(messageId ? { messageId } : {}) })
+  const closed = (key: string, status: 'ready' | 'failed' = 'ready'): SillageEvent => ({ type: 'checkpoint.completed', key, status, reason: null, files: [], truncated: false, excluded: 0 })
+  const cases: { name: string; events: SillageEvent[]; openers: [string, string | null][] }[] = [
+    {
+      name: 'a cold start journaled between the message and an unnamed marker (Codex, November 2026)',
+      events: [user('u1'), started, notice, session, marker('k1'), reply('a1'), completed, closed('k1'), user('u2'), started, marker('k2'), reply('a2'), completed, closed('k2')],
+      openers: [['k1', 'u1'], ['k2', 'u2']],
+    },
+    {
+      name: 'a resumed session that ends a turn of its own before the unnamed marker (Claude)',
+      events: [user('u1'), started, session, completed, marker('k1'), started, reply('a1'), completed, closed('k1')],
+      openers: [['k1', 'u1']],
+    },
+    {
+      name: 'the oldest layout: the marker, then its message',
+      events: [user('u0'), started, reply('a0'), completed, marker('k1'), user('u1'), started, reply('a1'), completed, closed('k1'), marker('k2'), user('u2'), started],
+      openers: [['k1', 'u1'], ['k2', 'u2']],
+    },
+    {
+      name: 'a message delivered again long after it was journaled',
+      events: [user('u1'), started, marker('k1', 'u1'), closed('k1', 'failed'), completed, user('u2'), started, marker('k2', 'u2'), reply('a2'), completed, closed('k2'), started, notice, marker('k3', 'u1'), reply('a3'), completed, closed('k3')],
+      openers: [['k1', 'u1'], ['k2', 'u2'], ['k3', 'u1']],
+    },
+  ]
+  for (const { name, events, openers } of cases) {
+    const state = fold(emptyChatState(), events.map((event, index) => ({ seq: index + 1, ts: index + 1, event })))
+    assert.deepEqual(state.checkpoints.map((checkpoint) => [checkpoint.key, checkpoint.openerId]), openers, name)
+    // The opening text labels the turn and seeds a fork's draft: it is the named message's own.
+    for (const checkpoint of state.checkpoints) assert.equal(checkpoint.openerText, `ask ${checkpoint.openerId}`, name)
+  }
+})
+
+// A batch of the projection starts from the rows it reloads, not from the whole thread. The
+// search does not cut its batches at this exact event often enough to find it.
+test('a later batch of the projection knows that the last message already has its checkpoint', () => {
+  const id = shared.conversation()
+  const completed: SillageEvent = { type: 'turn.completed', stopReason: 'interrupted', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 }
+  const user = (messageId: string): SillageEvent => ({ type: 'message.completed', messageId, role: 'user', blocks: [{ type: 'text', text: messageId }], parentToolCallId: null })
+  // A turn stopped before it wrote anything: its message is still the last item.
+  write(shared.log, id, [user('u1'), { type: 'turn.started' }, { type: 'checkpoint.started', key: 'k1' }, completed,
+    { type: 'checkpoint.completed', key: 'k1', status: 'ready', reason: null, files: [], truncated: false, excluded: 0 }])
+  const projection = new ThreadProjection(shared.db, shared.log)
+  while (!projection.advance(id));
+  // The oldest layout: an unnamed marker, then its message. Taken for free, `u1` got this one too.
+  write(shared.log, id, [{ type: 'checkpoint.started', key: 'k2' }, user('u2'), { type: 'turn.started' }])
+  while (!projection.advance(id));
+
+  const stored = projected(projection, id)
+  assert.deepEqual(stored.checkpoints.map((checkpoint) => [checkpoint.key, checkpoint.openerId]), [['k1', 'u1'], ['k2', 'u2']])
+  assert.deepEqual(unordered(stored), unordered(reference(shared.log, id, true)))
 })

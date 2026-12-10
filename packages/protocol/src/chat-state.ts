@@ -341,12 +341,13 @@ export interface EditTurn {
 /**
  * Turn checkpoint: changes made to the repository and the information needed to restore it.
  * Attached to the opening user message, like `EditTurn`, since that is where it appears in the
- * thread. `openerId` remains null until that message arrives: the log records the before snapshot
- * first, then the message.
+ * thread. The marker names that message; in older journals it does not, and `openerId` remains
+ * null until the thread has found it (see `guessOpener`). A message delivered again after a
+ * failure has one checkpoint per attempt: the latest is the one its turn ran under.
  */
 export interface TurnCheckpoint {
   key: string
-  /** Position of the before snapshot in the log, immediately before the turn's message. */
+  /** Position of the before snapshot in the log. */
   seq: number
   openerId: string | null
   /** Opening message text: labels the turn and seeds the fork draft. */
@@ -584,6 +585,23 @@ export function loopKey(prompt: string): string {
 function mergeAction(current: EditedFile['action'], next: EditedFile['action']): EditedFile['action'] {
   if (next === 'deleted') return 'deleted'
   return current
+}
+
+/**
+ * Opening message of a checkpoint whose marker does not name it, as journals wrote them before
+ * the marker carried `messageId`. Two layouts exist. The oldest wrote the marker first: no turn
+ * runs yet, and the checkpoint links on the next user message. Since sends stopped waiting for the
+ * CLI, the message and its turn are journaled first and the marker follows while the CLI starts:
+ * the turn in progress is that message's, whatever the start journaled in between. Reading only
+ * the last item took a cold start's notice for the end of the previous turn, and every later
+ * checkpoint of the conversation then sat one message too far.
+ */
+function guessOpener(state: ChatState): MessageItem | null {
+  const index = findLastIndex(state.items, (item) => item.kind === 'message' && item.role === 'user')
+  const message = state.items[index]
+  if (message?.kind !== 'message' || message.parentToolCallId) return null
+  if (index !== state.items.length - 1 && !state.turnRunning) return null
+  return state.checkpoints.some((checkpoint) => checkpoint.openerId === message.id) ? null : message
 }
 
 /** Beyond this length, a turn label overflows the panel column. */
@@ -1139,18 +1157,16 @@ export function applyEvent(
     }
 
     case 'checkpoint.started': {
-      // The message is journaled before the snapshot since sends stopped waiting for the CLI, so
-      // the turn's message usually precedes this marker: adopt the last user message when no
-      // checkpoint claims it. Older journals wrote the marker first and link on the next message.
-      const last = state.items.at(-1)
-      const opener = last?.kind === 'message' && last.role === 'user' && !last.parentToolCallId
-        && !state.checkpoints.some((checkpoint) => checkpoint.openerId === last.id) ? last : null
+      const named = event.messageId
+      const opener = named === undefined
+        ? guessOpener(state)
+        : state.items[findLastIndex(state.items, (item) => item.kind === 'message' && item.id === named)] as MessageItem | undefined
       state.checkpoints = [
         ...state.checkpoints,
         {
           key: event.key,
           seq,
-          openerId: opener?.id ?? null,
+          openerId: named ?? opener?.id ?? null,
           openerText: opener ? opener.blocks.filter((block) => block.type === 'text').map((block) => block.text).join('\n\n') : '',
           status: 'pending',
           files: [],
