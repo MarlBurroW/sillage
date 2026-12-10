@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.5.0**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.5.1**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.5.0). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.5.1). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › CLI versions offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -220,6 +220,16 @@ panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown
 one call.
 
 ## Verification
+
+On December 10, 2026, OpenCode **2.5.1** (Linux x64, data directories isolated)
+passed `opencode:types:check`. Its API additions all sit behind flags that releases
+leave off: write-only environment secrets (`/api/experimental/secret`, `env_secrets`,
+with the new `env_secret.updated` event, which the runner ignores), company sign-in
+(`identities`), the LiteLLM provider (`litellm`), and `experimental.speed` /
+`experimental.promotion` on models (`model_speeds`, `model_promotions`). The Google AI
+Ultra plan sign-in (`google-ai-plan`, OAuth only) is now on by default. A real turn on
+the free `opencode/big-pickle` (read, edit) emitted no event the runner does not know,
+and the port-taken error still reads `Is port N in use?`.
 
 On December 9, 2026, OpenCode **2.5.0** (Linux x64, data directories isolated)
 passed `opencode:types:check`. The only API additions are the experimental MCP
