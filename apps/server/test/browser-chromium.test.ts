@@ -178,7 +178,8 @@ describe('with a stand-in for Chromium', posix, () => {
     await writeFile(join(dir, 'npm'), '#!/bin/sh\n')
     await chmod(join(dir, 'npm'), 0o755)
     const source = (name: string) => JSON.stringify(new URL(`../src/browser/${name}.ts`, import.meta.url).href)
-    // In a process of its own, which opens all it may but a few.
+    // In a process of its own, which opens all it may but a few. Without tsx's cache: its files,
+    // written in the background, would give descriptors back, and the launch succeed.
     const script = `
       const { closeSync, openSync } = await import('node:fs')
       const { startChromium } = await import(${source('chromium')})
@@ -187,12 +188,12 @@ describe('with a stand-in for Chromium', posix, () => {
       try { for (;;) open.push(openSync('/dev/null')) } catch {}
       for (const fd of open.splice(-4)) closeSync(fd)
       const said = [
-        await startChromium({ engine: ${JSON.stringify(engine)}, profile: ${JSON.stringify(dir)}, env: process.env, unit: 'test' }).then(() => 'started', (err) => err.code + ': ' + err.message),
+        await startChromium({ engine: ${JSON.stringify(engine)}, profile: ${JSON.stringify(dir)}, env: process.env, unit: 'test' }).then(({ child }) => { child.kill(); return 'started' }, (err) => err.code + ': ' + err.message),
         await new BrowserInstall(${JSON.stringify(dir)}).install('none').then(() => 'installed', (err) => err.message),
       ]
       for (const fd of open) closeSync(fd)
       console.log(said.join('\\n'))`
-    const { stdout } = await promisify(execFile)('/bin/sh', ['-c', 'ulimit -n 256 && exec "$0" --import tsx --input-type=module -e "$1"', process.execPath, script], { env: { ...launchEnv(t), PATH: `${dir}:${process.env.PATH}` } })
+    const { stdout } = await promisify(execFile)('/bin/sh', ['-c', 'ulimit -n 256 && exec "$0" --import tsx --input-type=module -e "$1"', process.execPath, script], { env: { ...launchEnv(t), TSX_DISABLE_CACHE: '1', PATH: `${dir}:${process.env.PATH}` }, timeout: 60_000 })
     const [launch, installation] = stdout.split('\n')
     assert.match(launch ?? '', /^engine_exited: .* EMFILE/)
     assert.match(installation ?? '', /EMFILE/)

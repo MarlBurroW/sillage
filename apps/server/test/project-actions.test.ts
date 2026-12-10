@@ -201,8 +201,9 @@ test('an agent lists the panel terminals and reads one by id or title, without e
   assert.match(empty.content[0]!.text, /No panel terminal is open/)
 
   const opened = terminals.open('project', dir, { command: "printf 'TypeError: \\033[31mboom\\033[0m\\n'; exec sleep 30", title: 'shell 1', actionId: null }, 'owner')
-  const deadline = Date.now() + 5000
-  while (!(await terminals.output('project', opened.id)).text.includes('boom') && Date.now() < deadline) {
+  const deadline = Date.now() + 15_000
+  // What the command printed, not its echo, which the shell shows before running it.
+  while (!(await terminals.output('project', opened.id)).text.includes('TypeError: boom') && Date.now() < deadline) {
     await new Promise((done) => setTimeout(done, 50))
   }
 
