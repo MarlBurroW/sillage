@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { AGENT_CAPABILITIES, DEFAULT_COPILOT_CONFIG, isPermissiveConfig, sillageEventSchema, type CopilotConfig, type McpServer, type SillageEvent } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, copilotConfigSchema, DEFAULT_COPILOT_CONFIG, isPermissiveConfig, sillageEventSchema, type CopilotConfig, type McpServer, type SillageEvent } from '@sillage/protocol'
 import { describeEdit } from '../src/agents/acp/content.js'
 import { CopilotAdapter } from '../src/agents/copilot/adapter.js'
 import { AgentSignInError } from '../src/agents/sign-in-error.js'
@@ -108,6 +108,9 @@ test('Copilot launch passes the Auto profile only for Auto, skills one by one an
   assert.equal(auto.env.COPILOT_AUTO_UPDATE, 'false')
   const fixed = copilotLaunch({ ...DEFAULT_COPILOT_CONFIG, model: 'gpt-test', autoTier: 'intelligence' }, { skillRoots: [], directories: [], instructionsDir: null })
   assert.ok(!fixed.args.includes('--auto-tier'))
+  // Copilot 1.0.124 exits at launch on the retired profile that older conversations still store.
+  const retired = copilotConfigSchema.parse({ ...DEFAULT_COPILOT_CONFIG, model: 'auto', autoTier: 'efficiency' })
+  assert.ok(!copilotLaunch(retired, { skillRoots: [], directories: [], instructionsDir: null }).args.includes('--auto-tier'))
   assert.equal(fixed.env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS, undefined)
 })
 

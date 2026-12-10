@@ -350,11 +350,14 @@ export const copilotConfigSchema = z.object({
   model: z.string(),
   reasoningEffort: z.string().default(''),
   /**
-   * Routing profile used when the model is `auto` (`efficiency`, `balance`, `intelligence`, or one
-   * the server advertises). Empty keeps the CLI's own setting. Launch-only (`--auto-tier`): ACP
-   * has no option for it, so a change restarts the process.
+   * Routing profile used when the model is `auto` (`balance`, `intelligence`, or one the server
+   * advertises). Empty keeps the CLI's own setting. Launch-only (`--auto-tier`): ACP has no option
+   * for it, so a change restarts the process.
+   *
+   * Copilot 1.0.124 retired `efficiency` and exits at launch when given it. Configurations saved
+   * earlier still hold it: read it as the CLI's own setting, as Copilot does with its own.
    */
-  autoTier: z.string().default(''),
+  autoTier: z.string().default('').transform((tier) => (tier === 'efficiency' ? '' : tier)),
   mode: copilotModeSchema.default('agent'),
   allowAll: copilotAllowAllSchema.default('off'),
   additionalDirectories: z.array(z.string()).default([]),

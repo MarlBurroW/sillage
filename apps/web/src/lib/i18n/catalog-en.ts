@@ -4390,8 +4390,6 @@ export const en = {
   'composer.setting.autoTier': 'Auto profile',
   'composer.autoTier.default': 'Copilot setting',
   'composer.autoTier.default.hint': 'The profile saved in Copilot, balance otherwise',
-  'composer.autoTier.efficiency': 'Efficiency',
-  'composer.autoTier.efficiency.hint': 'Favors fast, economical models',
   'composer.autoTier.balance': 'Balance',
   'composer.autoTier.balance.hint': 'Weighs speed against capability',
   'composer.autoTier.intelligence': 'Intelligence',

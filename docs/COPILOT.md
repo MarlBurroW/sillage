@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.123**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.124**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,9 +8,10 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** to **1.0.123** were then compared with it on the
+cover the same ground; **1.0.117** to **1.0.124** were then compared with it on the
 scripted provider only (see [1.0.117](#10117), [1.0.118](#10118), [1.0.119](#10119),
-[1.0.120](#10120), [1.0.121](#10121), [1.0.122](#10122) and [1.0.123](#10123)):
+[1.0.120](#10120), [1.0.121](#10121), [1.0.122](#10122), [1.0.123](#10123)
+and [1.0.124](#10124)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -92,7 +93,7 @@ is not listed. The probe removes that folder, and only a folder without an event
 | Effort | the option of category `thought_level`, when the model has one | yes |
 | Permissions: Manual, Assisted, Allow all | `allow_all` option `off`, `auto`, `on` | yes |
 | Mode: Agent, Plan, Autopilot | `mode` option (`https://agentclientprotocol.com/protocol/session-modes#agent`…) | yes |
-| Auto profile | `--auto-tier` (ACP answers `Unknown config option 'auto_tier'`) | restart |
+| Auto profile: Balance, Intelligence | `--auto-tier` (ACP answers `Unknown config option 'auto_tier'`) | restart |
 | Skills, MCP servers, directories, instructions | launch | restart |
 
 Copilot's own names are kept. What Copilot changes itself (`config_option_update`,
@@ -465,6 +466,37 @@ version) and by 1.0.122, with their history. What differs:
   catalog.
 - The release notes say the "Disabled tools" notice no longer lands in assistant replies
   under `copilot --acp`. Sillage passes no tool filter, so it never received it.
+
+## 1.0.124
+
+Compared with 1.0.123 on the scripted provider (10 Dec 2026), with fresh `COPILOT_HOME`
+and `COPILOT_CACHE_HOME` folders; no signed-in turn. The `initialize` and `session/new`
+answers, the command list, the tools sent to the model and the frames of a turn with a
+shell call in Plan mode are identical; the system prompt only gains a rule keeping the
+search for instruction files inside the working directory. What differs:
+
+- **`--auto-tier efficiency` ends the process at launch**, with or without a sign-in: "The
+  `efficiency` Auto profile is no longer available. Set --auto-tier to balance or
+  intelligence." Sillage offered that profile and passed it. It no longer does, and reads a
+  saved one as "Copilot setting", which is what Copilot does with an `autoTier` of
+  `efficiency` in its own `settings.json` (that still starts). Any other value, even an
+  unknown one, gets as far as ACP and is only checked against the account's catalog.
+- **`--auto-tier` now selects Auto by itself**, over a fixed `COPILOT_MODEL`; 1.0.123
+  ignored the profile then (a fixed model saved in Copilot's settings was not tried).
+  Sillage passes it only when the conversation's model is Auto or Copilot's default.
+- **Copilot Fusion tiers under ACP.** `--fusion-tier standard|high|max` is accepted with
+  `--acp` (1.0.123 exits: "the argument '--acp' cannot be used with '--fusion-tier'"), and
+  excludes `--auto-tier`. The schema describes Standard as Auto's Balance, High as
+  HydraFusion (several models, with review and repair passes) falling back to Intelligence,
+  and Max as HydraFusion Max. Sillage does not offer it yet: what a Fusion turn sends over
+  ACP needs an account that has access to it.
+- `api.schema.json` and `session-events.schema.json` add next-message suggestions
+  (`session.nextActionPrediction.*`, `next_action_prediction.changed`), enabled by an SDK
+  session option that ACP does not expose, and an internal controller that drives a pull
+  request to green or merged (`session.prAuto.*`).
+- The release notes say trusted project extensions now launch without a prompt. Under
+  `--acp` a project's `.github/extensions` loads only with `--experimental`, then without
+  asking, on 1.0.123 as on 1.0.124. Sillage does not pass that flag.
 
 ## Sources
 

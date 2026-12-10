@@ -4382,8 +4382,6 @@ export const fr: Catalog = {
   'composer.setting.autoTier': 'Profil Auto',
   'composer.autoTier.default': 'Réglage de Copilot',
   'composer.autoTier.default.hint': 'Le profil enregistré dans Copilot, balance sinon',
-  'composer.autoTier.efficiency': 'Efficacité',
-  'composer.autoTier.efficiency.hint': 'Privilégie les modèles rapides et économiques',
   'composer.autoTier.balance': 'Équilibre',
   'composer.autoTier.balance.hint': 'Pèse la vitesse contre la capacité',
   'composer.autoTier.intelligence': 'Intelligence',

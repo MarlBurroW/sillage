@@ -120,9 +120,6 @@ export function explainSignIn(error: unknown, account = false): unknown {
     : new AgentSignInError(hostAuthFailureCode('copilot'), 'GitHub Copilot is not signed in on this machine. Sign it in again in Settings › Copilot accounts, or run `copilot login` there.')
 }
 
-/** Routing profiles documented by `copilot help config` for `autoTier`; the server may advertise others. */
-export const COPILOT_AUTO_TIERS = ['efficiency', 'balance', 'intelligence'] as const
-
 /** Model ID Copilot uses for its router: `--model auto`, stored as `auto`. */
 export const COPILOT_AUTO_MODEL = 'auto'
 

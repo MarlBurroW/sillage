@@ -119,7 +119,6 @@ function copilotPermissionOptions(t: Translate): SettingChoice<CopilotConfig['al
 function copilotAutoTierOptions(t: Translate, saved: string): SettingChoice<string>[] {
   const known: SettingChoice<string>[] = [
     { value: CLI_DEFAULT_CHOICE, label: t('composer.autoTier.default'), hint: t('composer.autoTier.default.hint') },
-    { value: 'efficiency', label: t('composer.autoTier.efficiency'), hint: t('composer.autoTier.efficiency.hint') },
     { value: 'balance', label: t('composer.autoTier.balance'), hint: t('composer.autoTier.balance.hint') },
     { value: 'intelligence', label: t('composer.autoTier.intelligence'), hint: t('composer.autoTier.intelligence.hint') },
   ]
