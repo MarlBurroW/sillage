@@ -20,13 +20,37 @@ export type AssistantPart =
   | { kind: 'advisor_call'; toolCallId: string; name: typeof ADVISOR_TOOL; input: unknown }
   | { kind: 'advice'; toolCallId: string; outcome: AdvisorOutcome }
 
-/** Null for blocks the journal does not show (redacted thinking, images the model wrote…). */
-export function assistantPart(block: Block): AssistantPart | null {
+/** Field 8 (block kind) of the signature envelope, a protobuf string of nine bytes: `narration`. */
+const NARRATION_FIELD = Buffer.from('\x42\x09narration', 'latin1')
+/** Base64 of `narration` where the envelope puts it, to find candidate rows in SQL without decoding. */
+export const NARRATION_BASE64 = 'bmFycmF0aW9u'
+
+/**
+ * Whether a `thinking` block holds a progress update rather than reasoning. Since Fable 5 and
+ * Opus 5.5, what the model writes to the user between tool calls comes back as a thinking block of
+ * its own once longer than a sentence or two. Only the signature tells them apart; the CLI reads
+ * it for its live messages (`narration_block_indexes`), but not in the transcripts it saves.
+ * An unreadable signature means ordinary reasoning, as the CLI decides too. Probed on 2.1.337.
+ */
+export function isNarration(block: Block): boolean {
+  return block.type === 'thinking' && typeof block.signature === 'string'
+    && Buffer.from(block.signature.slice(0, 96), 'base64').includes(NARRATION_FIELD)
+}
+
+/**
+ * Null for blocks the journal does not show (redacted thinking, images the model wrote…).
+ * `narration`: the CLI itself marked this block as a progress update.
+ */
+export function assistantPart(block: Block, narration = false): AssistantPart | null {
   const advisorCall = advisorCallId(block)
   if (advisorCall) return { kind: 'advisor_call', toolCallId: advisorCall, name: ADVISOR_TOOL, input: block.input ?? {} }
   const advice = advisorResult(block)
   if (advice) return { kind: 'advice', ...advice }
   if (block.type === 'text' && typeof block.text === 'string') return { kind: 'content', block: { type: 'text', text: block.text } }
+  // Written for the user: journaled as text, so the thread, search and exports all show it.
+  if (block.type === 'thinking' && typeof block.thinking === 'string' && block.thinking.trim() && (narration || isNarration(block))) {
+    return { kind: 'content', block: { type: 'text', text: block.thinking.trim(), summarized: true } }
+  }
   if (block.type === 'thinking' && typeof block.thinking === 'string') return { kind: 'content', block: { type: 'thinking', text: block.thinking } }
   if (block.type === 'tool_use' && typeof block.id === 'string') return { kind: 'tool', toolCallId: block.id, name: typeof block.name === 'string' ? block.name : '', input: block.input }
   return null

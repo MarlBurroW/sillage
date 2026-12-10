@@ -45,6 +45,7 @@ import { TaskScheduler } from './scheduler/task-scheduler.js'
 import { BenchmarkRunner } from './benchmarks/runner.js'
 import { TurnUsageRecorder } from './consumption/recorder.js'
 import { PriceCatalog } from './pricing/catalog.js'
+import { backfillProgressUpdates } from './events/progress-update-backfill.js'
 import { backfillExcerpts } from './conversations/excerpt.js'
 import { AgentRequests } from './sessions/agent-requests.js'
 import { SessionRelay } from './sessions/session-relay.js'
@@ -342,6 +343,11 @@ async function main(): Promise<void> {
   } catch (err) {
     app.log.warn({ err }, 'Session excerpt backfill failed')
   }
+
+  // Same reason: in the background, one conversation at a time.
+  void backfillProgressUpdates(db)
+    .then((messages) => { if (messages) app.log.info({ messages }, 'Claude progress updates moved out of reasoning') })
+    .catch((err: unknown) => app.log.warn({ err }, 'Claude progress update backfill failed'))
 
   // Desktop waits for this announcement before opening windows: servers already
   // respond and user sessions are ready for cookies.

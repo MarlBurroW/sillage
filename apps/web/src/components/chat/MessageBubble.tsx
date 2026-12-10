@@ -12,6 +12,7 @@ import { locale, useTranslate } from '../../lib/i18n'
 import { sessionHref, useSessionReferences } from '../../lib/session-references'
 import { thinkingDuration, useThinkingDisplay, type ThinkingDisplay } from '../../lib/thinking-display'
 import { cx } from '../ui'
+import { Hint } from '../ui/InfoHint'
 import { CopyButton } from './CopyButton'
 import { ImageGallery } from './ImageViewer'
 import { Markdown } from './Markdown'
@@ -37,12 +38,15 @@ function MessageFooter({
   text,
   label,
   align,
+  summarized = false,
   onFork,
 }: {
   ts: number
   text: string
   label: string
   align: 'start' | 'end'
+  /** The text is the API's summary of what the agent wrote. */
+  summarized?: boolean
   /** Offered only for user messages, which open turns. */
   onFork?: () => void
 }) {
@@ -65,6 +69,13 @@ function MessageFooter({
       <time dateTime={new Date(ts).toISOString()} title={new Date(ts).toLocaleString(locale())}>
         {formatTimestamp(ts)}
       </time>
+      {summarized ? (
+        <Hint label={t('message.summarized')} content={t('message.summarized.hint')}>
+          <button type="button" className="rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:py-2">
+            · {t('message.summarized')}
+          </button>
+        </Hint>
+      ) : null}
       <CopyButton text={text} label={label} />
       {onFork ? (
         <button
@@ -187,7 +198,8 @@ export const MessageBubble = memo(function MessageBubble({
               <Markdown text={shown} />
             </MockupMessageContext.Provider>
           </div>
-          <MessageFooter ts={message.ts} text={shown} label={t('message.copy.agent')} align="start" />
+          <MessageFooter ts={message.ts} text={shown} label={t('message.copy.agent')} align="start"
+            summarized={blocks.some((block) => block.type === 'text' && block.summarized)} />
         </>
       ) : null}
     </div>

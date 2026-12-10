@@ -40,6 +40,12 @@ export const contentBlockSchema = z.discriminatedUnion('type', [
     skills: z.array(z.string()).optional(),
     /** Leading slash command the CLI had published when the message left (`review` for `/review`). */
     command: z.string().optional(),
+    /**
+     * Agent text only: the API returned its own summary of what the agent wrote, not the wording.
+     * Recent Claude models do so for longer notes between tool calls, answers to messages sent
+     * mid-turn included.
+     */
+    summarized: z.boolean().optional(),
   }),
   z.object({ type: z.literal('thinking'), text: z.string() }),
   z.object({ type: z.literal('image'), mimeType: z.string(), url: z.string(), width: z.number().positive().optional(), height: z.number().positive().optional() }),

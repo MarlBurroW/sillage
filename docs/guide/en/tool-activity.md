@@ -39,6 +39,8 @@ Under {{ui:thinkingDisplay.title}}, in the same category:
 - {{ui:thinkingDisplay.live}}: the thinking opens while the agent writes it and folds when the answer starts.
 - {{ui:thinkingDisplay.hidden}}: removed from the thread. The activity line still shows when the agent is thinking.
 
+With recent Claude models, what the agent writes between two tool calls, including its answer to a message you send while it works, may reach Sillage as a summary only. It shows as a normal message marked **{{ui:message.summarized}}** next to the time; the exact wording is not available.
+
 ## Follow sub-agents and background work
 
 When an agent launches sub-agents, a workflow or a command in the background, open the panel's {{ui:panel.tab.agents}} tab. The tab shows how many are running. See [files, editor and Git](files-editor-git.md) for the other tabs.

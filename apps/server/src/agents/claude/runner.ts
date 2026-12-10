@@ -775,9 +775,12 @@ export class ClaudeRunner implements AgentRunner {
         const blocks: ContentBlock[] = []
         const parentToolCallId = this.threadOf(message)
 
-        for (const block of message.message.content) {
+        // Sent by the CLI but missing from the SDK's types.
+        const narration = (message as { narration_block_indexes?: number[] }).narration_block_indexes
+
+        for (const [index, block] of message.message.content.entries()) {
           // Advisor blocks are missing from the SDK's content types.
-          const part = assistantPart(block as unknown as Record<string, unknown>)
+          const part = assistantPart(block as unknown as Record<string, unknown>, narration?.includes(index))
           if (!part) continue
           if (part.kind === 'content') {
             blocks.push(part.block)

@@ -1,5 +1,5 @@
 ---
-source: 47a832cf3174
+source: 84bea9789c1a
 title: Lire ce que fait l'agent
 nav: Activité des outils
 summary: Choisis comment les appels d'outils et la réflexion s'affichent dans une conversation, et suis les sous-agents, les workflows et les shells de fond depuis le panneau.
@@ -39,6 +39,8 @@ Sous {{ui:thinkingDisplay.title}}, dans la même catégorie :
 - {{ui:thinkingDisplay.folded}} : le choix par défaut. Une ligne par pensée avec sa durée ; clique dessus pour la lire.
 - {{ui:thinkingDisplay.live}} : la réflexion s'ouvre pendant que l'agent l'écrit et se replie quand la réponse commence.
 - {{ui:thinkingDisplay.hidden}} : retirée du fil. La ligne d'activité indique toujours quand l'agent réfléchit.
+
+Avec les modèles Claude récents, ce que l'agent écrit entre deux appels d'outils, y compris sa réponse à un message envoyé pendant qu'il travaille, peut n'arriver dans Sillage que sous forme de résumé. Il s'affiche comme un message normal, marqué **{{ui:message.summarized}}** à côté de l'heure ; le texte exact n'est pas disponible.
 
 ## Suivre les sous-agents et le travail de fond
 

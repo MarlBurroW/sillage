@@ -36,6 +36,8 @@ Sous **Réflexion**, dans la même catégorie :
 - **En direct** : la réflexion s'ouvre pendant que l'agent l'écrit et se replie quand la réponse commence.
 - **Masquée** : retirée du fil. La ligne d'activité indique toujours quand l'agent réfléchit.
 
+Avec les modèles Claude récents, ce que l'agent écrit entre deux appels d'outils, y compris sa réponse à un message envoyé pendant qu'il travaille, peut n'arriver dans Sillage que sous forme de résumé. Il s'affiche comme un message normal, marqué ****résumé**** à côté de l'heure ; le texte exact n'est pas disponible.
+
 ## Suivre les sous-agents et le travail de fond
 
 Quand un agent lance des sous-agents, un workflow ou une commande en arrière-plan, ouvre l'onglet **Agents et tâches de fond** du panneau. L'onglet indique combien tournent. Vois [fichiers, éditeur et Git](files-editor-git.md) pour les autres onglets.

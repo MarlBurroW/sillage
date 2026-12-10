@@ -3544,6 +3544,8 @@ export const fr: Catalog = {
   // Message
   'message.copy.user': 'Copier ce message',
   'message.copy.agent': 'Copier la réponse',
+  'message.summarized': 'résumé',
+  'message.summarized.hint': 'Claude ne renvoie qu’un résumé de ce que l’agent écrit entre deux appels d’outils. Le texte exact n’est pas disponible.',
   'message.peer.from': 'Message de la session',
   'message.peer.open': 'Ouvrir la conversation qui a envoyé ce message',
   'message.peer.project': 'projet {project}',

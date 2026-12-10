@@ -3552,6 +3552,8 @@ export const en = {
   // Message
   'message.copy.user': 'Copy this message',
   'message.copy.agent': 'Copy the reply',
+  'message.summarized': 'summary',
+  'message.summarized.hint': 'Claude only returns a summary of what the agent writes between two tool calls. The exact wording is not available.',
   'message.peer.from': 'Message from session',
   'message.peer.open': 'Open the conversation that sent this message',
   'message.peer.project': 'project {project}',

@@ -60,6 +60,11 @@ async function mount(page, toolStyle, display) {
         tool('t3', 'mcp__sillage__read_memory', {}),
         message('m2', [{ type: 'thinking', text: 'Le conflit ne concerne que les imports, car main a découpé `agent-requests.ts` par type de requête. Je déplace mon handler dans `agent-requests-previews.ts` pour suivre ce découpage.' }, { type: 'text', text: 'C’est corrigé, les 18 tests passent.' }]),
       ],
+      // Claude's progress update between two calls: text of its own, marked as the API's summary.
+      update: [
+        message('m6', [{ type: 'thinking', text: 'The user likes it. The margin is too small.' }, { type: 'text', text: 'Je corrige les séparateurs, puis je te rends la main.', summarized: true }]),
+        tool('t1', 'Read', { file_path: 'apps/server/src/agents/codex/runner.ts' }),
+      ],
       live: [
         tool('t1', 'Read', { file_path: 'apps/server/src/agents/codex/runner.ts' }),
         message('m3', [], { streamingThinking: long }),
@@ -113,6 +118,15 @@ try {
       assert.equal(await thinking.nth(1).locator('.sg-thinking-body code').count(), 2, 'Markdown is rendered')
       await page.screenshot({ path: `${output}/${style}-${width}-open.png`, fullPage: true })
       if (style === 'console') {
+        await page.evaluate(() => window.setItems(window.cases.update))
+        const bubble = page.locator('.sg-bubble', { hasText: 'Je corrige les séparateurs' })
+        await bubble.waitFor()
+        assert.equal(await page.locator('.sg-thinking', { hasText: 'séparateurs' }).count(), 0, 'A progress update is not reasoning')
+        await page.screenshot({ path: `${output}/update-${width}.png`, fullPage: true })
+        const mark = page.getByRole('button', { name: 'résumé' })
+        await mark.hover()
+        await page.getByText('Le texte exact n’est pas disponible').first().waitFor()
+        await page.mouse.move(0, 0)
         await page.evaluate(() => window.setItems(window.cases.live))
         const live = page.locator('.sg-thinking-live')
         await live.locator('.sg-thinking-clipped').waitFor()
