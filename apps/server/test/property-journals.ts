@@ -139,7 +139,9 @@ interface Turn {
 
 const turn: fc.Arbitrary<Turn> = fc.record({
   announced: fc.boolean(),
-  resent: fc.boolean(),
+  // Rare, as it is in journals, and because it journals no message: drawn half the time it
+  // halved the user messages of a thread, which then seldom ran past one page of the projection.
+  resent: fc.oneof({ weight: 5, arbitrary: fc.constant(false) }, { weight: 1, arbitrary: fc.constant(true) }),
   echoed: fc.boolean(),
   checkpoint: fc.constantFrom('none' as const, 'named' as const, 'named' as const, 'unnamed' as const, 'first' as const),
   start: fc.array(fc.oneof(notice, sessionStarted, skillsUpdated, mcpUpdated), { maxLength: 3 }),
