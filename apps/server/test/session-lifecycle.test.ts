@@ -458,7 +458,7 @@ test('Stop closes a turn left open when no CLI can answer it', async (t) => {
   assert.equal(h.sessions.activeCount(), 0, 'the dead runner no longer holds a slot')
 })
 
-test('a shutdown closes the turn of a conversation its CLI marked idle before confirming the stop', async (t) => {
+test('a shutdown right after a Stop its CLI had not confirmed leaves no turn in progress', async (t) => {
   const h = await harness(t, { c: 'idle' })
   await h.run('c', 'm1')
   // As Claude does once the CLI acknowledged the interrupt, while its closing result is awaited.
@@ -467,11 +467,51 @@ test('a shutdown closes the turn of a conversation its CLI marked idle before co
   assert.equal(h.events('c').some((event) => event.type === 'turn.completed'), false)
 
   await h.sessions.stopAll()
-  // Restart recovery only looks at conversations still marked running: this one is idle.
+  // Stopped, the CLI journals nothing more, and the conversation is not among those the next
+  // daemon reports as interrupted: it is idle.
   assert.deepEqual(h.restart().recoverInterrupted(), [])
   const last = h.events('c').findLast((event) => event.type === 'turn.started' || event.type === 'turn.completed' || event.type === 'session.ended')
   assert.ok(last?.type === 'turn.completed' && last.stopReason === 'interrupted')
   assert.equal(h.row('c').status, 'idle')
+})
+
+test('a daemon killed after a Stop its CLI had not confirmed leaves no turn in progress', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  await h.run('c', 'm1')
+  // As Claude does once the CLI acknowledged the interrupt, while its closing result is awaited.
+  await h.sessions.interrupt('c')
+  h.runners.get('c')!.ctx.setStatus('idle')
+  assert.equal(h.events('c').some((event) => event.type === 'turn.completed'), false)
+
+  // No shutdown: the next daemon finds an idle conversation whose journal still has its turn open.
+  assert.deepEqual(h.restart().recoverInterrupted(), [])
+  const last = h.events('c').findLast((event) => event.type === 'turn.started' || event.type === 'turn.completed' || event.type === 'session.ended')
+  assert.ok(last?.type === 'turn.completed' && last.stopReason === 'interrupted')
+  assert.equal(h.row('c').status, 'idle')
+})
+
+test('startup closes every turn a thread still shows in progress, whatever the conversation status, and only those', async (t) => {
+  const h = await harness(t, { idle: 'idle', stopped: 'interrupted', failed: 'error', spoke: 'idle', calm: 'idle' })
+  const usage = { costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 }
+  for (const id of ['idle', 'stopped', 'failed']) h.log.append(id, { type: 'turn.started' })
+  // A resumed session's output opens a turn in the thread without any marker.
+  h.log.append('spoke', { type: 'turn.started' })
+  h.log.append('spoke', { type: 'turn.completed', stopReason: 'end_turn', ...usage })
+  h.log.append('spoke', { type: 'message.delta', messageId: 'a1', text: 'still here', parentToolCallId: null })
+  h.log.append('calm', { type: 'turn.started' })
+  h.log.append('calm', { type: 'turn.completed', stopReason: 'end_turn', ...usage })
+
+  assert.deepEqual(h.restart().recoverInterrupted(), [], 'none of them was running: nothing to report as interrupted')
+  for (const id of ['idle', 'stopped', 'failed', 'spoke']) {
+    const last = h.events(id).at(-1)
+    assert.ok(last?.type === 'turn.completed' && last.stopReason === 'interrupted', `${id} still shows its turn in progress`)
+  }
+  assert.deepEqual(h.types('calm'), ['turn.started', 'turn.completed'])
+  assert.deepEqual(['idle', 'stopped', 'failed', 'spoke', 'calm'].map((id) => h.row(id).status), ['idle', 'interrupted', 'error', 'idle', 'idle'])
+
+  const written = ['idle', 'stopped', 'failed', 'spoke', 'calm'].map((id) => h.events(id).length)
+  h.restart().recoverInterrupted()
+  assert.deepEqual(['idle', 'stopped', 'failed', 'spoke', 'calm'].map((id) => h.events(id).length), written, 'a second startup has nothing left to close')
 })
 
 test('a configuration restart cannot replace a runner with an unconfirmed exit', async (t) => {

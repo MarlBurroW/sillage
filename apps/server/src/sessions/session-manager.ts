@@ -211,10 +211,7 @@ export class SessionManager {
   /** At startup no conversations can legitimately run: runners died with the previous process. Leaving `running` would misrepresent state and block messages. */
   recoverInterrupted(): string[] {
     const interrupted = recoverInterrupted(this.db, this.log)
-    // A delivery cut by the restart had opened its turn. The call above closed it where the
-    // conversation was still marked running; a Stop during the hand-over marks it idle before the
-    // CLI has a turn to stop, and the thread then kept showing that turn in progress.
-    for (const conversationId of this.queue.recover()) closeOpenTurn(this.log, conversationId, 'interrupted')
+    this.queue.recover()
     return interrupted
   }
 
@@ -932,13 +929,7 @@ export class SessionManager {
     // A delivery waiting for its CLI has no runner in the map yet, but its turn is open all the same.
     for (const conversationId of new Set([...this.runners.keys(), ...this.pendingDeliveries.keys()])) {
       const phase = this.phase(conversationId)
-      if (phase !== 'running' && phase !== 'awaiting' && phase !== 'delivering') {
-        // A CLI asked to stop marks its conversation idle before it confirms the end of the turn
-        // (Claude waits for the CLI's result, up to a grace period). Stopped now, it will journal
-        // nothing more, and restart recovery only looks at conversations still marked running.
-        closeOpenTurn(this.log, conversationId, 'interrupted')
-        continue
-      }
+      if (phase !== 'running' && phase !== 'awaiting' && phase !== 'delivering') continue
       try {
         closeInterruptedTurn(this.db, this.log, conversationId, 'The daemon stopped during this conversation. The agent was interrupted.')
         const delivery = this.pendingDeliveries.get(conversationId)

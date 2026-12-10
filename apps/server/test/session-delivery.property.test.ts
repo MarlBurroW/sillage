@@ -37,8 +37,8 @@ import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.j
  * - the daemon reports no failure of its own detached work.
  *
  * Not modelled: attachments, several conversations sharing the session limit, project moves and
- * configuration restarts, and a CLI that marks its conversation idle before confirming a Stop
- * (Claude), which only the classic tests of `session-lifecycle.test.ts` look at.
+ * configuration restarts. A CLI that marks its conversation idle before confirming a Stop (Claude)
+ * is followed only as far as the restart that comes next: see `stopThenRestart`.
  */
 
 type StartPlan = 'ok' | 'fail' | 'hold'
@@ -72,6 +72,12 @@ type Command =
   | { do: 'unwind' }
   /** `clean`: the daemon shuts down first. Otherwise it is killed. */
   | { do: 'restart'; clean: boolean }
+  /**
+   * A Stop the CLI acknowledges by marking its conversation idle before its turn's end is
+   * journaled, as Claude does, and a restart before that end comes. One command: what the manager
+   * would send in between depends on Claude's own turn bookkeeping, which this fake does not have.
+   */
+  | { do: 'stopThenRestart'; clean: boolean }
 
 const pick = fc.nat({ max: 5 })
 // Weighted towards what makes a sequence go somewhere: held answers and their releases, lost
@@ -103,6 +109,7 @@ const command: fc.Arbitrary<Command> = fc.oneof(
   { weight: 2, arbitrary: fc.constant({ do: 'watchdog' as const }) },
   { weight: 2, arbitrary: fc.constant({ do: 'unwind' as const }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant('restart' as const), clean: fc.boolean() }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('stopThenRestart' as const), clean: fc.boolean() }) },
 )
 // Long sequences: the states worth reaching are several steps deep.
 const commands = fc.array(command, { minLength: 1, maxLength: 60, size: 'max' })
@@ -217,6 +224,8 @@ function harness(t: TestContext) {
     const ledger = new Map<string, Message>()
     const given: string[] = []
     let plan: { start: StartPlan; send: SendPlan; steer: SteerPlan } = { start: 'ok', send: 'ok', steer: 'accept' }
+    /** The Stop in progress is acknowledged as Claude does; see `stopThenRestart`. */
+    let idleFirst = false
     let messageCount = 0
     let eventCount = 0
 
@@ -297,6 +306,7 @@ function harness(t: TestContext) {
           if (cli.vanished) throw new Error('Query closed before response received')
           if (!cli.turn.open) { cli.turn.settleWithoutTurn(); return }
           cli.watched = cli.turn.token
+          if (idleFirst) { mark('a Stop marks the conversation idle before its turn ends'); ctx.setStatus('idle') }
         },
         // As ACP and Codex runners do: nothing is journaled about the turn in progress.
         async stop() {
@@ -517,7 +527,14 @@ function harness(t: TestContext) {
           cli.ctx.setStatus('idle')
           return
         }
+        case 'stopThenRestart':
         case 'restart': {
+          if (step.do === 'stopThenRestart') {
+            for (const message of ledger.values()) message.stopped = true
+            idleFirst = true
+            try { await sessions.interrupt(id) } finally { idleFirst = false }
+            trace.push('interrupt, acknowledged before the turn ends')
+          }
           trace.push(step.clean ? 'the daemon shuts down and starts again' : 'the daemon is killed and starts again')
           if (rows().some((row) => row.state === 'handing' || row.state === 'steering')) mark('a restart cuts a hand-over')
           if (rows().some((row) => row.state === 'queued' || row.state === 'preparing')) mark('a restart finds messages waiting')

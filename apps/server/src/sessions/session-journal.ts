@@ -186,6 +186,16 @@ export function recoverInterrupted(db: Db, log: EventLog): string[] {
     .where(or(gt(conversations.backgroundCount, 0), gt(conversations.loopCount, 0)))
     .run()
 
+  // A turn a thread still shows in progress is stale whatever its conversation's status says. A
+  // CLI marks the conversation idle as soon as it takes a Stop, before the end of its turn is
+  // journaled (Claude waits for the CLI's result, a hand-over has no turn to stop yet): a daemon
+  // stopped in between left the thread busy on an idle conversation until a second Stop. Each
+  // journal is read from its end through its primary key: a tenth of a second for 1,500
+  // conversations, measured on a 23 GB database.
+  for (const { id } of db.select({ id: conversations.id }).from(conversations).where(gt(conversations.lastSeq, 0)).all()) {
+    closeOpenTurn(log, id, 'interrupted')
+  }
+
   return [...stale, ...awaiting].map((row) => row.id)
 }
 
