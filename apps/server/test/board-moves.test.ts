@@ -100,7 +100,7 @@ function list(tree: Partial<WorktreeStatusDto>): WorktreeStatusListDto {
     fresh: true,
     worktrees: [{
       id: 'tree', name: 'feat/x', path: '/tmp/feat-x', branch: 'feat/x', external: false, state: 'merged',
-      ahead: 0, behind: 0, modified: 0, untracked: 0, conflicts: false, lastCommitAt: 9000, lastEditAt: null, untouched: false,
+      ahead: 0, behind: 0, modified: 0, untracked: 0, conflicts: false, lastCommitAt: 9000, lastEditAt: null, untouched: false, unpushed: false,
       conversations: [{ id: 'worker', link: 'worktree', lastActiveAt: 9000 }],
       ...tree,
     } as WorktreeStatusDto],

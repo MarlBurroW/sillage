@@ -52,6 +52,10 @@ test('the wall answers each question the user listed with one short query', () =
   assert.deepEqual(ids('active:30m'), ['wall', 'demo', 'latency', 'board', 'helm'])
   // Uncommitted worktree.
   assert.deepEqual(ids('worktree:dirty'), ['wall', 'latency'])
+  // Not pushed yet is still merged, and can be asked for alone.
+  const delivered = [session('pushed', { worktree: 'merged' }), session('local', { worktree: 'unpushed' })]
+  assert.deepEqual(evaluateSessionQuery('worktree:merged', delivered, NOW).ids.toSorted(), ['local', 'pushed'])
+  assert.deepEqual(evaluateSessionQuery('worktree:unpushed', delivered, NOW).ids, ['local'])
   // Needing my attention: waiting on a permission, a question, a plan or a decision.
   assert.deepEqual(ids('is:attention'), ['latency', 'helm'])
   // Stopped on an error: not waiting on me, and not at rest either.

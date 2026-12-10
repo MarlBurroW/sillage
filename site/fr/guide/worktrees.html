@@ -100,7 +100,7 @@
 <td>Du travail non commité que la branche par défaut n’a pas</td>
 </tr>
 <tr>
-<td>Flèche de pull request</td>
+<td>Branche bleue</td>
 <td><span class="ui-path"><span class="ui">À fusionner</span></span></td>
 <td>Des commits que la branche par défaut n’a pas encore</td>
 </tr>
@@ -113,6 +113,11 @@
 <td>Fichier coché</td>
 <td><span class="ui-path"><span class="ui">Fusionné, fichiers restants</span></span></td>
 <td>Branche livrée, mais des fichiers n’ont jamais été commités</td>
+</tr>
+<tr>
+<td>Nuage avec une flèche</td>
+<td><span class="ui-path"><span class="ui">Fusionné, à pousser</span></span></td>
+<td>Fusionné dans la branche par défaut locale, qui n’a pas encore été poussée : peut aussi être nettoyé sans perte</td>
 </tr>
 <tr>
 <td>Coche</td>
@@ -139,6 +144,7 @@
 <p>Sillage compare le contenu de chaque worktree à la branche par défaut du projet, pas seulement l’historique : les squash merges, les cherry-picks et les copies à la main comptent donc comme livrés. Il vérifie la branche par défaut locale et la copie récupérée de la branche distante. Un arbre créé et jamais modifié affiche <span class="ui-path"><span class="ui">Vierge</span></span>, pas fusionné.</p>
 <p>À savoir aussi :</p>
 <ul>
+<li><span class="ui-path"><span class="ui">Fusionné, à pousser</span></span> n’apparaît que si le travail a été fusionné en local et que <code>origin</code> ne l’a pas. L’état passe à <span class="ui-path"><span class="ui">Fusionné</span></span> une fois la branche par défaut poussée. Un travail fusionné par une pull request, ou un dépôt sans remote, ne l’affiche jamais.</li>
 <li>Quand le dépôt du projet est lié à GitHub, une pull request affiche son numéro, son état (<span class="ui-path"><span class="ui">En revue</span></span>, <span class="ui-path"><span class="ui">Brouillon</span></span>, <span class="ui-path"><span class="ui">Fusionnée</span></span>, <span class="ui-path"><span class="ui">Fermée sans fusion</span></span>) et ses vérifications, et une pull request fusionnée ne fait passer l’arbre à fusionné que si le commit fusionné est la pointe actuelle de la branche. Les nouveaux commits et les fichiers restants restent visibles après une fusion.</li>
 <li>La vue Worktrees se rafraîchit en arrière-plan et affiche <span class="ui-path"><span class="ui">Actualisation…</span></span> pendant ce temps.</li>
 </ul>

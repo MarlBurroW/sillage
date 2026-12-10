@@ -65,7 +65,7 @@ In a saved view, a query field chooses which sessions the wall shows. Write it b
 | `is:running`, `is:attention`, `is:error`, `is:idle`, `is:unread`, `is:favorite` | Session state |
 | `project:sillage` | A project, by name without accents or spaces |
 | `cli:claude,codex` | One or more CLIs |
-| `worktree:dirty` | Worktree state (dirty, unmerged, leftovers, merged, missing, any, none) |
+| `worktree:dirty` | Worktree state (dirty, unmerged, leftovers, unpushed, merged, missing, any, none) |
 | `active:30m` | Activity in the last 30 minutes (m, h, d), a window that slides with time |
 | `limit:4` | The first four, in the chosen order |
 | `sort:activity`, `sort:created`, `sort:title` | The order new tiles arrive in |

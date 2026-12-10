@@ -1453,9 +1453,10 @@ Each state has a colour and an icon, the same everywhere:
 | --- | --- | --- |
 | Warning triangle | **Missing** | The folder disappeared outside Sillage |
 | Pencil | **Uncommitted** | Uncommitted work the default branch does not have |
-| Pull-request arrow | **To merge** | Commits the default branch does not have yet |
+| Blue branch | **To merge** | Commits the default branch does not have yet |
 | Dashed square | **Untouched** | Nothing was ever done there |
 | File with a check | **Merged, files left** | Branch delivered, but files were never committed |
+| Cloud with an arrow | **Merged, to push** | Merged into the local default branch, which has not been pushed yet: also safe to clean up |
 | Check | **Merged** | Nothing the default branch lacks: safe to clean up |
 
 You see them:
@@ -1480,6 +1481,7 @@ Sillage compares each worktree's content with the project's default branch, not 
 
 Other facts to know:
 
+- **Merged, to push** appears only when the work was merged locally and `origin` does not have it. It turns to **Merged** once the default branch is pushed. Work merged through a pull request, or a repository without a remote, never shows it.
 - When the project's repository is linked to GitHub, a pull request shows its number, its state (**In review**, **Draft**, **Merged**, **Closed without merging**) and its checks, and a merged pull request turns a tree to merged only if the merged commit is the branch's current tip. New commits and remaining files stay visible after a merge.
 - The Worktrees view refreshes in the background and shows **Refreshing…** while it does.
 
@@ -3442,7 +3444,7 @@ In a saved view, a query field chooses which sessions the wall shows. Write it b
 | `is:running`, `is:attention`, `is:error`, `is:idle`, `is:unread`, `is:favorite` | Session state |
 | `project:sillage` | A project, by name without accents or spaces |
 | `cli:claude,codex` | One or more CLIs |
-| `worktree:dirty` | Worktree state (dirty, unmerged, leftovers, merged, missing, any, none) |
+| `worktree:dirty` | Worktree state (dirty, unmerged, leftovers, unpushed, merged, missing, any, none) |
 | `active:30m` | Activity in the last 30 minutes (m, h, d), a window that slides with time |
 | `limit:4` | The first four, in the chosen order |
 | `sort:activity`, `sort:created`, `sort:title` | The order new tiles arrive in |

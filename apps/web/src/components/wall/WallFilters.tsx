@@ -26,7 +26,7 @@ const MENUS: { key: SessionQueryKey; icon: ReactNode; label: 'wall.filter.projec
 ]
 const MULTI = new Set<SessionQueryKey>(['project', 'cli', 'worktree'])
 /** Menus hide values that make no sense as a button; typing still accepts them. */
-const MENU_VALUES: Partial<Record<SessionQueryKey, string[]>> = { worktree: ['dirty', 'unmerged', 'leftovers', 'merged', 'missing'] }
+const MENU_VALUES: Partial<Record<SessionQueryKey, string[]>> = { worktree: ['dirty', 'unmerged', 'leftovers', 'unpushed', 'merged', 'missing'] }
 
 /**
  * Buttons that write into the query. They hold no state: a button looks selected whenever its

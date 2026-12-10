@@ -31,9 +31,10 @@ Each state has a colour and an icon, the same everywhere:
 | --- | --- | --- |
 | Warning triangle | **Missing** | The folder disappeared outside Sillage |
 | Pencil | **Uncommitted** | Uncommitted work the default branch does not have |
-| Pull-request arrow | **To merge** | Commits the default branch does not have yet |
+| Blue branch | **To merge** | Commits the default branch does not have yet |
 | Dashed square | **Untouched** | Nothing was ever done there |
 | File with a check | **Merged, files left** | Branch delivered, but files were never committed |
+| Cloud with an arrow | **Merged, to push** | Merged into the local default branch, which has not been pushed yet: also safe to clean up |
 | Check | **Merged** | Nothing the default branch lacks: safe to clean up |
 
 You see them:
@@ -58,6 +59,7 @@ Sillage compares each worktree's content with the project's default branch, not 
 
 Other facts to know:
 
+- **Merged, to push** appears only when the work was merged locally and `origin` does not have it. It turns to **Merged** once the default branch is pushed. Work merged through a pull request, or a repository without a remote, never shows it.
 - When the project's repository is linked to GitHub, a pull request shows its number, its state (**In review**, **Draft**, **Merged**, **Closed without merging**) and its checks, and a merged pull request turns a tree to merged only if the merged commit is the branch's current tip. New commits and remaining files stay visible after a merge.
 - The Worktrees view refreshes in the background and shows **Refreshing…** while it does.
 

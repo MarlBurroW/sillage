@@ -20,7 +20,7 @@ export type SessionState = (typeof SESSION_STATES)[number]
 
 export const SESSION_QUERY_VALUES = {
   is: [...SESSION_STATES, 'unread', 'favorite'],
-  worktree: ['dirty', 'unmerged', 'leftovers', 'merged', 'untouched', 'missing', 'any', 'none'],
+  worktree: ['dirty', 'unmerged', 'leftovers', 'unpushed', 'merged', 'untouched', 'missing', 'any', 'none'],
   active: ['15m', '30m', '1h', '2h', '1d'],
   sort: ['activity', 'created', 'title'],
   limit: ['4', '6', '8', '12'],
@@ -146,7 +146,9 @@ function matches(session: SessionFacts, token: QueryToken, now: number): boolean
     case 'worktree':
       // Unknown trees match nothing either way: a negation must not claim what is not loaded.
       if (session.worktree === undefined) return token.negated
-      return any((value) => value === 'any' ? session.worktree !== null : value === 'none' ? session.worktree === null : session.worktree === value)
+      return any((value) => value === 'any' ? session.worktree !== null : value === 'none' ? session.worktree === null : session.worktree === value ||
+        // Not pushed yet is still merged: `merged` keeps matching every delivered tree.
+        (value === 'merged' && session.worktree === 'unpushed'))
     case 'active':
       return now - session.activityAt <= (parseQueryDuration(token.values[0]!) ?? 0)
     default:

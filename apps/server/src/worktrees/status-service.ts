@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { conversationPaths, conversations, projects, worktreeKeptFiles, worktrees, type Db, type ProjectRow, type WorktreeRow } from '@sillage/db'
 import type { WorktreeLink, WorktreeStatusDto, WorktreeStatusListDto } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
-import { assessWorktree, defaultBase, listWorktrees, remoteBase, type WorktreeAssessment } from './assess.js'
+import { assessWorktree, defaultBase, listWorktrees, missingFromRemote, remoteBase, type WorktreeAssessment } from './assess.js'
 import { hasOwnWork } from './own-work.js'
 import type { WorktreeRemoteStatus } from './remote-status.js'
 import { isUnder } from '../agents/paths.js'
@@ -224,15 +224,18 @@ export class WorktreeStatusService {
     const pulls = this.remote?.get(project, list.flatMap((tree) => tree.branch ? [tree.branch] : []))
     const fetchedBase = await remoteBase(repo, base)
     const assessed = await mapLimited(list, CONCURRENCY, async (tree) => {
-      if (!base) return assessWorktree(repo, 'HEAD', { ...tree, head: null })
+      if (!base) return { ...(await assessWorktree(repo, 'HEAD', { ...tree, head: null })), unpushed: false }
       const pull = tree.branch ? pulls?.get(tree.branch) : undefined
       const mergedHead = pull?.state === 'merged' && pull.head === tree.head &&
         pull.base === base.replace(/^(refs\/remotes\/)?origin\//, '')
       const local = await assessWorktree(repo, base, tree, { mergedHead })
-      if (!fetchedBase || local.state === 'merged' || local.state === 'missing') return local
+      // A merged pull request proves the remote has it, even when later edits hide the content.
+      const unpushed = fetchedBase !== null && tree.head !== null && local.commitsInBase && !mergedHead &&
+        await missingFromRemote(repo, base, fetchedBase, tree.head)
+      if (!fetchedBase || local.state === 'merged' || local.state === 'missing') return { ...local, unpushed }
       const remote = await assessWorktree(repo, fetchedBase, tree, { mergedHead })
       // Prefer either proof of delivery; retain local progress when neither base contains it.
-      return remote.state === 'merged' || (!local.commitsInBase && remote.commitsInBase) ? remote : local
+      return remote.state === 'merged' || (!local.commitsInBase && remote.commitsInBase) ? { ...remote, unpushed: false } : { ...local, unpushed }
     })
 
     const kept = new Map(
@@ -245,9 +248,13 @@ export class WorktreeStatusService {
     )
     const result: WorktreeStatusDto[] = list.map((tree, index) => {
       const linked = this.linkedConversations(project.id, tree.id, tree.path)
-      const { commitsInBase, ownCommits, ...assessment } = assessed[index]!
+      const { commitsInBase, ownCommits, unpushed, ...assessment } = assessed[index]!
       // Asked only where delivered work and an untouched tree look alike; it may read the database.
       const delivered = () => this.delivered(tree.id, assessment, ownCommits, linked)
+      const settled = this.settleLeftovers(assessment, commitsInBase, delivered, kept.get(tree.path))
+      // Its tip is in the base only because nothing was done there: often created a minute ago.
+      // Cards closed on merge (`merged-cards.ts`) skip these.
+      const untouched = assessment.state === 'merged' && !delivered()
       return {
         id: tree.id,
         name: tree.name,
@@ -257,10 +264,10 @@ export class WorktreeStatusService {
         conversations: linked,
         pullRequest: tree.branch ? pulls?.get(tree.branch) ?? null : null,
         ...assessment,
-        ...this.settleLeftovers(assessment, commitsInBase, delivered, kept.get(tree.path)),
-        // Its tip is in the base only because nothing was done there: often created a minute ago.
-        // Cards closed on merge (`merged-cards.ts`) skip these.
-        untouched: assessment.state === 'merged' && !delivered(),
+        ...settled,
+        untouched,
+        // An untouched tree created from an unpushed base has nothing of its own to push.
+        unpushed: unpushed && !untouched && (settled.state === 'merged' || settled.state === 'leftovers'),
       }
     })
 

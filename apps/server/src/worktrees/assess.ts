@@ -317,6 +317,21 @@ async function ownCommits(repo: string, branch: string | null | undefined): Prom
   return subjects.at(-1)?.startsWith('branch: Created') ? false : null
 }
 
+/**
+ * Whether merged commits are still missing from the remote base. Compares content like
+ * `assessWorktree`, so work squashed or cherry-picked before the push counts as pushed.
+ */
+export async function missingFromRemote(repo: string, base: string, remote: string, head: string): Promise<boolean> {
+  // Nothing waits in the local base: the usual case, settled without looking at the branch.
+  if ((await line(repo, ['rev-list', '--count', `${remote}..${base}`])) === '0') return false
+  if ((await git(repo, ['merge-base', '--is-ancestor', head, remote])).code === 0) return false
+  const [remoteTree, merged] = await Promise.all([
+    line(repo, ['rev-parse', `${remote}^{tree}`]),
+    mergedTree(repo, remote, head),
+  ])
+  return merged === null || merged.conflicts || merged.tree !== remoteTree
+}
+
 /** Assesses worktree commits and modifications absent from the base. `base` is resolved by `defaultBase`. Missing `entry.path` yields `missing`, which takes precedence over all other states. */
 export async function assessWorktree(
   repo: string,

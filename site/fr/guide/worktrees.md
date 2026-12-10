@@ -31,9 +31,10 @@ Chaque état a une couleur et une icône, les mêmes partout :
 | --- | --- | --- |
 | Triangle d’alerte | **Introuvable** | Le dossier a disparu en dehors de Sillage |
 | Crayon | **Non commité** | Du travail non commité que la branche par défaut n’a pas |
-| Flèche de pull request | **À fusionner** | Des commits que la branche par défaut n’a pas encore |
+| Branche bleue | **À fusionner** | Des commits que la branche par défaut n’a pas encore |
 | Carré en pointillés | **Vierge** | Rien n’y a jamais été fait |
 | Fichier coché | **Fusionné, fichiers restants** | Branche livrée, mais des fichiers n’ont jamais été commités |
+| Nuage avec une flèche | **Fusionné, à pousser** | Fusionné dans la branche par défaut locale, qui n’a pas encore été poussée : peut aussi être nettoyé sans perte |
 | Coche | **Fusionné** | Rien que la branche par défaut n’ait pas : peut être nettoyé sans perte |
 
 Tu les vois :
@@ -58,6 +59,7 @@ Sillage compare le contenu de chaque worktree à la branche par défaut du proje
 
 À savoir aussi :
 
+- **Fusionné, à pousser** n’apparaît que si le travail a été fusionné en local et que `origin` ne l’a pas. L’état passe à **Fusionné** une fois la branche par défaut poussée. Un travail fusionné par une pull request, ou un dépôt sans remote, ne l’affiche jamais.
 - Quand le dépôt du projet est lié à GitHub, une pull request affiche son numéro, son état (**En revue**, **Brouillon**, **Fusionnée**, **Fermée sans fusion**) et ses vérifications, et une pull request fusionnée ne fait passer l’arbre à fusionné que si le commit fusionné est la pointe actuelle de la branche. Les nouveaux commits et les fichiers restants restent visibles après une fusion.
 - La vue Worktrees se rafraîchit en arrière-plan et affiche **Actualisation…** pendant ce temps.
 

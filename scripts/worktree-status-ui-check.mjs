@@ -89,6 +89,8 @@ try {
   git(squashed, 'commit', '-m', 'Fix a typo')
   git(repoRoot, 'merge', '--squash', 'fix/squashed-typo')
   git(repoRoot, 'commit', '-m', 'Fix a typo (squashed)')
+  // Pushed up to here: what merges next waits in the local main.
+  git(repoRoot, 'update-ref', 'refs/remotes/origin/main', 'main')
   // A second merged tree to clean from its conversation.
   const docs = join(data, 'external', 'nimbus-docs')
   git(repoRoot, 'worktree', 'add', '-b', 'docs/readme', docs, 'main')
@@ -192,6 +194,7 @@ try {
     'feat/radar-prefetch': 'unmerged',
     'fix/squashed-typo': 'merged',
   })
+  assert.deepEqual(desktop.status.worktrees.filter((tree) => tree.unpushed).map((tree) => tree.name).sort(), ['docs/readme', 'feat/banner'])
   assert.equal(desktop.status.base, 'main')
   assert.ok(desktop.status.worktrees.find((tree) => tree.name === 'fix/squashed-typo').external)
   assert.ok(desktop.status.worktrees.find((tree) => tree.name === 'feat/offline-cache').conversations.length > 0)
@@ -203,7 +206,7 @@ try {
   assert.deepEqual(decisions.decisions, [])
   await page.goto(`${base}/p/${project.id}/c/${docsSessionId}`)
   const worktreeBar = (target) => target.getByRole('region', { name: 'Worktree de la conversation' })
-  await worktreeBar(page).getByText('Fusionné dans main', { exact: true }).waitFor()
+  await worktreeBar(page).getByText('Fusionné dans main, pas encore poussé', { exact: true }).waitFor()
   assert.equal(await page.getByRole('region', { name: 'À décider' }).count(), 0)
   assert.ok((await worktreeBar(page).boundingBox()).height <= 44, 'Une seule barre compacte')
   await page.screenshot({ path: join(shots, 'conversation-merged-desktop.png') })
@@ -261,7 +264,7 @@ try {
   await worktreeBar(page).getByRole('button', { name: 'Revoir les fichiers', exact: true }).click()
   await keepDialog.getByRole('button', { name: 'Garder ces fichiers', exact: true }).click()
   await keepDialog.waitFor({ state: 'hidden' })
-  await worktreeBar(page).getByText('Fusionné dans main · 2 fichiers gardés', { exact: true }).waitFor()
+  await worktreeBar(page).getByText('Fusionné dans main, pas encore poussé · 2 fichiers gardés', { exact: true }).waitFor()
   await worktreeBar(page).getByRole('button', { name: 'Nettoyer', exact: true }).waitFor()
   await page.screenshot({ path: join(shots, 'leftovers-kept.png') })
   assert.ok(existsSync(join(leftovers, 'demo', 'serve.sh')), 'Garder ne touche pas aux fichiers')

@@ -14,7 +14,7 @@ import { assessWorktree, defaultBase, listWorktrees, parseWorktreeList, Worktree
 import { backfillCommandPaths } from '../src/worktrees/backfill.js'
 import { WorktreeCleanup } from '../src/worktrees/cleanup.js'
 import { WorktreeStatusService } from '../src/worktrees/status-service.js'
-import type { WorktreePullRequest } from '@sillage/protocol'
+import { worktreeDisplayState, type WorktreePullRequest } from '@sillage/protocol'
 import { githubRepoFromRemote as githubRepository } from '../src/git-credentials/github.js'
 import { selectPullRequest, WorktreeRemoteStatus } from '../src/worktrees/remote-status.js'
 
@@ -794,6 +794,65 @@ test('fusionné sans travail : un arbre neuf ou resté vierge ne passe pas pour 
   git(repo, 'commit', '-m', 'squash feat/squash')
   const merged = await find(squashed)
   assert.deepEqual([merged.state, merged.ahead, merged.untouched], ['merged', 1, false])
+})
+
+test('merged locally reads as unpushed until origin has the work', async (t) => {
+  const { repo, trees } = repository(t)
+  const dir = mkdtempSync(join(tmpdir(), 'sillage-worktree-db-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  t.after(() => sqlite.close())
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'project', name: 'project', workspacePath: repo, ownerId: 'owner', visibility: 'private', createdAt: 1 }).run()
+  const project = db.select().from(projects).get()!
+  const service = new WorktreeStatusService(db, new EventLog(db))
+  const shown = async (path: string) => {
+    service.forget('project')
+    return worktreeDisplayState((await service.current(project)).worktrees.find((tree) => tree.path === path)!)
+  }
+  const push = () => git(repo, 'update-ref', 'refs/remotes/origin/main', 'main')
+
+  const merged = addTree(repo, trees, 'feat/merged')
+  write(merged, 'src/merged.ts', 'export const merged = 1\n')
+  commitAll(merged, 'merged')
+  push()
+  assert.equal(await shown(merged), 'unmerged')
+  git(repo, 'merge', '--no-ff', 'feat/merged', '-m', 'Merge feat/merged')
+  assert.equal(await shown(merged), 'unpushed')
+  push()
+  assert.equal(await shown(merged), 'merged')
+
+  // Squashed: the branch tip never reaches origin, its content does.
+  const squashed = addTree(repo, trees, 'feat/squashed')
+  write(squashed, 'src/squashed.ts', 'export const squashed = 1\n')
+  commitAll(squashed, 'squashed')
+  git(repo, 'merge', '--squash', 'feat/squashed')
+  commitAll(repo, 'squash feat/squashed')
+  assert.equal(await shown(squashed), 'unpushed')
+  // Something waits in main, but not this tree's work.
+  assert.equal(await shown(merged), 'merged')
+  // Created from a main that is ahead of origin: nothing of its own to push.
+  const fresh = addTree(repo, trees, 'feat/fresh')
+  assert.equal(await shown(fresh), 'untouched')
+  push()
+  write(repo, 'README.md', 'unrelated\n')
+  commitAll(repo, 'unrelated')
+  assert.equal(await shown(squashed), 'merged')
+
+  // Files left behind keep their own state; the fact still travels with it.
+  const left = addTree(repo, trees, 'feat/left')
+  write(left, 'src/left.ts', 'export const left = 1\n')
+  commitAll(left, 'left')
+  git(repo, 'merge', '--ff-only', 'feat/left')
+  write(left, 'capture.png', 'png\n')
+  assert.equal(await shown(left), 'leftovers')
+  assert.equal((await service.current(project)).worktrees.find((tree) => tree.path === left)!.unpushed, true)
+
+  // Without a remote there is nowhere to push.
+  git(repo, 'update-ref', '-d', 'refs/remotes/origin/main')
+  rmSync(join(left, 'capture.png'))
+  assert.equal(await shown(left), 'merged')
 })
 
 test('nettoyage groupé : fusionnés et introuvables partent, le reste est laissé avec sa raison', async (t) => {

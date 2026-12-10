@@ -107,7 +107,7 @@
 <td>Uncommitted work the default branch does not have</td>
 </tr>
 <tr>
-<td>Pull-request arrow</td>
+<td>Blue branch</td>
 <td><span class="ui-path"><span class="ui">To merge</span></span></td>
 <td>Commits the default branch does not have yet</td>
 </tr>
@@ -120,6 +120,11 @@
 <td>File with a check</td>
 <td><span class="ui-path"><span class="ui">Merged, files left</span></span></td>
 <td>Branch delivered, but files were never committed</td>
+</tr>
+<tr>
+<td>Cloud with an arrow</td>
+<td><span class="ui-path"><span class="ui">Merged, to push</span></span></td>
+<td>Merged into the local default branch, which has not been pushed yet: also safe to clean up</td>
 </tr>
 <tr>
 <td>Check</td>
@@ -146,6 +151,7 @@
 <p>Sillage compares each worktree's content with the project's default branch, not just its history, so squash merges, cherry-picks and manual copies count as delivered. It checks the local default branch and the fetched copy of the remote one. A tree that was created and never changed reads <span class="ui-path"><span class="ui">Untouched</span></span>, not merged.</p>
 <p>Other facts to know:</p>
 <ul>
+<li><span class="ui-path"><span class="ui">Merged, to push</span></span> appears only when the work was merged locally and <code>origin</code> does not have it. It turns to <span class="ui-path"><span class="ui">Merged</span></span> once the default branch is pushed. Work merged through a pull request, or a repository without a remote, never shows it.</li>
 <li>When the project's repository is linked to GitHub, a pull request shows its number, its state (<span class="ui-path"><span class="ui">In review</span></span>, <span class="ui-path"><span class="ui">Draft</span></span>, <span class="ui-path"><span class="ui">Merged</span></span>, <span class="ui-path"><span class="ui">Closed without merging</span></span>) and its checks, and a merged pull request turns a tree to merged only if the merged commit is the branch's current tip. New commits and remaining files stay visible after a merge.</li>
 <li>The Worktrees view refreshes in the background and shows <span class="ui-path"><span class="ui">Refreshing…</span></span> while it does.</li>
 </ul>

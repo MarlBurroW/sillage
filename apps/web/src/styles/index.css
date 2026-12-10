@@ -33,6 +33,7 @@
   --color-caution: var(--sg-caution);
   --color-critical: var(--sg-critical);
   --color-loop: var(--sg-loop);
+  --color-branch: var(--sg-branch);
 }
 
 /*

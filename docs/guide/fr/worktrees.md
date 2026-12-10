@@ -1,12 +1,12 @@
 ---
-source: b5b85e925017
+source: e702b2209de5
 title: Travailler en parallèle avec les worktrees
 nav: Worktrees
 summary: Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.
 who: Toute personne qui peut ouvrir le projet lance une conversation sur un worktree. Le nettoyage des worktrees revient au propriétaire du projet.
 editions: [desktop, server]
 where: ["{{ui:draft.title > worktree.select.label}} | /p/:project/c/new", "{{ui:project.settings.title > project.section.worktrees}} | /p/:project?section=worktrees", "{{ui:shell.project.worktrees}} | /p/:project?section=worktrees"]
-keywords: [branche, git worktree, parallèle, fusion, fusionné, non validé, pull request, nettoyer, supprimer la branche, fichiers restants, intact, manquant, livraison]
+keywords: [branche, git worktree, parallèle, fusion, fusionné, push, poussé, à pousser, non validé, pull request, nettoyer, supprimer la branche, fichiers restants, intact, manquant, livraison]
 features: [worktrees, worktree-delivery, worktree-cleanup]
 related: [projects, files-editor-git, board, conversations, terminals-and-actions, find-your-work]
 ---
@@ -34,9 +34,10 @@ Chaque état a une couleur et une icône, les mêmes partout :
 | --- | --- | --- |
 | Triangle d’alerte | {{ui:worktrees.state.missing}} | Le dossier a disparu en dehors de Sillage |
 | Crayon | {{ui:worktrees.state.dirty}} | Du travail non commité que la branche par défaut n’a pas |
-| Flèche de pull request | {{ui:worktrees.state.unmerged}} | Des commits que la branche par défaut n’a pas encore |
+| Branche bleue | {{ui:worktrees.state.unmerged}} | Des commits que la branche par défaut n’a pas encore |
 | Carré en pointillés | {{ui:worktrees.state.untouched}} | Rien n’y a jamais été fait |
 | Fichier coché | {{ui:worktrees.state.leftovers}} | Branche livrée, mais des fichiers n’ont jamais été commités |
+| Nuage avec une flèche | {{ui:worktrees.state.unpushed}} | Fusionné dans la branche par défaut locale, qui n’a pas encore été poussée : peut aussi être nettoyé sans perte |
 | Coche | {{ui:worktrees.state.merged}} | Rien que la branche par défaut n’ait pas : peut être nettoyé sans perte |
 
 Tu les vois :
@@ -61,6 +62,7 @@ Sillage compare le contenu de chaque worktree à la branche par défaut du proje
 
 À savoir aussi :
 
+- {{ui:worktrees.state.unpushed}} n’apparaît que si le travail a été fusionné en local et que `origin` ne l’a pas. L’état passe à {{ui:worktrees.state.merged}} une fois la branche par défaut poussée. Un travail fusionné par une pull request, ou un dépôt sans remote, ne l’affiche jamais.
 - Quand le dépôt du projet est lié à GitHub, une pull request affiche son numéro, son état ({{ui:worktrees.pr.open}}, {{ui:worktrees.pr.draft}}, {{ui:worktrees.pr.merged}}, {{ui:worktrees.pr.closed}}) et ses vérifications, et une pull request fusionnée ne fait passer l’arbre à fusionné que si le commit fusionné est la pointe actuelle de la branche. Les nouveaux commits et les fichiers restants restent visibles après une fusion.
 - La vue Worktrees se rafraîchit en arrière-plan et affiche {{ui:worktrees.board.refreshing}} pendant ce temps.
 

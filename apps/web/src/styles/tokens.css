@@ -57,6 +57,8 @@
    * hue.
    */
   --sg-loop: oklch(0.56 0.13 210);
+  /* Work still on its branch. Absolute, away from the violet and green that mean merged. */
+  --sg-branch: oklch(0.54 0.15 250);
 
   /*
    * Syntax palette uses absolute hues like positive/caution: following `--sg-hue` would make
@@ -132,6 +134,7 @@
   --sg-caution: oklch(0.79 0.14 80);
   --sg-critical: oklch(0.69 0.18 25);
   --sg-loop: oklch(0.75 0.12 210);
+  --sg-branch: oklch(0.73 0.13 250);
 
   --sg-syn-comment: oklch(0.58 0.03 var(--sg-hue));
   --sg-syn-keyword: oklch(0.75 0.16 305);
@@ -200,6 +203,7 @@
   --sg-caution: oklch(0.87 0.15 85);
   --sg-critical: oklch(0.74 0.19 25);
   --sg-loop: oklch(0.83 0.13 210);
+  --sg-branch: oklch(0.81 0.12 250);
 
   /* Raise lightness to preserve contrast against the theme's very dark background. */
   --sg-syn-comment: oklch(0.7 0 0);

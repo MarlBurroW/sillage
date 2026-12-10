@@ -3,7 +3,7 @@ import { worktreeDisplayState, type ConversationDto, type WorktreeBulkCleanupIte
 import { translate, useTranslate } from '../lib/i18n'
 import { isBulkCleanable, useBulkCleanWorktrees } from '../lib/worktrees'
 import { Badge, Banner, ConfirmDialog, Switch, cx } from './ui'
-import { WorktreeStateMark } from './WorktreeTag'
+import { WorktreeStateIcon } from './WorktreeTag'
 
 type Counted =
   | 'worktrees.bulk.confirm'
@@ -119,7 +119,7 @@ export function WorktreeBulkCleanupDialog({
                     disabled={running}
                     onChange={(event) => toggle(tree.path, event.target.checked)}
                   />
-                  <WorktreeStateMark state={worktreeDisplayState(tree)} />
+                  <WorktreeStateIcon state={worktreeDisplayState(tree)} size={13} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-xs text-ink" title={tree.path}>{tree.name}</span>
                     <span className="block truncate text-[0.6875rem] text-ink-faint">

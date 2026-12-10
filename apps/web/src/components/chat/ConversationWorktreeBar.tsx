@@ -7,7 +7,7 @@ import { setPanelOpen, setPanelTab } from '../../lib/panel'
 import { useConversationWorktree, useWorktreeStatuses } from '../../lib/worktrees'
 import { WorktreeCleanupDialog } from '../WorktreeCleanupDialog'
 import { WorktreeLeftoversDialog } from '../WorktreeLeftoversDialog'
-import { WorktreeStateMark } from '../WorktreeTag'
+import { WorktreeStateIcon } from '../WorktreeTag'
 import { IconButton } from '../ui'
 
 /** Worktree state stays near the thread; cleanup is not an agent request. */
@@ -27,7 +27,7 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
   const shown = tree ? worktreeDisplayState(tree) : null
   const state = tree && shown
     ? [
-        shown === 'merged' && base ? t('worktrees.conversation.merged', { base }) : t(`worktrees.state.${shown}`),
+        (shown === 'merged' || shown === 'unpushed') && base ? t(`worktrees.conversation.${shown}`, { base }) : t(`worktrees.state.${shown}`),
         tree.kept > 0 ? translate(tree.kept > 1 ? 'worktrees.kept.many' : 'worktrees.kept.one', { count: tree.kept }) : null,
       ].filter(Boolean).join(' · ')
     : t('worktrees.conversation.missing')
@@ -37,7 +37,7 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
       aria-label={t('worktrees.conversation.label')}
       className="flex min-h-9 shrink-0 items-center gap-2 border-b border-line bg-sunken/40 px-3 text-xs @min-[44rem]/thread:px-4"
     >
-      {shown ? <WorktreeStateMark state={shown} /> : <FolderGit2 size={12} className="shrink-0 text-critical" />}
+      {shown ? <WorktreeStateIcon state={shown} size={13} /> : <FolderGit2 size={12} className="shrink-0 text-critical" />}
       <Link
         to={`/p/${conversation.projectId}#worktrees`}
         title={tree ? `${workingHere ? tree.name : t('worktrees.conversation.edited', { name: tree.name })}\n${tree.path}` : t('worktrees.conversation.overview')}

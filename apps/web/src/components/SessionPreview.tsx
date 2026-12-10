@@ -129,6 +129,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
             {tree && <code className="truncate" title={tree.path}>{tree.branch || tree.name}</code>}
           </div>
           <p>{t(`shell.preview.git.${git}`)}</p>
+          {tree && tree.state === 'leftovers' && tree.unpushed && <p>{t('shell.preview.git.unpushed')}</p>}
           {tree && tree.state === 'leftovers' && <LeftoverFiles tree={tree} />}
           {tree && tree.kept > 0 && <p>{translate(tree.kept > 1 ? 'worktrees.kept.many' : 'worktrees.kept.one', { count: tree.kept })}</p>}
         </> : <p className="text-ink-soft">{t('shell.preview.mainTree')}</p>}

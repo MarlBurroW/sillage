@@ -1,5 +1,5 @@
 ---
-source: ff57453b24ab
+source: 5c1e03cb2182
 title: Suivre plusieurs sessions côte à côte
 nav: Mur de sessions
 summary: Regarde et réponds à plusieurs sessions sur un seul mur, mets en avant celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
@@ -72,7 +72,7 @@ seule source de vérité, et {{ui:wall.query.help}} en liste la syntaxe :
 | `is:running`, `is:attention`, `is:error`, `is:idle`, `is:unread`, `is:favorite` | État de la session |
 | `project:sillage` | Un projet, par son nom sans accents ni espaces |
 | `cli:claude,codex` | Un ou plusieurs CLI |
-| `worktree:dirty` | État du worktree (dirty, unmerged, leftovers, merged, missing, any, none) |
+| `worktree:dirty` | État du worktree (dirty, unmerged, leftovers, unpushed, merged, missing, any, none) |
 | `active:30m` | Activité des 30 dernières minutes (m, h, d), une fenêtre qui glisse avec le temps |
 | `limit:4` | Les quatre premières, dans l’ordre choisi |
 | `sort:activity`, `sort:created`, `sort:title` | L’ordre d’arrivée des nouvelles tuiles |

@@ -24,6 +24,7 @@ const WORKTREE_STATE_WORDS = {
   unmerged: 'committed, awaiting merge',
   leftovers: 'merged, but files remain in the tree (commit, delete or ask the user whether to keep them)',
   merged: 'merged, nothing to retain (ready for cleanup)',
+  unpushed: 'merged locally but the base is not pushed yet, nothing to retain (ready for cleanup)',
   // Often a tree a session just created: removing it loses nothing, but someone may be about to use it.
   untouched: 'no work yet (nothing committed or changed since it was created)',
 } as const
@@ -124,6 +125,7 @@ export class WorktreeRequests {
         tree.ahead > 0 ? `${tree.ahead} commit(s) ahead` : null,
         tree.behind > 0 ? `${tree.behind} behind` : null,
         tree.conflicts ? 'conflict expected' : null,
+        tree.state === 'leftovers' && tree.unpushed ? 'merged commits not pushed yet' : null,
         tree.kept > 0 ? `${tree.kept} leftover file(s) kept by the user` : null,
       ].filter(Boolean)
       const sessions = tree.conversations.map((entry) => {

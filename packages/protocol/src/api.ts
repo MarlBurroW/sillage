@@ -626,14 +626,15 @@ export interface WorktreeDto {
 export type WorktreeState = 'missing' | 'dirty' | 'unmerged' | 'leftovers' | 'merged'
 
 /**
- * State as shown to people: `merged` splits into delivered work and `untouched` trees, whose tip
- * is in the base only because nothing was ever done there. Cleanup still reads `state`: removing
- * either loses nothing.
+ * State as shown to people: `merged` splits into delivered work, work merged in the local base
+ * that nobody pushed yet (`unpushed`), and `untouched` trees, whose tip is in the base only because
+ * nothing was ever done there. Cleanup still reads `state`: removing any of them loses nothing.
  */
-export type WorktreeDisplayState = WorktreeState | 'untouched'
+export type WorktreeDisplayState = WorktreeState | 'untouched' | 'unpushed'
 
-export function worktreeDisplayState(tree: { state: WorktreeState; untouched?: boolean }): WorktreeDisplayState {
-  return tree.state === 'merged' && tree.untouched === true ? 'untouched' : tree.state
+export function worktreeDisplayState(tree: { state: WorktreeState; untouched?: boolean; unpushed?: boolean }): WorktreeDisplayState {
+  if (tree.state !== 'merged') return tree.state
+  return tree.untouched ? 'untouched' : tree.unpushed ? 'unpushed' : 'merged'
 }
 
 /** File the tree holds beyond its last commit, as `git status` reports it. */
@@ -691,6 +692,11 @@ export interface WorktreeStatusDto {
    * otherwise. Always false in other states.
    */
   untouched: boolean
+  /**
+   * Delivered work (`merged` or `leftovers`) that only the local base has: `origin` lacks it until
+   * someone pushes the base. False without a remote, and for work merged on the remote.
+   */
+  unpushed: boolean
   /**
    * Sessions attached through their cwd (`worktree`) or files they wrote there (`edited`), with
    * their latest activity in the tree: clients showing one tree per session pick the most recent.

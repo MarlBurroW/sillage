@@ -5,7 +5,7 @@ summary: Give each conversation its own folder and branch so several agents can 
 who: Anyone who can open the project starts a conversation on a worktree. Cleaning up worktrees is for the project's owner.
 editions: [desktop, server]
 where: ["{{ui:draft.title > worktree.select.label}} | /p/:project/c/new", "{{ui:project.settings.title > project.section.worktrees}} | /p/:project?section=worktrees", "{{ui:shell.project.worktrees}} | /p/:project?section=worktrees"]
-keywords: [branch, git worktree, parallel, merge, merged, uncommitted, pull request, clean up, delete branch, leftovers, untouched, missing, delivery]
+keywords: [branch, git worktree, parallel, merge, merged, push, pushed, unpushed, uncommitted, pull request, clean up, delete branch, leftovers, untouched, missing, delivery]
 features: [worktrees, worktree-delivery, worktree-cleanup]
 related: [projects, files-editor-git, board, conversations, terminals-and-actions, find-your-work]
 ---
@@ -33,9 +33,10 @@ Each state has a colour and an icon, the same everywhere:
 | --- | --- | --- |
 | Warning triangle | {{ui:worktrees.state.missing}} | The folder disappeared outside Sillage |
 | Pencil | {{ui:worktrees.state.dirty}} | Uncommitted work the default branch does not have |
-| Pull-request arrow | {{ui:worktrees.state.unmerged}} | Commits the default branch does not have yet |
+| Blue branch | {{ui:worktrees.state.unmerged}} | Commits the default branch does not have yet |
 | Dashed square | {{ui:worktrees.state.untouched}} | Nothing was ever done there |
 | File with a check | {{ui:worktrees.state.leftovers}} | Branch delivered, but files were never committed |
+| Cloud with an arrow | {{ui:worktrees.state.unpushed}} | Merged into the local default branch, which has not been pushed yet: also safe to clean up |
 | Check | {{ui:worktrees.state.merged}} | Nothing the default branch lacks: safe to clean up |
 
 You see them:
@@ -60,6 +61,7 @@ Sillage compares each worktree's content with the project's default branch, not 
 
 Other facts to know:
 
+- {{ui:worktrees.state.unpushed}} appears only when the work was merged locally and `origin` does not have it. It turns to {{ui:worktrees.state.merged}} once the default branch is pushed. Work merged through a pull request, or a repository without a remote, never shows it.
 - When the project's repository is linked to GitHub, a pull request shows its number, its state ({{ui:worktrees.pr.open}}, {{ui:worktrees.pr.draft}}, {{ui:worktrees.pr.merged}}, {{ui:worktrees.pr.closed}}) and its checks, and a merged pull request turns a tree to merged only if the merged commit is the branch's current tip. New commits and remaining files stay visible after a merge.
 - The Worktrees view refreshes in the background and shows {{ui:worktrees.board.refreshing}} while it does.
 
