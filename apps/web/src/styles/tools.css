@@ -37,10 +37,14 @@
 .sg-tools-console.sg-tool{border-bottom:0}
 .sg-tools-console .sg-tool-label{font-family:var(--font-sans)}
 .sg-tool-running>.sg-tool-heading{background:color-mix(in oklab,var(--sg-accent-wash) 30%,transparent)}
-.sg-tool-running>.sg-tool-heading::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent 15%,color-mix(in oklab,var(--sg-accent) 14%,transparent) 48%,transparent 80%);background-size:240% 100%;animation:sg-tool-sweep 2.8s ease-in-out infinite}
+/*
+ * The light is a band wider than the row, moved as a whole: a background sliding in place would be
+ * painted again at every frame, for each call at work on screen.
+ */
+.sg-tool-running>.sg-tool-heading::before{content:'';position:absolute;top:0;bottom:0;left:-364%;width:464%;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent 15%,color-mix(in oklab,var(--sg-accent) 14%,transparent) 48%,transparent 80%) 50% 0/51.724% 100%;animation:sg-tool-sweep 2.8s ease-in-out infinite}
 .sg-tool-running>.sg-tool-heading::after{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--sg-accent);pointer-events:none;animation:sg-tool-beacon 1.8s ease-in-out infinite}
 .sg-tool-running .sg-tool-label{color:var(--sg-accent)}
-@keyframes sg-tool-sweep{from{background-position:180% 0}to{background-position:-80% 0}}
+@keyframes sg-tool-sweep{to{transform:translateX(78.448%)}}
 @keyframes sg-tool-beacon{0%,100%{opacity:.5}50%{opacity:1}}
 @media(max-width:550px){.sg-tool-heading,.sg-tool-group-heading{gap:6px;padding-left:6px;padding-right:6px}.sg-tool-heading>.text-\[0\.6875rem\],.sg-tool-duration{display:none}.sg-tool-label{max-width:55%}}
 @media(prefers-reduced-motion:reduce){.sg-tool-running>.sg-tool-heading::before{display:none}.sg-tool-running>.sg-tool-heading::after,.sg-tool-running .animate-spin{animation:none}.sg-tool-heading *{transition:none}}

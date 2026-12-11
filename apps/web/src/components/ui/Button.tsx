@@ -13,7 +13,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   danger: 'text-critical hover:bg-critical/12',
 }
 
-// The primary rim repaints its background every frame; a background transition would chase it.
+// Where the primary's rim is a gradient that turns, a background transition would chase it.
 const TRANSITIONS: Record<ButtonVariant, string> = {
   primary: 'transition-[color,opacity] duration-150',
   secondary: 'transition-[background,border-color,color] duration-150',

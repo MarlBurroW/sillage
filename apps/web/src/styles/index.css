@@ -284,6 +284,51 @@ input:-webkit-autofill {
       linear-gradient(var(--sg-line), var(--sg-line)) border-box;
     animation: none;
   }
+  /*
+   * The graphics card turns the rim on its own: a disc of its colours behind the core, cut along the
+   * border. A gradient that turns has the page painted again for every frame, as long as one button
+   * is in sight. Browsers that cannot cut there still do it that way.
+   */
+  @supports (overflow-clip-margin: border-box) {
+    .sg-primary:not([aria-busy='true']) {
+      overflow: clip;
+      overflow-clip-margin: border-box;
+      background: none;
+      animation: none;
+    }
+    /* Around the middle of the button, and large enough to reach its corners at any angle. */
+    .sg-primary:not([aria-busy='true'])::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      top: 50%;
+      left: -25%;
+      width: 150%;
+      aspect-ratio: 1;
+      translate: 0 -50%;
+      background: var(--sg-primary-rim);
+      animation: sg-primary-turn 14s linear infinite;
+    }
+    /* The border gets whole pixels of the screen, 0.8 to 1.5 of these: the inner corners are right for what lies between. */
+    .sg-primary:not([aria-busy='true'])::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      border-radius: calc(var(--radius-md) - 1.15px);
+      background: var(--sg-primary-core);
+    }
+    .sg-primary.rounded-full::after {
+      border-radius: inherit;
+    }
+    .sg-primary:hover::before {
+      animation-duration: 3s;
+    }
+    .sg-primary:is(:disabled, [aria-disabled='true'])::before,
+    :root[data-theme='dark-contrast'] .sg-primary:not([aria-busy='true'])::before {
+      animation: none;
+    }
+  }
   /* The comet is a masked ring over the border so it can run over the neutral track. */
   .sg-primary[aria-busy='true']::after,
   .sg-card-comet::after {
@@ -411,9 +456,12 @@ input:-webkit-autofill {
 @keyframes sg-aurora-turn {
   to { --sg-aurora-angle: 360deg; }
 }
+@keyframes sg-primary-turn {
+  to { rotate: 1turn; }
+}
 @media (prefers-reduced-motion: reduce) {
   /* The idle rim stands still; the busy comet keeps turning, slower, as the only progress cue. */
-  .sg-primary { animation: none; }
+  .sg-primary, .sg-primary::before { animation: none; }
   .sg-request[data-awaiting] { animation: none; }
   .sg-primary[aria-busy='true']::after { animation-duration: 2.4s; }
   .sg-card-comet::after { animation: none; }

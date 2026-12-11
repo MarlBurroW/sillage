@@ -9,6 +9,7 @@ import { ApiRequestError } from './lib/api'
 import { restoreFonts } from './lib/fonts'
 import { initLocale } from './lib/i18n'
 import { reloadOnPreloadError } from './lib/lazy-reload'
+import { ignoreAnimationIterations, restOutOfSight } from './lib/quiet-animations'
 import { watchThemeColor } from './lib/theme'
 import './styles/index.css'
 
@@ -27,6 +28,8 @@ const queryClient = new QueryClient({
 if (window.sillageDesktop?.window) document.documentElement.dataset.desktopChrome = window.sillageDesktop.window.platform
 watchThemeColor()
 reloadOnPreloadError()
+ignoreAnimationIterations()
+restOutOfSight()
 
 const container = document.getElementById('root')
 if (!container) throw new Error('Élément #root absent du document.')

@@ -1375,6 +1375,15 @@ Contrast theme has none: readability comes from strictly flat surfaces;
 Accessibility: minimum AA text/background contrast in supplied themes, minimum
 44 px touch targets, respect `prefers-reduced-motion`.
 
+**What loops** (spinners, a working session's indicator, the primary button's rim) only
+animates `transform` and `opacity`, which the graphics card turns without the page.
+Three still have the page painted again in each image: the comet of a busy primary
+button, that of a board card at work, and the "ink" indicator. So does voice mode's
+mark, which follows the voices, as long as that mode is on. A loop out of sight rests,
+and so does all that is behind a window (`lib/quiet-animations.ts`): left running, it
+has Chromium work out every layer of the page again in each image. A wall of sessions
+at rest should cost next to nothing.
+
 **Syntax palette selected in settings.** Ten palettes (Sillage, Océan, Nuit,
 Agrume, Cerise, Forêt, Sable, Ardoise, Sobre, Encre), each light/dark, remembered
 on device like theme. Each overrides only seven `--sg-syn-*` tokens: rest of UI
