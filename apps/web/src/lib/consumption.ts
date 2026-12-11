@@ -1,6 +1,7 @@
-import type { AgentKind, ConsumptionAmount, ConsumptionReport, PriceCatalogStatus } from '@sillage/protocol'
+import { zoneDay, zoneInstant, type AgentKind, type ConsumptionAmount, type ConsumptionReport, type PriceCatalogStatus } from '@sillage/protocol'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
+import { homeTimeZone } from './dates'
 import type { Locale, MessageKey } from './i18n'
 
 export const CONSUMPTION_PERIODS = ['7d', '30d', '90d', '12m', 'all'] as const
@@ -23,17 +24,20 @@ export const SERIES_AGENTS: AgentKind[] = ['codex', 'claude', 'opencode', 'grok'
 /** Start of the period on the reader's calendar: whole days, today included; null for everything. */
 export function periodStart(period: ConsumptionPeriod, now = new Date()): number | null {
   if (period === 'all') return null
-  if (period === '12m') return new Date(now.getFullYear(), now.getMonth() - 11, 1).getTime()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (Number.parseInt(period, 10) - 1)).getTime()
+  const zone = homeTimeZone()
+  const today = zoneDay(now.getTime(), zone)
+  if (period !== '12m') return zoneInstant(today - (Number.parseInt(period, 10) - 1), 0, zone)
+  const date = new Date(today * 86_400_000)
+  return zoneInstant(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 11, 1) / 86_400_000, 0, zone)
 }
 
 const CONSUMPTION_KEY = ['consumption'] as const
 
 export function useConsumption(period: ConsumptionPeriod) {
   return useQuery({
-    queryKey: [...CONSUMPTION_KEY, period],
+    queryKey: [...CONSUMPTION_KEY, period, homeTimeZone()],
     queryFn: () => {
-      const query = new URLSearchParams({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
+      const query = new URLSearchParams({ tz: homeTimeZone() })
       const from = periodStart(period)
       if (from !== null) query.set('from', String(from))
       return api.get<ConsumptionReport>(`/api/consumption?${query}`)

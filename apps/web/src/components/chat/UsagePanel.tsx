@@ -3,7 +3,8 @@ import { Loader, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
 import type { AgentKind, UsageResetCredits, UsageResetOutcome } from '@sillage/protocol'
 import { AGENT_LABELS } from '../AgentIcon'
-import { locale, useTranslate } from '../../lib/i18n'
+import { formatDate, formatDateTime } from '../../lib/dates'
+import { useTranslate } from '../../lib/i18n'
 import { useCurrentUser } from '../../lib/session'
 import { useAgentUsage, useConsumeUsageReset, useRefreshUsage } from '../../lib/usage'
 import { Banner, Button, ConfirmDialog, IconButton, cx } from '../ui'
@@ -28,7 +29,7 @@ function ResetCredits({ agent, account, credits }: { agent: AgentKind; account: 
   const allowed = account !== null || user?.isAdmin === true
   const expires = credits.nextExpiresAt === null
     ? null
-    : new Date(credits.nextExpiresAt).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })
+    : formatDate(credits.nextExpiresAt, { day: 'numeric', month: 'long' })
   // API errors arrive already translated from their code.
   const error = consume.error ? consume.error.message || t('usage.error') : null
 
@@ -162,7 +163,7 @@ function UsageContent({ agent, account }: { agent: AgentKind; account: string | 
 
             <p
               className="text-[0.6875rem] text-ink-faint"
-              title={new Date(usage.fetchedAt).toLocaleString(locale())}
+              title={formatDateTime(usage.fetchedAt)}
             >
               {t('usage.readAt', { age: readAge(usage.fetchedAt) })}
             </p>

@@ -5,6 +5,7 @@ import { SettingsForm, SettingsHeader } from '../components/settings/SettingsKit
 import { ApiRequestError } from '../lib/api'
 import { useAppSettings, useRunArchivePass, useUpdateAppSettings } from '../lib/app-settings'
 import { cronNextRuns, cronToHuman } from '../lib/cron'
+import { deviceTimeZone, formatDayTime } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
 
@@ -153,13 +154,7 @@ export function ArchivingSettingsPage() {
                 ? ` ${t('archiving.schedule.nextRuns', {
                     runs: nextRuns
                       .map((date) =>
-                        date.toLocaleString(locale(), {
-                          weekday: 'short',
-                          day: 'numeric',
-                          month: 'short',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        }),
+                        formatDayTime(date, deviceTimeZone()),
                       )
                       .join(', '),
                   })}`

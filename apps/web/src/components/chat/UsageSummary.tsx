@@ -1,6 +1,7 @@
 import type { ClaudeAccountDto } from '@sillage/protocol'
 import type { RateLimitState } from '../../lib/chat-fold'
-import { locale, translate, useTranslate } from '../../lib/i18n'
+import { formatDateTime } from '../../lib/dates'
+import { translate, useTranslate } from '../../lib/i18n'
 import { quotaWindowLabel } from '../../lib/usage'
 import { formatTokens } from '../../lib/tokens'
 import { cx } from '../ui'
@@ -87,7 +88,7 @@ export function UsageSummary({
             rateLimit.resetsAt === null
               ? t('usage.quota.current')
               : t('usage.quota.resetAt', {
-                  date: new Date(rateLimit.resetsAt).toLocaleString(locale()),
+                  date: formatDateTime(rateLimit.resetsAt),
                 })
           }
         >

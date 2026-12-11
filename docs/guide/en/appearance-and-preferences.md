@@ -1,16 +1,24 @@
 ---
 title: Set your appearance and personal preferences
 nav: Appearance and preferences
-summary: Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.
-who: Appearance, language, sounds, radio and news belong to each account (language and sounds to each device). The dictation provider is global, so an administrator sets it; anyone dictates.
+summary: Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio, news feeds and dictation.
+who: Each account sets its own. The interface language and the sounds belong to each device. The dictation provider is global, so an administrator sets it; anyone dictates.
 editions: [desktop, server]
-where: ["{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille", "{{ui:settings.title > settings.section.stt}} | /settings/dictee"]
-keywords: [theme, dark, light, contrast, quick settings, font, language, french, english, sound, volume, radio, claude fm, rss, atom, feed, focus mode, concentration, microphone, voice, syntax]
+where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille", "{{ui:settings.title > settings.section.stt}} | /settings/dictee"]
+keywords: [theme, dark, light, contrast, quick settings, font, language, french, english, time zone, timezone, clock, 12-hour, 24-hour, sound, volume, radio, claude fm, rss, atom, feed, focus mode, concentration, microphone, voice, syntax]
 features: [reading, news, dictation]
 related: [activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---
 
 Most of Sillage's look and behaviour is yours to set, and the settings follow your account, so another person on the same instance keeps their own. Two are tied to the device instead: the interface language and the sounds. This page walks through them. Notifications have their own page: see [activity-and-notifications](activity-and-notifications.md).
+
+## Language, time zone and time format
+
+Open {{ui:settings.title > settings.section.general}}.
+
+- {{ui:settings.language.title}} offers English and Français, each named in its own language. It applies to the interface only: agents keep answering in theirs. The choice is made on each device.
+- {{ui:settings.timeZone.title}} follows the device by default. Choose a city to read every date on its clock wherever you are, for instance home's while you travel. The time windows of the [tasks you schedule](scheduled-tasks.md#runs-in-time-windows) start from it too.
+- {{ui:settings.clock.title}}: {{ui:settings.clock.24h}}, {{ui:settings.clock.12h}}, or {{ui:settings.clock.auto}}, which writes times as the interface language does. The current time shows beside it.
 
 ## Appearance
 
@@ -22,9 +30,8 @@ The {{ui:settings.appearance.title}} entry in the rail, above {{ui:shell.setting
 
 On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with {{ui:common.close}}.
 
-### Interface: language, theme and session list
+### Interface: theme and session list
 
-- **Language.** {{ui:settings.language.title}} offers English and Français, each named in its own language. It applies to the interface only: messages written by the agents stay in their own language. The choice is made on each device.
 - **Theme.** {{ui:settings.theme.title}} offers {{ui:theme.light}}, {{ui:theme.dark}} and {{ui:theme.darkContrast}}. For the light and dark themes, pick a colour preset, or open {{ui:appearance.advanced}} to set the {{ui:appearance.hue.title}} (it drives surfaces and the accent), the {{ui:appearance.tint.title}} and the {{ui:appearance.lift.title}}. The high contrast theme is neutral by design: only brightness changes it.
 - **Session list.** {{ui:sessionRows.title}} chooses what each session shows in the navigation column. Pick one of nine presets: {{ui:sessionRows.minimal}}, {{ui:sessionRows.standard}} (the default), {{ui:sessionRows.status}}, {{ui:sessionRows.model}}, {{ui:sessionRows.git}}, {{ui:sessionRows.usage}}, {{ui:sessionRows.organisation}}, {{ui:sessionRows.message}} and {{ui:sessionRows.complete}}. A preview shows your latest sessions as the list will display them.
 

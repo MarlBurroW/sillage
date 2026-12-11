@@ -5,7 +5,8 @@ import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, cx
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { HostLoginGroup } from '../components/HostCliLogin'
 import { ApiRequestError } from '../lib/api'
-import { locale, useTranslate } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
 import {
   useCodexAccounts,
   useCodexLoginStatus,
@@ -112,7 +113,7 @@ function AccountRow({ account, onSignIn }: { account: CodexAccount; onSignIn: ()
         ? (account.authMode === 'apiKey'
           ? t('codexAccounts.identity.apiKey')
           : t('codexAccounts.identity.chatgpt', { email: account.email ?? '?', plan: account.planType ?? '?' }))
-        : t('codexAccounts.updatedAt', { date: new Date(account.updatedAt).toLocaleString(locale()) })}
+        : t('codexAccounts.updatedAt', { date: formatDateTime(account.updatedAt) })}
     >
       {ready ? (
         <IconButton label={t('codexAccounts.action.logout')} disabled={logout.isPending} onClick={() => logout.mutate()}>

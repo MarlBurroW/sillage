@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { IconButton } from '../ui'
 import { useNews, useNewsRotation } from '../../lib/news'
 import { useUserSettings } from '../../lib/user-settings'
-import { locale, useTranslate } from '../../lib/i18n'
+import { formatDate } from '../../lib/dates'
+import { useTranslate } from '../../lib/i18n'
 
 export function NewsTicker() {
   const t = useTranslate()
@@ -28,7 +29,7 @@ export function NewsTicker() {
         <div className="mb-1 flex flex-wrap items-center gap-x-2 text-ink-faint">
           <Link to="/settings/veille" className="inline-flex items-center gap-1 hover:text-ink"><Rss size={12} />{t('news.title')}</Link>
           <span>{article.source}</span>
-          {article.publishedAt !== null && <time dateTime={new Date(article.publishedAt).toISOString()}>{new Date(article.publishedAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</time>}
+          {article.publishedAt !== null && <time dateTime={new Date(article.publishedAt).toISOString()}>{formatDate(article.publishedAt, { day: 'numeric', month: 'short' })}</time>}
         </div>
         <a key={article.url} href={article.url} target="_blank" rel="noopener noreferrer" data-news-headline
           className="news-headline line-clamp-2 min-h-8 break-words font-medium leading-4 text-ink-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">

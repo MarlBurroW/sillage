@@ -3,7 +3,7 @@ import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, CircleCheck, CircleX,
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { formatCount, formatUsd } from '../../lib/consumption'
 import { useAllConversations } from '../../lib/conversations'
-import { compactRelativeDate } from '../../lib/dates'
+import { compactRelativeDate, formatShortDate } from '../../lib/dates'
 import { EFFORT_KEYS } from '../../lib/effort-labels'
 import { useLocale, useTranslate } from '../../lib/i18n'
 import type { SessionRowField } from '../../lib/session-rows'
@@ -99,7 +99,7 @@ export function SessionRowLines({ conversation, fields, signals, metrics, unread
     lineB.push(<span key="owner" className="sidebar-session-item" aria-label={t('sessionRows.owner', { name: conversation.ownerName })}><span className="sidebar-session-owner" aria-hidden>{initials(conversation.ownerName)}</span>{conversation.ownerName}</span>)
   }
   if (has('created')) {
-    lineB.push(<span key="created" className="sidebar-session-item"><CalendarDays size={11} aria-hidden />{t('sessionRows.created', { date: shortDate(conversation.createdAt, locale) })}</span>)
+    lineB.push(<span key="created" className="sidebar-session-item"><CalendarDays size={11} aria-hidden />{t('sessionRows.created', { date: formatShortDate(conversation.createdAt) })}</span>)
   }
 
   // C: what it has used, then what runs it. In a narrow column the end fades first: token totals
@@ -162,10 +162,4 @@ function configEffort(config: unknown): string | null {
 
 function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toUpperCase()).join('')
-}
-
-/** Day and month, the year only when it is not this one. */
-function shortDate(ts: number, locale: string): string {
-  const date = new Date(ts)
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).format(date)
 }

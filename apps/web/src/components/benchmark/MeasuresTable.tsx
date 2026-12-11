@@ -17,6 +17,7 @@ import {
 import { modelsAccount } from '../../lib/agents'
 import { METRIC_KEYS, METRIC_LABELS, RUN_STATUS_LABELS, RUN_TONES, formatMetric, metricValue, type MetricKey } from '../../lib/benchmarks'
 import { useLiveStatus } from '../../lib/conversation-status'
+import { formatDate } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { Badge, cx } from '../ui'
@@ -244,7 +245,7 @@ export function MeasuresTable({ benchmark, blocks, metricKeys, sort, onSort, sel
                         variant.technicalLabel !== variant.label ? variant.technicalLabel : null,
                         modelsAccount(variant.config) ? t('benchmark.table.account') : null,
                         cliVersion(runs) ? `v${cliVersion(runs)}` : null,
-                        variant.addedAt ? t('benchmark.page.added', { date: new Date(variant.addedAt).toLocaleDateString(lang, { dateStyle: 'medium' }) }) : null,
+                        variant.addedAt ? t('benchmark.page.added', { date: formatDate(variant.addedAt, { dateStyle: 'medium' }) }) : null,
                       ].filter(Boolean).join(' · ')}
                     </div>
                   </div>

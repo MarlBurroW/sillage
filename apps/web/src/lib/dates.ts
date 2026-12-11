@@ -1,4 +1,104 @@
-import { locale } from './i18n'
+import { isTimeZone, zoneDay, zoneInstant, zoneOffset, type Clock } from '@sillage/protocol'
+import { locale, textsChanged } from './i18n'
+
+/**
+ * Dates as this account reads them: in the interface's language, in the time zone and on the clock
+ * chosen in General settings, else the browser's own. Every date on screen goes through here.
+ * `useTranslate()` renders its component again when any of these change.
+ */
+let zone: string | null = null
+let clock: Clock | null = null
+/** Building one costs more than using it, and a thread shows hundreds of times. */
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+export function setDateFormat(timeZone: string | null, wanted: Clock | null): void {
+  // One the server knows and this browser does not.
+  const known = timeZone !== null && isTimeZone(timeZone) ? timeZone : null
+  if (known === zone && wanted === clock) return
+  zone = known
+  clock = wanted
+  formatters.clear()
+  textsChanged()
+}
+
+export function deviceTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone
+}
+
+/** Where « 9:00 » is 9:00 for this account. */
+export function homeTimeZone(): string {
+  return zone ?? deviceTimeZone()
+}
+
+/** For libraries writing hours themselves. */
+export function twelveHourClock(): boolean {
+  return clock === '12h'
+}
+
+type Instant = number | string | Date
+type DateOptions = Intl.DateTimeFormatOptions
+
+function write(at: Instant, options: DateOptions): string {
+  const language = locale()
+  const key = `${language} ${JSON.stringify(options)}`
+  let formatter = formatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(language, {
+      ...(zone ? { timeZone: zone } : {}),
+      ...(clock ? { hourCycle: clock === '24h' ? 'h23' : 'h12' } : {}),
+      ...options,
+    })
+    formatters.set(key, formatter)
+  }
+  const date = new Date(at)
+  // `format` throws where `toLocaleString` would not: one unreadable date must not take a page away.
+  return Number.isNaN(date.getTime()) ? String(date) : formatter.format(date)
+}
+
+const DAY: DateOptions = { year: 'numeric', month: 'numeric', day: 'numeric' }
+
+/** Day and time, to the second unless told otherwise: what a tooltip gives. */
+export function formatDateTime(at: Instant, options: DateOptions = { ...DAY, hour: 'numeric', minute: 'numeric', second: 'numeric' }): string {
+  return write(at, options)
+}
+
+export function formatDate(at: Instant, options: DateOptions = DAY): string {
+  return write(at, options)
+}
+
+export function formatTime(at: Instant): string {
+  return write(at, { hour: '2-digit', minute: '2-digit' })
+}
+
+/** Time of day, with the date when it is not today: it best locates what is recent, and only that. */
+export function formatMoment(at: number): string {
+  const today = zoneDay(Date.now(), homeTimeZone()) === zoneDay(at, homeTimeZone())
+  return write(at, { hour: '2-digit', minute: '2-digit', ...(today ? {} : { day: 'numeric', month: 'short' }) })
+}
+
+/**
+ * Weekday, day and time, as a schedule reads. `timeZone` for times that belong to a zone other than
+ * the account's, such as a window cadence's.
+ */
+export function formatDayTime(at: Instant, timeZone?: string): string {
+  return write(at, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(timeZone ? { timeZone } : {}) })
+}
+
+/** Day and month, the year only when it is not this one. */
+export function formatShortDate(at: number): string {
+  const year = (ts: number) => new Date(ts + zoneOffset(ts, homeTimeZone())).getUTCFullYear()
+  return write(at, { day: 'numeric', month: 'short', ...(year(at) === year(Date.now()) ? {} : { year: 'numeric' }) })
+}
+
+/** Value of a `datetime-local` field for an instant, and back: these fields know no zone. */
+export function toLocalInput(at: number): string {
+  return new Date(at + zoneOffset(at, homeTimeZone())).toISOString().slice(0, 16)
+}
+
+export function fromLocalInput(value: string): number {
+  const wall = Date.parse(`${value}Z`)
+  return Number.isNaN(wall) ? NaN : zoneInstant(0, wall / 60_000, homeTimeZone())
+}
 
 /**
  * Timestamp age in the UI language. Compute here rather than with Git: `%cr` uses server language

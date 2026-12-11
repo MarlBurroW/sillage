@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Set your appearance and personal preferences: Sillage guide</title>
-  <meta name="description" content="Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.">
+  <meta name="description" content="Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio, news feeds and dictation.">
   <link rel="canonical" href="https://usesillage.dev/guide/appearance-and-preferences.html">
   <link rel="alternate" type="text/markdown" href="appearance-and-preferences.md">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/appearance-and-preferences.html">
@@ -23,7 +23,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="fr_FR">
   <meta property="og:title" content="Set your appearance and personal preferences">
-  <meta property="og:description" content="Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.">
+  <meta property="og:description" content="Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio, news feeds and dictation.">
   <meta property="og:url" content="https://usesillage.dev/guide/appearance-and-preferences.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -57,12 +57,12 @@
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-admin">Administration</a></p>
           <h1>Set your appearance and personal preferences</h1>
-          <p class="lede">Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.</p>
+          <p class="lede">Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio, news feeds and dictation.</p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
-          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Appearance</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Sounds</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Radio</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">News</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Dictation</span></span></li></ul></div>
-          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Appearance, language, sounds, radio and news belong to each account (language and sounds to each device). The dictation provider is global, so an administrator sets it; anyone dictates.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">General</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Appearance</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Sounds</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Radio</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">News</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Dictation</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Each account sets its own. The interface language and the sounds belong to each device. The dictation provider is global, so an administrator sets it; anyone dictates.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
         </aside>
       </div>
     </header>
@@ -71,14 +71,20 @@
       <article class="guide-article">
         <div class="guide-body">
 <p>Most of Sillage's look and behaviour is yours to set, and the settings follow your account, so another person on the same instance keeps their own. Two are tied to the device instead: the interface language and the sounds. This page walks through them. Notifications have their own page: see <a href="activity-and-notifications.html">activity-and-notifications</a>.</p>
+<h2 id="language-time-zone-and-time-format">Language, time zone and time format<a class="anchor" href="#language-time-zone-and-time-format" aria-label="Link to this section">#</a></h2>
+<p>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">General</span></span>.</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Language</span></span> offers English and Français, each named in its own language. It applies to the interface only: agents keep answering in theirs. The choice is made on each device.</li>
+<li><span class="ui-path"><span class="ui">Time zone</span></span> follows the device by default. Choose a city to read every date on its clock wherever you are, for instance home's while you travel. The time windows of the <a href="scheduled-tasks.html#runs-in-time-windows">tasks you schedule</a> start from it too.</li>
+<li><span class="ui-path"><span class="ui">Time format</span></span>: <span class="ui-path"><span class="ui">24 h</span></span>, <span class="ui-path"><span class="ui">12 h</span></span>, or <span class="ui-path"><span class="ui">Automatic</span></span>, which writes times as the interface language does. The current time shows beside it.</li>
+</ul>
 <h2 id="appearance">Appearance<a class="anchor" href="#appearance" aria-label="Link to this section">#</a></h2>
 <p>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Appearance</span></span>. Six tabs split the page: <span class="ui-path"><span class="ui">Interface</span></span>, <span class="ui-path"><span class="ui">Reading</span></span>, <span class="ui-path"><span class="ui">Fonts</span></span>, <span class="ui-path"><span class="ui">Animations</span></span>, <span class="ui-path"><span class="ui">Code</span></span> and <span class="ui-path"><span class="ui">Agent</span></span>. Your visual choices follow your account on all your devices.</p>
 <h3 id="from-the-rail">From the rail<a class="anchor" href="#from-the-rail" aria-label="Link to this section">#</a></h3>
 <p>The <span class="ui-path"><span class="ui">Appearance</span></span> entry in the rail, above <span class="ui-path"><span class="ui">Settings</span></span>, opens a short panel over the page, so you see each change on the conversation behind it. It holds the theme, the <span class="ui-path"><span class="ui">Hue</span></span>, <span class="ui-path"><span class="ui">Tint</span></span> and <span class="ui-path"><span class="ui">Brightness</span></span>, the <span class="ui-path"><span class="ui">Text size</span></span> and <span class="ui-path"><span class="ui">Conversation width</span></span>, the tool display, the thinking display and the activity indicator. <span class="ui-path"><span class="ui">All appearance settings</span></span> opens the full page for the rest.</p>
 <p>On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with <span class="ui-path"><span class="ui">Close</span></span>.</p>
-<h3 id="interface-language-theme-and-session-list">Interface: language, theme and session list<a class="anchor" href="#interface-language-theme-and-session-list" aria-label="Link to this section">#</a></h3>
+<h3 id="interface-theme-and-session-list">Interface: theme and session list<a class="anchor" href="#interface-theme-and-session-list" aria-label="Link to this section">#</a></h3>
 <ul>
-<li><strong>Language.</strong> <span class="ui-path"><span class="ui">Language</span></span> offers English and Français, each named in its own language. It applies to the interface only: messages written by the agents stay in their own language. The choice is made on each device.</li>
 <li><strong>Theme.</strong> <span class="ui-path"><span class="ui">Theme and colors</span></span> offers <span class="ui-path"><span class="ui">Light</span></span>, <span class="ui-path"><span class="ui">Dark</span></span> and <span class="ui-path"><span class="ui">High contrast dark</span></span>. For the light and dark themes, pick a colour preset, or open <span class="ui-path"><span class="ui">Fine-tune colors</span></span> to set the <span class="ui-path"><span class="ui">Hue</span></span> (it drives surfaces and the accent), the <span class="ui-path"><span class="ui">Tint</span></span> and the <span class="ui-path"><span class="ui">Brightness</span></span>. The high contrast theme is neutral by design: only brightness changes it.</li>
 <li><strong>Session list.</strong> <span class="ui-path"><span class="ui">Session list</span></span> chooses what each session shows in the navigation column. Pick one of nine presets: <span class="ui-path"><span class="ui">Minimal</span></span>, <span class="ui-path"><span class="ui">Standard</span></span> (the default), <span class="ui-path"><span class="ui">Status in words</span></span>, <span class="ui-path"><span class="ui">Model and account</span></span>, <span class="ui-path"><span class="ui">Git</span></span>, <span class="ui-path"><span class="ui">Usage</span></span>, <span class="ui-path"><span class="ui">Organization</span></span>, <span class="ui-path"><span class="ui">Last message</span></span> and <span class="ui-path"><span class="ui">Complete</span></span>. A preview shows your latest sessions as the list will display them.</li>
 </ul>
@@ -120,7 +126,7 @@
           <p class="guide-tools"><a href="appearance-and-preferences.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/appearance-and-preferences.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
         </footer>
       </article>
-      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#appearance">Appearance</a></li><li><a href="#sounds">Sounds</a></li><li><a href="#radio">Radio</a></li><li><a href="#news-while-agents-work">News while agents work</a></li><li><a href="#dictation">Dictation</a></li></ol></div></aside>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#language-time-zone-and-time-format">Language, time zone and time format</a></li><li><a href="#appearance">Appearance</a></li><li><a href="#sounds">Sounds</a></li><li><a href="#radio">Radio</a></li><li><a href="#news-while-agents-work">News while agents work</a></li><li><a href="#dictation">Dictation</a></li></ol></div></aside>
     </div>
   </main>
   <footer class="footer">

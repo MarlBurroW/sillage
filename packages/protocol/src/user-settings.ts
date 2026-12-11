@@ -8,6 +8,7 @@ import { memoryModeSchema, type MemoryMode } from './memory.js'
 import { DEFAULT_NOTIFICATION_PREFS, notificationPrefsSchema, type NotificationPrefs } from './notifications.js'
 import { DEFAULT_USAGE_LIMIT_RESUME, usageLimitResumePrefsSchema, type UsageLimitResumePrefs } from './usage-limit-resume.js'
 import { MAX_SESSION_VIEWS, sessionViewSchema, type SessionView } from './session-query.js'
+import { isTimeZone } from './time-zone.js'
 import {
   agentConfigSchema,
   claudeConfigSchema,
@@ -167,7 +168,19 @@ export interface UserSettingsDto {
    * Account-level: which search engine one uses is a personal habit, like the radio.
    */
   searchEngine: SearchEngine
+  /**
+   * IANA zone dates are shown in; `null` follows each device. Fixed by someone whose computers
+   * disagree, or who travels and keeps thinking in their own time.
+   */
+  timeZone: string | null
+  /** 12-hour or 24-hour clock; `null` follows the interface's language. */
+  clock: Clock | null
 }
+
+export const clockSchema = z.enum(['12h', '24h'])
+export type Clock = z.infer<typeof clockSchema>
+
+export const timeZoneSchema = z.string().max(64).refine(isTimeZone, 'Unknown time zone.')
 
 /** How a proportion (quota, context) is drawn in the status line. */
 export const statusBarFormatSchema = z.enum(['bar', 'ring', 'text'])
@@ -439,6 +452,8 @@ export const storedUserSettingsSchema = z
     interfaceLanguage: interfaceLanguageSchema.nullable().default(null).catch(null),
     statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
     searchEngine: searchEngineSchema.default(DEFAULT_SEARCH_ENGINE).catch(DEFAULT_SEARCH_ENGINE),
+    timeZone: timeZoneSchema.nullable().default(null).catch(null),
+    clock: clockSchema.nullable().default(null).catch(null),
   })
   .catch({
     news: DEFAULT_NEWS_PREFERENCES,
@@ -461,6 +476,8 @@ export const storedUserSettingsSchema = z
     interfaceLanguage: null,
     statusBar: null,
     searchEngine: DEFAULT_SEARCH_ENGINE,
+    timeZone: null,
+    clock: null,
   })
 
 export const updateUserSettingsBodySchema = z.object({
@@ -506,6 +523,10 @@ export const updateUserSettingsBodySchema = z.object({
   /** Whole list in display order; `null` goes back to the default line. */
   statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
   searchEngine: searchEngineSchema.optional(),
+  /** `null` follows each device again. */
+  timeZone: timeZoneSchema.nullable().optional(),
+  /** `null` follows the interface's language again. */
+  clock: clockSchema.nullable().optional(),
 })
 
 /** The kinds that show a toast in the open app: their own switches once set, else the devices' ones. */

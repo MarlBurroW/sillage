@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from 'react'
 import { ChevronRight, ExternalLink } from 'lucide-react'
 import type { ReleaseNote as ReleaseNoteData } from '@sillage/protocol'
-import { locale, useTranslate } from '../lib/i18n'
+import { formatDate } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
 import { releaseSummary } from '../lib/release-notes'
 import { Markdown } from './chat/Markdown'
 import { cx } from './ui'
@@ -58,7 +59,7 @@ export function ReleaseNote({
         >
           {/* Notes bundled with the app carry no date: the link alone remains. */}
           {release.publishedAt ? (
-            <time dateTime={release.publishedAt}>{new Date(release.publishedAt).toLocaleDateString(locale())}</time>
+            <time dateTime={release.publishedAt}>{formatDate(release.publishedAt)}</time>
           ) : (
             <span className="sr-only">{t('releaseNotes.onGithub')}</span>
           )}

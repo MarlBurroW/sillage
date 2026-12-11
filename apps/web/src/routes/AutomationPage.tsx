@@ -61,6 +61,7 @@ import {
   useUpdateWebhook,
 } from '../lib/automations'
 import { useCopy } from '../lib/clipboard'
+import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import { useSchedules, useUpdateSchedule } from '../lib/schedules'
@@ -368,7 +369,7 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
         ))}
       </nav>
       {webhook.trippedAt ? (
-        <div className="shrink-0 px-4 py-2"><Banner tone="caution">{t('automation.tripped', { max: webhook.maxRunsPerHour, date: new Date(webhook.trippedAt).toLocaleString() })}</Banner></div>
+        <div className="shrink-0 px-4 py-2"><Banner tone="caution">{t('automation.tripped', { max: webhook.maxRunsPerHour, date: formatDateTime(webhook.trippedAt) })}</Banner></div>
       ) : null}
       <div className={cx('mx-auto flex min-h-0 w-full max-w-7xl flex-1', view === 'history' && 'hidden')}>
         <div className={cx('flex min-h-0 min-w-0 flex-1 flex-col', view !== 'configuration' && 'hidden')}>

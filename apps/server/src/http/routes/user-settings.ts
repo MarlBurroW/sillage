@@ -6,6 +6,7 @@ import {
   writeCollapsedProjects,
   writeCollapsedTopics,
   writeComposerLayout,
+  writeDateFormat,
   writeHiddenAgents,
   writeBoardOrder,
   writeNotificationPrefs,
@@ -65,6 +66,8 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.interfaceLanguage) writeInterfaceLanguage(ctx.db, user.id, body.interfaceLanguage)
     if (body.statusBar !== undefined) writeStatusBar(ctx.db, user.id, body.statusBar)
     if (body.searchEngine) writeSearchEngine(ctx.db, user.id, body.searchEngine)
+    if (body.timeZone !== undefined) writeDateFormat(ctx.db, user.id, { timeZone: body.timeZone })
+    if (body.clock !== undefined) writeDateFormat(ctx.db, user.id, { clock: body.clock })
     // Reread rather than rebuild from the body: the screen needs both CLIs, and
     // the body includes only one.
     return readUserSettings(ctx.db, user.id)

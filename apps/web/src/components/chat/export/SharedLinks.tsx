@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ConversationShareDto } from '@sillage/protocol'
 import { api } from '../../../lib/api'
-import { locale, useTranslate } from '../../../lib/i18n'
+import { formatDate } from '../../../lib/dates'
+import { useTranslate } from '../../../lib/i18n'
 import { useCopy } from '../../../lib/clipboard'
 import { Banner, Button, ConfirmDialog, IconButton } from '../../ui'
 
@@ -36,9 +37,9 @@ export function SharedLinks({ conversationId }: { conversationId: string }) {
         return <article key={share.id} className="flex flex-wrap items-center gap-3 py-4">
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-sm font-medium">{share.title}</h3>
-            <p className="mt-1 text-xs text-ink-faint">{t(('export.links.' + status) as 'export.links.active')} · {t('export.links.created', { date: new Date(share.createdAt).toLocaleDateString(locale()) })}</p>
+            <p className="mt-1 text-xs text-ink-faint">{t(('export.links.' + status) as 'export.links.active')} · {t('export.links.created', { date: formatDate(share.createdAt) })}</p>
             {status === 'active' && share.url && <a href={share.url} target="_blank" rel="noreferrer" className="mt-1 block truncate text-xs text-accent">{share.url}</a>}
-            <p className="mt-1 text-xs text-ink-faint">{t('export.expiry')}: {share.expiresAt ? new Date(share.expiresAt).toLocaleDateString(locale()) : t('export.expiry.never')}</p>
+            <p className="mt-1 text-xs text-ink-faint">{t('export.expiry')}: {share.expiresAt ? formatDate(share.expiresAt) : t('export.expiry.never')}</p>
           </div>
           {status === 'active' && <>
             {share.url && <CopyLink url={share.url} />}

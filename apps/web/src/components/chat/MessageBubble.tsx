@@ -8,7 +8,8 @@ import { formatBytes } from '../../lib/attachments'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
 import { MockupMessageContext } from '../../lib/mockups'
-import { locale, useTranslate } from '../../lib/i18n'
+import { formatDateTime, formatMoment } from '../../lib/dates'
+import { useTranslate } from '../../lib/i18n'
 import { sessionHref, useSessionReferences } from '../../lib/session-references'
 import { thinkingDuration, useThinkingDisplay, type ThinkingDisplay } from '../../lib/thinking-display'
 import { cx } from '../ui'
@@ -16,21 +17,6 @@ import { Hint } from '../ui/InfoHint'
 import { CopyButton } from './CopyButton'
 import { ImageGallery } from './ImageViewer'
 import { Markdown } from './Markdown'
-
-/**
- * Message timestamp. Show time only today and full dates otherwise: time best locates today's
- * conversation, while threads resumed days later need the date.
- */
-function formatTimestamp(ts: number): string {
-  const date = new Date(ts)
-  const sameDay = new Date().toDateString() === date.toDateString()
-
-  return date.toLocaleString(locale(), {
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(sameDay ? {} : { day: 'numeric', month: 'short' }),
-  })
-}
 
 /** Message action bar: timestamp then available actions. */
 function MessageFooter({
@@ -66,8 +52,8 @@ function MessageFooter({
         className="sg-message-reveal hidden size-11 items-center justify-center pointer-coarse:flex"
         onClick={() => setExpanded(!expanded)}><MoreHorizontal size={16} /></TooltipButton> : null}
       {/* Always visible unlike actions: reading markers would be useless if hover-only. */}
-      <time dateTime={new Date(ts).toISOString()} title={new Date(ts).toLocaleString(locale())}>
-        {formatTimestamp(ts)}
+      <time dateTime={new Date(ts).toISOString()} title={formatDateTime(ts)}>
+        {formatMoment(ts)}
       </time>
       {summarized ? (
         <Hint label={t('message.summarized')} content={t('message.summarized.hint')}>

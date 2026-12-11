@@ -19,7 +19,8 @@ import {
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { GuidedLogin, HostSignInButton } from '../components/ClaudeGuidedLogin'
 import { ApiRequestError } from '../lib/api'
-import { locale, useTranslate } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
 import {
   useClaudeAccounts,
   useClaudeHostLogin,
@@ -107,7 +108,7 @@ function HostLoginGroup() {
   // Separate spans: the address stays a piece of text of its own beside the date.
   const identity = [
     data?.state === 'connected' && data.email ? <span key="email">{data.email}</span> : null,
-    data?.loginExpiresAt ? <span key="expires">{t('claudeAccounts.host.expires', { date: new Date(data.loginExpiresAt).toLocaleString(locale()) })}</span> : null,
+    data?.loginExpiresAt ? <span key="expires">{t('claudeAccounts.host.expires', { date: formatDateTime(data.loginExpiresAt) })}</span> : null,
   ].filter((part) => part !== null)
   return (
     <SettingsGroup
@@ -344,7 +345,7 @@ function AccountRow({ account }: { account: ClaudeAccount }) {
         </Badge>
       </>}
       detail={<>
-        <span>{t('claudeAccounts.updatedAt', { date: new Date(account.updatedAt).toLocaleString(locale()) })}</span>
+        <span>{t('claudeAccounts.updatedAt', { date: formatDateTime(account.updatedAt) })}</span>
         {account.kind === 'oauth' ? <> · <AccountUsage accountId={account.id} /></> : null}
       </>}
     >

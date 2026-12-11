@@ -1,7 +1,7 @@
 import { ToolStyleControls } from '../components/ToolStyleControls'
 import { ThinkingDisplayControls } from '../components/ThinkingDisplayControls'
 import { SessionRowsControls } from '../components/SessionRowsControls'
-import { Bot, Code, Contrast, Languages, Loader, Moon, Palette, Sun, TextQuote, Type } from 'lucide-react'
+import { Bot, Code, Contrast, Moon, Palette, Sun, TextQuote, Type } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AppearanceControls } from '../components/AppearanceControls'
@@ -12,10 +12,10 @@ import { SyntaxThemeControls } from '../components/SyntaxThemeControls'
 import { TypingIndicatorControls } from '../components/TypingIndicatorControls'
 import { Logo } from '../components/Logo'
 import { useAppearance } from '../lib/appearance'
-import { LOCALES, LOCALE_LABELS, setLocale, useLocale, usePendingLocale, useTranslate } from '../lib/i18n'
+import { useTranslate } from '../lib/i18n'
 import { THEMES, THEME_LABELS, useTheme, type Theme } from '../lib/theme'
 import { cx } from '../components/ui'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { SettingsGroup, SettingsHeader } from '../components/settings/SettingsKit'
 
 const THEME_ICONS: Record<Theme, ReactNode> = {
   light: <Sun size={15} />,
@@ -36,10 +36,6 @@ const CATEGORIES = [
 export function AppearanceSection() {
   const [theme, setTheme] = useTheme()
   const appearance = useAppearance()
-  const active = useLocale()
-  // Language whose catalog is still downloading: switch only once it arrives,
-  // and show waiting state rather than seeming to ignore the click.
-  const pending = usePendingLocale()
   const t = useTranslate()
   const [params] = useSearchParams()
   const category = CATEGORIES.find(({ key }) => key === params.get('section'))?.key ?? 'interface'
@@ -71,43 +67,6 @@ export function AppearanceSection() {
       <section aria-label={t('appearance.category.interface')} hidden={category !== 'interface'}
         className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain', category !== 'interface' && 'hidden')}>
         <div className="flex flex-col gap-4 pb-1">
-        {/*
-         * Language before theme: it determines readability of the rest of the screen, including
-         * this page's labels.
-         */}
-        <SettingsGroup>
-          <SettingsRow icon={<Languages size={16} />} title={t('settings.language.title')} hint={t('settings.language.description')}>
-            <div role="group" aria-label={t('settings.language.title')} className="grid grid-cols-2 gap-2">
-              {LOCALES.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => {
-                    // Failure leaves the UI intact in its current language: nothing needs repairing;
-                    // another click retries.
-                    setLocale(option).catch((error: unknown) => console.warn(error))
-                  }}
-                  aria-pressed={active === option}
-                  aria-busy={pending === option}
-                  className={cx(
-                    'flex items-center justify-center gap-2 rounded-md border px-3 py-2.5 text-sm font-medium transition-colors',
-                    active === option
-                      ? 'border-accent bg-accent-wash text-ink'
-                      : 'border-line text-ink-soft hover:border-line-strong hover:text-ink',
-                  )}
-                >
-                  {/*
-                   * Each language names itself: users look for “Français” even in an English
-                   * interface.
-                   */}
-                  {pending === option ? <Loader size={14} className="animate-spin" aria-hidden /> : null}
-                  {LOCALE_LABELS[option]}
-                </button>
-              ))}
-            </div>
-          </SettingsRow>
-        </SettingsGroup>
-
         <SettingsGroup plain title={t('settings.theme.title')} hint={t('settings.theme.description')}>
             <div className="grid grid-cols-3 gap-2">
               {THEMES.map((option) => (

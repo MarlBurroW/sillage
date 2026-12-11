@@ -1533,6 +1533,8 @@ export const en = {
   // Settings
   'settings.section.account': 'Account',
   'settings.section.account.description': 'Display name, username, password',
+  'settings.section.general': 'General',
+  'settings.section.general.description': 'Language, time zone, time format',
   'settings.section.appearance': 'Appearance',
   'settings.section.appearance.description': 'Theme, colors, reading comfort, code highlighting',
   'settings.section.notifications': 'Notifications',
@@ -4029,9 +4031,19 @@ export const en = {
 
   // Settings: appearance and language
   'settings.appearance.title': 'Appearance',
-  'settings.appearance.description': 'Visual preferences follow your account. Language is chosen on each device.',
+  'settings.appearance.description': 'Visual preferences follow your account.',
   'settings.language.title': 'Language',
-  'settings.language.description': 'Applies to the interface. Messages written by the CLIs stay in their own language.',
+  'settings.language.description': "The interface's, on this device. The CLIs keep writing in their own.",
+  'settings.timeZone.title': 'Time zone',
+  'settings.timeZone.hint': "For every date on screen, and for the time windows of scheduled tasks. Cron expressions follow the server's clock.",
+  'settings.timeZone.auto': 'Automatic ({zone})',
+  'settings.timeZone.auto.detail': "This device's time zone",
+  'settings.timeZone.all': 'All time zones',
+  'settings.timeZone.search': 'City or region',
+  'settings.clock.title': 'Time format',
+  'settings.clock.auto': 'Automatic',
+  'settings.clock.24h': '24 h',
+  'settings.clock.12h': '12 h',
   'settings.theme.title': 'Theme and colors',
   'settings.theme.description': 'The hue drives surfaces and the accent.',
   // Appearance panel opened from the rail
@@ -4882,6 +4894,7 @@ export const en = {
 
   // Common
   'common.select.placeholder': 'Choose...',
+  'common.picker.empty': 'Nothing matches.',
   'common.password.show': 'Show password',
   'common.password.hide': 'Hide password',
   'common.password.capsLock': 'Caps Lock is on.',
@@ -5831,7 +5844,7 @@ export const en = {
   'schedule.windows.tooManyRuns': "Too many runs for this window with this gap.",
   'schedule.windows.jitterTooWide': "The variation must be at most half the interval.",
   'schedule.windows.add': "Add a window",
-  'schedule.windows.useDeviceZone': "Use my time zone ({zone})",
+  'schedule.windows.useHomeZone': "Use my time zone ({zone})",
   'schedule.windows.upcoming': "Next runs ({zone}):",
   'schedule.windows.redraw': "Draw other times",
   'schedule.windows.fromLabel': "Start",

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { DEFAULT_PROJECT_DEFAULTS, type AgentConfig, type AgentKind, type BoardOrder, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type SearchEngine, type UsageLimitResumePrefs, type UserSettingsDto, type WhatsNewState } from '@sillage/protocol'
 import { api } from './api'
+import { setDateFormat } from './dates'
 import { useLocale } from './i18n'
 
 export const USER_SETTINGS_KEY = ['user-settings']
@@ -29,6 +30,36 @@ export function useRecordInterfaceLanguage(settings: UserSettingsDto | undefined
       .then((next) => queryClient.setQueryData(USER_SETTINGS_KEY, next))
       .catch(() => { /* A later change or the next load tries again; nothing on screen depends on it. */ })
   }, [settings, language, queryClient])
+}
+
+/** Writes every date the way this account reads them. Before the first paint: they must not change under its eyes. */
+export function useDateFormat(settings: UserSettingsDto | undefined): void {
+  const { timeZone = null, clock = null } = settings ?? {}
+  useLayoutEffect(() => setDateFormat(timeZone, clock), [timeZone, clock])
+}
+
+const PATCH_KEY = ['user-settings-patch']
+
+/** Replaces whole fields: shown at once, put back if the server refuses. */
+export function usePatchUserSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: PATCH_KEY,
+    mutationFn: (patch: Partial<Pick<UserSettingsDto, 'timeZone' | 'clock'>>) => api.patch<UserSettingsDto>('/api/me/settings', patch),
+    onMutate: async (patch) => {
+      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
+      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
+      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, ...patch })
+      return { previous }
+    },
+    onError: (_error, _patch, context) => {
+      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+    },
+    onSuccess: (settings) => {
+      // Changed again meanwhile: an older answer must not pull it back.
+      if (queryClient.isMutating({ mutationKey: PATCH_KEY }) === 1) queryClient.setQueryData(USER_SETTINGS_KEY, settings)
+    },
+  })
 }
 
 /** Where the account's address bars search; applied at once, reverted if the server refuses. */

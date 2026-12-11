@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { benchmarkPath, variantAgent, type BenchmarkDto, type BenchmarkVariantDto } from '@sillage/protocol'
 import { METRIC_KEYS, METRIC_LABELS, formatMetric, isOpenRun, median, metricValue, passRate, type MetricKey } from '../../lib/benchmarks'
-import { formatDateTime } from '../../lib/schedules'
+import { formatDayTime } from '../../lib/dates'
 import { locale, useTranslate } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'
 import { Select, cx } from '../ui'
@@ -46,9 +46,9 @@ export function SeriesComparison({ series, current }: { series: BenchmarkDto[]; 
               {series.map((benchmark) => (
                 <th key={benchmark.id} scope="col" className={cx('px-3 py-2 text-right font-medium whitespace-nowrap', benchmark.id === current && 'text-accent')}>
                   {benchmark.id === current ? (
-                    <span>{formatDateTime(benchmark.createdAt)}</span>
+                    <span>{formatDayTime(benchmark.createdAt)}</span>
                   ) : (
-                    <Link to={benchmarkPath(benchmark.id)} className="hover:text-ink hover:underline">{formatDateTime(benchmark.createdAt)}</Link>
+                    <Link to={benchmarkPath(benchmark.id)} className="hover:text-ink hover:underline">{formatDayTime(benchmark.createdAt)}</Link>
                   )}
                 </th>
               ))}

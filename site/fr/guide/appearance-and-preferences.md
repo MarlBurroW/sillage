@@ -1,16 +1,25 @@
 # Régler ton apparence et tes préférences personnelles
 
-> Change le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, la langue de l’interface, les sons, la radio, les flux d’actualités et la dictée.
+> Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio, les flux d’actualités et la dictée.
 
+- Où : **Réglages › Général** (adresse dans Sillage `/settings/general`)
 - Où : **Réglages › Apparence** (adresse dans Sillage `/settings/apparence`)
 - Où : **Réglages › Sons** (adresse dans Sillage `/settings/sons`)
 - Où : **Réglages › Radio** (adresse dans Sillage `/settings/radio`)
 - Où : **Réglages › Veille** (adresse dans Sillage `/settings/veille`)
 - Où : **Réglages › Dictée** (adresse dans Sillage `/settings/dictee`)
-- Qui : L’apparence, la langue, les sons, la radio et l’actualité sont propres à chaque compte (la langue et les sons, à chaque appareil). Le fournisseur de dictée est global : un administrateur le règle, chacun dicte.
+- Qui : Chaque compte règle les siennes. La langue de l’interface et les sons sont propres à chaque appareil. Le fournisseur de dictée est global : un administrateur le règle, chacun dicte.
 - Éditions : Desktop et Server
 
 Presque tout l’aspect et le comportement de Sillage se règle à ta main, et les réglages suivent ton compte : une autre personne sur la même instance garde les siens. Deux dépendent de l’appareil : la langue de l’interface et les sons. Cette page les passe en revue. Les notifications ont leur propre page : voir [activity-and-notifications](activity-and-notifications.md).
+
+## Langue, fuseau horaire et format de l’heure
+
+Ouvre **Réglages › Général**.
+
+- **Langue** propose English et Français, chacun nommé dans sa propre langue. Elle ne touche que l’interface : les agents continuent de répondre dans la leur. Le choix se fait appareil par appareil.
+- **Fuseau horaire** suit l’appareil par défaut. Choisis une ville pour lire toutes les dates à son heure où que tu sois, par exemple celle de chez toi pendant un voyage. Les plages horaires des [tâches que tu planifies](scheduled-tasks.md#executer-dans-des-plages-horaires) partent de lui aussi.
+- **Format de l'heure** : **24 h**, **12 h**, ou **Automatique**, qui écrit les heures comme le veut la langue de l’interface. L’heure actuelle s’affiche à côté.
 
 ## Apparence
 
@@ -22,9 +31,8 @@ L’entrée **Apparence** du rail, au-dessus de **Paramètres**, ouvre un court 
 
 Sur un téléphone, l’entrée se trouve dans le rail du tiroir : elle ferme le tiroir et ouvre le panneau en bas de l’écran, la conversation restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec **Fermer**.
 
-### Interface : langue, thème et liste des sessions
+### Interface : thème et liste des sessions
 
-- **Langue.** **Langue** propose English et Français, chacun nommé dans sa propre langue. Elle ne touche que l’interface : les messages écrits par les agents restent dans leur langue. Le choix se fait appareil par appareil.
 - **Thème.** **Thème et couleurs** propose **Clair**, **Sombre** et **Sombre contrasté**. Pour les thèmes clair et sombre, choisis un préréglage de couleur, ou ouvre **Réglages fins des couleurs** pour régler la **Teinte** (elle pilote les surfaces et l’accent), la **Intensité** et la **Luminosité**. Le thème à fort contraste est neutre par conception : seule la luminosité le change.
 - **Liste des sessions.** **Liste des sessions** choisit ce que chaque session affiche dans la colonne de navigation. Prends l’un des neuf préréglages : **Minimale**, **Standard** (par défaut), **État en clair**, **Modèle et compte**, **Git**, **Usage**, **Organisation**, **Dernier message** et **Complète**. Un aperçu montre tes dernières sessions telles que la liste les affichera.
 

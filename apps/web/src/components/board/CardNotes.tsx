@@ -5,7 +5,8 @@ import type { CardExternalDto, CardNoteDto } from '@sillage/protocol'
 import { useAddCardNote, useCardNotes, useCardNoteSaving, useDeleteCardNote } from '../../lib/cards'
 import { useCardNoteDraft } from '../../lib/card-drafts'
 import { useCurrentUser } from '../../lib/session'
-import { locale, translate, translateError, useTranslate } from '../../lib/i18n'
+import { formatDateTime } from '../../lib/dates'
+import { translate, translateError, useTranslate } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'
 import { Button, IconButton } from '../ui'
 import { GitHubMark } from './GitHubMark'
@@ -114,10 +115,7 @@ function Note({
   const t = useTranslate()
   const remove = useDeleteCardNote(projectId, cardId)
 
-  const when = new Date(note.createdAt).toLocaleString(locale(), {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  })
+  const when = formatDateTime(note.createdAt, { dateStyle: 'short', timeStyle: 'short' })
 
   return (
     <li

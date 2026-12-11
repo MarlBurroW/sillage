@@ -12,6 +12,7 @@ import type {
   ScheduledTaskDto,
 } from '@sillage/protocol'
 import { api } from './api'
+import { formatDayTime } from './dates'
 import { locale, translate, type MessageKey } from './i18n'
 
 export const SCHEDULES_KEY = ['schedules']
@@ -145,18 +146,6 @@ function formatMinutes(minutes: number): string {
   return translate('schedule.cadence.minutes', { count: minutes })
 }
 
-/** `timeZone` for times that belong to a zone other than the device's, such as a window cadence's. */
-export function formatDateTime(ts: number, timeZone?: string): string {
-  return new Date(ts).toLocaleString(locale(), {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone,
-  })
-}
-
 /** Name of an ISO weekday (1 = Monday) in the interface language. */
 export function weekdayName(day: number, style: 'long' | 'short' | 'narrow'): string {
   // 5 January 2026 was a Monday; noon UTC keeps the date in every zone.
@@ -185,7 +174,7 @@ function describeWindowRule(rule: ScheduleWindowRule): string {
 /** Readable cadence; the caller translates cron patterns with `cronToHuman`. */
 export function describeCadence(cadence: ScheduleCadence, cronHuman: (expression: string) => string | null): string {
   if (cadence.kind === 'interval') return formatMinutes(cadence.minutes)
-  if (cadence.kind === 'once') return translate('schedule.cadence.onceAt', { date: formatDateTime(cadence.at) })
+  if (cadence.kind === 'once') return translate('schedule.cadence.onceAt', { date: formatDayTime(cadence.at) })
   if (cadence.kind === 'webhook') return translate('schedule.cadence.webhook')
   if (cadence.kind === 'windows') {
     // One sentence: rules after the first continue it in lower case.

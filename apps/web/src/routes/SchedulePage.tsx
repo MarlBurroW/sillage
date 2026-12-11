@@ -8,13 +8,12 @@ import { CheckApprovalDialog } from '../components/schedule/CheckSection'
 import { ScheduleDialog } from '../components/schedule/ScheduleDialog'
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, Fact, IconButton, InfoHint, cx } from '../components/ui'
 import { cronToHuman } from '../lib/cron'
-import { relativeDate } from '../lib/dates'
+import { formatDateTime, formatDayTime, relativeDate } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import {
   SCHEDULE_STATE_LABELS,
   describeCadence,
-  formatDateTime,
   scheduleState,
   useDeleteSchedule,
   useRunSchedule,
@@ -177,7 +176,7 @@ function TaskCard({ task, onEdit }: { task: ScheduledTaskDto; onEdit: () => void
         </Fact>
         {webhook ? null : (
           <Fact label={t('schedule.fact.next')}>
-            {task.nextRunAt ? formatDateTime(task.nextRunAt) : t('schedule.fact.none')}
+            {task.nextRunAt ? formatDayTime(task.nextRunAt) : t('schedule.fact.none')}
           </Fact>
         )}
         <Fact label={t('schedule.fact.last')}>
@@ -202,14 +201,14 @@ function TaskCard({ task, onEdit }: { task: ScheduledTaskDto; onEdit: () => void
 
       {webhook?.trippedAt ? (
         <Banner tone="caution">
-          {t('automation.tripped', { max: webhook.maxRunsPerHour, date: formatDateTime(webhook.trippedAt) })}
+          {t('automation.tripped', { max: webhook.maxRunsPerHour, date: formatDayTime(webhook.trippedAt) })}
         </Banner>
       ) : null}
       {moved?.modelAliasMoved ? (
         <Banner tone="caution">
           <span data-model-alias-banner={moved.modelAliasMoved.alias}>
             {t('schedule.modelAliasMoved', {
-              date: formatDateTime(moved.startedAt),
+              date: formatDayTime(moved.startedAt),
               alias: moved.modelAliasMoved.alias,
               model: moved.modelAliasMoved.model,
               previous: moved.modelAliasMoved.previous,
@@ -333,8 +332,8 @@ function RunRow({ run, projectId }: { run: ScheduledRunDto; projectId: string })
   const body = (
     <>
       <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', RUN_DOTS[run.status])} />
-      <span className="shrink-0 tabular-nums" title={new Date(run.startedAt).toLocaleString(locale())}>
-        {formatDateTime(run.startedAt)}
+      <span className="shrink-0 tabular-nums" title={formatDateTime(run.startedAt)}>
+        {formatDayTime(run.startedAt)}
       </span>
       <span className="shrink-0 text-ink-soft">{t(RUN_LABELS[run.status])}</span>
       {run.trigger === 'manual' ? <span className="shrink-0">{t('schedule.run.manual')}</span> : null}

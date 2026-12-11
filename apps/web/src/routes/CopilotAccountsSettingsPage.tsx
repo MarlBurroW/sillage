@@ -5,7 +5,8 @@ import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, cx
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { HostLoginGroup } from '../components/HostCliLogin'
 import { ApiRequestError } from '../lib/api'
-import { locale, useTranslate } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
 import {
   useCopilotAccounts,
   useCopilotLoginStatus,
@@ -112,7 +113,7 @@ function AccountRow({ account, onSignIn }: { account: CopilotAccount; onSignIn: 
         ? (account.host && account.host !== 'https://github.com'
           ? t('copilotAccounts.identity.host', { login: account.login, host: account.host.replace(/^https:\/\//, '') })
           : t('copilotAccounts.identity', { login: account.login }))
-        : t('copilotAccounts.updatedAt', { date: new Date(account.updatedAt).toLocaleString(locale()) })}
+        : t('copilotAccounts.updatedAt', { date: formatDateTime(account.updatedAt) })}
     >
       {ready ? (
         <IconButton label={t('copilotAccounts.action.logout')} disabled={logout.isPending} onClick={() => logout.mutate()}>

@@ -5,7 +5,8 @@ import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, cx
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { HostLoginGroup } from '../components/HostCliLogin'
 import { ApiRequestError } from '../lib/api'
-import { locale, useTranslate } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
 import {
   useGrokAccounts,
   useGrokLoginStatus,
@@ -112,7 +113,7 @@ function AccountRow({ account, onSignIn }: { account: GrokAccount; onSignIn: () 
         ? (account.authMode === 'apiKey'
           ? t('grokAccounts.identity.apiKey')
           : t('grokAccounts.identity.grok', { email: account.email ?? '?', plan: account.plan ?? '?' }))
-        : t('grokAccounts.updatedAt', { date: new Date(account.updatedAt).toLocaleString(locale()) })}
+        : t('grokAccounts.updatedAt', { date: formatDateTime(account.updatedAt) })}
     >
       {ready ? (
         <IconButton label={t('grokAccounts.action.logout')} disabled={logout.isPending} onClick={() => logout.mutate()}>

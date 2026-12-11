@@ -112,6 +112,7 @@ export function SettingsRow({
   hint,
   detail,
   status,
+  fit = false,
   children,
 }: {
   icon?: ReactNode
@@ -122,17 +123,20 @@ export function SettingsRow({
   /** A few words under the title: an address, a plan, an identity. */
   detail?: ReactNode
   status?: ReactNode
+  /** For a title of a few known words: the controls stay on its line for as long as both really fit. */
+  fit?: boolean
   children?: ReactNode
 }) {
   return (
     <li className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2.5">
       {icon ? <span className="flex size-5 shrink-0 items-center justify-center text-ink-faint">{icon}</span> : null}
-      <span className="flex min-w-[11rem] flex-1 flex-col">
+      <span className={cx('flex flex-1 flex-col', fit ? 'min-w-max' : 'min-w-[11rem]')}>
         <span className="flex min-w-0 items-center gap-0.5 text-sm font-medium">
           <span className="flex min-w-0 items-center gap-2 truncate">{title}</span>
           {hint ? <InfoHint label={hintLabel ?? (typeof title === 'string' ? title : '')} size={13}>{hint}</InfoHint> : null}
         </span>
-        {detail ? <span className="truncate text-xs text-ink-faint">{detail}</span> : null}
+        {/* Only the title keeps its width: a longer detail must not push the controls to another line. */}
+        {detail ? <span className={cx('truncate text-xs text-ink-faint', fit && 'w-0 min-w-full')}>{detail}</span> : null}
       </span>
       {status || children ? (
         <span className="ml-auto flex shrink-0 items-center gap-3">

@@ -8,7 +8,7 @@ import { cardHref } from '../lib/card-refs'
 import { formatCount, formatUsd } from '../lib/consumption'
 import { useConversationStats } from '../lib/conversation-stats'
 import { COLUMN_DOTS, columnLabel } from './board/columns'
-import { relativeDate } from '../lib/dates'
+import { formatDateTime, relativeDate } from '../lib/dates'
 import { translate, useLocale, useTranslate, type Locale } from '../lib/i18n'
 import { toolLabel } from '../lib/tool-presentation'
 import { CRITICAL_RATIO, WARN_RATIO } from './chat/ContextMeter'
@@ -88,7 +88,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
   const { data: projects } = useProjects()
   const { data: stats } = useConversationStats(conversation.id)
   const project = projects?.find(item => item.id === conversation.projectId)
-  const timestamp = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(conversation.updatedAt)
+  const timestamp = formatDateTime(conversation.updatedAt, { dateStyle: 'medium', timeStyle: 'short' })
   const card = conversation.card
   const account = useSessionAccountName(conversation)
   return <div className="session-preview-content">

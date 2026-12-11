@@ -7,7 +7,7 @@ import { PageNotFound } from './components/PageLoading'
 import { dismissBootMark } from './lib/boot-mark'
 import { useInstance } from './lib/instance'
 import { useCurrentUser } from './lib/session'
-import { useRecordInterfaceLanguage, useUserSettings } from './lib/user-settings'
+import { useDateFormat, useRecordInterfaceLanguage, useUserSettings } from './lib/user-settings'
 import { ONBOARDING_EXIT_PARAM } from './lib/onboarding'
 import { useProjects } from './lib/projects'
 import { ConversationPage } from './routes/ConversationPage'
@@ -54,6 +54,7 @@ const AccountSection = lazyWithReload(() => import('./routes/AccountSection').th
 const StorageSettingsPage = lazyWithReload(() => import('./routes/StorageSettingsPage').then((module) => ({ default: module.StorageSettingsPage })))
 const ArchivingSettingsPage = lazyWithReload(() => import('./routes/ArchivingSettingsPage').then((module) => ({ default: module.ArchivingSettingsPage })))
 const RemoteAccessSettingsPage = lazyWithReload(() => import('./routes/RemoteAccessSettingsPage').then((module) => ({ default: module.RemoteAccessSettingsPage })))
+const GeneralSection = lazyWithReload(() => import('./routes/GeneralSection').then((module) => ({ default: module.GeneralSection })))
 const AppearanceSection = lazyWithReload(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })))
 const CliVersionsSettingsPage = lazyWithReload(() => import('./routes/CliVersionsSettingsPage').then((module) => ({ default: module.CliVersionsSettingsPage })))
 const CliDefaultsSettingsPage = lazyWithReload(() => import('./routes/CliDefaultsSettingsPage').then((module) => ({ default: module.CliDefaultsSettingsPage })))
@@ -117,6 +118,7 @@ export function App() {
   // the app before opening it.
   const { data: settings, isPending: settingsPending } = useUserSettings(Boolean(user))
   useRecordInterfaceLanguage(user ? settings : undefined)
+  useDateFormat(user ? settings : undefined)
 
   // Nothing of our own while the session is checked: the startup mark of index.html covers this
   // wait, and holds back in browsers, where a spinner flashing by distracts more than nothing.
@@ -208,6 +210,7 @@ export function App() {
           <Route path="/p/:projectId/c/:conversationId" element={<ConversationPage />} />
           <Route path="/settings" element={<SettingsLayout />}>
             <Route path="compte" element={<Suspense fallback={null}><AccountSection /></Suspense>} />
+            <Route path="general" element={<Suspense fallback={null}><GeneralSection /></Suspense>} />
             <Route path="apparence" element={<Suspense fallback={null}><AppearanceSection /></Suspense>} />
             <Route path="veille" element={<Suspense fallback={null}><NewsSettingsPage /></Suspense>} />
             <Route path="sons" element={<Suspense fallback={null}><SoundsSettingsPage /></Suspense>} />

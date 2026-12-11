@@ -16,10 +16,10 @@ import { useMemo, useState } from 'react'
 import type { CommitDto, GitActionDto, GitRepoStatusDto, GitResetMode } from '@sillage/protocol'
 import { copyText } from '../../../lib/clipboard'
 import { COMMIT_PAGE, useCommitDiff, useCommits } from '../../../lib/commits'
-import { relativeDate } from '../../../lib/dates'
+import { formatDateTime, relativeDate } from '../../../lib/dates'
 import { parseUnifiedDiff } from '../../../lib/diff'
 import { useGitAction } from '../../../lib/git'
-import { locale, useTranslate } from '../../../lib/i18n'
+import { useTranslate } from '../../../lib/i18n'
 import { Banner, ChoiceList, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../../ui'
 import { FileDiff } from '../diff-parts'
 import { failureNotice, useGitPane } from './context'
@@ -198,7 +198,7 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
                 <span className="git-avatar">{selectedCommit.author.slice(0, 2).toLocaleUpperCase()}</span>
                 <span>
                   <strong>{selectedCommit.author}</strong>
-                  <small>{new Date(selectedCommit.ts).toLocaleString(locale())}</small>
+                  <small>{formatDateTime(selectedCommit.ts)}</small>
                 </span>
               </div>
               <button

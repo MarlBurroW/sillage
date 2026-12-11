@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { PREVIEW_SHARE_HOURS, type PreviewShareDto } from '@sillage/protocol'
 import { copyText } from '../../lib/clipboard'
 import { useCreatePreviewShare, usePreviewShares, useRevokePreviewShare } from '../../lib/previews'
-import { formatDateTime } from '../../lib/schedules'
+import { formatDayTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { Banner, Button, IconButton, Segmented } from '../ui'
 
@@ -79,10 +79,10 @@ function ShareRow({ share, onRevoke, revoking }: { share: PreviewShareDto; onRev
   const t = useTranslate()
   const [copied, setCopied] = useState(false)
   const status = share.revokedAt !== null
-    ? t('previewShare.revokedAt', { date: formatDateTime(share.revokedAt) })
+    ? t('previewShare.revokedAt', { date: formatDayTime(share.revokedAt) })
     : share.expiresAt <= Date.now()
-      ? t('previewShare.expiredAt', { date: formatDateTime(share.expiresAt) })
-      : t('previewShare.expiresAt', { date: formatDateTime(share.expiresAt) })
+      ? t('previewShare.expiredAt', { date: formatDayTime(share.expiresAt) })
+      : t('previewShare.expiresAt', { date: formatDayTime(share.expiresAt) })
   return (
     <div data-preview-share className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2">
       <div className="min-w-0 flex-1">

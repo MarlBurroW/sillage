@@ -1,17 +1,25 @@
 ---
-source: 581d2878ae6f
+source: 719444f705fa
 title: Régler ton apparence et tes préférences personnelles
 nav: Apparence et préférences
-summary: Change le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, la langue de l’interface, les sons, la radio, les flux d’actualités et la dictée.
-who: L’apparence, la langue, les sons, la radio et l’actualité sont propres à chaque compte (la langue et les sons, à chaque appareil). Le fournisseur de dictée est global : un administrateur le règle, chacun dicte.
+summary: Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio, les flux d’actualités et la dictée.
+who: Chaque compte règle les siennes. La langue de l’interface et les sons sont propres à chaque appareil. Le fournisseur de dictée est global : un administrateur le règle, chacun dicte.
 editions: [desktop, server]
-where: ["{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille", "{{ui:settings.title > settings.section.stt}} | /settings/dictee"]
-keywords: [thème, sombre, clair, contraste, réglages rapides, police, langue, français, anglais, son, volume, radio, claude fm, rss, atom, flux, mode concentration, micro, voix, coloration syntaxique]
+where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille", "{{ui:settings.title > settings.section.stt}} | /settings/dictee"]
+keywords: [thème, sombre, clair, contraste, réglages rapides, police, langue, français, anglais, fuseau horaire, horloge, 12 heures, 24 heures, son, volume, radio, claude fm, rss, atom, flux, mode concentration, micro, voix, coloration syntaxique]
 features: [reading, news, dictation]
 related: [activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---
 
 Presque tout l’aspect et le comportement de Sillage se règle à ta main, et les réglages suivent ton compte : une autre personne sur la même instance garde les siens. Deux dépendent de l’appareil : la langue de l’interface et les sons. Cette page les passe en revue. Les notifications ont leur propre page : voir [activity-and-notifications](activity-and-notifications.md).
+
+## Langue, fuseau horaire et format de l’heure
+
+Ouvre {{ui:settings.title > settings.section.general}}.
+
+- {{ui:settings.language.title}} propose English et Français, chacun nommé dans sa propre langue. Elle ne touche que l’interface : les agents continuent de répondre dans la leur. Le choix se fait appareil par appareil.
+- {{ui:settings.timeZone.title}} suit l’appareil par défaut. Choisis une ville pour lire toutes les dates à son heure où que tu sois, par exemple celle de chez toi pendant un voyage. Les plages horaires des [tâches que tu planifies](scheduled-tasks.md#executer-dans-des-plages-horaires) partent de lui aussi.
+- {{ui:settings.clock.title}} : {{ui:settings.clock.24h}}, {{ui:settings.clock.12h}}, ou {{ui:settings.clock.auto}}, qui écrit les heures comme le veut la langue de l’interface. L’heure actuelle s’affiche à côté.
 
 ## Apparence
 
@@ -23,9 +31,8 @@ L’entrée {{ui:settings.appearance.title}} du rail, au-dessus de {{ui:shell.se
 
 Sur un téléphone, l’entrée se trouve dans le rail du tiroir : elle ferme le tiroir et ouvre le panneau en bas de l’écran, la conversation restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec {{ui:common.close}}.
 
-### Interface : langue, thème et liste des sessions
+### Interface : thème et liste des sessions
 
-- **Langue.** {{ui:settings.language.title}} propose English et Français, chacun nommé dans sa propre langue. Elle ne touche que l’interface : les messages écrits par les agents restent dans leur langue. Le choix se fait appareil par appareil.
 - **Thème.** {{ui:settings.theme.title}} propose {{ui:theme.light}}, {{ui:theme.dark}} et {{ui:theme.darkContrast}}. Pour les thèmes clair et sombre, choisis un préréglage de couleur, ou ouvre {{ui:appearance.advanced}} pour régler la {{ui:appearance.hue.title}} (elle pilote les surfaces et l’accent), la {{ui:appearance.tint.title}} et la {{ui:appearance.lift.title}}. Le thème à fort contraste est neutre par conception : seule la luminosité le change.
 - **Liste des sessions.** {{ui:sessionRows.title}} choisit ce que chaque session affiche dans la colonne de navigation. Prends l’un des neuf préréglages : {{ui:sessionRows.minimal}}, {{ui:sessionRows.standard}} (par défaut), {{ui:sessionRows.status}}, {{ui:sessionRows.model}}, {{ui:sessionRows.git}}, {{ui:sessionRows.usage}}, {{ui:sessionRows.organisation}}, {{ui:sessionRows.message}} et {{ui:sessionRows.complete}}. Un aperçu montre tes dernières sessions telles que la liste les affichera.
 

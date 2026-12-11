@@ -12,11 +12,10 @@ import { NotificationMuteToggle } from '../components/notifications/Notification
 import { NotificationTargetLink } from '../components/notifications/NotificationTargetLink'
 import { ProjectMark } from '../components/ProjectMark'
 import { Badge, Banner, ConfirmDialog, EmptyState, Fact, IconButton, Menu, MenuItem } from '../components/ui'
-import { relativeDate } from '../lib/dates'
+import { formatDayTime, relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
 import { isUnread, leaveAfterDelete, useDeleteNotifications, useMarkNotificationsRead, useNotification, useNotificationAction, useNotificationHistory, useNotificationInbox } from '../lib/notifications'
 import { useProjects } from '../lib/projects'
-import { formatDateTime } from '../lib/schedules'
 import { useCurrentUser } from '../lib/session'
 import { useMediaQuery } from '../lib/viewport'
 
@@ -183,7 +182,7 @@ function NotificationDetail({ notification, pressed, onPressedDone, remove, onDe
           </div>
           <dl className="grid gap-x-6 gap-y-1 text-xs text-ink-soft sm:grid-cols-2">
             <Fact label={t('notifications.fact.received')}>
-              <time dateTime={new Date(notification.updatedAt).toISOString()} title={formatDateTime(notification.updatedAt)}>{relativeDate(notification.updatedAt)}</time>
+              <time dateTime={new Date(notification.updatedAt).toISOString()} title={formatDayTime(notification.updatedAt)}>{relativeDate(notification.updatedAt)}</time>
             </Fact>
             {notification.repeatCount > 1 ? (
               <Fact label={t('notifications.fact.repeats')}>

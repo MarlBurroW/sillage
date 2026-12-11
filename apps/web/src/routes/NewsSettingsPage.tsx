@@ -6,7 +6,8 @@ import { Banner, Button, Field, IconButton, Switch, cx } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { useNews, useNewsBrowser, usePreviewFeed, useUpdateNews } from '../lib/news'
 import { useUserSettings } from '../lib/user-settings'
-import { locale, translateError, useTranslate } from '../lib/i18n'
+import { formatDate, formatDateTime } from '../lib/dates'
+import { translateError, useTranslate } from '../lib/i18n'
 
 export function NewsSettingsPage() {
   const t = useTranslate()
@@ -89,7 +90,7 @@ export function NewsSettingsPage() {
                   {articles.items.map((article) => (
                     <SettingsRow key={article.url}
                       title={<a className="truncate text-ink-soft hover:text-accent" href={article.url} target="_blank" rel="noopener noreferrer">{article.title} <ExternalLink size={12} className="inline" /></a>}
-                      detail={`${article.source}${article.publishedAt !== null ? ` · ${new Date(article.publishedAt).toLocaleDateString(locale())}` : ''}`} />
+                      detail={`${article.source}${article.publishedAt !== null ? ` · ${formatDate(article.publishedAt)}` : ''}`} />
                   ))}
                 </SettingsGroup>
               )}
@@ -113,7 +114,7 @@ export function NewsSettingsPage() {
                     // The feed's health goes behind the info icon; a failing feed is flagged by its icon.
                     const health = [
                       status?.error ? translateError(status.error, t('news.feedError')) : null,
-                      status?.checkedAt ? t('news.checked', { date: new Date(status.checkedAt).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }) : null,
+                      status?.checkedAt ? t('news.checked', { date: formatDateTime(status.checkedAt, { dateStyle: 'short', timeStyle: 'short' }) }) : null,
                     ].filter(Boolean).join(' ')
                     return (
                       <SettingsRow key={source.url}

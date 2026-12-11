@@ -14,6 +14,7 @@ import {
 } from '@sillage/protocol'
 import { ApiRequestError } from '../../lib/api'
 import { useProjectDefaults } from '../../lib/user-settings'
+import { formatDateTime } from '../../lib/dates'
 import { locale, useTranslate } from '../../lib/i18n'
 import {
   mergedForImport,
@@ -132,7 +133,7 @@ export function MarkdownEditor({
 function AuthorLine({ author, updatedAt }: { author: InstructionsAuthorDto | null; updatedAt: number | null }) {
   const t = useTranslate()
   if (!author || updatedAt === null) return null
-  const when = new Date(updatedAt).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
+  const when = formatDateTime(updatedAt, { dateStyle: 'medium', timeStyle: 'short' })
   return (
     <span className="text-xs text-ink-faint">
       {author.kind === 'user' ? (

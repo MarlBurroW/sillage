@@ -35,9 +35,10 @@ import { GroupField } from './GroupField'
 import { DecisionSettingsField, decisionSettingsValid } from '../decisions/DecisionSettingsField'
 import { Banner, Button, Field, IconButton, Select, cx } from '../ui'
 import { cronToHuman } from '../../lib/cron'
+import { deviceTimeZone, formatDayTime, fromLocalInput, toLocalInput } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { TEMPLATE_LABELS } from '../../lib/automations'
-import { describeCadence, formatDateTime, useCreateSchedule, useUpdateSchedule, type ScheduleInput } from '../../lib/schedules'
+import { describeCadence, useCreateSchedule, useUpdateSchedule, type ScheduleInput } from '../../lib/schedules'
 import { useUserSettings } from '../../lib/user-settings'
 
 /**
@@ -66,13 +67,6 @@ const CRON_PRESETS: { labelKey: MessageKey; expression: string }[] = [
   { labelKey: 'schedule.form.preset.weekdays', expression: '0 9 * * 1-5' },
   { labelKey: 'schedule.form.preset.weekly', expression: '0 9 * * 1' },
 ]
-
-/** datetime-local field value in device time. */
-function toLocalInput(ts: number): string {
-  const date = new Date(ts)
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
 
 function splitInterval(minutes: number): { value: string; unit: IntervalUnit } {
   if (minutes % 1440 === 0) return { value: String(minutes / 1440), unit: 'days' }
@@ -163,7 +157,7 @@ export function ScheduleDialog({
           ? { kind, expression: cron.trim() }
           : kind === 'windows'
             ? windowsCandidate(windows)
-            : { kind, at: new Date(onceAt).getTime() }
+            : { kind, at: fromLocalInput(onceAt) }
     const parsed = scheduleCadenceSchema.safeParse(candidate)
     return parsed.success ? parsed.data : null
   }, [trigger, kind, intervalValue, intervalUnit, cron, onceAt, windows])
@@ -477,7 +471,7 @@ export function ScheduleDialog({
                     {cadence && nextRun !== null && kind !== 'windows' ? (
                       <p className="text-xs text-ink-faint">
                         {cronHuman ? <span className="text-ink-soft">{cronHuman}. </span> : null}
-                        {t('schedule.form.nextRun', { date: formatDateTime(nextRun) })}
+                        {t('schedule.form.nextRun', { date: formatDayTime(nextRun, kind === 'cron' ? deviceTimeZone() : undefined) })}
                         {kind === 'cron' ? ` ${t('schedule.form.serverClock')}` : null}
                       </p>
                     ) : null}

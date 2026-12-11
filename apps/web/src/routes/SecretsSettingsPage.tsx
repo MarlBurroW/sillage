@@ -5,7 +5,8 @@ import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '..
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useAppSettings } from '../lib/app-settings'
-import { locale, useTranslate } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
 import { useDeleteSecret, usePutSecret, useSecrets } from '../lib/secrets'
 import { useCurrentUser } from '../lib/session'
 
@@ -121,7 +122,7 @@ function SecretRow({ secret }: { secret: Secret }) {
       // depends on the secret.
       detail={[
         usedBy.length > 0 ? t('secrets.usedBy', { servers: usedBy.join(', ') }) : t('secrets.usedBy.none'),
-        t('secrets.updatedAt', { date: new Date(secret.updatedAt).toLocaleString(locale()) }),
+        t('secrets.updatedAt', { date: formatDateTime(secret.updatedAt) }),
       ].join(' · ')}
     >
       <IconButton label={t('secrets.action.delete')} onClick={() => setConfirming(true)} className="hover:text-critical">

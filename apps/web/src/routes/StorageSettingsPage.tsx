@@ -7,7 +7,8 @@ import { AgentIcon } from '../components/AgentIcon'
 import { Banner, Button, Card, EmptyState, IconButton, InfoHint, Segmented, Select, Switch, cx } from '../components/ui'
 import { Tooltip } from '../components/ui/Tooltip'
 import { formatBytes } from '../lib/attachments'
-import { locale, useTranslate, type MessageKey } from '../lib/i18n'
+import { formatDate } from '../lib/dates'
+import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
 import { useCancelCompaction, useScheduleCompaction, useStorage, useStorageTask, useUpdateStorageSettings } from '../lib/storage'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
@@ -222,7 +223,7 @@ function Heaviest({ data }: { data: StorageDto }) {
                   <span className="truncate">{entry.title || t('storage.untitled')}</span><ArrowUpRight size={12} className="shrink-0 text-ink-faint" />
                 </Link>
                 <span className="block truncate text-xs text-ink-faint">
-                  {[entry.projectName, new Date(entry.updatedAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }), entry.archived ? t('storage.archived') : null].filter(Boolean).join(' · ')}
+                  {[entry.projectName, formatDate(entry.updatedAt, { day: 'numeric', month: 'short' }), entry.archived ? t('storage.archived') : null].filter(Boolean).join(' · ')}
                 </span>
               </div>
               <div className="flex flex-col items-end gap-1.5">

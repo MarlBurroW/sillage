@@ -12,8 +12,9 @@ import {
   type ScheduleWindowsCadence,
 } from '@sillage/protocol'
 import { Button, IconButton, InfoHint, Segmented, Select, cx } from '../ui'
+import { formatDayTime, homeTimeZone } from '../../lib/dates'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
-import { formatDateTime, weekdayName } from '../../lib/schedules'
+import { weekdayName } from '../../lib/schedules'
 
 /**
  * Editor for a time-window cadence: one block per rule, whose runs add up. Number fields stay as
@@ -53,17 +54,12 @@ const PROBLEM_LABELS: Record<NonNullable<ReturnType<typeof windowRuleProblem>>, 
 let keys = 0
 const nextKey = () => `rule-${++keys}`
 
-/** The browser's zone: “9:00” means the user's 9:00, whatever the server's clock. */
-export function deviceTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone
-}
-
 function newRule(): WindowRuleDraft {
   return { key: nextKey(), days: [...ALL_WEEK_DAYS], allDay: true, from: '09:00', to: '12:00', mode: 'random', count: '3', per: 'day', minGap: '', minutes: '60', jitter: '' }
 }
 
 export function windowsDraftFrom(cadence: ScheduleWindowsCadence | null): WindowsDraft {
-  if (!cadence) return { rules: [newRule()], timeZone: deviceTimeZone(), seed: newScheduleSeed() }
+  if (!cadence) return { rules: [newRule()], timeZone: homeTimeZone(), seed: newScheduleSeed() }
   return {
     timeZone: cadence.timeZone,
     seed: cadence.seed,
@@ -129,7 +125,7 @@ export function WindowsCadenceField({
   const setRule = (key: string, patch: Partial<WindowRuleDraft>) =>
     onChange({ ...value, rules: value.rules.map((rule) => (rule.key === key ? { ...rule, ...patch } : rule)) })
   const drawn = value.rules.some((rule) => rule.mode === 'random' || rule.jitter.trim())
-  const device = deviceTimeZone()
+  const home = homeTimeZone()
 
   return (
     <div className="flex flex-col gap-3">
@@ -264,9 +260,9 @@ export function WindowsCadenceField({
           <Plus size={15} />
           {t('schedule.windows.add')}
         </Button>
-        {value.timeZone !== device ? (
-          <button type="button" className="text-xs text-accent underline underline-offset-2" onClick={() => onChange({ ...value, timeZone: device })}>
-            {t('schedule.windows.useDeviceZone', { zone: device })}
+        {value.timeZone !== home ? (
+          <button type="button" className="text-xs text-accent underline underline-offset-2" onClick={() => onChange({ ...value, timeZone: home })}>
+            {t('schedule.windows.useHomeZone', { zone: home })}
           </button>
         ) : null}
       </div>
@@ -275,7 +271,7 @@ export function WindowsCadenceField({
         <div className="flex items-start gap-2 text-xs text-ink-faint">
           <p className="min-w-0 flex-1">
             {t('schedule.windows.upcoming', { zone: value.timeZone })}{' '}
-            <span className="text-ink-soft">{upcoming.map((run) => formatDateTime(run, value.timeZone)).join(' · ')}</span>
+            <span className="text-ink-soft">{upcoming.map((run) => formatDayTime(run, value.timeZone)).join(' · ')}</span>
           </p>
           {drawn ? (
             <IconButton type="button" label={t('schedule.windows.redraw')} size="sm" onClick={() => onChange({ ...value, seed: newScheduleSeed() })}>

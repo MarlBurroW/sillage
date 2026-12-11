@@ -58,7 +58,8 @@ export function foldForMatch(text: string): string {
   let folded = ''
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index] as string
-    folded += char.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()[0] ?? char
+    // Most letters of an accented text are plain: decomposing those too made it eight times slower.
+    folded += char <= '\x7f' ? char.toLowerCase() : char.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()[0] ?? char
   }
   return folded
 }

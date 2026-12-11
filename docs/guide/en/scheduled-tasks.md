@@ -89,9 +89,10 @@ with the time of day. A window whose end comes before its start crosses midnight
 06:00.
 
 Random times are drawn once and kept: the form lists the next runs, which are the ones Sillage
-will use, and {{ui:schedule.windows.redraw}} draws others. Hours are read in your device's time
-zone when you create the task, shown next to the list; if you later edit the task from another time
-zone, the form offers to switch.
+will use, and {{ui:schedule.windows.redraw}} draws others. Hours are read in your
+[time zone](appearance-and-preferences.md#language-time-zone-and-time-format) when you create the
+task, shown next to the list; if yours is another one when you later edit the task, the form offers
+to switch.
 
 ## Check first, wake the agent when needed
 

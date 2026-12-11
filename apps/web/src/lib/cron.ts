@@ -1,5 +1,6 @@
 import { Cron } from 'croner'
 import cronstrue from 'cronstrue/i18n'
+import { twelveHourClock } from './dates'
 
 /**
  * Readable cron description and next occurrences. A bare `45 4 * * *` input hides typos until the
@@ -15,7 +16,7 @@ export function cronToHuman(expression: string, locale: string): string | null {
   try {
     return cronstrue.toString(expression, {
       locale,
-      use24HourTimeFormat: true,
+      use24HourTimeFormat: !twelveHourClock(),
       throwExceptionOnParseError: true,
     })
   } catch {

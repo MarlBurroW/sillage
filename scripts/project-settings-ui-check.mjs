@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { checkAppearance } from './appearance-navigation-flow.mjs'
+import { checkGeneral } from './general-settings-flow.mjs'
 import { checkSchedule } from './schedule-navigation-flow.mjs'
 import { checkSettingsMenu } from './settings-menu-flow.mjs'
 
@@ -152,6 +153,7 @@ try {
     await checkSettingsMenu(context, origin, width, 'server', shots)
     await check(context, origin, project, width, 'server')
     await checkAppearance(context, origin, width, 'server', shots)
+    await checkGeneral(context, origin, width, 'server', shots)
     await checkSchedule(context, origin, project, width, 'server', shots)
     await context.close()
   }
@@ -204,9 +206,10 @@ try {
   await checkSettingsMenu(context, deskOrigin, 1280, 'desktop', shots)
   await check(context, deskOrigin, project, 1280, 'desktop')
   await checkAppearance(context, deskOrigin, 1280, 'desktop', shots)
+  await checkGeneral(context, deskOrigin, 1280, 'desktop', shots)
   await checkSchedule(context, deskOrigin, project, 1280, 'desktop', shots)
   await context.close()
-  console.log('Automation navigation, drafts, bench actions, failed-save retry and persistence passed; Schedule tabs, drafts, validation, script trial, persistence and webhook creation passed; Appearance categories and persistence passed; project settings UI passed: Server desktop/mobile, Desktop profile, read-only member, deletion, deep links, history, drafts, memory pagination/search/save, fixed navigation.')
+  console.log('Automation navigation, drafts, bench actions, failed-save retry and persistence passed; Schedule tabs, drafts, validation, script trial, persistence and webhook creation passed; Appearance categories and persistence passed; General language, time zone and clock passed; project settings UI passed: Server desktop/mobile, Desktop profile, read-only member, deletion, deep links, history, drafts, memory pagination/search/save, fixed navigation.')
 } finally {
   await browser?.close()
   for (const child of children.reverse()) if (child.exitCode === null) { child.kill('SIGTERM'); await Promise.race([once(child, 'exit'), delay(5000)]) }

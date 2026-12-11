@@ -4,7 +4,8 @@ import type { AntigravityAccount, AntigravityAuthMethod } from '@sillage/protoco
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, cx } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
-import { locale, useTranslate } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
 import {
   useAntigravityCallback,
   useAntigravityAccounts,
@@ -156,7 +157,7 @@ function AccountRow({ account, onSignIn }: { account: AntigravityAccount; onSign
       </>}
       detail={ready
         ? [account.email, account.plan, t(account.authMode === 'oauth-business' ? 'antigravityAccounts.method.business' : account.authMode === 'agent-platform' ? 'antigravityAccounts.method.platform' : account.authMode === 'gemini-api-key' ? 'antigravityAccounts.method.key' : 'antigravityAccounts.method.personal')].filter(Boolean).join(' · ')
-        : t('antigravityAccounts.updatedAt', { date: new Date(account.updatedAt).toLocaleString(locale()) })}
+        : t('antigravityAccounts.updatedAt', { date: formatDateTime(account.updatedAt) })}
     >
       {ready ? (
         <IconButton label={t('antigravityAccounts.action.logout')} disabled={logout.isPending} onClick={() => logout.mutate()}>

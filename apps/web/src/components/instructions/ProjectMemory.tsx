@@ -1,7 +1,8 @@
 import { ArrowLeft, Brain, Plus, ChevronRight, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { MAX_MEMORY_FILE_CHARS, MEMORY_INDEX_FILE, type MemoryFileDto, type MemoryMode } from '@sillage/protocol'
-import { locale, useTranslate } from '../../lib/i18n'
+import { formatDate, formatDateTime } from '../../lib/dates'
+import { useTranslate } from '../../lib/i18n'
 import {
   memoryDescription,
   useDeleteMemoryFile,
@@ -57,7 +58,7 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
                 <HowItWorks items={MEMORY_HELP} />
                 {data?.canEdit ? <ChoiceList label={t('memory.mode')} value={data.mode} options={modes} onChange={(mode) => setMode.mutate(mode)} /> : null}
                 {data ? <p className="break-all font-mono text-xs text-ink-faint">{data.dir}</p> : null}
-                {data?.importedFrom ? <p className="text-xs text-ink-faint">{t('memory.imported', { dir: data.importedFrom.dir, when: new Date(data.importedFrom.at).toLocaleDateString(locale()) })}</p> : null}
+                {data?.importedFrom ? <p className="text-xs text-ink-faint">{t('memory.imported', { dir: data.importedFrom.dir, when: formatDate(data.importedFrom.at) })}</p> : null}
               </div>
             </div>
             {data?.mode === 'native' ? <Banner tone="info">{t('memory.native.notice')}</Banner> : null}
@@ -131,7 +132,7 @@ function PersonalMemoryControls() {
       <summary className="cursor-pointer text-sm">{t('discussions.memory.history')}</summary>
       <p className="mt-2 text-xs text-ink-faint">{t('discussions.memory.historyHint')}</p>
       <div className="mt-3 max-h-80 overflow-y-auto">{data?.changes?.map(change => <details key={change.id} className="border-t border-line py-2 text-xs">
-        <summary className="cursor-pointer break-all">{change.file} · {new Date(change.createdAt).toLocaleString(locale())}</summary>
+        <summary className="cursor-pointer break-all">{change.file} · {formatDateTime(change.createdAt)}</summary>
         <p className="mt-3 font-medium">{t('discussions.memory.before')}</p><pre className="my-2 whitespace-pre-wrap break-words font-mono text-ink-soft">{change.before ?? t('discussions.memory.absent')}</pre>
         <p className="font-medium">{t('discussions.memory.after')}</p><pre className="my-2 whitespace-pre-wrap break-words font-mono text-ink-soft">{change.after ?? t('discussions.memory.absent')}</pre>
       </details>)}</div>

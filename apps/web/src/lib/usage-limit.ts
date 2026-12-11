@@ -1,16 +1,6 @@
 import type { UsageLimitResumeReason, UsageLimitStopDetails } from '@sillage/protocol'
-import { locale, translate, type MessageKey } from './i18n'
-
-/** Time of day, with the date when it is not today: a weekly limit lifts days later. */
-export function formatLimitMoment(ts: number): string {
-  const date = new Date(ts)
-  const sameDay = date.toDateString() === new Date().toDateString()
-  return date.toLocaleString(locale(), {
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(sameDay ? {} : { day: 'numeric', month: 'short' }),
-  })
-}
+import { formatMoment } from './dates'
+import { translate, type MessageKey } from './i18n'
 
 const REASONS: Partial<Record<UsageLimitResumeReason, MessageKey>> = {
   disabled: 'usageLimit.reason.disabled',
@@ -28,10 +18,10 @@ export function describeLimitReason(reason: UsageLimitResumeReason | null): stri
 /** One line shared by the thread notice and the toast: when the limit lifts, and whether the session resumes. */
 export function describeUsageLimitStop(details: UsageLimitStopDetails): string {
   if (details.resumeAt !== null && details.resetsAt !== null) {
-    return translate('usageLimit.stop.resume', { reset: formatLimitMoment(details.resetsAt), resume: formatLimitMoment(details.resumeAt) })
+    return translate('usageLimit.stop.resume', { reset: formatMoment(details.resetsAt), resume: formatMoment(details.resumeAt) })
   }
   const reason = describeLimitReason(details.reason)
-  if (details.resetsAt !== null) return translate('usageLimit.stop.noResume', { reset: formatLimitMoment(details.resetsAt), reason })
+  if (details.resetsAt !== null) return translate('usageLimit.stop.noResume', { reset: formatMoment(details.resetsAt), reason })
   return translate('usageLimit.stop.unknown', { reason })
 }
 

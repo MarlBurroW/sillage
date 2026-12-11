@@ -8,7 +8,8 @@ import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settin
 import { Badge, Banner, Button, ConfirmDialog, IconButton } from '../components/ui'
 import { api } from '../lib/api'
 import { useDesktopUpdate, type DesktopUpdates } from '../lib/desktop-updates'
-import { locale, useTranslate, type MessageKey } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate, type MessageKey } from '../lib/i18n'
 import { RELEASE_NOTES_PATH } from '../lib/release-notes'
 import { useCurrentUser } from '../lib/session'
 import { useUpdateOnboarding, useUserSettings } from '../lib/user-settings'
@@ -140,7 +141,7 @@ export function AboutSection() {
           status={<span className="text-sm text-ink">{info?.latest ?? '·'}</span>}
         />
         <SettingsRow icon={<Calendar size={16} />} title={t('about.build')}
-          status={<time dateTime={__BUILD_TIME__} className="text-sm text-ink">{new Date(__BUILD_TIME__).toLocaleString(locale())}</time>} />
+          status={<time dateTime={__BUILD_TIME__} className="text-sm text-ink">{formatDateTime(__BUILD_TIME__)}</time>} />
         {/* Every version's notes, not only those of an update: what the installed one brought too. */}
         <SettingsRow icon={<ScrollText size={16} />} title={t('settings.section.releaseNotes')}>
           <IconButton size="sm" label={t('settings.section.releaseNotes')} onClick={() => navigate(RELEASE_NOTES_PATH)}><ChevronRight size={15} /></IconButton>

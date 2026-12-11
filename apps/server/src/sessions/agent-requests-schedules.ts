@@ -37,6 +37,7 @@ import { HttpError } from '../http/errors.js'
 import { assertTokenExecution } from '../http/v1/execution-policy.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import { createScheduledTask, readCadence, updateScheduledTask, type ScheduledTaskInput } from '../scheduler/tasks.js'
+import { readUserSettings } from '../settings/user-settings.js'
 import { describeEffort, describeModel, describePermissions, type LaunchConfigs } from './agent-requests-models.js'
 import { describeZod, Refusal, type Requester } from './agent-requests-shared.js'
 
@@ -61,6 +62,11 @@ export class ScheduleRequests {
 
   setScheduler(scheduler: Pick<TaskScheduler, 'runNow'>): void {
     this.scheduler = scheduler
+  }
+
+  /** Where « 9:00 » is 9:00 for the person asking: the zone they chose, else the server's. */
+  private homeTimeZone(requester: Requester): string {
+    return readUserSettings(this.ctx.db, requester.userId).timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   }
 
   /**
@@ -104,7 +110,7 @@ export class ScheduleRequests {
       )
     }
 
-    const cadence = parseAgentCadence(payload)
+    const cadence = parseAgentCadence(payload, this.homeTimeZone(requester))
     const maxDurationMinutes = readDuration(payload.max_duration_minutes ?? DEFAULT_SCHEDULE_DURATION_MINUTES)
     const overlap = readOverlap(payload.overlap ?? 'skip')
     const checkScript = readCheckScript(payload.check_script ?? null)
@@ -224,7 +230,7 @@ export class ScheduleRequests {
       if (cadenceKeys.length > 0) {
         // New windows keep the zone they were read in, unless another is given.
         const timezone = given('timezone') ? payload.timezone : current.kind === 'windows' ? current.timeZone : undefined
-        patch.cadence = parseAgentCadence({ ...payload, timezone })
+        patch.cadence = parseAgentCadence({ ...payload, timezone }, this.homeTimeZone(requester))
       } else if (current.kind === 'windows') {
         let next = current
         if (given('timezone')) {
@@ -528,7 +534,7 @@ function describeTiming(cadence: ScheduleCadence, nextRunAt: number | null): str
 }
 
 /** Agent cadence: exactly one of `every_minutes`, `cron`, `at`, `windows`. Flat parameters rather than discriminated objects match familiar `CronCreate` and reduce model mistakes. */
-function parseAgentCadence(payload: Record<string, unknown>): ScheduleCadence {
+function parseAgentCadence(payload: Record<string, unknown>, homeTimeZone: string): ScheduleCadence {
   const given = ['every_minutes', 'cron', 'at', 'windows'].filter(
     (key) => payload[key] !== undefined && payload[key] !== null && payload[key] !== '',
   )
@@ -537,7 +543,7 @@ function parseAgentCadence(payload: Record<string, unknown>): ScheduleCadence {
       'Provide exactly one cadence: `every_minutes` (interval), `cron` (five-field pattern), `at` (single ISO 8601 date and time) or `windows` (runs placed in time windows).',
     )
   }
-  if (given[0] === 'windows') return parseAgentWindows(payload.windows, payload.timezone)
+  if (given[0] === 'windows') return parseAgentWindows(payload.windows, payload.timezone || homeTimeZone)
 
   let candidate: unknown
   if (given[0] === 'every_minutes') {
@@ -579,15 +585,12 @@ function parseAgentCadence(payload: Record<string, unknown>): ScheduleCadence {
  * shape, with the same 15-minute floor as intervals: a random rule left to its automatic spacing
  * gets that floor instead, when it fits.
  */
-function parseAgentWindows(raw: unknown, rawTimeZone: unknown): ScheduleCadence {
+function parseAgentWindows(raw: unknown, timeZone: unknown): ScheduleCadence {
   if (!Array.isArray(raw) || raw.length === 0) {
     throw new Refusal('`windows` must be a non-empty array of windows such as `{ "from": "09:00", "to": "12:00", "times": 5 }`.')
   }
-  const timeZone = rawTimeZone === undefined || rawTimeZone === null || rawTimeZone === ''
-    ? Intl.DateTimeFormat().resolvedOptions().timeZone
-    : rawTimeZone
   if (typeof timeZone !== 'string' || !isTimeZone(timeZone)) {
-    throw new Refusal(`Unknown \`timezone\` “${String(rawTimeZone)}”: use an IANA name such as Europe/Paris.`)
+    throw new Refusal(`Unknown \`timezone\` “${String(timeZone)}”: use an IANA name such as Europe/Paris.`)
   }
 
   const rules = raw.map((entry: unknown, index): ScheduleWindowRule => {

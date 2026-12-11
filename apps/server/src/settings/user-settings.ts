@@ -270,6 +270,13 @@ export function writeSearchEngine(db: Db, userId: string, searchEngine: SearchEn
     .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
 }
 
+/** How dates are written: the zone (`null` follows each device) and the clock (`null` follows the language). */
+export function writeDateFormat(db: Db, userId: string, format: Partial<Pick<UserSettingsDto, 'timeZone' | 'clock'>>): void {
+  const data = JSON.stringify({ ...readUserSettings(db, userId), ...format })
+  db.insert(userSettings).values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
+}
+
 /** `null` returns to Claude FM. */
 export function writeRadioUrl(db: Db, userId: string, radioUrl: string | null): void {
   const data = JSON.stringify({ ...readUserSettings(db, userId), radioUrl })

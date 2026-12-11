@@ -24,6 +24,7 @@ import {
   writeShareOptions,
 } from '../../lib/benchmarks'
 import { useCopy } from '../../lib/clipboard'
+import { formatDate, formatDateTime } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { useCapability } from '../../lib/instance'
 import { AgentIcon } from '../AgentIcon'
@@ -375,16 +376,15 @@ function LinkRow({ link, stale, refreshing, onRefresh, onRevoke }: {
 }) {
   const t = useTranslate()
   const copy = useCopy()
-  const lang = locale()
   return (
     <li className="flex flex-wrap items-center gap-2 py-3" data-share-link={link.id}>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{link.title}</p>
         {link.url ? <a href={link.url} target="_blank" rel="noreferrer" className="block truncate text-xs text-accent hover:underline">{link.url}</a> : null}
         <p className="mt-0.5 text-xs text-ink-faint">
-          {t('export.links.created', { date: new Date(link.createdAt).toLocaleDateString(lang) })}
-          {link.refreshedAt ? ` · ${t('benchmark.share.links.refreshed', { date: new Date(link.refreshedAt).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }) })}` : ''}
-          {' · '}{t('export.expiry')}: {link.expiresAt ? new Date(link.expiresAt).toLocaleDateString(lang) : t('export.expiry.never')}
+          {t('export.links.created', { date: formatDate(link.createdAt) })}
+          {link.refreshedAt ? ` · ${t('benchmark.share.links.refreshed', { date: formatDateTime(link.refreshedAt, { dateStyle: 'medium', timeStyle: 'short' }) })}` : ''}
+          {' · '}{t('export.expiry')}: {link.expiresAt ? formatDate(link.expiresAt) : t('export.expiry.never')}
         </p>
         {link.refreshable
           ? (stale ? <p className="mt-0.5 text-xs sg-notice sg-notice-caution sg-notice-message" data-share-link-stale>{t('benchmark.share.links.stale')}</p> : null)

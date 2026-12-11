@@ -2989,9 +2989,10 @@ with the time of day. A window whose end comes before its start crosses midnight
 06:00.
 
 Random times are drawn once and kept: the form lists the next runs, which are the ones Sillage
-will use, and **Draw other times** draws others. Hours are read in your device's time
-zone when you create the task, shown next to the list; if you later edit the task from another time
-zone, the form offers to switch.
+will use, and **Draw other times** draws others. Hours are read in your
+[time zone](appearance-and-preferences.md#language-time-zone-and-time-format) when you create the
+task, shown next to the list; if yours is another one when you later edit the task, the form offers
+to switch.
 
 ### Check first, wake the agent when needed
 
@@ -3812,7 +3813,7 @@ Sillage applies one rule to everything that has a scope:
 | --- | --- | --- |
 | Global: the whole instance | Administrators | Accounts, dictation, archiving and storage, agent tools, secrets, OpenCode providers, the session limit, global instructions, global MCP servers and skills, installing and updating the agent CLIs and renewing their host sign-in |
 | Project | The project's owner, administrator or not | The project's name, folder, visibility and defaults, its instructions, memory, skills, MCP servers and browser profiles, its worktrees settings |
-| Personal | Each account | Appearance, language, notifications, sounds, defaults for new conversations, extra agent accounts, git credentials, the status line |
+| Personal | Each account | Appearance, language, time zone, notifications, sounds, defaults for new conversations, extra agent accounts, git credentials, the status line |
 
 Members of a shared project read its configuration and work in it: they start sessions, use the board, run actions, open terminals and files, use worktrees and scheduled tasks. They do not change the project's settings. An administrator has no special right in a project they do not own, and cannot even see another account's private project.
 
@@ -3858,17 +3859,26 @@ Sessions, extra agent accounts, git credentials and preferences follow the accou
 
 ## Set your appearance and personal preferences
 
-> Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.
+> Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio, news feeds and dictation.
 
+- Where: **Settings › General** (address in Sillage `/settings/general`)
 - Where: **Settings › Appearance** (address in Sillage `/settings/apparence`)
 - Where: **Settings › Sounds** (address in Sillage `/settings/sons`)
 - Where: **Settings › Radio** (address in Sillage `/settings/radio`)
 - Where: **Settings › News** (address in Sillage `/settings/veille`)
 - Where: **Settings › Dictation** (address in Sillage `/settings/dictee`)
-- Who: Appearance, language, sounds, radio and news belong to each account (language and sounds to each device). The dictation provider is global, so an administrator sets it; anyone dictates.
+- Who: Each account sets its own. The interface language and the sounds belong to each device. The dictation provider is global, so an administrator sets it; anyone dictates.
 - Editions: Desktop and Server
 
 Most of Sillage's look and behaviour is yours to set, and the settings follow your account, so another person on the same instance keeps their own. Two are tied to the device instead: the interface language and the sounds. This page walks through them. Notifications have their own page: see [activity-and-notifications](activity-and-notifications.md).
+
+### Language, time zone and time format
+
+Open **Settings › General**.
+
+- **Language** offers English and Français, each named in its own language. It applies to the interface only: agents keep answering in theirs. The choice is made on each device.
+- **Time zone** follows the device by default. Choose a city to read every date on its clock wherever you are, for instance home's while you travel. The time windows of the [tasks you schedule](scheduled-tasks.md#runs-in-time-windows) start from it too.
+- **Time format**: **24 h**, **12 h**, or **Automatic**, which writes times as the interface language does. The current time shows beside it.
 
 ### Appearance
 
@@ -3880,9 +3890,8 @@ The **Appearance** entry in the rail, above **Settings**, opens a short panel ov
 
 On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
 
-#### Interface: language, theme and session list
+#### Interface: theme and session list
 
-- **Language.** **Language** offers English and Français, each named in its own language. It applies to the interface only: messages written by the agents stay in their own language. The choice is made on each device.
 - **Theme.** **Theme and colors** offers **Light**, **Dark** and **High contrast dark**. For the light and dark themes, pick a colour preset, or open **Fine-tune colors** to set the **Hue** (it drives surfaces and the accent), the **Tint** and the **Brightness**. The high contrast theme is neutral by design: only brightness changes it.
 - **Session list.** **Session list** chooses what each session shows in the navigation column. Pick one of nine presets: **Minimal**, **Standard** (the default), **Status in words**, **Model and account**, **Git**, **Usage**, **Organization**, **Last message** and **Complete**. A preview shows your latest sessions as the list will display them.
 

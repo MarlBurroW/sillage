@@ -39,6 +39,8 @@ function detect(): Locale {
  * missing, so raw keys cannot appear.
  */
 let current: Locale = FALLBACK
+/** What the texts on screen were written with: a new object whenever they must be written again. */
+let writing: { language: Locale } = { language: FALLBACK }
 /** Requested language whose catalog is loading, for pending state. */
 let pending: Locale | null = null
 /** Latest request: a more recent click wins over a slower load. */
@@ -51,6 +53,7 @@ function notify(): void {
 
 function apply(next: Locale): void {
   current = next
+  writing = { language: next }
   // `lang` controls hyphenation, speech synthesis, and browser spellchecking: keeping the previous
   // value would apply English rules to French text.
   document.documentElement.lang = next
@@ -58,11 +61,20 @@ function apply(next: Locale): void {
 
 /**
  * Current language, directly usable as an `Intl` locale: both catalog codes are recognized, so
- * dates and numbers use `toLocaleString(locale())` without a mapping table. Dates need no separate
- * subscription: `useTranslate()` already subscribes the component and its rerender reformats them.
+ * numbers use `toLocaleString(locale())` without a mapping table. Dates go through `lib/dates`,
+ * which also knows the account's time zone and clock.
  */
 export function locale(): Locale {
   return current
+}
+
+/**
+ * Writes every text again although the language stays: dates now read another way. Components need
+ * no subscription of their own, `useTranslate()` gives them this one.
+ */
+export function textsChanged(): void {
+  writing = { language: current }
+  notify()
 }
 
 /** A count written the active language's way: “1 500” in French, “1,500” in English. */
@@ -167,20 +179,24 @@ export function translate(key: MessageKey, params?: MessageParams): string {
 }
 
 /**
- * Translation subscribed to the current language: changing it rerenders users without a context
- * provider. The function deliberately changes identity with language. Returning stable `translate`
- * would leave `useMemo(..., [t])` unchanged and freeze memoized labels in the previous language. A
- * changing identity makes `[t]` sufficient and hook dependency rules accurate.
+ * Translation subscribed to the current language and to how dates read: changing either rerenders
+ * users without a context provider. The function deliberately changes identity with them. Returning
+ * stable `translate` would leave `useMemo(..., [t])` unchanged and freeze memoized labels in the
+ * previous language. A changing identity makes `[t]` sufficient and hook dependency rules accurate.
  */
 export function useTranslate(): (key: MessageKey, params?: MessageParams) => string {
-  const active = useSyncExternalStore(subscribe, locale, () => FALLBACK)
+  const active = useSyncExternalStore(subscribe, currentWriting, currentWriting)
   return useCallback(
     (key: MessageKey, params?: MessageParams) => {
-      const catalog = catalogFor(active)
+      const catalog = catalogFor(active.language)
       return interpolate(catalog[key] ?? catalogFor(FALLBACK)[key], params)
     },
     [active],
   )
+}
+
+function currentWriting(): { language: Locale } {
+  return writing
 }
 
 /**

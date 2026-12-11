@@ -2,7 +2,8 @@ import { MessageSquareReply } from 'lucide-react'
 import { useState } from 'react'
 import { MAX_BENCHMARK_PROMPT_CHARS, canFollowUp, type BenchmarkDto, type BenchmarkFollowUp, type BenchmarkRunDto } from '@sillage/protocol'
 import { RUN_STATUS_LABELS, RUN_TONES, useFollowUpBenchmarkRuns } from '../../lib/benchmarks'
-import { locale, useTranslate } from '../../lib/i18n'
+import { formatDateTime } from '../../lib/dates'
+import { useTranslate } from '../../lib/i18n'
 import { Banner, ConfirmDialog, Popover, cx } from '../ui'
 
 /** Follow-ups of one run, or of every run of a variant on its median line, each with its run. */
@@ -56,7 +57,7 @@ export function FollowUpBadge({ entries, className }: { entries: FollowUpEntry[]
             <p className="text-[0.6875rem] text-ink-faint">
               {[
                 entry.repetition !== null ? t('benchmark.table.repetition', { n: entry.repetition }) : null,
-                new Date(entry.followUp.sentAt).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }),
+                formatDateTime(entry.followUp.sentAt, { dateStyle: 'medium', timeStyle: 'short' }),
               ].filter(Boolean).join(' · ')}
             </p>
             <p className="mt-0.5 text-sm whitespace-pre-wrap text-ink">{entry.followUp.text}</p>

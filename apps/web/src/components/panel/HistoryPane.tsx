@@ -5,16 +5,12 @@ import type { EditTurn, EditedFile } from '../../lib/chat-fold'
 import { parseUnifiedDiff } from '../../lib/diff'
 import { useEditDiff } from '../../lib/edits'
 import { languageFromPath } from '../../lib/highlight'
-import { locale, useTranslate } from '../../lib/i18n'
+import { formatTime } from '../../lib/dates'
+import { useTranslate } from '../../lib/i18n'
 import { DiffHunks } from '../DiffHunks'
 import { HighlightedCode } from '../chat/HighlightedCode'
 import { cx } from '../ui'
 import { ACTIONS, SectionTitle } from './diff-parts'
-
-/** Time only: history covers one conversation rather than successive days. */
-function formatTime(ts: number): string {
-  return new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
-}
 
 /**
  * Agent-written changes by turn, derived from the log rather than repository. This is history, not

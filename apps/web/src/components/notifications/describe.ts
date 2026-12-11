@@ -4,7 +4,8 @@ import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/attachments'
 import { browserError, browserProfilePath } from '../../lib/browsers'
 import { openDecision } from '../../lib/decisions'
-import { locale, type MessageKey, type translate } from '../../lib/i18n'
+import { formatDate } from '../../lib/dates'
+import { type MessageKey, type translate } from '../../lib/i18n'
 import { describeUsageLimitStop } from '../../lib/usage-limit'
 import { toastQuestion } from '../decisions/decision-text'
 
@@ -124,7 +125,7 @@ export function describeNotification(notification: InAppNotification, t: typeof 
       return {
         icon: KeyRound,
         title: t('claudeAccounts.host.attention'),
-        headline: t('claudeAccounts.host.expires', { date: new Date(notification.loginExpiresAt).toLocaleDateString(locale()) }),
+        headline: t('claudeAccounts.host.expires', { date: formatDate(notification.loginExpiresAt) }),
         detail: t('claudeAccounts.host.estimate'),
         openLabel: t('claudeAccounts.host.open'),
         target: { to: '/settings/comptes-claude' },

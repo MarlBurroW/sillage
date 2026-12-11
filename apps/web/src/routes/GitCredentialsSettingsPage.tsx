@@ -4,7 +4,8 @@ import type { GitCredential } from '@sillage/protocol'
 import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
-import { locale, useTranslate } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
 import {
   GITHUB_HOST,
   useDeleteGitCredential,
@@ -123,7 +124,7 @@ function CredentialRow({ credential }: { credential: GitCredential }) {
       title={<span className="truncate font-mono">{credential.host}</span>}
       detail={[
         t('gitCredentials.username.value', { username: credential.username }),
-        t('gitCredentials.updatedAt', { date: new Date(credential.updatedAt).toLocaleString(locale()) }),
+        t('gitCredentials.updatedAt', { date: formatDateTime(credential.updatedAt) }),
       ].join(' · ')}
     >
       <IconButton label={t('gitCredentials.action.delete')} onClick={() => setConfirming(true)} className="hover:text-critical">

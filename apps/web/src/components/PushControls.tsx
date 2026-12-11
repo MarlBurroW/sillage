@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { toastPrefs, type NotificationKind, type PushDeliveryDto, type PushDeviceDto, type PushServiceKind } from '@sillage/protocol'
 import { ApiRequestError } from '../lib/api'
+import { formatDate } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import {
   pushAvailability,
@@ -149,7 +150,7 @@ function Devices() {
           key={device.endpoint}
           icon={<Smartphone size={16} />}
           title={<>{describeDevice(device.userAgent)}{device.endpoint === data.current ? <Badge tone="accent">{t('push.devices.current')}</Badge> : null}</>}
-          detail={t('push.devices.meta', { service: SERVICES[device.service], date: new Date(device.createdAt).toLocaleDateString() })}
+          detail={t('push.devices.meta', { service: SERVICES[device.service], date: formatDate(device.createdAt) })}
         >
           <IconButton size="sm" label={t('push.devices.remove')} disabled={remove.isPending} onClick={() => remove.mutate(device.endpoint)}>
             <Trash2 size={14} />

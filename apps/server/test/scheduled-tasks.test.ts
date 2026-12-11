@@ -37,6 +37,7 @@ import type { LaunchConfigs } from '../src/sessions/agent-requests-models.js'
 import { ScheduleRequests } from '../src/sessions/agent-requests-schedules.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { Notifications, OutgoingNotification } from '../src/notifications/dispatcher.js'
+import { writeDateFormat } from '../src/settings/user-settings.js'
 
 const MINUTE = 60_000
 
@@ -426,6 +427,13 @@ test('schedule_task creates a task from a session, within the agent guard rails'
   // Automatic spacing would be 18 minutes; agents keep the 15-minute floor, which already holds.
   assert.deepEqual(stored.rules, [{ days: [1, 2, 3, 4, 5, 6, 7], from: '09:00', to: '12:00', mode: 'random', count: 5, per: 'day' }])
   db.delete(scheduledTasks).where(eq(scheduledTasks.id, windowsRow.id)).run()
+
+  // Without a zone, the hours are read in the one the account chose.
+  writeDateFormat(db, 'owner', { timeZone: 'Asia/Tokyo' })
+  await mcp('parent', { name: 'Tokyo', prompt: 'x', windows: [{ from: '09:00', to: '12:00', times: 5 }] })
+  const atHome = db.select().from(scheduledTasks).where(eq(scheduledTasks.name, 'Tokyo')).get()!
+  assert.equal(JSON.parse(atHome.cadence).timeZone, 'Asia/Tokyo')
+  db.delete(scheduledTasks).where(eq(scheduledTasks.id, atHome.id)).run()
 
   const crowded = await mcp('parent', { name: 'x', prompt: 'x', windows: [{ from: '09:00', to: '10:00', times: 10 }] })
   assert.equal(crowded.isError, true)

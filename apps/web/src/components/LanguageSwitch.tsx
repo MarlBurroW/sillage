@@ -3,7 +3,7 @@ import { LOCALES, LOCALE_LABELS, setLocale, useLocale, usePendingLocale } from '
 import { cx } from './ui'
 
 /**
- * Language choice for screens shown before Appearance settings are reachable (sign-in, first-run
+ * Language choice for screens shown before General settings are reachable (sign-in, first-run
  * tour): someone facing an interface in a language they do not read needs it immediately. Same
  * mechanism as settings, and like them it applies to this device only.
  */

@@ -89,9 +89,9 @@ début passe minuit, comme de 22:00 à 06:00.
 
 Les heures tirées au hasard le sont une fois pour toutes : le formulaire liste les prochaines
 exécutions, celles que Sillage utilisera, et **Tirer d’autres horaires** en tire d’autres. Les
-heures sont lues dans le fuseau de ton appareil au moment de créer la tâche, affiché à côté de la
-liste ; si tu modifies la tâche plus tard depuis un autre fuseau, le formulaire propose d’en
-changer.
+heures sont lues dans ton [fuseau horaire](appearance-and-preferences.md#langue-fuseau-horaire-et-format-de-l-heure)
+au moment de créer la tâche, affiché à côté de la liste ; si le tien a changé quand tu la modifies
+plus tard, le formulaire propose d’en changer.
 
 ## Vérifier d’abord, réveiller l’agent si besoin
 

@@ -14,6 +14,7 @@ import {
 } from '@sillage/protocol'
 import { formatListPrice } from '../../lib/benchmark-lineup'
 import { METRIC_LABELS, formatMetric, isOpenRun, type MetricKey } from '../../lib/benchmarks'
+import { formatDate } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'
 import { FollowUpBadge, followUpEntries } from './FollowUps'
@@ -126,7 +127,7 @@ export default function ComparisonView({
           variant.technicalLabel !== variant.label ? variant.technicalLabel : null,
           cliVersion(benchmark, variant.id) ? `v${cliVersion(benchmark, variant.id)}` : null,
           variant.listPrice ? t('benchmark.compare.listPricePair', { price: formatListPrice(variant.listPrice, lang) }) : null,
-          apart && Number.isFinite(starts[index]) ? t('benchmark.compare.ranOn', { date: new Date(starts[index]!).toLocaleDateString(lang, { dateStyle: 'medium' }) }) : null,
+          apart && Number.isFinite(starts[index]) ? t('benchmark.compare.ranOn', { date: formatDate(starts[index]!, { dateStyle: 'medium' }) }) : null,
         ].filter(Boolean).join(' · ')}
       </p>
       <span className={cx('flex items-center gap-1.5', mirrored ? 'self-end' : 'self-start')}>

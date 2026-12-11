@@ -6,6 +6,7 @@ import type { ConversationDto, ConversationShareDto, ExportDraftDto, ExportOptio
 import { useConversationExport, exportUrl } from '../../lib/conversation-export'
 import { reconcileReview } from '../../lib/export-review'
 import { api } from '../../lib/api'
+import { fromLocalInput } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { useCapability } from '../../lib/instance'
 import { useCopy } from '../../lib/clipboard'
@@ -199,7 +200,7 @@ function PublishDialog({ busy, error, onClose, onPublish }: { busy: boolean; err
   const t = useTranslate()
   const [expiry, setExpiry] = useState<'30' | 'never' | 'custom'>('30')
   const [date, setDate] = useState('')
-  const expiresAt = expiry === 'never' ? null : expiry === '30' ? Date.now() + 30 * 86400_000 : new Date(date + 'T23:59:59').getTime()
+  const expiresAt = expiry === 'never' ? null : expiry === '30' ? Date.now() + 30 * 86400_000 : fromLocalInput(`${date}T23:59:59`)
   const valid = expiresAt === null || expiresAt > Date.now()
   return <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose() }}>
     <Dialog.Portal>

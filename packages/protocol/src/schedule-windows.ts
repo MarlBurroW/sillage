@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isTimeZone, zoneDay, zoneInstant } from './time-zone.js'
 
 /**
  * Time-window cadence: runs placed inside daily windows rather than at fixed times. “3 times a
@@ -24,18 +25,8 @@ export const MAX_WINDOW_STEP_MINUTES = 24 * 60
 export const ALL_WEEK_DAYS = [1, 2, 3, 4, 5, 6, 7] as const
 
 const MINUTE = 60_000
-const DAY = 86_400_000
 
 const timeOfDaySchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM, from 00:00 to 23:59.')
-
-export function isTimeZone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value })
-    return true
-  } catch {
-    return false
-  }
-}
 
 const ruleBase = {
   /** ISO weekdays (1 = Monday) on which the window opens. */
@@ -128,48 +119,6 @@ export function newScheduleSeed(): string {
   return Math.random().toString(36).slice(2, 10).padEnd(8, '0')
 }
 
-// --- Wall clock in a time zone -------------------------------------------------------
-
-const formatters = new Map<string, Intl.DateTimeFormat>()
-
-/** Offset of `timeZone` from UTC at `ts`, in milliseconds. */
-function offsetAt(ts: number, timeZone: string): number {
-  let format = formatters.get(timeZone)
-  if (!format) {
-    format = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      second: 'numeric',
-    })
-    formatters.set(timeZone, format)
-  }
-  const parts: Record<string, number> = {}
-  for (const part of format.formatToParts(ts)) parts[part.type] = Number(part.value)
-  const wall = Date.UTC(parts.year!, parts.month! - 1, parts.day!, parts.hour! % 24, parts.minute!, parts.second!)
-  return wall - Math.floor(ts / 1000) * 1000
-}
-
-/** Days since 1970-01-01 of the calendar date `ts` falls on in `timeZone`. */
-function dayOf(ts: number, timeZone: string): number {
-  return Math.floor((ts + offsetAt(ts, timeZone)) / DAY)
-}
-
-/**
- * Instant of a wall-clock time, `minutes` past midnight of `day` (beyond 1440 for the next day).
- * A time skipped by a daylight-saving jump lands just after it; a repeated one takes the first.
- */
-function instantOf(day: number, minutes: number, timeZone: string): number {
-  const wall = day * DAY + minutes * MINUTE
-  const guess = offsetAt(wall, timeZone)
-  const corrected = offsetAt(wall - guess, timeZone)
-  return wall - (corrected === guess ? guess : corrected)
-}
-
 function isoWeekday(day: number): number {
   return ((((day + 3) % 7) + 7) % 7) + 1
 }
@@ -199,7 +148,7 @@ interface Segment {
 
 function segmentOf(rule: ScheduleWindowRule, day: number, timeZone: string): Segment {
   const from = minutesOf(rule.from)
-  return { start: instantOf(day, from, timeZone), end: instantOf(day, from + windowLengthMinutes(rule), timeZone) }
+  return { start: zoneInstant(day, from, timeZone), end: zoneInstant(day, from + windowLengthMinutes(rule), timeZone) }
 }
 
 /**
@@ -256,7 +205,7 @@ function runsOf(cadence: ScheduleWindowsCadence, index: number, day: number): nu
  * still be open) to a week ahead, the longest any rule can stay silent.
  */
 export function nextWindowsRun(cadence: ScheduleWindowsCadence, after: number): number | null {
-  const today = dayOf(after, cadence.timeZone)
+  const today = zoneDay(after, cadence.timeZone)
   let best: number | null = null
   const consider = (runs: number[]) => {
     for (const run of runs) if (run > after && (best === null || run < best)) best = run

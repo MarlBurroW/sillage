@@ -13,6 +13,7 @@ import { useBrowsers } from '../lib/browsers'
 import { api } from '../lib/api'
 import { useProjects } from '../lib/projects'
 import { formatBytes } from '../lib/attachments'
+import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 
 type Attributed = Pick<ServiceDto, 'projectId' | 'projectName' | 'conversationId' | 'conversationTitle' | 'origin'>
@@ -226,7 +227,7 @@ function LauncherGroup({ launcher, entries, scannedAt, busy, onStop }: {
         <Attribution entry={launcher} />
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-faint">
           <span>{launcher.name} · {t('services.pid', { pid: launcher.pid })}</span>
-          <span title={new Date(launcher.startedAt).toLocaleString()}>{duration(launcher.startedAt)}</span>
+          <span title={formatDateTime(launcher.startedAt)}>{duration(launcher.startedAt)}</span>
           <span>{formatBytes(memory)}</span>
           {helpers.length ? <span title={t('services.launcher.helpersHint', { names: helperNames })}>{t('services.launcher.helpers', { count: helpers.length })}</span> : null}
         </span>
@@ -270,7 +271,7 @@ function ProcessRow({ entry, attributed, scannedAt, busy, onStop }: {
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-faint">
         {attributed ? <Attribution entry={entry} /> : null}
         <span>{t('services.pid', { pid: entry.pid })}</span>
-        <span title={new Date(entry.startedAt).toLocaleString()}>{duration(entry.startedAt)}</span>
+        <span title={formatDateTime(entry.startedAt)}>{duration(entry.startedAt)}</span>
         <span>{formatBytes(entry.memoryBytes)}</span>
         {entry.processCount > 1 ? <span>{t('services.tree', { count: entry.processCount, names })}</span> : null}
         {entry.kind === 'detached' ? <span>{t(entry.stopsWithSillage ? 'services.stopsWithSillage' : 'services.shutdownUnknown')}</span> : null}
@@ -328,7 +329,7 @@ function AppRow({ app, scannedAt, busy, onAction }: {
       ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-faint">
         <Attribution entry={app} />
-        {app.startedAt !== null ? <span title={new Date(app.startedAt).toLocaleString()}>{duration(app.startedAt)}</span> : null}
+        {app.startedAt !== null ? <span title={formatDateTime(app.startedAt)}>{duration(app.startedAt)}</span> : null}
         {app.memoryBytes !== null ? <span>{formatBytes(app.memoryBytes)}</span> : null}
         {!app.enabled && app.transient ? <span>{t('services.app.transient')}</span> : null}
         {app.cwd ? <span className="break-all font-mono">{app.cwd}</span> : null}

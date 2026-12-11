@@ -40,7 +40,8 @@ import { useFileDrop } from '../lib/file-drop'
 import { useAllConversations, useCreateConversation } from '../lib/conversations'
 import { useProjects } from '../lib/projects'
 import { useRememberProjectView } from '../lib/project-view'
-import { locale, useTranslate } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate } from '../lib/i18n'
 import { showTerminal, usePanelPresence } from '../lib/panel'
 import { useUserSettings } from '../lib/user-settings'
 import { useTopics } from '../lib/topics'
@@ -58,12 +59,7 @@ const AGENTS = agentKindSchema.options
 
 /** Short date and time: enough to locate a session without consuming the row. */
 function formatDay(ts: number): string {
-  return new Date(ts).toLocaleString(locale(), {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return formatDateTime(ts, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 /**

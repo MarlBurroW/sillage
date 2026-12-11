@@ -1,7 +1,8 @@
-import { AppWindow, Archive, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, Mic, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Shield, SlidersHorizontal, Terminal, TimerReset, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
+import { AppWindow, Archive, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, Mic, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, SlidersHorizontal, Terminal, TimerReset, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
-import { locale, useTranslate, type MessageKey } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate, type MessageKey } from '../lib/i18n'
 import { foldForMatch, type InstanceCapabilities } from '@sillage/protocol'
 import { useInstance } from '../lib/instance'
 import { useCurrentUser } from '../lib/session'
@@ -58,6 +59,13 @@ const SECTIONS: Section[] = [
     descriptionKey: 'settings.section.account.description',
     icon: <UserRound size={16} />,
     requires: 'passwordAuth',
+  },
+  {
+    to: 'general',
+    group: 'personal',
+    labelKey: 'settings.section.general',
+    descriptionKey: 'settings.section.general.description',
+    icon: <Settings size={16} />,
   },
   {
     to: 'apparence',
@@ -406,7 +414,7 @@ export function SettingsLayout() {
          */}
         <p className="mt-4 px-2.5 text-[0.6875rem] text-ink-faint">
           {t('settings.buildInfo', { version: __APP_VERSION__ })}{' '}
-          <time dateTime={__BUILD_TIME__}>{new Date(__BUILD_TIME__).toLocaleString(locale())}</time>
+          <time dateTime={__BUILD_TIME__}>{formatDateTime(__BUILD_TIME__)}</time>
         </p>
         </div>
       </nav>

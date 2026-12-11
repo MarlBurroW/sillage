@@ -978,7 +978,7 @@ const TOOLS = [
         },
         timezone: {
           type: 'string',
-          description: 'IANA time zone the `windows` hours are read in, such as Europe/Paris. Defaults to the server\'s.',
+          description: 'IANA time zone the `windows` hours are read in, such as Europe/Paris. Defaults to the one the user chose in their settings, else the server\'s.',
         },
         agent: {
           type: 'string',

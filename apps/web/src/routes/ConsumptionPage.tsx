@@ -8,6 +8,7 @@ import { ConsumptionChart, Swatch, type ChartMetric } from '../components/consum
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { Banner, Button, Card, EmptyState, Segmented, Select, Tabs } from '../components/ui'
 import { CONSUMPTION_PERIODS, PERIOD_LABELS, formatCount, formatUsd, totalTokens, useConsumption, useRefreshPrices, type ConsumptionPeriod } from '../lib/consumption'
+import { formatDate, formatDateTime } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
 import '../styles/consumption.css'
@@ -100,8 +101,8 @@ export function ConsumptionPage() {
             <footer className="flex flex-col gap-2 border-t border-line pt-4 text-xs leading-relaxed text-ink-faint">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p className="max-w-2xl" data-consumption-prices={prices.origin}>
-                  {t(prices.origin === 'bundled' ? 'consumption.prices.bundled' : 'consumption.prices.online', { date: new Date(prices.updatedAt).toLocaleDateString(lang, { dateStyle: 'long' }) })}
-                  {prices.checkedAt ? ` ${t('consumption.prices.checked', { date: new Date(prices.checkedAt).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }) })}` : ''}
+                  {t(prices.origin === 'bundled' ? 'consumption.prices.bundled' : 'consumption.prices.online', { date: formatDate(prices.updatedAt, { dateStyle: 'long' }) })}
+                  {prices.checkedAt ? ` ${t('consumption.prices.checked', { date: formatDateTime(prices.checkedAt, { dateStyle: 'medium', timeStyle: 'short' }) })}` : ''}
                 </p>
                 {user?.isAdmin ? (
                   <Button variant="ghost" size="sm" icon={<RefreshCw size={14} />} busy={refresh.isPending} onClick={() => refresh.mutate()}>{t('consumption.prices.refresh')}</Button>

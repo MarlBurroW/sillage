@@ -1523,6 +1523,8 @@ export const fr: Catalog = {
   // Settings
   'settings.section.account': 'Compte',
   'settings.section.account.description': 'Nom affiché, identifiant, mot de passe',
+  'settings.section.general': 'Général',
+  'settings.section.general.description': "Langue, fuseau horaire, format de l'heure",
   'settings.section.appearance': 'Apparence',
   'settings.section.appearance.description': 'Thème, couleurs, confort de lecture, coloration du code',
   'settings.section.notifications': 'Notifications',
@@ -4021,9 +4023,19 @@ export const fr: Catalog = {
 
   // Settings: appearance and language
   'settings.appearance.title': 'Apparence',
-  'settings.appearance.description': "Les préférences visuelles suivent ton compte. La langue se choisit sur chaque appareil.",
+  'settings.appearance.description': 'Les préférences visuelles suivent ton compte.',
   'settings.language.title': 'Langue',
-  'settings.language.description': "S'applique à l'interface. Les messages écrits par les CLI restent dans leur langue.",
+  'settings.language.description': "Celle de l'interface, sur cet appareil. Les CLI gardent la leur.",
+  'settings.timeZone.title': 'Fuseau horaire',
+  'settings.timeZone.hint': "Pour toutes les dates à l'écran, et pour les plages horaires des tâches planifiées. Les expressions cron suivent l'horloge du serveur.",
+  'settings.timeZone.auto': 'Automatique ({zone})',
+  'settings.timeZone.auto.detail': 'Le fuseau de cet appareil',
+  'settings.timeZone.all': 'Tous les fuseaux',
+  'settings.timeZone.search': 'Ville ou région',
+  'settings.clock.title': "Format de l'heure",
+  'settings.clock.auto': 'Automatique',
+  'settings.clock.24h': '24 h',
+  'settings.clock.12h': '12 h',
   'settings.theme.title': 'Thème et couleurs',
   'settings.theme.description': "La teinte pilote les surfaces et l'accent.",
   // Appearance panel opened from the rail
@@ -4875,6 +4887,7 @@ export const fr: Catalog = {
 
   // Common
   'common.select.placeholder': 'Choisir...',
+  'common.picker.empty': 'Rien ne correspond.',
   'common.password.show': 'Afficher le mot de passe',
   'common.password.hide': 'Masquer le mot de passe',
   'common.password.capsLock': 'Verr. Maj est activé.',
@@ -5822,7 +5835,7 @@ export const fr: Catalog = {
   "schedule.windows.tooManyRuns": "Trop d’exécutions pour cette plage avec cet écart.",
   "schedule.windows.jitterTooWide": "La variation ne doit pas dépasser la moitié de l’intervalle.",
   "schedule.windows.add": "Ajouter une plage",
-  "schedule.windows.useDeviceZone": "Utiliser mon fuseau ({zone})",
+  "schedule.windows.useHomeZone": "Utiliser mon fuseau ({zone})",
   "schedule.windows.upcoming": "Prochaines exécutions ({zone}) :",
   "schedule.windows.redraw": "Tirer d’autres horaires",
   "schedule.windows.fromLabel": "Début",

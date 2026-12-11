@@ -40,7 +40,8 @@ import {
   useRevokeApiToken,
 } from '../lib/api-tokens'
 import { copyText } from '../lib/clipboard'
-import { locale, useTranslate, type MessageKey } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
+import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 
 /** One set of keys and permissions, with two equivalent transports. */
@@ -685,8 +686,8 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
       </div>}
       detail={[
         token.projectIds.length === 0 ? t('apiTokens.projects.all') : t('apiTokens.projects.count', { count: token.projectIds.length }),
-        token.lastUsedAt === null ? t('apiTokens.lastUsed.never') : t('apiTokens.lastUsed', { date: new Date(token.lastUsedAt).toLocaleString(locale()) }),
-        ...(token.expiresAt === null ? [] : [t('apiTokens.expires', { date: new Date(token.expiresAt).toLocaleString(locale()) })]),
+        token.lastUsedAt === null ? t('apiTokens.lastUsed.never') : t('apiTokens.lastUsed', { date: formatDateTime(token.lastUsedAt) }),
+        ...(token.expiresAt === null ? [] : [t('apiTokens.expires', { date: formatDateTime(token.expiresAt) })]),
       ].join(' · ')}
     >
       {revoked ? (

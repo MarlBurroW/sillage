@@ -1,16 +1,25 @@
 # Set your appearance and personal preferences
 
-> Change the theme, fonts, conversation width, session list and tool display, the interface language, sounds, the radio, news feeds and dictation.
+> Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio, news feeds and dictation.
 
+- Where: **Settings › General** (address in Sillage `/settings/general`)
 - Where: **Settings › Appearance** (address in Sillage `/settings/apparence`)
 - Where: **Settings › Sounds** (address in Sillage `/settings/sons`)
 - Where: **Settings › Radio** (address in Sillage `/settings/radio`)
 - Where: **Settings › News** (address in Sillage `/settings/veille`)
 - Where: **Settings › Dictation** (address in Sillage `/settings/dictee`)
-- Who: Appearance, language, sounds, radio and news belong to each account (language and sounds to each device). The dictation provider is global, so an administrator sets it; anyone dictates.
+- Who: Each account sets its own. The interface language and the sounds belong to each device. The dictation provider is global, so an administrator sets it; anyone dictates.
 - Editions: Desktop and Server
 
 Most of Sillage's look and behaviour is yours to set, and the settings follow your account, so another person on the same instance keeps their own. Two are tied to the device instead: the interface language and the sounds. This page walks through them. Notifications have their own page: see [activity-and-notifications](activity-and-notifications.md).
+
+## Language, time zone and time format
+
+Open **Settings › General**.
+
+- **Language** offers English and Français, each named in its own language. It applies to the interface only: agents keep answering in theirs. The choice is made on each device.
+- **Time zone** follows the device by default. Choose a city to read every date on its clock wherever you are, for instance home's while you travel. The time windows of the [tasks you schedule](scheduled-tasks.md#runs-in-time-windows) start from it too.
+- **Time format**: **24 h**, **12 h**, or **Automatic**, which writes times as the interface language does. The current time shows beside it.
 
 ## Appearance
 
@@ -22,9 +31,8 @@ The **Appearance** entry in the rail, above **Settings**, opens a short panel ov
 
 On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
 
-### Interface: language, theme and session list
+### Interface: theme and session list
 
-- **Language.** **Language** offers English and Français, each named in its own language. It applies to the interface only: messages written by the agents stay in their own language. The choice is made on each device.
 - **Theme.** **Theme and colors** offers **Light**, **Dark** and **High contrast dark**. For the light and dark themes, pick a colour preset, or open **Fine-tune colors** to set the **Hue** (it drives surfaces and the accent), the **Tint** and the **Brightness**. The high contrast theme is neutral by design: only brightness changes it.
 - **Session list.** **Session list** chooses what each session shows in the navigation column. Pick one of nine presets: **Minimal**, **Standard** (the default), **Status in words**, **Model and account**, **Git**, **Usage**, **Organization**, **Last message** and **Complete**. A preview shows your latest sessions as the list will display them.
 

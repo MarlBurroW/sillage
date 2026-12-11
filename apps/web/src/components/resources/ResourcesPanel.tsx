@@ -9,6 +9,7 @@ import { PortBadge } from '../PortBadge'
 import { Banner, Button, EmptyState, IconButton, InfoHint, Segmented, cx } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
 import { formatBytes } from '../../lib/attachments'
+import { formatDateTime, formatTime } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { heapCommand } from '../../lib/heap-command'
 import { useDiskUsage, useMeasureDisk, useResources } from '../../lib/resources'
@@ -228,7 +229,7 @@ function Envelope({ envelope, tone }: { envelope: NonNullable<ResourcesDto['enve
 // ── The server's own memory ───────────────────────────────────────────────────────────────────
 
 function exhaustedText(t: Translate, { at, count }: NonNullable<ServerHeapDto['exhausted']>) {
-  const date = new Date(at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
+  const date = formatDateTime(at, { dateStyle: 'medium', timeStyle: 'short' })
   return count > 1 ? t('resources.heap.exhaustedCount', { count, date }) : t('resources.heap.exhausted', { date })
 }
 
@@ -480,7 +481,7 @@ function DiskDialog({ open, onOpenChange, mount }: { open: boolean; onOpenChange
             <Link to="/settings/stockage" onClick={() => onOpenChange(false)} className="text-xs text-accent hover:underline">{t('resources.diskDialog.storage')}</Link>
             <span className="text-xs text-ink-faint">
               {measuring ? t('resources.diskDialog.measuringShort')
-                : data?.measuredAt ? t('resources.diskDialog.measuredAt', { time: new Date(data.measuredAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }) : null}
+                : data?.measuredAt ? t('resources.diskDialog.measuredAt', { time: formatTime(data.measuredAt) }) : null}
             </span>
             <Button size="sm" variant="secondary" className="ml-auto" icon={<RefreshCw size={14} />} disabled={measuring} onClick={() => measure.mutate(true)}>
               {t('resources.diskDialog.remeasure')}
