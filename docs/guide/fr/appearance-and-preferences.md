@@ -1,14 +1,14 @@
 ---
-source: 719444f705fa
+source: b046c59229c6
 title: Régler ton apparence et tes préférences personnelles
 nav: Apparence et préférences
-summary: Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio, les flux d’actualités et la dictée.
-who: Chaque compte règle les siennes. La langue de l’interface et les sons sont propres à chaque appareil. Le fournisseur de dictée est global : un administrateur le règle, chacun dicte.
+summary: Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.
+who: Chaque compte règle les siennes. La langue de l’interface et les sons sont propres à chaque appareil.
 editions: [desktop, server]
-where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille", "{{ui:settings.title > settings.section.stt}} | /settings/dictee"]
-keywords: [thème, sombre, clair, contraste, réglages rapides, police, langue, français, anglais, fuseau horaire, horloge, 12 heures, 24 heures, son, volume, radio, claude fm, rss, atom, flux, mode concentration, micro, voix, coloration syntaxique]
-features: [reading, news, dictation]
-related: [activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
+where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille"]
+keywords: [thème, sombre, clair, contraste, réglages rapides, police, langue, français, anglais, fuseau horaire, horloge, 12 heures, 24 heures, son, volume, radio, claude fm, rss, atom, flux, mode concentration, coloration syntaxique]
+features: [reading, news]
+related: [voice, activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---
 
 Presque tout l’aspect et le comportement de Sillage se règle à ta main, et les réglages suivent ton compte : une autre personne sur la même instance garde les siens. Deux dépendent de l’appareil : la langue de l’interface et les sons. Cette page les passe en revue. Les notifications ont leur propre page : voir [activity-and-notifications](activity-and-notifications.md).
@@ -17,7 +17,7 @@ Presque tout l’aspect et le comportement de Sillage se règle à ta main, et l
 
 Ouvre {{ui:settings.title > settings.section.general}}.
 
-- {{ui:settings.language.title}} propose English et Français, chacun nommé dans sa propre langue. Elle ne touche que l’interface : les agents continuent de répondre dans la leur. Le choix se fait appareil par appareil.
+- {{ui:settings.language.title}} propose English et Français, chacun nommé dans sa propre langue. Elle ne touche que l’interface : les agents continuent de répondre dans la leur, et la langue que tu parles se règle [à part](voice.md#parler-une-autre-langue-que-celle-de-l-interface). Le choix se fait appareil par appareil.
 - {{ui:settings.timeZone.title}} suit l’appareil par défaut. Choisis une ville pour lire toutes les dates à son heure où que tu sois, par exemple celle de chez toi pendant un voyage. Les plages horaires des [tâches que tu planifies](scheduled-tasks.md#executer-dans-des-plages-horaires) partent de lui aussi.
 - {{ui:settings.clock.title}} : {{ui:settings.clock.24h}}, {{ui:settings.clock.12h}}, ou {{ui:settings.clock.auto}}, qui écrit les heures comme le veut la langue de l’interface. L’heure actuelle s’affiche à côté.
 
@@ -79,10 +79,6 @@ L’actualité est désactivée tant que tu ne l’actives pas. Ouvre {{ui:setti
 
 Les sources actives sont relevées toutes les heures tant que l’actualité est active, et {{ui:news.recent}} liste les articles des 30 derniers jours. Sur un titre, {{ui:news.pause}} et {{ui:news.next}} pilotent la rotation, et {{ui:news.hide}} masque l’actualité pour le tour en cours.
 
-## Dictée
+## Voix et dictée
 
-La dictée te permet de dire un prompt à voix haute : le bouton micro du composeur, {{ui:composer.dictate.start}}, enregistre, Sillage transcrit l’enregistrement et place le texte dans la zone de message, au curseur. Elle demande un fournisseur de transcription, qui est un réglage unique pour toute l’instance : c’est donc un administrateur qui le configure. Le premier clic sur le micro ouvre {{ui:stt.setup.title}} : il y choisit un fournisseur, colle sa clé d’API et clique sur {{ui:stt.setup.submit}}.
-
-{{ui:settings.title > settings.section.stt}} (administrateurs seulement) montre le fournisseur en service, avec {{ui:stt.test.button}}, {{ui:stt.setup.change}} et les champs {{ui:stt.advanced}}. Les étapes sont dans [le composeur](composer-and-status-line.md).
-
-Les enregistrements vont du navigateur au serveur Sillage, qui les transmet au fournisseur avec un court glossaire du projet, pour que les noms et les termes techniques ressortent bien.
+La langue que tu parles, la voix qui lit les réponses et la dictée se règlent dans {{ui:settings.title > settings.section.voice}} : voir [mode vocal](voice.md).

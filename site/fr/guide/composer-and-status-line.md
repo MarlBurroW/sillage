@@ -4,7 +4,7 @@
 
 - Où : **Réglages de la conversation**
 - Où : **Barre d’état**
-- Où : **Réglages › Dictée** (adresse dans Sillage `/settings/dictee`)
+- Où : **Réglages › Voix** (adresse dans Sillage `/settings/voix?section=providers`)
 - Qui : Les réglages d'une conversation, son propriétaire. Les contrôles épinglés et la barre d'état suivent chaque compte. La dictée est configurée par un administrateur et utilisée par tout le monde.
 - Éditions : Desktop et Server
 
@@ -77,24 +77,29 @@ Par défaut, la barre montre le CLI, le quota, les tokens, les agents en cours e
 
 ## Dicter un prompt
 
-Clique sur **Dicter un message** (le micro), parle, puis clique sur **Arrêter la dictée**. Une bande montre la durée de l'enregistrement et le niveau sonore ; si aucun son n'arrive, elle te dit de vérifier le micro. Le texte transcrit est inséré au curseur : tu peux le corriger avant d'envoyer. Sur téléphone, le micro remplace le bouton d'envoi tant que le champ est vide.
+Clique sur **Dicter un message** (le micro) et parle. Tes mots s'écrivent au curseur à mesure que tu les dis, soulignés tant qu'ils peuvent changer. Clique sur **Arrêter la dictée**, ou appuie sur <kbd>Échap</kbd>, quand tu as fini.
+
+- **Envoyer sans arrêter d'abord** : appuie sur <kbd>Entrée</kbd>. Le message attend tes derniers mots, puis part.
+- **Continuer à la main** : tape. Le micro se ferme, et ce que tu as dit reste à sa place.
+- La barre sous le champ montre la durée et le niveau sonore. Si aucun son n'arrive, elle te dit de vérifier le micro.
+- Si la connexion tombe, continue à parler : Sillage garde le son, et écrit ce qui manque dès qu'elle revient.
+
+ElevenLabs, Mistral et Google écrivent pendant que tu parles ; un autre serveur écrit tout quand tu arrêtes.
+
+Les ondes à côté du micro, **Passer en mode vocal**, lancent à la place une conversation parlée : vois [mode vocal](voice.md).
 
 Ton navigateur demande l'accès au micro la première fois ; si tu refuses, la dictée le signale.
 
-Les enregistrements vont du navigateur au serveur Sillage, qui les transmet à un fournisseur de transcription. Dans un projet, Sillage envoie aussi la branche courante et, quand un modèle de nettoyage est réglé, un court glossaire du projet (noms et termes techniques lus dans des fichiers comme `README.md`, `CLAUDE.md` ou `package.json`) pour que le vocabulaire de ton code soit bien écrit.
+Ta voix va du navigateur au serveur Sillage, qui la transmet au fournisseur qui écoute. Quand **Correction** est activée, un modèle de chat corrige ensuite les termes techniques et la ponctuation, une fois que tu as fini. Dans un projet, il reçoit la branche courante et un court glossaire (noms et termes techniques lus dans des fichiers comme `README.md`, `CLAUDE.md` ou `package.json`), pour que le vocabulaire de ton code soit bien écrit. Appuie une seconde fois sur <kbd>Entrée</kbd> pour envoyer sans l'attendre.
 
 ### Configurer la dictée
 
-La dictée est désactivée tant qu'un administrateur n'a pas relié un fournisseur de transcription. D'ici là, le micro ouvre **Configurer la dictée** ; les autres comptes sont invités à demander à un administrateur.
+La dictée a besoin d'un fournisseur, qu'un administrateur connecte une fois pour toute l'instance. D'ici là, le micro ouvre **Configurer la dictée** ; les autres comptes sont invités à demander à un administrateur. Une clé ElevenLabs, Mistral ou Google donne à la fois la dictée et le mode vocal : les étapes sont dans [mode vocal](voice.md#le-configurer). Dès que la clé fonctionne, **Dicter maintenant** ouvre le micro.
 
-1. Clique sur le micro et choisis Groq, Mistral, OpenAI ou ElevenLabs.
-2. Suis le lien vers la page des clés du fournisseur, crée une clé d'API et colle-la sous **Clé d'API**. Si tu restreins une clé ElevenLabs, donne-lui l'accès à Speech to Text.
-3. Clique sur **Activer**. Sillage essaie d'abord la clé et ne la garde, chiffrée, que si elle fonctionne ; **Dicter maintenant** démarre ensuite aussitôt.
+**Réglages › Voix** contient le reste :
 
-**Autre** accepte toute API de transcription compatible OpenAI : donne son **URL de base de l'API** et son **Modèle de transcription**.
-
-Pour changer de fournisseur ou vérifier la connexion plus tard, ouvre **Réglages › Dictée**. **Avancé** y contient l'adresse, les modèles et la clé enregistrée. Le **Modèle de nettoyage** est un modèle de chat du même fournisseur qui corrige les termes et la ponctuation et construit le glossaire du projet ; vide, cette passe est désactivée. ElevenLabs n'a pas de modèle de ce type : il retire lui-même les hésitations, sans le glossaire. Une adresse vide coupe la dictée.
+- **Langue parlée** : celle dans laquelle tu dictes, qui peut différer de celle de l'interface. Chaque compte règle la sienne.
+- **Écoute**, sous **Fournisseurs** : le fournisseur qui écrit ce que tu dis, le même pour la dictée et le mode vocal. Les administrateurs le choisissent.
+- **Correction**, au même endroit. Il faut Mistral, Google, ou un serveur à toi doté d'un modèle de chat, et la fin de chaque dictée prend un instant de plus.
 
 Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples.
-
-Ces réglages s'appliquent à tous les comptes de l'instance. Vois [secrets et accès Git](secrets-and-git.md).

@@ -972,6 +972,12 @@ input:-webkit-autofill {
 :root[data-desktop-chrome] .h-dvh { height: calc(100dvh - var(--sg-window-bar)); }
 :root[data-desktop-chrome] .min-h-dvh { min-height: calc(100dvh - var(--sg-window-bar)); }
 
+/* Voice mode: the cover and each new passage fade in. */
+@media (prefers-reduced-motion: no-preference) {
+  .sg-voice-in { animation: sg-voice-in 240ms ease-out; }
+}
+@keyframes sg-voice-in { from { opacity: 0; } }
+
 /*
  * Update prompt: drops in once so a new version is noticed, then the folded pill's dot keeps
  * pulsing gently, since the page runs old code until it reloads.

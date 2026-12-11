@@ -1,6 +1,6 @@
 import { KeyRound, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import type { Secret } from '@sillage/protocol'
+import { voiceSecrets, type Secret } from '@sillage/protocol'
 import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
@@ -111,8 +111,8 @@ function SecretRow({ secret }: { secret: Secret }) {
   const deleteSecret = useDeleteSecret()
   const [confirming, setConfirming] = useState(false)
   const { data: settings } = useAppSettings()
-  // Dictation is not an MCP server, but deleting its key silences the microphone just as surely.
-  const usedBy = [...secret.usedBy, ...(settings?.sttSecret === secret.name ? [t('stt.section.title')] : [])]
+  // Voice is not an MCP server, but deleting its key silences it just as surely.
+  const usedBy = [...secret.usedBy, ...(settings && voiceSecrets(settings.voice).includes(secret.name) ? [t('settings.section.voice')] : [])]
 
   return (
     <SettingsRow

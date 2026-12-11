@@ -23,6 +23,7 @@ The user guide below explains what Sillage can do and where each setting lives i
 
 - [Work in a conversation](https://usesillage.dev/guide/conversations.md): Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.
 - [Set up the composer and the status line](https://usesillage.dev/guide/composer-and-status-line.md): Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.
+- [Talk to an agent in voice mode](https://usesillage.dev/guide/voice.md): Speak to a conversation and hear its replies read aloud, hands-free, on a phone in the street as well as at a desk.
 - [Read what the agent is doing](https://usesillage.dev/guide/tool-activity.md): Choose how tool calls and thinking appear in a conversation, and follow sub-agents, workflows and background shells from the panel.
 - [Switch agents, fork and link conversations](https://usesillage.dev/guide/switch-agents.md): Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.
 - [Find your conversations, files and commands](https://usesillage.dev/guide/find-your-work.md): Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.
@@ -69,7 +70,7 @@ The user guide below explains what Sillage can do and where each setting lives i
 ## Administration
 
 - [Manage accounts and who can change what](https://usesillage.dev/guide/users-and-permissions.md): Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.
-- [Set your appearance and personal preferences](https://usesillage.dev/guide/appearance-and-preferences.md): Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio, news feeds and dictation.
+- [Set your appearance and personal preferences](https://usesillage.dev/guide/appearance-and-preferences.md): Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio and news feeds.
 - [Keep the database small and back up your workspace](https://usesillage.dev/guide/storage-and-backup.md): Read how much the database weighs, lighten or delete archived conversations, archive idle ones automatically, and back up and restore the whole workspace.
 - [Keep Sillage up to date and read what changed](https://usesillage.dev/guide/updates-and-release-notes.md): How Server and Desktop learn about and apply an update, and where to read what each version brings.
 

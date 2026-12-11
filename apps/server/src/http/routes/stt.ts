@@ -1,22 +1,21 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { eq } from 'drizzle-orm'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { FastifyInstance } from 'fastify'
 import type { Multipart } from '@fastify/multipart'
-import { projects } from '@sillage/db'
-import { setupDictationBodySchema, type DictationSetupDto, type TranscriptionDto } from '@sillage/protocol'
+import { correctTextBodySchema, type TranscriptionDto } from '@sillage/protocol'
 import type { SecretStore } from '../../secrets/store.js'
-import { readAppSettings, writeAppSettings } from '../../settings/app-settings.js'
-import { projectLexicon, type ChatCall, type Lexicon } from '../../stt/lexicon.js'
-import { complete, keyRejected, transcribe, type SttProvider } from '../../stt/provider.js'
+import { projectLexicon, voiceChat, type ChatCall, type Lexicon } from '../../stt/lexicon.js'
+import { transcribe } from '../../stt/provider.js'
+import { clientFor } from '../../voice/clients.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
-import { requireAdmin, requireUser } from '../require-user.js'
+import { requireUser } from '../require-user.js'
+import { visibleProject } from './projects.js'
 
-/** Where the guided setup keeps the key. A name of its own: replacing it can never break an MCP server that uses another key of the same provider. */
-const DICTATION_SECRET = 'DICTATION_API_KEY'
+const LEXICON_WAIT_MS = 300
 
-/** Voice dictation sends browser audio to the configured OpenAI-compatible provider and returns composer-ready text. Two optional stages improve on raw Whisper: the transcription `prompt` receives the project lexicon (`stt/lexicon.ts`) and current branch to avoid phonetic corruption of proper names; a configured chat model then restores exact spellings and removes hesitations. Failures in either stage are silent because raw dictation is preferable to an error. */
+/** Recordings written down whole, for a server that takes nothing else and for what a live connection lost (`ws/listen-hub.ts`), and the correction of a dictated text by a chat model. Both profit from the project lexicon (`stt/lexicon.ts`) and current branch, without which proper names come out by ear. Configured in `routes/voice.ts`. */
 export function registerSttRoutes(
   app: FastifyInstance,
   ctx: AppContext,
@@ -32,125 +31,44 @@ export function registerSttRoutes(
       throw badRequest('audio_too_large', 'Recording is empty or too large.')
     }
 
-    const { provider, cleanupModel } = resolveProvider(ctx, secrets)
-    const chat: ChatCall | null = cleanupModel
-      ? (system, prompt) => complete({ ...provider, model: cleanupModel }, system, prompt)
-      : null
+    const client = clientFor(ctx.db, secrets, 'listening')
+    // Two letters or nothing: client input is forwarded to the provider.
+    const asked = textField(file.fields, 'language')
+    const language = asked && /^[a-z]{2}$/.test(asked) ? asked : undefined
+    const { branch, pending } = await vocabulary(textField(file.fields, 'projectId'), user.id, language ?? 'en', voiceChat(ctx.db, secrets))
+    // The first one is written by the model, which takes seconds: these words go on without it, and
+    // the next ones find it ready.
+    const lexicon = await Promise.race([pending, delay(LEXICON_WAIT_MS, null)])
 
-    const workspace = workspaceOf(ctx, textField(file.fields, 'projectId'), user.id)
-    const branch = workspace ? await currentBranch(workspace) : null
-    const lexicon =
-      workspace && chat
-        ? await projectLexicon(workspace.projectId, workspace.path, chat)
-        : null
-
-    const language = textField(file.fields, 'language')
-    const raw = await transcribe(
-      provider,
-      { content, filename: file.filename || 'dictation.webm', mimeType: file.mimetype },
-      {
-        prompt: spokenBias(lexicon, branch),
-        // Two letters or nothing: client input is forwarded to the provider.
-        language: language && /^[a-z]{2}$/.test(language) ? language : undefined,
-      },
+    const text = await transcribe(
+      client,
+      { content, filename: file.filename || 'speech.wav', mimeType: file.mimetype },
+      { prompt: [lexicon?.spoken, branch].filter(Boolean).join(' ') || undefined, terms: glossary(lexicon, branch), language },
     )
-
-    const trimmed = raw.trim()
-    if (!chat || trimmed.length === 0) return { text: trimmed }
-
-    const cleaned = await cleanup(chat, trimmed, lexicon, branch).catch(() => null)
-    return { text: cleaned ?? trimmed }
+    return { text: text.trim() }
   })
 
-  /** Settings-screen configuration check: follows a real dictation path with a short browser-generated sample, plus a cleanup model call that silent audio transcription would not exercise. Failures return translated errors, as dictation does. */
-  app.post('/api/stt/test', async (request): Promise<{ cleanupTested: boolean }> => {
-    requireAdmin(request)
-
-    const file = await request.file()
-    const content = file ? await file.toBuffer().catch(() => null) : null
-    if (!file || !content || content.byteLength === 0) {
-      throw badRequest('no_audio', 'No audio received.')
-    }
-
-    const { provider, cleanupModel } = resolveProvider(ctx, secrets)
-    await transcribe(
-      provider,
-      { content, filename: file.filename || 'test.webm', mimeType: file.mimetype },
-      {},
-    )
-    if (cleanupModel) await checkCleanup(provider, cleanupModel)
-    return { cleanupTested: Boolean(cleanupModel) }
+  /** Apart from the transcription: a dictation is written live, and corrected once it is whole. Never fails for want of a model, since raw words are preferable to an error. */
+  app.post('/api/stt/correct', async (request): Promise<TranscriptionDto> => {
+    const user = requireUser(request)
+    const { text, language, projectId } = correctTextBodySchema.parse(request.body)
+    const chat = voiceChat(ctx.db, secrets)
+    if (!chat) return { text }
+    const { branch, pending } = await vocabulary(projectId, user.id, language, chat)
+    const corrected = await cleanup(chat, text, glossary(await pending, branch)).catch(() => null)
+    return { text: corrected ?? text }
   })
 
-  /** Guided setup: try the given provider and key first, store them only once they work. A bad key therefore never replaces a working configuration. */
-  app.post('/api/stt/setup', async (request): Promise<DictationSetupDto> => {
-    requireAdmin(request)
-
-    const file = await request.file()
-    const content = file ? await file.toBuffer().catch(() => null) : null
-    if (!file || !content || content.byteLength === 0) {
-      throw badRequest('no_audio', 'No audio received.')
+  /** What a project calls its things. Its lexicon may still be on its way. */
+  async function vocabulary(projectId: string | null | undefined, userId: string, language: string, chat: ChatCall | null): Promise<{ branch: string | null; pending: Promise<Lexicon | null> }> {
+    if (!projectId) return { branch: null, pending: Promise.resolve(null) }
+    const project = visibleProject(ctx, projectId, userId)
+    // The same rule as elsewhere: inaccessible projects are 'not found'.
+    if (!project) throw notFound('project_not_found', 'Project not found.')
+    return {
+      branch: await currentBranch(project.workspacePath),
+      pending: chat ? projectLexicon(project, language, chat) : Promise.resolve(null),
     }
-    const body = setupDictationBodySchema.parse(
-      Object.fromEntries(
-        ['baseUrl', 'model', 'cleanupModel', 'apiKey'].map((name) => [name, textField(file.fields, name) ?? undefined]),
-      ),
-    )
-    // Anything else cannot travel in a header, and fetch would report an unreachable provider.
-    if (!/^[\x21-\x7e]+$/.test(body.apiKey)) throw keyRejected()
-
-    const provider: SttProvider = {
-      baseUrl: body.baseUrl.replace(/\/+$/, ''),
-      model: body.model,
-      apiKey: body.apiKey,
-    }
-    await transcribe(
-      provider,
-      { content, filename: file.filename || 'test.webm', mimeType: file.mimetype },
-      {},
-    )
-    // Cleanup is optional: without it dictation still works, so it must not block the setup.
-    const cleanup = !body.cleanupModel
-      ? 'none'
-      : await checkCleanup(provider, body.cleanupModel).then(() => 'ok' as const, () => 'failed' as const)
-
-    secrets.put(DICTATION_SECRET, body.apiKey)
-    writeAppSettings(ctx.db, {
-      sttBaseUrl: provider.baseUrl,
-      sttModel: provider.model,
-      sttSecret: DICTATION_SECRET,
-      sttCleanupModel: cleanup === 'ok' ? body.cleanupModel : '',
-    })
-    return { cleanup }
-  })
-}
-
-async function checkCleanup(provider: SttProvider, model: string): Promise<void> {
-  await complete({ ...provider, model }, 'You are a connectivity check.', 'Reply with the single word OK.')
-}
-
-/** Resolves settings into a ready-to-call client, including appropriate rejections. */
-function resolveProvider(
-  ctx: AppContext,
-  secrets: SecretStore,
-): { provider: SttProvider; cleanupModel: string } {
-  const settings = readAppSettings(ctx.db, ctx.config)
-  if (!settings.sttBaseUrl || !settings.sttModel || !settings.sttSecret) {
-    throw badRequest('stt_not_configured', 'Dictation is not configured on this instance.')
-  }
-  const apiKey = secrets.resolve(settings.sttSecret)
-  if (!apiKey) {
-    throw badRequest('stt_secret_missing', 'Secret {name} does not exist.', {
-      name: settings.sttSecret,
-    })
-  }
-  return {
-    provider: {
-      baseUrl: settings.sttBaseUrl.replace(/\/+$/, ''),
-      model: settings.sttModel,
-      apiKey,
-    },
-    cleanupModel: settings.sttCleanupModel,
   }
 }
 
@@ -161,33 +79,16 @@ function textField(fields: Record<string, Multipart | Multipart[] | undefined>, 
   return single.value || null
 }
 
-/** The same visibility rule as elsewhere: inaccessible projects are 'not found'. */
-function workspaceOf(
-  ctx: AppContext,
-  projectId: string | null,
-  userId: string,
-): { projectId: string; path: string } | null {
-  if (!projectId) return null
-  const project = ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-  if (!project) throw notFound('project_not_found', 'Project not found.')
-  if (project.ownerId !== userId && project.visibility !== 'shared') {
-    throw notFound('project_not_found', 'Project not found.')
-  }
-  return { projectId: project.id, path: project.workspacePath }
-}
-
 /** Read `.git/HEAD` directly instead of spawning git on the dictation path. Unreadable branches (missing repository, detached HEAD, worktree) yield null. */
-async function currentBranch(workspace: { path: string }): Promise<string | null> {
-  const head = await readFile(join(workspace.path, '.git', 'HEAD'), 'utf8').catch(() => null)
+async function currentBranch(workspacePath: string): Promise<string | null> {
+  const head = await readFile(join(workspacePath, '.git', 'HEAD'), 'utf8').catch(() => null)
   const match = head ? /^ref: refs\/heads\/(.+)$/m.exec(head.trim()) : null
   return match?.[1] ?? null
 }
 
-/** Whisper bias: spoken lexicon plus the current branch. */
-function spokenBias(lexicon: Lexicon | null, branch: string | null): string | undefined {
-  const parts = [lexicon?.spoken, branch ? `Nous travaillons sur la branche ${branch}.` : null]
-  const bias = parts.filter(Boolean).join(' ')
-  return bias || undefined
+/** Exact spellings worth restoring. */
+function glossary(lexicon: Lexicon | null, branch: string | null): string[] {
+  return [...(lexicon?.written ?? []), ...(branch ? [branch] : [])]
 }
 
 const CLEANUP_SYSTEM = [
@@ -199,15 +100,9 @@ const CLEANUP_SYSTEM = [
   'corrected transcript only.',
 ].join(' ')
 
-async function cleanup(
-  chat: ChatCall,
-  transcript: string,
-  lexicon: Lexicon | null,
-  branch: string | null,
-): Promise<string | null> {
-  const glossary = [...(lexicon?.written ?? []), ...(branch ? [branch] : [])]
+async function cleanup(chat: ChatCall, transcript: string, terms: string[]): Promise<string | null> {
   const prompt = [
-    glossary.length > 0 ? `Glossary: ${glossary.join(', ')}` : null,
+    terms.length > 0 ? `Glossary: ${terms.join(', ')}` : null,
     `Transcript:\n${transcript}`,
   ]
     .filter(Boolean)

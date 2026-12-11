@@ -1,6 +1,6 @@
 import { useConcentration } from '../../lib/concentration'
 import { TooltipButton } from '../ui/Tooltip'
-import { ArrowUp, FastForward, Loader2, Mic, Paperclip, Square } from 'lucide-react'
+import { ArrowUp, AudioLines, FastForward, Loader2, Mic, Paperclip, Square } from 'lucide-react'
 import {
   cloneElement,
   useCallback,
@@ -43,15 +43,16 @@ import { ComposerInsert, useComposerPlaceholder, type ComposerPrefix } from './C
 import { discardAttachment, uploadAttachment } from '../../lib/attachments'
 import { useCards, useCardSuggestions } from '../../lib/cards'
 import { mentionPath, useFileSuggestions, type FileMatchDto } from '../../lib/files'
-import { useDictation, useSttEnabled } from '../../lib/stt'
+import { fillSlot, openSlot } from '../../lib/dictation-slot'
 import { useTranslate } from '../../lib/i18n'
 import { useUpdateComposerLayout, useUserSettings } from '../../lib/user-settings'
 import { matchAgents, matchCommands, matchSkills, type PickerEntry } from '../../lib/composer-tokens'
 import { cx } from '../ui'
-import { DictationSetupDialog } from '../dictation/DictationSetupDialog'
+import { useConnect, useTalk } from '../voice/use-talk'
 import { AttachmentTray } from './AttachmentTray'
 import { DictationStrip } from './DictationStrip'
 import { useAgentSettings } from './agent-settings'
+import { useComposerDictation } from './use-composer-dictation'
 import { TokenPicker } from './TokenPicker'
 import { ComposerQuickSettings, ComposerSettingsButton } from './ComposerSettings'
 import { toolButtonClass } from './composer-buttons'
@@ -154,8 +155,11 @@ const ENTITY_HOVER_DELAY_MS = 250
 /** Beyond this height scroll the field instead of consuming the conversation. */
 const MAX_TEXTAREA_PX = 200
 
-/** Font, padding and line height shared by the textarea and its highlight layer, which must wrap identically. */
-const TEXT_BOX = 'px-2 py-2 text-[0.9375rem] leading-relaxed'
+/**
+ * Font, padding and line height shared by the textarea and its highlight layer, which must wrap
+ * identically. Every field grows on touch screens (`index.css`): the layer has to be told.
+ */
+const TEXT_BOX = 'px-2 py-2 text-[0.9375rem] leading-relaxed pointer-coarse:text-[1rem]'
 
 interface ComposerProps {
   config: AgentConfig
@@ -362,11 +366,15 @@ export function Composer({
   const trail = useRef<HTMLDivElement>(null)
   const [narrow, setNarrow] = useState(false)
   const [split, setSplit] = useState(false)
+  /** A dictation shows in place of most of the toolbar. */
+  const barTaken = useRef(false)
   const measureBar = useCallback(() => {
     const node = bar.current
     if (!node || !prefs.current || !lead.current || !trail.current) return
     const width = node.clientWidth
     setNarrow(width < NARROW_BAR_PX)
+    // What it hides comes back where it was: nothing jumps around the words being dictated.
+    if (barTaken.current) return
     // Chip natural widths do not change with collapse because they do not shrink, preventing
     // oscillation when compared with available space.
     const chips = [...prefs.current.children] as HTMLElement[]
@@ -552,35 +560,37 @@ export function Composer({
   })
 
   /**
-   * Insert text at the cursor with typing-style spacing: dictation, or a paste put back from its
-   * attachment. The field may have changed meanwhile, so current state is authoritative.
+   * Insert text at the cursor with typing-style spacing: a paste put back from its attachment. The
+   * field may have changed meanwhile, so current state is authoritative.
    */
-  const insertAtCaret = useCallback((spoken: string) => {
+  const insertAtCaret = useCallback((inserted: string) => {
     const node = textarea.current
     setText((current) => {
-      const caret = node && document.activeElement === node ? node.selectionStart : current.length
-      const before = current.slice(0, caret)
-      const after = current.slice(caret)
-      const lead = before.length === 0 || /\s$/.test(before) ? '' : ' '
-      const trail = after.length === 0 || /^\s/.test(after) ? '' : ' '
-      const position = caret + lead.length + spoken.length + trail.length
+      const { text: next, end } = fillSlot(openSlot(current, node && document.activeElement === node ? node.selectionStart : current.length), inserted)
       requestAnimationFrame(() => {
         node?.focus()
-        node?.setSelectionRange(position, position)
+        node?.setSelectionRange(end, end)
       })
-      return `${before}${lead}${spoken}${trail}${after}`
+      return next
     })
   }, [])
 
-  const sttEnabled = useSttEnabled()
-  const dictation = useDictation({
+  /** Sending was asked for during a dictation: it leaves once the last words are in the field. */
+  const [departing, setDeparting] = useState<'send' | 'steer' | null>(null)
+  const dictation = useComposerDictation({ text, setText, textarea, caret: lastCaret }, {
     projectId: projectId ?? undefined,
-    onText: insertAtCaret,
-    onError: setError,
+    onError: (message) => {
+      setError(message)
+      setDeparting(null)
+    },
   })
-  // Keep the microphone visible when unconfigured: absence hides the feature; a dialog explains and
-  // links to settings.
-  const [sttNotice, setSttNotice] = useState(false)
+  /** The microphone has the toolbar. */
+  const dictating = dictation.state !== 'idle' && dictation.state !== 'starting'
+  barTaken.current = dictating
+  // Keep the microphone visible when unconfigured: absence hides the feature; a window sets it up.
+  const { connect: connectDictation, dialog: dictationSetup } = useConnect(['listening'], { label: t('voice.connect.dictate'), run: () => dictation.start() })
+  // The draft's key doubles as voice mode's: both name what this composer writes to.
+  const { talk, talking, dialog: voiceSetup } = useTalk(draftKey)
 
   // Drops target the thread rather than the field: files land here with the same limits and errors
   // as paste or file selection.
@@ -592,13 +602,15 @@ export function Composer({
 
   // Without onCommand native commands would reach the CLI as text, so omit them. Centralize this
   // rule here rather than requiring every future composer caller to copy it.
-  /** Resources that leave with the message, tinted in place (see ComposerHighlights). */
+  const { start: dictatedStart, end: dictatedEnd } = dictation.words ?? {}
+  /** Resources that leave with the message, tinted in place (see ComposerHighlights), and words being dictated. */
   const highlights = useMemo(
     () => withoutOverlaps([
       ...highlightRanges(text, { mentions: [...mentioned, ...agents.map((agent) => agent.name)], skills: invoked, commands: commands.map((command) => command.name) }),
       ...entities,
+      ...(dictatedStart === undefined || dictatedEnd === undefined ? [] : [{ start: dictatedStart, end: dictatedEnd, kind: 'dictation' as const }]),
     ]),
-    [text, mentioned, invoked, commands, agents, entities],
+    [text, mentioned, invoked, commands, agents, entities, dictatedStart, dictatedEnd],
   )
   // These CLIs publish their skills among their slash commands: one prefix reaches both.
   const combinedCommands = config.agent === 'claude' || config.agent === 'grok' || config.agent === 'copilot'
@@ -610,6 +622,17 @@ export function Composer({
 
   /** The tinted span of a label in the layer under the field: the textarea draws no element per word. */
   const markOf = (start: number) => field.current?.querySelector<HTMLElement>(`[data-composer-highlights] mark[data-start="${start}"]`) ?? null
+
+  /** How far down the field the dictated words went, to stay with them unless the person scrolled away. */
+  const reached = useRef<number | null>(null)
+  useEffect(() => {
+    const node = textarea.current
+    const mark = dictatedStart === undefined ? null : markOf(dictatedStart)
+    const before = reached.current
+    reached.current = node && mark ? mark.offsetTop + mark.offsetHeight + parseFloat(getComputedStyle(node).paddingBottom) : null
+    if (!node || reached.current === null || (before !== null && before > node.scrollTop + node.clientHeight + 1)) return
+    node.scrollTop = Math.max(node.scrollTop, reached.current - node.clientHeight)
+  }, [text, dictatedStart])
 
   /**
    * The caret on a label shows what it cites, by keyboard or touch, once the layer has caught up
@@ -830,6 +853,22 @@ export function Composer({
     return submit(onSend)
   }
 
+  /** Send, or steer, now or as soon as the dictation is written. Asked again, without waiting for its correction. */
+  const leave = (how: 'send' | 'steer') => {
+    if (dictation.state === 'idle' || dictation.state === 'starting') void (how === 'steer' && onSteer ? submit(onSteer) : send())
+    else if (departing) dictation.hurry()
+    else {
+      setDeparting(how)
+      dictation.finish()
+    }
+  }
+  useEffect(() => {
+    if (!departing || dictation.state !== 'idle') return
+    setDeparting(null)
+    leave(departing)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the field as the last words left it
+  }, [departing, dictation.state])
+
   const addFiles = async (chosen: File[]): Promise<AttachmentDto[]> => {
     const added: AttachmentDto[] = []
     if (chosen.length === 0) return added
@@ -1015,7 +1054,7 @@ export function Composer({
     // preserving multiline editing.
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
-      void send()
+      leave('send')
     }
   }
 
@@ -1038,24 +1077,41 @@ export function Composer({
     inputRef: textarea,
   }
 
-  const startDictation = () => {
-    if (sttEnabled) void dictation.toggle()
-    else setSttNotice(true)
+  const startDictation = (options?: { focus: boolean }) => {
+    if (dictation.ready === false) connectDictation()
+    else dictation.start(options)
   }
+  const recording = dictation.state === 'recording'
+  const dictateLabel = recording ? t('composer.dictate.stop') : t('composer.dictate.start')
   const dictate = (
     <TooltipButton
       type="button"
-      aria-label={dictation.state === 'recording' ? t('composer.dictate.stop') : t('composer.dictate.start')}
-      title={dictation.state === 'recording' ? t('composer.dictate.stop') : t('composer.dictate.start')}
-      disabled={disabled || dictation.state === 'transcribing'}
-      onClick={startDictation}
-      className={cx(
-        toolButtonClass(narrow),
-        dictation.state === 'recording' &&
-          'animate-pulse bg-critical/12 text-critical hover:bg-critical/20 hover:text-critical',
-      )}
+      aria-label={dictateLabel}
+      title={dictateLabel}
+      // Never disabled while it works: a keyboard would lose its place, and stop with the key it started with.
+      aria-busy={dictation.state !== 'idle' && !recording}
+      disabled={disabled || talking || dictation.ready === undefined}
+      onClick={(event) => {
+        if (recording) dictation.finish()
+        // A key press counts no click.
+        else if (dictation.state === 'idle') startDictation({ focus: event.detail > 0 })
+      }}
+      // From the press: a headset may take a second to open.
+      className={toolButtonClass(narrow, recording || dictation.state === 'starting')}
     >
-      {dictation.state === 'transcribing' ? <Loader2 size={16} className="animate-spin" /> : <Mic size={16} />}
+      {recording ? <Square size={13} fill="currentColor" /> : dictating ? <Loader2 size={16} className="animate-spin" /> : <Mic size={16} />}
+    </TooltipButton>
+  )
+  const talkButton = (
+    <TooltipButton
+      type="button"
+      aria-label={t('voice.open')}
+      title={t('voice.open')}
+      disabled={disabled || talking || dictation.state !== 'idle'}
+      onClick={talk}
+      className={toolButtonClass(narrow)}
+    >
+      <AudioLines size={16} />
     </TooltipButton>
   )
 
@@ -1065,7 +1121,13 @@ export function Composer({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          void send()
+          leave('send')
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || event.defaultPrevented || dictation.state === 'idle') return
+          event.preventDefault()
+          setDeparting(null)
+          dictation.stop()
         }}
         // Container queries collapse settings according to composer width rather than window width,
         // which ignores the sidebar.
@@ -1148,12 +1210,7 @@ export function Composer({
             onInline={(id) => void inlineAttachment(id)}
           />
 
-          {dictation.state === 'recording' && dictation.analyser ? (
-            <DictationStrip analyser={dictation.analyser} onStop={() => void dictation.toggle()} />
-          ) : null}
-
-          {/* Hide rather than unmount during dictation to preserve cursor insertion position. */}
-          <div ref={field} className={cx('relative', dictation.state === 'recording' && 'hidden')}>
+          <div ref={field} className="relative">
           <ComposerHighlights text={text} ranges={highlights} textarea={textarea} className={TEXT_BOX} />
           <textarea
             ref={textarea}
@@ -1169,7 +1226,8 @@ export function Composer({
               if (!keepCaretOutside(event.currentTarget)) syncToken(event.currentTarget.value, event.currentTarget.selectionStart)
             }}
             onPointerDown={() => { pointerCaret.current = true }}
-            onBlur={() => {
+            onBlur={(event) => {
+              lastCaret.current = event.currentTarget.selectionStart
               setToken(null)
               setCardToken(null)
               setSessionToken(null)
@@ -1185,7 +1243,8 @@ export function Composer({
             aria-activedescendant={sessionToken && sessionSuggestions[active] ? `session-option-${active}` : undefined}
             rows={1}
             disabled={disabled}
-            placeholder={placeholder}
+            readOnly={departing !== null}
+            placeholder={dictating ? t(dictation.live ? 'composer.dictate.placeholder.live' : 'composer.dictate.placeholder.after') : placeholder}
             className={cx(
               'relative max-h-[200px] w-full resize-none bg-transparent',
               TEXT_BOX,
@@ -1212,7 +1271,7 @@ export function Composer({
             />
             {/* Pinned settings that no longer fit beside tools get a separate line above rather than squeezing values. */}
             <div ref={prefs}
-              className={cx(concentration && 'hidden', 'flex min-w-0 items-center gap-1', split && !concentration ? 'order-first basis-full flex-wrap border-b border-line pb-1' : 'order-2')}>
+              className={cx((concentration || (dictating && !split)) && 'hidden', 'flex min-w-0 items-center gap-1', split && !concentration ? 'order-first basis-full flex-wrap border-b border-line pb-1' : 'order-2')}>
               {!concentration ? <ComposerQuickSettings {...settingsProps} /> : null}
             </div>
             <div ref={lead} className="order-1 flex shrink-0 items-center gap-1">
@@ -1221,7 +1280,8 @@ export function Composer({
                   commands={offered.length > 0} skills={skills.length > 0}
                   combinedCommands={combinedCommands} onInsert={insertPrefix}
                   onAttach={attachments.length < MAX_ATTACHMENTS_PER_MESSAGE ? () => filePicker.current?.click() : undefined}
-                  onDictate={dictation.state === 'idle' ? startDictation : undefined} />
+                  onDictate={dictation.state === 'idle' && !talking ? () => startDictation() : undefined}
+                  onTalk={dictation.state === 'idle' && !talking ? talk : undefined} />
                 <ComposerSettingsButton {...settingsProps} concentration onPinnedChange={undefined} feedback={<>{configFeedback}{context ? <ContextMeter context={context} /> : null}</>} />
               </> : <>
 
@@ -1233,24 +1293,30 @@ export function Composer({
                 <Paperclip size={16} />
               </TooltipButton>
               {narrow ? null : dictate}
-              {/* Keep measured tool width stable when pins wrap, or the split threshold oscillates. */}
-              {narrow ? null : <span aria-hidden className={cx('mx-0.5 h-4 w-px bg-line', split && 'invisible')} />}
+              {narrow || dictating ? null : <>
+                {talkButton}
+                {/* Keep measured tool width stable when pins wrap, or the split threshold oscillates. */}
+                <span aria-hidden className={cx('mx-0.5 h-4 w-px bg-line', split && 'invisible')} />
+              </>}
               </>}
             </div>
+            {dictating ? <DictationStrip state={dictation.state} takeLevel={dictation.takeLevel} className="order-2 min-w-0 flex-1" /> : null}
             <div ref={trail} className="order-3 ml-auto flex shrink-0 items-center gap-1">
-              {!concentration && mcp ? cloneElement(mcp, { narrow }) : null}
-              {!concentration ? <SkillsControl projectId={projectId ?? undefined} config={config} skills={skills} commands={commands} inputRef={textarea} narrow={narrow} /> : null}
-              {!concentration && context ? <span className="flex items-center px-1"><ContextMeter context={context} compact={narrow} /></span> : null}
-              {narrow || concentration ? null : <ComposerSettingsButton {...settingsProps} />}
+              {concentration || dictating ? null : <>
+                {mcp ? cloneElement(mcp, { narrow }) : null}
+                <SkillsControl projectId={projectId ?? undefined} config={config} skills={skills} commands={commands} inputRef={textarea} narrow={narrow} />
+                {context ? <span className="flex items-center px-1"><ContextMeter context={context} compact={narrow} /></span> : null}
+                {narrow ? null : <ComposerSettingsButton {...settingsProps} />}
+              </>}
               {/* Both buttons coexist during turns: stop agents without losing typed messages, or send without stopping. */}
               {/*
                * Offer steering only during turns and for supporting CLIs: handle immediately rather
                * than queue until completion.
                */}
-              {running && onSteer && canSend ? (
+              {running && onSteer && canSend && !(narrow && dictating) ? (
                 <TooltipButton
                   type="button"
-                  onClick={() => void submit(onSteer)}
+                  onClick={() => leave('steer')}
                   aria-label={t('composer.steer.aria')}
                   title={t('composer.steer.hint')}
                   className={cx(
@@ -1263,7 +1329,8 @@ export function Composer({
                 </TooltipButton>
               ) : null}
 
-              {running ? (
+              {/* On a phone, one square to stop at a time: the dictation's. */}
+              {running && !(narrow && dictating) ? (
                 <TooltipButton
                   type="button"
                   onClick={onInterrupt}
@@ -1279,11 +1346,13 @@ export function Composer({
                 </TooltipButton>
               ) : null}
 
-              {/* Phone microphone and send share space: dictate empty fields, send filled ones. */}
-              {(concentration ? dictation.state !== 'idle' : narrow && !canSend) ? dictate : null}
+              {/* Phones: voice mode and send share the last place, and the microphone keeps the one before,
+                  where it stops too: nothing moves under the finger. */}
+              {(concentration ? dictation.state !== 'idle' : narrow && (dictating || !canSend || !running)) ? dictate : null}
+              {narrow && !concentration && !canSend && !dictating ? talkButton : null}
               <TooltipButton
                 type="submit"
-                disabled={!canSend}
+                disabled={!canSend && !dictating}
                 aria-label={running ? t('composer.send.queue') : t('composer.send.aria')}
                 title={running ? t('composer.send.queue.hint') : t('composer.send.aria')}
                 className={cx(
@@ -1292,18 +1361,19 @@ export function Composer({
                   'gradient-accent text-accent-ink transition-[filter,opacity] hover:brightness-110',
                   'disabled:pointer-events-none disabled:opacity-35',
                   // During turns Stop stays primary: show queueing only when there is content to
-                  // queue. On phones leave room for the microphone while input is empty.
-                  (running || narrow) && !canSend && 'hidden',
+                  // queue. On phones leave room for voice mode while input is empty.
+                  (running || narrow) && !canSend && !dictating && 'hidden',
                 )}
               >
-                <ArrowUp size={17} strokeWidth={2.5} />
+                {departing ? <Loader2 size={17} className="animate-spin" /> : <ArrowUp size={17} strokeWidth={2.5} />}
               </TooltipButton>
             </div>
           </div>
         </div>
       </form>
       {/* Outside the form: React bubbles a dialog's submit through its portal, which would send the message. */}
-      <DictationSetupDialog open={sttNotice} onOpenChange={setSttNotice} onDictate={() => void dictation.toggle()} />
+      {dictationSetup}
+      {voiceSetup}
 
       <div className={cx("mx-auto flex sg-conversation-width items-start gap-2", concentration && "hidden")}>
         <ComposerInsert inputRef={textarea} disabled={disabled} project={Boolean(projectId)}

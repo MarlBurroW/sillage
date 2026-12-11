@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect } from 'react'
-import { DEFAULT_PROJECT_DEFAULTS, type AgentConfig, type AgentKind, type BoardOrder, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type SearchEngine, type UsageLimitResumePrefs, type UserSettingsDto, type WhatsNewState } from '@sillage/protocol'
+import { DEFAULT_PROJECT_DEFAULTS, DEFAULT_VOICE_PREFS, type AgentConfig, type AgentKind, type BoardOrder, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type SearchEngine, type SpokenLanguage, type UsageLimitResumePrefs, type UserSettingsDto, type VoicePrefs, type WhatsNewState } from '@sillage/protocol'
 import { api } from './api'
 import { setDateFormat } from './dates'
 import { useLocale } from './i18n'
@@ -45,7 +45,7 @@ export function usePatchUserSettings() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: PATCH_KEY,
-    mutationFn: (patch: Partial<Pick<UserSettingsDto, 'timeZone' | 'clock'>>) => api.patch<UserSettingsDto>('/api/me/settings', patch),
+    mutationFn: (patch: Partial<Pick<UserSettingsDto, 'voice' | 'timeZone' | 'clock'>>) => api.patch<UserSettingsDto>('/api/me/settings', patch),
     onMutate: async (patch) => {
       await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
       const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
@@ -56,7 +56,7 @@ export function usePatchUserSettings() {
       if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
     },
     onSuccess: (settings) => {
-      // Changed again meanwhile: an older answer must not pull it back.
+      // A slider moved again meanwhile: an older answer must not pull it back.
       if (queryClient.isMutating({ mutationKey: PATCH_KEY }) === 1) queryClient.setQueryData(USER_SETTINGS_KEY, settings)
     },
   })
@@ -78,6 +78,26 @@ export function useUpdateSearchEngine() {
     },
     onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
   })
+}
+
+/** The account's voice preferences and their updater. */
+export function useVoicePrefs(): [VoicePrefs, (patch: Partial<VoicePrefs>) => void] {
+  const queryClient = useQueryClient()
+  const { data } = useUserSettings()
+  const { mutate } = usePatchUserSettings()
+  const prefs = data?.voice ?? DEFAULT_VOICE_PREFS
+  return [prefs, (patch) => {
+    // From the cache rather than the render: two changes may come before the next one.
+    const current = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)?.voice ?? prefs
+    mutate({ voice: { ...current, ...patch } })
+  }]
+}
+
+/** The language the account speaks to Sillage: the one it chose, else the one it reads. */
+export function useSpokenLanguage(): SpokenLanguage {
+  const { data } = useUserSettings()
+  const language = useLocale()
+  return data?.voice.language ?? language
 }
 
 /** Defaults for future projects, using protocol defaults until the account loads. */

@@ -353,7 +353,7 @@ export function registerConversationRoutes(
           // inserting the conversation and accepting its first message leaves no receipt.
           if (!hasMessageReceipt(ctx.db, existing.id, first.clientMessageId, first, 'send')) {
             await sessions.sendMessage(existing.id, first.clientMessageId, first.text,
-              resolveAttachments(user.id, first.attachmentIds), first.mentions, first.skills)
+              resolveAttachments(user.id, first.attachmentIds), first.mentions, first.skills, first.voice)
           }
           return existing
         }
@@ -381,6 +381,7 @@ export function registerConversationRoutes(
           attachments: resolveAttachments(user.id, first.attachmentIds),
           mentions: first.mentions,
           skills: first.skills,
+          voice: first.voice,
         },
       })
       if (body.cardId) advanceCardOnLaunch(ctx, body.cardId)
@@ -868,7 +869,7 @@ export function registerConversationRoutes(
     }
 
     const files = resolveAttachments(user.id, body.attachmentIds)
-    await sessions.sendMessage(id, body.clientMessageId, body.text, files, body.mentions, body.skills)
+    await sessions.sendMessage(id, body.clientMessageId, body.text, files, body.mentions, body.skills, body.voice)
     if (bumpConversation(ctx.db, conversation)) sessions.statusBus.emit('lists')
 
     return reply.status(202).send({ accepted: true })
@@ -890,6 +891,8 @@ export function registerConversationRoutes(
       files,
       body.mentions,
       body.skills,
+      {},
+      body.voice,
     )
     if (!steered) {
       throw badRequest(

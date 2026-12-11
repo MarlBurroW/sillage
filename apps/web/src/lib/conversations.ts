@@ -225,6 +225,7 @@ export function useCreateConversation(projectId: string | null) {
         attachmentIds: string[]
         mentions: string[]
         skills: string[]
+        voice?: boolean
       }
     }) =>
       api.post<ConversationDto>(projectId ? `/api/projects/${projectId}/conversations` : '/api/discussions', {
@@ -232,7 +233,9 @@ export function useCreateConversation(projectId: string | null) {
         cardId: null,
         ...input,
       }),
-    onSuccess: () => {
+    onSuccess: (created) => {
+      // The page opening next has it already: no loading screen between a draft and its conversation.
+      queryClient.setQueryData(['conversation', created.id], created)
       void queryClient.invalidateQueries({ queryKey: ['conversations'] })
       void queryClient.invalidateQueries({ queryKey: ['projects'] })
       // Starting from a card adds a session and may move its column: reread or the board behind would be stale.
@@ -259,6 +262,7 @@ export function sendMessage(
   attachmentIds: string[] = [],
   mentions: string[] = [],
   skills: string[] = [],
+  voice = false,
 ): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/messages`, {
     // Stable client ID: the server ignores a retry after network timeout instead of posting twice (invariant I5).
@@ -267,6 +271,7 @@ export function sendMessage(
     attachmentIds,
     mentions,
     skills,
+    voice,
   })
 }
 
@@ -281,6 +286,7 @@ export function steerConversation(
   attachmentIds: string[] = [],
   mentions: string[] = [],
   skills: string[] = [],
+  voice = false,
 ): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/steer`, {
     clientMessageId,
@@ -288,6 +294,7 @@ export function steerConversation(
     attachmentIds,
     mentions,
     skills,
+    voice,
   })
 }
 

@@ -2,6 +2,7 @@ import { DEFAULT_NEWS_PREFERENCES, newsPreferencesSchema, type NewsPreferences }
 import { z } from 'zod'
 import { MAX_RADIO_URL_CHARS, youtubeVideoId } from './radio.js'
 import { DEFAULT_SEARCH_ENGINE, searchEngineSchema, type SearchEngine } from './browser.js'
+import { DEFAULT_VOICE_PREFS, voicePrefsSchema, type VoicePrefs } from './voice.js'
 import { agentKindSchema, type AgentKind } from './events.js'
 import { instructionsModeSchema } from './instructions.js'
 import { memoryModeSchema, type MemoryMode } from './memory.js'
@@ -168,6 +169,8 @@ export interface UserSettingsDto {
    * Account-level: which search engine one uses is a personal habit, like the radio.
    */
   searchEngine: SearchEngine
+  /** The language spoken to Sillage, the voice answering in voice mode, when silence ends a turn. */
+  voice: VoicePrefs
   /**
    * IANA zone dates are shown in; `null` follows each device. Fixed by someone whose computers
    * disagree, or who travels and keeps thinking in their own time.
@@ -452,6 +455,7 @@ export const storedUserSettingsSchema = z
     interfaceLanguage: interfaceLanguageSchema.nullable().default(null).catch(null),
     statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
     searchEngine: searchEngineSchema.default(DEFAULT_SEARCH_ENGINE).catch(DEFAULT_SEARCH_ENGINE),
+    voice: voicePrefsSchema.default(DEFAULT_VOICE_PREFS).catch(DEFAULT_VOICE_PREFS),
     timeZone: timeZoneSchema.nullable().default(null).catch(null),
     clock: clockSchema.nullable().default(null).catch(null),
   })
@@ -476,6 +480,7 @@ export const storedUserSettingsSchema = z
     interfaceLanguage: null,
     statusBar: null,
     searchEngine: DEFAULT_SEARCH_ENGINE,
+    voice: DEFAULT_VOICE_PREFS,
     timeZone: null,
     clock: null,
   })
@@ -523,6 +528,8 @@ export const updateUserSettingsBodySchema = z.object({
   /** Whole list in display order; `null` goes back to the default line. */
   statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
   searchEngine: searchEngineSchema.optional(),
+  /** Replaced wholesale: one small panel edits them all. */
+  voice: voicePrefsSchema.optional(),
   /** `null` follows each device again. */
   timeZone: timeZoneSchema.nullable().optional(),
   /** `null` follows the interface's language again. */

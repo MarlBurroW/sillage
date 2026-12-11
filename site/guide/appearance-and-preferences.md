@@ -1,14 +1,13 @@
 # Set your appearance and personal preferences
 
-> Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio, news feeds and dictation.
+> Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio and news feeds.
 
 - Where: **Settings › General** (address in Sillage `/settings/general`)
 - Where: **Settings › Appearance** (address in Sillage `/settings/apparence`)
 - Where: **Settings › Sounds** (address in Sillage `/settings/sons`)
 - Where: **Settings › Radio** (address in Sillage `/settings/radio`)
 - Where: **Settings › News** (address in Sillage `/settings/veille`)
-- Where: **Settings › Dictation** (address in Sillage `/settings/dictee`)
-- Who: Each account sets its own. The interface language and the sounds belong to each device. The dictation provider is global, so an administrator sets it; anyone dictates.
+- Who: Each account sets its own. The interface language and the sounds belong to each device.
 - Editions: Desktop and Server
 
 Most of Sillage's look and behaviour is yours to set, and the settings follow your account, so another person on the same instance keeps their own. Two are tied to the device instead: the interface language and the sounds. This page walks through them. Notifications have their own page: see [activity-and-notifications](activity-and-notifications.md).
@@ -17,7 +16,7 @@ Most of Sillage's look and behaviour is yours to set, and the settings follow yo
 
 Open **Settings › General**.
 
-- **Language** offers English and Français, each named in its own language. It applies to the interface only: agents keep answering in theirs. The choice is made on each device.
+- **Language** offers English and Français, each named in its own language. It applies to the interface only: agents keep answering in theirs, and the language you speak is [set apart](voice.md#speak-another-language-than-the-interface). The choice is made on each device.
 - **Time zone** follows the device by default. Choose a city to read every date on its clock wherever you are, for instance home's while you travel. The time windows of the [tasks you schedule](scheduled-tasks.md#runs-in-time-windows) start from it too.
 - **Time format**: **24 h**, **12 h**, or **Automatic**, which writes times as the interface language does. The current time shows beside it.
 
@@ -79,10 +78,6 @@ News is off until you turn it on. Open **Settings › News**:
 
 Enabled sources are checked hourly while news is on, and **Recent articles** lists articles from the last 30 days. On a headline, **Pause news** and **Next article** control the rotation, and **Hide for this turn** hides the news for the current turn.
 
-## Dictation
+## Voice and dictation
 
-Dictation lets you speak a prompt: the composer's microphone button, **Dictate a message**, records, Sillage transcribes the recording and puts the text in the message box at the cursor. It needs a transcription provider, which is one setting for the whole instance, so an administrator sets it up: the first click on the microphone opens **Set up dictation**, where they pick a provider, paste its API key and click **Turn on**.
-
-**Settings › Dictation** (administrators only) shows the provider in use, with **Test the connection**, **Change** and the **Advanced** fields. See [the composer](composer-and-status-line.md) for the steps.
-
-Recordings go from the browser to the Sillage server, which forwards them to the provider with a short glossary of the project, so names and technical terms come out right.
+The language you speak, the voice that reads replies and dictation are under **Settings › Voice**: see [voice mode](voice.md).

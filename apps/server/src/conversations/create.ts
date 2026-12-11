@@ -58,6 +58,7 @@ export interface CreateConversationInput {
     attachments: OutgoingAttachment[]
     mentions: string[]
     skills: string[]
+    voice?: boolean
   }
 }
 
@@ -149,6 +150,7 @@ export async function createConversation(
         input.firstMessage.attachments,
         input.firstMessage.mentions,
         input.firstMessage.skills,
+        input.firstMessage.voice,
       )
     } catch (err) {
       db.delete(conversations).where(eq(conversations.id, row.id)).run()

@@ -1,0 +1,197 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/voice.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Talk to an agent in voice mode: Sillage guide</title>
+  <meta name="description" content="Speak to a conversation and hear its replies read aloud, hands-free, on a phone in the street as well as at a desk.">
+  <link rel="canonical" href="https://usesillage.dev/guide/voice.html">
+  <link rel="alternate" type="text/markdown" href="voice.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/voice.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/voice.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/voice.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=credible-1">
+  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Talk to an agent in voice mode">
+  <meta property="og:description" content="Speak to a conversation and hear its replies read aloud, hands-free, on a phone in the street as well as at a desk.">
+  <meta property="og:url" content="https://usesillage.dev/guide/voice.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/voice.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
+          <h1>Talk to an agent in voice mode</h1>
+          <p class="lede">Speak to a conversation and hear its replies read aloud, hands-free, on a phone in the street as well as at a desk.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Start voice mode</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voice</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Anyone, in their own conversations. Each account sets the language it speaks, the voice it hears and how that voice sounds. Providers, keys and models are global, so an administrator chooses them.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html" aria-current="page">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group" open><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html" aria-current="page">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>In voice mode the microphone stays open: you speak, Sillage writes your words down as they come and sends them once you are done, and the agent's reply is read aloud as it arrives. The agent is told that you are listening rather than reading, so it answers in a few spoken sentences. Everything also lands in the thread, where you can read it later.</p>
+<h2 id="start-talking">Start talking<a class="anchor" href="#start-talking" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Open a conversation, or a new one, and click <span class="ui-path"><span class="ui">Start voice mode</span></span> (the sound waves next to the microphone). On a phone, the button is there while the field is empty.</li>
+<li>Wait for <span class="ui-path"><span class="ui">Your turn</span></span> and speak. Your words appear under the logo.</li>
+<li>Pause. The message goes out and the agent starts working; a soft sound now and then tells you it still is.</li>
+<li>Listen to the reply, then speak again when <span class="ui-path"><span class="ui">Your turn</span></span> comes back.</li>
+</ol>
+<p>In a new conversation, your first sentence creates it.</p>
+<p>The logo moves with both voices: outward when the agent speaks, inward when you do. Tapping it does the useful thing of the moment: <span class="ui-path"><span class="ui">Skip the rest of the reply</span></span> while the agent speaks, <span class="ui-path"><span class="ui ui-long">Send now, without waiting for the pause</span></span> while you do.</p>
+<h2 id="interrupt-stop-answer">Interrupt, stop, answer<a class="anchor" href="#interrupt-stop-answer" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Interrupt the voice</strong>: speak over it. The voice stops and what you say is sent, into the current turn when the CLI can take it there, otherwise right after it.</li>
+<li><strong>Silence it</strong>: say &quot;quiet&quot;. The agent goes on working.</li>
+<li><strong>Stop the work</strong>: say &quot;stop&quot;, or press the stop button.</li>
+<li><strong>Leave</strong>: say &quot;stop the voice mode&quot;, or press <span class="ui-path"><span class="ui">End voice mode</span></span>.</li>
+<li><strong>Permissions and questions</strong> are read aloud. Answer yes or no, or name an option or its number. A yes covers that one action; &quot;yes, but…&quot; is not taken for a yes, and the question is asked again.</li>
+<li>Plans, forms and secrets need the screen: the voice says so, and the thread comes back into view.</li>
+</ul>
+<p>Sillage understands these phrases in the language you speak, and in English.</p>
+<h2 id="use-it-while-walking">Use it while walking<a class="anchor" href="#use-it-while-walking" aria-label="Link to this section">#</a></h2>
+<p><span class="ui-path"><span class="ui ui-long">Pocket mode: black screen, touches ignored</span></span> turns the screen black and ignores touches until you press and hold. Sillage keeps the screen awake while you talk, because a phone that locks itself cuts the microphone: use this mode instead of the lock button.</p>
+<p>When the network drops, what you said is kept and sent once it is back.</p>
+<p>Over a loudspeaker, if the agent interrupts itself, turn off <span class="ui-path"><span class="ui">Interrupt by speaking</span></span>. Headphones avoid the question.</p>
+<h2 id="see-the-thread-at-the-same-time">See the thread at the same time<a class="anchor" href="#see-the-thread-at-the-same-time" aria-label="Link to this section">#</a></h2>
+<p><span class="ui-path"><span class="ui">Show the thread</span></span> folds the conversation into a strip above the composer. You can read, scroll and type while it goes on. <span class="ui-path"><span class="ui">Back to full screen</span></span> brings it back. Leaving the page ends it and closes the microphone.</p>
+<h2 id="adjust-the-voice-as-you-talk">Adjust the voice as you talk<a class="anchor" href="#adjust-the-voice-as-you-talk" aria-label="Link to this section">#</a></h2>
+<p><span class="ui-path"><span class="ui">Voice settings</span></span>, at the top right, opens the settings you are most likely to want during a conversation. What you change is heard in the next sentence.</p>
+<ul>
+<li><span class="ui-path"><span class="ui">Voice</span></span>: search by name, language, accent or style, and listen to a voice before you pick it. Your own clones come first, then the voices that speak your language.</li>
+<li><span class="ui-path"><span class="ui">Speed</span></span>.</li>
+<li>What the voice model lets you tune: <span class="ui-path"><span class="ui">Stability</span></span>, <span class="ui-path"><span class="ui">Similarity</span></span>, <span class="ui-path"><span class="ui">Style</span></span> or <span class="ui-path"><span class="ui">Clone strength</span></span> with ElevenLabs, <span class="ui-path"><span class="ui">Expressiveness</span></span> with Mistral. <span class="ui-path"><span class="ui">Auto</span></span> keeps the voice's own setting.</li>
+<li><span class="ui-path"><span class="ui">Tone</span></span>, with Google: how to speak, in a few words of your own, such as &quot;warm and calm&quot;.</li>
+<li><span class="ui-path"><span class="ui">Voice model</span></span>, for administrators.</li>
+<li><span class="ui-path"><span class="ui">Spoken language</span></span>, <span class="ui-path"><span class="ui">Pause before answering</span></span> and <span class="ui-path"><span class="ui">Interrupt by speaking</span></span>. <span class="ui-path"><span class="ui">Long</span></span> leaves time to think aloud.</li>
+</ul>
+<p><span class="ui-path"><span class="ui">Hear the current settings</span></span> reads one sentence with everything as it stands.</p>
+<p><span class="ui-path"><span class="ui">All voice settings</span></span> leads to <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voice</span></span>, which adds the <span class="ui-path"><span class="ui">Sound cues</span></span>, the listening model and the providers. Your choices follow your account on every device.</p>
+<h2 id="speak-another-language-than-the-interface">Speak another language than the interface<a class="anchor" href="#speak-another-language-than-the-interface" aria-label="Link to this section">#</a></h2>
+<p>Sillage can be read in one language and spoken to in another. <span class="ui-path"><span class="ui">Spoken language</span></span> sets the one you talk and dictate in: English, French, German, Spanish, Italian, Dutch or Portuguese. Until you choose, it is the interface's.</p>
+<p>It also decides which voice is picked when you chose none: one made in that language, when the provider has one.</p>
+<h2 id="set-it-up">Set it up<a class="anchor" href="#set-it-up" aria-label="Link to this section">#</a></h2>
+<p>Voice mode needs someone to listen and someone to speak. ElevenLabs, Mistral and Google each do both, and <a href="composer-and-status-line.html#dictate-a-prompt">dictation</a>, with a single key. Google's reads few replies a day until you pay for it: see <a href="#what-a-google-key-allows">its limits</a>.</p>
+<ol>
+<li>Click <span class="ui-path"><span class="ui">Start voice mode</span></span>. While nothing is connected, it opens <span class="ui-path"><span class="ui">Set up voice mode</span></span> for an administrator; other accounts are told to ask one.</li>
+<li>Pick a provider, follow the link to its key page, create an API key and paste it under <span class="ui-path"><span class="ui">API key</span></span>. If you restrict an ElevenLabs key, give it access to Text to Speech, Voices and Speech to Text.</li>
+<li>Click <span class="ui-path"><span class="ui">Connect</span></span>. Sillage tries the key first and keeps it, encrypted, only if it works.</li>
+</ol>
+<p>On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses. See <a href="remote-access.html">remote access</a>.</p>
+<h3 id="choose-who-does-what">Choose who does what<a class="anchor" href="#choose-who-does-what" aria-label="Link to this section">#</a></h3>
+<p>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voice</span></span>, then <span class="ui-path"><span class="ui">Providers</span></span>. <span class="ui-path"><span class="ui">Who does what</span></span> shows the provider in charge of each job: <span class="ui-path"><span class="ui">Listening</span></span>, which writes down what you say in voice mode and when you dictate, and <span class="ui-path"><span class="ui">Voice</span></span>, which reads the replies. One can listen while the other speaks. Pick a provider that is not connected yet and Sillage asks for its key, then gives it that job and no other.</p>
+<p>The list marks <span class="ui-path"><span class="ui">Live</span></span> those that write your words as you speak: ElevenLabs, Mistral and Google.</p>
+<p><span class="ui-path"><span class="ui">Correction</span></span> has a chat model set technical terms and punctuation right in a dictated text, once you are done. It shows when Mistral or Google is connected, or when the server that listens has a chat model.</p>
+<p><span class="ui-path"><span class="ui">API keys</span></span> is where you change a key or disconnect a provider. What a disconnected provider did goes to another one, if one is connected.</p>
+<h3 id="choose-the-voice-model">Choose the voice model<a class="anchor" href="#choose-the-voice-model" aria-label="Link to this section">#</a></h3>
+<p>Each provider speaks with the model Sillage recommends, a compromise between price, delay and quality; as long as you keep it, Sillage's updates follow its successors. ElevenLabs and Google have several: pick another with <span class="ui-path"><span class="ui">Voice model</span></span> in <span class="ui-path"><span class="ui">Voice mode</span></span>. Each provider has one model that writes as you speak, so there is nothing to choose: its name shows there too.</p>
+<h3 id="what-a-google-key-allows">What a Google key allows<a class="anchor" href="#what-a-google-key-allows" aria-label="Link to this section">#</a></h3>
+<p>Google counts the requests each of its voice models takes in a day. It publishes the figures only in AI Studio, under Rate Limit; at the end of 2026, its users report about ten a day with a free key, and a hundred with a paid one until you have paid a hundred dollars in all. What you say is not held back this way: listening works well with a free key.</p>
+<p>Sillage saves these requests by reading several sentences in each. Trying a key takes one, and so does listening to a voice, since Google's come without a recording. Once the limit is reached, Sillage shows what Google says about it, and the replies still arrive in the thread. The other <span class="ui-path"><span class="ui">Voice model</span></span> has a count of its own.</p>
+<p>With a free key, Google may use what is said and read to improve its products, and people may look at it. That does not apply in the European Economic Area, Switzerland and the United Kingdom, where its terms ask for a paid key when you open Sillage to other people.</p>
+<h3 id="use-another-server">Use another server<a class="anchor" href="#use-another-server" aria-label="Link to this section">#</a></h3>
+<p>In <span class="ui-path"><span class="ui">Who does what</span></span>, pick <span class="ui-path"><span class="ui">Another server</span></span> to give a job to any server that speaks OpenAI's audio format: Groq, or Whisper and Kokoro on your own machine. Give the <span class="ui-path"><span class="ui">API address</span></span>, the model and, for the voice, its name. Such a server writes your words only once you are done, each sentence in voice mode and the whole text when you dictate, and its voices cannot be tuned.</p>
+<h2 id="what-leaves-your-server">What leaves your server<a class="anchor" href="#what-leaves-your-server" aria-label="Link to this section">#</a></h2>
+<p>Your voice goes to the provider that listens and the agent's replies to the one that speaks, both through the Sillage server, which holds the keys. In a project, Mistral and Google also receive a few dozen of its names and technical terms, to spell them right. Sillage records no sound. A small detector in your browser decides when someone speaks, so silence stays there, and most street noise with it.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="composer-and-status-line.html"><strong>Set up the composer and the status line</strong><span>Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.</span></a><a href="conversations.html"><strong>Work in a conversation</strong><span>Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.</span></a><a href="remote-access.html"><strong>Reach Sillage from a phone or another computer</strong><span>Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.</span></a><a href="secrets-and-git.html"><strong>Store secrets and give agents Git access</strong><span>Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="composer-and-status-line.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Set up the composer and the status line</strong></a><a class="guide-pager-next" href="tool-activity.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Read what the agent is doing</strong></a></nav>
+          <p class="guide-tools"><a href="voice.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/voice.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#start-talking">Start talking</a></li><li><a href="#interrupt-stop-answer">Interrupt, stop, answer</a></li><li><a href="#use-it-while-walking">Use it while walking</a></li><li><a href="#see-the-thread-at-the-same-time">See the thread at the same time</a></li><li><a href="#adjust-the-voice-as-you-talk">Adjust the voice as you talk</a></li><li><a href="#speak-another-language-than-the-interface">Speak another language than the interface</a></li><li><a href="#set-it-up">Set it up</a></li><li><a href="#what-leaves-your-server">What leaves your server</a></li></ol></div></aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/voice.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

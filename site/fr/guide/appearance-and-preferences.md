@@ -1,14 +1,13 @@
 # Régler ton apparence et tes préférences personnelles
 
-> Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio, les flux d’actualités et la dictée.
+> Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.
 
 - Où : **Réglages › Général** (adresse dans Sillage `/settings/general`)
 - Où : **Réglages › Apparence** (adresse dans Sillage `/settings/apparence`)
 - Où : **Réglages › Sons** (adresse dans Sillage `/settings/sons`)
 - Où : **Réglages › Radio** (adresse dans Sillage `/settings/radio`)
 - Où : **Réglages › Veille** (adresse dans Sillage `/settings/veille`)
-- Où : **Réglages › Dictée** (adresse dans Sillage `/settings/dictee`)
-- Qui : Chaque compte règle les siennes. La langue de l’interface et les sons sont propres à chaque appareil. Le fournisseur de dictée est global : un administrateur le règle, chacun dicte.
+- Qui : Chaque compte règle les siennes. La langue de l’interface et les sons sont propres à chaque appareil.
 - Éditions : Desktop et Server
 
 Presque tout l’aspect et le comportement de Sillage se règle à ta main, et les réglages suivent ton compte : une autre personne sur la même instance garde les siens. Deux dépendent de l’appareil : la langue de l’interface et les sons. Cette page les passe en revue. Les notifications ont leur propre page : voir [activity-and-notifications](activity-and-notifications.md).
@@ -17,7 +16,7 @@ Presque tout l’aspect et le comportement de Sillage se règle à ta main, et l
 
 Ouvre **Réglages › Général**.
 
-- **Langue** propose English et Français, chacun nommé dans sa propre langue. Elle ne touche que l’interface : les agents continuent de répondre dans la leur. Le choix se fait appareil par appareil.
+- **Langue** propose English et Français, chacun nommé dans sa propre langue. Elle ne touche que l’interface : les agents continuent de répondre dans la leur, et la langue que tu parles se règle [à part](voice.md#parler-une-autre-langue-que-celle-de-l-interface). Le choix se fait appareil par appareil.
 - **Fuseau horaire** suit l’appareil par défaut. Choisis une ville pour lire toutes les dates à son heure où que tu sois, par exemple celle de chez toi pendant un voyage. Les plages horaires des [tâches que tu planifies](scheduled-tasks.md#executer-dans-des-plages-horaires) partent de lui aussi.
 - **Format de l'heure** : **24 h**, **12 h**, ou **Automatique**, qui écrit les heures comme le veut la langue de l’interface. L’heure actuelle s’affiche à côté.
 
@@ -79,10 +78,6 @@ L’actualité est désactivée tant que tu ne l’actives pas. Ouvre **Réglage
 
 Les sources actives sont relevées toutes les heures tant que l’actualité est active, et **Articles récents** liste les articles des 30 derniers jours. Sur un titre, **Mettre la veille en pause** et **Article suivant** pilotent la rotation, et **Masquer pour ce tour** masque l’actualité pour le tour en cours.
 
-## Dictée
+## Voix et dictée
 
-La dictée te permet de dire un prompt à voix haute : le bouton micro du composeur, **Dicter un message**, enregistre, Sillage transcrit l’enregistrement et place le texte dans la zone de message, au curseur. Elle demande un fournisseur de transcription, qui est un réglage unique pour toute l’instance : c’est donc un administrateur qui le configure. Le premier clic sur le micro ouvre **Configurer la dictée** : il y choisit un fournisseur, colle sa clé d’API et clique sur **Activer**.
-
-**Réglages › Dictée** (administrateurs seulement) montre le fournisseur en service, avec **Tester la connexion**, **Changer** et les champs **Avancé**. Les étapes sont dans [le composeur](composer-and-status-line.md).
-
-Les enregistrements vont du navigateur au serveur Sillage, qui les transmet au fournisseur avec un court glossaire du projet, pour que les noms et les termes techniques ressortent bien.
+La langue que tu parles, la voix qui lit les réponses et la dictée se règlent dans **Réglages › Voix** : voir [mode vocal](voice.md).

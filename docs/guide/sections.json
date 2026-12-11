@@ -48,6 +48,7 @@
       "pages": [
         "conversations",
         "composer-and-status-line",
+        "voice",
         "tool-activity",
         "switch-agents",
         "find-your-work",

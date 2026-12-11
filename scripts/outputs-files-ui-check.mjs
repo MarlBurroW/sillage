@@ -56,8 +56,8 @@ async function mountThread(page, paths) {
     const { createRoot } = (await import('/node_modules/.vite/deps/react-dom_client.js')).default
     const querySource = await (await fetch('/src/lib/files.ts')).text()
     const { QueryClient, QueryClientProvider } = await import(querySource.match(/from ["']([^"']*tanstack[^"']+)["']/)[1])
-    const composerSource = await (await fetch('/src/components/chat/Composer.tsx')).text()
-    const { MemoryRouter } = await import(composerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
+    const routerSource = await (await fetch('/src/components/chat/McpControl.tsx')).text()
+    const { MemoryRouter } = await import(routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { Markdown } = await import('/src/components/chat/Markdown.tsx')
     const { FileLinkContext } = await import('/src/lib/file-links.ts')
     const { EditorPane } = await import('/src/components/panel/EditorPane.tsx')
@@ -84,8 +84,8 @@ async function mountSettings(page, outsideFiles) {
     const { createRoot } = (await import('/node_modules/.vite/deps/react-dom_client.js')).default
     const querySource = await (await fetch('/src/lib/files.ts')).text()
     const { QueryClient, QueryClientProvider } = await import(querySource.match(/from ["']([^"']*tanstack[^"']+)["']/)[1])
-    const composerSource = await (await fetch('/src/components/chat/Composer.tsx')).text()
-    const { MemoryRouter } = await import(composerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
+    const routerSource = await (await fetch('/src/components/chat/McpControl.tsx')).text()
+    const { MemoryRouter } = await import(routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { FilesSettingsPage } = await import('/src/routes/FilesSettingsPage.tsx')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const client = new QueryClient()

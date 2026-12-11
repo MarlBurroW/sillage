@@ -56,8 +56,8 @@ async function mount(page) {
     const hookSource = await (await fetch('/src/lib/conversation-config.ts')).text()
     const queryModule = hookSource.match(/from ["']([^"']*tanstack[^"']+)["']/)[1]
     const { QueryClient, QueryClientProvider } = await import(queryModule)
-    const composerSource = await (await fetch('/src/components/chat/Composer.tsx')).text()
-    const routerModule = composerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1]
+    const routerSource = await (await fetch('/src/components/chat/McpControl.tsx')).text()
+    const routerModule = routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1]
     const { MemoryRouter } = await import(routerModule)
     const { Composer } = await import('/src/components/chat/Composer.tsx')
     const { DiffHunks } = await import('/src/components/DiffHunks.tsx')
@@ -140,7 +140,9 @@ try {
       const id = path.split('/')[3]
       if (path.endsWith('/models')) return route.fulfill({ json: { models, modes: [], account: null, fetchedAt: Date.now() } })
       if (path === '/api/agents/claude/sandbox') return route.fulfill({ json: { state: 'available', reason: null, checkedAt: Date.now() } })
-      if (path === '/api/me/settings') return route.fulfill({ json: {} })
+      if (path === '/api/me/settings') return route.fulfill({ json: { voice: { language: null } } })
+      // An instance where nobody listens or speaks yet.
+      if (path === '/api/settings') return route.fulfill({ json: { voice: { providers: { elevenlabs: null, mistral: null, google: null }, listening: null, speaking: null, cleanup: null } } })
       if (path === '/api/conversations') return route.fulfill({ json: [] })
       if (path === '/api/mcp/servers') return route.fulfill({ json: { servers: [], sillageServer: true, connections: {} } })
       if (path.endsWith('/messages')) {

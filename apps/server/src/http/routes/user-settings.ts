@@ -21,6 +21,7 @@ import {
   writeStatusBar,
   writeUsageLimitResume,
   writeUserAgentDefault,
+  writeVoicePrefs,
   writeWhatsNew,
 } from '../../settings/user-settings.js'
 import type { AppContext } from '../context.js'
@@ -66,6 +67,7 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.interfaceLanguage) writeInterfaceLanguage(ctx.db, user.id, body.interfaceLanguage)
     if (body.statusBar !== undefined) writeStatusBar(ctx.db, user.id, body.statusBar)
     if (body.searchEngine) writeSearchEngine(ctx.db, user.id, body.searchEngine)
+    if (body.voice) writeVoicePrefs(ctx.db, user.id, body.voice)
     if (body.timeZone !== undefined) writeDateFormat(ctx.db, user.id, { timeZone: body.timeZone })
     if (body.clock !== undefined) writeDateFormat(ctx.db, user.id, { clock: body.clock })
     // Reread rather than rebuild from the body: the screen needs both CLIs, and

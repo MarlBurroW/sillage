@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { SPOKEN_LANGUAGES } from '@sillage/protocol'
+import { isPhantom, plain, spokenConsent, spokenOption, voiceCommand } from '../src/lib/voice/answers.js'
+import { PHRASES } from '../src/lib/voice/phrases.js'
+
+test('a command counts only when it is all that was said', () => {
+  assert.equal(voiceCommand('Stop.', 'fr'), 'stop')
+  assert.equal(voiceCommand('Arrête, arrête !', 'fr'), 'stop')
+  assert.equal(voiceCommand('Tais-toi', 'fr'), 'quiet')
+  assert.equal(voiceCommand("Chut, s'il te plaît.", 'fr'), 'quiet')
+  assert.equal(voiceCommand('Quitte le mode vocal', 'fr'), 'close')
+  assert.equal(voiceCommand('Exit voice mode', 'fr'), 'close')
+  assert.equal(voiceCommand('Arrête de lancer les tests à chaque fois', 'fr'), null)
+  assert.equal(voiceCommand('Stop the dev server', 'en'), null)
+})
+
+test('each language has its own commands, on top of English', () => {
+  const said = {
+    de: { stop: 'Hör auf!', quiet: 'Ruhe bitte', close: 'Sprachmodus beenden' },
+    es: { stop: 'Para, para', quiet: 'Cállate', close: 'Cierra el modo de voz' },
+    it: { stop: 'Basta', quiet: 'Silenzio, per favore', close: 'Chiudi la modalità vocale' },
+    nl: { stop: 'Hou op', quiet: 'Stil', close: 'Sluit de spraakmodus' },
+    pt: { stop: 'Para tudo', quiet: 'Silêncio', close: 'Fecha o modo de voz' },
+  } as const
+  for (const [language, commands] of Object.entries(said)) {
+    for (const [command, words] of Object.entries(commands)) {
+      assert.equal(voiceCommand(words, language as keyof typeof said), command, words)
+      assert.equal(voiceCommand('Stop', language as keyof typeof said), 'stop')
+    }
+  }
+  // What one says in French is not an order in English.
+  assert.equal(voiceCommand('Arrête', 'en'), null)
+})
+
+test('consent is never guessed', () => {
+  for (const yes of ['Oui.', 'Ouais vas-y', "D'accord", 'Yes, go ahead', 'Autorise']) assert.equal(spokenConsent(yes, 'fr'), true, yes)
+  for (const no of ['Non', 'Non surtout pas', 'Nope', "Don't", 'Refuse']) assert.equal(spokenConsent(no, 'fr'), false, no)
+  for (const unsure of ['Oui mais pas sur main', 'Attends', 'Yes but only once', 'Pourquoi tu demandes ça ?', 'Oui alors en fait je me demandais si on ne pourrait pas plutôt faire autrement', '']) {
+    assert.equal(spokenConsent(unsure, 'fr'), null, unsure)
+  }
+})
+
+test('consent in the other languages', () => {
+  const said = {
+    de: { yes: ['Ja', 'Ja, mach das', 'In Ordnung.'], no: ['Nein', 'Auf keinen Fall'], unsure: ['Ja, aber nur einmal', 'Vielleicht'] },
+    es: { yes: ['Sí.', 'Sí, adelante', 'Claro', 'Vale'], no: ['No', 'No, cancela'], unsure: ['Si es necesario', 'Sí, pero solo una vez'] },
+    it: { yes: ['Sì', 'Sì, vai', 'Va bene'], no: ['No', 'Annulla'], unsure: ['Se serve', 'Sì, ma solo una volta'] },
+    nl: { yes: ['Ja', 'Ja, doe maar', 'Prima'], no: ['Nee', 'Nooit'], unsure: ['Ja, maar niet op main', 'Misschien'] },
+    pt: { yes: ['Sim', 'Pode ser', 'Claro'], no: ['Não', 'Nunca'], unsure: ['Sim, mas só uma vez', 'Talvez'] },
+  } as const
+  for (const [language, { yes, no, unsure }] of Object.entries(said)) {
+    const consent = (text: string) => spokenConsent(text, language as keyof typeof said)
+    for (const text of yes) assert.equal(consent(text), true, text)
+    for (const text of no) assert.equal(consent(text), false, text)
+    for (const text of unsure) assert.equal(consent(text), null, text)
+  }
+})
+
+test('an option is picked by name or number, anything else is an answer of its own', () => {
+  const labels = ['Fusionner maintenant', 'Attendre la relecture', 'Abandonner']
+  const pick = (text: string) => spokenOption(text, labels, 'fr')
+  assert.equal(pick('Attendre la relecture.'), labels[1])
+  assert.equal(pick('Plutôt abandonner'), labels[2])
+  assert.equal(pick('La deuxième'), labels[1])
+  assert.equal(pick('Option 3'), labels[2])
+  assert.equal(pick('Une des deux'), null)
+  assert.equal(pick('Fusionne mais seulement après avoir relancé les tests sur la branche'), null)
+  assert.equal(pick('La quatrième'), null)
+  assert.equal(spokenOption('Die zweite', labels, 'de'), labels[1])
+  assert.equal(spokenOption('El tercero', labels, 'es'), labels[2])
+})
+
+test('Sillage has its sentences in every language it can be spoken to', () => {
+  for (const language of SPOKEN_LANGUAGES) {
+    const { permission, yesNo, unclear, ...rest } = PHRASES[language]
+    assert.ok(permission('Bash').includes('Bash'), language)
+    for (const text of [...Object.values(rest), yesNo, unclear]) assert.ok(String(text).length > 2, language)
+    // Its own question, heard back through a loudspeaker, must not answer itself.
+    assert.equal(spokenConsent(yesNo, language), null, `${language}: ${plain(yesNo)}`)
+  }
+})
+
+test('subtitle credits heard in noise are dropped', () => {
+  assert.ok(isPhantom("Sous-titres réalisés par la communauté d'Amara.org"))
+  assert.ok(isPhantom("Merci d'avoir regardé cette vidéo !"))
+  assert.ok(isPhantom('Untertitel im Auftrag des ZDF'))
+  assert.ok(isPhantom(' ... '))
+  assert.ok(!isPhantom('Merci, regarde les tests'))
+})

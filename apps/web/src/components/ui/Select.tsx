@@ -85,8 +85,10 @@ export function Select<T extends string>({
           <RadixSelect.Content
             position="popper"
             sideOffset={6}
+            collisionPadding={8}
             className={cx(
-              'z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden',
+              // Long hints wrap on a phone rather than run off its edge.
+              'z-50 max-h-72 max-w-[calc(100vw-1rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden',
               'surface rounded-lg border border-line shadow-pop',
             )}
           >

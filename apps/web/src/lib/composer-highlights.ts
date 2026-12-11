@@ -3,9 +3,11 @@
  * suggestions (sent as mentions), skills picked from `$` suggestions, a leading `/command` the
  * CLI knows, and cited cards and sessions (see composer-references). Typed look-alikes are not
  * resolved and stay plain, so a highlight means the resource is attached.
+ *
+ * Apart from them, `dictation`: words still being dictated, which may change.
  */
 
-export type HighlightKind = 'mention' | 'skill' | 'command' | 'card' | 'session'
+export type HighlightKind = 'mention' | 'skill' | 'command' | 'card' | 'session' | 'dictation'
 
 export interface HighlightRange {
   start: number

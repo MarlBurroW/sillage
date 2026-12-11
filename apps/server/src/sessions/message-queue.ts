@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { attachments, messageDeliveries, writeTransaction, type Db, type Tx } from '@sillage/db'
 import type { SillageEvent } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
@@ -11,6 +11,8 @@ interface Payload {
   attachments: OutgoingAttachment[]
   mentions: string[]
   skills: string[]
+  /** Spoken in voice mode. Not part of the message's identity: a retry carries the same words. */
+  voice?: boolean
 }
 
 type DeliveryRow = typeof messageDeliveries.$inferSelect
@@ -78,6 +80,15 @@ export class MessageQueue {
     if (state === 'queued') this.log.append(conversationId, queuedEvent(queueId, payload), undefined, undefined, reserve)
     else writeTransaction(this.db, reserve)
     return queueId
+  }
+
+  /** Whether the message now on its way to the CLI, sent or steered, was spoken. */
+  spoken(conversationId: string): boolean {
+    const row = this.db.select({ voice: sql<number | null>`json_extract(${messageDeliveries.payload}, '$.voice')` })
+      .from(messageDeliveries).where(and(eq(messageDeliveries.conversationId, conversationId),
+        inArray(messageDeliveries.state, ['handing', 'steering']), isNotNull(messageDeliveries.payload)))
+      .orderBy(desc(messageDeliveries.position)).limit(1).get()
+    return row?.voice === 1
   }
 
   has(conversationId: string): boolean {

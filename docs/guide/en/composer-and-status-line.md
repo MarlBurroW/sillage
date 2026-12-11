@@ -4,10 +4,10 @@ nav: Composer and status line
 summary: Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.
 who: Settings of a conversation, its owner. The pinned controls and the status line follow each account. Dictation is set up by an administrator and used by everyone.
 editions: [desktop, server]
-where: ["{{ui:composer.settings.title}}", "{{ui:statusBar.settings.title}}", "{{ui:settings.title > settings.section.stt}} | /settings/dictee"]
+where: ["{{ui:composer.settings.title}}", "{{ui:statusBar.settings.title}}", "{{ui:settings.title > settings.section.voice}} | /settings/voix?section=providers"]
 keywords: [model, effort, thinking, permissions, sandbox, pin, chip, quota, context, tokens, cost, microphone, voice, speech, transcription, whisper, glossary]
 features: [composer, status-line, dictation]
-related: [conversations, usage-limits, agent-accounts, consumption, secrets-and-git]
+related: [voice, conversations, usage-limits, agent-accounts, consumption, secrets-and-git]
 ---
 
 The composer is the field where you write to the agent. Under the text it carries the settings of this conversation; under it, a status line shows quota, context and what the agent is doing. Each agent keeps its own settings, because each CLI exposes different ones.
@@ -79,24 +79,29 @@ By default the line shows the CLI, quota, tokens, running agents and the shortcu
 
 ## Dictate a prompt
 
-Click {{ui:composer.dictate.start}} (the microphone), speak, then click {{ui:composer.dictate.stop}}. A strip shows the recording time and the sound level; if no sound arrives it tells you to check the microphone. The transcribed text is inserted at the cursor, so you can edit it before sending. On a phone, the microphone replaces the send button while the field is empty.
+Click {{ui:composer.dictate.start}} (the microphone) and speak. Your words are written at the cursor as you say them, underlined for as long as they may change. Click {{ui:composer.dictate.stop}}, or press <kbd>Esc</kbd>, when you are done.
+
+- **Send without stopping first**: press <kbd>Enter</kbd>. The message waits for your last words, then leaves.
+- **Go on by hand**: type. The microphone closes, and what you said stays in place.
+- The bar under the field shows the time and the sound level. If no sound arrives, it tells you to check the microphone.
+- If the connection drops, keep talking: Sillage keeps the sound, and writes what is missing once it is back.
+
+ElevenLabs, Mistral and Google write as you speak; another server writes everything once you stop.
+
+The sound waves next to the microphone, {{ui:voice.open}}, start a spoken conversation instead: see [voice mode](voice.md).
 
 Your browser asks for microphone access the first time; if you refuse, dictation reports it.
 
-Recordings go from the browser to the Sillage server, which forwards them to a transcription provider. In a project, Sillage also sends the current branch and, when a cleanup model is set, a short glossary of the project (names and technical terms read from files such as `README.md`, `CLAUDE.md` or `package.json`) so that your code's vocabulary comes out right.
+Your voice goes from the browser to the Sillage server, which passes it on to the provider that listens. When {{ui:voice.option.cleanup}} is on, a chat model then sets technical terms and punctuation right, once you are done. In a project, it is given the current branch and a short glossary (names and technical terms read from files such as `README.md`, `CLAUDE.md` or `package.json`), so that your code's vocabulary comes out right. Press <kbd>Enter</kbd> a second time to send without waiting for it.
 
 ### Set up dictation
 
-Dictation is off until an administrator connects a transcription provider. Until then, the microphone opens {{ui:stt.setup.title}}; other accounts are told to ask an administrator.
+Dictation needs a provider, which an administrator connects once for the whole instance. Until then, the microphone opens {{ui:voice.connect.title.dictation}}; other accounts are told to ask an administrator. An ElevenLabs, Mistral or Google key gives dictation and voice mode together: the steps are in [voice mode](voice.md#set-it-up). Once the key works, {{ui:voice.connect.dictate}} opens the microphone.
 
-1. Click the microphone and pick Groq, Mistral, OpenAI or ElevenLabs.
-2. Follow the link to the provider's key page, create an API key and paste it under {{ui:stt.secret.label}}. If you restrict an ElevenLabs key, give it access to Speech to Text.
-3. Click {{ui:stt.setup.submit}}. Sillage tries the key first and keeps it, encrypted, only if it works; then {{ui:stt.setup.dictate}} starts right away.
+{{ui:settings.title > settings.section.voice}} holds the rest:
 
-{{ui:stt.setup.other}} takes any OpenAI-compatible transcription API: give its {{ui:stt.baseUrl.label}} and {{ui:stt.model.label}}.
-
-To change provider or check the connection later, open {{ui:settings.title > settings.section.stt}}. There, {{ui:stt.advanced}} holds the address, the models and the stored key. The {{ui:stt.cleanupModel.label}} is a chat model from the same provider that fixes terms and punctuation and builds the project glossary; empty turns that pass off. ElevenLabs has no such model: it drops hesitations itself, without the glossary. An empty address turns dictation off.
+- {{ui:voice.option.language}}: the one you dictate in, which may differ from the interface's. Each account sets its own.
+- {{ui:voice.job.listening}}, under {{ui:voice.tab.providers}}: the provider that writes what you say, the same for dictation and voice mode. Administrators choose it.
+- {{ui:voice.option.cleanup}}, in the same place. It needs Mistral, Google, or a server of yours with a chat model, and adds a moment at the end of each dictation.
 
 On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses.
-
-The settings apply to every account on the instance. See [secrets and Git access](secrets-and-git.md).

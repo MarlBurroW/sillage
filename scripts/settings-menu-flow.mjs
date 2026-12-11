@@ -11,10 +11,8 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
   await search.fill('mot de passe')
   assert.equal(await menu.getByRole('link').count(), profile === 'desktop' ? 0 : 1)
   if (profile === 'desktop') await menu.getByText('Aucune catégorie ne correspond.', { exact: true }).waitFor()
-  await search.fill('dictee')
-  assert.equal(await menu.getByRole('link').count(), admin ? 1 : 0)
-  // Found by what it holds, and by the words people have for it.
-  for (const [words, name] of [['langue', 'Général'], ['fuseau', 'Général']]) {
+  // Found by what they hold, and by the words people have for it.
+  for (const [words, name] of [['dictee', 'Voix'], ['mains libres', 'Voix'], ['langue', 'Général'], ['fuseau', 'Général']]) {
     await search.fill(words)
     assert.equal(await menu.getByRole('link').count(), 1, words)
     await menu.getByRole('link', { name: new RegExp(`^${name}`) }).waitFor()

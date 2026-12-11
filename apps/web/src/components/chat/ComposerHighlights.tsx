@@ -1,15 +1,17 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import type { HighlightRange } from '../../lib/composer-highlights'
+import { cx } from '../ui'
 
 /**
- * Marks attached resources behind the composer's textarea.
+ * Marks attached resources, and words still being dictated, behind the composer's textarea.
  *
  * A textarea cannot style part of its text, and replacing it with an editable div would cost the
  * caret, selection, dictation, IME and mobile keyboard behaviour it gets for free. So this layer
  * repeats the text underneath, with the same font, padding and wrapping, transparent, and paints
- * a tint under each resolved span. The text above keeps its colour and weight: changing either
- * would move glyphs and leave the caret out of place. Each mark carries its span's start, so the
- * composer can tell which one lies under the pointer, the textarea being on top.
+ * a tint under each resolved span and dots under dictated words. The text above keeps its colour
+ * and weight: changing either would move glyphs and leave the caret out of place. Each mark carries
+ * its span's start, so the composer can tell which one lies under the pointer, the textarea being
+ * on top, and how far down the dictated words go.
  */
 export function ComposerHighlights({ text, ranges, textarea, className }: {
   text: string
@@ -45,7 +47,11 @@ export function ComposerHighlights({ text, ranges, textarea, className }: {
   let at = 0
   for (const range of ranges) {
     if (range.start > at) parts.push(text.slice(at, range.start))
-    parts.push(<mark key={range.start} data-kind={range.kind} data-start={range.start} className="rounded-sm bg-accent-wash text-transparent ring-1 ring-inset ring-accent/30 [box-decoration-break:clone]">{text.slice(range.start, range.end)}</mark>)
+    parts.push(<mark key={range.start} data-kind={range.kind} data-start={range.start} className={cx(
+      'text-transparent',
+      range.kind === 'dictation' ? 'bg-transparent underline decoration-accent decoration-dotted decoration-2 underline-offset-4'
+        : 'rounded-sm bg-accent-wash ring-1 ring-inset ring-accent/30 [box-decoration-break:clone]',
+    )}>{text.slice(range.start, range.end)}</mark>)
     at = range.end
   }
   // A trailing newline only takes room when something follows it.

@@ -258,8 +258,18 @@ The periodic cleanup removes expired, revoked and orphaned files.
   can be muted on its own in Settings › Notifications. A noisy task or automation can
   be silenced from its card, its page or one of its messages: they stay listed, without
   toast, push, sound or unread mark, and only for you.
-- **Dictation** biased with a lexicon read from the project itself plus the
-  current branch, then an optional cleanup pass. Any OpenAI-format endpoint.
+- **Dictation** written in the message as you speak, then an optional correction by a
+  chat model that knows the project's words: a lexicon read from the project itself, plus
+  the current branch. A connection lost on the way costs no word.
+- **Voice mode.** Talk to a session hands-free, while walking for instance: your words are
+  written down as you say them, and the reply is read aloud as it streams, by an agent told
+  that it is heard rather than read. Speak over it to interrupt, answer its permissions and
+  questions by voice, lock the phone's screen in black for a pocket.
+- **One key for both**, from ElevenLabs, Mistral or Google, each through its own API: live
+  transcription, streamed speech, its own voices and their parameters. A model for each
+  job, each with a recommended default, and any OpenAI-format server for the rest.
+  The language you speak is not tied to the interface's, and the settings you want while
+  talking open over the conversation.
 - **Continue a conversation in another CLI.** From Claude Code to Codex, OpenCode or
   Grok Build, Google Antigravity or GitHub Copilot CLI and back: the new agent receives a budgeted selection of the thread, full messages rather
   than a summary, with references it can read back through the Sillage MCP server.

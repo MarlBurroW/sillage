@@ -45,6 +45,8 @@ import { useTranslate } from '../lib/i18n'
 import { showTerminal, usePanelPresence } from '../lib/panel'
 import { useUserSettings } from '../lib/user-settings'
 import { useTopics } from '../lib/topics'
+import { emptyChatState } from '../lib/chat-fold'
+import { moveVoice, useVoiceTarget } from '../lib/voice/target'
 import { TopicSelect } from '../components/TopicSelect'
 import { ActionsLauncher } from '../components/actions/ActionsLauncher'
 import { PanelToggle } from '../components/panel/PanelToggle'
@@ -53,6 +55,8 @@ import { tourAnchor } from '../components/tour/steps'
 const SidePanel = lazyWithReload(() =>
   import('../components/panel/SidePanel').then((m) => ({ default: m.SidePanel })),
 )
+
+const VoiceMode = lazyWithReload(() => import('../components/voice/VoiceMode'))
 
 /** Choice tiles follow the protocol enum: newly added CLIs appear automatically. */
 const AGENTS = agentKindSchema.options
@@ -72,6 +76,7 @@ function formatDay(ts: number): string {
 const NO_MCP_INVENTORY: McpServerStatus[] = []
 const NO_COMMANDS: SlashCommandDto[] = []
 const NO_SKILLS: AgentSkillDto[] = []
+const NO_THREAD = emptyChatState()
 
 /**
  * Missing CLI: availability, install button and option to stop suggesting it. During
@@ -261,12 +266,16 @@ export function DraftConversationPage() {
   // files have nowhere to go.
   const drop = useFileDrop(!cardPending && blocked === null)
 
+  const draftKey = card ? `new:${projectId ?? ''}:card:${card.id}` : `new:${projectId ?? ''}`
+  const voice = useVoiceTarget(draftKey)
+
   const send = async (
     text: string,
     attachmentIds: string[],
     mentions: string[],
     skills: string[],
     clientMessageId: string,
+    voice = false,
   ) => {
     // The composer stays usable while availability loads, but the CLI picked meanwhile
     // may be disabled or missing: wait for the answer rather than send blind. The
@@ -281,9 +290,11 @@ export function DraftConversationPage() {
       // Use the card title rather than a message excerpt: the conversation handles named
       // work, and the CLI need not suggest a title.
       title: card?.title,
-      firstMessage: { clientMessageId, text, attachmentIds, mentions, skills },
+      firstMessage: { clientMessageId, text, attachmentIds, mentions, skills, voice },
     })
 
+    // The microphone stays open across the two pages: the conversation takes it over.
+    if (voice) moveVoice(draftKey, created.id)
     // `replace`: going back must not return to a draft that no longer
     // has a purpose.
     navigate(conversationPath(created), { replace: true })
@@ -447,7 +458,7 @@ export function DraftConversationPage() {
               // An uncreated conversation's draft belongs to its project: the only thread we can
               // identify before it exists. Keep one draft per card, otherwise the free-form
               // creation draft would overwrite the card mention inserted here.
-              draftKey={card ? `new:${projectId ?? ''}:card:${card.id}` : `new:${projectId ?? ''}`}
+              draftKey={draftKey}
               // A sentence rather than just the number: a CLI unaware of the card has already
               // interpreted bare “#5” as the fifth item in a list.
               initialText={card ? `${t('draft.card.prompt', { number: card.number })} ` : ''}
@@ -538,6 +549,23 @@ export function DraftConversationPage() {
           ) : null}
         </div>
       </div>
+
+      {voice && blocked === null ? (
+        <Suspense fallback={null}>
+          <VoiceMode
+            target={voice}
+            conversationId={null}
+            projectId={projectId ?? null}
+            title={card?.title ?? t(projectId ? 'draft.title' : 'discussions.new')}
+            state={NO_THREAD}
+            loaded
+            running={createConversation.isPending}
+            activity={null}
+            send={(text, clientMessageId) => send(text, [], [], [], clientMessageId, true)}
+            onInterrupt={() => {}}
+          />
+        </Suspense>
+      ) : null}
 
       {projectId && panel.mounted ? (
         <Suspense fallback={null}>

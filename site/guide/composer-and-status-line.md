@@ -4,7 +4,7 @@
 
 - Where: **Conversation settings**
 - Where: **Status line**
-- Where: **Settings › Dictation** (address in Sillage `/settings/dictee`)
+- Where: **Settings › Voice** (address in Sillage `/settings/voix?section=providers`)
 - Who: Settings of a conversation, its owner. The pinned controls and the status line follow each account. Dictation is set up by an administrator and used by everyone.
 - Editions: Desktop and Server
 
@@ -77,24 +77,29 @@ By default the line shows the CLI, quota, tokens, running agents and the shortcu
 
 ## Dictate a prompt
 
-Click **Dictate a message** (the microphone), speak, then click **Stop dictation**. A strip shows the recording time and the sound level; if no sound arrives it tells you to check the microphone. The transcribed text is inserted at the cursor, so you can edit it before sending. On a phone, the microphone replaces the send button while the field is empty.
+Click **Dictate a message** (the microphone) and speak. Your words are written at the cursor as you say them, underlined for as long as they may change. Click **Stop dictation**, or press <kbd>Esc</kbd>, when you are done.
+
+- **Send without stopping first**: press <kbd>Enter</kbd>. The message waits for your last words, then leaves.
+- **Go on by hand**: type. The microphone closes, and what you said stays in place.
+- The bar under the field shows the time and the sound level. If no sound arrives, it tells you to check the microphone.
+- If the connection drops, keep talking: Sillage keeps the sound, and writes what is missing once it is back.
+
+ElevenLabs, Mistral and Google write as you speak; another server writes everything once you stop.
+
+The sound waves next to the microphone, **Start voice mode**, start a spoken conversation instead: see [voice mode](voice.md).
 
 Your browser asks for microphone access the first time; if you refuse, dictation reports it.
 
-Recordings go from the browser to the Sillage server, which forwards them to a transcription provider. In a project, Sillage also sends the current branch and, when a cleanup model is set, a short glossary of the project (names and technical terms read from files such as `README.md`, `CLAUDE.md` or `package.json`) so that your code's vocabulary comes out right.
+Your voice goes from the browser to the Sillage server, which passes it on to the provider that listens. When **Correction** is on, a chat model then sets technical terms and punctuation right, once you are done. In a project, it is given the current branch and a short glossary (names and technical terms read from files such as `README.md`, `CLAUDE.md` or `package.json`), so that your code's vocabulary comes out right. Press <kbd>Enter</kbd> a second time to send without waiting for it.
 
 ### Set up dictation
 
-Dictation is off until an administrator connects a transcription provider. Until then, the microphone opens **Set up dictation**; other accounts are told to ask an administrator.
+Dictation needs a provider, which an administrator connects once for the whole instance. Until then, the microphone opens **Set up dictation**; other accounts are told to ask an administrator. An ElevenLabs, Mistral or Google key gives dictation and voice mode together: the steps are in [voice mode](voice.md#set-it-up). Once the key works, **Start dictating** opens the microphone.
 
-1. Click the microphone and pick Groq, Mistral, OpenAI or ElevenLabs.
-2. Follow the link to the provider's key page, create an API key and paste it under **API key**. If you restrict an ElevenLabs key, give it access to Speech to Text.
-3. Click **Turn on**. Sillage tries the key first and keeps it, encrypted, only if it works; then **Start dictating** starts right away.
+**Settings › Voice** holds the rest:
 
-**Other** takes any OpenAI-compatible transcription API: give its **API base URL** and **Transcription model**.
-
-To change provider or check the connection later, open **Settings › Dictation**. There, **Advanced** holds the address, the models and the stored key. The **Cleanup model** is a chat model from the same provider that fixes terms and punctuation and builds the project glossary; empty turns that pass off. ElevenLabs has no such model: it drops hesitations itself, without the glossary. An empty address turns dictation off.
+- **Spoken language**: the one you dictate in, which may differ from the interface's. Each account sets its own.
+- **Listening**, under **Providers**: the provider that writes what you say, the same for dictation and voice mode. Administrators choose it.
+- **Correction**, in the same place. It needs Mistral, Google, or a server of yours with a chat model, and adds a moment at the end of each dictation.
 
 On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses.
-
-The settings apply to every account on the instance. See [secrets and Git access](secrets-and-git.md).

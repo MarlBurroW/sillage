@@ -49,8 +49,8 @@ async function mount(page) {
     const querySource = await (await fetch('/src/lib/files.ts')).text()
     const queryModule = querySource.match(/from ["']([^"']*tanstack[^"']+)["']/)[1]
     const { QueryClient, QueryClientProvider } = await import(queryModule)
-    const composerSource = await (await fetch('/src/components/chat/Composer.tsx')).text()
-    const routerModule = composerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1]
+    const routerSource = await (await fetch('/src/components/chat/McpControl.tsx')).text()
+    const routerModule = routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1]
     const { MemoryRouter } = await import(routerModule)
     const { Markdown } = await import('/src/components/chat/Markdown.tsx')
     const { FileLinkContext } = await import('/src/lib/file-links.ts')

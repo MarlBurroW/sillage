@@ -1,13 +1,13 @@
 ---
 title: Set your appearance and personal preferences
 nav: Appearance and preferences
-summary: Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio, news feeds and dictation.
-who: Each account sets its own. The interface language and the sounds belong to each device. The dictation provider is global, so an administrator sets it; anyone dictates.
+summary: Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio and news feeds.
+who: Each account sets its own. The interface language and the sounds belong to each device.
 editions: [desktop, server]
-where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille", "{{ui:settings.title > settings.section.stt}} | /settings/dictee"]
-keywords: [theme, dark, light, contrast, quick settings, font, language, french, english, time zone, timezone, clock, 12-hour, 24-hour, sound, volume, radio, claude fm, rss, atom, feed, focus mode, concentration, microphone, voice, syntax]
-features: [reading, news, dictation]
-related: [activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
+where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille"]
+keywords: [theme, dark, light, contrast, quick settings, font, language, french, english, time zone, timezone, clock, 12-hour, 24-hour, sound, volume, radio, claude fm, rss, atom, feed, focus mode, concentration, syntax]
+features: [reading, news]
+related: [voice, activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---
 
 Most of Sillage's look and behaviour is yours to set, and the settings follow your account, so another person on the same instance keeps their own. Two are tied to the device instead: the interface language and the sounds. This page walks through them. Notifications have their own page: see [activity-and-notifications](activity-and-notifications.md).
@@ -16,7 +16,7 @@ Most of Sillage's look and behaviour is yours to set, and the settings follow yo
 
 Open {{ui:settings.title > settings.section.general}}.
 
-- {{ui:settings.language.title}} offers English and Français, each named in its own language. It applies to the interface only: agents keep answering in theirs. The choice is made on each device.
+- {{ui:settings.language.title}} offers English and Français, each named in its own language. It applies to the interface only: agents keep answering in theirs, and the language you speak is [set apart](voice.md#speak-another-language-than-the-interface). The choice is made on each device.
 - {{ui:settings.timeZone.title}} follows the device by default. Choose a city to read every date on its clock wherever you are, for instance home's while you travel. The time windows of the [tasks you schedule](scheduled-tasks.md#runs-in-time-windows) start from it too.
 - {{ui:settings.clock.title}}: {{ui:settings.clock.24h}}, {{ui:settings.clock.12h}}, or {{ui:settings.clock.auto}}, which writes times as the interface language does. The current time shows beside it.
 
@@ -78,10 +78,6 @@ News is off until you turn it on. Open {{ui:settings.title > news.title}}:
 
 Enabled sources are checked hourly while news is on, and {{ui:news.recent}} lists articles from the last 30 days. On a headline, {{ui:news.pause}} and {{ui:news.next}} control the rotation, and {{ui:news.hide}} hides the news for the current turn.
 
-## Dictation
+## Voice and dictation
 
-Dictation lets you speak a prompt: the composer's microphone button, {{ui:composer.dictate.start}}, records, Sillage transcribes the recording and puts the text in the message box at the cursor. It needs a transcription provider, which is one setting for the whole instance, so an administrator sets it up: the first click on the microphone opens {{ui:stt.setup.title}}, where they pick a provider, paste its API key and click {{ui:stt.setup.submit}}.
-
-{{ui:settings.title > settings.section.stt}} (administrators only) shows the provider in use, with {{ui:stt.test.button}}, {{ui:stt.setup.change}} and the {{ui:stt.advanced}} fields. See [the composer](composer-and-status-line.md) for the steps.
-
-Recordings go from the browser to the Sillage server, which forwards them to the provider with a short glossary of the project, so names and technical terms come out right.
+The language you speak, the voice that reads replies and dictation are under {{ui:settings.title > settings.section.voice}}: see [voice mode](voice.md).

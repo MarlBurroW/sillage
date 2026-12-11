@@ -52,7 +52,7 @@ export function entityLabel(entity: EntityReference): string {
  * touches are dropped. One edit at a time, as the field changes: two edits apart would read as one
  * spanning both and drop every label in between.
  */
-export function remapSpans(before: string, after: string, spans: readonly EntitySpan[]): EntitySpan[] {
+export function remapSpans<T extends { start: number; end: number }>(before: string, after: string, spans: readonly T[]): T[] {
   if (before === after || spans.length === 0) return [...spans]
   let prefix = 0
   while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) prefix++

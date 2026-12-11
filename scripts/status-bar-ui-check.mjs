@@ -42,8 +42,8 @@ async function mount(page) {
     const { createRoot } = (await import('/node_modules/.vite/deps/react-dom_client.js')).default
     const hookSource = await (await fetch('/src/lib/conversation-config.ts')).text()
     const { QueryClient, QueryClientProvider } = await import(hookSource.match(/from ["']([^"']*tanstack[^"']+)["']/)[1])
-    const composerSource = await (await fetch('/src/components/chat/Composer.tsx')).text()
-    const { MemoryRouter } = await import(composerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
+    const routerSource = await (await fetch('/src/components/chat/McpControl.tsx')).text()
+    const { MemoryRouter } = await import(routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { initLocale } = await import('/src/lib/i18n/index.ts')
     await initLocale()
     const { Composer } = await import('/src/components/chat/Composer.tsx')
@@ -112,7 +112,7 @@ try {
     page.on('pageerror', (error) => errors.push(error.message))
     if (process.env.STATUS_BAR_DEBUG) page.on('console', (message) => console.log('console', message.type(), message.text().slice(0, 300)))
     if (process.env.STATUS_BAR_DEBUG) page.on('pageerror', (error) => console.log('pageerror', error.message.slice(0, 500)))
-    const account = { agentDefaults: {}, collapsedProjects: [], hiddenAgents: [], appearance: null, notifications: {}, composerLayout: { claude: [] }, statusBar: null }
+    const account = { agentDefaults: {}, collapsedProjects: [], hiddenAgents: [], appearance: null, notifications: {}, composerLayout: { claude: [] }, statusBar: null, voice: { language: null } }
     const saved = []
     await page.addInitScript((value) => { window.__config = value }, config)
     await page.route('**/__status_bar_check', (route) => route.fulfill({ contentType: 'text/html', body: '<html lang="fr"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main class="app-layer" style="display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div id="check"></div></main></body></html>' }))
@@ -128,8 +128,10 @@ try {
       }
       if (path.endsWith('/models')) return route.fulfill({ json: { models, modes: [], account: null, fetchedAt: Date.now() } })
       if (path === '/api/mcp/servers') return route.fulfill({ json: { servers: [], sillageServer: true } })
+      // An instance where nobody listens or speaks yet.
+      if (path === '/api/settings') return route.fulfill({ json: { voice: { providers: { elevenlabs: null, mistral: null, google: null }, listening: null, speaking: null, cleanup: null } } })
       if (path === '/api/conversations') return route.fulfill({ json: [] })
-      if (path === '/api/projects') return route.fulfill({ json: [] })
+      if (path === '/api/projects' || path.endsWith('/cards')) return route.fulfill({ json: [] })
       return route.fulfill({ json: {} })
     })
     await mount(page)

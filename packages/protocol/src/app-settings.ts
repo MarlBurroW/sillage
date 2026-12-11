@@ -1,6 +1,7 @@
 import { Cron } from 'croner'
 import { z } from 'zod'
 import { agentToolSettingsSchema, type AgentToolSettings } from './agent-tools.js'
+import type { VoiceSettings } from './voice.js'
 
 /**
  * Five-field cron expression, validated by the library that will execute it.
@@ -29,16 +30,10 @@ export interface AppSettingsDto {
   autoArchiveDays: number
   autoArchiveSchedule: string
   /**
-   * Voice dictation through any OpenAI-compatible API (`/audio/transcriptions`), or ElevenLabs.
-   *
-   * `sttSecret` names a stored secret, never the key itself: its value stays on the server.
-   * Empty first three fields disable dictation; empty `sttCleanupModel` disables only the
-   * cleanup pass.
+   * Who listens and speaks: dictation and voice mode. Written through `/api/voice/*`, which tries a
+   * key before keeping it; names stored secrets, never their values.
    */
-  sttBaseUrl: string
-  sttModel: string
-  sttSecret: string
-  sttCleanupModel: string
+  voice: VoiceSettings
   /**
    * Simultaneously live CLI runners across all accounts.
    *
@@ -81,17 +76,6 @@ export const updateAppSettingsBodySchema = z.object({
    */
   autoArchiveDays: z.number().int().min(0).max(3650).optional(),
   autoArchiveSchedule: cronScheduleSchema.optional(),
-  // Empty strings are valid everywhere: they disable the feature.
-  sttBaseUrl: z
-    .string()
-    .trim()
-    .refine((value) => value === '' || /^https?:\/\//.test(value), {
-      message: 'Base URL must start with http:// or https://.',
-    })
-    .optional(),
-  sttModel: z.string().trim().max(200).optional(),
-  sttSecret: z.string().trim().max(200).optional(),
-  sttCleanupModel: z.string().trim().max(200).optional(),
   /** Empty restores per-request inference; otherwise an http(s) origin without a path. */
   publicUrl: z
     .string()
@@ -122,25 +106,6 @@ export const updateAppSettingsBodySchema = z.object({
     .optional(),
   outsideFiles: z.boolean().optional(),
 })
-
-/**
- * Everything dictation needs, sent at once by the guided setup. The key travels this way only: it
- * is tried against the provider, then kept in the secret store.
- */
-export const setupDictationBodySchema = z.object({
-  baseUrl: z
-    .string()
-    .trim()
-    .regex(/^https?:\/\//, 'Base URL must start with http:// or https://.'),
-  model: z.string().trim().min(1).max(200),
-  cleanupModel: z.string().trim().max(200).default(''),
-  apiKey: z.string().trim().min(1).max(1000),
-})
-
-export interface DictationSetupDto {
-  /** `failed`: dictation is on without its cleanup pass, whose model did not answer. */
-  cleanup: 'ok' | 'failed' | 'none'
-}
 
 /** Transcribed dictation result. */
 export interface TranscriptionDto {

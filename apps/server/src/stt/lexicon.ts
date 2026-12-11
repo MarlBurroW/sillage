@@ -1,5 +1,9 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { Db } from '@sillage/db'
+import type { SecretStore } from '../secrets/store.js'
+import { cleanupClient } from '../voice/clients.js'
+import { complete } from './provider.js'
 
 /** Project dictation lexicon in two forms. `spoken` goes to Whisper's roughly 224-token `prompt`, using natural transcript-like sentences rather than lists. `written` feeds cleanup without that limit and provides exact spellings (`vite.config.ts`, `@scope/pkg`). */
 export interface Lexicon {
@@ -31,21 +35,28 @@ const cache = new Map<string, CachedLexicon>()
 
 export type ChatCall = (system: string, user: string) => Promise<string>
 
+/** The instance's chat model for voice, which writes lexicons and corrects dictated text. */
+export function voiceChat(db: Db, secrets: SecretStore): ChatCall | null {
+  const client = cleanupClient(db, secrets)
+  return client && ((system, user) => complete(client, system, user))
+}
+
 /** Project lexicon regenerated when sources change. `null` for undescribed workspaces or generation failure: unbiased dictation is still preferable to blocking. */
 export async function projectLexicon(
-  projectId: string,
-  workspacePath: string,
+  project: { id: string; workspacePath: string },
+  language: string,
   chat: ChatCall,
 ): Promise<Lexicon | null> {
-  const sources = await readSources(workspacePath)
+  const sources = await readSources(project.workspacePath)
   if (sources.length === 0) return null
 
   const fingerprint = sources.map((s) => `${s.name}:${s.mtimeMs}:${s.size}`).join('|')
-  const cached = cache.get(projectId)
+  const key = `${project.id} ${language}`
+  const cached = cache.get(key)
   if (cached && cached.fingerprint === fingerprint) return cached.lexicon
 
-  const lexicon = await generate(sources, workspacePath, chat).catch(() => null)
-  cache.set(projectId, { fingerprint, lexicon })
+  const lexicon = await generate(sources, project.workspacePath, language, chat).catch(() => null)
+  cache.set(key, { fingerprint, lexicon })
   return lexicon
 }
 
@@ -77,6 +88,7 @@ async function readSources(workspacePath: string): Promise<Source[]> {
 async function generate(
   sources: Source[],
   workspacePath: string,
+  language: string,
   chat: ChatCall,
 ): Promise<Lexicon | null> {
   const entries = await readdir(workspacePath, { withFileTypes: true }).catch(() => [])
@@ -91,7 +103,7 @@ async function generate(
     'likely to say out loud while dictating prompts about it, and that generic',
     'speech-to-text would garble.',
     'Answer with JSON only, no markdown fence, with exactly two fields:',
-    '- "spoken": one natural French sentence of at most 60 words that mentions the',
+    `- "spoken": one natural ${new Intl.DisplayNames('en', { type: 'language' }).of(language)} sentence of at most 60 words that mentions the`,
     '  project name and its notable technologies, tools and domain words, written the',
     '  way they are pronounced. No file paths in it.',
     '- "written": an array of up to 40 exact spellings worth restoring in a transcript:',

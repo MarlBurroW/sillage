@@ -1,4 +1,4 @@
-import { ChevronDown, Mic, Paperclip, Plus } from 'lucide-react'
+import { AudioLines, ChevronDown, Mic, Paperclip, Plus } from 'lucide-react'
 import { useRef, type RefObject } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import { SettingsSurface } from './ComposerSettings'
@@ -23,7 +23,7 @@ export function useComposerPlaceholder({ disabled }: { disabled: boolean }): str
 }
 
 /** Teach the same prefixes that typing opens; selecting a row only starts completion. */
-export function ComposerInsert({ inputRef, disabled, project, commands, skills, combinedCommands, onInsert, compact = false, glyphsOnly = false, onAttach, onDictate }: {
+export function ComposerInsert({ inputRef, disabled, project, commands, skills, combinedCommands, onInsert, compact = false, glyphsOnly = false, onAttach, onDictate, onTalk }: {
   inputRef: RefObject<HTMLTextAreaElement | null>
   disabled: boolean
   project: boolean
@@ -36,6 +36,7 @@ export function ComposerInsert({ inputRef, disabled, project, commands, skills, 
   glyphsOnly?: boolean
   onAttach?: () => void
   onDictate?: () => void
+  onTalk?: () => void
 }) {
   const t = useTranslate()
   const pending = useRef<(() => void) | null>(null)
@@ -82,6 +83,7 @@ export function ComposerInsert({ inputRef, disabled, project, commands, skills, 
             {[
               { action: onAttach, label: t('composer.attach.label'), icon: <Paperclip size={17} /> },
               { action: onDictate, label: t('composer.dictate.start'), icon: <Mic size={17} /> },
+              { action: onTalk, label: t('voice.open'), icon: <AudioLines size={17} /> },
             ].filter((entry) => entry.action).map(({ action, label, icon }) => (
               <button key={label} type="button" onClick={() => { pending.current = action!; close() }}
                 className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left text-sm hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-accent">

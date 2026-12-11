@@ -21,6 +21,7 @@ import {
   type SessionView,
   type StatusBarItem,
   type UsageLimitResumePrefs,
+  type VoicePrefs,
   type WhatsNewState,
 } from '@sillage/protocol'
 import { looksLikeProject } from '../projects/folder-path.js'
@@ -266,6 +267,13 @@ export function writeInterfaceLanguage(db: Db, userId: string, interfaceLanguage
 /** Where the account's address bars search, and its new profiles' default home page. */
 export function writeSearchEngine(db: Db, userId: string, searchEngine: SearchEngine): void {
   const data = JSON.stringify({ ...readUserSettings(db, userId), searchEngine })
+  db.insert(userSettings).values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
+}
+
+/** How the account talks to Sillage, replaced wholesale. */
+export function writeVoicePrefs(db: Db, userId: string, voice: VoicePrefs): void {
+  const data = JSON.stringify({ ...readUserSettings(db, userId), voice })
   db.insert(userSettings).values({ userId, data })
     .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
 }

@@ -27,9 +27,9 @@ Sillage applies one rule to everything that has a scope:
 
 | Scope | Belongs to | Examples |
 | --- | --- | --- |
-| Global: the whole instance | Administrators | Accounts, dictation, archiving and storage, agent tools, secrets, OpenCode providers, the session limit, global instructions, global MCP servers and skills, installing and updating the agent CLIs and renewing their host sign-in |
+| Global: the whole instance | Administrators | Accounts, voice providers and models, archiving and storage, agent tools, secrets, OpenCode providers, the session limit, global instructions, global MCP servers and skills, installing and updating the agent CLIs and renewing their host sign-in |
 | Project | The project's owner, administrator or not | The project's name, folder, visibility and defaults, its instructions, memory, skills, MCP servers and browser profiles, its worktrees settings |
-| Personal | Each account | Appearance, language, time zone, notifications, sounds, defaults for new conversations, extra agent accounts, git credentials, the status line |
+| Personal | Each account | Appearance, language, time zone, voice, notifications, sounds, defaults for new conversations, extra agent accounts, git credentials, the status line |
 
 Members of a shared project read its configuration and work in it: they start sessions, use the board, run actions, open terminals and files, use worktrees and scheduled tasks. They do not change the project's settings. An administrator has no special right in a project they do not own, and cannot even see another account's private project.
 

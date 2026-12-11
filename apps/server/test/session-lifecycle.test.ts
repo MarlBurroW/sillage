@@ -231,6 +231,23 @@ test('interruption at the CLI boundary stays uncertain until the user explicitly
   assert.deepEqual(h.received.map(([text]) => text), ['once'])
 })
 
+test('only the message on its way to the CLI says whether it was spoken', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  const store = new MessageQueue(h.db, h.log)
+  const message = (clientMessageId: string, voice?: boolean) => ({ clientMessageId, text: clientMessageId, attachments: [], mentions: [], skills: [], ...(voice ? { voice } : {}) })
+  const aloud = store.accept('c', message('spoken', true), 'preparing')
+  assert.equal(store.spoken('c'), false, 'not handed over yet')
+  store.handing('c', aloud)
+  assert.equal(store.spoken('c'), true)
+  store.finish('c', aloud, 'sent')
+  const typed = store.accept('c', message('typed'), 'preparing')
+  store.handing('c', typed)
+  assert.equal(store.spoken('c'), false)
+  store.finish('c', typed, 'sent')
+  store.accept('c', message('steered', true), 'steering')
+  assert.equal(store.spoken('c'), true)
+})
+
 test('a stale confirmation cannot resend an attempt that returned to uncertain', async (t) => {
   const h = await harness(t, { c: 'idle' })
   const store = new MessageQueue(h.db, h.log)

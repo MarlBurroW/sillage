@@ -58,7 +58,7 @@ const GeneralSection = lazyWithReload(() => import('./routes/GeneralSection').th
 const AppearanceSection = lazyWithReload(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })))
 const CliVersionsSettingsPage = lazyWithReload(() => import('./routes/CliVersionsSettingsPage').then((module) => ({ default: module.CliVersionsSettingsPage })))
 const CliDefaultsSettingsPage = lazyWithReload(() => import('./routes/CliDefaultsSettingsPage').then((module) => ({ default: module.CliDefaultsSettingsPage })))
-const DictationSettingsPage = lazyWithReload(() => import('./routes/DictationSettingsPage').then((module) => ({ default: module.DictationSettingsPage })))
+const VoiceSettingsPage = lazyWithReload(() => import('./routes/VoiceSettingsPage').then((module) => ({ default: module.VoiceSettingsPage })))
 const McpSettingsPage = lazyWithReload(() => import('./routes/McpSettingsPage').then((module) => ({ default: module.McpSettingsPage })))
 const InstructionsSettingsPage = lazyWithReload(() => import('./routes/InstructionsSettingsPage').then((module) => ({ default: module.InstructionsSettingsPage })))
 const SkillLibrarySettingsPage = lazyWithReload(() => import('./routes/SkillLibrarySettingsPage').then((module) => ({ default: module.SkillLibrarySettingsPage })))
@@ -234,7 +234,9 @@ export function App() {
             <Route path="fournisseurs-opencode" element={<Suspense fallback={null}><OpencodeProvidersSettingsPage /></Suspense>} />
             <Route path="comptes-antigravity" element={<Suspense fallback={null}><AntigravityAccountsSettingsPage /></Suspense>} />
             <Route path="secrets" element={<Suspense fallback={null}><SecretsSettingsPage /></Suspense>} />
-            <Route path="dictee" element={<Suspense fallback={null}><DictationSettingsPage /></Suspense>} />
+            <Route path="voix" element={<Suspense fallback={null}><VoiceSettingsPage /></Suspense>} />
+            {/* Where dictation lived before voice had a page of its own. */}
+            <Route path="dictee" element={<Navigate to="/settings/voix?section=providers" replace />} />
             <Route path="archivage" element={<Suspense fallback={null}><ArchivingSettingsPage /></Suspense>} />
             <Route path="stockage" element={<Suspense fallback={null}><StorageSettingsPage /></Suspense>} />
             <Route path="acces-distant" element={<Suspense fallback={null}><RemoteAccessSettingsPage /></Suspense>} />

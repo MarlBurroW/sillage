@@ -45,7 +45,7 @@ mac:
   hardenedRuntime: false
   extendInfo:
     # Required by macOS when dictation opens the microphone; without it the app is killed.
-    NSMicrophoneUsageDescription: Sillage uses the microphone for dictation.
+    NSMicrophoneUsageDescription: Sillage uses the microphone for dictation and voice conversations.
 
 win:
   # Per-user NSIS installer (AppData\Local\Programs), without administrator rights.

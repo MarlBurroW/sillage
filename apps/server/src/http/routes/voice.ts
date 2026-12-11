@@ -1,0 +1,145 @@
+import { Readable } from 'node:stream'
+import type { FastifyInstance } from 'fastify'
+import {
+  connectVoiceProviderBodySchema,
+  resolveVoiceJob,
+  speechBodySchema,
+  spokenLanguageSchema,
+  updateVoiceSettingsSchema,
+  VOICE_JOBS,
+  VOICE_PROVIDER_IDS,
+  VOICE_PROVIDERS,
+  voiceSecrets,
+  voiceServerBodySchema,
+  type VoiceJob,
+  type VoiceProviderId,
+  type VoiceSettings,
+  type VoicesDto,
+} from '@sillage/protocol'
+import type { SecretStore } from '../../secrets/store.js'
+import { readVoiceSettings, writeAppSettings } from '../../settings/app-settings.js'
+import { clientFor } from '../../voice/clients.js'
+import { checkedKey, tryCorrecting, tryHearing, tryProvider, trySpeaking } from '../../voice/connect.js'
+import { defaultVoice, listVoices, speak, voiceSample } from '../../voice/speech.js'
+import type { AppContext } from '../context.js'
+import { badRequest, notFound } from '../errors.js'
+import { requireAdmin, requireUser } from '../require-user.js'
+
+/** Names of its own: replacing a key here never breaks an MCP server using another one of the same provider. */
+const providerSecret = (id: VoiceProviderId) => `VOICE_${id.toUpperCase()}_KEY`
+const serverSecret = (job: VoiceJob) => `VOICE_${job.toUpperCase()}_SERVER_KEY`
+/** Stored for voice alone, the last one by dictation's first setup. One picked among the secrets may serve elsewhere. */
+const OWN_SECRETS: readonly string[] = [...VOICE_PROVIDER_IDS.map(providerSecret), ...VOICE_JOBS.map(serverSecret), 'DICTATION_API_KEY']
+
+/**
+ * Voice mode's speech and voices, and who does each voice job on this instance. Keys never leave the
+ * server; the browser only receives sound. Listening goes through `routes/stt.ts` and
+ * `ws/listen-hub.ts`.
+ */
+export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secrets: SecretStore): void {
+  app.post('/api/voice/speech', async (request, reply) => {
+    requireUser(request)
+    const { voice, ...passage } = speechBodySchema.parse(request.body)
+    const client = clientFor(ctx.db, secrets, 'speaking')
+
+    // Interrupted speech is dropped by the browser: stop paying for it too.
+    const gone = new AbortController()
+    reply.raw.on('close', () => gone.abort())
+    const id = voice || client.voice || await defaultVoice(client, passage.language)
+    if (!id) throw badRequest('voice_missing', 'This speech provider lists no voice: name one in the settings.')
+    const { type, sound } = await speak(client, { ...passage, voice: id, signal: gone.signal })
+    return reply.type(type).header('cache-control', 'no-store').send(Readable.from(sound, { objectMode: false }))
+  })
+
+  app.get('/api/voice/voices', async (request): Promise<VoicesDto> => {
+    requireUser(request)
+    const client = clientFor(ctx.db, secrets, 'speaking')
+    return { voices: await listVoices(client), defaultId: client.voice || await defaultVoice(client, languageOf(request.query)) || null }
+  })
+
+  app.get<{ Params: { id: string } }>('/api/voice/voices/:id/sample', async (request, reply) => {
+    requireUser(request)
+    const sample = await voiceSample(clientFor(ctx.db, secrets, 'speaking'), request.params.id, languageOf(request.query))
+    if (!sample?.body) throw notFound('voice_sample_missing', 'This voice has no recording.')
+    const type = sample.headers.get('content-type')
+    return reply.type(type?.startsWith('audio/') ? type : 'audio/mpeg').header('cache-control', 'private, max-age=86400').send(sample.body)
+  })
+
+  // --- Who listens and speaks, for the whole instance ---------------------------------
+
+  app.patch('/api/voice/settings', async (request): Promise<VoiceSettings> => {
+    requireAdmin(request)
+    return save({ ...readVoiceSettings(ctx.db), ...updateVoiceSettingsSchema.parse(request.body) })
+  })
+
+  /** The key is tried first, and stored only once it works: a wrong one never replaces a working one. */
+  app.put<{ Params: { id: string } }>('/api/voice/providers/:id', async (request): Promise<VoiceSettings> => {
+    requireAdmin(request)
+    const id = oneOf(VOICE_PROVIDER_IDS, request.params.id)
+    const { apiKey, takes } = connectVoiceProviderBodySchema.parse(request.body)
+    const before = readVoiceSettings(ctx.db)
+    // A regional address already in use is kept: the key belongs to it.
+    const baseUrl = before.providers[id]?.baseUrl ?? VOICE_PROVIDERS[id].baseUrl
+    const { lacks, corrects } = await tryProvider(id, baseUrl, apiKey)
+
+    const secret = providerSecret(id)
+    secrets.put(secret, apiKey)
+    const after: VoiceSettings = { ...before, providers: { ...before.providers, [id]: { baseUrl, secret, lacks } } }
+    for (const job of VOICE_JOBS) {
+      // A second provider takes nothing from the first: what that one did unasked becomes a choice.
+      const current = resolveVoiceJob(before, job)?.provider
+      if (!before[job] && current && current !== id && current !== 'custom') after[job] = { provider: current, model: null }
+      // Except the jobs it was connected for.
+      if (takes.includes(job) && !lacks.includes(job)) after[job] = { provider: id, model: null }
+    }
+    if (VOICE_PROVIDERS[id].cleanupModel && !corrects && resolveVoiceJob(after, 'listening')?.provider === id) after.cleanup = false
+    return save(after)
+  })
+
+  app.delete<{ Params: { id: string } }>('/api/voice/providers/:id', async (request): Promise<VoiceSettings> => {
+    requireAdmin(request)
+    const id = oneOf(VOICE_PROVIDER_IDS, request.params.id)
+    const before = readVoiceSettings(ctx.db)
+    const after: VoiceSettings = { ...before, providers: { ...before.providers, [id]: null } }
+    for (const job of VOICE_JOBS) if (before[job]?.provider === id) after[job] = null
+    return save(after)
+  })
+
+  /** Another server for one job, in OpenAI's format. It must answer before it is kept, like a provider's key. */
+  app.put<{ Params: { job: string } }>('/api/voice/servers/:job', async (request): Promise<VoiceSettings> => {
+    requireAdmin(request)
+    const job = oneOf(VOICE_JOBS, request.params.job)
+    const { baseUrl, model, apiKey, cleanupModel, voice } = voiceServerBodySchema.parse(request.body)
+    const before = readVoiceSettings(ctx.db)
+    const current = before[job]
+    const kept = apiKey === undefined && current?.provider === 'custom' ? current.secret : ''
+    const client = { provider: 'custom' as const, baseUrl, model, apiKey: checkedKey(apiKey ?? (kept ? secrets.resolve(kept) ?? '' : '')) }
+
+    if (job === 'speaking') await trySpeaking(client, voice)
+    else await tryHearing(client)
+    if (cleanupModel) await tryCorrecting({ ...client, model: cleanupModel })
+
+    const secret = kept || (apiKey ? serverSecret(job) : '')
+    if (apiKey) secrets.put(secret, apiKey)
+    return save({ ...before, [job]: { provider: 'custom', baseUrl, model, secret, cleanupModel, voice } })
+  })
+
+  /** A key leaves with the last thing that used it. */
+  function save(voice: VoiceSettings): VoiceSettings {
+    const before = voiceSecrets(readVoiceSettings(ctx.db))
+    const after = voiceSecrets(voice)
+    writeAppSettings(ctx.db, { voice })
+    for (const name of OWN_SECRETS) if (before.includes(name) && !after.includes(name)) secrets.delete(name)
+    return readVoiceSettings(ctx.db)
+  }
+}
+
+function languageOf(query: unknown) {
+  return spokenLanguageSchema.catch('en').parse((query as { language?: unknown }).language)
+}
+
+function oneOf<T extends string>(values: readonly T[], value: string): T {
+  const found = values.find((candidate) => candidate === value)
+  if (!found) throw notFound('voice_provider_unknown', 'No such voice provider.')
+  return found
+}

@@ -19,6 +19,7 @@ import type { EventLog } from '../events/event-log.js'
 import type { PushService } from '../push/push-service.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import type { TerminalManager } from '../terminals/terminal-manager.js'
+import { registerListenHub } from '../ws/listen-hub.js'
 import { registerTerminalHub } from '../ws/terminal-hub.js'
 import { registerWebSocketHub } from '../ws/hub.js'
 import { BENCHMARK_PREVIEW_PREFIX, MAX_ATTACHMENT_BYTES } from '@sillage/protocol'
@@ -123,6 +124,7 @@ import type { Notifications } from '../notifications/dispatcher.js'
 import { registerSearchRoutes } from './routes/search.js'
 import { registerSettingsRoutes } from './routes/settings.js'
 import { registerSttRoutes } from './routes/stt.js'
+import { registerVoiceRoutes } from './routes/voice.js'
 import { registerSystemRoutes } from './routes/system.js'
 import { detectChannel } from '../update/channel.js'
 import { UpdateNotices } from '../update/notices.js'
@@ -389,6 +391,7 @@ export async function buildApp(
   registerAutomationRoutes(app, ctx, automations)
   registerActionRoutes(app, ctx, sessions, actions)
   registerSttRoutes(app, ctx, secrets)
+  registerVoiceRoutes(app, ctx, secrets)
   registerUserSettingsRoutes(app, ctx, { appearanceChanged: (userId) => userBrowsers?.hub.themeChanged(userId) })
   registerNewsRoutes(app, ctx)
   registerRadioRoutes(app, ctx)
@@ -413,6 +416,7 @@ export async function buildApp(
   await registerWebSocketHub(app, ctx, log, sessions, notifications)
   // After the hub, which registers the websocket plugin required by terminals.
   registerTerminalHub(app, ctx, terminals)
+  registerListenHub(app, ctx, secrets)
   if (browsers) registerBrowserRoutes(app, ctx, browsers, sessions)
   if (userBrowsers) {
     registerUserBrowserRoutes(app, userBrowsers.hub)

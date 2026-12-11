@@ -54,8 +54,8 @@ async function mount(page) {
     const hookSource = await (await fetch('/src/lib/conversation-config.ts')).text()
     const queryModule = hookSource.match(/from ["']([^"']*tanstack[^"']+)["']/)[1]
     const { QueryClient, QueryClientProvider } = await import(queryModule)
-    const composerSource = await (await fetch('/src/components/chat/Composer.tsx')).text()
-    const routerModule = composerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1]
+    const routerSource = await (await fetch('/src/components/chat/McpControl.tsx')).text()
+    const routerModule = routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1]
     const { MemoryRouter } = await import(routerModule)
     const { Composer } = await import('/src/components/chat/Composer.tsx')
     const { QueuedMessages } = await import('/src/components/chat/QueuedMessages.tsx')
@@ -183,7 +183,7 @@ try {
     page.on('pageerror', (error) => errors.push(error.message))
     const stored = structuredClone(initial)
     // Account settings, including pinned bar: protocol default initially.
-    const account = { agentDefaults: {}, collapsedProjects: [], projectsDir: null, appearance: null, notifications: {}, composerLayout: { claude: ['model', 'effort'], codex: ['model', 'effort'], opencode: [], grok: [] } }
+    const account = { agentDefaults: {}, collapsedProjects: [], projectsDir: null, appearance: null, notifications: {}, composerLayout: { claude: ['model', 'effort'], codex: ['model', 'effort'], opencode: [], grok: [] }, voice: { language: null } }
     const layouts = []
     const patches = []
     const messages = []
@@ -217,6 +217,8 @@ try {
         if (request.method() === 'PATCH') { account.composerLayout = request.postDataJSON().composerLayout; layouts.push(account.composerLayout) }
         return route.fulfill({ json: account })
       }
+      // An instance where nobody listens or speaks yet.
+      if (path === '/api/settings') return route.fulfill({ json: { voice: { providers: { elevenlabs: null, mistral: null, google: null }, listening: null, speaking: null, cleanup: null } } })
       if (path === '/api/conversations') return route.fulfill({ json: [] })
       // projectId null = a global server, the only kind the composer can toggle; project servers
       // are inert rows since 4253a1062, so a mock without it no longer renders a switch.
@@ -296,8 +298,9 @@ try {
       }
     }
     if (narrow) {
-      // Microphone replaces Send while field is empty.
+      // Voice mode has the place of Send while the field is empty.
       assert.equal(await page.getByRole('button', { name: 'Envoyer le message', exact: true }).isVisible(), false)
+      assert.equal(await page.getByRole('button', { name: 'Passer en mode vocal', exact: true }).count(), 1)
       assert.equal(await page.getByRole('button', { name: /^Dicter/ }).count(), 1)
     }
 
@@ -306,7 +309,8 @@ try {
     let release
     hold = new Promise((resolve) => { release = resolve })
     if (narrow) {
-      assert.equal(await page.getByRole('button', { name: /^Dicter/ }).count(), 0, 'Typed text swaps the mic for send')
+      assert.equal(await page.getByRole('button', { name: 'Passer en mode vocal', exact: true }).count(), 0, 'Typed text swaps voice mode for send')
+      assert.equal(await page.getByRole('button', { name: /^Dicter/ }).count(), 1, 'The microphone stays, to dictate what follows')
       await openAll()
       await dialog.getByRole('radio', { name: /^Modèle Beta/ }).click()
       // Sheet is modal: rest of page hidden while open, so fallback effort is read

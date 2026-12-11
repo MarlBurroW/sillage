@@ -2,11 +2,12 @@ import { isNotFound, PageLoading, PageLoadError, PageNotFound } from '../compone
 import { conversationPath } from '@sillage/protocol'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
-import { useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { AGENT_CAPABILITIES } from '@sillage/protocol'
 import { AGENT_LABELS } from '../components/AgentIcon'
+import { ApiRequestError } from '../lib/api'
 import { refreshFileLinks } from '../lib/file-links'
 import { Composer } from '../components/chat/Composer'
 import { ConversationStatusBar } from '../components/chat/status-bar/ConversationStatusBar'
@@ -27,6 +28,7 @@ import { useConversationConfig } from '../lib/conversation-config'
 import { CardRefContext } from '../lib/card-refs'
 import { FileLinkContext } from '../lib/file-links'
 import { useTranslate } from '../lib/i18n'
+import { lazyWithReload } from '../lib/lazy-reload'
 import { clearSubAgent, setPanelOpen, setPanelTab, showAgentList, usePanelLayout, usePanelPresence, usePanelTab } from '../lib/panel'
 import { useProjects } from '../lib/projects'
 import { useTrackRead } from '../lib/reads'
@@ -36,6 +38,8 @@ import { useRunningToolLabel } from '../lib/tool-style'
 import { messageHistory } from '../lib/turns'
 import { SignalRow } from '../components/chat/Signals'
 import { useChatStream } from '../lib/use-chat-stream'
+import { uuidv4 } from '../lib/uuid'
+import { useVoiceTarget } from '../lib/voice/target'
 import { useWorktrees } from '../lib/worktrees'
 import { useStatusBar } from '../lib/status-bar'
 import { ConversationCommands } from './conversation/ConversationCommands'
@@ -51,6 +55,8 @@ import { scrollToBottom, useThreadPlacement } from './conversation/use-thread-pl
 import { useThreadPositioning } from './conversation/use-thread-positioning'
 import { useThreadWindow } from './conversation/use-thread-window'
 import { useTurnNavigation } from './conversation/use-turn-navigation'
+
+const VoiceMode = lazyWithReload(() => import('../components/voice/VoiceMode'))
 
 /**
  * The conversation screen. Logic lives in the `conversation/` hooks, called in the order their
@@ -112,6 +118,7 @@ export function ConversationPage() {
   const dialogs = useConversationDialogs()
   const { findOpen, setFindOpen } = dialogs
   const actions = useConversationActions({ conversationId, projectId: conversation?.projectId, flushConfig })
+  const voice = useVoiceTarget(conversationId)
 
   const { view, scrollAnchor, reveal, showEarlier, growWindowTo } = useThreadWindow({
     conversationId, rows, findOpen, stream, scroller,
@@ -245,6 +252,20 @@ export function ConversationPage() {
   const compactBusy = actions.compacting || stream.state.compacting
   const canMove = isOwner && Boolean(conversation.projectId) && !conversation.scheduleId && !conversation.benchmarkId
   const turnOpen = stream.status === 'running' || stream.status === 'awaiting_input'
+
+  // Spoken words join the current turn when the CLI can take them. A turn that ended meanwhile
+  // is not an error: they start the next one.
+  const speak = async (text: string, clientMessageId: string) => {
+    if (canSteer) {
+      try {
+        return await actions.steer(text, [], [], [], clientMessageId, true)
+      } catch (err) {
+        if (!(err instanceof ApiRequestError) || err.code !== 'steer_unavailable') throw err
+        clientMessageId = uuidv4()
+      }
+    }
+    await actions.send(text, [], [], [], clientMessageId, true)
+  }
 
   // `relative` anchors the back-to-bottom button; height excludes the shell's mobile
   // header, absent on desktop.
@@ -417,6 +438,23 @@ export function ConversationPage() {
             />
           ) : null}
         </div>
+
+        {voice && isOwner ? (
+          <Suspense fallback={null}>
+            <VoiceMode
+              target={voice}
+              conversationId={conversationId}
+              projectId={conversation.projectId}
+              title={conversation.title}
+              state={stream.state}
+              loaded={!stream.loading}
+              running={turnOpen}
+              activity={activity}
+              send={speak}
+              onInterrupt={() => void interruptConversation(conversationId)}
+            />
+          </Suspense>
+        ) : null}
 
         {/*
          * Scroll controls sit immediately above the variable-height composer: `bottom-full`

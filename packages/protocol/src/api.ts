@@ -305,6 +305,8 @@ const messagePayloadSchema = z
      * allowing arbitrary files to be fed to the CLI.
      */
     skills: z.array(z.string().min(1)).max(MAX_SKILLS_PER_MESSAGE).default([]),
+    /** Spoken in voice mode: the agent is told its reply will be heard, not read. */
+    voice: z.boolean().default(false),
   })
   .refine(
     (body) => body.text.trim().length > 0 || body.attachmentIds.length > 0,

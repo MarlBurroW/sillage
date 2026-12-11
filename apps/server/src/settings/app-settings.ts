@@ -1,6 +1,13 @@
 import { eq } from 'drizzle-orm'
 import { appSettings, type Db } from '@sillage/db'
-import { cronScheduleSchema, sanitizeAgentToolSettings, type AppSettingsDto } from '@sillage/protocol'
+import {
+  cronScheduleSchema,
+  sanitizeAgentToolSettings,
+  voiceSettingsFromDictation,
+  voiceSettingsSchema,
+  type AppSettingsDto,
+  type VoiceSettings,
+} from '@sillage/protocol'
 import type { Config } from '../config.js'
 
 export type AppSettings = AppSettingsDto
@@ -20,10 +27,7 @@ export function readAppSettings(db: Db, config: Config): AppSettings {
       typeof schedule === 'string' && cronScheduleSchema.safeParse(schedule).success
         ? schedule
         : config.retention.autoArchiveSchedule,
-    sttBaseUrl: readString(db, 'sttBaseUrl'),
-    sttModel: readString(db, 'sttModel'),
-    sttSecret: readString(db, 'sttSecret'),
-    sttCleanupModel: readString(db, 'sttCleanupModel'),
+    voice: readVoiceSettings(db),
     maxConcurrentSessions:
       typeof maxSessions === 'number' && Number.isInteger(maxSessions) && maxSessions >= 1
         ? maxSessions
@@ -51,6 +55,18 @@ export function publicUrlOf(db: Db, config: Config): string {
   // Empty database strings deliberately restore inference, including when the
   // configuration file specifies an address.
   return typeof publicUrl === 'string' ? publicUrl : config.server.publicUrl
+}
+
+/** Who listens and speaks. Until something is saved here, what dictation alone used before voice had settings of its own. */
+export function readVoiceSettings(db: Db): VoiceSettings {
+  const stored = voiceSettingsSchema.safeParse(readValue(db, 'voice'))
+  if (stored.success) return stored.data
+  return voiceSettingsFromDictation({
+    baseUrl: readString(db, 'sttBaseUrl').replace(/\/+$/, ''),
+    model: readString(db, 'sttModel'),
+    secret: readString(db, 'sttSecret'),
+    cleanupModel: readString(db, 'sttCleanupModel'),
+  })
 }
 
 /** Read on each preview request: changing the domain applies without a restart. */

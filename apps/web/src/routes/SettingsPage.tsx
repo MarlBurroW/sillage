@@ -1,4 +1,4 @@
-import { AppWindow, Archive, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, Mic, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, SlidersHorizontal, Terminal, TimerReset, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
+import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, SlidersHorizontal, Terminal, TimerReset, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { formatDateTime } from '../lib/dates'
@@ -80,6 +80,13 @@ const SECTIONS: Section[] = [
     labelKey: 'settings.section.notifications',
     descriptionKey: 'settings.section.notifications.description',
     icon: <Bell size={16} />,
+  },
+  {
+    to: 'voix',
+    group: 'personal',
+    labelKey: 'settings.section.voice',
+    descriptionKey: 'settings.section.voice.description',
+    icon: <AudioLines size={16} />,
   },
   {
     to: 'sons',
@@ -226,14 +233,6 @@ const SECTIONS: Section[] = [
     labelKey: 'settings.section.secrets',
     descriptionKey: 'settings.section.secrets.description',
     icon: <KeyRound size={16} />,
-    adminOnly: true,
-  },
-  {
-    to: 'dictee',
-    group: 'administration',
-    labelKey: 'settings.section.stt',
-    descriptionKey: 'settings.section.stt.description',
-    icon: <Mic size={16} />,
     adminOnly: true,
   },
   {

@@ -38,6 +38,7 @@ import type { RunnerContext } from '../agents/types.js'
 import type { Config } from '../config.js'
 import type { EventLog } from '../events/event-log.js'
 import { SkillLibraryLayout } from '../skill-library/layout.js'
+import { voiceNote } from '../voice/voice-note.js'
 import { resolveConversationCwd } from '../workspace.js'
 import { linkedWorktreePaths } from '../worktrees/linked.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
@@ -60,6 +61,8 @@ export interface RunnerContextHooks {
   closing(): boolean
   /** Lease of the runner currently serving the conversation, if any. */
   liveLease(conversationId: string): RunnerLease | undefined
+  /** Whether the message being handed over was spoken in voice mode. */
+  spoken(conversationId: string): boolean
   setStatus(conversationId: string, status: ConversationStatus): void
   setActivity(conversationId: string, patch: { background?: number; loops?: number }): void
   notify(conversationId: string, event: SillageEvent): Promise<void>
@@ -112,6 +115,8 @@ export class RunnerContextFactory {
     const outputsDir = ensureConversationOutputsDir(conversationOutputsRoot(this.config.paths.data), conversationId)
     // One context per launch: the moving overview goes with its first message only.
     let liveSent = false
+    // Spoken messages since this CLI started: the first gets the full voice guidance.
+    let spokenMessages = 0
     // History imports run without a lease: nothing to be superseded by.
     const superseded = () => {
       if (!lease) return false
@@ -297,7 +302,9 @@ export class RunnerContextFactory {
         const references = sessionReferenceContext(
           this.db, conversation.projectId, text, publicUrlOf(this.db, this.config), sillageMcp && (families?.history !== false), conversation.userId,
         )
-        return [live, account, diskNote, browserNote, browserToolsContext, references].filter((part) => part !== null).join('\n\n') || null
+        // Last, next to the words it is about.
+        const voice = this.hooks.spoken(conversationId) ? voiceNote(spokenMessages++) : null
+        return [live, account, diskNote, browserNote, browserToolsContext, references, voice].filter((part) => part !== null).join('\n\n') || null
       },
 
       // Follow MCP server switches except `strictMcp`, which excludes undeclared

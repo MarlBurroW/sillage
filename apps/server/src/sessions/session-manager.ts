@@ -166,6 +166,7 @@ export class SessionManager {
     this.contexts = new RunnerContextFactory(db, log, config, registry, secrets, this.accounts, usage, {
       closing: () => this.closing,
       liveLease: (conversationId) => this.runners.get(conversationId)?.lease,
+      spoken: (conversationId) => this.queue.spoken(conversationId),
       setStatus: (conversationId, status) => this.setStatus(conversationId, status),
       setActivity: (conversationId, patch) => this.setActivity(conversationId, patch),
       notify: (conversationId, event) => notifyIfAway(this.db, this.notifier, conversationId, event),
@@ -568,9 +569,10 @@ export class SessionManager {
     mentions: string[] = [],
     skills: string[] = [],
     options: SteerOptions = {},
+    voice = false,
   ): Promise<boolean> {
     this.assertOpen()
-    const input = { clientMessageId, text, attachments, mentions, skills }
+    const input = { clientMessageId, text, attachments, mentions, skills, ...(voice ? { voice } : {}) }
     if (hasMessageReceipt(this.db, conversationId, clientMessageId, identity(input))) return true
     const managed = this.runners.get(conversationId)
     if (!managed) return false
@@ -614,10 +616,11 @@ export class SessionManager {
     attachments: OutgoingAttachment[] = [],
     mentions: string[] = [],
     skills: string[] = [],
+    voice = false,
   ): Promise<void> {
     this.assertOpen()
     if (this.moves.isPending(conversationId)) await this.moves.apply(conversationId)
-    const input = { clientMessageId, text, attachments, mentions, skills }
+    const input = { clientMessageId, text, attachments, mentions, skills, ...(voice ? { voice } : {}) }
     if (hasMessageReceipt(this.db, conversationId, clientMessageId, identity(input))) return
     if (this.isBusy(conversationId) || this.moves.isPending(conversationId)) {
       this.queue.accept(conversationId, input, 'queued')
