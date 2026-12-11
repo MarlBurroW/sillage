@@ -172,13 +172,25 @@ test('a new question snaps the wall; a session leaving on its own stays until re
 })
 
 test('the grid fills the screen like a call layout and scrolls past the minimum size', async () => {
-  const { wallLayout } = await import('../../web/src/lib/wall-layout.js')
-  assert.equal(wallLayout(4, 1450, 760, 'auto').columns, 2)
-  assert.equal(wallLayout(6, 1450, 760, 'auto').columns, 3)
-  assert.equal(wallLayout(8, 1450, 760, 'auto').columns, 4)
-  assert.equal(wallLayout(1, 1450, 760, 'auto').columns, 1)
+  const { tileSpan, wallLayout } = await import('../../web/src/lib/wall-layout.js')
+  type Mode = Parameters<typeof wallLayout>[3]
+  const rows = (count: number, mode: Mode = 'auto') => wallLayout(count, 1450, 760, mode).rows
+  assert.deepEqual(rows(1), [1])
+  assert.deepEqual(rows(4), [2, 2])
+  assert.deepEqual(rows(6), [3, 3])
+  assert.deepEqual(rows(8), [4, 4])
+  // A row with fewer tiles makes them wider instead of ending on a hole.
+  const uneven = wallLayout(5, 1450, 760, 'auto')
+  assert.deepEqual(uneven.rows, [3, 2])
+  assert.deepEqual([0, 1, 2, 3, 4].map((index) => uneven.tracks / tileSpan(uneven, index)), [3, 3, 3, 2, 2])
   const crowded = wallLayout(16, 1450, 760, 'auto')
-  assert.ok(crowded.rowHeight >= 260, 'tiles keep a readable height and the wall scrolls')
-  assert.equal(wallLayout(6, 1450, 760, '2').columns, 2)
-  assert.deepEqual(wallLayout(6, 390, 700, 'auto').columns, 1)
+  assert.ok(crowded.rowHeight >= 300, 'tiles keep a readable height')
+  assert.ok(crowded.rowHeight * crowded.rows.length > 760, 'and the wall scrolls')
+  // Columns asked for are kept to the letter, but never more of them than tiles.
+  assert.deepEqual(rows(6, '2'), [2, 2, 2])
+  const asked = wallLayout(4, 1450, 760, '3')
+  assert.deepEqual([0, 1, 2, 3].map((index) => asked.tracks / tileSpan(asked, index)), [3, 3, 3, 3])
+  assert.deepEqual(rows(2, '3'), [2])
+  // A phone stacks them.
+  assert.deepEqual(wallLayout(3, 390, 700, 'auto').rows, [1, 1, 1])
 })

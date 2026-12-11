@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Archive, ArchiveRestore, Check, FolderInput, FolderPlus, Link2, Minus, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react'
 import { useContext, useMemo, useState } from 'react'
 import { NavLink, useMatch, useNavigate } from 'react-router-dom'
+import { opensHere } from '../../lib/activity'
 import { useCopy } from '../../lib/clipboard'
 import {
   useArchiveConversation,
@@ -44,6 +45,7 @@ export function SessionRow({
   draggable = true,
   project,
   to,
+  onOpen,
   current,
 }: {
   conversation: ConversationDto
@@ -56,8 +58,10 @@ export function SessionRow({
    * have no drop container.
    */
   draggable?: boolean
-  /** Where the row leads when not to the conversation itself: Activity brings its wall tile forward. */
+  /** Where the row leads when not to the conversation's own page: Activity opens it over its wall. */
   to?: string
+  /** What a click does in place of following that link. */
+  onOpen?: () => void
   /** Marks the row when `to` decides what is open; the conversation route decides otherwise. */
   current?: boolean
 }) {
@@ -148,7 +152,14 @@ export function SessionRow({
         data-session-rows={preset}
         className={cx('group/row sidebar-session', project !== undefined && !multiLine && 'sidebar-session-wide', multiLine && 'sidebar-session-multiline', isDragging && 'relative z-10 bg-surface-high opacity-90', isActive && 'sidebar-current', unread && 'sidebar-unread')}>
         <SessionPreview conversation={conversation} metrics={metrics} signals={signals} disabled={menuOpen || contextOpen} treeInRow={fields.has('branch')} trigger={
-          <NavLink to={to ?? conversationPath(conversation)} onClick={onNavigate}
+          <NavLink to={to ?? conversationPath(conversation)} onClick={(event) => {
+              onNavigate()
+              if (!onOpen || !opensHere(event)) return
+              event.preventDefault()
+              onOpen()
+            }}
+            // The router compares paths only, and over the wall every row shares the same one.
+            aria-current={isActive ? 'page' : 'false'}
             onDoubleClick={event => { event.preventDefault(); if (conversation.isOwner) setEditing(true) }}
             className="sidebar-session-link">
             <AgentIcon agent={conversation.agent} size={16} />

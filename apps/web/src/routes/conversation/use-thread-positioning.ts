@@ -19,6 +19,7 @@ export function useThreadPositioning({
   growWindowTo,
   syncVisibleTurns,
   setFlashed,
+  fromEnd,
 }: {
   scroller: RefObject<HTMLDivElement | null>
   conversationId: string | undefined
@@ -28,6 +29,8 @@ export function useThreadPositioning({
   growWindowTo: (seq: number) => boolean
   syncVisibleTurns: () => void
   setFlashed: (id: string | null) => void
+  /** Opens at its end even when left elsewhere, as what it was opened from shows it. */
+  fromEnd: boolean
 }): { onScroll: () => void } {
   const { stuckToBottom, setStuckToBottom, lastTop, placed, setPlaced } = placement
   const visibilityFrame = useRef<number | null>(null)
@@ -155,7 +158,7 @@ export function useThreadPositioning({
     }
 
     const saved = readThreadScroll(conversationId)
-    if (saved.atBottom) {
+    if (fromEnd || saved.atBottom) {
       settle(null)
       return
     }
@@ -167,7 +170,7 @@ export function useThreadPositioning({
     const element = node.querySelector<HTMLElement>(`[data-seq="${saved.seq}"]`)
     // No longer in the thread: compacted, forked or deleted. Bottom remains the right default.
     settle(element ? element.offsetTop - saved.offset : null)
-  }, [placed, stream.loading, conversationId, conversation, hasAnchor, anchorSeq, growWindowTo, scroller, lastTop, setStuckToBottom, setPlaced])
+  }, [placed, stream.loading, conversationId, conversation, hasAnchor, anchorSeq, fromEnd, growWindowTo, scroller, lastTop, setStuckToBottom, setPlaced])
 
   // Scroll before paint; otherwise every delta causes a visible jump.
   //

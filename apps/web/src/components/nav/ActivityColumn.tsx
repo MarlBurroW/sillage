@@ -1,8 +1,8 @@
 import { benchmarkPath, conversationPath, type BenchmarkDto } from '@sillage/protocol'
 import type { ConversationDto, DecisionDto, ProjectDto } from '@sillage/protocol'
 import { CircleHelp, FlaskConical, LayoutGrid } from 'lucide-react'
-import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
-import { activitySectionOf, activityWallPath, type ActivityEntry, type ActivitySection } from '../../lib/activity'
+import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { activitySectionOf, activityWallPath, openOverWall, wallSessionPath, type ActivityEntry, type ActivitySection } from '../../lib/activity'
 import type { WaitingRun } from '../../lib/benchmarks'
 import { openDecision } from '../../lib/decisions'
 import { useTranslate } from '../../lib/i18n'
@@ -19,8 +19,8 @@ import { SessionRow, type FavoriteMutation } from './SessionRow'
  * row here, never another counter elsewhere in the navigation; a message that waits on nobody goes
  * to Notifications instead.
  *
- * Beside the page, the list drives the wall: a heading fills it with its section, a row brings its
- * tile forward. In a phone drawer the wall cannot stand beside the list, so rows open their
+ * Beside the page, the list drives the wall: a heading fills it with its section, a row opens its
+ * session over it. In a phone drawer the wall cannot stand beside the list, so rows open their
  * conversation and headings lead to the wall.
  */
 export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRuns, unread, decisions, favorites, projects, toggleFavorite }: {
@@ -38,29 +38,23 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
 }) {
   const t = useTranslate()
   const { wide, onNavigate } = useNavChrome()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [params] = useSearchParams()
   const { views } = useSessionViews()
   const savedViews = views.filter((view) => !shadowedBySection(view))
-  const onWall = pathname === '/wall'
+  const onWall = location.pathname === '/wall'
   const shownView = onWall ? params.get('view') : null
   const shownSection = onWall && !shownView ? activitySectionOf(params) : null
-  const live = onWall && !shownView && shownSection === null
-  const tile = onWall ? params.get('tile') : null
+  const opened = onWall ? params.get('tile') : null
 
   // A project the account can no longer read leaves the row without a second line.
   const projectOf = (conversation: ConversationDto) => conversation.projectId === null ? null : projects.find((project) => project.id === conversation.projectId)
-  const rows = (section: ActivitySection, entries: ConversationDto[]) => entries.map((conversation) => {
-    // An archived favorite has no tile to bring forward: it opens as a conversation.
-    const onTile = wide && conversation.archivedAt === null
-    // Stay on what the wall shows when the session is already part of it.
-    const keep = shownSection === section || (live && (section === 'awaiting' || section === 'running'))
-    return (
-      <SessionRow key={conversation.id} conversation={conversation} project={projectOf(conversation)} toggleFavorite={toggleFavorite} draggable={false} onNavigate={onNavigate}
-        to={onTile ? activityWallPath({ section: keep ? shownSection : section, tile: conversation.id }) : undefined}
-        current={onTile ? tile === conversation.id : undefined} />
-    )
-  })
+  const rows = (entries: ConversationDto[]) => entries.map((conversation) => (
+    <SessionRow key={conversation.id} conversation={conversation} project={projectOf(conversation)} toggleFavorite={toggleFavorite} draggable={false} onNavigate={onNavigate}
+      to={wide ? wallSessionPath(conversation.id, location) : undefined} onOpen={wide ? () => openOverWall(conversation.id, navigate) : undefined}
+      current={wide ? opened === conversation.id : undefined} />
+  ))
   // Pressing the section already shown returns to the live wall.
   const heading = (section: ActivitySection) => ({
     to: activityWallPath({ section: shownSection === section ? null : section }),
@@ -113,7 +107,7 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
                 </li>
               )
             })}
-            {rows('awaiting', awaiting.map((entry) => entry.conversation))}
+            {rows(awaiting.map((entry) => entry.conversation))}
           </ul>
         </section> : null}
         {runningCount > 0 ? <section aria-label={t('shell.activity.running')} data-activity-section="running">
@@ -130,17 +124,17 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
                 </NavLink>
               </li>
             ))}
-            {rows('running', running.map((entry) => entry.conversation))}
+            {rows(running.map((entry) => entry.conversation))}
           </ul>
         </section> : null}
         {unread.length > 0 ? <section aria-label={t('shell.activity.unread')} data-activity-section="unread">
           <ColumnHeading label={t('shell.activity.unread')} count={unread.length} link={heading('unread')} />
-          <ul className="flex flex-col gap-px">{rows('unread', unread.map((entry) => entry.conversation))}</ul>
+          <ul className="flex flex-col gap-px">{rows(unread.map((entry) => entry.conversation))}</ul>
         </section> : null}
         <section aria-label={t('shell.favorites.heading')} id="sidebar-favorites" className="sidebar-favorites" data-activity-section="favorites">
           <ColumnHeading label={t('shell.favorites.heading')} count={favorites.length} link={favorites.length ? heading('favorites') : undefined} />
           <ul className="flex flex-col gap-px">
-            {rows('favorites', favorites)}
+            {rows(favorites)}
             {!favorites.length && <li className="px-3 py-3 text-xs text-ink-faint">{t('shell.favorites.empty')}</li>}
           </ul>
         </section>

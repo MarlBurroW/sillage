@@ -36,7 +36,7 @@ Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ;
 
 La colonne liste ce que contient l’espace choisi. **Services**, **Ressources**, **Consommation** et **Paramètres** n’en ont pas : ils prennent toute la largeur.
 
-- ****Activité**** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne amène la tuile de cette session au premier plan sur le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
+- ****Activité**** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications**** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
 - ****Discussions**** : les conversations personnelles, plus **Mémoire personnelle** et **Dossiers des discussions**.
 - ****Benchmarks**** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).

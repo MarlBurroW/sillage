@@ -965,8 +965,8 @@ names (`/wall`, `lib/nav-space.ts`):
   its heading. Sections take their sessions from the same hook as the list
   (`useFollowedActivity`), so both always agree;
 - `?view=<id>`: a saved view, the only mode with the query bar and its filters;
-- `&tile=<id>`: the tile a row of the list brings forward. The tile's title opens
-  the session in its project.
+- `&tile=<id>`: the session in the foreground of the wall, opened by its tile or by a
+  row of the list.
 
 A saved view is created through a dialog, not by typing: a name, the filter
 buttons, a plain-words reading of the query with the sessions it matches, and the
@@ -975,11 +975,36 @@ the view. Its states are exclusive: working, waiting on the user, stopped on an
 error, at rest. An errored session does not wait on anyone, so it is not part of
 "needs input", in the list or on the wall.
 
-A tile is a glance at the end of a thread, rendered by the conversation's own
-components so a prompt can be answered in place. Its state sits on the header's
-second line; the time of each message and its actions stay in the conversation. A
-tile follows the end of its thread through resizes and lets go only when the
-reader scrolls up.
+A tile is a glance at a session, laid out as a small conversation: its header, the
+last thing it was asked, the end of the answer, and what it is doing where the
+composer would be. The conversation's own components draw it, but it only shows.
+Answering in place meant a second, poorer conversation to keep up with the real one:
+a click brings the session to the foreground instead. Images are small in it, and a
+mockup is its frame without its page: a wall of them would run sixteen at once.
+
+The foreground is the conversation page itself, composer included, in a window that
+grows out of the tile and returns to it (`components/wall/WallSession.tsx`,
+`window-motion.ts`). On the way the tile turns into the conversation: each row goes from
+its place in the one to its place in the other (`card-picture.ts`), which takes the same
+components and the same keys on both sides. The page draws the conversation meanwhile,
+which can take a quarter of a second, so the graphics card has to do the moving alone:
+each run of words, icon and ground is drawn in a layer of its own (`tracing.ts`), then
+only moved, scaled and faded (`layers.ts`). It is drawn as the end it is bound for has it,
+to the fraction of a pixel: in place, the picture dissolves into the conversation, or into
+the tile, and nothing is seen to settle. `scripts/wall-ui-check.mjs` compares both ends
+letter by letter, the tile pixel by pixel, and fails as soon as one move is left to the
+page. The wall stays in sight behind the window, and the list beside it stays in use.
+Opening adds one history entry and going from one session to the next replaces it, so Back
+always returns to the wall. Inside, the side panel
+passes over the thread without touching the layout the reader keeps for pages
+(`setPanelOverlay`). At rest nothing in the window has a transform or a containment of
+its own: a panel in full screen has to cover the navigation too.
+
+The wall holds still while a window is on its way: what has changed meanwhile shows once
+that one is in front of the tiles, or back. The last session opened keeps its tile even
+when it no longer belongs there, a tile shown in part is not scrolled to, and nothing that
+comes and goes has a line of its own above them: a section says beside its tabs how many
+are out of view.
 
 In a phone drawer Activity is only a list to pick from: it stays selected while
 the sessions it opens change the route, until another rail entry is chosen.

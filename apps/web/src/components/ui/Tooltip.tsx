@@ -1,5 +1,6 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip'
 import { createContext, useContext, useState, type ComponentPropsWithRef, type FocusEvent, type ReactElement, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useMediaQuery } from '../../lib/viewport'
 import { cx } from './cx'
 
@@ -18,6 +19,12 @@ export function TooltipProvider({ children, delayDuration = 400 }: { children: R
 function skipUnlessFocusVisible(event: FocusEvent<HTMLElement>) {
   if (!event.currentTarget.matches(':focus-visible')) event.preventDefault()
 }
+
+/**
+ * Takes away the tooltip that shows, if any. Radix has it use up the Escape key: called first, what
+ * is under it gets that key. The event is how Radix has one tooltip close the others.
+ */
+export const closeTooltips = () => flushSync(() => document.dispatchEvent(new CustomEvent('tooltip.open')))
 
 /** Portals prevent clipping within panels and scrolling lists. */
 export function Tooltip({ label, children, side = 'top', sideOffset = 6, className, disabled }: {

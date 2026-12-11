@@ -13,6 +13,7 @@ import { conversations, openDatabase, projects, users } from '../packages/db/src
 import { conversationOutputsRoot, ensureConversationOutputsDir } from '../apps/server/src/conversations/outputs.ts'
 import { EventLog } from '../apps/server/src/events/event-log.ts'
 import { MockupStore } from '../apps/server/src/mockups/store.ts'
+import { unnoticedTurn } from './wall-turn.mjs'
 
 // HTML mockups in the thread, on the demo database with the real server, journal and frames: the
 // options of one answer share a card, an open menu or tooltip is never cut, an edited file leaves
@@ -69,22 +70,25 @@ const PAGES = {
   </script>`),
 }
 
-/** The thread, written through the real journal so that each answer takes its copies. */
-async function seedThread(dataDir) {
+/** The threads, written through the real journal so that each answer takes its copies. */
+async function seedThreads(dataDir) {
   const { db, sqlite } = openDatabase(join(dataDir, 'sillage.db'))
   const project = db.select().from(projects).all()[0]
   const user = db.select().from(users).all().find((row) => row.username === 'alex')
-  const id = randomUUID()
   const now = Date.now()
-  db.insert(conversations).values({ id, projectId: project.id, userId: user.id, title: 'Maquettes', agent: 'claude', config: JSON.stringify({ agent: 'claude', model: 'claude-sonnet-5', effort: 'medium', permissionMode: 'manual', additionalDirectories: [], mcpServers: [], sillageMcp: true, strictMcp: false }), status: 'idle', createdAt: now, updatedAt: now }).run()
-  const outputs = ensureConversationOutputsDir(conversationOutputsRoot(dataDir), id)
+  const start = (title) => {
+    const id = randomUUID()
+    db.insert(conversations).values({ id, projectId: project.id, userId: user.id, title, agent: 'claude', config: JSON.stringify({ agent: 'claude', model: 'claude-sonnet-5', effort: 'medium', permissionMode: 'manual', additionalDirectories: [], mcpServers: [], sillageMcp: true, strictMcp: false }), status: 'idle', createdAt: now, updatedAt: now }).run()
+    return { id, outputs: ensureConversationOutputsDir(conversationOutputsRoot(dataDir), id) }
+  }
+  const { id, outputs } = start('Maquettes')
   for (const [name, html] of Object.entries(PAGES)) await writeFile(join(outputs, `${name}.html`), html)
   await writeFile(join(outputs, 'gone.html'), PAGES.plain)
   const log = new EventLog(db)
   const mockups = new MockupStore(db, dataDir)
   log.subscribeAll((entry) => mockups.observe(entry))
   let count = 0
-  const say = (role, text) => log.append(id, { type: 'message.completed', messageId: `m${++count}`, role, blocks: [{ type: 'text', text }], parentToolCallId: null })
+  const say = (role, text, thread = id) => log.append(thread, { type: 'message.completed', messageId: `m${++count}`, role, blocks: [{ type: 'text', text }], parentToolCallId: null })
   const show = (label, name) => `![${label}](<${join(outputs, `${name}.html`)}>)`
   say('user', `Montre-moi ${show('un exemple', 'plain')}`)
   say('assistant', `Trois pistes.\n\n${show('Piste A', 'plain')}\n${show('Piste B', 'menu')}\n\n${show('Piste C', 'list')}\n\nÀ toi.`)
@@ -94,8 +98,14 @@ async function seedThread(dataDir) {
   say('assistant', `Suite.\n\n${show('Plein écran', 'screen')}\n\nPuis\n\n${show('Haute', 'tall')}\n\nEt\n\n${show('Sonde', 'probe')}`)
   await unlink(join(outputs, 'gone.html'))
   say('assistant', `Perdue.\n\n${show('Perdue', 'gone')}`)
+  // Seen on the wall: a screenshot, a mockup to choose between two, and words after both.
+  const delivery = start('Livraison')
+  await writeFile(join(delivery.outputs, 'page.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700"><rect width="1200" height="700" fill="#7b61ff"/></svg>')
+  for (const name of ['plain', 'large']) await writeFile(join(delivery.outputs, `${name}.html`), PAGES.plain)
+  say('user', 'Où en est la page ?', delivery.id)
+  say('assistant', `La page :\n\n![Page](<${join(delivery.outputs, 'page.svg')}>)\n\nSon bouton :\n\n![Bouton](<${join(delivery.outputs, 'plain.html')}>)\n![Bouton large](<${join(delivery.outputs, 'large.html')}>)\n\nÀ toi.`, delivery.id)
   sqlite.close()
-  return { projectId: project.id, id }
+  return { projectId: project.id, id, delivery: delivery.id }
 }
 
 try {
@@ -108,7 +118,7 @@ try {
   await writeFile(env.SILLAGE_CONFIG, '[agents.claude]\nenabled = false\n[agents.codex]\nenabled = false\n')
   const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, { ...env, GIT_AUTHOR_NAME: 'Demo', GIT_AUTHOR_EMAIL: 'demo@example.com', GIT_COMMITTER_NAME: 'Demo', GIT_COMMITTER_EMAIL: 'demo@example.com' })
   assert.equal((await once(seed, 'exit'))[0], 0, seed.diagnostics)
-  const thread = await seedThread(env.SILLAGE_DATA_DIR)
+  const thread = await seedThreads(env.SILLAGE_DATA_DIR)
   const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
   const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
   const base = `http://127.0.0.1:${webPort}`
@@ -258,6 +268,28 @@ try {
     // than the editor and tree need shows the tree first, for every file link of the thread.
     await press(button(0, 'Piste C'))
     await tab.locator('.cm-content').filter({ hasText: 'overflow:auto' }).waitFor({ state: 'attached' })
+
+    // A wall tile shows the screenshot small and the mockup's frame alone, whose page is only loaded in
+    // the conversation. Both grow with their message, and shrink back with it.
+    await tab.goto(`${base}/wall?view=preset-recent`)
+    const tile = tab.locator(`article.wall-tile[data-conversation-id="${thread.delivery}"]`)
+    await tile.locator('[data-mockup-card]').waitFor()
+    await tab.waitForFunction((id) => document.querySelector(`article[data-conversation-id="${id}"] img`)?.naturalWidth === 1200, thread.delivery)
+    assert.ok(await tile.locator('img').evaluate((node) => node.offsetHeight > 20 && node.offsetHeight <= 140))
+    // The choice between options is there, folded, whether or not some composer is on the screen.
+    const folded = () => tile.locator('[data-mockup-stage], [data-mockup-footer]').evaluateAll((nodes) => nodes.map((node) => node.offsetHeight))
+    assert.deepEqual(await folded(), [0, 0])
+    assert.equal(await tab.locator('.wall-grid iframe').count(), 0)
+    await unnoticedTurn(tab, () => press(tile.locator('a.wall-tile-title')))
+    const front = tab.locator('.wall-session-content')
+    await (await (await front.locator('iframe').elementHandle()).contentFrame()).waitForSelector('#b')
+    await tab.waitForFunction(() => !document.querySelector('.wall-session-picture').firstChild && document.querySelector('.wall-session-content [data-mockup-stage]').clientHeight !== 132)
+    assert.ok(await front.locator('img').evaluate((node) => node.offsetHeight > 140))
+    await front.getByRole('button', { name: 'Je prends celle-ci', exact: true }).waitFor()
+    assert.deepEqual(await folded(), [0, 0])
+    await unnoticedTurn(tab, () => phone ? front.getByRole('button', { name: 'Revenir à l’activité' }).tap() : tab.keyboard.press('Escape'))
+    await tab.locator('.wall-session-frame').waitFor({ state: 'detached' })
+    assert.deepEqual(await folded(), [0, 0])
     assert.deepEqual(errors, [])
     console.log(`Thread mockups: ${width}px OK`)
     await context.close()

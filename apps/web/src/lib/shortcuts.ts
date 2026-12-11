@@ -97,18 +97,32 @@ function focusComposer(): boolean {
   return true
 }
 
+/** The entry before or after the current one; from none, the first or the last. */
+function neighbor<T>(entries: T[], current: number, step: 1 | -1): T | undefined {
+  return entries[current === -1 ? (step === 1 ? 0 : entries.length - 1) : current + step]
+}
+
 /**
- * The session listed before or after the open one, as the column shows it: its order, its filter,
- * Activity's grouping. With the column folded, the project's followed sessions in server order,
- * which is the column's.
+ * Go to the session listed before or after the open one, as the column shows it: its order, its
+ * filter, Activity's grouping. The row's own link is followed, since it alone knows where it leads:
+ * a page of its own, or the foreground of the wall. With the column folded, the project's followed
+ * sessions in server order, which is the column's.
  */
-function neighbor(step: 1 | -1, fallback: string[]): string | null {
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-nav-column] [data-sidebar-session] a')]
-  const paths = links.length > 0 ? links.map((link) => link.pathname) : fallback
-  if (paths.length === 0) return null
-  const current = paths.indexOf(location.pathname)
-  if (current === -1) return paths[step === 1 ? 0 : paths.length - 1] ?? null
-  return paths[current + step] ?? null
+function stepSession(step: 1 | -1, followed: string[], navigate: (path: string) => void): boolean {
+  const listed = [...document.querySelectorAll<HTMLAnchorElement>('[data-nav-column] [data-sidebar-session] a')]
+  if (listed.length > 0) {
+    // Activity can list a session twice, waiting and unread: stepping onto the second row would
+    // then start again from the first.
+    const links = listed.filter((entry, index) => listed.findIndex((other) => other.href === entry.href) === index)
+    // Found from the address rather than from the marked row, which a key held down outruns.
+    const tile = (search: string) => new URLSearchParams(search).get('tile')
+    const link = neighbor(links, links.findIndex((entry) => entry.pathname === location.pathname && tile(entry.search) === tile(location.search)), step)
+    link?.click()
+    return link !== undefined
+  }
+  const path = neighbor(followed, followed.indexOf(location.pathname), step)
+  if (path) navigate(path)
+  return path !== undefined
 }
 
 /** Answer the shortcuts the shell owns. Mounted once, by the shell. */
@@ -135,9 +149,7 @@ export function useGlobalShortcuts({ wide, panelRoute }: { wide: boolean; panelR
         const followed = (conversations ?? [])
           .filter((entry) => (entry.projectId ?? undefined) === projectId && !entry.archivedAt && !entry.scheduleId)
           .map((entry) => conversationPath(entry))
-        const to = neighbor(id === 'nextSession' ? 1 : -1, followed)
-        if (!to) return
-        navigate(to)
+        if (!stepSession(id === 'nextSession' ? 1 : -1, followed, navigate)) return
       } else if (id === 'togglePanel') {
         if (!panelRoute) return
         setPanelOpen(!isPanelOpen())

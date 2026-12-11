@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ChevronRight, Crosshair, Maximize2, Monitor, Moon, 
 import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { prefillComposer, useComposerAvailable } from '../../lib/composer-ref'
 import { describePicked, useElementPicker } from '../../lib/element-picker'
+import { GlanceContext } from '../../lib/glance'
 import { useTranslate } from '../../lib/i18n'
 import type { MockupRef } from '../../lib/markdown'
 import { MockupMessageContext, mockupUrl, useMockupFrame, useNearScreen, type MockupInfo, type Scheme } from '../../lib/mockups'
@@ -31,7 +32,10 @@ export function MockupCard({ conversationId, items, onOpen }: {
 }) {
   const t = useTranslate()
   const message = useContext(MockupMessageContext)
-  const canWrite = useComposerAvailable()
+  const glance = useContext(GlanceContext)
+  const composer = useComposerAvailable()
+  // Glanced at, it may be beside the composer of another conversation.
+  const canWrite = glance?.canWrite ?? composer
   const [theme] = useTheme()
   const [index, setIndex] = useState(0)
   // Null follows the reader's own theme.
@@ -86,31 +90,38 @@ export function MockupCard({ conversationId, items, onOpen }: {
               {item.label}
             </button>
           )}
-          {info?.state === 'current' && !seenWriting ? (
-            <Hint label={t('mockup.current')} content={t('mockup.currentHint')}>
-              <button type="button" className="shrink-0 px-1 text-[0.6875rem] text-ink-faint underline decoration-dotted underline-offset-2 hover:text-ink">{t('mockup.current')}</button>
-            </Hint>
-          ) : null}
-          {info?.themed ? (
-            <IconButton size="sm" label={t(scheme === 'dark' ? 'mockup.light' : 'mockup.dark')} onClick={() => setChosenScheme(scheme === 'dark' ? 'light' : 'dark')}>
-              {scheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-            </IconButton>
-          ) : null}
-          {width >= PHONE_CHOICE_FROM ? (
-            <IconButton size="sm" label={t(phone ? 'mockup.full' : 'mockup.phone')} aria-pressed={phone} onClick={() => setPhone(!phone)}>
-              {phone ? <Monitor size={14} /> : <Smartphone size={14} />}
-            </IconButton>
-          ) : null}
-          {pick}
+          {glance ? null : (
+            // What acts on the live page. Named so the wall can bring it in apart from the rest (wall.css).
+            <span data-mockup-tools className="contents">
+              {info?.state === 'current' && !seenWriting ? (
+                <Hint label={t('mockup.current')} content={t('mockup.currentHint')}>
+                  <button type="button" className="shrink-0 px-1 text-[0.6875rem] text-ink-faint underline decoration-dotted underline-offset-2 hover:text-ink">{t('mockup.current')}</button>
+                </Hint>
+              ) : null}
+              {info?.themed ? (
+                <IconButton size="sm" label={t(scheme === 'dark' ? 'mockup.light' : 'mockup.dark')} onClick={() => setChosenScheme(scheme === 'dark' ? 'light' : 'dark')}>
+                  {scheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+                </IconButton>
+              ) : null}
+              {width >= PHONE_CHOICE_FROM ? (
+                <IconButton size="sm" label={t(phone ? 'mockup.full' : 'mockup.phone')} aria-pressed={phone} onClick={() => setPhone(!phone)}>
+                  {phone ? <Monitor size={14} /> : <Smartphone size={14} />}
+                </IconButton>
+              ) : null}
+              {pick}
+            </span>
+          )}
           {fill
             ? <Dialog.Close asChild><IconButton size="sm" label={t('mockup.close')}><X size={16} /></IconButton></Dialog.Close>
             : <IconButton size="sm" label={t('mockup.enlarge')} onClick={() => setEnlarged(true)}><Maximize2 size={14} /></IconButton>}
         </div>
       )}
       footer={items.length > 1 && canWrite ? (
-        // On the left, under the arrows: the thread's floating controls cover the right side on phones.
-        <div className="flex border-t border-line px-1 py-0.5">
-          <Button variant="ghost" size="sm" icon={<Check size={14} />} onClick={choose}>{t('mockup.choose')}</Button>
+        <div data-mockup-footer>
+          {/* On the left, under the arrows: the thread's floating controls cover the right side on phones. */}
+          <div className="flex border-t border-line px-1 py-0.5">
+            <Button variant="ghost" size="sm" icon={<Check size={14} />} onClick={choose}>{t('mockup.choose')}</Button>
+          </div>
         </div>
       ) : null}
     />
@@ -150,7 +161,8 @@ function MockupView({ fill, url, frameKey, label, scheme, ownBackdrop, phone, on
   const t = useTranslate()
   const stage = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
-  const near = useNearScreen(stage)
+  const glance = useContext(GlanceContext)
+  const near = useNearScreen(stage) && glance === null
   // The address carries the theme the page starts with; later changes are told to it, since a new
   // address would reload the page.
   const [address, setAddress] = useState(() => ({ key: frameKey, src: url(scheme) }))

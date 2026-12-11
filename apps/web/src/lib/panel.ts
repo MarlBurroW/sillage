@@ -38,11 +38,21 @@ function defaultWidth(): number {
 }
 
 let open = localStorage.getItem(OPEN_KEY) === '1'
-// Temporary overlays in focus mode must not overwrite the normal panel layout.
-let concentrationOpen: boolean | null = null
-export function setPanelConcentration(active: boolean): void {
-  if (active === (concentrationOpen !== null)) return
-  concentrationOpen = active ? false : null
+/**
+ * Where the panel passes over the thread, closed at first, whatever layout the reader keeps: in
+ * focus mode, and in a session brought to the foreground of the wall. Neither may overwrite it.
+ */
+export type PanelOverlayOwner = 'concentration' | 'wall'
+const overlayOwners = new Set<PanelOverlayOwner>()
+/** Open state of that overlay, or null where the saved layout applies. */
+let overlayOpen: boolean | null = null
+/** Asked for once more, it closes: what it passes over is another thread. */
+export function setPanelOverlay(owner: PanelOverlayOwner, active: boolean): void {
+  if (active) overlayOwners.add(owner)
+  else if (!overlayOwners.delete(owner)) return
+  const next = overlayOwners.size > 0 ? false : null
+  if (next === overlayOpen) return
+  overlayOpen = next
   for (const listener of listeners) listener()
 }
 let expanded = localStorage.getItem(EXPANDED_KEY) === '1'
@@ -62,8 +72,8 @@ export function setPanelExpanded(next: boolean): void {
 /** Actual space remaining after the sidebar determines whether the thread and changes fit. */
 export function usePanelLayout() {
   const [width, setWidth] = useState(0)
-  const isExpanded = useSyncExternalStore(subscribe, () => expanded || concentrationOpen !== null, () => false)
-  const concentration = useSyncExternalStore(subscribe, () => concentrationOpen !== null, () => false)
+  const isExpanded = useSyncExternalStore(subscribe, () => expanded || overlayOpen !== null, () => false)
+  const overlay = useSyncExternalStore(subscribe, () => overlayOpen !== null, () => false)
   const containerRef = useCallback((node: HTMLDivElement | null) => {
     if (!node) return
     setWidth(node.clientWidth)
@@ -73,19 +83,19 @@ export function usePanelLayout() {
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
-  const canDock = width >= 960 && !concentration
+  const canDock = width >= 960 && !overlay
   return { containerRef, canDock, docked: canDock && !isExpanded }
 }
 
 /** Open state outside React, for handlers attached once. */
 export function isPanelOpen(): boolean {
-  return concentrationOpen ?? open
+  return overlayOpen ?? open
 }
 
 export function usePanelOpen(): boolean {
   return useSyncExternalStore(
     subscribe,
-    () => concentrationOpen ?? open,
+    () => overlayOpen ?? open,
     () => false,
   )
 }
@@ -118,9 +128,9 @@ export function usePanelPresence(): { mounted: boolean; open: boolean } {
 }
 
 export function setPanelOpen(next: boolean): void {
-  if (concentrationOpen !== null) {
-    if (concentrationOpen === next) return
-    concentrationOpen = next
+  if (overlayOpen !== null) {
+    if (overlayOpen === next) return
+    overlayOpen = next
     for (const listener of listeners) listener()
     return
   }

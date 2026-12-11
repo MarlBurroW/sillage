@@ -1,5 +1,5 @@
 import { isNotFound, PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
-import { conversationPath } from '@sillage/protocol'
+import { conversationPath, type ConversationDto } from '@sillage/protocol'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
@@ -58,29 +58,46 @@ import { useTurnNavigation } from './conversation/use-turn-navigation'
 
 const VoiceMode = lazyWithReload(() => import('../components/voice/VoiceMode'))
 
+/** The conversation shown in a window over another page, whose address is not the conversation's. */
+export interface ConversationForeground {
+  /** As the page listed it, to show at once. */
+  conversation: ConversationDto
+  close: () => void
+  /** The thread is in place and can be looked at. */
+  placed: () => void
+}
+
 /**
  * The conversation screen. Logic lives in the `conversation/` hooks, called in the order their
  * layout effects must run: placement, window, turn navigation, then positioning.
  */
-export function ConversationPage() {
+export function ConversationPage({ foreground }: { foreground?: ConversationForeground }) {
   const t = useTranslate()
-  const { conversationId, projectId } = useParams()
+  const { conversationId: routeId, projectId } = useParams()
+  const conversationId = foreground?.conversation.id ?? routeId
   const location = useLocation()
   const navigate = useNavigate()
   // Draft passed by a fork: the cut message returns to the composer.
   const draft = (useLocation().state as { draft?: string } | null)?.draft ?? ''
   const queryClient = useQueryClient()
   const { data: user } = useCurrentUser()
-  const { data: conversation, isPending: conversationPending, error: conversationError, refetch: reloadConversation } = useConversation(conversationId)
+  const { data: conversation, isPending: conversationPending, error: conversationError, refetch: reloadConversation } = useConversation(conversationId, foreground?.conversation)
+  // In a window there is no address to follow, only the place the conversation had a moment ago.
+  const inForeground = foreground !== undefined
+  const lastPlace = useRef<string | null>(null)
   useEffect(() => {
-    if (!conversation || location.pathname === conversationPath(conversation)) return
+    if (!conversation) return
+    const place = conversationPath(conversation)
+    const from = inForeground ? lastPlace.current ?? place : location.pathname
+    lastPlace.current = place
+    if (from === place) return
     // Old project URLs and agent-triggered moves follow the same stable conversation ID.
-    navigate(conversationPath(conversation) + location.search + location.hash, { replace: true })
+    if (!inForeground) navigate(place + location.search + location.hash, { replace: true })
     refreshFileLinks(conversation.id)
     for (const key of ['tree', 'tree-search', 'tree-content', 'git', 'commits']) {
       void queryClient.invalidateQueries({ queryKey: [key, conversation.id] })
     }
-  }, [conversation, location.pathname, location.search, location.hash, navigate, queryClient])
+  }, [inForeground, conversation, location.pathname, location.search, location.hash, navigate, queryClient])
   const stream = useChatStream(conversationId, conversation?.status ?? 'idle')
   // ↑ in the composer: the user's own messages, sent or still queued.
   const history = useMemo(() => messageHistory(stream.state.items, stream.state.queued), [stream.state.items, stream.state.queued])
@@ -105,6 +122,8 @@ export function ConversationPage() {
   const scroller = useRef<HTMLDivElement>(null)
   const placement = useThreadPlacement(scroller, conversationId)
   const { placed, stuckToBottom, setStuckToBottom, slowReplay } = placement
+  const onPlaced = foreground?.placed
+  useEffect(() => { if (placed) onPlaced?.() }, [placed, onPlaced])
 
   const { turns, rows, subAgents, workflowTasks, runningSubAgents, background, loops, now } = useThreadModel(stream)
   // Read through the schema rather than casting: configurations saved before new
@@ -127,7 +146,7 @@ export function ConversationPage() {
     scroller, turns, view, reveal, scrollAnchor, items: stream.state.items, lastSeq: stream.state.lastSeq,
   })
   const { onScroll } = useThreadPositioning({
-    scroller, conversationId, conversation, stream, placement, growWindowTo, syncVisibleTurns, setFlashed,
+    scroller, conversationId, conversation, stream, placement, growWindowTo, syncVisibleTurns, setFlashed, fromEnd: inForeground,
   })
 
   const runningTool = useRunningToolLabel()
@@ -337,6 +356,7 @@ export function ConversationPage() {
           compact={actions.compact}
           panelReplaced={panelLayout.docked && panel.mounted}
           dialogs={dialogs}
+          onClose={foreground?.close}
         />
         {!concentration && !conversation.projectId && allConversations?.some(entry => entry.handoffFromId === conversation.id && entry.projectId) ? <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-xs text-ink-soft">
           <span>{t('discussions.project.linked')}</span>

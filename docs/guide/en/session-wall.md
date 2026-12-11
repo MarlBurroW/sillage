@@ -1,7 +1,7 @@
 ---
 title: Follow several sessions side by side
 nav: Session wall
-summary: Watch and answer many sessions on one wall, bring forward the ones that need you, and keep recurring views as saved queries.
+summary: Watch many sessions on one wall, open the ones that need you over it, and keep recurring views as saved queries.
 who: Each account sees its own sessions, and the shared projects' sessions it can read. Saved views are personal and follow the account across devices.
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title > shell.overview.heading}} | /wall", "{{ui:wall.title}} | /wall"]
@@ -11,8 +11,8 @@ related: [activity-and-notifications, conversations, projects, interface-tour, f
 ---
 
 The session wall is Activity's page. It shows several conversations as tiles, side by side, each
-with its live thread and a reply box, so you can follow parallel work and answer a permission or a
-question without opening each session in turn.
+with its live thread. Click one and the whole session comes to the foreground, composer included:
+you follow parallel work and answer a permission or a question without leaving the wall.
 
 ![The wall with two sessions side by side: one waiting on a permission, one working](screenshot:wall)
 
@@ -20,8 +20,8 @@ question without opening each session in turn.
 
 Choose {{ui:shell.overview.heading}} in the rail. The page is the wall, and the column beside it
 lists the same sessions by section. Clicking a section heading in the column fills the wall with
-that section; clicking a row brings its tile forward. On a phone the wall cannot stand beside the
-list: use {{ui:shell.activity.wall}}, or open a row to read the conversation.
+that section; clicking a row opens its session over the wall. On a phone the wall cannot stand
+beside the list: use {{ui:shell.activity.wall}}, or open a row to read the conversation.
 
 The tabs at the top choose what the wall shows:
 
@@ -31,27 +31,37 @@ The tabs at the top choose what the wall shows:
 - Your saved views, starting with a built-in {{ui:wall.preset.recent}} view (sessions active in the
   last 30 minutes).
 
-The wall shows 16 tiles at most. {{ui:wall.layout.label}} chooses {{ui:wall.layout.auto}}, 2, 3 or 4
-columns. {{ui:wall.empty.live}} appears when nothing is waiting or running.
+The wall shows 16 tiles at most. The {{ui:wall.layout.label}} button, at the end of the tabs' row,
+offers {{ui:wall.layout.auto}}, 2, 3 or 4 columns. {{ui:wall.empty.live}} appears when nothing is
+waiting or running.
 
-## Work from the tiles
+## Read a tile
 
-Each tile shows the session's state ({{ui:wall.tile.working}}, {{ui:wall.tile.waiting}},
-{{ui:wall.tile.error}}, or when it finished), its project, its worktree and its thread. A session
-that waits on you shows its request in the tile, with the buttons to allow or deny, or
-{{ui:wall.tile.decide}} for a decision.
+A tile is a small conversation: its project, worktree and title, the last thing you asked, the end
+of the answer and, at the bottom, what the session is doing and since when. A session that waits on
+you shows its request ({{ui:signal.awaiting}}); {{ui:wall.tile.decide}} opens a decision it asked
+for.
 
-- Click a tile, or press its number, to focus it: for your own sessions, a reply box
-  ({{ui:wall.composer.label}}) appears under the thread. While the session works, the message is
-  queued for the end of the turn; {{ui:wall.composer.stop}} stops the turn.
-- {{ui:wall.tile.open}} opens the full conversation.
 - In a saved view, {{ui:wall.tile.pin}} keeps a tile in the view even when it stops matching.
   {{ui:wall.tile.unpin}} releases it.
 - {{ui:wall.tile.dismiss}}: the tile leaves until the session's next activity.
-- A tile that stops matching while it still has something unread stays in place, marked
-  {{ui:wall.tile.away}}, until you have read it. {{ui:wall.bar.tidy}} clears the ones out of view.
+- A tile that stops matching keeps its place, marked {{ui:wall.tile.away}}, until you have read it
+  and opened another session. {{ui:wall.bar.tidy}} clears the ones out of view.
 
-Keyboard: <kbd>1</kbd> to <kbd>9</kbd> focus a tile, <kbd>Esc</kbd> leaves it, and in a saved view
+## Open a session over the wall
+
+Click a tile, or press its number, to bring its session to the foreground. It is the whole
+conversation, with its composer, its buttons and its side panel: allow or deny a request, answer a
+question, write, change the model.
+
+- To return to the wall, press <kbd>Esc</kbd>, click beside the session, or go back in your browser.
+  A message you were writing stays in the composer.
+- Another row of the column, or the shortcuts to the previous and next session, changes the session
+  in front. Going back still returns to the wall in one step.
+- {{ui:wall.session.page}} leaves the wall for the session's own page.
+- On a phone the session fills the screen, and {{ui:wall.session.back}} returns to the wall.
+
+Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, and in a saved view
 <kbd>/</kbd> goes to the query.
 
 ## Filter with a query

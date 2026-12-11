@@ -103,7 +103,7 @@ export function SignalRow({
   if (signals.length === 0) return null
 
   return (
-    <div className={cx('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1', className)}>
+    <div data-signals className={cx('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1', className)}>
       {signals.map((signal) => (
         <SignalChip
           key={signal.kind}

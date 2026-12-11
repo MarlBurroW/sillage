@@ -197,11 +197,13 @@ export function useConversations(projectId: string | undefined) {
   })
 }
 
-export function useConversation(conversationId: string | undefined) {
+export function useConversation(conversationId: string | undefined, listed?: ConversationDto) {
   return useQuery({
     queryKey: ['conversation', conversationId],
     queryFn: () => api.get<ConversationDto>(`/api/conversations/${conversationId}`),
     enabled: Boolean(conversationId),
+    // A list's row holds the same fields: enough to lay the page out while its own read is on the way.
+    placeholderData: listed?.id === conversationId ? listed : undefined,
   })
 }
 

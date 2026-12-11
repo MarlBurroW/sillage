@@ -121,7 +121,7 @@ On a wide screen, pressing the space you are already in folds its column; press 
 
 The column lists what the selected space holds. **Services**, **Resources**, **Consumption** and **Settings** have none: they use the full width.
 
-- ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row brings that session's tile forward on the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
+- ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).
@@ -3336,7 +3336,7 @@ projects:
 - **Favorites** and your saved **Views**.
 
 Beside the column the page is the session wall: clicking a heading fills it with that section and
-clicking a row brings its tile forward. See [the session wall](session-wall.md). When nothing is
+clicking a row opens its session over it. See [the session wall](session-wall.md). When nothing is
 waiting, the column says so (**Nothing is waiting for you and no session is running.**).
 
 The rail's Activity entry shows a badge with the number of sessions and decisions waiting on you, so you see it from any project. The Notifications entry shows a dot while messages are unread.
@@ -3552,7 +3552,7 @@ Details and paths are in the MCP guide linked above.
 
 ## Follow several sessions side by side
 
-> Watch and answer many sessions on one wall, bring forward the ones that need you, and keep recurring views as saved queries.
+> Watch many sessions on one wall, open the ones that need you over it, and keep recurring views as saved queries.
 
 - Where: **The rail: your spaces › Activity** (address in Sillage `/wall`)
 - Where: **Session wall** (address in Sillage `/wall`)
@@ -3560,8 +3560,8 @@ Details and paths are in the MCP guide linked above.
 - Editions: Desktop and Server
 
 The session wall is Activity's page. It shows several conversations as tiles, side by side, each
-with its live thread and a reply box, so you can follow parallel work and answer a permission or a
-question without opening each session in turn.
+with its live thread. Click one and the whole session comes to the foreground, composer included:
+you follow parallel work and answer a permission or a question without leaving the wall.
 
 ![The wall with two sessions side by side: one waiting on a permission, one working](https://usesillage.dev/screenshots/wall-light.webp)
 
@@ -3569,8 +3569,8 @@ question without opening each session in turn.
 
 Choose **Activity** in the rail. The page is the wall, and the column beside it
 lists the same sessions by section. Clicking a section heading in the column fills the wall with
-that section; clicking a row brings its tile forward. On a phone the wall cannot stand beside the
-list: use **See the sessions side by side**, or open a row to read the conversation.
+that section; clicking a row opens its session over the wall. On a phone the wall cannot stand
+beside the list: use **See the sessions side by side**, or open a row to read the conversation.
 
 The tabs at the top choose what the wall shows:
 
@@ -3580,27 +3580,37 @@ The tabs at the top choose what the wall shows:
 - Your saved views, starting with a built-in **Recent** view (sessions active in the
   last 30 minutes).
 
-The wall shows 16 tiles at most. **Columns** chooses **Auto**, 2, 3 or 4
-columns. **All quiet** appears when nothing is waiting or running.
+The wall shows 16 tiles at most. The **Columns** button, at the end of the tabs' row,
+offers **Auto**, 2, 3 or 4 columns. **All quiet** appears when nothing is
+waiting or running.
 
-### Work from the tiles
+### Read a tile
 
-Each tile shows the session's state (**Working**, **Waiting for your answer**,
-**Stopped on an error**, or when it finished), its project, its worktree and its thread. A session
-that waits on you shows its request in the tile, with the buttons to allow or deny, or
-**Answer** for a decision.
+A tile is a small conversation: its project, worktree and title, the last thing you asked, the end
+of the answer and, at the bottom, what the session is doing and since when. A session that waits on
+you shows its request (**Waiting for you**); **Answer** opens a decision it asked
+for.
 
-- Click a tile, or press its number, to focus it: for your own sessions, a reply box
-  (**Message to this session**) appears under the thread. While the session works, the message is
-  queued for the end of the turn; **Stop the turn** stops the turn.
-- **Open the conversation** opens the full conversation.
 - In a saved view, **Pin to this view** keeps a tile in the view even when it stops matching.
   **Unpin** releases it.
 - **Remove from the wall until its next activity**: the tile leaves until the session's next activity.
-- A tile that stops matching while it still has something unread stays in place, marked
-  **Out of view**, until you have read it. **Clear** clears the ones out of view.
+- A tile that stops matching keeps its place, marked **Out of view**, until you have read it
+  and opened another session. **Clear** clears the ones out of view.
 
-Keyboard: <kbd>1</kbd> to <kbd>9</kbd> focus a tile, <kbd>Esc</kbd> leaves it, and in a saved view
+### Open a session over the wall
+
+Click a tile, or press its number, to bring its session to the foreground. It is the whole
+conversation, with its composer, its buttons and its side panel: allow or deny a request, answer a
+question, write, change the model.
+
+- To return to the wall, press <kbd>Esc</kbd>, click beside the session, or go back in your browser.
+  A message you were writing stays in the composer.
+- Another row of the column, or the shortcuts to the previous and next session, changes the session
+  in front. Going back still returns to the wall in one step.
+- **Open as a full page** leaves the wall for the session's own page.
+- On a phone the session fills the screen, and **Back to Activity** returns to the wall.
+
+Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, and in a saved view
 <kbd>/</kbd> goes to the query.
 
 ### Filter with a query

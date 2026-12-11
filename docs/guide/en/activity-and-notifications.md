@@ -31,7 +31,7 @@ projects:
 - {{ui:shell.favorites.heading}} and your saved {{ui:shell.activity.views}}.
 
 Beside the column the page is the session wall: clicking a heading fills it with that section and
-clicking a row brings its tile forward. See [the session wall](session-wall.md). When nothing is
+clicking a row opens its session over it. See [the session wall](session-wall.md). When nothing is
 waiting, the column says so ({{ui:shell.activity.quiet}}).
 
 The rail's Activity entry shows a badge with the number of sessions and decisions waiting on you, so you see it from any project. The Notifications entry shows a dot while messages are unread.

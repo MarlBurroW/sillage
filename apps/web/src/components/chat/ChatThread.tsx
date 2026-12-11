@@ -66,6 +66,7 @@ export function ChatThread({
   flashedId = null,
   anchors,
   checkpoints,
+  turn = null,
   onShowChanges,
   onRestoreCheckpoint,
 }: {
@@ -91,6 +92,8 @@ export function ChatThread({
   anchors?: RefObject<Map<string, HTMLElement>>
   /** Turn checkpoints absent on subagent threads. */
   checkpoints?: TurnCheckpoint[]
+  /** Turn the first rows belong to, when the message that opened it is drawn elsewhere. */
+  turn?: TurnCheckpoint | null
   onShowChanges?: (checkpoint: TurnCheckpoint) => void
   onRestoreCheckpoint?: (checkpoint: TurnCheckpoint, undo: boolean) => void
 }) {
@@ -102,7 +105,7 @@ export function ChatThread({
   for (const checkpoint of checkpoints ?? []) {
     if (checkpoint.openerId) byOpener.set(checkpoint.openerId, checkpoint)
   }
-  let current: TurnCheckpoint | null = null
+  let current = turn
   /**
    * Code an answer cites reads from its turn's end capture. A user message's citations predate its
    * turn, so they read the current file like a turn without capture; subagent threads say nothing.

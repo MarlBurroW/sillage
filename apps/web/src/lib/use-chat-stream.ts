@@ -9,6 +9,7 @@ import { translate } from './i18n'
 import { ApiRequestError } from './api'
 import { fetchThreadPage, mergeThreadPage } from './thread-pages'
 import { retainedBytes, JOURNAL_CACHE_BYTES, JOURNAL_CACHE_IDLE_MS } from './cache-budget'
+import { atNextBeat, leaveBeat } from './thread-beat'
 
 interface JournalSnapshot {
   state: ChatState
@@ -20,8 +21,20 @@ interface JournalSnapshot {
 
 const SNAPSHOT_KEY = 'chat-journal-snapshot-v1'
 
-/** Batch deltas: rendering once per token destroys mobile frame rates. */
-const FLUSH_INTERVAL_MS = 60
+/**
+ * Threads followed live in this tab, by each view that shows them. Another view of one of them
+ * starts from where it stands: a session opened from its card has nothing to fetch nor wait for.
+ */
+type FollowedThread = Omit<JournalSnapshot, 'bytes'>
+const followers = new Map<string, Set<() => FollowedThread | null>>()
+
+function followedThread(conversationId: string | undefined): FollowedThread | null {
+  for (const read of followers.get(conversationId ?? '') ?? []) {
+    const thread = read()
+    if (thread) return thread
+  }
+  return null
+}
 
 /** The fold edits its input object and loop counters; cached cursors must keep their matching state. */
 function snapshotState(state: ChatState): ChatState {
@@ -54,14 +67,15 @@ export function useChatStream(
   conversationId: string | undefined,
   initialStatus: ConversationStatus,
 ): ChatStream {
-  const [state, setState] = useState<ChatState>(emptyChatState)
+  const [joined] = useState(() => followedThread(conversationId))
+  const [state, setState] = useState<ChatState>(() => joined?.state ?? emptyChatState())
   const [status, setStatus] = useState<ConversationStatus>(initialStatus)
   const [connected, setConnected] = useState(() => wsClient.connected)
   const [warm, setWarm] = useState<boolean | null>(null)
   const [appliedConfig, setAppliedConfig] = useState<AgentConfig | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(joined === null)
   const [error, setError] = useState<string | null>(null)
-  const [hasMore, setHasMore] = useState(false)
+  const [hasMore, setHasMore] = useState(joined?.hasMore ?? false)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const older = useRef<() => Promise<void>>(async () => {})
   const loadOlder = useCallback(() => older.current(), [])
@@ -85,12 +99,12 @@ export function useChatStream(
     // The projection is language-neutral; logout clears this tab-local cache.
     const snapshotKey = [SNAPSHOT_KEY, conversationId]
     queryClient.setQueryDefaults([SNAPSHOT_KEY], { gcTime: JOURNAL_CACHE_IDLE_MS })
-    const snapshot = queryClient.getQueryData<JournalSnapshot>(snapshotKey)
+    const shared = followedThread(id)
+    const snapshot = shared ?? queryClient.getQueryData<JournalSnapshot>(snapshotKey)
     // Keep replay state local to this subscription: a late callback from the old
     // conversation must never edit the new conversation's cursor or pending events.
     let currentState = snapshot ? snapshotState(snapshot.state) : emptyChatState()
     let pending: JournalPage = []
-    let flushTimer: number | null = null
     let replay: Promise<void> | null = null
     let subscription: { active: boolean; stop: () => void } | null = null
     // Coalesced deltas retain their first seq. The examined cursor can be further
@@ -103,7 +117,7 @@ export function useChatStream(
     setLoadingOlder(false)
     recordPerformance('thread-open', { cached: Number(!!snapshot) })
     setState(currentState)
-    setLoading(true)
+    setLoading(!shared)
     setError(null)
     setWarm(null)
     setAppliedConfig(null)
@@ -120,8 +134,7 @@ export function useChatStream(
     }
 
     const flush = () => {
-      if (flushTimer !== null) clearTimeout(flushTimer)
-      flushTimer = null
+      leaveBeat(flush)
       if (pending.length === 0) return
       apply(pending, cursor)
       pending = []
@@ -227,7 +240,7 @@ export function useChatStream(
             void queryClient.invalidateQueries({ queryKey: ['agents', 'antigravity'] })
             void queryClient.invalidateQueries({ queryKey: ['usage', 'antigravity'] })
           }
-          if (flushTimer === null) flushTimer = window.setTimeout(flush, FLUSH_INTERVAL_MS)
+          atNextBeat(flush)
         },
         onStatus: (next, isWarm, applied) => {
           if (!live.active || signal.aborted) return
@@ -258,11 +271,25 @@ export function useChatStream(
       setLoadingOlder(true)
       return loadFromRest(true)
     }
-    void loadFromRest()
+
+    /** What another view can start from: nothing while events are missing, or may be. */
+    const read = () => {
+      if (!subscription?.active || replay || !wsClient.connected) return null
+      let thread = snapshotState(currentState)
+      for (const { seq, ts, event } of pending) thread = applyEvent(thread, seq, ts, event)
+      return { state: thread, cursor: pending.at(-1)?.seq ?? cursor, before, hasMore: more }
+    }
+    const views = followers.get(id) ?? new Set()
+    followers.set(id, views.add(read))
+
+    if (shared) subscribeLive()
+    else void loadFromRest()
     return () => {
+      views.delete(read)
+      if (views.size === 0) followers.delete(id)
       controller.abort()
       stopSubscription()
-      if (flushTimer !== null) clearTimeout(flushTimer)
+      leaveBeat(flush)
       pending = []
     }
   }, [conversationId, queryClient])

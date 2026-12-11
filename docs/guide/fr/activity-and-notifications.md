@@ -1,5 +1,5 @@
 ---
-source: f9d0dad06b41
+source: f5f0f96ad41c
 title: Savoir quand Sillage a besoin de toi
 nav: Activité et notifications
 summary: Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.
@@ -33,7 +33,7 @@ les projets :
 - {{ui:shell.favorites.heading}} et tes {{ui:shell.activity.views}} enregistrées.
 
 À côté de la colonne, la page est le mur de sessions : cliquer sur un titre le remplit avec cette
-section, et cliquer sur une ligne met sa tuile au premier plan. Voir [le mur de sessions](session-wall.md).
+section, et cliquer sur une ligne ouvre sa session par-dessus. Voir [le mur de sessions](session-wall.md).
 Quand rien n’attend, la colonne le dit ({{ui:shell.activity.quiet}}).
 
 L’entrée Activité du rail affiche une pastille avec le nombre de sessions et de décisions qui

@@ -1,5 +1,6 @@
-import { createContext, useCallback, useEffect, useState, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type RefObject } from 'react'
 import type { MockupInsideMessage, MockupLeftMessage, MockupSizeMessage, MockupState, MockupThemeMessage } from '@sillage/protocol'
+import { GlanceContext } from './glance'
 
 /**
  * HTML mockups shown by agent messages: addresses, sizes and theme of their sandboxed frames.
@@ -27,11 +28,17 @@ export interface MockupInfo {
  * turns: coming back at the right height at once keeps the reader's place.
  */
 const sizes = new Map<string, MockupInfo>()
+const sizeListeners = new Set<() => void>()
+function onSizes(listener: () => void): () => void {
+  sizeListeners.add(listener)
+  return () => { sizeListeners.delete(listener) }
+}
 
-/** What the frame says about its page, remembered under `key`, and the theme it is told. */
+/** What the frame says about its page, remembered under `key`, and the theme it is told. Without a page, what it said elsewhere. */
 export function useMockupFrame(frame: RefObject<HTMLIFrameElement | null>, key: string, scheme: Scheme): { info: MockupInfo | null; tellScheme: () => void } {
   const [info, setInfo] = useState(() => ({ key, value: sizes.get(key) ?? null }))
-  const value = info.key === key ? info.value : sizes.get(key) ?? null
+  const elsewhere = useSyncExternalStore(onSizes, () => sizes.get(key) ?? null)
+  const value = useContext(GlanceContext) === null && info.key === key ? info.value : elsewhere
 
   const tellScheme = useCallback(() => {
     const message: MockupThemeMessage = { type: 'sillage-mockup-theme', scheme }
@@ -55,6 +62,7 @@ export function useMockupFrame(frame: RefObject<HTMLIFrameElement | null>, key: 
       const next: MockupInfo = { height: Math.max(0, message.height), themed: message.themed === true, state: message.state ?? 'current' }
       sizes.set(key, next)
       setInfo({ key, value: next })
+      for (const listener of sizeListeners) listener()
     }
     window.addEventListener('message', receive)
     return () => {

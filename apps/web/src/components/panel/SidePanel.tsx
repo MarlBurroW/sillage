@@ -192,12 +192,12 @@ export function SidePanel({
   }, [turnRunning, refresh])
 
   /**
-   * Panel hugs the window's right edge, so width is pointer distance from that edge without
-   * retaining a gesture-start offset.
+   * The panel hugs its right edge, the screen's on a page, so width is pointer distance from that
+   * edge without retaining a gesture-start offset.
    */
   const handle = resizeHandle({
     widthAt: (clientX) => {
-      const width = window.innerWidth - clientX
+      const width = (aside.current?.getBoundingClientRect().right ?? window.innerWidth) - clientX
       // Docked, CSS caps the panel at its row minus 26rem for the thread, not at the window: clamp
       // the same way, or a drag past the cap stores a width never displayed and the way back has a
       // dead zone until the pointer reaches the displayed edge again.
@@ -239,7 +239,7 @@ export function SidePanel({
         // window resizing cannot leave an oversized panel.
         fullscreen ? 'app-layer z-40 pt-safe' : docked
           ? 'relative z-20 h-full w-[clamp(20rem,var(--panel-docked-width,48%),calc(100%-26rem))] shrink-0'
-          : 'absolute inset-0 z-20 md:left-auto md:w-[min(var(--panel-width,45rem),calc(100vw-10rem))]',
+          : 'absolute inset-0 z-20 md:left-auto md:w-[min(var(--panel-width,45rem),calc(100vw-10rem))] md:max-w-full',
         // Transition translate rather than transform: Tailwind v4 uses the distinct CSS translate property.
         'transition-[translate] duration-200 ease-out',
         entered && open ? 'translate-x-0' : 'translate-x-full',

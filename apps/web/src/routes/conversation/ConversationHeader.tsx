@@ -1,6 +1,7 @@
 import { Skeleton } from '../../components/ui/Loading'
 import { Link } from 'react-router-dom'
 import {
+  ArrowLeft,
   ArrowRightLeft,
   FileText,
   FlaskConical,
@@ -8,12 +9,14 @@ import {
   FolderPlus,
   GaugeCircle,
   Info,
+  Maximize2,
   Search,
   Share2,
   Shrink,
   SquareKanban,
+  X,
 } from 'lucide-react'
-import { benchmarkPath, type ConversationDto, type ProjectDto, type WorktreeDto } from '@sillage/protocol'
+import { benchmarkPath, conversationPath, type ConversationDto, type ProjectDto, type WorktreeDto } from '@sillage/protocol'
 import { ActionsLauncher } from '../../components/actions/ActionsLauncher'
 import { AGENT_LABELS, AgentIcon } from '../../components/AgentIcon'
 import { columnLabel } from '../../components/board/columns'
@@ -23,7 +26,7 @@ import { WorkspaceLabel } from '../../components/chat/WorkspaceLabel'
 import { InstructionsButton } from '../../components/instructions/InstructionsPlace'
 import { MobileNavigationButton } from '../../components/MobileNavigation'
 import { PanelToggle } from '../../components/panel/PanelToggle'
-import { TooltipProvider } from '../../components/ui/Tooltip'
+import { Tooltip, TooltipProvider } from '../../components/ui/Tooltip'
 import { IconButton, cx } from '../../components/ui'
 import { useTranslate } from '../../lib/i18n'
 import { setPanelOpen } from '../../lib/panel'
@@ -53,6 +56,7 @@ export function ConversationHeader({
   compact,
   panelReplaced,
   dialogs,
+  onClose,
 }: {
   conversationId: string
   conversation: ConversationDto
@@ -74,11 +78,14 @@ export function ConversationHeader({
   /** The docked panel already shows its own toggle in this spot. */
   panelReplaced: boolean
   dialogs: ConversationDialogState
+  /** Present when the conversation is a window over another page: it can be closed, or opened as a page. */
+  onClose?: () => void
 }) {
   const t = useTranslate()
 
   return (
     <header
+      data-window-top
       className={cx(
         'surface sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-1.5',
         // `py-1` around 44px controls gives the panel header's height: the two rules meet
@@ -89,7 +96,9 @@ export function ConversationHeader({
         concentration && 'sg-concentration-header',
       )}
     >
-      {!concentration ? <MobileNavigationButton /> : null}
+      {/* On a phone the window fills the screen, and the way back takes the menu's corner. */}
+      {onClose ? <IconButton label={t('wall.session.back')} onClick={onClose} className="md:hidden"><ArrowLeft size={20} /></IconButton>
+        : !concentration ? <MobileNavigationButton /> : null}
       <span
         role="img"
         aria-label={AGENT_LABELS[conversation.agent]}
@@ -220,7 +229,7 @@ export function ConversationHeader({
           ) : null}
 
           {conversation.projectId ? <ActionsLauncher projectId={conversation.projectId} conversationId={conversationId} /> : null}
-          <ConcentrationButton />
+          {onClose ? null : <ConcentrationButton />}
         </div>
         {/*
          * Outside the scrolling row and last: the far right corner, where the panel opens,
@@ -228,7 +237,18 @@ export function ConversationHeader({
          * working directory, including its worktree, not the project's. The negative margins
          * leave 4px to the edge, as in the panel's header.
          */}
-        <PanelToggle page replaced={panelReplaced} className="-mr-1 @min-[44rem]/thread:-mr-3" />
+        <PanelToggle page replaced={panelReplaced} className={onClose ? 'max-md:-mr-1' : '-mr-1 @min-[44rem]/thread:-mr-3'} />
+        {onClose ? (
+          <div className="flex shrink-0 items-center max-md:hidden md:-mr-1 @min-[44rem]/thread:-mr-3">
+            <Tooltip label={t('wall.session.page')}>
+              <Link to={conversationPath(conversation)} aria-label={t('wall.session.page')}
+                className="inline-flex size-11 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-surface-high hover:text-ink">
+                <Maximize2 size={17} />
+              </Link>
+            </Tooltip>
+            <IconButton label={t('common.close')} onClick={onClose}><X size={19} /></IconButton>
+          </div>
+        ) : null}
       </TooltipProvider>
     </header>
   )

@@ -17,6 +17,9 @@ import type { ThreadWindow } from '../../lib/thread-window'
 import type { ChatStream } from '../../lib/use-chat-stream'
 import { WorkflowTasksContext, type workflowTasksByToolCall } from '../../lib/workflows'
 
+/** The thread's column. The wall lays a card's rows out in it too, to know where each one is going. */
+export const THREAD_COLUMN = 'sg-conversation-content mx-auto flex sg-conversation-width flex-col gap-3 p-3 md:p-6 @min-[40rem]:px-12'
+
 /** Everything inside the scrolling thread: banners, earlier-history button, rows and live activity. */
 export function ConversationThreadContent({
   conversationId,
@@ -70,7 +73,7 @@ export function ConversationThreadContent({
   return (
     <div
       className={cx(
-        'sg-conversation-content mx-auto flex sg-conversation-width flex-col gap-3 p-3 md:p-6 @min-[40rem]:px-12',
+        THREAD_COLUMN,
         placed ? 'opacity-100 transition-opacity duration-200' : 'opacity-0',
       )}
     >

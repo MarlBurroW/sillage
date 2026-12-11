@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
+import type { NavigateFunction } from 'react-router-dom'
 import type { ConversationDto, ConversationStatus, DecisionDto } from '@sillage/protocol'
 import { useAllConversations } from './conversations'
 import { liveBackground, liveSeq, liveStatus, subscribeStatus } from './conversation-status'
@@ -113,12 +114,54 @@ export function activitySectionOf(params: URLSearchParams): ActivitySection | nu
   return ACTIVITY_SECTIONS.find((section) => section === value) ?? null
 }
 
-/** Address of the wall showing a section or a saved view, optionally with one tile brought forward. */
-export function activityWallPath({ section, view, tile }: { section?: ActivitySection | null; view?: string; tile?: string }): string {
+/** Address of the wall showing a section or a saved view. */
+export function activityWallPath({ section, view }: { section?: ActivitySection | null; view?: string } = {}): string {
   const params = new URLSearchParams()
   if (view) params.set('view', view)
   else if (section) params.set('show', section)
-  if (tile) params.set('tile', tile)
+  return wallAddress(params)
+}
+
+function wallAddress(params: URLSearchParams): string {
   const query = params.toString()
   return query ? `/wall?${query}` : '/wall'
+}
+
+/** Address of a session in the foreground of the wall, which stays as it is behind it. */
+export function wallSessionPath(id: string, from: { pathname: string; search: string }): string {
+  const params = new URLSearchParams(from.pathname === '/wall' ? from.search : '')
+  params.set('tile', id)
+  return wallAddress(params)
+}
+
+/** Marks a history entry whose session stands over the wall it was opened from: going back closes it. */
+const OVER_WALL = { overWall: true }
+
+/** What the current history entry was given, which React Router keeps under `usr`. */
+const entryState = () => (window.history.state as { usr?: Partial<typeof OVER_WALL> | null } | null)?.usr ?? null
+
+/**
+ * Bring a session to the foreground of the wall, for a card and for a row of the list beside it.
+ * Going from one session to the next replaces the history entry, so Back always closes the window
+ * instead of replaying each session looked at. Where we stand is read from the browser rather than
+ * from the last render: a key held down runs through the list faster than the page follows.
+ */
+export function openOverWall(id: string, navigate: NavigateFunction): void {
+  const { location } = window
+  const onWall = location.pathname === '/wall'
+  const replace = onWall && new URLSearchParams(location.search).has('tile')
+  void navigate(wallSessionPath(id, location), { replace, state: replace ? entryState() : onWall ? OVER_WALL : null })
+}
+
+/** Back to the wall alone: a step back when the session was opened from there. */
+export function closeOverWall(navigate: NavigateFunction): void {
+  if (entryState()?.overWall) return void navigate(-1)
+  const params = new URLSearchParams(window.location.search)
+  params.delete('tile')
+  void navigate(wallAddress(params), { replace: true })
+}
+
+/** Whether a click on a link asks for this page: with a modifier, the browser opens it elsewhere. */
+export function opensHere(event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): boolean {
+  return !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }

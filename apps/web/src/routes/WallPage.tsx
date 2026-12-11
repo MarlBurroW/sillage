@@ -1,5 +1,5 @@
 import { evaluateSessionQuery, MAX_SESSION_VIEWS, type SessionFacts, type SessionView } from '@sillage/protocol'
-import { Activity, LayoutGrid, MoreHorizontal, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
+import { Activity, Check, Columns3, LayoutGrid, MoreHorizontal, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { MobileNavigationButton } from '../components/MobileNavigation'
@@ -9,12 +9,17 @@ import { describeQuery } from '../components/wall/describe-query'
 import { NewViewDialog } from '../components/wall/NewViewDialog'
 import { QueryField } from '../components/wall/QueryField'
 import { WallFilters } from '../components/wall/WallFilters'
+import { isAhead, isMoving, useWallSession } from '../components/wall/use-wall-session'
+import { WallSession } from '../components/wall/WallSession'
 import { WallTile } from '../components/wall/WallTile'
+import { UNDER_WAY_MS } from '../components/wall/window-motion'
 import { activitySectionIds, activitySectionOf, ACTIVITY_SECTIONS, useFollowedActivity, type ActivitySection } from '../lib/activity'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useNow } from '../lib/now'
+import { restWithin } from '../lib/quiet-animations'
+import { setPanelOverlay } from '../lib/panel'
 import { MAX_WALL_TILES, useWallSources } from '../lib/session-wall'
-import { placeTiles, wallLayout, type WallLayoutMode, type WallPlacement } from '../lib/wall-layout'
+import { placeTiles, tileSpan, wallLayout, type WallLayoutMode, type WallPlacement } from '../lib/wall-layout'
 import '../styles/wall.css'
 import { newViewId, shadowedBySection, useDismissed, useSaveSessionViews, useSessionViews, viewName } from '../lib/session-views'
 
@@ -103,49 +108,42 @@ export function WallPage() {
     return { ids, total: ids.length, tokens: [] }
   }, [view, query, facts, now, followed, section, factsById])
 
-  // The tile brought forward lives in the address: the list beside the wall sets it and marks its row.
-  const focusedId = params.get('tile')
-  const focusedRef = useRef(focusedId)
-  focusedRef.current = focusedId
-  // Through a ref: the router's setter changes with the address, and tiles are memoized on this callback.
-  const setParamsRef = useRef(setParams)
-  setParamsRef.current = setParams
-  const setFocusedId = useCallback((id: string | null) => {
-    if (focusedRef.current === id) return
-    focusedRef.current = id
-    setParamsRef.current((current) => {
-      const updated = new URLSearchParams(current)
-      if (id) updated.set('tile', id)
-      else updated.delete('tile')
-      return updated
-    }, { replace: true })
-  }, [])
+  const { windows, open: openSession, arrived: sessionArrived, close: closeSession, left: sessionLeft } = useWallSession()
+  const front = windows.at(-1)
+  // A dead link, or a session deleted meanwhile: there is no window to send back.
+  useEffect(() => {
+    if (loading) return
+    for (const { key, id, phase } of windows) if (phase !== 'left' && !conversations.has(id)) sessionLeft(key)
+  }, [windows, conversations, loading, sessionLeft])
+  // A width kept for the page's own panel would leave nothing of the thread in a window.
+  const overlaid = front && front.phase !== 'left' ? front.key : null
+  useLayoutEffect(() => setPanelOverlay('wall', overlaid !== null), [overlaid])
+  useLayoutEffect(() => () => setPanelOverlay('wall', false), [])
 
   const scope = view?.id ?? `activity:${section ?? 'live'}`
   const { dismissed, dismiss } = useDismissed(scope)
   const pinned = useMemo(() => view?.pinned.filter((id) => factsById.has(id)) ?? [], [view, factsById])
-  // A removal lapses once the session does something new, and never hides the tile asked for.
+  // A removal lapses once the session does something new.
   const isDismissed = useCallback((id: string) => {
     const at = dismissed[id]
-    return id !== focusedId && at !== undefined && (factsById.get(id)?.activityAt ?? 0) <= at
-  }, [dismissed, factsById, focusedId])
-  const wanted = useMemo(() => {
-    // Past the tile limit, the one asked for still gets a place.
-    const asked = focusedId && result.ids.includes(focusedId) ? [focusedId] : []
-    return [...new Set([...pinned, ...asked, ...result.ids])].filter((id) => !isDismissed(id)).slice(0, MAX_WALL_TILES)
-  }, [pinned, result.ids, isDismissed, focusedId])
+    return at !== undefined && (factsById.get(id)?.activityAt ?? 0) <= at
+  }, [dismissed, factsById])
+  const wanted = useMemo(
+    () => [...new Set([...pinned, ...result.ids])].filter((id) => !isDismissed(id)).slice(0, MAX_WALL_TILES),
+    [pinned, result.ids, isDismissed],
+  )
 
   const placement = useRef<WallPlacement | null>(null)
-  placement.current = placeTiles(placement.current, `${scope}\n${view ? query : ''}`, wanted,
-    (id) => !isDismissed(id) && (factsById.get(id)?.unread === true || id === focusedId))
+  const question = `${loading}\n${scope}\n${view ? query : ''}`
+  // While a window is on its way the cards hold still, the one it leaves or returns to as well as the
+  // others: what has changed shows once it is in front of them, or back.
+  if (placement.current?.key !== question || !windows.some(isMoving)) {
+    // A session just opened keeps its card, answered or read as it may be: its window returns there.
+    placement.current = placeTiles(placement.current, question, wanted,
+      (id) => !isDismissed(id) && (factsById.get(id)?.unread === true || windows.some((one) => one.id === id)))
+  }
   const { ids: placed, away } = placement.current
   const awaySet = new Set(away)
-  const focusedPlaced = focusedId !== null && placed.includes(focusedId)
-  useEffect(() => { if (focusedId && !focusedPlaced && !loading) setFocusedId(null) }, [focusedId, focusedPlaced, loading, setFocusedId])
-  // A tile chosen from the list may sit below the fold.
-  useEffect(() => {
-    if (focusedId && focusedPlaced) document.querySelector(`.wall-tile[data-conversation-id="${CSS.escape(focusedId)}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [focusedId, focusedPlaced])
 
   // Sections have no stored view to keep a layout in: the choice stays on this device.
   const [sectionLayout, setSectionLayoutState] = useState<WallLayoutMode>(() => {
@@ -167,25 +165,33 @@ export function WallPage() {
   const layout = wallLayout(placed.length, size.width, size.height, layoutMode, GAP)
 
   const queryInput = useRef<HTMLInputElement>(null)
+  /** A session stands in front: the wall only shows. */
+  const covered = isAhead(front) && conversations.has(front.id)
+  // Told to the wall once the window is on its way: it goes through everything the cards hold.
+  const [asleep, setAsleep] = useState(covered)
   useEffect(() => {
+    const timer = setTimeout(() => setAsleep(covered), UNDER_WAY_MS)
+    return () => clearTimeout(timer)
+  }, [covered])
+  const desk = useRef<HTMLDivElement>(null)
+  useEffect(() => asleep ? restWithin(desk.current!) : undefined, [asleep])
+  useEffect(() => {
+    if (covered) return
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
       if (target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"],[role="menu"]')) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
-      if (event.key === '/') { event.preventDefault(); queryInput.current?.focus() }
+      if (event.key === '/' && queryInput.current) { event.preventDefault(); queryInput.current.focus() }
       else if (/^[1-9]$/.test(event.key) && placed[Number(event.key) - 1]) {
-        // The tile's composer takes focus right away: the digit must not land in it.
+        // The session's composer takes focus right away: the digit must not land in it.
         event.preventDefault()
-        const id = placed[Number(event.key) - 1]!
-        setFocusedId(id)
-        document.querySelector<HTMLElement>(`.wall-tile[data-conversation-id="${id}"]`)?.focus()
-      } else if (event.key === 'Escape') setFocusedId(null)
+        openSession(placed[Number(event.key) - 1]!)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [placed, setFocusedId])
+  }, [placed, covered, openSession])
 
-  const leaveTile = useCallback(() => setFocusedId(null), [setFocusedId])
   const togglePin = useCallback((id: string) => {
     if (!view) return
     updateView(view.id, { pinned: view.pinned.includes(id) ? view.pinned.filter((entry) => entry !== id) : [...view.pinned, id].slice(-32) })
@@ -193,8 +199,7 @@ export function WallPage() {
   const dismissTile = useCallback((id: string) => {
     if (view?.pinned.includes(id)) updateView(view.id, { pinned: view.pinned.filter((entry) => entry !== id) })
     dismiss(id, factsById.get(id)?.activityAt ?? Date.now())
-    if (focusedRef.current === id) setFocusedId(null)
-  }, [view, updateView, dismiss, factsById, setFocusedId])
+  }, [view, updateView, dismiss, factsById])
   const setLayout = (mode: WallLayoutMode) => {
     if (view) return updateView(view.id, { layout: mode })
     localStorage.setItem(SECTION_LAYOUT_KEY, mode)
@@ -211,10 +216,12 @@ export function WallPage() {
   /** What a new view starts from: the query on screen, or the one the section stands for. */
   const seedQuery = view ? query : SECTION_QUERIES[section ?? 'live']
   const capped = result.ids.length > wanted.length - pinned.length && wanted.length === MAX_WALL_TILES
+  const outOfView = away.length ? <><span>{t('wall.bar.away', { count: away.length })} </span><button type="button" className="wall-link" onClick={() => away.forEach((id) => dismissTile(id))}>{t('wall.bar.tidy')}</button></> : null
 
   return (
     <TooltipProvider delayDuration={150}>
     <div className="wall-page">
+    <div ref={desk} className="wall-desk" inert={asleep}>
       <header className="wall-head">
         <MobileNavigationButton />
         <h1 className="wall-title"><Activity size={16} className="text-accent" />{t('shell.overview.heading')}</h1>
@@ -251,6 +258,18 @@ export function WallPage() {
             <MenuItem icon={<Trash2 size={14} />} onSelect={() => setDeleting(view)}>{t('wall.views.delete')}</MenuItem>
           </Menu>
         ) : null}
+        {/* Beside the tabs: a line that comes above the cards and goes would move them all. */}
+        {outOfView && !view ? <span className="wall-out-of-view">{outOfView}</span> : null}
+        {/* A phone has one column whatever is chosen. */}
+        <span className="ml-auto max-md:hidden">
+          <Menu trigger={<IconButton size="sm" label={t('wall.layout.label')} data-wall-layout={layoutMode}><Columns3 size={16} className={cx(layoutMode !== 'auto' && 'text-accent')} /></IconButton>}>
+            {LAYOUTS.map((mode) => (
+              <MenuItem key={mode} icon={<Check size={14} className={cx(layoutMode === mode ? 'text-accent' : 'invisible')} />} onSelect={() => setLayout(mode)}>
+                {mode === 'auto' ? t('wall.layout.auto') : t('wall.layout.columns', { count: mode })}
+              </MenuItem>
+            ))}
+          </Menu>
+        </span>
       </header>
 
       {/* Queries are the advanced way in: a section needs none, a saved view shows its own. */}
@@ -265,23 +284,17 @@ export function WallPage() {
         <WallFilters query={query} onChange={setQuery} projects={projectList} />
       </section> : null}
 
-      <div className="wall-bar">
+      {/* A section's tab already says what it holds and how much: the line is for what it cannot say. */}
+      {view || capped ? <div className="wall-bar">
         <span className="min-w-0 truncate">
           <b>{t(placed.length - away.length === 1 ? 'wall.bar.count.one' : 'wall.bar.count', { count: placed.length - away.length })}</b>
           {result.total > result.ids.length || capped ? ` ${t('wall.bar.of', { total: result.total })}` : ''}
           {' · '}{summary}
           {pinned.length ? ` · ${t('wall.bar.pinned', { count: pinned.length })}` : ''}
-          {away.length ? <> · {t('wall.bar.away', { count: away.length })} <button type="button" className="wall-link" onClick={() => away.forEach((id) => dismissTile(id))}>{t('wall.bar.tidy')}</button></> : null}
+          {outOfView && view ? <> · {outOfView}</> : null}
         </span>
         {capped ? <span className="text-caution">{t('wall.bar.capped', { max: MAX_WALL_TILES })}</span> : null}
-        <div className="wall-layouts" role="group" aria-label={t('wall.layout.label')}>
-          {LAYOUTS.map((mode) => (
-            <button key={mode} type="button" aria-pressed={layoutMode === mode} onClick={() => setLayout(mode)}>
-              {mode === 'auto' ? t('wall.layout.auto') : t('wall.layout.columns', { count: mode })}
-            </button>
-          ))}
-        </div>
-      </div>
+      </div> : null}
 
       <main ref={wall} className="wall-grid-area">
         {placed.length === 0 && !loading ? (
@@ -289,22 +302,28 @@ export function WallPage() {
             ? <EmptyState icon={<LayoutGrid size={20} />} title={t('wall.empty.none')} description={query ? t('wall.empty.query', { query }) : t('wall.empty.hint')} />
             : <EmptyState icon={<Activity size={20} />} title={t(section ? 'wall.empty.section' : 'wall.empty.live')} description={t(section ? 'wall.empty.hint' : 'shell.activity.quiet')} />
         ) : (
-          <div className="wall-grid" style={{ gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`, gridAutoRows: `${layout.rowHeight}px`, gap: GAP }}>
+          <div className="wall-grid" data-alone={placed.length === 1 || undefined} style={{ gridTemplateColumns: `repeat(${layout.tracks}, minmax(0, 1fr))`, gridAutoRows: `${layout.rowHeight}px`, gap: GAP }}>
             {placed.map((id, index) => {
               const conversation = conversations.get(id)
               const fact = factsById.get(id)
               if (!conversation || !fact) return null
               return (
-                <WallTile key={id} conversation={conversation} facts={fact} index={index}
+                <WallTile key={id} conversation={conversation} facts={fact} index={index} span={tileSpan(layout, index)}
                   projectName={conversation.projectId ? projects.get(conversation.projectId)?.name ?? null : null}
                   tree={trees.get(id) ?? null} decision={decisionByConversation.get(id) ?? null}
-                  focused={focusedId === id} away={awaySet.has(id)} pinned={view?.pinned.includes(id) ?? false}
-                  onFocus={setFocusedId} onLeave={leaveTile} onPin={view ? togglePin : undefined} onDismiss={dismissTile} />
+                  opened={windows.some((one) => one.id === id && one.phase !== 'left')} away={awaySet.has(id)} pinned={view?.pinned.includes(id) ?? false}
+                  onOpen={openSession} onPin={view ? togglePin : undefined} onDismiss={dismissTile} />
               )
             })}
           </div>
         )}
       </main>
+    </div>
+
+      {windows.map(({ key, id, phase }) => {
+        const conversation = phase === 'left' ? undefined : conversations.get(id)
+        return conversation ? <WallSession key={key} name={key} conversation={conversation} leaving={phase === 'leaving'} onArrived={sessionArrived} onClose={closeSession} onLeft={sessionLeft} /> : null
+      })}
 
       <NewViewDialog open={creating} onOpenChange={setCreating} seed={seedQuery} facts={facts} now={now} projects={projectList}
         onCreate={(name, created) => {

@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { exactLanding, graphicsCardTurn, lateScreenTurn, quietWall, unbrokenReturn, unmovedWall, unnoticedTurn } from './wall-turn.mjs'
 
 // Session wall on real components, API and seeded threads; statuses come from a scripted socket.
 // Set WALL_SHOTS to keep the screenshots.
@@ -69,7 +70,8 @@ try {
   const [seedCode] = await once(seed, 'exit')
   assert.equal(seedCode, 0, seed.diagnostics)
 
-  browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
+  // With scrollbars that take room, as on Windows: what appears or goes with them moves everything else.
+  browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true, ignoreDefaultArgs: ['--hide-scrollbars'] })
   const context = await browser.newContext({ viewport: { width: 1480, height: 920 }, locale: 'fr-FR', colorScheme: 'dark', serviceWorkers: 'block' })
   await context.addInitScript((origin) => {
     if (window === window.top && location.origin === origin) localStorage.setItem('sillage.locale', 'fr')
@@ -81,7 +83,13 @@ try {
   // Scheduled runs are not followed sessions: Activity leaves them out, so the scripted states go
   // to the others first.
   const followed = (entry) => !entry.scheduleId && !entry.benchmarkId
-  const listed = await (await context.request.get(`${base}/api/conversations`)).json()
+  const list = async () => (await context.request.get(`${base}/api/conversations`)).json()
+  // One has a title longer than any header, which its tile and its conversation each cut where they can.
+  const renamed = await context.request.patch(`${base}/api/conversations/${(await list()).find(followed).id}`, {
+    data: { title: 'Comparer les versions de tous les outils du dépôt avant de préparer la prochaine mise à jour' },
+  })
+  assert.ok(renamed.ok())
+  const listed = await list()
   const seeded = [...listed.filter(followed), ...listed.filter((entry) => !followed(entry))]
   assert.ok(listed.filter(followed).length >= 7, 'the demo seeds enough followed conversations')
   const now = Date.now()
@@ -108,8 +116,11 @@ try {
   current = page
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  /** Set to hold the list of sessions back until it resolves. */
+  let held = null
   await page.route('**/api/conversations', async (route) => {
     if (route.request().method() !== 'GET') return route.continue()
+    await held
     return route.fulfill({ json: fixtures })
   })
   let socket
@@ -129,6 +140,9 @@ try {
   const column = page.locator('[data-nav-column="activity"]')
   const heading = (section) => column.locator(`[data-activity-section="${section}"] .nav-heading-link`)
   const row = (section, id) => column.locator(`[data-activity-section="${section}"] [data-sidebar-session="${id}"]`)
+  // The session in front of the wall: a conversation of its own, named by its title.
+  const front = (conversation) => page.getByRole('dialog', { name: conversation.title, exact: true })
+  const noFront = () => page.locator('.wall-session-frame').waitFor({ state: 'detached' })
   const awaiting = byStatus('awaiting_input')
   const running = byStatus('running')
   const unread = fixtures.filter((entry) => entry.lastReadSeq === 0)
@@ -161,21 +175,223 @@ try {
   await expectSearch('')
   await expectTiles(awaiting.length + running.length)
 
-  // A row brings its tile forward instead of leaving the space; the wall keeps what it shows when
-  // the session is already part of it.
+  // A row opens its session over the wall, composer included; the wall stays as it is behind.
   await row('awaiting', awaiting[0].id).locator('a.sidebar-session-link').click()
   await expectSearch(`?tile=${awaiting[0].id}`)
-  await page.locator(`article.wall-tile-focused[data-conversation-id="${awaiting[0].id}"] .wall-tile-composer input`).waitFor()
+  await front(awaiting[0]).locator('[data-composer-input]').waitFor()
   await page.waitForFunction((id) => document.querySelector(`[data-activity-section="awaiting"] [data-sidebar-session="${id}"]`)?.classList.contains('sidebar-current'), awaiting[0].id)
   await expectTiles(awaiting.length + running.length)
-  await page.screenshot({ path: join(shots, 'wall-row-focus.png') })
-  // A session outside the wall's selection switches it to the row's own section.
+  assert.equal(await page.locator('.wall-desk').evaluate((node) => node.inert), true, 'the wall behind only shows')
+  // In place, the window keeps nothing of its journey: a transform or a layer left on would shut the
+  // side panel's full screen inside it.
+  await page.waitForFunction(() => ['.wall-session', '.wall-session-frame', '.wall-session-content'].every((name) => {
+    const { transform, willChange, contain } = getComputedStyle(document.querySelector(name))
+    return transform === 'none' && willChange === 'auto' && contain === 'none'
+  }))
+  await page.screenshot({ path: join(shots, 'wall-session.png') })
+  // Another row changes the session in front, even one that has no tile on this wall.
   const quietUnread = unread.find((entry) => entry.status === 'idle')
   await row('unread', quietUnread.id).locator('a.sidebar-session-link').click()
-  await expectSearch(`?show=unread&tile=${quietUnread.id}`)
-  await page.locator(`article.wall-tile-focused[data-conversation-id="${quietUnread.id}"]`).waitFor()
+  await expectSearch(`?tile=${quietUnread.id}`)
+  await front(quietUnread).waitFor()
+  await expectTiles(awaiting.length + running.length)
+  // However many were looked at, one step back returns to the wall.
+  await page.goBack()
+  await noFront()
+  await expectSearch('')
+  // A tile opens its session too, and the reader returns to it.
+  const firstTile = page.locator(`article.wall-tile[data-conversation-id="${awaiting[0].id}"]`)
+  await firstTile.locator('a.wall-tile-title').click()
+  await front(awaiting[0]).locator('[data-composer-input]:focus').waitFor()
+  await page.keyboard.type('Une réponse commencée')
   await page.keyboard.press('Escape')
-  await page.locator('.wall-tile-focused').waitFor({ state: 'detached' })
+  await noFront()
+  await expectSearch('')
+  assert.equal(await firstTile.locator('a.wall-tile-title').evaluate((node) => node === document.activeElement), true, 'the focus returns to the tile')
+  // Nothing typed is lost, and a click beside the session closes it as well.
+  await page.keyboard.press('Enter')
+  await front(awaiting[0]).waitFor()
+  assert.equal(await front(awaiting[0]).locator('[data-composer-input]').inputValue(), 'Une réponse commencée')
+  await front(awaiting[0]).locator('[data-composer-input]').fill('')
+  await page.locator('.wall-veil').click({ position: { x: 4, y: 300 } })
+  await noFront()
+  // The tile turns into the conversation, and back: nothing in it is seen to jump or to be swapped.
+  await unnoticedTurn(page, () => firstTile.locator('a.wall-tile-title').click())
+  await page.locator('.wall-session-picture:empty').waitFor({ state: 'attached' })
+  await unnoticedTurn(page, () => page.keyboard.press('Escape'))
+  await noFront()
+  // Whatever its thread holds and its composer keeps: rows no journal entry names, two of which say the
+  // same, more calls in a row than a tile lists, and a message begun, which leaves less room above it.
+  const busy = running[0]
+  const busyTile = page.locator(`article.wall-tile[data-conversation-id="${busy.id}"]`)
+  const thereAndBack = async () => {
+    await unnoticedTurn(page, () => busyTile.locator('a.wall-tile-title').click())
+    await page.locator('.wall-session-picture:empty').waitFor({ state: 'attached' })
+    await unnoticedTurn(page, () => page.keyboard.press('Escape'))
+    await noFront()
+  }
+  const begin = async (message) => {
+    await busyTile.locator('a.wall-tile-title').click()
+    await front(busy).locator('[data-composer-input]').fill(message)
+    await page.keyboard.press('Escape')
+    await noFront()
+  }
+  let seq = busy.lastSeq
+  const write = (...events) => {
+    for (const event of events) socket.send(JSON.stringify({ t: 'event', conversationId: busy.id, seq: seq += 1, ts: Date.now(), event }))
+  }
+  const says = (messageId, role, message) => ({ type: 'message.completed', messageId, role, blocks: [{ type: 'text', text: message }], parentToolCallId: null })
+  const notice = { type: 'agent.notice', code: 'demo', message: 'Le service a mis du temps à répondre.', level: 'info' }
+  const turnCompleted = { type: 'turn.completed', stopReason: 'end_turn', costUsd: 0, inputTokens: 1, outputTokens: 1 }
+  await begin('Une réponse\nqui prend\nplusieurs\nlignes')
+  write({ type: 'turn.started' }, notice,
+    ...Array.from({ length: 40 }, (_, index) => `read-${index}`).flatMap((toolCallId) => [
+      { type: 'tool.started', toolCallId, name: 'Read', input: { file_path: `docs/${toolCallId}.md` }, parentToolCallId: null },
+      { type: 'tool.completed', toolCallId, output: '', isError: false, durationMs: 12 },
+    ]),
+    notice, { type: 'error', code: 'demo', message: 'Le service a répondu trop tard.', recoverable: true })
+  await busyTile.getByText('Le service a répondu trop tard.').waitFor()
+  assert.equal(await busyTile.locator('[data-tool-id^="read-"]').count(), 30, 'a tile lists the last calls of a long sequence')
+  await thereAndBack()
+  // The window is not quite what its tile announced, with such a draft: what has to go elsewhere does on its way.
+  const inPlace = () => page.locator('.wall-session-picture:empty').waitFor({ state: 'attached' })
+  await graphicsCardTurn(page, () => busyTile.locator('a.wall-tile-title').click(), inPlace)
+  await quietWall(page)
+  await graphicsCardTurn(page, () => page.keyboard.press('Escape'), noFront)
+  await lateScreenTurn(page, busyTile.locator('a.wall-tile-title'))
+  await inPlace()
+  await unmovedWall(page, () => page.keyboard.press('Escape'))
+  await quietWall(page)
+  // Closed before it is there, while the room a long draft takes is still being made.
+  await unbrokenReturn(page, () => busyTile.locator('a.wall-tile-title').click(), () => page.keyboard.press('Escape'))
+  await noFront()
+  // Done, they fold into one line, which counts them all.
+  write(turnCompleted)
+  await busyTile.getByText('40 outils', { exact: true }).waitFor()
+  await thereAndBack()
+  // Of what is asked, a tile keeps two lines whatever comes after them: the answer is what it is for.
+  write({ type: 'turn.started' }, says('compare', 'user', `Compare ces versions :\n\n| Outil | Version |\n| --- | --- |\n${'| Nimbus | 0.9 |\n'.repeat(12)}`),
+    { type: 'checkpoint.started', key: 'compare' },
+    says('compared', 'assistant', 'Elles sont toutes à la même version.'),
+    turnCompleted,
+    { type: 'checkpoint.completed', key: 'compare', status: 'ready', files: [{ path: 'docs/versions.md', kind: 'modified', added: 12, removed: 3 }] })
+  const answer = busyTile.getByText('Elles sont toutes à la même version.')
+  await answer.waitFor()
+  assert.ok(await busyTile.locator('.wall-tile-ask .sg-reading').evaluate((node) => node.offsetHeight) < 50, 'a table in a request stays in the conversation')
+  assert.equal(await answer.evaluate((node) => {
+    const { top, bottom } = node.getBoundingClientRect()
+    const body = node.closest('.wall-tile-thread').getBoundingClientRect()
+    return top >= body.top && bottom <= body.bottom
+  }), true, 'the answer is in sight')
+  await thereAndBack()
+  // Interrupted, it says so beside its title, which makes room for it.
+  pushStatus(busy, 'interrupted')
+  await busyTile.locator('.wall-tile-away-tag').waitFor()
+  await thereAndBack()
+  pushStatus(busy, 'running')
+  await busyTile.locator('.wall-tile-away-tag').waitFor({ state: 'detached' })
+  await begin('')
+  // Back over a tile at rest, the window is that tile to the pixel.
+  await tabs.getByRole('tab', { name: /Récentes/ }).click()
+  const quietTile = page.locator(`article.wall-tile[data-conversation-id="${quietUnread.id}"]`)
+  await quietTile.locator('a.wall-tile-title').click()
+  await inPlace()
+  await exactLanding(page, () => page.locator('.wall-veil').click({ position: { x: 4, y: 300 } }), quietTile)
+  await tabs.getByRole('tab', { name: /En direct/ }).click()
+  await expectTiles(awaiting.length + running.length)
+  await firstTile.locator('a.wall-tile-title').click()
+  await page.locator('.wall-session-picture:empty').waitFor({ state: 'attached' })
+  await front(awaiting[0]).locator('[data-composer-input]').waitFor()
+  // While its window is on the way back, a tile already answers.
+  const title = await firstTile.locator('a.wall-tile-title').boundingBox()
+  await page.keyboard.press('Escape')
+  await page.locator('.wall-foreground[data-leaving]').waitFor()
+  await page.locator('.wall-desk:not([inert])').waitFor()
+  await page.mouse.click(title.x + 10, title.y + title.height / 2)
+  await page.locator('.wall-foreground:not([data-leaving])').waitFor()
+  await front(awaiting[0]).locator('[data-composer-input]').waitFor()
+  // Another one does too: each session comes out of its own tile, and the first goes on to its own.
+  const windows = page.evaluate((id) => new Promise((resolve) => {
+    new MutationObserver((_, observer) => {
+      observer.disconnect()
+      document.querySelector(`.wall-grid [data-conversation-id="${id}"] .wall-tile-title`).click()
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.querySelectorAll('.wall-foreground').length)))
+    }).observe(document.querySelector('.wall-page'), { subtree: true, attributes: true, attributeFilter: ['data-leaving'] })
+  }), busy.id)
+  await page.keyboard.press('Escape')
+  assert.equal(await windows, 2, 'the first window goes on to its tile')
+  await front(busy).locator('[data-composer-input]').waitFor()
+  await page.waitForFunction(() => document.querySelectorAll('.wall-foreground').length === 1)
+  await expectSearch(`?tile=${busy.id}`)
+  // A tooltip does not use up the key that closes the window.
+  await front(busy).getByRole('button', { name: 'Exporter et partager' }).hover()
+  await page.getByRole('tooltip').waitFor({ state: 'attached' })
+  await page.keyboard.press('Escape')
+  await noFront()
+  // Nor does a window closed right after the click come back with the address that names it, and the
+  // focus may still be on another tile by then.
+  await page.mouse.move(5, 400)
+  await firstTile.locator('a.wall-tile-title').focus()
+  await busyTile.locator('a.wall-tile-title').evaluate((node) => {
+    node.click()
+    return new Promise((resolve) => setTimeout(() => {
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      resolve()
+    }, 5))
+  })
+  await noFront()
+  await expectSearch('')
+  await delay(400)
+  assert.equal(await page.locator('.wall-foreground').count(), 0, 'it stays closed')
+  // Scrolled, the wall stays where it was left while its sessions write: a browser would rather hold
+  // on to the line of text at its top edge, which moves up with every line added under it.
+  await page.setViewportSize({ width: 820, height: 520 })
+  const moved = await page.locator('.wall-grid-area').evaluate(async (area) => {
+    const frames = async (count) => { for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve)) }
+    const thread = area.querySelector('.wall-tile-thread')
+    const written = []
+    const write = (lines) => {
+      for (let i = 0; i < lines; i += 1) {
+        const line = document.createElement('p')
+        line.textContent = 'Une ligne de plus.'
+        written.push(line)
+        thread.firstElementChild.append(line)
+      }
+    }
+    write(20)
+    await frames(2)
+    const { top, height } = thread.getBoundingClientRect()
+    area.scrollTop = Math.round(top + height / 2 - area.getBoundingClientRect().top)
+    await frames(3)
+    const from = area.scrollTop
+    write(3)
+    await frames(3)
+    const to = area.scrollTop
+    for (const line of written) line.remove()
+    return { from, to }
+  })
+  assert.ok(moved.from > 0, 'the wall is taller than its window')
+  assert.equal(moved.to, moved.from, 'the wall does not follow the text of its tiles')
+  // Nor does it scroll to a tile that only shows in part: its window leaves from there, and returns there.
+  const edge = await page.locator('.wall-grid-area').boundingBox()
+  await unmovedWall(page, () => page.mouse.click(edge.x + 60, edge.y + 20), { opening: true })
+  await inPlace()
+  await unmovedWall(page, () => page.keyboard.press('Escape'))
+  await noFront()
+  await page.setViewportSize({ width: 1480, height: 920 })
+  // Loaded on a session, the page has its wall behind the window from the start, however late the list comes.
+  const { promise, resolve: listSessions } = Promise.withResolvers()
+  held = promise
+  await page.goto(`${base}/wall?tile=${awaiting[0].id}`)
+  await page.locator('.wall-page').waitFor()
+  await delay(300)
+  listSessions()
+  await front(awaiting[0]).waitFor()
+  assert.equal(await page.locator('article.wall-tile').count(), awaiting.length + running.length, 'the wall is there with the window')
+  // A link to a session that is gone leaves the wall alone.
+  await page.goto(`${base}/wall?show=unread&tile=00000000-0000-4000-8000-000000000000`)
+  await expectSearch('?show=unread')
+  await expectTiles(unread.length)
 
   // Queries are the advanced way in: a saved view shows its own, and buttons only rewrite the text.
   await column.locator('[data-activity-views]').getByRole('link', { name: 'Récentes' }).click()
@@ -206,7 +422,8 @@ try {
   const dialog = page.getByRole('dialog', { name: 'Nouvelle vue' })
   await dialog.getByLabel('Nom').fill('Revue du matin')
   // The tab appears optimistically: wait for the account settings to confirm before rereading them.
-  const stored = page.waitForResponse((response) => response.url().endsWith('/api/me/settings') && response.request().method() === 'PATCH')
+  // The appearance is stored too, a moment after the page loads.
+  const stored = page.waitForResponse((response) => response.url().endsWith('/api/me/settings') && response.request().postDataJSON()?.sessionViews !== undefined)
   await dialog.getByRole('button', { name: 'Créer la vue' }).click()
   await tabs.getByRole('tab', { name: /Revue du matin/, selected: true }).waitFor()
   assert.ok((await stored).ok())
@@ -259,7 +476,7 @@ try {
   await palette.getByRole('option', { name: /Mur : Récentes/ }).first().click()
   await tabs.getByRole('tab', { name: /Récentes/, selected: true }).waitFor()
   // Outside « needs input », an errored session still says what happened to it.
-  await page.locator(`article.wall-tile-error[data-conversation-id="${byStatus('error')[0].id}"]`).getByText('Arrêtée sur une erreur').waitFor()
+  await page.locator(`article[data-state="error"][data-conversation-id="${byStatus('error')[0].id}"] .wall-tile-foot`).getByText('Erreur', { exact: true }).waitFor()
 
   // A running session that finishes while unread keeps its slot, marked out of view, while its row
   // moves to the unread list.
@@ -269,29 +486,35 @@ try {
   const finishing = running.find((entry) => entry.lastReadSeq === 0)
   // The new section replaces the previous tiles before anything else happens.
   await expectTiles(running.length)
-  pushStatus(finishing, 'idle')
   const awayTile = page.locator(`article[data-conversation-id="${finishing.id}"]`)
+  const slot = await awayTile.boundingBox()
+  pushStatus(finishing, 'idle')
   await awayTile.locator('.wall-tile-away-tag').waitFor()
   await page.getByText(/1 hors vue/).waitFor()
+  assert.deepEqual(await awayTile.boundingBox(), slot, 'what says so pushes no tile')
   await row('unread', finishing.id).waitFor()
   assert.equal(await row('running', finishing.id).count(), 0)
   await page.screenshot({ path: join(shots, 'wall-away.png') })
 
-  // Keyboard: 1 focuses the first tile and opens its composer; Escape leaves it.
-  await page.locator('.wall-bar').click({ position: { x: 5, y: 5 } })
+  // Keyboard: 1 opens the first tile's session, ready to write; Escape closes it.
+  await page.locator('.wall-grid-area').click({ position: { x: 5, y: 5 } })
+  const first = await page.locator('article.wall-tile').first().getAttribute('data-conversation-id')
+  assert.equal(first, finishing.id, 'a tile out of view keeps its place')
   await page.keyboard.press('1')
-  const composer = page.locator('.wall-tile-focused .wall-tile-composer input')
+  const composer = front(finishing).locator('[data-composer-input]')
   await composer.waitFor()
   assert.equal(await composer.inputValue(), '', 'the shortcut digit does not land in the composer')
-  await page.screenshot({ path: join(shots, 'wall-focused.png') })
-  // Reading the focused tile was enough: once left, the finished session goes away.
   await page.keyboard.press('Escape')
-  await page.locator('.wall-tile-focused').waitFor({ state: 'detached' })
+  await noFront()
+  // Read by now, it stays under the eyes that just left it, and goes once another one is in front of it.
+  await awayTile.waitFor()
+  const opened = running.find((entry) => entry.id !== finishing.id)
+  await unmovedWall(page, () => page.locator(`article[data-conversation-id="${opened.id}"] a.wall-tile-title`).click(), { opening: true })
+  await front(opened).waitFor()
   await page.waitForFunction((id) => !document.querySelector(`article[data-conversation-id="${id}"]`), finishing.id, { timeout: 10_000 })
 
-  // The tile's title opens the session where it lives: the rail follows to its project.
-  const opened = running.find((entry) => entry.id !== finishing.id)
-  await page.locator(`article[data-conversation-id="${opened.id}"] a.wall-tile-title`).click()
+  // The session opens as a page of its own where it lives, and the rail follows to its project.
+  await front(opened).getByRole('link', { name: 'Ouvrir en pleine page' }).click()
   await page.waitForFunction((id) => location.pathname.endsWith(`/c/${id}`) || location.pathname.endsWith(`/discussions/${id}`), opened.id)
   await page.locator(opened.projectId ? `[data-nav-space="project:${opened.projectId}"][aria-current="page"]` : '[data-nav-space="discussions"][aria-current="page"]').waitFor()
   // Back through the rail: Activity opens its wall again.
@@ -328,6 +551,23 @@ try {
   assert.equal(columns, 1)
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scrolling on phones')
   await mobile.screenshot({ path: join(shots, 'wall-phone.png') })
+  // A tile opens its session over the whole screen, with the way back in the menu's corner. It turns into it there too.
+  const full = mobile.locator('.wall-session-frame')
+  for (const { id } of [busy, awaiting[0]]) {
+    // Once before: a file that a message names becomes a link, taller on a phone, when the server has told that it is there.
+    await mobile.locator(`article.wall-tile[data-conversation-id="${id}"] a.wall-tile-title`).tap()
+    await full.locator('[data-composer-input]').waitFor()
+    await mobile.waitForLoadState('networkidle')
+    await full.getByRole('button', { name: 'Revenir à l’activité' }).tap()
+    await full.waitFor({ state: 'detached' })
+    await unnoticedTurn(mobile, () => mobile.locator(`article.wall-tile[data-conversation-id="${id}"] a.wall-tile-title`).tap())
+    await full.locator('[data-composer-input]').waitFor()
+    await mobile.locator('.wall-session-picture:empty').waitFor({ state: 'attached' })
+    assert.equal(await full.evaluate((node) => node.getBoundingClientRect().width === innerWidth), true)
+    await mobile.screenshot({ path: join(shots, 'wall-phone-session.png') })
+    await unnoticedTurn(mobile, () => full.getByRole('button', { name: 'Revenir à l’activité' }).tap())
+    await full.waitFor({ state: 'detached' })
+  }
   // A drawer covers the wall: rows open their conversation, headings lead to the wall.
   await mobile.locator('[data-navigation-trigger]').first().click()
   const drawer = mobile.locator('[data-nav-column="activity"]')

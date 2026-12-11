@@ -32,7 +32,7 @@ les projets :
 - **Favoris** et tes **Vues** enregistrées.
 
 À côté de la colonne, la page est le mur de sessions : cliquer sur un titre le remplit avec cette
-section, et cliquer sur une ligne met sa tuile au premier plan. Voir [le mur de sessions](session-wall.md).
+section, et cliquer sur une ligne ouvre sa session par-dessus. Voir [le mur de sessions](session-wall.md).
 Quand rien n’attend, la colonne le dit (**Rien ne t’attend et aucune session ne tourne.**).
 
 L’entrée Activité du rail affiche une pastille avec le nombre de sessions et de décisions qui

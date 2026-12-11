@@ -1,6 +1,6 @@
 # Suivre plusieurs sessions côte à côte
 
-> Regarde et réponds à plusieurs sessions sur un seul mur, mets en avant celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
+> Regarde plusieurs sessions sur un seul mur, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
 
 - Où : **Le rail : tes espaces › Activité** (adresse dans Sillage `/wall`)
 - Où : **Mur des sessions** (adresse dans Sillage `/wall`)
@@ -8,8 +8,9 @@
 - Éditions : Desktop et Server
 
 Le mur de sessions est la page de l’Activité. Il affiche plusieurs conversations en tuiles, côte à
-côte, chacune avec son fil en direct et une zone de réponse : tu suis des travaux parallèles et tu
-réponds à une permission ou à une question sans ouvrir chaque session à tour de rôle.
+côte, chacune avec son fil en direct. Clique sur l’une d’elles et la session entière passe au premier
+plan, composeur compris : tu suis des travaux parallèles et tu réponds à une permission ou à une
+question sans quitter le mur.
 
 ![Le mur avec deux sessions côte à côte : l’une attend une permission, l’autre travaille](https://usesillage.dev/screenshots/wall-light.webp)
 
@@ -17,9 +18,9 @@ réponds à une permission ou à une question sans ouvrir chaque session à tour
 
 Choisis **Activité** dans le rail. La page est le mur, et la colonne à côté liste
 les mêmes sessions par section. Cliquer sur le titre d’une section dans la colonne remplit le mur
-avec cette section ; cliquer sur une ligne met sa tuile au premier plan. Sur téléphone, le mur ne
-peut pas tenir à côté de la liste : utilise **Voir les sessions côte à côte**, ou ouvre une ligne pour lire
-la conversation.
+avec cette section ; cliquer sur une ligne ouvre sa session par-dessus le mur. Sur téléphone, le mur
+ne peut pas tenir à côté de la liste : utilise **Voir les sessions côte à côte**, ou ouvre une ligne pour
+lire la conversation.
 
 Les onglets du haut choisissent ce que le mur affiche :
 
@@ -29,30 +30,39 @@ Les onglets du haut choisissent ce que le mur affiche :
 - Tes vues enregistrées, à commencer par une vue **Récentes** fournie (les sessions
   actives dans les 30 dernières minutes).
 
-Le mur affiche 16 tuiles au plus. **Colonnes** propose **Auto**, 2, 3 ou
-4 colonnes. **Tout est calme** s’affiche quand rien n’attend ni ne tourne.
+Le mur affiche 16 tuiles au plus. Le bouton **Colonnes**, au bout de la ligne des
+onglets, propose **Auto**, 2, 3 ou 4 colonnes. **Tout est calme** s’affiche quand
+rien n’attend ni ne tourne.
 
-## Travailler depuis les tuiles
+## Lire une tuile
 
-Chaque tuile montre l’état de la session (**Travaille**, **Attend ta réponse**,
-**Arrêtée sur une erreur**, ou le moment où elle s’est terminée), son projet, son worktree et son fil.
-Une session qui t’attend montre sa demande dans la tuile, avec les boutons pour autoriser ou
-refuser, ou **Répondre** pour une décision.
+Une tuile est une petite conversation : son projet, son worktree et son titre, ta dernière demande,
+la fin de la réponse et, en bas, ce que fait la session et depuis quand. Une session qui t’attend
+montre sa demande (**Attente de réponse**) ; **Répondre** ouvre une décision qu’elle te
+soumet.
 
-- Clique sur une tuile, ou appuie sur son numéro, pour lui donner le focus : pour tes propres
-  sessions, une zone de réponse (**Message à cette session**) apparaît sous le fil. Pendant que la
-  session travaille, le message est mis en file pour la fin du tour ; **Arrêter le tour**
-  arrête le tour.
-- **Ouvrir la conversation** ouvre la conversation complète.
 - Dans une vue enregistrée, **Épingler à cette vue** garde une tuile dans la vue même quand elle ne
   correspond plus. **Désépingler** la libère.
 - **Retirer du mur jusqu’à sa prochaine activité** : la tuile part jusqu’à la prochaine activité de la session.
-- Une tuile qui ne correspond plus alors qu’elle a encore du non-lu reste à sa place, marquée
-  **Hors vue**, jusqu’à ce que tu l’aies lue. **Ranger** efface celles qui sont
+- Une tuile qui ne correspond plus garde sa place, marquée **Hors vue**, jusqu’à ce que tu
+  l’aies lue puis que tu aies ouvert une autre session. **Ranger** efface celles qui sont
   hors de vue.
 
-Clavier : <kbd>1</kbd> à <kbd>9</kbd> donnent le focus à une tuile, <kbd>Échap</kbd> la quitte, et
-dans une vue enregistrée <kbd>/</kbd> va à la requête.
+## Ouvrir une session par-dessus le mur
+
+Clique sur une tuile, ou appuie sur son numéro, pour faire passer sa session au premier plan. C’est
+la conversation entière, avec son composeur, ses boutons et son panneau latéral : autorise ou refuse
+une demande, réponds à une question, écris, change de modèle.
+
+- Pour revenir au mur, appuie sur <kbd>Échap</kbd>, clique à côté de la session, ou reviens en
+  arrière dans ton navigateur. Un message en cours d’écriture reste dans le composeur.
+- Une autre ligne de la colonne, ou les raccourcis vers la session précédente et la suivante,
+  change la session au premier plan. Revenir en arrière ramène toujours au mur en une seule fois.
+- **Ouvrir en pleine page** quitte le mur pour la page de la session.
+- Sur téléphone, la session remplit l’écran, et **Revenir à l’activité** ramène au mur.
+
+Clavier : <kbd>1</kbd> à <kbd>9</kbd> ouvrent une session, <kbd>Échap</kbd> la referme, et dans une
+vue enregistrée <kbd>/</kbd> va à la requête.
 
 ## Filtrer avec une requête
 

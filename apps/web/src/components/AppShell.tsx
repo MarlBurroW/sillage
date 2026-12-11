@@ -11,7 +11,7 @@ import { useFileDropGuard } from '../lib/file-drop'
 import { useTranslate } from '../lib/i18n'
 import { useCapability } from '../lib/instance'
 import { useRememberContext } from '../lib/last-context'
-import { setPanelConcentration } from '../lib/panel'
+import { setPanelOverlay } from '../lib/panel'
 import { useGlobalShortcuts } from '../lib/shortcuts'
 import { restoreSidebarWidth } from '../lib/sidebar'
 import { useMediaQuery, useVisualViewport } from '../lib/viewport'
@@ -63,8 +63,8 @@ export function AppShell() {
   const pwa = useCapability('pwa')
   const concentration = useConcentration()
   useLayoutEffect(() => {
-    setPanelConcentration(concentration)
-    return () => setPanelConcentration(false)
+    setPanelOverlay('concentration', concentration)
+    return () => setPanelOverlay('concentration', false)
   }, [concentration])
   const aside = useRef<HTMLElement>(null)
   const wide = useMediaQuery('(min-width: 48rem)')
@@ -82,8 +82,10 @@ export function AppShell() {
   const automationRoute = useMatch('/p/:projectId/schedules/:taskId')
   const contextualHeader = Boolean(conversationRoute || discussionRoute || boardRoute || servicesRoute || resourcesRoute || consumptionRoute || wallRoute || notificationsRoute || decisionsRoute || schedulesRoute || automationRoute)
   const navInactive = concentration || (!wide && !navOpen)
-  // Drafts match these too: the panel opens beside a new conversation as well.
-  useGlobalShortcuts({ wide, panelRoute: Boolean(conversationRoute || discussionRoute) })
+  // Drafts match these too: the panel opens beside a new conversation as well. So does a session in
+  // the foreground of the wall.
+  const wallSession = Boolean(wallRoute) && new URLSearchParams(location.search).has('tile')
+  useGlobalShortcuts({ wide, panelRoute: Boolean(conversationRoute || discussionRoute || wallSession) })
   useVisualViewport()
   useFileDropGuard()
   useRememberContext()

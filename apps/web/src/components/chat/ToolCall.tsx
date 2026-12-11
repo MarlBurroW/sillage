@@ -24,9 +24,10 @@ import {
   SquareTerminal,
   Wrench,
 } from 'lucide-react'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isSpawnTool, type ToolOutputDto } from '@sillage/protocol'
 import type { ToolItem } from '../../lib/chat-fold'
+import { GlanceContext } from '../../lib/glance'
 import { languageFromPath } from '../../lib/highlight'
 import { useTranslate } from '../../lib/i18n'
 import { showBrowser, showSubAgent } from '../../lib/panel'
@@ -373,6 +374,9 @@ function summarizeNames(tools: ToolItem[]): string {
   return names.length > NAMES_SHOWN ? `${shown}, +${names.length - NAMES_SHOWN}` : shown
 }
 
+/** Calls listed of a sequence only glanced at, its last ones: as many as a tall window has room for. */
+const GLANCE_CALLS = 30
+
 /**
  * Collapsed sequence of completed calls. Count failures in the heading so collapse never hides
  * errors. Compare array contents rather than identity: buildRows creates new grouping arrays each
@@ -435,6 +439,8 @@ export const ToolCallGroup = memo(function ToolCallGroup({
   const [quietExpanded, setQuietExpanded] = useState(false)
   const folded = calm ? !reveal && !quietExpanded : eligible && collapsed
   const header = calm || folded || manual
+  const glanced = useContext(GlanceContext) !== null
+  const listed = glanced ? tools.slice(-GLANCE_CALLS) : tools
   const failed = tools.filter((tool) => tool.status === 'failed').length
   const interrupted = tools.filter((tool) => tool.status === 'interrupted').length
   const total = tools.reduce((sum, tool) => sum + (tool.durationMs ?? 0), 0)
@@ -451,7 +457,7 @@ export const ToolCallGroup = memo(function ToolCallGroup({
     failures: failed > 0 ? t(failed > 1 ? 'toolcall.group.failed.other' : 'toolcall.group.failed.one', { count: failed }) : '',
   } : null
 
-  return <div ref={node} className={`sg-tool-sequence sg-tools-${style}`} data-thread-anchor={`tools-${tools[0]?.id}`} data-tool-sequence data-folded={folded}>
+  return <div ref={node} className={`sg-tool-sequence sg-tools-${style}`} data-thread-anchor={`tools-${(folded ? tools : listed)[0]?.id}`} data-tool-sequence data-folded={folded}>
     {soberLine ? <button type="button" className="sg-tool-group-heading" aria-expanded={!folded}
       title={[soberLine.count, soberLine.intents, soberLine.failures].filter(Boolean).join(' · ')} onClick={() => setQuietExpanded(folded)}>
       <ChevronRight size={14} className={cx('shrink-0', !folded && 'rotate-90')} />
@@ -469,9 +475,9 @@ export const ToolCallGroup = memo(function ToolCallGroup({
       {total > 0 && !quiet ? <span className="sg-tool-duration text-[0.6875rem] text-ink-faint">{formatDuration(total)}</span> : null}
     </button> : null}
     {!folded ? <div className="sg-tool-list">
-      {look === 'intent' ? intentSections(tools).map((section) => <IntentSection key={section[0]!.id} label={t(INTENT_LABELS[toolIntent(section[0]!)])} count={section.length} onInteract={() => setPinnedIntent(true)}>
+      {look === 'intent' ? intentSections(listed).map((section) => <IntentSection key={section[0]!.id} label={t(INTENT_LABELS[toolIntent(section[0]!)])} count={section.length} onInteract={() => setPinnedIntent(true)}>
         {section.map((tool) => <ToolCall key={tool.id} tool={tool} conversationId={conversationId} variant={look} onOpenChange={onOpenChange} />)}
-      </IntentSection>) : tools.map((tool) => <ToolCall key={tool.id} tool={tool} conversationId={conversationId} variant={look} onOpenChange={onOpenChange} />)}
+      </IntentSection>) : listed.map((tool) => <ToolCall key={tool.id} tool={tool} conversationId={conversationId} variant={look} onOpenChange={onOpenChange} />)}
     </div> : null}
   </div>
 }, (previous, next) => previous.conversationId === next.conversationId && previous.complete === next.complete && previous.quiet === next.quiet && previous.reveal === next.reveal && previous.mayCollapse === next.mayCollapse && previous.variant === next.variant && previous.tools.length === next.tools.length && previous.tools.every((tool, index) => tool === next.tools[index]))

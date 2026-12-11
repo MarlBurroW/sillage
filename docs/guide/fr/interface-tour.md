@@ -1,5 +1,5 @@
 ---
-source: 7e6f2a5d4c3a
+source: 9bfa65e772b7
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
@@ -37,7 +37,7 @@ Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ;
 
 La colonne liste ce que contient l’espace choisi. {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} et {{ui:shell.settings.label}} n’en ont pas : ils prennent toute la largeur.
 
-- **{{ui:shell.overview.heading}}** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne amène la tuile de cette session au premier plan sur le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
+- **{{ui:shell.overview.heading}}** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
 - **{{ui:notifications.page.title}}** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
 - **{{ui:discussions.title}}** : les conversations personnelles, plus {{ui:discussions.memory}} et {{ui:discussions.files}}.
 - **{{ui:benchmark.title}}** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).

@@ -208,7 +208,7 @@ try {
   assert.equal(await page.locator('[data-sidebar-restore]').count(), 0)
   await entry(`project:${project.id}`).click()
   await column.waitFor()
-  // Activity lists across projects beside its wall; a row brings its tile forward without leaving.
+  // Activity lists across projects beside its wall; a row opens its session over it without leaving.
   await entry('activity').click()
   await column.locator('[data-nav-activity]').waitFor()
   await page.waitForURL('**/wall')
@@ -217,7 +217,7 @@ try {
   const waitingId = await waiting.getAttribute('data-sidebar-session')
   await waiting.locator('.sidebar-session-link').click()
   await page.waitForURL(`**/wall?*tile=${waitingId}`)
-  await page.locator(`article.wall-tile-focused[data-conversation-id="${waitingId}"]`).waitFor()
+  await page.locator('.wall-session-frame [data-composer-input]').waitFor()
   await current('activity')
   await listed('activity')
   // Tool pages carry their own navigation and take the column's place.

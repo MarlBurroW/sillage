@@ -36,7 +36,7 @@ On a wide screen, pressing the space you are already in folds its column; press 
 
 The column lists what the selected space holds. {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} and {{ui:shell.settings.label}} have none: they use the full width.
 
-- **{{ui:shell.overview.heading}}**: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row brings that session's tile forward on the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
+- **{{ui:shell.overview.heading}}**: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - **{{ui:notifications.page.title}}**: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - **{{ui:discussions.title}}**: personal conversations, plus {{ui:discussions.memory}} and {{ui:discussions.files}}.
 - **{{ui:benchmark.title}}**: your model comparisons ([benchmarks](benchmarks.md)).

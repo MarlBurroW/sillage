@@ -1,29 +1,85 @@
 import { conversationPath, worktreeDisplayState, type ConversationDto, type DecisionDto, type SessionFacts, type WorktreeStatusDto } from '@sillage/protocol'
-import { ArrowUp, EyeOff, MessageCircleQuestion, Pin, PinOff, Square, SquareArrowOutUpRight, X } from 'lucide-react'
-import { memo, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { EyeOff, MessageCircleQuestion, Pin, PinOff, X } from 'lucide-react'
+import { memo, useMemo, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { messageAttempt, type MessageAttempt } from '../../lib/composer-drafts'
-import { describeActivity } from '../../lib/chat-fold'
-import { interruptConversation, sendMessage } from '../../lib/conversations'
-import { relativeDate } from '../../lib/dates'
+import { opensHere } from '../../lib/activity'
+import { CardRefContext } from '../../lib/card-refs'
+import { describeActivity, isAwaitingUser } from '../../lib/chat-fold'
+import { compactRelativeDate } from '../../lib/dates'
 import { openDecision } from '../../lib/decisions'
+import { FileLinkContext } from '../../lib/file-links'
+import { GlanceContext } from '../../lib/glance'
 import { useTranslate } from '../../lib/i18n'
-import { useTrackRead } from '../../lib/reads'
-import { buildRows, threadTail } from '../../lib/tool-rows'
+import { buildSidebarSignals, presentSignal } from '../../lib/signals'
+import { windowRows } from '../../lib/thread-window'
+import { buildRows } from '../../lib/tool-rows'
 import { useRunningToolLabel } from '../../lib/tool-style'
 import { useThinkingShown } from '../../lib/thinking-display'
 import { useChatStream } from '../../lib/use-chat-stream'
+import { WorkflowTasksContext, workflowTasksByToolCall } from '../../lib/workflows'
 import { AgentIcon, AGENT_LABELS } from '../AgentIcon'
 import { ChatThread } from '../chat/ChatThread'
+import { SignalChip } from '../chat/Signals'
 import { TurnActivity } from '../chat/TurnActivity'
 import { cx, IconButton } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
 import { WORKTREE_STATE_TEXT, WorktreeStateIcon } from '../WorktreeTag'
 
-/** Main-thread items kept from the end: enough to fill a tall tile, few enough to stay light. */
-const TAIL_ITEMS = 30
-/** Distance from the bottom under which the tile keeps following new content. */
-const STICK_PX = 48
+/** Rows kept from the end: enough to fill a tall tile, few enough to stay light. */
+const TAIL_ROWS = 30
+
+/** Those a conversation needs to fill its window: a shorter turn is seen under the ones before it. */
+const WINDOW_ROWS = 14
+
+/** One line: less of a thread than that says nothing. */
+const MIN_THREAD_HEIGHT = 22
+
+/**
+ * Says how much of the thread its box can show, which styles alone cannot tell: all of it, its end,
+ * or too little to be worth a look.
+ */
+function markFit(box: HTMLDivElement | null) {
+  const thread = box?.firstElementChild
+  if (!box || !thread) return
+  const observer = new ResizeObserver(() => {
+    const room = box.clientHeight
+    box.dataset.fit = thread.scrollHeight <= room + 1 ? 'whole' : room < MIN_THREAD_HEIGHT ? 'none' : 'end'
+  })
+  observer.observe(box)
+  observer.observe(thread)
+  return () => observer.disconnect()
+}
+
+const noop = () => {}
+
+/**
+ * Marks the card under the pointer. `:hover` on it would do, but has the browser restyle all that the
+ * card holds each time, on account of Tailwind's `group-hover` (`:hover *`): as it opens, above all.
+ */
+const pointed = ({ type, currentTarget }: PointerEvent<HTMLElement>) => { currentTarget.toggleAttribute('data-pointed', type === 'pointerenter') }
+
+const ANSWERED_THERE = { canWrite: true }
+const READ_ONLY = { canWrite: false }
+
+/**
+ * What rows read around them to draw the paths, pictures and references they cite. The same as in the
+ * conversation, so that a card has them alike, less what is too heavy for a wall of them.
+ */
+function ThreadScope({ conversation, workflowTasks, children }: {
+  conversation: ConversationDto
+  workflowTasks: ReturnType<typeof workflowTasksByToolCall>
+  children: ReactNode
+}) {
+  return (
+    <FileLinkContext.Provider value={conversation.id}>
+      <CardRefContext.Provider value={conversation.projectId}>
+        <WorkflowTasksContext.Provider value={workflowTasks}>
+          <GlanceContext.Provider value={conversation.isOwner ? ANSWERED_THERE : READ_ONLY}>{children}</GlanceContext.Provider>
+        </WorkflowTasksContext.Provider>
+      </CardRefContext.Provider>
+    </FileLinkContext.Provider>
+  )
+}
 
 export interface WallTileProps {
   conversation: ConversationDto
@@ -32,130 +88,133 @@ export interface WallTileProps {
   tree: WorktreeStatusDto | null
   decision: DecisionDto | null
   index: number
-  focused: boolean
+  /** Grid columns it takes. */
+  span: number
+  /** Shown in the foreground: its place stays empty on the wall meanwhile. */
+  opened: boolean
   away: boolean
   pinned: boolean
-  onFocus: (id: string) => void
-  /** Leave the tile, from Escape in its composer. */
-  onLeave: () => void
+  onOpen: (id: string) => void
   /** Absent where there is no saved view to pin to. */
   onPin?: (id: string) => void
   onDismiss: (id: string) => void
 }
 
 /**
- * One session on the wall: the end of its real thread, rendered by the conversation's own
- * components so prompts can be answered in place. Focusing a tile reads it, like opening the
- * conversation, and reveals a short composer.
+ * One session on the wall, as a small conversation: its header, the last thing it was asked and the
+ * end of its answer, drawn by the conversation's own components. It only shows; a click opens the
+ * session in the foreground, where everything can be answered.
  */
-export const WallTile = memo(function WallTile({ conversation, facts, projectName, tree, decision, index, focused, away, pinned, onFocus, onLeave, onPin, onDismiss }: WallTileProps) {
+export const WallTile = memo(function WallTile({ conversation, facts, projectName, tree, decision, index, span, opened, away, pinned, onOpen, onPin, onDismiss }: WallTileProps) {
   const t = useTranslate()
   const stream = useChatStream(conversation.id, conversation.status)
 
-  const { items, turnRunning } = stream.state
+  const { items, turnRunning, checkpoints, tasks } = stream.state
   const thinkingShown = useThinkingShown()
-  const rows = useMemo(() => buildRows(threadTail(items, TAIL_ITEMS), null, turnRunning, thinkingShown), [items, turnRunning, thinkingShown])
+  // The card is the turn under way: what was asked stays in view, above the end of the answer.
+  const { at, ask, request, rows, cut } = useMemo(() => {
+    const at = items.findLastIndex((item) => item.kind === 'message' && item.role === 'user' && !item.parentToolCallId)
+    const since = items.slice(at + 1)
+    const waiting = since.findLast(isAwaitingUser)
+    const rows = buildRows(waiting ? since.filter((item) => item !== waiting) : since, null, turnRunning, thinkingShown)
+    return {
+      at,
+      ask: at < 0 ? null : buildRows([items[at]!], null, turnRunning, thinkingShown),
+      request: waiting ? buildRows([waiting], null, turnRunning, thinkingShown) : null,
+      rows: rows.slice(-TAIL_ROWS),
+      cut: rows.length > TAIL_ROWS,
+    }
+  }, [items, turnRunning, thinkingShown])
+  const turn = at < 0 ? null : checkpoints.find((checkpoint) => checkpoint.openerId === items[at]!.id) ?? null
+  const workflowTasks = useMemo(() => workflowTasksByToolCall(tasks, stream.warm === false), [tasks, stream.warm])
+  // What its window shows besides, for the picture that goes between the two (card-picture.ts).
+  const { earlier, whole } = useMemo(() => {
+    if (!opened) return { earlier: null, whole: false }
+    const before = windowRows(buildRows(items.slice(0, Math.max(0, at)), null, false, thinkingShown), Math.max(0, WINDOW_ROWS - rows.length))
+    return { earlier: before.rows, whole: !stream.hasMore && !cut && before.hidden === 0 }
+  }, [opened, items, at, rows, cut, thinkingShown, stream.hasMore])
+  // Answers and actions, on rows drawn alike in the card, in the picture that leaves it and in the conversation.
+  const thread = {
+    conversationId: conversation.id,
+    checkpoints,
+    canDecide: conversation.isOwner,
+    onFork: opened && conversation.isOwner ? noop : undefined,
+    onRestoreCheckpoint: opened && conversation.isOwner && !turnRunning ? noop : undefined,
+  }
   const runningTool = useRunningToolLabel()
-  const activity = facts.state === 'running' ? describeActivity(stream.state, runningTool) ?? t('wall.tile.working') : null
-
-  const scroller = useRef<HTMLDivElement>(null)
-  const body = useRef<HTMLDivElement>(null)
-  const stuck = useRef(true)
-  const lastTop = useRef(0)
-  // Follow the end whenever the tile or its content changes size, not only on new rows: a block
-  // that settles late, a relaid grid or the composer opening would leave the last lines under the edge.
-  useLayoutEffect(() => {
-    const node = scroller.current
-    if (!node || !body.current) return
-    const follow = () => {
-      if (!stuck.current) return
-      node.scrollTop = node.scrollHeight
-      lastTop.current = node.scrollTop
-    }
-    const observer = new ResizeObserver(follow)
-    observer.observe(node)
-    observer.observe(body.current)
-    follow()
-    return () => observer.disconnect()
-  }, [])
-
-  const focus = (event: MouseEvent<HTMLElement>) => {
-    // Clicks on links, buttons and fields keep their own meaning.
-    if ((event.target as HTMLElement).closest('a,button,input,textarea,select,label,[role="button"]')) return
-    onFocus(conversation.id)
-  }
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault()
-      onFocus(conversation.id)
-    }
-  }
-
   const state = facts.state
+  const doing = state === 'running' ? describeActivity(stream.state, runningTool) : null
+  const activity = state === 'running' ? doing ?? t('wall.tile.working') : null
+  // The words and colours the session's own list and header use for what it waits on or stopped on.
+  const signal = state === 'running' ? null
+    : presentSignal(buildSidebarSignals({ status: state === 'attention' ? 'awaiting_input' : state === 'error' ? 'error' : 'idle', background: 0, loops: 0 }))
+  const since = compactRelativeDate(conversation.metrics.statusChangedAt ?? facts.activityAt)
+
   const shown = tree ? worktreeDisplayState(tree) : null
   const worktreeLabel = shown ? t(`worktrees.state.${shown}`) : null
-  const failed = state === 'error'
+  const open = (event: MouseEvent) => {
+    // Opened elsewhere, the link leads to the conversation itself.
+    if (!opensHere(event)) return
+    event.preventDefault()
+    onOpen(conversation.id)
+  }
   return (
     <article
-      className={cx('wall-tile', focused && 'wall-tile-focused', away && 'wall-tile-away', facts.unread && 'wall-tile-unread',
-        state === 'attention' ? 'wall-tile-attention' : failed && 'wall-tile-error')}
+      className={cx('wall-tile', opened && 'wall-tile-opened', away && 'wall-tile-away', facts.unread && 'wall-tile-unread')}
       data-conversation-id={conversation.id}
-      aria-label={conversation.title}
-      tabIndex={0}
-      onClick={focus}
-      onKeyDown={onKeyDown}
+      data-state={state}
+      style={{ gridColumn: `span ${span}` }}
+      onPointerEnter={pointed}
+      onPointerLeave={pointed}
     >
       <header className="wall-tile-head">
-        <Tooltip label={AGENT_LABELS[conversation.agent]}><span className="wall-tile-agent"><AgentIcon agent={conversation.agent} size={16} /></span></Tooltip>
-        <Link to={conversationPath(conversation)} className="wall-tile-title">{conversation.title}</Link>
-        {facts.unread ? <span className="wall-tile-unread-dot" role="img" aria-label={t('wall.tile.unread')} /> : null}
-        {pinned ? <Tooltip label={t('wall.tile.pinned')}><span className="wall-tile-pinned"><Pin size={13} /></span></Tooltip> : null}
+        <span className="wall-tile-agent" role="img" aria-label={AGENT_LABELS[conversation.agent]}><AgentIcon agent={conversation.agent} size={20} /></span>
+        <div className="wall-tile-heading">
+          <div className="wall-tile-place">
+            <span className="wall-tile-project">{projectName ?? t('discussions.title')}</span>
+            {tree && shown && worktreeLabel ? (
+              <Tooltip label={`${tree.name} · ${worktreeLabel}`}>
+                <span className={cx('wall-tile-tree', WORKTREE_STATE_TEXT[shown])}><WorktreeStateIcon state={shown} size={12} /><span className="truncate">{tree.branch ?? tree.name}</span></span>
+              </Tooltip>
+            ) : null}
+            {away ? (
+              <Tooltip label={t('wall.tile.awayHint')}>
+                <span className="wall-tile-away-tag"><EyeOff size={11} />{t('wall.tile.away')}</span>
+              </Tooltip>
+            ) : null}
+          </div>
+          <div className="wall-tile-name">
+            {/* Stretched over the whole card, so any click on it opens the session. */}
+            <Link to={conversationPath(conversation)} onClick={open} className="wall-tile-title">{conversation.title}</Link>
+            {facts.unread ? <span className="wall-tile-unread-dot" role="img" aria-label={t('wall.tile.unread')} /> : null}
+            {pinned ? <Tooltip label={t('wall.tile.pinned')}><span className="wall-tile-pinned"><Pin size={12} /></span></Tooltip> : null}
+          </div>
+        </div>
         <span className="wall-tile-actions">
           {index < 9 ? <kbd className="wall-tile-key" title={t('wall.tile.shortcut', { key: index + 1 })}>{index + 1}</kbd> : null}
           {onPin ? <IconButton size="sm" label={pinned ? t('wall.tile.unpin') : t('wall.tile.pin')} aria-pressed={pinned} onClick={() => onPin(conversation.id)}>
             {pinned ? <PinOff size={14} /> : <Pin size={14} />}
           </IconButton> : null}
-          <Link to={conversationPath(conversation)} className="wall-tile-open" aria-label={t('wall.tile.open')} title={t('wall.tile.open')}>
-            <SquareArrowOutUpRight size={14} />
-          </Link>
           <IconButton size="sm" label={t('wall.tile.dismiss')} onClick={() => onDismiss(conversation.id)}><X size={14} /></IconButton>
         </span>
       </header>
-      <div className="wall-tile-meta">
-        <span className="truncate">{projectName ?? t('discussions.title')}</span>
-        {tree && shown && worktreeLabel ? (
-          <Tooltip label={`${tree.name} · ${worktreeLabel}`}>
-            <span className={cx('wall-tile-tree', WORKTREE_STATE_TEXT[shown])}><WorktreeStateIcon state={shown} /><span className="truncate">{worktreeLabel}</span></span>
-          </Tooltip>
-        ) : null}
-        {away ? (
-          <Tooltip label={t('wall.tile.awayHint')}>
-            <span className="wall-tile-away-tag"><EyeOff size={11} />{t('wall.tile.away')}</span>
-          </Tooltip>
-        ) : null}
-        {/* The state sits with the title, where the eye lands, not in a strip under the thread. */}
-        <span className="wall-tile-state">
-          {activity ? <TurnActivity label={activity} />
-            : <span className="truncate">{state === 'attention' ? t('wall.tile.waiting') : failed ? t('wall.tile.error') : t('wall.tile.idle', { when: relativeDate(facts.activityAt) })}</span>}
-        </span>
-      </div>
 
-      <div ref={scroller} className="wall-tile-thread" onScroll={(event) => {
-        const node = event.currentTarget
-        // Only a move up lets go of the end. Content that grows under a tile at its end also ends
-        // up away from it, and its scroll event can arrive before the observer that catches up.
-        if (node.scrollHeight - node.scrollTop - node.clientHeight < STICK_PX) stuck.current = true
-        else if (node.scrollTop < lastTop.current) stuck.current = false
-        lastTop.current = node.scrollTop
-        // Styling only, and scrolling fires often: an attribute rather than a render.
-        node.toggleAttribute('data-scrolled', node.scrollTop > 0)
-      }}>
-        <div ref={body} className="wall-tile-thread-body">
-          {stream.loading && rows.length === 0 ? <p className="wall-tile-note">{t('wall.tile.loading')}</p> : null}
-          {stream.error ? <p className="wall-tile-note sg-notice sg-notice-critical sg-notice-message">{stream.error}</p> : null}
-          <ChatThread rows={rows} conversationId={conversation.id} canDecide={conversation.isOwner} mayCollapseTools />
+      <ThreadScope conversation={conversation} workflowTasks={workflowTasks}>
+        {/* A picture of the thread: nothing in it takes the pointer, the keyboard or a reader's turn. */}
+        <div className="wall-tile-body" data-whole={whole || undefined} inert aria-hidden>
+          {/* Always there: coming in as the card opens, it would have all that follows it restyled. */}
+          <div className="wall-tile-earlier">{earlier ? <ChatThread {...thread} rows={earlier} onShowChanges={noop} /> : null}</div>
+          {ask ? <div className="wall-tile-ask"><ChatThread {...thread} rows={ask} /></div> : null}
+          <div ref={markFit} className="wall-tile-thread">
+            <div className="wall-tile-thread-body">
+              {stream.loading && items.length === 0 ? <p className="wall-tile-note">{t('wall.tile.loading')}</p> : null}
+              {stream.error ? <p className="wall-tile-note sg-notice sg-notice-critical sg-notice-message">{stream.error}</p> : null}
+              <ChatThread {...thread} rows={rows} turn={turn} onShowChanges={opened ? noop : undefined} />
+            </div>
+          </div>
+          {request ? <div className="wall-tile-request"><ChatThread {...thread} rows={request} /></div> : null}
         </div>
-      </div>
+      </ThreadScope>
 
       {decision ? (
         <button type="button" className="wall-tile-decision" onClick={() => openDecision(decision.id)}>
@@ -163,54 +222,11 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
         </button>
       ) : null}
 
-      {focused ? <ReadTracker conversationId={conversation.id} lastSeq={Math.max(conversation.lastSeq, stream.state.lastSeq)} /> : null}
-      {focused && conversation.isOwner ? <TileComposer conversationId={conversation.id} running={state === 'running'} onLeave={onLeave} /> : null}
+      {/* Marked when the conversation says nothing like it, such as while background work goes on: it then stays with the card. */}
+      <footer className="wall-tile-foot" data-own={!(doing ?? signal) || undefined}>
+        {activity ? <TurnActivity label={activity} /> : signal ? <SignalChip signal={signal} /> : <span className="wall-tile-done">{t('sessionRows.idle')}</span>}
+        <span className="wall-tile-since">{t(state === 'running' || state === 'attention' ? 'sessionRows.since' : 'sessionRows.ago', { time: since })}</span>
+      </footer>
     </article>
   )
 })
-
-/**
- * A focused tile is being read: same cursor upkeep as an open conversation. Mounted on focus so
- * the cursor goes out at once, as when opening the conversation, not on the next interval.
- */
-function ReadTracker({ conversationId, lastSeq }: { conversationId: string; lastSeq: number }) {
-  useTrackRead(conversationId, lastSeq)
-  return null
-}
-
-function TileComposer({ conversationId, running, onLeave }: { conversationId: string; running: boolean; onLeave: () => void }) {
-  const t = useTranslate()
-  const [text, setText] = useState('')
-  const retry = useRef<MessageAttempt | undefined>(undefined)
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    const message = text.trim()
-    if (!message || sending) return
-    setSending(true)
-    setError(null)
-    try {
-      // While a turn runs, the server queues the message like the main composer does.
-      const attempt = messageAttempt(retry.current, [conversationId, message])
-      retry.current = attempt
-      await sendMessage(conversationId, attempt.id, message)
-      retry.current = undefined
-      setText('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setSending(false)
-    }
-  }
-  return (
-    <form className="wall-tile-composer" onSubmit={submit}>
-      <input value={text} onChange={(event) => setText(event.target.value)} placeholder={t(running ? 'wall.composer.queue' : 'wall.composer.placeholder')}
-        aria-label={t('wall.composer.label')} autoFocus
-        onKeyDown={(event) => { if (event.key === 'Escape') { event.currentTarget.blur(); onLeave() } }} />
-      {running ? <IconButton size="sm" type="button" label={t('wall.composer.stop')} onClick={() => void interruptConversation(conversationId)}><Square size={13} /></IconButton> : null}
-      <IconButton size="sm" type="submit" label={t('wall.composer.send')} disabled={!text.trim() || sending} className="wall-tile-send"><ArrowUp size={14} /></IconButton>
-      {error ? <p className="wall-tile-composer-error" role="alert">{error}</p> : null}
-    </form>
-  )
-}

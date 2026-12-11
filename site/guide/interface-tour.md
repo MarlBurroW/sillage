@@ -36,7 +36,7 @@ On a wide screen, pressing the space you are already in folds its column; press 
 
 The column lists what the selected space holds. **Services**, **Resources**, **Consumption** and **Settings** have none: they use the full width.
 
-- ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row brings that session's tile forward on the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
+- ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).

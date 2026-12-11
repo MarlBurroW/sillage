@@ -39,9 +39,10 @@
 .sg-tool-running>.sg-tool-heading{background:color-mix(in oklab,var(--sg-accent-wash) 30%,transparent)}
 /*
  * The light is a band wider than the row, moved as a whole: a background sliding in place would be
- * painted again at every frame, for each call at work on screen.
+ * painted again at every frame, for each call at work on screen. `.wall-light` is such a row in the
+ * picture of a card that opens (tracing.ts).
  */
-.sg-tool-running>.sg-tool-heading::before{content:'';position:absolute;top:0;bottom:0;left:-364%;width:464%;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent 15%,color-mix(in oklab,var(--sg-accent) 14%,transparent) 48%,transparent 80%) 50% 0/51.724% 100%;animation:sg-tool-sweep 2.8s ease-in-out infinite}
+.sg-tool-running>.sg-tool-heading::before,.wall-light::before{content:'';position:absolute;top:0;bottom:0;left:-364%;width:464%;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent 15%,color-mix(in oklab,var(--sg-accent) 14%,transparent) 48%,transparent 80%) 50% 0/51.724% 100%;animation:sg-tool-sweep 2.8s ease-in-out infinite}
 .sg-tool-running>.sg-tool-heading::after{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--sg-accent);pointer-events:none;animation:sg-tool-beacon 1.8s ease-in-out infinite}
 .sg-tool-running .sg-tool-label{color:var(--sg-accent)}
 @keyframes sg-tool-sweep{to{transform:translateX(78.448%)}}
