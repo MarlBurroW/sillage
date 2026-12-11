@@ -10,7 +10,6 @@ import {
   PlugZap,
   Lock,
   Save,
-  ShieldAlert,
   SlidersHorizontal,
   SquareKanban,
   Trash2,
@@ -30,11 +29,11 @@ import {
 } from '@sillage/protocol'
 import { AGENT_LABELS, AGENT_META, AgentIcon } from '../components/AgentIcon'
 import { useAgentSettings } from '../components/chat/agent-settings'
+import { GroupField } from '../components/schedule/GroupField'
 import { ProjectSkills } from '../components/skills/ProjectSkills'
 import { ProjectInstructions } from '../components/instructions/Instructions'
 import { InstructionsSummary, ProjectInstructionsIcon } from '../components/instructions/InstructionsPlace'
 import { ProjectMemory } from '../components/instructions/ProjectMemory'
-import type { SettingGroup } from '../components/chat/ComposerSettings'
 import { useUserSettings } from '../lib/user-settings'
 import { PathField } from '../components/PathField'
 import { ProjectFolderSettings } from '../components/ProjectFolders'
@@ -396,31 +395,6 @@ function ProjectDefaults({
         ) : null}
       </CardBody>
     </Card>
-  )
-}
-
-/**
- * Settings category dropdown, like CLI defaults: the model list is too long to expand, and
- * consistent controls beat a different form for every setting.
- */
-function GroupField({ group }: { group: SettingGroup }) {
-  const selected = group.options.find((option) => option.value === group.value)
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Select
-        label={group.label}
-        value={group.value}
-        options={group.options}
-        onChange={group.onChange}
-      />
-      {selected?.tone === 'caution' ? (
-        <p className="flex items-start gap-1.5 text-xs sg-notice sg-notice-caution sg-notice-message">
-          <ShieldAlert size={13} className="mt-0.5 shrink-0" />
-          <span>{selected.hint}</span>
-        </p>
-      ) : null}
-    </div>
   )
 }
 

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, FileText, History, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Zap } from 'lucide-react'
+import { ChevronDown, ChevronRight, FileText, History, Shield, ShieldCheck, SlidersHorizontal, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { agentKindSchema, type AgentConfig } from '@sillage/protocol'
 import { useAgentAvailability } from '../../lib/agents'
@@ -7,8 +7,9 @@ import { withPermissionChoice, type PermissionChoice } from '../../lib/onboardin
 import { useUpdateAgentDefault, useUserSettings } from '../../lib/user-settings'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'
+import { GroupField } from '../schedule/GroupField'
 import type { SettingGroup } from '../chat/ComposerSettings'
-import { Banner, Card, Select, cx } from '../ui'
+import { Banner, Card, cx } from '../ui'
 import { CardGrid, ChoiceCard, Question, StepTitle, Tip, useCommit, useGate, type StepProps } from './shell'
 
 /** Relevant categories: model, effort, safeguards, budget. */
@@ -140,20 +141,7 @@ function AgentDefaultsCard({ config, onChange }: { config: AgentConfig; onChange
       <div className="flex flex-col gap-3 px-4 py-3">
         {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
         <div className="grid gap-3 sm:grid-cols-2">
-          {shown.map((group) => {
-            const selected = group.options.find((option) => option.value === group.value)
-            return (
-              <div key={group.key} className="flex flex-col gap-1">
-                <Select label={group.label} value={group.value} options={group.options} onChange={group.onChange} />
-                {selected?.tone === 'caution' ? (
-                  <p className="flex items-start gap-1.5 text-xs sg-notice sg-notice-caution sg-notice-message">
-                    <ShieldAlert size={13} className="mt-0.5 shrink-0" />
-                    <span>{selected.hint}</span>
-                  </p>
-                ) : null}
-              </div>
-            )
-          })}
+          {shown.map((group) => <GroupField key={group.key} group={group} />)}
         </div>
         {config.agent !== 'claude' ? <p className="text-xs text-ink-faint">{t('onboarding.work.detail.noBudget')}</p> : null}
       </div>

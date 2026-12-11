@@ -907,6 +907,11 @@ export interface AgentModelDto {
   /** Name the public reference list gives this model ("GPT-6.2 Astra"); null when unlisted. */
   publicName?: string | null
   /**
+   * Tokens a request may carry, as the CLI reports it (opencode) or else the public lists; null
+   * when neither knows. Shown in pickers: two models with the same name may differ only by it.
+   */
+  contextWindow?: number | null
+  /**
    * Section the picker files this model under, for catalogs mixing sources: the provider name for
    * opencode ("GitHub Copilot", "Anthropic"). Absent when the CLI lists one family.
    */

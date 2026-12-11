@@ -21,7 +21,7 @@ import { registerConsumptionRoutes } from '../src/http/routes/consumption.js'
 import { PriceCatalog, PRICE_SOURCES } from '../src/pricing/catalog.js'
 import { conversationsUsage, usageSummary } from '../src/pricing/conversation-usage.js'
 import { conversationStats } from '../src/conversations/stats.js'
-import { costOf, findPrice, priceKeys, reduceLitellm, reduceModelsDev } from '../src/pricing/prices.js'
+import { costOf, findContext, findPrice, priceKeys, reduceLitellm, reduceModelsDev } from '../src/pricing/prices.js'
 
 const litellm = {
   sample_spec: { input_cost_per_token: 0, litellm_provider: 'one of: openai', mode: 'chat' },
@@ -91,6 +91,19 @@ test('a CLI model name finds its price through decorations and vendor prefixes',
   assert.equal(findPrice(tables, 'unknown-model'), null)
   assert.equal(findPrice(tables, ''), null)
   assert.deepEqual(priceKeys('  '), [])
+})
+
+test('context windows come from both lists, and a [1m] suffix asks for the long tier', () => {
+  const tables = [
+    reduceLitellm({ 'claude-opus-5-5': { ...litellm['claude-opus-5-5'], max_input_tokens: 200_000 }, 'gpt-6-astra': { ...litellm['gpt-6-astra'], max_input_tokens: 'lots' } }),
+    reduceModelsDev({ opencode: { models: { 'glm-5.2': { cost: { input: 1, output: 2 }, limit: { context: 128_000 } } } } }),
+  ]
+  assert.equal(findContext(tables, 'claude-opus-5-5'), 200_000)
+  assert.equal(findContext(tables, 'claude-opus-5-5[1m]'), 1_000_000)
+  assert.equal(findContext(tables, 'opencode/glm-5.2'), 128_000)
+  // An unreadable window is no window, and the rates stay.
+  assert.equal(findContext(tables, 'gpt-6-astra'), null)
+  assert.equal(findPrice(tables, 'gpt-6-astra')?.input, 10)
 })
 
 test('cost applies each rate and falls back on cheaper assumptions for missing ones', () => {

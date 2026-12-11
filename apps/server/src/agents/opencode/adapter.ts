@@ -182,6 +182,7 @@ export class OpencodeAdapter implements AgentAdapter {
       description: model.provider,
       hint: model.value,
       group: model.group,
+      contextWindow: model.contextWindow,
       isDefault: model.value === listing.defaultModel,
       // Variants are opencode effort. None is default: no variant means model’s own settings.
       efforts: model.variants.map((variant) => ({ value: variant, label: variant, hint: null })),

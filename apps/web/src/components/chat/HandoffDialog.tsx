@@ -19,6 +19,10 @@ import { useProjects } from '../../lib/projects'
 import { useUserSettings } from '../../lib/user-settings'
 import { Banner, Button, ChoiceList, IconButton, Select, cx } from '../ui'
 import { AccountChoice } from './AccountChoice'
+import type { SettingGroup, SettingOption } from './ComposerSettings'
+import { isSearchableModels } from './SettingsPanel'
+import { contextMeta } from './agent-settings'
+import { ModelField } from '../schedule/GroupField'
 
 /**
  * Continue with another CLI using draft-equivalent CLI/model/account choices. Omit current CLI
@@ -80,14 +84,24 @@ export function HandoffDialog({
   const blocked = unavailableReason(availability?.agents.find((a) => a.agent === agent))
 
   const models = catalog?.models ?? []
-  const modelOptions = models.map((model) => ({
+  const modelOptions: SettingOption[] = models.map((model) => ({
     value: model.value,
     label: model.displayName,
     hint: [model.description, model.isDefault ? t('composer.model.default') : null].filter(Boolean).join(' · ') || undefined,
+    group: model.group,
+    meta: contextMeta(model.contextWindow, t),
   }))
   const resolvedModel = effective.model || models.find((model) => model.isDefault)?.value || ''
   if (resolvedModel && !catalogModel(models, resolvedModel)) {
     modelOptions.push({ value: resolvedModel, label: resolvedModel, hint: t('composer.select.saved') })
+  }
+
+  const modelGroup: SettingGroup = {
+    key: 'model',
+    label: t('composer.setting.model'),
+    options: modelOptions,
+    value: resolvedModel,
+    onChange: (model) => setConfig({ ...effective, model } as AgentConfig),
   }
 
   const budgetOptions = BUDGETS.map((value) => ({
@@ -148,14 +162,21 @@ export function HandoffDialog({
           />
           {blocked ? <Banner>{blocked}</Banner> : null}
 
-          <Select
-            label={t('composer.setting.model')}
-            value={resolvedModel}
-            options={modelOptions}
-            placeholder={modelsPending ? t('conversation.handoff.modelsLoading') : undefined}
-            disabled={modelOptions.length === 0 || blocked !== null}
-            onChange={(model) => setConfig({ ...effective, model } as AgentConfig)}
-          />
+          {isSearchableModels(modelGroup) ? (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-sm font-medium text-ink-soft">{modelGroup.label}</span>
+              <ModelField group={modelGroup} disabled={blocked !== null} />
+            </div>
+          ) : (
+            <Select
+              label={modelGroup.label}
+              value={resolvedModel}
+              options={modelOptions}
+              placeholder={modelsPending ? t('conversation.handoff.modelsLoading') : undefined}
+              disabled={modelOptions.length === 0 || blocked !== null}
+              onChange={modelGroup.onChange}
+            />
+          )}
 
           <AccountChoice config={effective} onChange={setConfig} enabled={open && blocked === null} />
 

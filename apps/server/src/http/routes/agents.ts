@@ -238,7 +238,9 @@ export function registerAgentRoutes(
       models: listing.models.map((model) => {
         const listed = (model.hint ? prices.priceOf(model.hint) : null) ?? prices.priceOf(model.value)
         const publicName = (model.hint ? prices.nameOf(model.hint) : null) ?? prices.nameOf(model.value)
-        return { ...model, listPrice: listed, publicName }
+        // The CLI's own window first: a gateway may cap a model below its vendor's.
+        const contextWindow = model.contextWindow ?? (model.hint ? prices.contextOf(model.hint) : null) ?? prices.contextOf(model.value)
+        return { ...model, listPrice: listed, publicName, contextWindow }
       }),
     }
   })

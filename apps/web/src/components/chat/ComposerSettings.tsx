@@ -30,6 +30,8 @@ export interface SettingOption {
    * results, where the section copy is enough.
    */
   shortcut?: boolean
+  /** Short figure aligned on the right of long lists (a model's context window), with its spoken form. */
+  meta?: { text: string; label: string }
 }
 
 /** Option retaining its original value union before widening. */

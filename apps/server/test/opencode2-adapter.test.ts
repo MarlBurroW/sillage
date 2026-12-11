@@ -27,7 +27,7 @@ test('OpenCode 2 : catalogue des modèles utilisables, variantes, agents par ide
   const listing = await adapter.models()
   // Deprecated models are left out; `default` is the absence of a variant.
   assert.deepEqual(listing.models[0], {
-    value: 'fixture/small', displayName: 'Small', description: 'fixture', hint: 'fixture/small', group: 'Fixture Cloud', isDefault: true,
+    value: 'fixture/small', displayName: 'Small', description: 'fixture', hint: 'fixture/small', group: 'Fixture Cloud', contextWindow: 1000, isDefault: true,
     efforts: [{ value: 'low', label: 'low', hint: null }, { value: 'high', label: 'high', hint: null }],
     defaultEffort: null, supportsFastMode: false,
   })

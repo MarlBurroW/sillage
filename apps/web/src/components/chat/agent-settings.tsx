@@ -30,7 +30,8 @@ import { useGrokAccounts } from '../../lib/grok-accounts'
 import { useCopilotAccounts } from '../../lib/copilot-accounts'
 import { serversForProject, useMcpServers } from '../../lib/mcp'
 import { useSkillLibrary } from '../../lib/skill-library'
-import { useTranslate, type MessageKey, type MessageParams } from '../../lib/i18n'
+import { locale, useTranslate, type MessageKey, type MessageParams } from '../../lib/i18n'
+import { formatContextWindow } from '../../lib/tokens'
 import {
   setting,
   type SettingChoice,
@@ -356,6 +357,11 @@ const OPENCODE_PERMISSIONS: { family: keyof OpencodePermissions; label: MessageK
  * does not identify the responding model. Another entry sharing resolvedModel has a readable name;
  * use it. Return null without a match rather than inventing a name.
  */
+/** A model's context window as the picker shows it; nothing when no source knows it. */
+export function contextMeta(tokens: number | null | undefined, t: Translate): SettingOption['meta'] {
+  return tokens ? { text: formatContextWindow(tokens), label: t('composer.model.context', { count: tokens.toLocaleString(locale()) }) } : undefined
+}
+
 function defaultModelLabel(
   models: AgentModelDto[],
   row: AgentModelDto,
@@ -494,6 +500,7 @@ export function useAgentSettings({
           .filter(Boolean)
           .join(' · '),
         group: model.group,
+        meta: contextMeta(model.contextWindow, t),
       }
     })
     // Long sectioned catalogs open on the account's latest choices, repeated above their section.

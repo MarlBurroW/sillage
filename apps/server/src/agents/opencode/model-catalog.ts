@@ -30,7 +30,12 @@ export interface CatalogModel {
   variants: string[]
   /** Provider display name, the picker's section. */
   group: string
+  /** Context window opencode reports (models.dev's limit), null when absent. */
+  contextWindow: number | null
 }
+
+const contextLimit = (limit: { context?: unknown } | undefined): number | null =>
+  typeof limit?.context === 'number' && limit.context > 0 ? limit.context : null
 
 export interface CatalogAgent {
   /** What prompts name: the 1.x name, the 2.x ID. */
@@ -133,6 +138,7 @@ async function listing1(server: OpencodeServer): Promise<Listing> {
       provider: provider.name,
       variants: Object.keys(model.variants ?? {}),
       group: provider.name,
+      contextWindow: contextLimit(model.limit),
     }))),
     defaultModel: config.model ?? (first && fallback ? `${first.id}/${fallback}` : null),
     agents: agents.map((agent) => ({
@@ -164,6 +170,7 @@ async function listing2(server: OpencodeServer, expected: string[] = [], fillMs 
       provider: model.providerID,
       variants: model.variants.map((variant) => variant.id).filter((id) => id !== 'default'),
       group: names.get(model.providerID) || model.providerID,
+      contextWindow: contextLimit(model.limit),
     }))),
     defaultModel: fallback.data ? `${fallback.data.providerID}/${fallback.data.id}` : first ? `${first.providerID}/${first.id}` : null,
     agents: agents.map((agent) => ({

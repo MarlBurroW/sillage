@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { priceCatalogs, type Db } from '@sillage/db'
 import type { PriceCatalogStatus } from '@sillage/protocol'
 import bundled from './bundled.json' with { type: 'json' }
-import { findName, findPrice, hasNames, ratesOf, reduceLitellm, reduceModelsDev, type ModelPrice, type PriceTable } from './prices.js'
+import { findContext, findName, findPrice, hasContexts, hasNames, ratesOf, reduceLitellm, reduceModelsDev, type ModelPrice, type PriceTable } from './prices.js'
 import { detach } from '../detach.js'
 
 const HOUR = 60 * 60 * 1000
@@ -22,6 +22,11 @@ export const PRICE_SOURCES = [
 ] as const
 
 type SourceId = typeof PRICE_SOURCES[number]['id']
+
+/** Reduced before names (models.dev only lists them) or context windows were kept. */
+function outdatedTable(source: SourceId, table: PriceTable): boolean {
+  return !hasContexts(table) || (source === 'modelsdev' && !hasNames(table))
+}
 type Download = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<Pick<Response, 'status' | 'ok' | 'headers' | 'json'>>
 
 interface Loaded { table: PriceTable; fetchedAt: number; checkedAt: number | null; etag: string | null }
@@ -36,7 +41,7 @@ export class PriceCatalog {
   private inflight: Promise<void> | null = null
   /** Names of the shipped list: a stored table reduced before names were kept has none. */
   private readonly shippedNames: PriceTable
-  private namesRequested = false
+  private refetchRequested = false
 
   constructor(private readonly db: Db, private readonly download: Download = fetch, private readonly now = Date.now) {
     const shipped = bundled as unknown as { fetchedAt: number } & Record<SourceId, PriceTable>
@@ -61,6 +66,11 @@ export class PriceCatalog {
     return findName([...this.tables(), this.shippedNames], model)
   }
 
+  /** Context window in tokens, or null when no list gives one. */
+  contextOf(model: string): number | null {
+    return findContext(this.tables(), model)
+  }
+
   private tables(): PriceTable[] {
     return PRICE_SOURCES.map((source) => this.loaded.get(source.id)!.table)
   }
@@ -74,10 +84,10 @@ export class PriceCatalog {
   start(): void {
     const check = () => {
       const reference = this.loaded.get(PRICE_SOURCES[0].id)!
-      // A models.dev list stored before names were kept would leave benchmarks unnamed for a day.
-      const unnamed = !this.namesRequested && !hasNames(this.loaded.get('modelsdev')!.table)
-      if (reference.checkedAt === null || this.now() - reference.checkedAt >= CHECK_EVERY || unnamed) {
-        this.namesRequested = true
+      // A list stored before names or windows were kept would leave them missing for a day.
+      const outdated = !this.refetchRequested && PRICE_SOURCES.some((source) => outdatedTable(source.id, this.loaded.get(source.id)!.table))
+      if (reference.checkedAt === null || this.now() - reference.checkedAt >= CHECK_EVERY || outdated) {
+        this.refetchRequested = true
         detach(this.refresh(), 'price catalog refresh')
       }
     }
@@ -96,11 +106,11 @@ export class PriceCatalog {
     // One at a time: each list is several megabytes of JSON while it is being reduced.
     for (const source of PRICE_SOURCES) {
       const current = this.loaded.get(source.id)!
-      // An unchanged list answers 304 and would never be reduced again with its names.
-      const unnamed = source.id === 'modelsdev' && !hasNames(current.table)
+      // An unchanged list answers 304 and would never be reduced again with its names and windows.
+      const outdated = outdatedTable(source.id, current.table)
       try {
         const response = await this.download(source.url, {
-          headers: { 'user-agent': 'sillage-prices', ...(current.etag && !unnamed ? { 'if-none-match': current.etag } : {}) },
+          headers: { 'user-agent': 'sillage-prices', ...(current.etag && !outdated ? { 'if-none-match': current.etag } : {}) },
           signal: AbortSignal.timeout(30_000),
         })
         const checkedAt = this.now()

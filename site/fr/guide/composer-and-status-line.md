@@ -15,7 +15,7 @@ Le composeur est le champ où tu écris à l'agent. Sous le texte, il porte les 
 La pastille qui suit le trombone et le micro affiche le modèle et, quand le CLI en a un, l'effort de réflexion (par exemple « Sonnet 5 · Medium »).
 
 1. Clique sur la pastille.
-2. Choisis un modèle dans la liste. Dans le panneau complet des réglages, **Rechercher un modèle** filtre la liste.
+2. Choisis un modèle dans la liste. Une longue liste commence par **Rechercher un modèle** : tape des mots du nom, de l'identifiant ou du fournisseur, dans n'importe quel ordre (« opus nano »), ou commence simplement à taper sur la liste ; <kbd>Entrée</kbd> prend le premier résultat. Le chiffre à droite d'un modèle est sa fenêtre de contexte (« 200k », « 1M »), telle que la donne le CLI ou les listes publiques de modèles. La même recherche apparaît partout où l'on choisit un modèle : tâches planifiées, automatisations, réglages par défaut du projet et du compte, sessions du board, passage de relais et benchmarks.
 3. Règle l'effort avec le curseur sous la liste. Il dépend du modèle.
 
 **Les choix s’appliquent au fur et à mesure.** Certains changements demandent un redémarrage de la session ; ils prennent effet à la fin du tour, et la ligne **Réglage en attente** s'affiche d'ici là. Quand le CLI ne peut pas lister ses modèles, **Liste des modèles indisponible, le réglage enregistré est conservé.**

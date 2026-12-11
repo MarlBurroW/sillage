@@ -15,6 +15,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Check, ChevronLeft, ChevronRight, GripVertical, Pin, PinOff, Plug, RefreshCw, Search, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
+import { matchesModelQuery } from '../../lib/model-search'
 import { cx } from '../ui'
 import { MODEL_EFFORT_KEYS, pinnedExtras, type SettingGroup } from './ComposerSettings'
 
@@ -106,7 +107,7 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
           {/* Selection returns to the overview, confirming the applied value and allowing the next setting. */}
           {detail.key === 'effort'
             ? <EffortSlider group={detail} model={groups.find((group) => group.key === 'model')} disabled={disabled} />
-            : <SettingOptions group={detail} disabled={disabled} compact={detail.key === 'mode'}
+            : <SettingOptions group={detail} disabled={disabled} compact={detail.key === 'mode'} focusSearch
                 onPick={(value) => { detail.onChange(value); back() }} />}
         </div>
         {footer}
@@ -378,30 +379,52 @@ export function SettingsHeading({ title, onClose, onBack, action }: { title: str
   )
 }
 
+/** Beyond this many models a list needs its search field: OpenCode through a gateway lists hundreds. */
+export const SEARCHABLE_MODEL_COUNT = 8
+
+export function isSearchableModels(group: SettingGroup): boolean {
+  return group.key === 'model' && group.options.length > SEARCHABLE_MODEL_COUNT
+}
+
 /** Arrows navigate; Enter/Space choose without accidental closure. */
-export function SettingOptions({ group, onPick, disabled = false, compact = false, dense = false }: {
+export function SettingOptions({ group, onPick, disabled = false, compact = false, dense = false, focusSearch = false }: {
   group: SettingGroup
   onPick: (value: string) => void
   disabled?: boolean
   compact?: boolean
   /** Dense rows with single-line descriptions for glanceable long lists. */
   dense?: boolean
+  /** Focus the search field on mount, except on touch screens where it would raise the keyboard. */
+  focusSearch?: boolean
 }) {
   const t = useTranslate()
   const id = useId()
   const [query, setQuery] = useState('')
-  const searchable = group.key === 'model' && group.options.length > 8
-  const normalized = query.trim().toLocaleLowerCase()
-  const options = searchable && normalized
-    ? group.options.filter((option) => !option.shortcut && `${option.label} ${option.hint ?? ''} ${option.group ?? ''}`.toLocaleLowerCase().includes(normalized))
+  const searchable = isSearchableModels(group)
+  const searching = searchable && query.trim() !== ''
+  const options = searching
+    ? group.options.filter((option) => !option.shortcut && matchesModelQuery([option.label, option.value, option.hint, option.group], query))
     : group.options
   const items = useRef<(HTMLButtonElement | null)[]>([])
+  const search = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (focusSearch && searchable && !window.matchMedia('(pointer: coarse)').matches) search.current?.focus({ preventScroll: true })
+  // Only on mount: a catalog refresh must not pull focus back from the list.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const selectable = options.flatMap((option, index) => option.disabled || disabled ? [] : [index])
   const checkedIndex = options.findIndex((option) => option.value === group.value)
   const tabIndex = selectable.includes(checkedIndex) ? checkedIndex : selectable[0]
   const selected = group.options.find((option) => option.value === group.value)
 
   const onKeyDown = (event: React.KeyboardEvent, index: number) => {
+    // Typing on a focused model starts a search: quick popovers open on the current model, not the field.
+    if (searchable && event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault()
+      setQuery((current) => current + event.key)
+      search.current?.focus()
+      return
+    }
     if (selectable.length === 0) return
     const step = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0
     if (step !== 0) {
@@ -420,7 +443,20 @@ export function SettingOptions({ group, onPick, disabled = false, compact = fals
       {searchable ? (
         <label className="mb-2 flex min-h-11 items-center gap-2 rounded-md border border-line px-3 text-ink-faint">
           <Search size={16} className="shrink-0" />
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('composer.settings.searchModels')} placeholder={t('composer.settings.searchModels')} className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none focus-visible:outline-2 focus-visible:outline-accent" />
+          <input ref={search} type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              const first = selectable[0]
+              if (first === undefined) return
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                items.current[first]?.focus()
+              } else if (event.key === 'Enter' && searching) {
+                // The first match is the obvious target once the list is narrowed.
+                event.preventDefault()
+                onPick(options[first]!.value)
+              }
+            }}
+            aria-label={t('composer.settings.searchModels')} placeholder={t('composer.settings.searchModels')} className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none focus-visible:outline-2 focus-visible:outline-accent" />
         </label>
       ) : null}
       <div role="radiogroup" aria-label={group.label} className={cx(compact ? 'grid gap-1.5' : 'flex flex-col gap-1', compact && (options.length <= 2 ? 'grid-cols-2' : 'grid-cols-3'))}>
@@ -457,13 +493,18 @@ export function SettingOptions({ group, onPick, disabled = false, compact = fals
                 </span>
                 {!compact && option.hint ? <span className={cx('block text-xs text-ink-faint', dense ? 'truncate' : 'mt-0.5')} title={dense ? option.hint : undefined}>{option.hint}</span> : null}
               </span>
+              {!compact && option.meta ? (
+                <span className="shrink-0 text-xs text-ink-faint tabular-nums" title={option.meta.label}>
+                  <span aria-hidden>{option.meta.text}</span><span className="sr-only">{option.meta.label}</span>
+                </span>
+              ) : null}
               {!compact ? <Check size={16} aria-hidden className={cx('shrink-0 text-accent', !checked && 'invisible')} /> : null}
             </button>
             </Fragment>
           )
         })}
       </div>
-      {options.length === 0 ? <p className="px-3 py-4 text-sm text-ink-faint">{t('composer.settings.empty')}</p> : null}
+      {options.length === 0 ? <p className="px-3 py-4 text-sm text-ink-faint">{t(searching ? 'composer.settings.noMatch' : 'composer.settings.empty')}</p> : null}
       {compact && selected?.hint ? <p id={`${id}-hint`} className="mt-2 text-xs text-ink-faint">{selected.hint}</p> : null}
     </>
   )

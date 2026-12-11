@@ -19,6 +19,8 @@ export interface ModelPrice {
    * name models with it. LiteLLM lists none, so only the models.dev table carries names.
    */
   name?: string
+  /** Tokens a request may carry (the context window), for model pickers; absent when unlisted. */
+  context?: number
 }
 
 export type PriceTable = Record<string, ModelPrice>
@@ -43,6 +45,8 @@ const LOOKUP_VENDORS = ['anthropic', 'openai', 'xai', 'gemini', 'google', 'mistr
 const rate = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
 const record = (value: unknown): Record<string, unknown> | null => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null)
 /** Per-token rates accumulate binary noise once scaled: 4e-6 must read as 4, not 3.9999999999999996. */
+/** A window below this is a listing error, not a coding model. */
+const tokens = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= 1000 ? value : null)
 const perMillion = (value: number | null): number | null => (value === null ? null : Number((value * 1e6).toPrecision(12)))
 
 export function reduceLitellm(json: unknown): PriceTable {
@@ -54,12 +58,14 @@ export function reduceLitellm(json: unknown): PriceTable {
     const input = perMillion(rate(entry.input_cost_per_token))
     const output = perMillion(rate(entry.output_cost_per_token))
     if (input === null || output === null) continue
+    const context = tokens(entry.max_input_tokens)
     table[key.toLowerCase()] = {
       input,
       output,
       cacheRead: perMillion(rate(entry.cache_read_input_token_cost)),
       cacheWrite: perMillion(rate(entry.cache_creation_input_token_cost)),
       cacheWrite1h: perMillion(rate(entry.cache_creation_input_token_cost_above_1hr)),
+      ...(context ? { context } : {}),
     }
   }
   return table
@@ -78,9 +84,11 @@ export function reduceModelsDev(json: unknown): PriceTable {
       const output = rate(cost?.output)
       if (!cost || input === null || output === null) continue
       const name = typeof record(value)?.name === 'string' ? (record(value)!.name as string).trim().slice(0, MAX_NAME_CHARS) : ''
+      const context = tokens(record(record(value)?.limit)?.context)
       table[`${vendor}/${id}`.toLowerCase()] = {
         input, output, cacheRead: rate(cost.cache_read), cacheWrite: rate(cost.cache_write), cacheWrite1h: null,
         ...(name ? { name } : {}),
+        ...(context ? { context } : {}),
       }
     }
   }
@@ -120,6 +128,26 @@ export function findName(tables: PriceTable[], model: string): string | null {
     }
   }
   return null
+}
+
+/**
+ * Context window of a model. A CLI's `[1m]` suffix asks for the long-context tier, which the
+ * lists price under the base name: it overrides their standard window.
+ */
+export function findContext(tables: PriceTable[], model: string): number | null {
+  if (/\[1m\]$/i.test(model.trim())) return 1_000_000
+  for (const key of priceKeys(model)) {
+    for (const table of tables) {
+      const context = table[key]?.context
+      if (context) return context
+    }
+  }
+  return null
+}
+
+/** Whether a stored table was reduced since windows were kept; older ones must be fetched again. */
+export function hasContexts(table: PriceTable): boolean {
+  return Object.values(table).some((entry) => typeof entry.context === 'number')
 }
 
 /** Whether a stored table was reduced since names were kept; older ones must be fetched again. */

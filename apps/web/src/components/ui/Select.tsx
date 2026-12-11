@@ -11,6 +11,8 @@ export interface SelectOption<T extends string> {
   icon?: ReactNode
   hint?: string
   disabled?: boolean
+  /** Short figure on the right of the choice (a model's context window), with its spoken form. */
+  meta?: { text: string; label: string }
 }
 
 interface SelectProps<T extends string> {
@@ -113,6 +115,11 @@ export function Select<T extends string>({
                       <span className="block text-xs text-ink-faint">{option.hint}</span>
                     ) : null}
                   </span>
+                  {option.meta ? (
+                    <span className="shrink-0 text-xs text-ink-faint tabular-nums" title={option.meta.label}>
+                      <span aria-hidden>{option.meta.text}</span><span className="sr-only">{option.meta.label}</span>
+                    </span>
+                  ) : null}
                   <RadixSelect.ItemIndicator className="absolute right-2.5 text-accent">
                     <Check size={15} />
                   </RadixSelect.ItemIndicator>

@@ -15,7 +15,7 @@ The composer is the field where you write to the agent. Under the text it carrie
 The chip after the paperclip and the microphone shows the model and, when the CLI has one, the thinking effort (for example "Sonnet 5 · Medium").
 
 1. Click the chip.
-2. Pick a model in the list. In the full settings panel, **Search models** filters it.
+2. Pick a model in the list. A long list starts with **Search models**: type words of the name, id or provider in any order ("opus nano"), or just start typing on the list; <kbd>Enter</kbd> takes the first match. The figure on the right of a model is its context window ("200k", "1M"), as the CLI or the public model lists give it. The same search appears wherever a model is chosen: scheduled tasks, automations, project and account defaults, board sessions, handoff and benchmarks.
 3. Set the effort with the slider under the list. It depends on the model.
 
 **Each choice applies immediately.** Some changes need the session to restart; they take effect when the turn ends and the line **Setting not in force yet** appears until then. When the CLI cannot list its models, **Model list unavailable, the saved setting is kept.**.
