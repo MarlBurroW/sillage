@@ -332,7 +332,10 @@ export class ClaudeRunner implements AgentRunner {
           ? { systemPrompt: { type: 'preset' as const, preset: 'claude_code' as const, append: overview } }
           : {}),
         cwd: this.ctx.cwd,
-        env: agentProcessEnv(this.ctx.processEnv),
+        // Changing a conversation's account is a Sillage setting, but since 2.1.341 the CLI can stop
+        // before resuming a session another account or API key started (rolling out). The variable
+        // rather than `--allow-account-switch`, which older CLIs reject as an unknown option.
+        env: { CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: '1', ...agentProcessEnv(this.ctx.processEnv) },
         model: this.cliModel(config.model),
         effort: config.effort,
         permissionMode: toPermissionMode(config.permissionMode),
@@ -397,6 +400,11 @@ export class ClaudeRunner implements AgentRunner {
         // sub-agent and workflow, 6 ms later. Probed on 2.1.332: declared, they survive the
         // interrupt and `stopTask` still stops them. `terminate` ends the process and all of it.
         perTaskStopAffordance: true,
+        // Where auto mode's safety check does not run (a gateway that drops it), ask here instead of
+        // refusing every call: the card reaches a person, and the CLI marks the request so it
+        // offers no lasting approval. Scheduled runs keep the refusal, since the CLI reads
+        // `CLAUDE_CODE_HOST_SCHEDULED_RUN` as nobody to ask. Both probed on 2.1.341.
+        askWhenAutoModeCannotCheck: true,
         // Required once asked for: a host without it refuses the session (reported below) rather
         // than running Bash unconfined. Confined commands skip the permission prompt, which is
         // what the sandbox is for. Launch-only, like the options around it.

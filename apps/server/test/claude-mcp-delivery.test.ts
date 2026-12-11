@@ -137,6 +137,20 @@ test('the CLI is told Sillage stops background tasks one by one, so an interrupt
   assert.equal(initialize?.request.perTaskStopAffordance, true)
 })
 
+test('a call auto mode cannot check is asked here instead of refused', async (t) => {
+  const f = await setup(t)
+  const initialize = (await f.trace()).find((message) => message.request?.subtype === 'initialize')
+  assert.equal(initialize?.request.askWhenAutoModeCannotCheck, true)
+})
+
+test('resuming under another account is not stopped by the CLI: Sillage lets a conversation change account', async (t) => {
+  const launched = async (options: Parameters<typeof setup>[1] = {}) =>
+    (await (await setup(t, options)).trace()).find((message) => message.type === 'launch')
+  assert.equal((await launched())?.accountDialogDisabled, '1')
+  // The launch environment still decides when it names the variable itself.
+  assert.equal((await launched({ env: { CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: '0' } }))?.accountDialogDisabled, '0')
+})
+
 test('the Bash sandbox is asked for only when chosen, required, and toggling it restarts the session', async (t) => {
   // Card #136: `sandbox` reaches the CLI inside `--settings`.
   const sandboxOf = async (f: Awaited<ReturnType<typeof setup>>) => {

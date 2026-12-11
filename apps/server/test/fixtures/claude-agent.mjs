@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline'
 // Exercise the installed SDK's wire format without credentials or model requests.
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const trace = (message) => appendFileSync(process.env.CLAUDE_FIXTURE_TRACE, `${JSON.stringify(message)}\n`)
-trace({ type: 'launch', args: process.argv.slice(2) })
+trace({ type: 'launch', args: process.argv.slice(2), accountDialogDisabled: process.env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG })
 let startupSent = false
 for await (const line of createInterface({ input: process.stdin })) {
   const message = JSON.parse(line)
