@@ -1163,7 +1163,7 @@ export const fr: Catalog = {
   'composer.bashSandbox.off': 'Coupé',
   'composer.bashSandbox.off.hint': 'Les commandes Bash suivent le mode de permission, avec accès à toute la machine',
   'composer.bashSandbox.on': 'Confiné',
-  'composer.bashSandbox.on.hint': 'Bash n’écrit que dans l’espace de travail et sort sur le réseau par un proxy filtrant ; les commandes confinées passent sans demande',
+  'composer.bashSandbox.on.hint': 'Bash n’écrit que dans l’espace de travail, ne lit pas les identifiants SSH et cloud, et sort sur le réseau par un proxy filtrant ; les commandes confinées passent sans demande',
   'composer.bashSandbox.unavailable': 'Indisponible sur cette machine',
   'composer.bashSandbox.unavailable.reason': 'Indisponible sur cette machine : {reason}',
   'composer.bashSandbox.unknown': 'Impossible de vérifier si cette machine le permet',

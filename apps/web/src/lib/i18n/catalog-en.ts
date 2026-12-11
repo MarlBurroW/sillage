@@ -1173,7 +1173,7 @@ export const en = {
   'composer.bashSandbox.off': 'Off',
   'composer.bashSandbox.off.hint': 'Bash commands follow the permission mode, with access to the whole machine',
   'composer.bashSandbox.on': 'Confined',
-  'composer.bashSandbox.on.hint': 'Bash writes only in the workspace and goes online through a filtering proxy; confined commands run without asking',
+  'composer.bashSandbox.on.hint': 'Bash writes only in the workspace, cannot read SSH or cloud logins, and goes online through a filtering proxy; confined commands run without asking',
   'composer.bashSandbox.unavailable': 'Unavailable on this machine',
   'composer.bashSandbox.unavailable.reason': 'Unavailable on this machine: {reason}',
   'composer.bashSandbox.unknown': 'Could not check whether this machine can run it',

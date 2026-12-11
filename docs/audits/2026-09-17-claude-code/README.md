@@ -715,3 +715,43 @@ on every message when the API rejected the advisor's model (now retried without 
 later messages blocked because an earlier one was flagged; fewer tool calls run on damaged
 streamed input; MCP tools reloaded after compaction with feature flags off; lower memory use
 of `claude -p` and SDK sessions.
+
+## December 11, 2026 addendum: target 2.1.341
+
+Card #257 bumps the target from 2.1.337 to 2.1.341 (2.1.339, 2.1.340 and 2.1.341 were
+published; npm's `next` is 2.1.345) and the SDK to `^0.3.341`. The host's native binary is
+still **2.1.334**; the managed prefix is now 2.1.337. Probe: the downloaded 2.1.341 binary
+under `/var/tmp`, SDK 0.3.341, empty `CLAUDE_CONFIG_DIR`, and a local fake Messages API as
+`ANTHROPIC_BASE_URL`, so whole turns run without a login or a paid request.
+`mcpServersDelivery` still names 2.1.326, so the MCP delivery floor is unchanged.
+
+Such a probe must drop every inherited `CLAUDE_*` variable: run from a scheduled session, it
+otherwise inherits `CLAUDE_CODE_HOST_SCHEDULED_RUN=1` and behaves as if nobody could answer.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| `claude -p` stops before continuing a session that another account or API key started (2.1.341, rolling out); `--allow-account-switch` or `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` lets it continue | The runner sets the variable: changing the account of a conversation is a Sillage setting, and the host sign-in can change too. Not the flag, which older CLIs reject | Unit test that the CLI receives it. The stop itself did not reproduce with two API keys: the rollout is not active there |
+| `askWhenAutoModeCannotCheck`: where auto mode's check does not run (a gateway that drops it), send the call to `canUseTool`, marked `autoModeUnchecked`, instead of refusing it | Declared. The card offers no approval for the session, since the CLI sends `suppressAlwaysAllowRule` with it. Scheduled runs keep the refusal and the `auto_mode_unchecked` error | Probe: refused without the option, asked with it, refused again with `CLAUDE_CODE_HOST_SCHEDULED_RUN=1`; unit test |
+| Sandboxed Bash no longer reads SSH, AWS, Google Cloud, Azure and similar logins (`sandbox.credentials.preset`, `standard` by default) | Default kept; the setting's hint says so. HTTPS Git access given by Sillage does not use these files | The CLI prints the warning at launch. Reading a key could not be tried: the host refuses the seccomp step of the sandbox |
+| Auto mode's built-in check ends by February 16, 2027 in sessions without the server-side check | Already shown: it arrives as an `informational` message | Probe |
+| Accept edits asks before every `mv`; auto mode can block browser actions of MCP servers | Nothing to do: ordinary permission requests and denials | Changelog |
+| Bash and Monitor input `allowed_domains` | Visible in the call's details, like any argument | Type diff |
+| `rename_session` source `model`, `resumes_deferred_tool`, `rewind_replaces_restart_v1` | Not used: Sillage keeps its own titles, defers no tool from a hook, and forks a session rather than rewinding it | Type diff |
+| `customHeadersHelper`, `lockedEffortLevel` | Not exposed: gateway and managed settings, which the CLI reads by itself | Type diff |
+| `ClaudeDesign` tool removed from the types | Never rendered by name | Type diff |
+
+Also found while probing, and not new in this range (2.1.334 does it too): a foreground Bash
+command still running after about three seconds gets `task_started` with
+`is_backgrounded: false`, and `get_task_output` then returns what it has printed so far. Live
+Bash output no longer needs a shell wrapper; see card #258.
+
+Fixes that explain behaviour seen in Sillage: images sometimes dropped from a conversation;
+resumed SDK sessions missing earlier messages or refusing edits to unchanged files; messages
+missing after the CLI was killed mid-response; compaction failing with many large images;
+memory growing by a gigabyte when Claude edits large files many times in one turn; OAuth MCP
+servers asking to sign in again after several sessions used them at once; the first message
+after a pause sent, and counted, twice; Edit rewriting the line endings of files that mix CRLF
+and LF; a failed `/compact` answering with a blank line.
+
+On Linux the binary is now compiled ahead of time: it may not start with
+`vm.overcommit_memory=2` or a low `ulimit -d`.
