@@ -269,8 +269,28 @@ const credentialPath = (id: string) => `/api/credential/${encodeURIComponent(id)
 const attemptPath = (id: string, attempt: Attempt) =>
   `${integrationPath(attempt.providerId)}/connect/${attempt.kind}/${encodeURIComponent(id)}`
 
-/** Like every 2.x list, the first read starts a lazy load and may come back empty. */
-const loaded = (server: OpencodeServer) => readFilled<Integration>(server, '/api/integration')
+/** Servers whose integration list has been seen to stop growing. */
+const settled = new WeakSet<OpencodeServer>()
+
+/**
+ * Like every 2.x list, the first read starts a lazy load and may come back empty. This one also
+ * fills in passes (probed 2.5.1: 333, 339, then 340 entries within a second of the start), so a
+ * server's first list is read until two reads in a row agree. Best effort: a last pass that comes
+ * later only adds a few providers, which the next read shows.
+ */
+async function loaded(server: OpencodeServer): Promise<Integration[]> {
+  let list = await readFilled<Integration>(server, '/api/integration')
+  if (settled.has(server)) return list
+  for (let reads = 0; reads < 6; reads++) {
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    const next = (await server.get<{ data: Integration[] }>('/api/integration')).data
+    const same = next.length === list.length
+    list = next
+    if (same) break
+  }
+  settled.add(server)
+  return list
+}
 
 const needsAuth = (status: NativeStatus | undefined): OpencodeNeedsAuthDto | null =>
   status?.status === 'needs_auth' ? { message: status.message ?? '', url: status.url ?? null } : null

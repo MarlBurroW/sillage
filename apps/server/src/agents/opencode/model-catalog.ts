@@ -1,9 +1,9 @@
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import type { Agent, Command, Config, ResponseBody } from '@sillage/opencode-bindings'
-import type { ModelRef, ProviderInfo } from '@sillage/opencode-bindings/v2'
+import type { ModelInfo, ModelRef, ProviderInfo } from '@sillage/opencode-bindings/v2'
 import type { SlashCommandDto } from '@sillage/protocol'
-import { usableSlashCommands } from '@sillage/protocol'
+import { OPENCODE_RUNTIME_KINDS, usableSlashCommands } from '@sillage/protocol'
 import { CachedProbe, CachedProbeMap } from '../cached-probe.js'
 import { withProbeServer } from './probe.js'
 import type { OpencodeServer } from './server.js'
@@ -50,9 +50,14 @@ interface Listing {
 
 const MODELS_TTL_MS = 60 * 60 * 1000
 const COMMANDS_TTL_MS = 5 * 60 * 1000
+/** How long a probe waits for the models of a runtime declared in Sillage. */
+const RUNTIME_FILL_MS = 5_000
+/** A list a declared runtime is missing from is asked again sooner: the runtime may only be off. */
+const PARTIAL_TTL_MS = 5 * 60 * 1000
 
 export class OpencodeCatalog {
   private readonly models = new CachedProbe(MODELS_TTL_MS, () => this.probeModels())
+  private retry: NodeJS.Timeout | null = null
   private readonly commandProbes = new CachedProbeMap<{ commands: SlashCommandDto[] }>(
     COMMANDS_TTL_MS,
     (cwd) => this.probeCommands(cwd),
@@ -63,9 +68,12 @@ export class OpencodeCatalog {
     private readonly executable: () => Promise<string>,
     /** Providers declared in Sillage: a probe without them would miss their models. */
     private readonly declared: () => Record<string, unknown> = () => ({}),
+    private readonly timing = { runtimeFillMs: RUNTIME_FILL_MS, partialTtlMs: PARTIAL_TTL_MS },
   ) {}
 
   invalidate(): void {
+    if (this.retry) clearTimeout(this.retry)
+    this.retry = null
     this.models.invalidate()
     this.commandProbes.invalidate()
   }
@@ -79,8 +87,23 @@ export class OpencodeCatalog {
   }
 
   private async probeModels(): Promise<Listing> {
-    return withProbeServer(await this.executable(), homedir(), (server, generation) =>
-      generation === 2 ? listing2(server) : listing1(server), this.declared())
+    const declared = this.declared()
+    // OpenCode asks a declared runtime for its models, and lists them once it has answered.
+    const runtimes = Object.keys(declared).filter((id) => (OPENCODE_RUNTIME_KINDS as readonly string[]).includes(id))
+    const listing = await withProbeServer(await this.executable(), homedir(), (server, generation) =>
+      generation === 2 ? listing2(server, runtimes, this.timing.runtimeFillMs) : listing1(server), declared)
+    if (runtimes.some((id) => !listing.models.some((model) => model.provider === id))) this.retrySoon()
+    return listing
+  }
+
+  /** Without this, a runtime switched on later would wait an hour for its models to show. */
+  private retrySoon(): void {
+    if (this.retry) clearTimeout(this.retry)
+    this.retry = setTimeout(() => {
+      this.retry = null
+      this.models.invalidate()
+    }, this.timing.partialTtlMs)
+    this.retry.unref()
   }
 
   private async probeCommands(cwd: string): Promise<{ commands: SlashCommandDto[] }> {
@@ -124,9 +147,9 @@ async function listing1(server: OpencodeServer): Promise<Listing> {
  * credentials). Variants include `default`, which means the model's own settings: Sillage's
  * "no variant".
  */
-async function listing2(server: OpencodeServer): Promise<Listing> {
+async function listing2(server: OpencodeServer, runtimes: string[] = [], runtimeFillMs = 0): Promise<Listing> {
   const [models, fallback, agents, providers] = await Promise.all([
-    readModels2(server),
+    readModelsWith(server, runtimes, runtimeFillMs),
     server.get<{ data: ModelRef | null }>('/api/model/default'),
     readAgents2(server),
     // Names only: a failure leaves provider IDs as section titles.
@@ -148,6 +171,22 @@ async function listing2(server: OpencodeServer): Promise<Listing> {
       value: agent.id, label: agent.name, description: agent.description ?? null, mode: agent.mode, hidden: agent.hidden,
     })),
   }
+}
+
+/**
+ * The list fills in passes and no event says when it is whole. Probed 2.5.1: models of connected
+ * and declared providers are in the first list that is not empty, but those of a runtime whose
+ * address Sillage declares (Ollama, LM Studio, vLLM) only come once it has answered, seconds later
+ * on a slow link, and never when it is off. Read until each has a model, or give up.
+ */
+async function readModelsWith(server: OpencodeServer, runtimes: string[], fillMs: number): Promise<ModelInfo[]> {
+  let models = await readModels2(server)
+  const deadline = Date.now() + fillMs
+  while (runtimes.some((id) => !models.some((model) => model.providerID === id)) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    models = (await server.get<{ data: ModelInfo[] }>('/api/model')).data
+  }
+  return models
 }
 
 /**

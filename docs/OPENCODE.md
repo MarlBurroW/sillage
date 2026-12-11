@@ -229,7 +229,8 @@ stays until the last pending attempt expires. OpenCode keeps the credentials in 
 database for the machine's user. Sillage relays a key once and never reads
 `GET /api/credential`, which returns keys in clear text (probed 2.4.2). A fresh
 server knows no integration until its list has loaded ("Integration not found"):
-the list is read first.
+the list is read first, and until it stops growing, since it fills in passes (333,
+339, then 340 entries within a second on 2.5.1).
 
 **Custom endpoints** (the Custom tab) live in Sillage's database (`app_settings`,
 `opencodeCustomProviders`) and reach every OpenCode server Sillage starts (catalog
@@ -241,7 +242,11 @@ Ollama, LM Studio or vLLM on another machine (`providers.<runtime>.settings.base
 OpenCode discovers their models itself, and finds the local ones with no entry).
 Declared providers show up as integrations with a key method, so their key connects
 like any other. "Detect" reads the model list from the endpoint itself
-(`/models`, or Ollama's `/api/tags`). Saving or removing one closes the kept server
+(`/models`, or Ollama's `/api/tags`). The model list fills in passes too: a
+declared provider's models are in the first list that is not empty, a declared
+runtime's only once it has answered. The catalog probe waits up to five seconds for
+them, and a list a runtime is missing from (it may only be off) is read again after
+five minutes instead of an hour. Saving or removing one closes the kept server
 and drops the catalogs; a running conversation gets the change when it next starts
 its server (the providers are part of its launch configuration, so `applyConfig`
 asks for a restart instead of patching a server that lacks them).

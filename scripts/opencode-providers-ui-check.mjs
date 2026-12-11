@@ -229,7 +229,8 @@ try {
     // 8. Everything disconnected again, after confirmation: the next viewport starts clean.
     await page.getByRole('tab', { name: 'Connectés' }).click()
     await page.getByText('GOOGLE_CLOUD_PROJECT').waitFor()
-    assert.equal(await row('Acme Local').count(), 0)
+    // The list is read again from an OpenCode started without the endpoint: its row leaves then.
+    await row('Acme Local').waitFor({ state: 'detached' })
     for (let left = await page.getByRole('button', { name: 'Déconnecter' }).count(); left > 0; left--) {
       await page.getByRole('button', { name: 'Déconnecter' }).first().click()
       await page.getByRole('alertdialog').or(dialog).getByRole('button', { name: 'Déconnecter' }).click()
