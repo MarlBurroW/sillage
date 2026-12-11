@@ -23,7 +23,7 @@ Accounts belong to the Sillage account that registered them. Nobody else sees th
 | Grok Build | {{ui:settings.section.grokAccounts}} | A Grok subscription through a device code, or an xAI API key |
 | GitHub Copilot CLI | {{ui:settings.section.copilotAccounts}} | A GitHub account through a device code |
 | Google Antigravity | {{ui:settings.section.antigravityAccounts}} | A Google account, a Gemini API key, or Google Cloud credentials |
-| OpenCode | {{ui:settings.section.opencodeProviders}} | An API key per provider, connected by an administrator |
+| OpenCode | {{ui:settings.section.opencodeProviders}} | Per provider, an API key, a sign-in or credentials already on the machine, and endpoints of your own; connected by an administrator |
 
 Conversations that do not pick an account use the CLI's own sign-in on the machine: see [connect-agents](connect-agents.md).
 
@@ -65,12 +65,31 @@ Deleting an Antigravity account stops its running sessions and removes its sign-
 
 ## Connect an OpenCode provider
 
-OpenCode works with providers rather than accounts, and a provider serves every conversation on the machine. Only an administrator sees this page.
+OpenCode works with providers rather than accounts, and a provider serves every conversation on the machine. Only an administrator sees this page. It needs OpenCode 2: with OpenCode 1, run `opencode auth login` in a terminal.
 
 1. Open {{ui:settings.title > settings.section.opencodeProviders}} and click {{ui:opencodeProviders.connect.open}}.
-2. Search for the {{ui:opencodeProviders.provider.label}}, paste the {{ui:opencodeProviders.key.label}} and optionally a {{ui:opencodeProviders.name.label}} to tell several keys apart. Click {{ui:opencodeProviders.connect.action}}.
+2. Search for the {{ui:opencodeProviders.provider.label}}. The list is OpenCode's own catalog, more than 300 providers: Anthropic, OpenAI, OpenRouter, NanoGPT, GitHub Copilot, Amazon Bedrock, Google Vertex and so on.
+3. When the provider offers several, choose the {{ui:opencodeProviders.method.label}}:
+   - {{ui:opencodeProviders.method.key}}: paste the key. A few providers ask for a detail besides, such as an Azure resource name.
+   - {{ui:opencodeProviders.method.oauth}}: click {{ui:opencodeProviders.connect.continue}}, then {{ui:opencodeProviders.attempt.open}}. With a device code (GitHub Copilot, ChatGPT, xAI), type the code shown in the window on the provider's page: the window closes by itself once you approve. With a browser sign-in on a remote server, the sign-in ends on a page your browser cannot reach: copy its complete address into {{ui:opencodeProviders.attempt.redirect}} and click {{ui:opencodeProviders.attempt.submit}}. On Desktop, it normally completes by itself.
+   - {{ui:opencodeProviders.method.external}}: credentials already set up on the machine, such as an AWS profile or Google Cloud's Application Default Credentials.
+4. Optionally type a {{ui:opencodeProviders.name.label}} to tell several accounts apart, then confirm.
 
-OpenCode keeps the key on the machine, for every conversation and for its own terminal interface; Sillage passes it on once and does not keep it. Sign-in methods other than an API key (ChatGPT, GitHub Copilot, an OpenCode account) go through `opencode auth login` in a terminal. {{ui:opencodeProviders.disconnect.action}} makes OpenCode forget a key: its models disappear from every conversation. Without any provider, OpenCode only offers its free models.
+A provider can hold several accounts. With more than one, the account OpenCode uses is marked {{ui:opencodeProviders.active}}: {{ui:opencodeProviders.activate.action}} switches to another, for every conversation. {{ui:opencodeProviders.rename.action}} changes an account's name, and {{ui:opencodeProviders.needsAuth}} marks a sign-in that expired: connect the provider again. A provider that OpenCode reads from an environment variable is listed as {{ui:opencodeProviders.method.env}}, without actions.
+
+OpenCode keeps each credential on the machine, for every conversation and for its own terminal interface; Sillage passes a key on once and does not keep it. {{ui:opencodeProviders.disconnect.action}} makes OpenCode forget an account: without another one, the provider's models disappear from every conversation. Without any provider, OpenCode only offers its free models.
+
+## Add your own endpoint to OpenCode
+
+The {{ui:opencodeProviders.tab.custom}} tab of the same page declares model servers that are not in OpenCode's catalog: a gateway you host, a provider whose API is compatible with OpenAI's or Anthropic's, or Ollama, LM Studio or vLLM on another machine. Running on the Sillage machine at their usual port, those three need no entry: OpenCode finds them by itself.
+
+1. Open the tab and click {{ui:opencodeProviders.custom.add.open}}.
+2. Choose the {{ui:opencodeProviders.custom.kind.label}}: a compatible API, or one of the three local runtimes.
+3. For a compatible API, type a {{ui:opencodeProviders.custom.name.label}}: its models are named after it, `acme/model`. Then type the {{ui:opencodeProviders.custom.address.label}}, which usually ends in `/v1`, and the {{ui:opencodeProviders.custom.key.label}} if the server asks for one.
+4. Click {{ui:opencodeProviders.custom.models.detect}} to read the models from the server, or type one model ID per line. A runtime needs no list: OpenCode reads its models itself.
+5. Click {{ui:opencodeProviders.custom.add.action}}.
+
+The endpoint then shows in the {{ui:opencodeProviders.tab.connected}} tab like any provider, and its models in the model choice of OpenCode conversations. A conversation that is already running sees a change when it next starts. Sillage keeps the address and the model list and gives them to OpenCode each time it starts one: nothing is written to OpenCode's own configuration file, so its terminal interface does not see these endpoints. The key goes to OpenCode, which keeps it like any other. {{ui:opencodeProviders.custom.remove.action}} takes the endpoint's models away and makes OpenCode forget its key.
 
 ## Choose the account of a conversation
 

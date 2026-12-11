@@ -2,10 +2,12 @@ import { eq } from 'drizzle-orm'
 import { appSettings, type Db } from '@sillage/db'
 import {
   cronScheduleSchema,
+  opencodeCustomProviderSchema,
   sanitizeAgentToolSettings,
   voiceSettingsFromDictation,
   voiceSettingsSchema,
   type AppSettingsDto,
+  type OpencodeCustomProviderDto,
   type VoiceSettings,
 } from '@sillage/protocol'
 import type { Config } from '../config.js'
@@ -130,6 +132,30 @@ export function writeRemoteAccess(db: Db, settings: RemoteAccessSettings): void 
   const serialized = JSON.stringify(settings)
   db.insert(appSettings)
     .values({ key: 'remoteAccess', value: serialized, updatedAt: now })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: serialized, updatedAt: now } })
+    .run()
+}
+
+/**
+ * Model endpoints declared for OpenCode (Settings › OpenCode providers); see
+ * `agents/opencode/custom-providers.ts`. Kept out of `AppSettingsDto`: entries are added and
+ * removed one at a time with their own checks, not patched by the generic settings form. An
+ * entry that no longer validates is dropped rather than handed to OpenCode.
+ */
+export function readOpencodeCustomProviders(db: Db): OpencodeCustomProviderDto[] {
+  const raw = readValue(db, 'opencodeCustomProviders')
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((entry) => {
+    const parsed = opencodeCustomProviderSchema.safeParse(entry)
+    return parsed.success ? [parsed.data] : []
+  })
+}
+
+export function writeOpencodeCustomProviders(db: Db, providers: OpencodeCustomProviderDto[]): void {
+  const now = Date.now()
+  const serialized = JSON.stringify(providers)
+  db.insert(appSettings)
+    .values({ key: 'opencodeCustomProviders', value: serialized, updatedAt: now })
     .onConflictDoUpdate({ target: appSettings.key, set: { value: serialized, updatedAt: now } })
     .run()
 }

@@ -17,6 +17,8 @@ export interface Opencode2Config {
   permissions: PermissionRule[]
   mcp: { servers: Record<string, Record<string, unknown>> }
   skills?: string[]
+  /** Providers declared in Sillage (Settings › OpenCode providers), in OpenCode's own shape. */
+  providers?: Record<string, unknown>
 }
 
 function toMcpEntry(server: McpServer): Record<string, unknown> {
@@ -42,7 +44,7 @@ function toPermissions({ config, skillRoots, readableDirs }: LaunchInputs): Perm
   ]
 }
 
-export function toOpencode2Config(inputs: LaunchInputs): Opencode2Config {
+export function toOpencode2Config(inputs: LaunchInputs, providers: Record<string, unknown> = {}): Opencode2Config {
   return {
     // Per-conversation servers must neither self-update nor publish.
     update: 'disable',
@@ -50,6 +52,7 @@ export function toOpencode2Config(inputs: LaunchInputs): Opencode2Config {
     permissions: toPermissions(inputs),
     mcp: { servers: Object.fromEntries(inputs.mcpServers.map((server) => [server.name, toMcpEntry(server)])) },
     ...(inputs.skillRoots.length > 0 ? { skills: inputs.skillRoots.map((root) => join(root, 'skills')) } : {}),
+    ...(Object.keys(providers).length > 0 ? { providers } : {}),
   }
 }
 

@@ -95,6 +95,7 @@ import { registerCopilotAccountRoutes } from './routes/copilot-accounts.js'
 import { registerHostLoginRoutes } from './routes/host-logins.js'
 import { HostLogins } from '../host-logins.js'
 import { registerOpencodeProviderRoutes } from './routes/opencode-providers.js'
+import { OpencodeCustomProviders } from '../agents/opencode/custom-providers.js'
 import type { AntigravityAccountStore } from '../antigravity-accounts/store.js'
 import { registerAttachmentRoutes } from './routes/attachments.js'
 import { registerAuthRoutes } from './routes/auth.js'
@@ -306,6 +307,8 @@ export async function buildApp(
     acquire: async (kind) => {
       const release = await sessions.prepareCliUpdate(kind)
       if (!release) return null
+      // The providers page keeps an OpenCode server for a moment: it must not hold the binary.
+      if (kind === 'opencode') (registry.adapter('opencode') as OpencodeAdapter).providers.reset()
       try {
         // A queued update may wait for hours; a manual upgrade meanwhile must not be undone.
         const installed = await registry.adapter(kind).cli.describe(true)
@@ -382,7 +385,14 @@ export async function buildApp(
   registerAntigravityAccountRoutes(app, antigravityAccounts.store, antigravityLogin)
   registerCopilotAccountRoutes(app, copilotAccounts.store, copilotLogin)
   registerHostLoginRoutes(app, new HostLogins({ codex: codexLogin, grok: grokLogin, copilot: copilotLogin }))
-  registerOpencodeProviderRoutes(app, (registry.adapter('opencode') as OpencodeAdapter).providers)
+  const opencode = registry.adapter('opencode') as OpencodeAdapter
+  const opencodeCustomProviders = new OpencodeCustomProviders(ctx.db, () => {
+    opencode.providers.reset()
+    opencode.invalidateCatalogs()
+  })
+  opencode.useDeclaredProviders(() => opencodeCustomProviders.config())
+  app.addHook('onClose', async () => { opencode.providers.close() })
+  registerOpencodeProviderRoutes(app, opencode.providers, opencodeCustomProviders)
   registerWorktreeRoutes(app, ctx, worktreeStatus, worktreeCleanup)
   registerCardRoutes(app, ctx, attachments, board)
   registerTopicRoutes(app, ctx, sessions.statusBus)

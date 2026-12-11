@@ -25,7 +25,7 @@ Les comptes appartiennent au compte Sillage qui les a enregistrés. Personne d�
 | Grok Build | **Comptes Grok** | Un abonnement Grok par code d’appareil, ou une clé d’API xAI |
 | GitHub Copilot CLI | **Comptes Copilot** | Un compte GitHub par code d’appareil |
 | Google Antigravity | **Comptes Antigravity** | Un compte Google, une clé d’API Gemini ou des identifiants Google Cloud |
-| OpenCode | **Fournisseurs OpenCode** | Une clé d’API par fournisseur, connectée par un administrateur |
+| OpenCode | **Fournisseurs OpenCode** | Par fournisseur, une clé d’API, une connexion ou des identifiants déjà sur la machine, et tes propres adresses ; connectés par un administrateur |
 
 Les conversations qui ne choisissent pas de compte utilisent la connexion propre du CLI sur la machine : voir [connect-agents](connect-agents.md).
 
@@ -67,12 +67,31 @@ Supprimer un compte Antigravity arrête ses sessions en cours et retire sa conne
 
 ## Connecter un fournisseur OpenCode
 
-OpenCode fonctionne avec des fournisseurs plutôt qu’avec des comptes, et un fournisseur sert toutes les conversations de la machine. Seul un administrateur voit cette page.
+OpenCode fonctionne avec des fournisseurs plutôt qu’avec des comptes, et un fournisseur sert toutes les conversations de la machine. Seul un administrateur voit cette page. Elle demande OpenCode 2 : avec OpenCode 1, lance `opencode auth login` dans un terminal.
 
 1. Ouvre **Réglages › Fournisseurs OpenCode** et clique sur **Connecter un fournisseur**.
-2. Cherche le **Fournisseur**, colle la **Clé API** et, si tu veux, un **Nom** pour distinguer plusieurs clés. Clique sur **Connecter**.
+2. Cherche le **Fournisseur**. La liste est le catalogue d’OpenCode, plus de 300 fournisseurs : Anthropic, OpenAI, OpenRouter, NanoGPT, GitHub Copilot, Amazon Bedrock, Google Vertex et ainsi de suite.
+3. Quand le fournisseur en propose plusieurs, choisis la **Méthode** :
+   - **Clé API** : colle la clé. Quelques fournisseurs demandent un détail en plus, comme le nom d’une ressource Azure.
+   - **Connexion** : clique sur **Continuer**, puis sur **Ouvrir la page**. Avec un code d’appareil (GitHub Copilot, ChatGPT, xAI), saisis sur la page du fournisseur le code affiché dans la fenêtre : elle se ferme toute seule après ton accord. Avec une connexion par le navigateur sur un serveur distant, la connexion se termine sur une page que ton navigateur ne peut pas joindre : copie son adresse complète dans **Adresse de la dernière page** et clique sur **Valider**. Sur Desktop, elle se termine normalement toute seule.
+   - **Externe** : des identifiants déjà configurés sur la machine, comme un profil AWS ou les identifiants par défaut de Google Cloud (Application Default Credentials).
+4. Saisis si tu veux un **Nom** pour distinguer plusieurs comptes, puis valide.
 
-OpenCode garde la clé sur la machine, pour toutes les conversations et pour sa propre interface de terminal ; Sillage la transmet une fois et ne la conserve pas. Les connexions autres qu’une clé d’API (ChatGPT, GitHub Copilot, un compte OpenCode) passent par `opencode auth login` dans un terminal. **Déconnecter** fait oublier une clé à OpenCode : ses modèles disparaissent de toutes les conversations. Sans aucun fournisseur, OpenCode ne propose que ses modèles gratuits.
+Un fournisseur peut avoir plusieurs comptes. Dès qu’il y en a plus d’un, celui qu’OpenCode utilise porte la mention **Utilisé** : **Utiliser ce compte** passe à un autre, pour toutes les conversations. **Renommer** change le nom d’un compte, et **À reconnecter** signale une connexion expirée : connecte de nouveau le fournisseur. Un fournisseur qu’OpenCode lit dans une variable d’environnement est listé comme **Variable**, sans action.
+
+OpenCode garde chaque identifiant sur la machine, pour toutes les conversations et pour sa propre interface de terminal ; Sillage transmet une clé une fois et ne la conserve pas. **Déconnecter** fait oublier un compte à OpenCode : s’il n’en reste pas d’autre, les modèles du fournisseur disparaissent de toutes les conversations. Sans aucun fournisseur, OpenCode ne propose que ses modèles gratuits.
+
+## Ajouter ta propre adresse à OpenCode
+
+L’onglet **Personnalisés** de la même page déclare des serveurs de modèles absents du catalogue d’OpenCode : une passerelle que tu héberges, un fournisseur dont l’API est compatible avec celle d’OpenAI ou d’Anthropic, ou bien Ollama, LM Studio ou vLLM sur une autre machine. Lancés sur la machine de Sillage à leur port habituel, ces trois-là n’ont besoin d’aucune entrée : OpenCode les trouve tout seul.
+
+1. Ouvre l’onglet et clique sur **Ajouter une adresse**.
+2. Choisis le **Type** : une API compatible, ou l’un des trois moteurs locaux.
+3. Pour une API compatible, saisis un **Nom** : ses modèles porteront ce nom, `acme/modèle`. Saisis ensuite l’**Adresse de l’API**, qui finit le plus souvent par `/v1`, et la **Clé API** si le serveur en demande une.
+4. Clique sur **Détecter** pour lire les modèles sur le serveur, ou saisis un identifiant de modèle par ligne. Un moteur local n’a pas besoin de liste : OpenCode lit ses modèles lui-même.
+5. Clique sur **Ajouter**.
+
+L’adresse apparaît alors dans l’onglet **Connectés** comme n’importe quel fournisseur, et ses modèles dans le choix de modèle des conversations OpenCode. Une conversation déjà lancée voit un changement à son prochain démarrage. Sillage garde l’adresse et la liste des modèles et les donne à OpenCode chaque fois qu’il en démarre un : rien n’est écrit dans le fichier de configuration d’OpenCode, donc son interface de terminal ne voit pas ces adresses. La clé va à OpenCode, qui la garde comme les autres. **Supprimer** retire les modèles de l’adresse et fait oublier sa clé à OpenCode.
 
 ## Choisir le compte d’une conversation
 

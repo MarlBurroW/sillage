@@ -59,7 +59,11 @@ export class OpencodeCatalog {
     (cwd) => resolve(cwd),
   )
 
-  constructor(private readonly executable: () => Promise<string>) {}
+  constructor(
+    private readonly executable: () => Promise<string>,
+    /** Providers declared in Sillage: a probe without them would miss their models. */
+    private readonly declared: () => Record<string, unknown> = () => ({}),
+  ) {}
 
   invalidate(): void {
     this.models.invalidate()
@@ -76,7 +80,7 @@ export class OpencodeCatalog {
 
   private async probeModels(): Promise<Listing> {
     return withProbeServer(await this.executable(), homedir(), (server, generation) =>
-      generation === 2 ? listing2(server) : listing1(server))
+      generation === 2 ? listing2(server) : listing1(server), this.declared())
   }
 
   private async probeCommands(cwd: string): Promise<{ commands: SlashCommandDto[] }> {
@@ -84,7 +88,7 @@ export class OpencodeCatalog {
       commands: usableSlashCommands(generation === 2
         ? toSlashCommands2(await readCommands2(server))
         : toSlashCommands(await server.get<Command[]>('/command'))),
-    }))
+    }), this.declared())
   }
 }
 

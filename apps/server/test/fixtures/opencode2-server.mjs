@@ -76,6 +76,8 @@ let integrationsLoaded = false
 const credentialsFile = join(dirname(process.argv[1]), 'credentials.json')
 let credentials = existsSync(credentialsFile) ? JSON.parse(readFileSync(credentialsFile, 'utf8')) : []
 const saveCredentials = () => writeFileSync(credentialsFile, JSON.stringify(credentials))
+/** Sign-ins in progress, by attempt. */
+const attempts = new Map()
 
 /** Captured shell output, set by scenarios: `{ "sh_1": "…" }`. */
 let shells = {}
@@ -146,7 +148,8 @@ const server = createServer((request, response) => {
       const untitled = { ...session('ses_untitled'), time: { created: 1, updated: 18 } }
       return json(response, 200, { data: query.get('directory') === process.cwd() ? [untitled, root] : [], cursor: {} })
     }
-    // Providers, in 2.4.2 shapes: saved credentials appear as connections, without their key.
+    // Providers, in 2.5.1 shapes: saved credentials appear as connections, without their secret,
+    // the active account of each provider first.
     if (route === 'GET /api/integration') {
       // Loaded lazily like 2.4.2: the first read is empty and starts the load.
       if (!integrationsLoaded) {
@@ -154,23 +157,103 @@ const server = createServer((request, response) => {
         return json(response, 200, located([]))
       }
       const connections = (id) => credentials.filter((credential) => credential.integrationID === id)
-        .map((credential) => ({ type: 'credential', id: credential.id, label: credential.label, method: 'key' }))
+        .sort((a, b) => Number(b.active) - Number(a.active))
+        .map((credential) => ({
+          type: 'credential', id: credential.id, label: credential.label, method: credential.method,
+          ...(credential.method === 'external' ? { status: { status: 'needs_auth', message: 'Claude Code is not logged in.' } } : {}),
+          ...(credential.method === 'oauth' ? { experimental: { identity: 'octocat' } } : {}),
+        }))
+      // Providers declared in the launch configuration are integrations too, with a key method.
+      const declared = Object.entries(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? '{}').providers ?? {})
+        .map(([id, provider]) => ({ id, name: provider.name ?? id, methods: [{ type: 'key', label: 'Manually enter API Key' }], connections: connections(id) }))
       return json(response, 200, located([
         { id: 'zeta', name: 'Zeta AI', methods: [{ type: 'key' }, { type: 'env', names: ['ZETA_API_KEY'] }], connections: connections('zeta') },
         { id: 'anthropic', name: 'Anthropic', methods: [{ type: 'key' }], connections: connections('anthropic') },
+        { id: 'azure', name: 'Azure', methods: [{ type: 'key', label: 'API key', form: [{ key: 'resourceName', title: 'Enter Azure Resource Name', required: true, type: 'string', placeholder: 'e.g. my-models' }] }], connections: connections('azure') },
+        { id: 'github-copilot', name: 'GitHub Copilot', methods: [{ type: 'env', names: ['GITHUB_TOKEN'] }, { type: 'oauth', id: 'device', label: 'Login with GitHub Copilot', form: [
+          { key: 'deploymentType', title: 'Select GitHub deployment type', required: true, type: 'string', options: [{ value: 'github.com', label: 'GitHub.com', description: 'Public' }, { value: 'enterprise', label: 'GitHub Enterprise' }] },
+          { key: 'enterpriseUrl', title: 'Enter your GitHub Enterprise URL or domain', required: true, when: [{ key: 'deploymentType', op: 'eq', value: 'enterprise' }], type: 'string' },
+        ] }], connections: connections('github-copilot') },
+        { id: 'openai', name: 'OpenAI', methods: [{ type: 'key' }, { type: 'oauth', id: 'chatgpt-browser', label: 'Sign in with ChatGPT' }, { type: 'oauth', id: 'pasted-code', label: 'Paste a code' }], connections: connections('openai') },
+        { id: 'claude-agent', name: 'Claude Agent', methods: [{ type: 'external', id: 'claude-login', label: 'Claude Code login (claude auth login)' }], connections: connections('claude-agent') },
+        { id: 'gcloud', name: 'Cloud Run', methods: [{ type: 'command', id: 'token', label: 'gcloud token', command: ['gcloud', 'auth', 'print-access-token'] }], connections: connections('gcloud') },
         { id: 'vertex', name: 'Vertex', methods: [{ type: 'external' }], connections: [{ type: 'env', name: 'GOOGLE_CLOUD_PROJECT' }] },
+        ...declared,
       ]))
     }
-    const connect = /^\/api\/integration\/([^/]+)\/connect\/key$/.exec(pathname)
+    const save = (integrationID, method, label, extra = {}) => {
+      for (const credential of credentials) if (credential.integrationID === integrationID) credential.active = false
+      credentials.push({ id: `cred_${credentials.length + 1}`, integrationID, label: label ?? integrationID, method, active: true, ...extra })
+      saveCredentials()
+    }
+    const connect = /^\/api\/integration\/([^/]+)\/connect\/(key|external)$/.exec(pathname)
     if (request.method === 'POST' && connect) {
       if (!integrationsLoaded) return json(response, 400, { _tag: 'InvalidRequestError', message: `Integration not found: ${connect[1]}` })
-      credentials.push({ id: `cred_${credentials.length + 1}`, integrationID: connect[1], label: body.label ?? connect[1], key: body.key })
-      saveCredentials()
+      if (connect[1] === 'azure' && !body.answer?.resourceName) {
+        return json(response, 400, { _tag: 'InvalidRequestError', message: 'Missing required form field: resourceName', kind: 'integration_authorization' })
+      }
+      save(connect[1], connect[2], body.label, connect[2] === 'key' ? { key: body.key } : {})
       return response.writeHead(204).end()
     }
-    const credential = /^\/api\/credential\/([^/]+)$/.exec(pathname)
-    if (request.method === 'DELETE' && credential) {
-      credentials = credentials.filter((entry) => entry.id !== credential[1])
+    // Sign-ins followed as attempts: they live in this process only, like a real server's.
+    const begin = /^\/api\/integration\/([^/]+)\/connect\/(oauth|command)$/.exec(pathname)
+    if (request.method === 'POST' && begin) {
+      if (begin[1] === 'github-copilot' && !body.answer?.deploymentType) {
+        return json(response, 400, { _tag: 'InvalidRequestError', message: 'Missing required form field: deploymentType', kind: 'integration_authorization' })
+      }
+      const attemptID = `con_${attempts.size + 1}`
+      const time = { created: Date.now(), expires: Date.now() + 600_000 }
+      attempts.set(attemptID, { integrationID: begin[1], label: body.label, polls: 0, methodID: body.methodID, kind: begin[2] })
+      if (begin[2] === 'command') return json(response, 200, located({ attemptID, time }))
+      const shape = body.methodID === 'device' ? { url: 'https://github.com/login/device', instructions: 'Enter code: 6D96-40AE', mode: 'auto' }
+        : body.methodID === 'pasted-code' ? { url: 'https://auth.example/authorize', instructions: 'Paste the code shown by the page.', mode: 'code' }
+        : { url: 'https://auth.openai.com/oauth/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback', instructions: 'Complete authorization in your browser.', notice: 'Requests on this plan follow the Unpaid Services Terms.', mode: 'auto', paste: true }
+      return json(response, 200, located({ attemptID, ...shape, time }))
+    }
+    const attemptRoute = /^\/api\/integration\/([^/]+)\/connect\/(oauth|command)\/([^/]+)(\/complete)?$/.exec(pathname)
+    if (attemptRoute) {
+      const attempt = attempts.get(attemptRoute[3])
+      if (!attempt) return json(response, 404, { _tag: 'IntegrationAttemptNotFoundError', message: 'Attempt not found' })
+      const time = { created: 1, expires: Date.now() + 600_000 }
+      if (request.method === 'DELETE') {
+        attempts.delete(attemptRoute[3])
+        return response.writeHead(204).end()
+      }
+      if (attemptRoute[4]) {
+        if (body.code === 'wrong') return json(response, 400, { _tag: 'InvalidRequestError', message: 'Invalid authorization code' })
+        // A pasted code stores the credential at once and the attempt is forgotten; a pasted
+        // redirect address only lets the automatic attempt finish, seen through its status.
+        if (attempt.methodID === 'pasted-code') {
+          save(attempt.integrationID, 'oauth', attempt.label)
+          attempts.delete(attemptRoute[3])
+        } else {
+          attempt.pasted = true
+        }
+        return response.writeHead(204).end()
+      }
+      // The device code is confirmed between two polls; a browser sign-in waits for its paste.
+      attempt.polls++
+      const done = attempt.methodID === 'device' || attempt.kind === 'command' ? attempt.polls >= 2 : attempt.pasted === true
+      if (!done) return json(response, 200, located({ status: 'pending', ...(attempt.kind === 'command' ? { message: 'Waiting for gcloud…' } : {}), time }))
+      save(attempt.integrationID, attempt.kind === 'command' ? 'key' : 'oauth', attempt.label)
+      attempts.delete(attemptRoute[3])
+      return json(response, 200, located({ status: 'complete', time }))
+    }
+    const credential = /^\/api\/credential\/([^/]+)(\/activate)?$/.exec(pathname)
+    if (credential) {
+      const entry = credentials.find((candidate) => candidate.id === credential[1])
+      if (request.method === 'DELETE') {
+        credentials = credentials.filter((candidate) => candidate.id !== credential[1])
+        // Like OpenCode, another account of the provider takes over.
+        const next = entry?.active ? credentials.find((candidate) => candidate.integrationID === entry.integrationID) : null
+        if (next) next.active = true
+      } else if (!entry) {
+        return json(response, 404, { _tag: 'NotFoundError', message: 'Credential not found' })
+      } else if (request.method === 'POST' && credential[2]) {
+        for (const candidate of credentials) if (candidate.integrationID === entry.integrationID) candidate.active = candidate === entry
+      } else if (request.method === 'PATCH') {
+        entry.label = body.label
+      }
       saveCredentials()
       return response.writeHead(204).end()
     }

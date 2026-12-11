@@ -34,6 +34,7 @@ import { registerClaudeAccountRoutes } from '../src/http/routes/claude-accounts.
 import { registerHostLoginRoutes } from '../src/http/routes/host-logins.js'
 import { HostLogins } from '../src/host-logins.js'
 import { registerOpencodeProviderRoutes } from '../src/http/routes/opencode-providers.js'
+import { OpencodeCustomProviders } from '../src/agents/opencode/custom-providers.js'
 import { registerConsumptionRoutes } from '../src/http/routes/consumption.js'
 import { TurnUsageRecorder } from '../src/consumption/recorder.js'
 import { PriceCatalog } from '../src/pricing/catalog.js'
@@ -107,7 +108,12 @@ async function harness(t: TestContext) {
   const provider = { hostState: async () => ({ state: 'connected' as const, identity: null }), startHostLogin: async () => device, status: () => device, cancel: async () => {} }
   registerHostLoginRoutes(app, new HostLogins({ codex: provider, grok: provider, copilot: provider }))
   // OpenCode is never started: what is checked is who may reach it.
-  registerOpencodeProviderRoutes(app, { list: async () => [], connectKey: async () => {}, disconnect: async () => {} })
+  const attempt = { id: 'con_1', url: null, instructions: null, notice: null, input: 'none' as const, expiresAt: 1 }
+  registerOpencodeProviderRoutes(app, {
+    list: async () => [{ id: 'anthropic', name: 'Anthropic', methods: [], connections: [], custom: false }],
+    connect: async () => {}, begin: async () => attempt, status: async () => ({ status: 'pending' as const, message: null }),
+    complete: async () => {}, cancel: async () => {}, disconnect: async () => {}, disconnectAll: async () => {}, activate: async () => {}, rename: async () => {},
+  }, new OpencodeCustomProviders(db, () => {}))
   // Prices never leave the test: what is checked is who may ask for them.
   registerConsumptionRoutes(app, ctx, new PriceCatalog(db, async () => { throw new Error('offline') }), new TurnUsageRecorder(db))
   // No browser is ever launched here: what is checked is who may reach each profile.
@@ -176,12 +182,64 @@ test('consumption is read by every account; the instance price list is refreshed
 
 test('OpenCode providers serve the whole machine: administrators only, even to read', async (t) => {
   const { call } = await harness(t)
-  const routes = [['GET', '/api/opencode/providers'], ['POST', '/api/opencode/providers/anthropic/key'], ['DELETE', '/api/opencode/credentials/cred_1']] as const
-  for (const [method, url] of routes) {
-    const payload = method === 'POST' ? { key: 'sk-typed' } : undefined
+  const acme = { id: 'acme', name: 'Acme', kind: 'openai', baseUrl: 'http://127.0.0.1:9/v1', models: ['tiny'] }
+  const routes = [
+    ['GET', '/api/opencode/providers'],
+    ['POST', '/api/opencode/providers/anthropic/connect', { method: 'key', key: 'sk-typed' }],
+    ['POST', '/api/opencode/providers/openai/attempts', { method: 'oauth', methodId: 'device' }],
+    ['GET', '/api/opencode/attempts/con_1'],
+    ['POST', '/api/opencode/attempts/con_1/complete', { code: '1234' }],
+    ['DELETE', '/api/opencode/attempts/con_1'],
+    ['POST', '/api/opencode/credentials/cred_1/activate'],
+    ['PATCH', '/api/opencode/credentials/cred_1', { label: 'Work' }],
+    ['DELETE', '/api/opencode/credentials/cred_1'],
+    // Endpoints declared for OpenCode are global configuration too.
+    ['GET', '/api/opencode/custom-providers'],
+    ['PUT', '/api/opencode/custom-providers/acme', { provider: acme }],
+    ['DELETE', '/api/opencode/custom-providers/acme'],
+  ] as const
+  for (const [method, url, payload] of routes) {
+    // Refused before anything is read, a body that would not validate included.
+    for (const user of ['owner', 'member']) {
+      assert.equal((await call(user, method, url, payload)).code, 'admin_only', `${user} ${url}`)
+      if (payload) assert.equal((await call(user, method, url, {})).code, 'admin_only', `${user} ${url} without a body`)
+    }
     assert.ok([200, 204].includes((await call('admin', method, url, payload)).status), url)
-    for (const user of ['owner', 'member']) assert.equal((await call(user, method, url, payload)).code, 'admin_only', `${user} ${url}`)
   }
+  // The request to an endpoint leaves from the server: nobody else may aim it.
+  for (const user of ['owner', 'member']) {
+    assert.equal((await call(user, 'POST', '/api/opencode/endpoint-models', { kind: 'openai', baseUrl: 'http://127.0.0.1:9/v1' })).code, 'admin_only')
+  }
+})
+
+test('an endpoint declared for OpenCode: its ID is its own, its key goes to OpenCode, its accounts leave with it', async (t) => {
+  const { call, db } = await harness(t)
+  const acme = { id: 'acme', name: 'Acme', kind: 'openai', baseUrl: 'http://127.0.0.1:9/v1/', models: ['tiny', 'tiny', 'qwen3-coder'] }
+  const put = (provider: Record<string, unknown>, extra: Record<string, unknown> = {}) => call('admin', 'PUT', `/api/opencode/custom-providers/${String(provider.id)}`, { provider, ...extra })
+
+  // OpenCode's catalog already has an `anthropic`: declaring one would be merged into it.
+  assert.equal((await put({ ...acme, id: 'anthropic' })).code, 'opencode_provider_id_taken')
+  // A runtime keeps OpenCode's ID, and nothing else may take it.
+  assert.equal((await put({ ...acme, id: 'ollama' })).status, 400)
+  assert.equal((await put({ id: 'remote', name: 'Ollama', kind: 'ollama', baseUrl: 'http://gpu:11434/v1', models: [] })).status, 400)
+  assert.equal((await put({ ...acme, models: [] })).status, 400)
+  assert.equal((await put({ ...acme, baseUrl: 'ftp://nope' })).status, 400)
+  assert.equal((await call('admin', 'PUT', '/api/opencode/custom-providers/other', { provider: acme })).status, 400)
+
+  assert.equal((await put(acme, { key: 'sk-acme' })).status, 204)
+  assert.equal((await put({ id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: 'http://gpu:11434/v1', models: ['ignored'] })).status, 204)
+  const custom = new OpencodeCustomProviders(db, () => {})
+  assert.deepEqual(custom.list(), [
+    { ...acme, baseUrl: 'http://127.0.0.1:9/v1', models: ['tiny', 'qwen3-coder'] },
+    { id: 'ollama', name: 'Ollama', kind: 'ollama', baseUrl: 'http://gpu:11434/v1', models: [] },
+  ])
+  // Saving again replaces the entry, whatever the catalog now says of its ID.
+  assert.equal((await put({ ...acme, name: 'Acme 2' })).status, 204)
+  assert.deepEqual(custom.list().map((provider) => provider.name), ['Acme 2', 'Ollama'])
+
+  assert.equal((await call('admin', 'DELETE', '/api/opencode/custom-providers/acme')).status, 204)
+  assert.equal((await call('admin', 'DELETE', '/api/opencode/custom-providers/acme')).status, 404)
+  assert.deepEqual(Object.keys(custom.config()), ['ollama'])
 })
 
 test('moving a session is work: its owner may choose a visible project, regardless of project ownership or admin role', async t => {

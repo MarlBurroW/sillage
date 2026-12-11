@@ -199,17 +199,57 @@ Probed on 2.4.1, data directories isolated.
 ## Providers
 
 On 2.x, Settings › OpenCode providers (administrators: a connection serves the
-whole machine) lists the providers (`GET /api/integration`, connected first, an
-environment variable counting), connects one with an API key
-(`POST /api/integration/{id}/connect/key`) and disconnects a saved credential
-(`DELETE /api/credential/{id}`), on a disposable server like the catalogs, which
-are then read again. OpenCode keeps the credential in its database for the
-machine's user. Sillage relays the key once and never reads
+whole machine) drives OpenCode's own integration API, so every provider of its
+catalog (339 on 2.5.1) connects from Sillage by any method OpenCode offers:
+
+- **API key** (`POST /api/integration/{id}/connect/key`), with the form fields a
+  method declares (an Azure resource name, a Cloudflare account) rendered from their
+  description and sent as `answer`.
+- **Sign-in** (`…/connect/oauth`): OpenCode answers with an attempt (`url`,
+  `instructions`, `mode`). A device code is shown with its page and the attempt
+  polled until it completes; a browser sign-in (`mode: auto`) ends on a localhost
+  callback of the host, so on a remote server its landing address is pasted back
+  (`POST …/connect/oauth/{attempt}/complete`), as is a code the page shows
+  (`mode: code`). An attempt's `notice` (the terms a provider attaches to a plan,
+  added upstream for Google AI Ultra; absent from 2.5.1) is shown under the
+  instructions when OpenCode sends one.
+- **External** (`…/connect/external`): credentials already on the machine (AWS
+  profile, Google ADC, the Claude Code sign-in).
+- **Command** (`…/connect/command`): modelled like a sign-in attempt; no provider of
+  the 2.5.1 catalog uses it.
+
+A provider holds several credentials: the first of `connections` is the one OpenCode
+uses (`POST /api/credential/{id}/activate` moves one to the head), `PATCH` renames,
+`DELETE` forgets. A credential whose sign-in expired carries `needsAuth`; an
+environment variable counts as a read-only connection.
+
+`OpencodeProviders` keeps one OpenCode server for these calls, closed after 20
+seconds without one: an attempt lives in the process that began it, so the server
+stays until the last pending attempt expires. OpenCode keeps the credentials in its
+database for the machine's user. Sillage relays a key once and never reads
 `GET /api/credential`, which returns keys in clear text (probed 2.4.2). A fresh
 server knows no integration until its list has loaded ("Integration not found"):
-the list is read first. OAuth and device-code methods (ChatGPT, Copilot, OpenCode
-account) and per-account isolation are not offered yet; 1.x keeps
-`opencode auth login`.
+the list is read first.
+
+**Custom endpoints** (the Custom tab) live in Sillage's database (`app_settings`,
+`opencodeCustomProviders`) and reach every OpenCode server Sillage starts (catalog
+probes, the providers server, conversations) as `providers` in
+`OPENCODE_CONFIG_CONTENT`, never in `~/.config/opencode`: an OpenAI- or
+Anthropic-compatible server (`package: @opencode/ai/providers/openai-compatible` or
+`anthropic-compatible`, `settings.baseURL`, the listed models), or the address of an
+Ollama, LM Studio or vLLM on another machine (`providers.<runtime>.settings.baseURL`;
+OpenCode discovers their models itself, and finds the local ones with no entry).
+Declared providers show up as integrations with a key method, so their key connects
+like any other. "Detect" reads the model list from the endpoint itself
+(`/models`, or Ollama's `/api/tags`). Saving or removing one closes the kept server
+and drops the catalogs; a running conversation gets the change when it next starts
+its server (the providers are part of its launch configuration, so `applyConfig`
+asks for a restart instead of patching a server that lacks them).
+
+Not offered: per-account isolation (one set of credentials per machine user), a
+choice of which models of a provider are listed, and DigitalOcean's browser sign-in
+from a remote browser (it has no paste fallback). GitLab's sign-in needs port 8080
+free on the host. 1.x keeps `opencode auth login`.
 
 ## Failures and usage limits
 
@@ -224,8 +264,7 @@ no account was run out of quota.
 
 ## Outside the scope so far
 
-Signing in to providers by OAuth or device code, and cumulative cost, on both
-majors. On 1.x: MCP elicitations, background tasks and
+Cumulative cost, on both majors. On 1.x: MCP elicitations, background tasks and
 importing native sessions. On 2.x: tool titles (the stream carries none), the plan
 panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown as
 one call.

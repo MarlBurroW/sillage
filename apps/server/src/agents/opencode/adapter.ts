@@ -68,18 +68,29 @@ export class OpencodeAdapter implements AgentAdapter {
   readonly cli: CliBinary
   /** Model providers connected to OpenCode 2 (Settings › OpenCode providers). */
   readonly providers: OpencodeProviders
+  /** Providers declared in Sillage, as OpenCode's `providers` configuration; none until the app wires its store. */
+  private declared: () => Record<string, unknown> = () => ({})
 
   constructor(config: Config) {
     this.binary = configuredBinary(config.agents.opencode.binary, config.paths.agents)
     this.cli = new CliBinary('opencode', this.label, this.binary, config.agents.opencode.enabled, config.paths.agents)
-    this.catalog = new OpencodeCatalog(() => this.cli.executable())
-    this.providers = new OpencodeProviders(() => this.cli.executable(), () => this.invalidateCatalogs())
+    this.catalog = new OpencodeCatalog(() => this.cli.executable(), () => this.declared())
+    this.providers = new OpencodeProviders(() => this.cli.executable(), () => this.invalidateCatalogs(), () => this.declared())
+  }
+
+  /**
+   * Where declared providers come from. They live in Sillage's database, which adapters are built
+   * without: every conversation, catalog and providers-page server started from here on receives
+   * them in its launch configuration.
+   */
+  useDeclaredProviders(read: () => Record<string, unknown>): void {
+    this.declared = read
   }
 
   invalidateCatalogs(): void { this.catalog.invalidate() }
 
   createRunner(ctx: RunnerContext): AgentRunner {
-    return new OpencodeRunnerSwitch(ctx)
+    return new OpencodeRunnerSwitch(ctx, () => this.declared())
   }
 
   /**

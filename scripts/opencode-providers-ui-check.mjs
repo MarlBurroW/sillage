@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,18 +10,19 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// Settings › OpenCode providers: connected providers listed (an environment variable included),
-// a provider picked in a window and connected with a typed key that goes out once, then
-// disconnected after confirmation. Disposable database and servers; the provider routes are
-// mocked, so no OpenCode starts.
+// Settings › OpenCode providers, through the real routes and a fake OpenCode 2 server (the tests'
+// fixture): a provider connected by key, with the details its method asks, by device code and by
+// a browser sign-in whose landing address is pasted back; several accounts of one provider; then
+// a custom endpoint whose models are detected, which OpenCode receives in its launch
+// configuration. Disposable database and servers; no real provider is contacted.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
-const require = createRequire(join(serverDir, 'package.json'))
 const data = await mkdtemp(join(tmpdir(), 'sillage-opencode-providers-ui-'))
-const shots = join(root, '.artifacts')
+const shots = process.env.OPENCODE_PROVIDERS_SHOTS ?? join(root, '.artifacts')
 const children = []
 let browser
+let endpoint
 
 async function port() {
   const socket = createServer().listen(0, '127.0.0.1')
@@ -51,10 +52,30 @@ async function ready(url, child) {
 }
 
 try {
+  await mkdir(shots, { recursive: true })
+  // The fake OpenCode keeps its credentials and its launch configuration beside itself.
+  const opencode = join(data, 'opencode.mjs')
+  await copyFile(join(serverDir, 'test/fixtures/opencode2-server.mjs'), opencode)
+  await chmod(opencode, 0o700)
+  const launched = async () => JSON.parse(await readFile(join(data, 'launch.json'), 'utf8')).config
+  const sentToOpencode = async () => (await readFile(join(data, 'http.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+
+  // A server speaking OpenAI's API, for the endpoint declared below: it lists two models.
+  const asked = []
+  endpoint = createHttpServer((request, response) => {
+    asked.push([request.url, request.headers.authorization ?? null])
+    response.setHeader('content-type', 'application/json')
+    response.end(JSON.stringify({ data: [{ id: 'qwen3-coder' }, { id: 'tiny' }] }))
+  }).listen(0, '127.0.0.1')
+  await once(endpoint, 'listening')
+  const endpointUrl = `http://127.0.0.1:${endpoint.address().port}/v1`
+
   const [apiPort, webPort] = await Promise.all([port(), port()])
   const config = join(data, 'config.toml')
-  await writeFile(config, '[agents.claude]\nenabled = false\n[agents.codex]\nenabled = false\n')
-  const env = { ...process.env, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1', SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, 'data'), SILLAGE_WEB_ROOT: join(data, 'web') }
+  await writeFile(config, `[agents.claude]\nenabled = false\n[agents.codex]\nenabled = false\n[agents.opencode]\nbinary = ${JSON.stringify(opencode)}\n`)
+  // A scratch server must not take itself for the installed one (update channel, install folder).
+  const { SILLAGE_INSTALL_DIR: _install, SILLAGE_UPDATE_CHANNEL: _channel, ...inherited } = process.env
+  const env = { ...inherited, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1', SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, 'data'), SILLAGE_WEB_ROOT: join(data, 'web') }
   const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
   assert.equal((await once(seed, 'exit'))[0], 0, seed.diagnostics)
 
@@ -66,25 +87,8 @@ try {
   browser = await chromium.launch()
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const phone = viewport.width < 600
+    const shot = (name, options = {}) => page.screenshot({ path: join(shots, `opencode-providers-${name}-${phone ? 'phone' : 'desktop'}.png`), ...options })
     const context = await browser.newContext({ viewport, locale: 'fr-FR', serviceWorkers: 'block', hasTouch: phone, isMobile: phone })
-    let credentials = []
-    const requests = []
-    const providers = () => [
-      { id: 'vertex', name: 'Vertex', acceptsKey: false, connections: [{ type: 'env', name: 'GOOGLE_CLOUD_PROJECT' }] },
-      { id: 'anthropic', name: 'Anthropic', acceptsKey: true, connections: credentials },
-      { id: 'openrouter', name: 'OpenRouter', acceptsKey: true, connections: [] },
-    ]
-    await context.route('**/api/opencode/providers', (route) => route.fulfill({ json: { providers: providers() } }))
-    await context.route('**/api/opencode/providers/*/key', (route) => {
-      requests.push([route.request().method(), new URL(route.request().url()).pathname, route.request().postDataJSON()])
-      credentials = [{ type: 'credential', id: 'cred_1', label: 'Travail', method: 'key' }]
-      return route.fulfill({ status: 204 })
-    })
-    await context.route('**/api/opencode/credentials/*', (route) => {
-      requests.push([route.request().method(), new URL(route.request().url()).pathname, null])
-      credentials = []
-      return route.fulfill({ status: 204 })
-    })
     await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
     assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
 
@@ -97,36 +101,148 @@ try {
     await page.getByText('GOOGLE_CLOUD_PROJECT').waitFor()
     assert.equal(await page.getByRole('button', { name: 'Déconnecter' }).count(), 0)
 
-    await page.getByRole('button', { name: 'Connecter un fournisseur' }).first().click()
     const dialog = page.getByRole('dialog')
+    const row = (text) => page.getByRole('listitem').filter({ hasText: text })
+    const openConnect = async (search, name) => {
+      await page.getByRole('button', { name: 'Connecter un fournisseur' }).first().click()
+      await dialog.waitFor()
+      await dialog.getByLabel('Fournisseur').first().fill(search)
+      await dialog.getByRole('option', { name }).click()
+    }
+
+    // 1. An API key, typed once. A provider with nothing to start from here is not offered.
+    await page.getByRole('button', { name: 'Connecter un fournisseur' }).first().click()
     await dialog.waitFor()
-    // Only providers taking a key, filtered by the search.
     assert.equal(await dialog.getByRole('option', { name: /Vertex/ }).count(), 0)
     await dialog.getByLabel('Fournisseur').first().fill('anth')
     assert.equal(await dialog.getByRole('option').count(), 1)
     await dialog.getByRole('option', { name: /Anthropic/ }).click()
     await dialog.getByLabel('Clé API Anthropic').fill('sk-ant-typed')
     await dialog.getByLabel('Nom').fill('Travail')
-    await page.screenshot({ path: join(shots, `opencode-providers-connect-${phone ? 'phone' : 'desktop'}.png`) })
+    await shot('key')
     await dialog.getByRole('button', { name: 'Connecter', exact: true }).click()
     await dialog.waitFor({ state: 'detached' })
-    assert.deepEqual(requests.shift(), ['POST', '/api/opencode/providers/anthropic/key', { key: 'sk-ant-typed', label: 'Travail' }])
-
-    await page.getByText('Travail', { exact: true }).waitFor()
+    await row('Anthropic').getByText('Travail', { exact: true }).waitFor()
     // The key never comes back to the page.
     assert.equal((await page.content()).includes('sk-ant-typed'), false)
-    await page.screenshot({ path: join(shots, `opencode-providers-${phone ? 'phone' : 'desktop'}.png`), fullPage: true })
 
-    await page.getByRole('button', { name: 'Déconnecter' }).click()
-    await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Déconnecter' }).click()
-    await page.getByText('Travail', { exact: true }).waitFor({ state: 'detached' })
-    assert.deepEqual(requests.shift(), ['DELETE', '/api/opencode/credentials/cred_1', null])
+    // 2. What the method asks besides the key (an Azure resource name) is asked, and required.
+    await openConnect('azu', /Azure/)
+    await dialog.getByLabel('Clé API Azure').fill('azure-key')
+    assert.equal(await dialog.getByRole('button', { name: 'Connecter', exact: true }).isDisabled(), true)
+    await dialog.getByLabel('Enter Azure Resource Name').fill('my-models')
+    await dialog.getByRole('button', { name: 'Connecter', exact: true }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await row('Azure').waitFor()
+    assert.deepEqual((await sentToOpencode()).findLast((request) => request.path === '/api/integration/azure/connect/key').body,
+      { key: 'azure-key', answer: { resourceName: 'my-models' } })
+
+    // 3. A device code: the code to type and the page to open, then the wait ends by itself.
+    await openConnect('copilot', /GitHub Copilot/)
+    await dialog.getByText('Login with GitHub Copilot').waitFor()
+    // The second field only shows for an enterprise deployment.
+    assert.equal(await dialog.getByLabel('Enter your GitHub Enterprise URL or domain').count(), 0)
+    await dialog.getByLabel('Nom').fill('Perso')
+    await dialog.getByRole('button', { name: 'Continuer' }).click()
+    await dialog.getByText('6D96-40AE').waitFor()
+    assert.equal(await dialog.getByRole('link', { name: 'Ouvrir la page' }).getAttribute('href'), 'https://github.com/login/device')
+    await shot('device-code')
+    await dialog.waitFor({ state: 'detached', timeout: 15_000 })
+    await row('GitHub Copilot').getByText('octocat').waitFor()
+
+    // 4. A browser sign-in that ends on the server's own localhost: its address is pasted back.
+    await openConnect('openai', /OpenAI/)
+    await dialog.getByRole('radio', { name: /Sign in with ChatGPT/ }).click()
+    await shot('methods')
+    await dialog.getByRole('button', { name: 'Continuer' }).click()
+    // The terms the provider attaches to this sign-in are shown before the page is opened.
+    await dialog.getByText('Requests on this plan follow the Unpaid Services Terms.').waitFor()
+    await dialog.getByLabel('Adresse de la dernière page').fill('http://localhost:1455/auth/callback?code=abc')
+    await shot('redirect')
+    await dialog.getByRole('button', { name: 'Valider' }).click()
+    await dialog.waitFor({ state: 'detached', timeout: 15_000 })
+    await row('OpenAI').waitFor()
+
+    // 5. A second account of a provider: the one in use is marked, and can be changed and renamed.
+    await openConnect('anth', /Anthropic/)
+    await dialog.getByLabel('Clé API Anthropic').fill('sk-ant-second')
+    await dialog.getByLabel('Nom').fill('Maison')
+    await dialog.getByRole('button', { name: 'Connecter', exact: true }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await row('Maison').getByText('Utilisé').waitFor()
+    assert.equal(await row('Travail').getByText('Utilisé').count(), 0)
+    await row('Travail').getByRole('button', { name: 'Utiliser ce compte' }).click()
+    await row('Travail').getByText('Utilisé').waitFor()
+    await row('Travail').getByRole('button', { name: 'Renommer' }).click()
+    await dialog.getByLabel('Nom').fill('Bureau')
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await row('Bureau').getByText('Utilisé').waitFor()
+    await shot('connected', { fullPage: true })
+
+    // 6. A custom endpoint: its models are read from it, then OpenCode receives it at launch.
+    await page.getByRole('tab', { name: 'Personnalisés' }).click()
+    await page.getByText('Aucune adresse personnalisée').waitFor()
+    await page.getByRole('button', { name: 'Ajouter une adresse' }).first().click()
+    await dialog.waitFor()
+    await dialog.getByLabel('Nom').fill('Acme Local')
+    await dialog.getByText('acme-local/…').waitFor()
+    await dialog.getByLabel('Adresse de l’API').fill(endpointUrl)
+    await dialog.getByLabel('Clé API').fill('sk-acme')
+    await dialog.getByRole('button', { name: 'Détecter' }).click()
+    await dialog.getByText('2 modèles trouvés.').waitFor()
+    assert.equal(await dialog.getByLabel('Modèles').inputValue(), 'qwen3-coder\ntiny')
+    // The typed key is used to ask, as it will be to answer.
+    assert.deepEqual(asked.at(-1), ['/v1/models', 'Bearer sk-acme'])
+    await shot('custom-add')
+    await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await row('Acme Local').getByText('2 modèles').waitFor()
+    await shot('custom', { fullPage: true })
+    // Declared, and connected with its key like any provider.
+    await page.getByRole('tab', { name: 'Connectés' }).click()
+    await row('Acme Local').getByText('Clé API').waitFor()
+    assert.deepEqual((await launched()).providers['acme-local'], {
+      name: 'Acme Local', package: '@opencode/ai/providers/openai-compatible', settings: { baseURL: endpointUrl }, models: { 'qwen3-coder': {}, tiny: {} },
+    })
+    assert.deepEqual((await sentToOpencode()).findLast((request) => request.path === '/api/integration/acme-local/connect/key').body, { key: 'sk-acme' })
+
+    // 7. A runtime on another machine takes an address only; removing an endpoint drops its key.
+    await page.getByRole('tab', { name: 'Personnalisés' }).click()
+    await page.getByRole('button', { name: 'Ajouter une adresse' }).first().click()
+    await dialog.getByRole('combobox', { name: 'Type' }).click()
+    await page.getByRole('option', { name: /Ollama/ }).click()
+    assert.equal(await dialog.getByLabel('Nom').count(), 0)
+    assert.equal(await dialog.getByRole('textbox', { name: 'Modèles' }).count(), 0)
+    await dialog.getByLabel('Adresse de l’API').fill('http://192.168.1.20:11434/v1')
+    await shot('custom-runtime')
+    await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await row('Ollama').getByText('http://192.168.1.20:11434/v1').waitFor()
+    for (const name of ['Acme Local', 'Ollama']) {
+      await row(name).getByRole('button', { name: 'Supprimer' }).click()
+      await page.getByRole('alertdialog').or(dialog).getByRole('button', { name: 'Supprimer' }).click()
+      await row(name).waitFor({ state: 'detached' })
+    }
+    await page.getByText('Aucune adresse personnalisée').waitFor()
+
+    // 8. Everything disconnected again, after confirmation: the next viewport starts clean.
+    await page.getByRole('tab', { name: 'Connectés' }).click()
+    await page.getByText('GOOGLE_CLOUD_PROJECT').waitFor()
+    assert.equal(await row('Acme Local').count(), 0)
+    for (let left = await page.getByRole('button', { name: 'Déconnecter' }).count(); left > 0; left--) {
+      await page.getByRole('button', { name: 'Déconnecter' }).first().click()
+      await page.getByRole('alertdialog').or(dialog).getByRole('button', { name: 'Déconnecter' }).click()
+      await assert.doesNotReject(page.waitForFunction((count) => document.querySelectorAll('button[aria-label="Déconnecter"]').length === count, left - 1))
+    }
+    assert.equal('providers' in (await launched()), false)
     assert.deepEqual(errors, [])
     await context.close()
   }
   console.log('OpenCode providers UI check passed')
 } finally {
   await browser?.close()
+  endpoint?.close()
   for (const child of children) child.kill()
   await rm(data, { recursive: true, force: true })
 }

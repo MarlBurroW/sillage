@@ -26,7 +26,11 @@ export class OpencodeRunnerSwitch implements AgentRunner {
   readonly conversationId: string
   private inner: AgentRunner | null = null
 
-  constructor(private readonly ctx: RunnerContext) {
+  constructor(
+    private readonly ctx: RunnerContext,
+    /** Providers declared in Sillage, read at each start. 2.x only: 1.x has another shape for them. */
+    private readonly declared: () => Record<string, unknown> = () => ({}),
+  ) {
     this.conversationId = ctx.conversationId
   }
 
@@ -42,7 +46,7 @@ export class OpencodeRunnerSwitch implements AgentRunner {
   async start(): Promise<void> {
     if ((await opencodeGeneration(this.ctx.binary)) === 2) {
       const ctx = this.ctx
-      this.inner = new Opencode2Runner({ ...ctx, emit: (event, raw) => ctx.emit(event, raw, OPENCODE2_RAW_FORMAT) })
+      this.inner = new Opencode2Runner({ ...ctx, emit: (event, raw) => ctx.emit(event, raw, OPENCODE2_RAW_FORMAT) }, this.declared)
     } else {
       this.inner = new OpencodeRunner(this.ctx)
     }
@@ -56,7 +60,7 @@ export class OpencodeRunnerSwitch implements AgentRunner {
   async importHistory(): Promise<void> {
     if ((await opencodeGeneration(this.ctx.binary)) !== 2) throw new Error('Importing an OpenCode session requires OpenCode 2.')
     const ctx = this.ctx
-    const runner = new Opencode2Runner({ ...ctx, emit: (event, raw) => ctx.emit(event, raw, OPENCODE2_RAW_FORMAT) })
+    const runner = new Opencode2Runner({ ...ctx, emit: (event, raw) => ctx.emit(event, raw, OPENCODE2_RAW_FORMAT) }, this.declared)
     this.inner = runner
     await runner.importHistory()
   }

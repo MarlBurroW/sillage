@@ -234,7 +234,14 @@ export class Opencode2Runner implements AgentRunner {
     return this.config
   }
 
-  constructor(private readonly ctx: RunnerContext) {
+  constructor(
+    private readonly ctx: RunnerContext,
+    /**
+     * Providers declared in Sillage, read at each launch: part of the launch configuration, so
+     * a conversation whose server predates a change restarts when its settings are next applied.
+     */
+    private readonly declared: () => Record<string, unknown> = () => ({}),
+  ) {
     this.conversationId = ctx.conversationId
     this.config = ctx.config as OpencodeConfig
     const interactions = new PendingInteractions(ctx)
@@ -255,7 +262,7 @@ export class Opencode2Runner implements AgentRunner {
         mcpServers: resolved.servers,
         skillRoots: this.ctx.skillRoots(config),
         readableDirs: [this.ctx.attachmentsRoot, ...(memoryDir ? [memoryDir] : []), ...(this.ctx.outputsDir ? [this.ctx.outputsDir] : [])],
-      }),
+      }, this.declared()),
       servers: resolved.servers,
       failures: failedStatuses(resolved.failures),
     }
