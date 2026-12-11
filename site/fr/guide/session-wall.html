@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Suivre plusieurs sessions côte à côte: guide de Sillage</title>
-  <meta name="description" content="Regarde plusieurs sessions sur un seul mur, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.">
+  <meta name="description" content="Regarde plusieurs sessions sur un seul mur avec les quotas de tes abonnements au-dessus, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/session-wall.html">
   <link rel="alternate" type="text/markdown" href="session-wall.md">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/session-wall.html">
@@ -23,7 +23,7 @@
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Suivre plusieurs sessions côte à côte">
-  <meta property="og:description" content="Regarde plusieurs sessions sur un seul mur, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.">
+  <meta property="og:description" content="Regarde plusieurs sessions sur un seul mur avec les quotas de tes abonnements au-dessus, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/session-wall.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -50,12 +50,12 @@
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-insights">Suivi et partage</a></p>
           <h1>Suivre plusieurs sessions côte à côte</h1>
-          <p class="lede">Regarde plusieurs sessions sur un seul mur, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.</p>
+          <p class="lede">Regarde plusieurs sessions sur un seul mur avec les quotas de tes abonnements au-dessus, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.</p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Le rail : tes espaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Activité</span></span></li><li><span class="ui-path"><span class="ui">Mur des sessions</span></span></li></ul></div>
-          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Chaque compte voit ses propres sessions, et celles des projets partagés qu’il peut lire. Les vues enregistrées sont personnelles et suivent le compte d’un appareil à l’autre.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Chaque compte voit ses propres sessions, et celles des projets partagés qu’il peut lire. Les vues enregistrées et le bandeau d’indicateurs sont personnels et suivent le compte d’un appareil à l’autre.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
         </aside>
       </div>
     </header>
@@ -85,6 +85,27 @@ actives dans les 30 dernières minutes).</li>
 <p>Le mur affiche 16 tuiles au plus. Le bouton <span class="ui-path"><span class="ui">Colonnes</span></span>, au bout de la ligne des
 onglets, propose <span class="ui-path"><span class="ui">Auto</span></span>, 2, 3 ou 4 colonnes. <span class="ui-path"><span class="ui">Tout est calme</span></span> s’affiche quand
 rien n’attend ni ne tourne.</p>
+<h2 id="garder-un-il-sur-tes-quotas">Garder un œil sur tes quotas<a class="anchor" href="#garder-un-il-sur-tes-quotas" aria-label="Lien vers cette section">#</a></h2>
+<p>Un bandeau sous les onglets montre les quotas de tes abonnements pendant que les sessions
+travaillent : une jauge par abonnement que tu peux utiliser, la connexion de chaque CLI
+(<span class="ui-path"><span class="ui">Connexion du CLI</span></span>) et tes comptes supplémentaires. Chaque jauge montre la fenêtre la plus chargée.
+Survole-la pour voir toutes les fenêtres, quand chacune repart de zéro et d’où vient le chiffre ;
+clique dessus pour ouvrir le panneau d’usage du compte. <span class="ui-path"><span class="ui">Aujourd’hui</span></span> ajoute les
+tokens consommés aujourd’hui sur l’instance et leur coût au prix de l’API, et mène à
+<span class="ui-path"><span class="ui">Consommation</span></span>.</p>
+<p>Tenir ces chiffres à jour ne coûte rien. Les sessions Claude Code et Codex rapportent le quota de
+leur compte en travaillant, et le mur lit de lui-même les connexions des CLI et les comptes Codex,
+Grok, Copilot et Antigravity, au plus toutes les quelques minutes tant qu’il est ouvert. Un
+abonnement Claude ajouté par jeton fait exception : le lire coûte un court tour de modèle sur ce
+même quota, donc le mur ne le lit jamais sans qu’on le lui demande. Sa jauge affiche un tiret
+jusqu’à ce qu’une session tourne dessus, ou que tu cliques dessus.</p>
+<p><span class="ui-path"><span class="ui ui-long">Personnaliser les indicateurs</span></span>, au bout du bandeau, choisit ce qu’il montre et dans quel ordre :
+<span class="ui-path"><span class="ui">Quotas des abonnements</span></span>, <span class="ui-path"><span class="ui">Aujourd’hui</span></span>, et la
+<span class="ui-path"><span class="ui">Mémoire</span></span> et le <span class="ui-path"><span class="ui">Disque</span></span> de la machine, qui mènent à
+<span class="ui-path"><span class="ui">Ressources</span></span>. Les jauges prennent le format <span class="ui-path"><span class="ui">Barre</span></span>,
+<span class="ui-path"><span class="ui">Anneau</span></span> ou <span class="ui-path"><span class="ui">Texte</span></span>, et les quotas montrent la fenêtre
+<span class="ui-path"><span class="ui">La plus chargée</span></span> ou <span class="ui-path"><span class="ui">Toutes</span></span>. Sur un téléphone, le bandeau
+montre ce qui tient ; touche-le pour la liste complète.</p>
 <h2 id="lire-une-tuile">Lire une tuile<a class="anchor" href="#lire-une-tuile" aria-label="Lien vers cette section">#</a></h2>
 <p>Une tuile est une petite conversation : son projet, son worktree et son titre, ta dernière demande,
 la fin de la réponse et, en bas, ce que fait la session et depuis quand. Une session qui t’attend
@@ -179,12 +200,12 @@ la vue, pas ses sessions. Une vue enregistrée qui contient des sessions qui t�
 signalée, et les vues sont accessibles par leur nom depuis la palette de commandes.</p>
         </div>
         <footer class="guide-footer">
-          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a><a href="projects.html"><strong>Créer et gérer des projets</strong><span>Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</span></a><a href="interface-tour.html"><strong>S’orienter dans l’interface</strong><span>Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).</span></a><a href="find-your-work.html"><strong>Retrouver conversations, fichiers et commandes</strong><span>Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</span></a></div></section>
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a><a href="projects.html"><strong>Créer et gérer des projets</strong><span>Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</span></a><a href="interface-tour.html"><strong>S’orienter dans l’interface</strong><span>Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).</span></a><a href="find-your-work.html"><strong>Retrouver conversations, fichiers et commandes</strong><span>Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</span></a><a href="usage-limits.html"><strong>Gérer les limites d’abonnement et reprendre après elles</strong><span>Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.</span></a></div></section>
           <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="api-and-external-mcp.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Piloter Sillage depuis tes propres outils</strong></a><a class="guide-pager-next" href="consumption.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Comprendre la consommation de tokens et le coût</strong></a></nav>
           <p class="guide-tools"><a href="session-wall.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/session-wall.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
         </footer>
       </article>
-      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#ouvrir-le-mur">Ouvrir le mur</a></li><li><a href="#lire-une-tuile">Lire une tuile</a></li><li><a href="#ouvrir-une-session-par-dessus-le-mur">Ouvrir une session par-dessus le mur</a></li><li><a href="#filtrer-avec-une-requete">Filtrer avec une requête</a></li><li><a href="#enregistrer-une-vue">Enregistrer une vue</a></li></ol></div></aside>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#ouvrir-le-mur">Ouvrir le mur</a></li><li><a href="#garder-un-il-sur-tes-quotas">Garder un œil sur tes quotas</a></li><li><a href="#lire-une-tuile">Lire une tuile</a></li><li><a href="#ouvrir-une-session-par-dessus-le-mur">Ouvrir une session par-dessus le mur</a></li><li><a href="#filtrer-avec-une-requete">Filtrer avec une requête</a></li><li><a href="#enregistrer-une-vue">Enregistrer une vue</a></li></ol></div></aside>
     </div>
   </main>
   <footer class="footer">

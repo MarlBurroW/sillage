@@ -9,6 +9,7 @@ import { describeQuery } from '../components/wall/describe-query'
 import { NewViewDialog } from '../components/wall/NewViewDialog'
 import { QueryField } from '../components/wall/QueryField'
 import { WallFilters } from '../components/wall/WallFilters'
+import { WallIndicators } from '../components/wall/WallIndicators'
 import { isAhead, isMoving, useWallSession } from '../components/wall/use-wall-session'
 import { WallSession } from '../components/wall/WallSession'
 import { WallTile } from '../components/wall/WallTile'
@@ -271,6 +272,8 @@ export function WallPage() {
           </Menu>
         </span>
       </header>
+
+      <WallIndicators />
 
       {/* Queries are the advanced way in: a section needs none, a saved view shows its own. */}
       {view ? <section className="wall-controls">

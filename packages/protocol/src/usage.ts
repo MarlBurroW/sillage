@@ -15,6 +15,11 @@ export const usageWindowSchema = z.object({
   /** Stable original CLI key, used as rendering identity. */
   id: z.string(),
   label: z.string(),
+  /**
+   * Compact name for one-line displays (the composer's status line, the Activity band), when the
+   * CLI's own name is long. Claude's windows get theirs from the interface, by id.
+   */
+  shortLabel: z.string().optional(),
   /** Consumed fraction from 0 to 1; null if unreported. */
   utilization: z.number().nullable(),
   /** Window end in milliseconds; null if unknown. */

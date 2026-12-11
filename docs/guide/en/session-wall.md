@@ -1,13 +1,13 @@
 ---
 title: Follow several sessions side by side
 nav: Session wall
-summary: Watch many sessions on one wall, open the ones that need you over it, and keep recurring views as saved queries.
-who: Each account sees its own sessions, and the shared projects' sessions it can read. Saved views are personal and follow the account across devices.
+summary: Watch many sessions on one wall with your subscription quotas above them, open the ones that need you over it, and keep recurring views as saved queries.
+who: Each account sees its own sessions, and the shared projects' sessions it can read. Saved views and the indicator band are personal and follow the account across devices.
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title > shell.overview.heading}} | /wall", "{{ui:wall.title}} | /wall"]
-keywords: [activity, wall, tiles, parallel, monitor, dashboard, query, filter, views, tabs, pin, multitask]
+keywords: [activity, wall, tiles, parallel, monitor, dashboard, query, filter, views, tabs, pin, multitask, quota, subscription, indicators, memory, disk]
 features: [activity]
-related: [activity-and-notifications, conversations, projects, interface-tour, find-your-work]
+related: [activity-and-notifications, conversations, projects, interface-tour, find-your-work, usage-limits]
 ---
 
 The session wall is Activity's page. It shows several conversations as tiles, side by side, each
@@ -34,6 +34,30 @@ The tabs at the top choose what the wall shows:
 The wall shows 16 tiles at most. The {{ui:wall.layout.label}} button, at the end of the tabs' row,
 offers {{ui:wall.layout.auto}}, 2, 3 or 4 columns. {{ui:wall.empty.live}} appears when nothing is
 waiting or running.
+
+## Keep an eye on your quotas
+
+A band under the tabs shows your subscription quotas while the sessions work: one gauge per
+subscription you can use, each CLI's own sign-in ({{ui:composer.account.cli}}) and your extra
+accounts.
+Each gauge shows the most used window. Hover it for every window, when each one starts over and
+where the figure comes from; click it to open the account's usage panel.
+{{ui:wall.indicator.today.name}} adds the tokens used today on the instance and their cost at API
+prices, and leads to {{ui:consumption.title}}.
+
+Keeping the figures current costs nothing. Claude Code and Codex sessions report the quota of their
+account as they work, and the wall reads the CLIs' sign-ins and the Codex, Grok, Copilot and
+Antigravity accounts by itself, at most every few minutes while it is open. A Claude subscription
+added with a token is the exception: reading it takes a short model turn on that same quota, so the
+wall never reads it unasked. Its gauge shows a dash until a session runs on it, or until you click
+it.
+
+{{ui:wall.indicators.configure}}, at the end of the band, chooses what it shows and in which order:
+{{ui:wall.indicator.quota.name}}, {{ui:wall.indicator.today.name}}, and the machine's
+{{ui:wall.indicator.memory.name}} and {{ui:wall.indicator.disk.name}}, which lead to
+{{ui:resources.title}}. Gauges take the {{ui:statusBar.format.bar}}, {{ui:statusBar.format.ring}}
+or {{ui:statusBar.format.text}} format, and quotas show the {{ui:statusBar.windows.busiest}} window
+or {{ui:statusBar.windows.all}}. On a phone the band shows what fits; tap it for the full list.
 
 ## Read a tile
 

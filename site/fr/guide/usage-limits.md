@@ -11,9 +11,10 @@ Les abonnements ont des limites : une fenêtre de quelques heures, une autre heb
 
 ## Voir où tu en es
 
-Les quotas s’affichent à deux endroits :
+Les quotas s’affichent à trois endroits :
 
 - **La barre d’état d’une conversation.** L’élément de quota montre les fenêtres d’usage que le CLI rapporte, en barre, en anneau ou en texte. Il est actif par défaut. Clique dessus pour ouvrir le panneau d’usage : chaque fenêtre avec son pourcentage et son heure de remise à zéro, le forfait, et le moment où les chiffres ont été lus. Le bouton d’actualisation les relit. Clique sur **Personnaliser la barre d’état** pour choisir les fenêtres affichées (**La plus chargée** ou **Toutes**) et leur format : **Barre**, **Anneau** ou **Texte**. Voir [composer-and-status-line](composer-and-status-line.md).
+- **Le mur Activité.** Un bandeau au-dessus des sessions montre d’un coup tous les abonnements que tu peux utiliser, les connexions des CLI et tes propres comptes : voir [session-wall](session-wall.md).
 - **La page de nouvelle conversation.** Quand tu as des comptes supplémentaires, chacun montre un anneau pour sa fenêtre la plus chargée, pour que tu démarres sur le plus libre : voir [agent-accounts](agent-accounts.md). Avec la seule connexion propre du CLI, une carte unique apparaît dès que son quota est lisible.
 
 Ce qui est rapporté dépend du CLI et du compte. Un compte sans limite de forfait, comme une clé d’API facturée à l’usage, n’affiche pas de jauge (**Pas de limite de forfait**). Copilot ne rapporte son budget qu’après son premier tour.

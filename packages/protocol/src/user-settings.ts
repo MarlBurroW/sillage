@@ -165,6 +165,11 @@ export interface UserSettingsDto {
    */
   statusBar: StatusBarItem[] | null
   /**
+   * Indicator band above the Activity wall: same items and same rules as `statusBar`, from its own
+   * catalog (subscription quotas, today's consumption, machine resources). `null` until changed.
+   */
+  wallIndicators: StatusBarItem[] | null
+  /**
    * Where text typed in a browser's address bar is searched, and new profiles' default home page.
    * Account-level: which search engine one uses is a personal habit, like the radio.
    */
@@ -454,6 +459,7 @@ export const storedUserSettingsSchema = z
     radioUrl: radioUrlSchema.nullable().default(null).catch(null),
     interfaceLanguage: interfaceLanguageSchema.nullable().default(null).catch(null),
     statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
+    wallIndicators: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
     searchEngine: searchEngineSchema.default(DEFAULT_SEARCH_ENGINE).catch(DEFAULT_SEARCH_ENGINE),
     voice: voicePrefsSchema.default(DEFAULT_VOICE_PREFS).catch(DEFAULT_VOICE_PREFS),
     timeZone: timeZoneSchema.nullable().default(null).catch(null),
@@ -479,6 +485,7 @@ export const storedUserSettingsSchema = z
     radioUrl: null,
     interfaceLanguage: null,
     statusBar: null,
+    wallIndicators: null,
     searchEngine: DEFAULT_SEARCH_ENGINE,
     voice: DEFAULT_VOICE_PREFS,
     timeZone: null,
@@ -527,6 +534,8 @@ export const updateUserSettingsBodySchema = z.object({
   interfaceLanguage: interfaceLanguageSchema.optional(),
   /** Whole list in display order; `null` goes back to the default line. */
   statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
+  /** Whole band in display order; `null` goes back to the default band. */
+  wallIndicators: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
   searchEngine: searchEngineSchema.optional(),
   /** Replaced wholesale: one small panel edits them all. */
   voice: voicePrefsSchema.optional(),

@@ -23,7 +23,7 @@ const MINUTE = 60_000
  * (format controls stack under the name on phones), and the moving row's centre then lands nearer
  * the row beyond, so one press skipped a place. Centring it on the target keeps one press, one place.
  */
-const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+export const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   const next = sortableKeyboardCoordinates(event, args)
   const moving = args.context.collisionRect
   if (!next || !moving) return next

@@ -15,6 +15,15 @@ const GAP = 12
 const MORE_WIDTH = 32
 const CONFIGURE_WIDTH = 32
 
+/** Words a line needs for its own buttons and sheet. */
+export interface StatusLineLabels {
+  /** The whole line, for the touch button and the "+N" popover. */
+  line: string
+  configure: string
+  sheetTitle: string
+  customize: string
+}
+
 /**
  * The status line under the composer, in place of the old fixed row. One line at every width:
  * pieces show in the account's order while they fit, the rest goes behind "+N". The shortcut
@@ -35,8 +44,33 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
   const t = useTranslate()
   const locale = useLocale()
   const compact = useMediaQuery('(max-width: 639px)')
-  const touch = !useMediaQuery('(hover: hover) and (pointer: fine)')
   const pieces = items.flatMap((item) => statusPieces(item, data, { compact, t, locale }))
+  return (
+    // `pt-1` and `min-h-7`: the box of the shortcuts trigger beside it (`mt-1 min-h-7`), so both
+    // centre on the same line.
+    <StatusLine pieces={pieces} onConfigure={onConfigure} onOpen={onOpen} preview={preview} side="top"
+      className="px-1.5 pt-1" data-status-bar=""
+      labels={{ line: t('statusBar.label'), configure: t('statusBar.configure'), sheetTitle: t('statusBar.sheet.title'), customize: t('statusBar.sheet.customize') }} />
+  )
+}
+
+/**
+ * Lays pieces out on one line, whatever they describe: the composer's status line and the
+ * Activity wall's indicator band. `P` is where a piece leads when chosen.
+ */
+export function StatusLine<P>({ pieces, labels, onConfigure, onOpen, preview = false, side, className, ...rest }: {
+  pieces: StatusPiece<P>[]
+  labels: StatusLineLabels
+  onConfigure: () => void
+  onOpen: (place: P) => void
+  preview?: boolean
+  /** Where the "+N" popover opens: away from the screen edge the line sits on. */
+  side: 'top' | 'bottom'
+  className?: string
+  [data: `data-${string}`]: string | undefined
+}) {
+  const t = useTranslate()
+  const touch = !useMediaQuery('(hover: hover) and (pointer: fine)')
   const ordered = [...pieces.filter((piece) => !piece.end), ...pieces.filter((piece) => piece.end)]
   const row = useRef<HTMLDivElement>(null)
   const ruler = useRef<HTMLDivElement>(null)
@@ -75,16 +109,21 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
   const hidden = ordered.slice(fit).filter((piece) => !piece.end)
   const main = shown.filter((piece) => !piece.end)
   const tail = shown.filter((piece) => piece.end)
-  const open = (place: StatusPlace | undefined) => { if (place && !preview) onOpen(place) }
+  const open = (place: P | undefined) => { if (place !== undefined && !preview) onOpen(place) }
 
-  const inline = (piece: StatusPiece) => (touch || preview) ? (
+  const inline = (piece: StatusPiece<P>) => (touch || preview) ? (
     <span key={piece.id} className={cx('flex shrink-0 items-center', piece.end && 'ml-auto')}>{piece.node}</span>
   ) : (
-    <Tooltip key={piece.id} label={<span className="whitespace-pre-line">{piece.detail}</span>}>
+    <Tooltip key={piece.id} label={(
+      <span className="whitespace-pre-line">
+        {piece.title ? <span className="block font-medium text-ink">{piece.title}</span> : null}
+        {piece.detail}
+      </span>
+    )}>
       <button type="button" onClick={() => open(piece.opens)}
         className={cx(
           'flex shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-accent',
-          piece.opens ? 'hover:text-ink' : 'cursor-default',
+          piece.opens !== undefined ? 'hover:text-ink' : 'cursor-default',
           piece.end && 'ml-auto',
         )}>
         {piece.node}
@@ -96,9 +135,7 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
   ) : null
 
   return (
-    // `pt-1` and `min-h-7`: the box of the shortcuts trigger beside it (`mt-1 min-h-7`), so both
-    // centre on the same line.
-    <div className="relative min-w-0 px-1.5 pt-1 text-[0.6875rem] text-ink-faint" data-status-bar>
+    <div className={cx('relative min-w-0 text-[0.6875rem] text-ink-faint', className)} {...rest}>
       {/* Invisible copy at natural width, to decide how many pieces fit. */}
       <div ref={ruler} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex gap-3 whitespace-nowrap">
         {ordered.map((piece) => <span key={piece.id} className="flex shrink-0 items-center">{piece.node}</span>)}
@@ -106,7 +143,7 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
 
       {touch && !preview ? (
         <button ref={row as React.RefObject<HTMLButtonElement & HTMLDivElement>} type="button" onClick={() => setSheet(true)}
-          aria-label={t('statusBar.label')} aria-haspopup="dialog"
+          aria-label={labels.line} aria-haspopup="dialog"
           className="flex min-h-7 w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-sm text-left focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11">
           {main.map(inline)}
           {moreBadge}
@@ -116,7 +153,7 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
         <div ref={row} className="flex min-h-7 min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap">
           {main.map(inline)}
           {hidden.length > 0 && !preview ? (
-            <Popover open={more} onOpenChange={setMore} label={t('statusBar.label')} side="top" align="end"
+            <Popover open={more} onOpenChange={setMore} label={labels.line} side={side} align="end"
               trigger={(
                 <button type="button" aria-label={t('statusBar.more', { count: hidden.length })}
                   className="shrink-0 rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
@@ -131,7 +168,7 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
           {tail.map(inline)}
           {inlineConfigure ? (
             <span className={cx('flex shrink-0', tail.length === 0 && 'ml-auto')}>
-              <IconButton label={t('statusBar.configure')} size="sm" onClick={onConfigure}>
+              <IconButton label={labels.configure} size="sm" onClick={onConfigure}>
                 <SlidersHorizontal size={12} />
               </IconButton>
             </span>
@@ -145,7 +182,7 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
           <Dialog.Content aria-describedby={undefined}
             className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[80dvh] flex-col rounded-t-xl border-t border-line shadow-pop sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-96 sm:rounded-xl sm:border">
             <header className="flex shrink-0 items-center gap-2 border-b border-line py-1 pr-1 pl-4">
-              <Dialog.Title className="flex-1 text-sm font-semibold">{t('statusBar.sheet.title')}</Dialog.Title>
+              <Dialog.Title className="flex-1 text-sm font-semibold">{labels.sheetTitle}</Dialog.Title>
               <Dialog.Close asChild><IconButton label={t('common.close')}><X size={18} /></IconButton></Dialog.Close>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
@@ -155,7 +192,7 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
             <footer className="shrink-0 border-t border-line p-2 pb-[max(0.5rem,var(--sg-safe-bottom))]">
               <button type="button" onClick={() => { setSheet(false); onConfigure() }}
                 className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md text-sm text-ink-soft hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
-                <SlidersHorizontal size={15} />{t('statusBar.sheet.customize')}
+                <SlidersHorizontal size={15} />{labels.customize}
               </button>
             </footer>
           </Dialog.Content>
@@ -166,7 +203,7 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
 }
 
 /** Name, value and detail of each piece; rows that lead somewhere are buttons. */
-function PieceList({ pieces, onOpen }: { pieces: StatusPiece[]; onOpen: (place: StatusPlace) => void }) {
+function PieceList<P>({ pieces, onOpen }: { pieces: StatusPiece<P>[]; onOpen: (place: P) => void }) {
   return (
     <ul className="flex flex-col">
       {pieces.map((piece) => {
@@ -180,13 +217,13 @@ function PieceList({ pieces, onOpen }: { pieces: StatusPiece[]; onOpen: (place: 
               </span>
               <span className="whitespace-pre-line text-xs leading-relaxed text-ink-faint">{piece.detail}</span>
             </span>
-            {piece.opens ? <ChevronRight size={15} aria-hidden className="shrink-0 text-ink-faint" /> : <span aria-hidden className="w-[15px] shrink-0" />}
+            {piece.opens !== undefined ? <ChevronRight size={15} aria-hidden className="shrink-0 text-ink-faint" /> : <span aria-hidden className="w-[15px] shrink-0" />}
           </>
         )
         return (
           <li key={piece.id}>
-            {piece.opens ? (
-              <button type="button" onClick={() => onOpen(piece.opens!)}
+            {piece.opens !== undefined ? (
+              <button type="button" onClick={() => onOpen(piece.opens as P)}
                 className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-accent">
                 {body}
               </button>

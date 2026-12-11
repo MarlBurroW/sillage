@@ -8,6 +8,7 @@ import type { CliInstaller } from '../../agents/cli-install.js'
 import type { AgentAdapter, AgentRegistry } from '../../agents/registry.js'
 import { claudeCredential } from '../../agents/claude/credential.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
+import type { QuotaBoard } from '../../quotas/board.js'
 import type { ClaudeAccountStore } from '../../claude-accounts/store.js'
 import type { CodexAccountHomes } from '../../codex-accounts/homes.js'
 import type { CodexAccountStore } from '../../codex-accounts/store.js'
@@ -55,6 +56,8 @@ export function registerAgentRoutes(
   copilotAccounts: { store: CopilotAccountStore; homes: CopilotAccountHomes },
   /** Absent in tests that do not look at prices: models are then listed as the CLI reports them. */
   prices: PriceCatalog | null = null,
+  /** Told every read, so the wall's quotas need not read again. Absent in tests that do not look. */
+  quotas: QuotaBoard | null = null,
 ): void {
   /** CLI names come from requests: unknown names return 404 rather than silently defaulting. */
   /** Resolves additional account references with their owner: browser-provided IDs belonging to someone else must reveal neither tokens nor usage. Null for unknown accounts or CLIs without accounts. */
@@ -156,14 +159,21 @@ export function registerAgentRoutes(
     const force = refresh === '1'
 
     try {
-      if (!account) return await adapter.usage(force)
+      if (!account) {
+        const usage = await adapter.usage(force)
+        quotas?.recordRead(adapter.kind, null, usage)
+        return usage
+      }
       const credential = accountCredential(adapter.kind, user.id, account)
       if (credential === null || !adapter.usageForAccount) {
         throw new HttpError(404, 'agent_account_not_found', 'Unknown account for this CLI.')
       }
-      return await adapter.usageForAccount(account, credential, force)
+      const usage = await adapter.usageForAccount(account, credential, force)
+      quotas?.recordRead(adapter.kind, account, usage)
+      return usage
     } catch (err) {
       if (err instanceof HttpError) throw err
+      quotas?.recordFailure(adapter.kind, account ?? null)
       throw cliUnavailable(
         adapter,
         'usage_unavailable',

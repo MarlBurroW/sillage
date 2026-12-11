@@ -14,8 +14,26 @@ export const STATUS_ITEM_KEYS = [
 ] as const
 export type StatusItemKey = (typeof STATUS_ITEM_KEYS)[number]
 
-export interface StatusItemSpec {
-  key: StatusItemKey
+/**
+ * What a configurable line needs to know of one of its items. The composer's status line and the
+ * Activity wall's indicator band share the stored form, the resolution and the saving; each keeps
+ * its own catalog and pieces.
+ */
+export interface LineItemSpec<K extends string> {
+  key: K
+  /** Formats a proportion can take, the first being the default. Absent: plain text. */
+  formats?: StatusBarFormat[]
+}
+
+/** An item as a line uses it: a known key, a format it accepts, the quota windows choice. */
+export interface LineItem<K extends string> {
+  key: K
+  on: boolean
+  format: StatusBarFormat | null
+  windows: StatusBarWindows
+}
+
+export interface StatusItemSpec extends LineItemSpec<StatusItemKey> {
   /**
    * CLIs whose sessions report it, null for every CLI. Read from the adapters
    * (`apps/server/src/agents`) for Claude Code 2.1.332, Codex 0.172.0 and the other targets of
@@ -23,8 +41,6 @@ export interface StatusItemSpec {
    * hides by itself, whatever this says.
    */
   agents: AgentKind[] | null
-  /** Formats a proportion can take, the first being the default. Absent: plain text. */
-  formats?: StatusBarFormat[]
 }
 
 export const STATUS_ITEMS: StatusItemSpec[] = [
@@ -54,13 +70,7 @@ export function statusItemSpec(key: StatusItemKey): StatusItemSpec {
   return SPECS.get(key)!
 }
 
-/** An item as the line uses it: a known key, a format it accepts, the quota windows choice. */
-export interface StatusItem {
-  key: StatusItemKey
-  on: boolean
-  format: StatusBarFormat | null
-  windows: StatusBarWindows
-}
+export type StatusItem = LineItem<StatusItemKey>
 
 /**
  * The line before the account touches it: what replaced the old fixed row (CLI and session
@@ -78,11 +88,12 @@ export const DEFAULT_STATUS_BAR: StatusBarItem[] = [
  * Every catalog item exactly once, in the stored order: unknown keys (from a later or earlier
  * version) drop out, items added since the choice was saved come last, switched off.
  */
-export function resolveStatusBar(stored: StatusBarItem[] | null | undefined): StatusItem[] {
-  const seen = new Set<StatusItemKey>()
-  const items: StatusItem[] = []
-  for (const item of stored ?? DEFAULT_STATUS_BAR) {
-    const spec = SPECS.get(item.key as StatusItemKey)
+export function resolveLine<K extends string>(stored: StatusBarItem[] | null | undefined, catalog: readonly LineItemSpec<K>[], defaults: StatusBarItem[]): LineItem<K>[] {
+  const specs = new Map<string, LineItemSpec<K>>(catalog.map((spec) => [spec.key, spec]))
+  const seen = new Set<K>()
+  const items: LineItem<K>[] = []
+  for (const item of stored ?? defaults) {
+    const spec = specs.get(item.key)
     if (!spec || seen.has(spec.key)) continue
     seen.add(spec.key)
     items.push({
@@ -92,14 +103,18 @@ export function resolveStatusBar(stored: StatusBarItem[] | null | undefined): St
       windows: item.windows ?? 'busiest',
     })
   }
-  for (const spec of STATUS_ITEMS) {
+  for (const spec of catalog) {
     if (!seen.has(spec.key)) items.push({ key: spec.key, on: false, format: spec.formats?.[0] ?? null, windows: 'busiest' })
   }
   return items
 }
 
+export function resolveStatusBar(stored: StatusBarItem[] | null | undefined): StatusItem[] {
+  return resolveLine(stored, STATUS_ITEMS, DEFAULT_STATUS_BAR)
+}
+
 /** The stored form: no nulls, and only the fields an item uses. */
-export function storeStatusBar(items: StatusItem[]): StatusBarItem[] {
+export function storeLine<K extends string>(items: LineItem<K>[]): StatusBarItem[] {
   return items.map((item) => ({
     key: item.key,
     on: item.on,
@@ -108,19 +123,28 @@ export function storeStatusBar(items: StatusItem[]): StatusBarItem[] {
   }))
 }
 
+export const storeStatusBar: (items: StatusItem[]) => StatusBarItem[] = storeLine
+
+/** The settings fields holding a configurable line. */
+type LineField = 'statusBar' | 'wallIndicators'
+
 /**
- * The account's line, and a way to change it. Applied immediately, like the composer layout: a
+ * An account's line, and a way to change it. Applied immediately, like the composer layout: a
  * switch that takes a round trip to show its item would look broken. `null` restores the default.
  */
-export function useStatusBar(): { items: StatusItem[]; customized: boolean; save: (items: StatusItem[] | null) => void } {
+export function useLineSetting<K extends string>(field: LineField, catalog: readonly LineItemSpec<K>[], defaults: StatusBarItem[]): {
+  items: LineItem<K>[]
+  customized: boolean
+  save: (items: LineItem<K>[] | null) => void
+} {
   const { data } = useUserSettings()
   const queryClient = useQueryClient()
   const mutation = useMutation({
-    mutationFn: (statusBar: StatusBarItem[] | null) => api.patch<UserSettingsDto>('/api/me/settings', { statusBar }),
-    onMutate: async (statusBar) => {
+    mutationFn: (line: StatusBarItem[] | null) => api.patch<UserSettingsDto>('/api/me/settings', { [field]: line }),
+    onMutate: async (line) => {
       await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
       const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, statusBar })
+      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, [field]: line })
       return { previous }
     },
     onError: (_error, _items, context) => {
@@ -128,10 +152,15 @@ export function useStatusBar(): { items: StatusItem[]; customized: boolean; save
     },
     onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
   })
-  const stored = data?.statusBar ?? null
+  const stored = data?.[field] ?? null
   return {
-    items: resolveStatusBar(stored),
+    items: resolveLine(stored, catalog, defaults),
     customized: stored !== null,
-    save: (items) => mutation.mutate(items ? storeStatusBar(items) : null),
+    save: (items) => mutation.mutate(items ? storeLine(items) : null),
   }
+}
+
+/** The status line under the composer. */
+export function useStatusBar(): { items: StatusItem[]; customized: boolean; save: (items: StatusItem[] | null) => void } {
+  return useLineSetting('statusBar', STATUS_ITEMS, DEFAULT_STATUS_BAR)
 }

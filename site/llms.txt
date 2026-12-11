@@ -62,7 +62,7 @@ The user guide below explains what Sillage can do and where each setting lives i
 
 ## Insights and sharing
 
-- [Follow several sessions side by side](https://usesillage.dev/guide/session-wall.md): Watch many sessions on one wall, open the ones that need you over it, and keep recurring views as saved queries.
+- [Follow several sessions side by side](https://usesillage.dev/guide/session-wall.md): Watch many sessions on one wall with your subscription quotas above them, open the ones that need you over it, and keep recurring views as saved queries.
 - [Understand token consumption and cost](https://usesillage.dev/guide/consumption.md): See the tokens and API-equivalent cost of your agents by period, CLI, model, project, Sillage account and session, and what a single session used.
 - [Compare agents and models on the same prompt](https://usesillage.dev/guide/benchmarks.md): Run one prompt across agents, models and effort levels, compare measurements and outputs side by side, follow up and comment on runs, then share the result or present it as a slideshow.
 - [Export and share a conversation](https://usesillage.dev/guide/export-and-share.md): Build a self-contained copy of a conversation, check it for credentials and personal data, then download it or publish a public link.

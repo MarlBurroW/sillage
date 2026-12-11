@@ -48,6 +48,21 @@ export function useConsumption(period: ConsumptionPeriod) {
   })
 }
 
+/**
+ * Today's consumption on the reader's calendar, for a glance rather than the full page: refreshed
+ * each minute while shown, the day rolling over by itself at midnight.
+ */
+export function useTodayConsumption(enabled = true) {
+  const zone = homeTimeZone()
+  const today = zoneDay(Date.now(), zone)
+  return useQuery({
+    queryKey: [...CONSUMPTION_KEY, 'today', zone, today],
+    queryFn: () => api.get<ConsumptionReport>(`/api/consumption?${new URLSearchParams({ tz: zone, from: String(zoneInstant(today, 0, zone)) })}`),
+    enabled,
+    refetchInterval: enabled ? 60_000 : false,
+  })
+}
+
 export function useRefreshPrices() {
   const queryClient = useQueryClient()
   return useMutation({

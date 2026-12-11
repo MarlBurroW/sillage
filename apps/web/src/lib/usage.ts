@@ -15,6 +15,14 @@ const usagePath = (agent: AgentKind, account: string | null, refresh: boolean) =
 }
 
 /**
+ * One read through the server's cache, filed where the usage panel looks: opening the panel after
+ * the wall read an account shows that figure at once.
+ */
+export function usageQuery(agent: AgentKind, account: string | null) {
+  return { queryKey: usageKey(agent, account), queryFn: () => api.get<AgentUsage>(usagePath(agent, account, false)) }
+}
+
+/**
  * Account usage. `staleTime` is zero because the hook mounts only while the panel is open: refetch
  * on every opening. The real cost is server-side (a read starts a CLI process), so cache there;
  * layered caches obscure freshness and make refresh seem ineffective. Keep previous data cached
@@ -23,8 +31,7 @@ const usagePath = (agent: AgentKind, account: string | null, refresh: boolean) =
  */
 export function useAgentUsage(agent: AgentKind, enabled = true, account: string | null = null) {
   return useQuery({
-    queryKey: usageKey(agent, account),
-    queryFn: () => api.get<AgentUsage>(usagePath(agent, account, false)),
+    ...usageQuery(agent, account),
     enabled,
     staleTime: 0,
     // Usage does not fluctuate abruptly: retry loops would only launch pointless CLI processes.
@@ -68,6 +75,11 @@ const WINDOW_LABEL_KEYS: Record<string, MessageKey> = {
 export function quotaWindowLabel(id: string, label = id): string {
   const key = WINDOW_LABEL_KEYS[id]
   return key ? translate(key) : label
+}
+
+/** A window's name on one line: the short form the CLI gives, else the one the interface knows. */
+export function shortWindowLabel(window: Pick<UsageWindow, 'id' | 'label' | 'shortLabel'>): string {
+  return quotaWindowLabel(window.id, window.shortLabel ?? window.label)
 }
 
 /** Most loaded windows first: the figures that decide which account to pick. */

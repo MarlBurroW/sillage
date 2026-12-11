@@ -83,7 +83,7 @@ function ResetCredits({ agent, account, credits }: { agent: AgentKind; account: 
  * freshness timers. Server caching guards actual CLI-process cost. Keep previous readings visible
  * during refetch rather than blanking the panel.
  */
-function UsageContent({ agent, account }: { agent: AgentKind; account: string | null }) {
+function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; account: string | null; accountLabel: string | null }) {
   const t = useTranslate()
   const { data: usage, error, isPending, isFetching } = useAgentUsage(agent, true, account)
   const refresh = useRefreshUsage(agent, account)
@@ -103,9 +103,12 @@ function UsageContent({ agent, account }: { agent: AgentKind; account: string | 
   return (
     <>
       <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 pt-safe">
-        <Dialog.Title className="flex-1 text-sm font-semibold">
-          {t('usage.title', { agent: AGENT_LABELS[agent] })}
-        </Dialog.Title>
+        <div className="min-w-0 flex-1">
+          <Dialog.Title className="text-sm font-semibold">
+            {t('usage.title', { agent: AGENT_LABELS[agent] })}
+          </Dialog.Title>
+          {accountLabel ? <p className="truncate text-xs text-ink-soft">{accountLabel}</p> : null}
+        </div>
         <IconButton label={t('usage.refresh')} onClick={() => void reload()} disabled={busy}>
           <RefreshCw size={16} className={cx(busy && 'animate-spin')} />
         </IconButton>
@@ -177,12 +180,15 @@ function UsageContent({ agent, account }: { agent: AgentKind; account: string | 
 export function UsagePanel({
   agent,
   account = null,
+  accountLabel = null,
   open,
   onOpenChange,
 }: {
   agent: AgentKind
   /** Conversation's additional Claude account, whose usage replaces CLI-login usage. */
   account?: string | null
+  /** Shown under the title where nothing around says which account this is (the wall's band). */
+  accountLabel?: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -198,7 +204,7 @@ export function UsagePanel({
             'sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:border',
           )}
         >
-          <UsageContent agent={agent} account={account} />
+          <UsageContent agent={agent} account={account} accountLabel={accountLabel} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

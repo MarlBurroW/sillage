@@ -10,7 +10,7 @@ import { useNow } from '../../../lib/now'
 import type { StatusData } from '../../../lib/status-data'
 import type { StatusItem } from '../../../lib/status-bar'
 import { formatTokens } from '../../../lib/tokens'
-import { quotaWindowLabel } from '../../../lib/usage'
+import { shortWindowLabel } from '../../../lib/usage'
 import { CRITICAL_RATIO, WARN_RATIO } from '../ContextMeter'
 import { untilReset } from '../UsageBar'
 
@@ -18,7 +18,7 @@ import { untilReset } from '../UsageBar'
 export type StatusPlace = 'usage' | 'details' | 'agents' | 'git' | 'preview'
 
 /** One piece of the line. A quota showing every window yields one piece per window. */
-export interface StatusPiece {
+export interface StatusPiece<P = StatusPlace> {
   id: string
   /** Inline content of the line. */
   node: ReactNode
@@ -28,7 +28,9 @@ export interface StatusPiece {
   value: ReactNode
   /** Tooltip on computers, second line in the list. */
   detail: string
-  opens?: StatusPlace
+  /** Heads the tooltip, where `name` is not on screen: the list shows `name` above `detail` already. */
+  title?: string
+  opens?: P
   /** Kept at the far right, and the first to go: the shortcut reminder. */
   end?: boolean
 }
@@ -40,13 +42,13 @@ export interface PieceContext {
   locale: Locale
 }
 
-type Tone = 'accent' | 'caution' | 'critical'
-const TONE_TEXT: Record<Tone, string> = { accent: 'text-ink-soft', caution: 'text-caution', critical: 'text-critical' }
+export type Tone = 'accent' | 'caution' | 'critical'
+export const TONE_TEXT: Record<Tone, string> = { accent: 'text-ink-soft', caution: 'text-caution', critical: 'text-critical' }
 const TONE_BG: Record<Tone, string> = { accent: 'bg-accent', caution: 'bg-caution', critical: 'bg-critical' }
 const TONE_RING: Record<Tone, string> = { accent: 'text-accent', caution: 'text-caution', critical: 'text-critical' }
 
 /** The context gauge's thresholds, which the usage panel's bars share. */
-function toneOf(ratio: number): Tone {
+export function toneOf(ratio: number): Tone {
   return ratio >= CRITICAL_RATIO ? 'critical' : ratio >= WARN_RATIO ? 'caution' : 'accent'
 }
 
@@ -72,7 +74,7 @@ export function StatusBarRing({ ratio }: { ratio: number }) {
 }
 
 /** A proportion in the chosen format; phones fold bars into rings. */
-function Proportion({ ratio, label, text, format, compact }: { ratio: number; label?: string; text?: string; format: StatusBarFormat; compact: boolean }) {
+export function Proportion({ ratio, label, text, format, compact }: { ratio: number; label?: string; text?: string; format: StatusBarFormat; compact: boolean }) {
   const shown = compact && format === 'bar' ? 'ring' : format
   return (
     <span className="flex items-center gap-1.5">
@@ -84,7 +86,7 @@ function Proportion({ ratio, label, text, format, compact }: { ratio: number; la
   )
 }
 
-function ListGauge({ ratio }: { ratio: number }) {
+export function ListGauge({ ratio }: { ratio: number }) {
   return (
     <span className="flex items-center gap-2">
       <StatusBarGauge ratio={ratio} width="w-20" />
@@ -111,7 +113,7 @@ function TurnClock({ startedAt }: { startedAt: number }) {
 const plural = (count: number, one: MessageKey, many: MessageKey, t: PieceContext['t']) => t(count === 1 ? one : many, { count })
 
 function quotaPiece(window: UsageWindow & { utilization: number }, item: StatusItem, { compact, t }: PieceContext): StatusPiece {
-  const label = quotaWindowLabel(window.id, window.label)
+  const label = shortWindowLabel(window)
   const reset = untilReset(window.resetsAt)
   const percent = Math.round(window.utilization * 100)
   return {

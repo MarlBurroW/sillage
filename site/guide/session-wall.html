@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Follow several sessions side by side: Sillage guide</title>
-  <meta name="description" content="Watch many sessions on one wall, open the ones that need you over it, and keep recurring views as saved queries.">
+  <meta name="description" content="Watch many sessions on one wall with your subscription quotas above them, open the ones that need you over it, and keep recurring views as saved queries.">
   <link rel="canonical" href="https://usesillage.dev/guide/session-wall.html">
   <link rel="alternate" type="text/markdown" href="session-wall.md">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/session-wall.html">
@@ -23,7 +23,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="fr_FR">
   <meta property="og:title" content="Follow several sessions side by side">
-  <meta property="og:description" content="Watch many sessions on one wall, open the ones that need you over it, and keep recurring views as saved queries.">
+  <meta property="og:description" content="Watch many sessions on one wall with your subscription quotas above them, open the ones that need you over it, and keep recurring views as saved queries.">
   <meta property="og:url" content="https://usesillage.dev/guide/session-wall.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -57,12 +57,12 @@
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-insights">Insights and sharing</a></p>
           <h1>Follow several sessions side by side</h1>
-          <p class="lede">Watch many sessions on one wall, open the ones that need you over it, and keep recurring views as saved queries.</p>
+          <p class="lede">Watch many sessions on one wall with your subscription quotas above them, open the ones that need you over it, and keep recurring views as saved queries.</p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">The rail: your spaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Activity</span></span></li><li><span class="ui-path"><span class="ui">Session wall</span></span></li></ul></div>
-          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Each account sees its own sessions, and the shared projects' sessions it can read. Saved views are personal and follow the account across devices.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Each account sees its own sessions, and the shared projects' sessions it can read. Saved views and the indicator band are personal and follow the account across devices.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
         </aside>
       </div>
     </header>
@@ -90,6 +90,26 @@ last 30 minutes).</li>
 <p>The wall shows 16 tiles at most. The <span class="ui-path"><span class="ui">Columns</span></span> button, at the end of the tabs' row,
 offers <span class="ui-path"><span class="ui">Auto</span></span>, 2, 3 or 4 columns. <span class="ui-path"><span class="ui">All quiet</span></span> appears when nothing is
 waiting or running.</p>
+<h2 id="keep-an-eye-on-your-quotas">Keep an eye on your quotas<a class="anchor" href="#keep-an-eye-on-your-quotas" aria-label="Link to this section">#</a></h2>
+<p>A band under the tabs shows your subscription quotas while the sessions work: one gauge per
+subscription you can use, each CLI's own sign-in (<span class="ui-path"><span class="ui">CLI sign-in</span></span>) and your extra
+accounts.
+Each gauge shows the most used window. Hover it for every window, when each one starts over and
+where the figure comes from; click it to open the account's usage panel.
+<span class="ui-path"><span class="ui">Today</span></span> adds the tokens used today on the instance and their cost at API
+prices, and leads to <span class="ui-path"><span class="ui">Consumption</span></span>.</p>
+<p>Keeping the figures current costs nothing. Claude Code and Codex sessions report the quota of their
+account as they work, and the wall reads the CLIs' sign-ins and the Codex, Grok, Copilot and
+Antigravity accounts by itself, at most every few minutes while it is open. A Claude subscription
+added with a token is the exception: reading it takes a short model turn on that same quota, so the
+wall never reads it unasked. Its gauge shows a dash until a session runs on it, or until you click
+it.</p>
+<p><span class="ui-path"><span class="ui">Customize indicators</span></span>, at the end of the band, chooses what it shows and in which order:
+<span class="ui-path"><span class="ui">Subscription quotas</span></span>, <span class="ui-path"><span class="ui">Today</span></span>, and the machine's
+<span class="ui-path"><span class="ui">Memory</span></span> and <span class="ui-path"><span class="ui">Disk</span></span>, which lead to
+<span class="ui-path"><span class="ui">Resources</span></span>. Gauges take the <span class="ui-path"><span class="ui">Bar</span></span>, <span class="ui-path"><span class="ui">Ring</span></span>
+or <span class="ui-path"><span class="ui">Text</span></span> format, and quotas show the <span class="ui-path"><span class="ui">Most used</span></span> window
+or <span class="ui-path"><span class="ui">All</span></span>. On a phone the band shows what fits; tap it for the full list.</p>
 <h2 id="read-a-tile">Read a tile<a class="anchor" href="#read-a-tile" aria-label="Link to this section">#</a></h2>
 <p>A tile is a small conversation: its project, worktree and title, the last thing you asked, the end
 of the answer and, at the bottom, what the session is doing and since when. A session that waits on
@@ -182,12 +202,12 @@ change and <span class="ui-path"><span class="ui">Revert</span></span> drops it.
 sessions waiting for you is marked, and views are reachable by name from the command palette.</p>
         </div>
         <footer class="guide-footer">
-          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="activity-and-notifications.html"><strong>Know when Sillage needs you</strong><span>See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.</span></a><a href="conversations.html"><strong>Work in a conversation</strong><span>Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.</span></a><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a><a href="interface-tour.html"><strong>Find your way around the interface</strong><span>The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.</span></a><a href="find-your-work.html"><strong>Find your conversations, files and commands</strong><span>Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.</span></a></div></section>
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="activity-and-notifications.html"><strong>Know when Sillage needs you</strong><span>See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.</span></a><a href="conversations.html"><strong>Work in a conversation</strong><span>Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.</span></a><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a><a href="interface-tour.html"><strong>Find your way around the interface</strong><span>The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.</span></a><a href="find-your-work.html"><strong>Find your conversations, files and commands</strong><span>Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.</span></a><a href="usage-limits.html"><strong>Handle subscription limits and resume after them</strong><span>See how much of your subscription quota is used, know what happens when a limit stops a turn, and let Sillage resume the session once the limit lifts.</span></a></div></section>
           <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="api-and-external-mcp.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Drive Sillage from your own tools</strong></a><a class="guide-pager-next" href="consumption.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Understand token consumption and cost</strong></a></nav>
           <p class="guide-tools"><a href="session-wall.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/session-wall.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
         </footer>
       </article>
-      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#open-the-wall">Open the wall</a></li><li><a href="#read-a-tile">Read a tile</a></li><li><a href="#open-a-session-over-the-wall">Open a session over the wall</a></li><li><a href="#filter-with-a-query">Filter with a query</a></li><li><a href="#save-a-view">Save a view</a></li></ol></div></aside>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#open-the-wall">Open the wall</a></li><li><a href="#keep-an-eye-on-your-quotas">Keep an eye on your quotas</a></li><li><a href="#read-a-tile">Read a tile</a></li><li><a href="#open-a-session-over-the-wall">Open a session over the wall</a></li><li><a href="#filter-with-a-query">Filter with a query</a></li><li><a href="#save-a-view">Save a view</a></li></ol></div></aside>
     </div>
   </main>
   <footer class="footer">

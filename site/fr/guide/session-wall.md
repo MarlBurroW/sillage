@@ -1,10 +1,10 @@
 # Suivre plusieurs sessions côte à côte
 
-> Regarde plusieurs sessions sur un seul mur, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
+> Regarde plusieurs sessions sur un seul mur avec les quotas de tes abonnements au-dessus, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
 
 - Où : **Le rail : tes espaces › Activité** (adresse dans Sillage `/wall`)
 - Où : **Mur des sessions** (adresse dans Sillage `/wall`)
-- Qui : Chaque compte voit ses propres sessions, et celles des projets partagés qu’il peut lire. Les vues enregistrées sont personnelles et suivent le compte d’un appareil à l’autre.
+- Qui : Chaque compte voit ses propres sessions, et celles des projets partagés qu’il peut lire. Les vues enregistrées et le bandeau d’indicateurs sont personnels et suivent le compte d’un appareil à l’autre.
 - Éditions : Desktop et Server
 
 Le mur de sessions est la page de l’Activité. Il affiche plusieurs conversations en tuiles, côte à
@@ -33,6 +33,31 @@ Les onglets du haut choisissent ce que le mur affiche :
 Le mur affiche 16 tuiles au plus. Le bouton **Colonnes**, au bout de la ligne des
 onglets, propose **Auto**, 2, 3 ou 4 colonnes. **Tout est calme** s’affiche quand
 rien n’attend ni ne tourne.
+
+## Garder un œil sur tes quotas
+
+Un bandeau sous les onglets montre les quotas de tes abonnements pendant que les sessions
+travaillent : une jauge par abonnement que tu peux utiliser, la connexion de chaque CLI
+(**Connexion du CLI**) et tes comptes supplémentaires. Chaque jauge montre la fenêtre la plus chargée.
+Survole-la pour voir toutes les fenêtres, quand chacune repart de zéro et d’où vient le chiffre ;
+clique dessus pour ouvrir le panneau d’usage du compte. **Aujourd’hui** ajoute les
+tokens consommés aujourd’hui sur l’instance et leur coût au prix de l’API, et mène à
+**Consommation**.
+
+Tenir ces chiffres à jour ne coûte rien. Les sessions Claude Code et Codex rapportent le quota de
+leur compte en travaillant, et le mur lit de lui-même les connexions des CLI et les comptes Codex,
+Grok, Copilot et Antigravity, au plus toutes les quelques minutes tant qu’il est ouvert. Un
+abonnement Claude ajouté par jeton fait exception : le lire coûte un court tour de modèle sur ce
+même quota, donc le mur ne le lit jamais sans qu’on le lui demande. Sa jauge affiche un tiret
+jusqu’à ce qu’une session tourne dessus, ou que tu cliques dessus.
+
+**Personnaliser les indicateurs**, au bout du bandeau, choisit ce qu’il montre et dans quel ordre :
+**Quotas des abonnements**, **Aujourd’hui**, et la
+**Mémoire** et le **Disque** de la machine, qui mènent à
+**Ressources**. Les jauges prennent le format **Barre**,
+**Anneau** ou **Texte**, et les quotas montrent la fenêtre
+**La plus chargée** ou **Toutes**. Sur un téléphone, le bandeau
+montre ce qui tient ; touche-le pour la liste complète.
 
 ## Lire une tuile
 

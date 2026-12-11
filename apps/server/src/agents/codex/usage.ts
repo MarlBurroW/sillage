@@ -29,9 +29,12 @@ function toWindow(
   if (!window) return null
 
   const label = describeWindow(snapshot.limitName, window.windowDurationMins)
+  // The form live updates use (`runner.ts`), so a window keeps one name on the status line.
+  const short = describeWindow(snapshot.limitName, window.windowDurationMins, true)
   return {
     id,
     label: prefix ? `${prefix} · ${label}` : label,
+    ...(short === label ? {} : { shortLabel: prefix ? `${prefix} · ${short}` : short }),
     utilization: window.usedPercent / 100,
     // The protocol uses seconds; the rest of Sillage uses milliseconds.
     resetsAt: window.resetsAt === null ? null : window.resetsAt * 1000,
@@ -75,7 +78,7 @@ export function toResetCredits(summary: RateLimitResetCreditsSummary | null): Us
   }
 }
 
-function normalize(response: GetAccountRateLimitsResponse): Omit<AgentUsage, 'fetchedAt'> {
+export function codexUsageFrom(response: GetAccountRateLimitsResponse): Omit<AgentUsage, 'fetchedAt'> {
   const buckets = response.rateLimitsByLimitId ?? { [response.rateLimits.limitId ?? '']: response.rateLimits }
   const entries = Object.entries(buckets).filter(
     (entry): entry is [string, RateLimitSnapshot] => entry[1] !== undefined,
@@ -153,7 +156,7 @@ export class CodexUsageReader {
   }
 
   private probe(home?: string): Promise<Omit<AgentUsage, 'fetchedAt'>> {
-    return this.withClient(home, async (client) => normalize(
+    return this.withClient(home, async (client) => codexUsageFrom(
       await client.call<GetAccountRateLimitsResponse, 'account/rateLimits/read'>('account/rateLimits/read', undefined),
     ))
   }

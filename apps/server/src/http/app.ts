@@ -43,6 +43,8 @@ import type { BenchmarkRunner } from '../benchmarks/runner.js'
 import { registerBenchmarkRoutes } from './routes/benchmarks.js'
 import { registerBenchmarkPresetRoutes } from './routes/benchmark-presets.js'
 import { registerConsumptionRoutes } from './routes/consumption.js'
+import { registerQuotaRoutes } from './routes/quotas.js'
+import { QuotaBoard } from '../quotas/board.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
 import { registerScheduleRoutes } from './routes/schedules.js'
@@ -328,6 +330,9 @@ export async function buildApp(
     },
   })
   app.addHook('onClose', async () => { cliInstaller.close() })
+  const quotas = new QuotaBoard(ctx.db, log)
+  app.addHook('onReady', async () => { quotas.start() })
+  app.addHook('onClose', async () => { quotas.stop() })
   registerAgentRoutes(
     app,
     ctx,
@@ -339,7 +344,15 @@ export async function buildApp(
     antigravityAccounts,
     copilotAccounts,
     prices,
+    quotas,
   )
+  registerQuotaRoutes(app, ctx, quotas, {
+    claude: claudeAccounts,
+    codex: codexAccounts.store,
+    grok: grokAccounts.store,
+    copilot: copilotAccounts.store,
+    antigravity: antigravityAccounts.store,
+  })
   registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions }, oauth)
   await registerMcpOAuthRoutes(app, ctx, oauth, secrets, (serverId) => sessions.reloadMcpServer(serverId))
   // Sources read the library to install skills; the library reads source catalogs

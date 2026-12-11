@@ -11,9 +11,10 @@ Subscriptions come with limits: a window of a few hours, a weekly one, sometimes
 
 ## See where you stand
 
-Quotas show in two places:
+Quotas show in three places:
 
 - **The status line of a conversation.** The quota item shows the usage windows the CLI reports, as a bar, a ring or text. It is on by default. Click it to open the usage panel: every window with its percentage and reset time, the plan, and when the figures were read. Use the refresh button there to read them again. Click **Customize the status line** to choose which windows show (**Most used** or **All**) and their **Bar**, **Ring** or **Text** format. See [composer-and-status-line](composer-and-status-line.md).
+- **The Activity wall.** A band above the sessions shows every subscription you can use at once, the CLIs' sign-ins and your own accounts: see [session-wall](session-wall.md).
 - **The new-conversation page.** When you have extra accounts, each one shows a ring for its most loaded window, so you can start on the freest: see [agent-accounts](agent-accounts.md). With only the CLI's own sign-in, a single card appears once its quota can be read.
 
 What is reported depends on the CLI and the account. An account with no plan limits, such as an API key billed per use, shows no gauge (**No plan limits**). Copilot reports its budget only after its first turn.

@@ -257,6 +257,13 @@ export function writeStatusBar(db: Db, userId: string, statusBar: StatusBarItem[
     .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
 }
 
+/** Whole indicator band of the Activity wall in display order; `null` returns to the default. */
+export function writeWallIndicators(db: Db, userId: string, wallIndicators: StatusBarItem[] | null): void {
+  const data = JSON.stringify({ ...readUserSettings(db, userId), wallIndicators })
+  db.insert(userSettings).values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
+}
+
 /** The interface language a browser applied, kept for agent tools that answer in it. */
 export function writeInterfaceLanguage(db: Db, userId: string, interfaceLanguage: InterfaceLanguage): void {
   const data = JSON.stringify({ ...readUserSettings(db, userId), interfaceLanguage })

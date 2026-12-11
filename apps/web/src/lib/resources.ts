@@ -17,6 +17,19 @@ export function useResources(enabled = true) {
   })
 }
 
+/**
+ * Memory and disk for a glance: one sample every two minutes. Each read keeps the server's sampler
+ * awake for half a minute, so a glance must not hold it running like the Resources page does.
+ */
+export function useResourcesGlance(enabled = true) {
+  return useQuery({
+    queryKey: ['resources', 'glance'],
+    queryFn: () => api.get<ResourcesDto>('/api/resources'),
+    enabled,
+    refetchInterval: enabled ? 120_000 : false,
+  })
+}
+
 const DISK_KEY = ['resources', 'disk']
 
 /** Folder sizes, measured on demand (a full walk of the home): administrators only. */
