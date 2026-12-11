@@ -82,6 +82,7 @@ try {
       'Archive : session:' + archived,
       'Adresse externe : https://foreign.example' + targetHref,
       String.fromCharCode(96).repeat(3) + '\n' + ref + '\n' + String.fromCharCode(96).repeat(3),
+      String.fromCharCode(96).repeat(3) + 'ts\nexport const kept = true\n' + String.fromCharCode(96).repeat(3),
     ].join('\n\n'),
   }
   const setupCode = [
@@ -115,6 +116,19 @@ try {
   assert.equal(await page.locator('.sg-reading [data-session-reference="' + archived + '"]').count(), 1)
   assert.equal(await page.locator('a[href^="https://foreign.example"]').count(), 1)
   assert.ok(await page.locator('pre').filter({ hasText: ref }).count())
+  // Rendered again with the same text, as on any change of address, a message keeps its nodes: they
+  // carry the reader's selection, and a long thread of code takes long to lay out.
+  await page.locator('.sg-reading code.hljs .hljs-keyword').first().waitFor()
+  assert.deepEqual(await page.evaluate(async () => {
+    const parts = ['.sg-markdown', 'code.hljs', '.sg-table-scroll'].map((name) => document.querySelector(`.sg-reading ${name}`))
+    const nodes = parts.map((part) => part.firstChild)
+    for (const address of [`${location.pathname}#again`, location.pathname]) {
+      history.replaceState(history.state, '', address)
+      dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    return parts.map((part, index) => part.isConnected && part.firstChild === nodes[index])
+  }), [true, true, true], 'Markdown, code and tables keep their DOM')
   const downloadReady = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Télécharger en CSV', exact: true }).click()
   const csv = await downloadReady
@@ -258,6 +272,8 @@ try {
   assert.ok(recalled.endsWith(title) && !recalled.includes('session:'), recalled)
   assert.equal(await sessionMark.innerText(), title)
   await composer.fill('Voir ' + base + targetHref)
+  // Enter does nothing until the message sent just before is through.
+  await page.getByRole('button', { name: 'Envoyer le message', exact: true }).click({ trial: true })
   await composer.press('Enter')
   await page.waitForFunction(() => document.querySelector('textarea')?.value === '')
   assert.equal(sent.text, 'Voir ' + ref)
