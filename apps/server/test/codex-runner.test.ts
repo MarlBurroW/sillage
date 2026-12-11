@@ -505,6 +505,7 @@ test('Sillage silences the warning about the feature it turns on itself', async 
   const f = await runnerFixture(t)
   const start = (await f.records()).find(record => record.method === 'thread/start')
   assert.equal(start.params.config['features.default_mode_request_user_input'], true)
+  assert.equal(start.params.config['features.omit_skill_descriptions'], false)
   assert.equal(start.params.config.suppress_unstable_features_warning, true)
 })
 

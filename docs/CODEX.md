@@ -125,6 +125,38 @@ notifications stay out of the thread: the under-development warning about
 `default_mode_request_user_input` (silenced by `suppress_unstable_features_warning`),
 `account/updated` unless the plan or sign-in changes, and `thread/goal/cleared`.
 
+## 0.177.1 compatibility
+
+Covers 0.176.0 to 0.177.1. The protocol adds no notification and no stable client or
+server request. `Turn` carries a `clientTurnId`, the turn list can return saved
+metadata (steers, attachments, web searches), MCP server statuses their full
+`httpUrl`, and `PlanType` three new plans; Sillage reads none of them. Behind the
+experimental API: `thread/metadata/list`, `thread/environment/attach`,
+`fs/createUniqueDirectory` and a `useSearchMcp` choice on thread start, resume and fork.
+
+Probed on December 11, 2026 with the downloaded 0.175.0 and 0.177.1 binaries, an empty
+`CODEX_HOME` and a local fake Responses endpoint declared as `model_provider`, which
+shows the exact request the model would receive and costs nothing:
+
+- **Questions.** `request_user_input` moved to the `message_user` namespace and is no
+  longer declared up front: the model only sees the namespace in its deferred list
+  (#65952). Calls under the old name, under the namespace, and through
+  `tools.message_user__request_user_input` in `exec` all reach
+  `item/tool/requestUserInput` and return the answer; `tools.request_user_input` in
+  `exec` fails. The instruction Sillage adds therefore names the new location.
+- **Skills.** Codex now lists skills to the model without their descriptions
+  (`omit_skill_descriptions`, #65812). Sillage sends
+  `features.omit_skill_descriptions: false` on start and resume, so an agent still
+  picks a library skill from its "use when". 0.172.0 and 0.175.0 accept the key.
+- **Approvals.** The reviewer is the user again by default (#66480), which reverts the
+  0.175 default described below. `thread/start` reports `approvalsReviewer: "user"`.
+
+Not probed: how readily a real model reaches for the deferred question tool.
+
+Two fixes help Sillage without any change here: parallel MCP approvals in one turn no
+longer overwrite each other (#66206), and a message steered in during automatic
+compaction reaches the next model request (#66531).
+
 ## 0.175.0 compatibility
 
 The 0.175 protocol adds one notification, `thread/sample/textDelta`, which streams

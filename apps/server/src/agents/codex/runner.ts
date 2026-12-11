@@ -448,6 +448,10 @@ export class CodexRunner implements AgentRunner {
       // (924 notices in production before this). Sillage turns it on deliberately: silence it.
       // Probed on codex-cli 0.172.0: the warning goes from 1 to 0.
       suppress_unstable_features_warning: true,
+      // Since 0.176 Codex lists skills by name alone, so one is only picked when its name happens to
+      // match the task. Skill authors, Sillage's library included, write "use when" in the
+      // description: keep it in the catalog.
+      'features.omit_skill_descriptions': false,
       // Project instructions arrive from SILLAGE.md through
       // developerInstructions: reading repository AGENTS.md too would duplicate them. Zero
       // disables only project files; CODEX_HOME AGENTS.md remains active
@@ -460,9 +464,11 @@ export class CodexRunner implements AgentRunner {
     // developer_instructions passed by collaboration mode on every turn does not
     // erase them. Resend on thread/resume for the same reason as MCP
     // configuration.
+    // The question tool is named both ways because 0.176 moved it: the old name still answers a
+    // direct call, but is undefined inside exec (probed on 0.177.1).
     const developerInstructions = [
       this.ctx.projectOverview(this.config),
-      'Sillage displays structured user questions as interactive forms. When asking the user to choose or clarify, use the available request_user_input or request_user_input_async tool instead of listing choices in a plain message. Never treat a suggested option as a submitted answer.',
+      'Sillage displays structured user questions as interactive forms. When asking the user to choose or clarify, use the available request_user_input or request_user_input_async tool instead of listing choices in a plain message. If neither is listed directly, request_user_input is in the deferred message_user namespace: load it through tool search, or call tools.message_user__request_user_input inside exec. Never treat a suggested option as a submitted answer.',
     ].filter(Boolean).join('\n\n')
 
     // The resume response's collaborationMode (0.156.0+) is the mode of the thread's last turn,
