@@ -157,15 +157,15 @@ test('fournisseurs OpenCode 2 : un fournisseur déclaré dans Sillage arrive par
   await providers.list()
   assert.notEqual((await launch() as { pid?: number }).pid, first)
 
-  // Catalogs too, or the models of a declared provider would never be offered. The runtime's
-  // come after the first list, once it has answered: the probe waits for them.
+  // Catalogs too, or the models of a declared provider would never be offered. They come after
+  // the first list, the runtime's once it has answered: the probe waits for them.
   const mine = (listing: { models: { value: string; provider: string }[] }) => listing.models.filter((model) => model.provider in declared).map((model) => model.value)
   assert.deepEqual(mine(await new OpencodeCatalog(async () => binary, () => declared).list()), ['acme/qwen3-coder', 'acme/tiny', 'ollama/qwen3-coder:latest'])
   assert.deepEqual((await launch()).config, { update: 'disable', providers: declared })
 
   // A runtime that is off lists nothing: the probe gives up, and asks again sooner than usual.
   const off = { ...declared, ollama: { settings: { baseURL: 'http://off:11434/v1' } } }
-  const catalog = new OpencodeCatalog(async () => binary, () => off, { runtimeFillMs: 1500, partialTtlMs: 300 })
+  const catalog = new OpencodeCatalog(async () => binary, () => off, { fillMs: 2000, partialTtlMs: 300 })
   assert.deepEqual(mine(await catalog.list()), ['acme/qwen3-coder', 'acme/tiny'])
   const probed = (await launch() as { pid?: number }).pid
   await catalog.list()

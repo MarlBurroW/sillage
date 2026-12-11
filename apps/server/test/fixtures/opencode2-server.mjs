@@ -129,15 +129,16 @@ const server = createServer((request, response) => {
 
     if (route === 'POST /api/session') return json(response, 200, { data: session('ses_root') })
     if (route === 'GET /api/model') {
-      // Like 2.5.1: a declared provider's models are listed at once, a declared runtime's (an
-      // entry with an address only) once it has answered, and never when it is off.
+      // Like 2.5.1, the list fills in passes: a declared provider's models a little after the
+      // first ones, a declared runtime's (an entry with an address only) once it has answered,
+      // and never when it is off.
       const declared = Object.entries(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? '{}').providers ?? {})
       const listed = (providerID, id) => ({ id, modelID: id, providerID, name: id, enabled: true, status: 'active', variants: [], limit: { context: 200000, output: 32000 } })
-      const answered = process.uptime() > 1
+      const uptime = process.uptime()
       return json(response, 200, located([
         ...declared.flatMap(([providerID, entry]) => entry.models
-          ? Object.keys(entry.models).map((id) => listed(providerID, id))
-          : answered && !entry.settings.baseURL.includes('//off') ? [listed(providerID, 'qwen3-coder:latest')] : []),
+          ? uptime > 0.6 ? Object.keys(entry.models).map((id) => listed(providerID, id)) : []
+          : uptime > 1.2 && !entry.settings.baseURL.includes('//off') ? [listed(providerID, 'qwen3-coder:latest')] : []),
         { id: 'small', modelID: 'small', providerID: 'fixture', name: 'Small', enabled: true, status: 'active',
           variants: [{ id: 'default' }, { id: 'low' }, { id: 'high' }], limit: { context: 1000, output: 100 } },
         { id: 'old', modelID: 'old', providerID: 'fixture', name: 'Old', enabled: true, status: 'deprecated', variants: [], limit: { context: 10, output: 1 } },
