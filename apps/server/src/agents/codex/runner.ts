@@ -1010,7 +1010,10 @@ export class CodexRunner implements AgentRunner {
               // change status; percentages speak for themselves.
               status: p.rateLimits.rateLimitReachedType ? 'rejected' : 'allowed',
               utilization: window.usedPercent / 100,
-              resetsAt: window.resetsAt,
+              // Seconds on the wire, as in the usage read (`usage.ts`); Sillage counts in milliseconds.
+              resetsAt: window.resetsAt === null ? null : window.resetsAt * 1000,
+              // The id a usage read gives the same window (`usage.ts`): the label above differs.
+              window: `${p.rateLimits.limitId ?? ''}:${p.rateLimits.primary ? 'primary' : 'secondary'}`,
             },
           },
           p,

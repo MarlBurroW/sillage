@@ -47,10 +47,12 @@ export interface StatusData {
 export function mergeLiveWindow(windows: UsageWindow[], live: ChatState['rateLimit']): UsageWindow[] {
   if (!live || live.utilization === null || live.type === 'overage') return windows
   const fresh = { utilization: live.utilization, resetsAt: live.resetsAt }
-  if (windows.some((window) => window.id === live.type)) {
-    return windows.map((window) => (window.id === live.type ? { ...window, ...fresh } : window))
+  // Codex labels its live window apart from the read one: the id says they are the same.
+  const id = live.window ?? live.type
+  if (windows.some((window) => window.id === id)) {
+    return windows.map((window) => (window.id === id ? { ...window, ...fresh } : window))
   }
-  return [...windows, { id: live.type, label: live.type, ...fresh }]
+  return [...windows, { id, label: live.type, ...fresh }]
 }
 
 export function useStatusData({ conversation, stream, config, runningSubAgents, background, items }: {

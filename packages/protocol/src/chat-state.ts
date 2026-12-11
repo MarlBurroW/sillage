@@ -371,6 +371,8 @@ export interface RateLimitState {
   resetsAt: number | null
   /** Extra usage enabled on the account (Claude); null or absent when not reported. */
   overageEnabled?: boolean | null
+  /** The window as a usage read names it, when `type` is not that name (Codex). */
+  window?: string | null
 }
 
 /** Context window usage reported by the CLI. */

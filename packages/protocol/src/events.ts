@@ -959,6 +959,12 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
          */
         overageEnabled: z.boolean().nullish(),
         /**
+         * The window as a usage read names it (Codex's `<limit>:primary`), so the two can be told
+         * apart from two different windows. Absent when `type` already is that name (Claude) and in
+         * events recorded before it existed.
+         */
+        window: z.string().nullish(),
+        /**
          * Window reset time in milliseconds. Older events store seconds: any timestamp below
          * 1e12 predates 2001, so must be seconds. Conversion is idempotent.
          */

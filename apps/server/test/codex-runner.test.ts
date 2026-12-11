@@ -151,6 +151,19 @@ test('sub-agent tokens are recorded apart, under their own model, even after the
   for (const event of f.events) sillageEventSchema.parse(event)
 })
 
+test('a live quota names the window a usage read gives, with its reset in milliseconds', async (t) => {
+  const f = await runnerFixture(t)
+  await f.emit([{ method: 'account/rateLimits/updated', params: { rateLimits: {
+    limitId: 'codex', limitName: null, primary: { usedPercent: 41, windowDurationMins: 300, resetsAt: 1_800_000_000 },
+    secondary: null, credits: null, planType: 'pro', rateLimitReachedType: null,
+  } } }])
+  const usage = f.events.find((event) => event.type === 'usage.updated')
+  assert.ok(usage?.type === 'usage.updated' && usage.rateLimit)
+  assert.equal(usage.rateLimit.window, 'codex:primary')
+  assert.equal(usage.rateLimit.utilization, 0.41)
+  assert.equal(usage.rateLimit.resetsAt, 1_800_000_000_000)
+})
+
 test('un message à un sous-agent terminé ne le remet pas en cours, un nouveau tour si', async (t) => {
   const f = await runnerFixture(t)
   const interacted = (id: string, agentThreadId: string, agentPath: string) =>
