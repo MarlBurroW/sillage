@@ -24,7 +24,7 @@ Les styles :
 - **Classique** : une carte par appel.
 - **Sobre** : une ligne par série d'appels, qui dit de quel genre de travail il s'agit. Il change ce qui est montré, pas seulement la forme, pour qui ne suit pas les détails.
 
-Les séquences terminées se replient quand l'agent reprend la parole, et les échecs restent visibles. Clique sur un appel pour ouvrir ses détails : **Entrée** et **Sortie**, une vue **Lisible** ou **Brut**, et pour les modifications un diff avec le nombre de lignes ajoutées et retirées. Les longues sorties se chargent en entier quand tu les ouvres. Un appel fait par un serveur MCP affiche une marque MCP, et un appel des outils propres à Sillage le logo de Sillage, à la place de l'icône de l'outil ; une séquence repliée les compte dans son titre. Un appel de navigateur propose **Voir le navigateur** ; un appel de sous-agent propose **Voir le fil du sous-agent**.
+Les séquences terminées se replient quand l'agent reprend la parole, et les échecs restent visibles. Clique sur un appel pour ouvrir ses détails : **Entrée** et **Sortie**, une vue **Lisible** ou **Brut**, et pour les modifications un diff avec le nombre de lignes ajoutées et retirées. Les longues sorties se chargent en entier quand tu les ouvres. Pendant qu'une commande tourne, sa sortie se remplit au fur et à mesure (avec Claude Code, au bout de quelques secondes). Un appel fait par un serveur MCP affiche une marque MCP, et un appel des outils propres à Sillage le logo de Sillage, à la place de l'icône de l'outil ; une séquence repliée les compte dans son titre. Un appel de navigateur propose **Voir le navigateur** ; un appel de sous-agent propose **Voir le fil du sous-agent**.
 
 Ce réglage suit ton compte sur tous tes appareils.
 

@@ -1,5 +1,5 @@
 ---
-source: 84bea9789c1a
+source: 43cc2f71e965
 title: Lire ce que fait l'agent
 nav: Activité des outils
 summary: Choisis comment les appels d'outils et la réflexion s'affichent dans une conversation, et suis les sous-agents, les workflows et les shells de fond depuis le panneau.
@@ -28,7 +28,7 @@ Les styles :
 - {{ui:toolStyle.classic}} : une carte par appel.
 - {{ui:toolStyle.sober}} : une ligne par série d'appels, qui dit de quel genre de travail il s'agit. Il change ce qui est montré, pas seulement la forme, pour qui ne suit pas les détails.
 
-Les séquences terminées se replient quand l'agent reprend la parole, et les échecs restent visibles. Clique sur un appel pour ouvrir ses détails : {{ui:toolcall.payload.input}} et {{ui:toolcall.payload.output}}, une vue {{ui:toolcall.view.readable}} ou {{ui:toolcall.view.raw}}, et pour les modifications un diff avec le nombre de lignes ajoutées et retirées. Les longues sorties se chargent en entier quand tu les ouvres. Un appel fait par un serveur MCP affiche une marque MCP, et un appel des outils propres à Sillage le logo de Sillage, à la place de l'icône de l'outil ; une séquence repliée les compte dans son titre. Un appel de navigateur propose {{ui:toolcall.browser.view}} ; un appel de sous-agent propose {{ui:toolcall.subagent.view}}.
+Les séquences terminées se replient quand l'agent reprend la parole, et les échecs restent visibles. Clique sur un appel pour ouvrir ses détails : {{ui:toolcall.payload.input}} et {{ui:toolcall.payload.output}}, une vue {{ui:toolcall.view.readable}} ou {{ui:toolcall.view.raw}}, et pour les modifications un diff avec le nombre de lignes ajoutées et retirées. Les longues sorties se chargent en entier quand tu les ouvres. Pendant qu'une commande tourne, sa sortie se remplit au fur et à mesure (avec Claude Code, au bout de quelques secondes). Un appel fait par un serveur MCP affiche une marque MCP, et un appel des outils propres à Sillage le logo de Sillage, à la place de l'icône de l'outil ; une séquence repliée les compte dans son titre. Un appel de navigateur propose {{ui:toolcall.browser.view}} ; un appel de sous-agent propose {{ui:toolcall.subagent.view}}.
 
 Ce réglage suit ton compte sur tous tes appareils.
 

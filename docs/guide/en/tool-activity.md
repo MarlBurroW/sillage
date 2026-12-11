@@ -27,7 +27,7 @@ The styles:
 - {{ui:toolStyle.classic}}: one card per call.
 - {{ui:toolStyle.sober}}: one line per run of calls, saying what kind of work it is. It changes what is shown, not only how, for readers who do not follow the details.
 
-Completed sequences fold when the agent speaks again, and failures stay visible. Click a call to open its details: the {{ui:toolcall.payload.input}} and {{ui:toolcall.payload.output}}, a {{ui:toolcall.view.readable}} or {{ui:toolcall.view.raw}} view, and for edits a diff with the number of lines added and removed. Long outputs load in full when you open them. A call made by an MCP server shows an MCP mark, and one made by Sillage's own tools the Sillage logo, in place of the tool icon; a folded sequence counts them in its heading. A browser call offers {{ui:toolcall.browser.view}}; a sub-agent call offers {{ui:toolcall.subagent.view}}.
+Completed sequences fold when the agent speaks again, and failures stay visible. Click a call to open its details: the {{ui:toolcall.payload.input}} and {{ui:toolcall.payload.output}}, a {{ui:toolcall.view.readable}} or {{ui:toolcall.view.raw}} view, and for edits a diff with the number of lines added and removed. Long outputs load in full when you open them. While a command runs, its output fills in as it arrives (with Claude Code, from a few seconds in). A call made by an MCP server shows an MCP mark, and one made by Sillage's own tools the Sillage logo, in place of the tool icon; a folded sequence counts them in its heading. A browser call offers {{ui:toolcall.browser.view}}; a sub-agent call offers {{ui:toolcall.subagent.view}}.
 
 The setting follows your account on every device.
 

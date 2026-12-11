@@ -44,6 +44,7 @@ import { parseWorkflowProgress } from './workflow-progress.js'
 import { advisorIterations } from './advisor.js'
 import { assistantPart, compactTrigger, toolResult } from './translate.js'
 import { mcpServersDelivery, type McpServersDelivery } from './mcp-delivery.js'
+import { LiveShellOutput } from './live-output.js'
 import type {
   AgentRunner,
   ElicitationAnswer,
@@ -221,6 +222,11 @@ export class ClaudeRunner implements AgentRunner {
   private readonly pendingEdits = new Map<string, { path: string; existed: boolean }>()
   private readonly abort = new AbortController()
   private session: Query | null = null
+  /** Foreground Bash commands whose output is read while they run; see live-output.ts. */
+  private readonly liveOutput = new LiveShellOutput(
+    (taskId) => this.readBackgroundTaskOutput(taskId),
+    (toolCallId, chunk) => this.ctx.emit({ type: 'tool.output_delta', toolCallId, chunk }),
+  )
   /** Incoming message per author: main agent (null) and each subagent. */
   private readonly streamingMessageIds = new Map<string | null, string>()
   /**
@@ -469,6 +475,7 @@ export class ClaudeRunner implements AgentRunner {
       )
     } finally {
       this.clearTurnWatchdog()
+      this.liveOutput.forgetAll()
       this.turnOpen = false
       this.interactions.expireAll()
     }
@@ -635,6 +642,11 @@ export class ClaudeRunner implements AgentRunner {
           if (message.tool_use_id && (message.task_type ?? 'local_agent') === 'local_agent' && !this.agentSpawns.has(message.task_id)) {
             this.agentSpawns.set(message.task_id, message.tool_use_id)
           }
+          // A command the call waits on: its output fills the call's card while it runs. A
+          // background one returns at once, and the Agents pane reads its output on request.
+          if (message.task_type === 'local_bash' && message.is_backgrounded === false && message.tool_use_id) {
+            this.liveOutput.follow(message.task_id, message.tool_use_id)
+          }
           this.ctx.emit(
             {
               type: 'task.started',
@@ -673,6 +685,8 @@ export class ClaudeRunner implements AgentRunner {
           return
         }
         if (message.subtype === 'task_notification') {
+          // The output file reads empty from here on.
+          this.liveOutput.forgetTask(message.task_id)
           this.ctx.emit(
             {
               type: 'task.completed',
@@ -740,6 +754,10 @@ export class ClaudeRunner implements AgentRunner {
         // A session-wide swap persists until the model is set again; 'local' (a subagent, a side
         // question) leaves the session model alone. Older CLIs omit the scope: session.
         if (message.subtype === 'model_refusal_fallback' && message.scope !== 'local') this.modelSwapped = true
+        // A command moved to the background or ended has returned from its call: its card is final.
+        if (message.subtype === 'task_updated' && (message.patch.is_backgrounded === true || message.patch.end_time !== undefined)) {
+          this.liveOutput.forgetTask(message.task_id)
+        }
         // Other system messages are signals or noise; `signals.ts` decides.
         this.emitSignal(message)
         return
@@ -832,6 +850,8 @@ export class ClaudeRunner implements AgentRunner {
           const result = toolResult(block as unknown as Record<string, unknown>)
           if (!result) continue
 
+          // Before the result, so a read still in flight cannot append to the final output.
+          this.liveOutput.forgetCall(result.toolCallId)
           this.ctx.emit({ type: 'tool.completed', ...result, durationMs: this.durations.stop(result.toolCallId) }, block)
 
           const edit = this.pendingEdits.get(result.toolCallId)
@@ -1640,6 +1660,7 @@ export class ClaudeRunner implements AgentRunner {
   async stop(): Promise<void> {
     this.stopped = true
     this.clearTurnWatchdog()
+    this.liveOutput.forgetAll()
     this.input.close()
     this.abort.abort()
     this.interactions.expireAll()
