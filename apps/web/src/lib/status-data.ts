@@ -55,7 +55,7 @@ export function mergeLiveWindow(windows: UsageWindow[], live: ChatState['rateLim
   return [...windows, { id, label: live.type, ...fresh }]
 }
 
-export function useStatusData({ conversation, stream, config, runningSubAgents, background, items }: {
+export function useStatusData({ conversation, stream, config, runningSubAgents, background, items, agentInstalled }: {
   conversation: ConversationDto
   /** The conversation's stream (`useChatStream`): its folded state and whether a process holds it. */
   stream: { state: ChatState; warm: boolean | null }
@@ -63,11 +63,14 @@ export function useStatusData({ conversation, stream, config, runningSubAgents, 
   runningSubAgents: SubAgent[]
   background: BackgroundWork[]
   items: StatusItem[]
+  /** The CLI is known to be installed and enabled (`useAgentInstalled`): only then is its quota read. */
+  agentInstalled: boolean
 }): StatusData {
   const state = stream.state
   const shown = useMemo(() => new Set<StatusItemKey>(items.filter((item) => item.on).map((item) => item.key)), [items])
-  // Each query runs only for an item on the line: a reading nobody shows costs nothing.
-  const usage = useAgentUsage(conversation.agent, shown.has('quota'), usageAccountOf(config))
+  // Each query runs only for an item on the line: a reading nobody shows costs nothing. A CLI not
+  // known to be installed (disabled, missing) is never probed: it could only answer with a refusal.
+  const usage = useAgentUsage(conversation.agent, shown.has('quota') && agentInstalled, usageAccountOf(config))
   const stats = useConversationStats(conversation.id, shown.has('tools') || shown.has('cost'))
   const previews = usePreviews(shown.has('previews'))
   const worktree = useConversationWorktree(conversation)

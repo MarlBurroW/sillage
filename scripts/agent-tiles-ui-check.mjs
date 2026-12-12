@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { PREFERRED_CLI_RELEASES } from '../packages/protocol/src/cli-versions.ts'
 
 // Agent tiles on the new-conversation page: six on one row on a desktop, three per row on a phone,
 // the selected one lit in its vendor colour, a click anywhere on a tile selects it, and an outdated
@@ -48,7 +49,9 @@ async function ready(url, child) {
   throw new Error(`Server did not start: ${child.diagnostics}`)
 }
 
-const VERSIONS = { claude: '2.1.332', codex: '0.160.0', opencode: '2.4.2', grok: '1.0.94', antigravity: '1.5.2', copilot: '1.0.117' }
+// Every CLI at the release this Sillage targets, read from the table so a version bump does not
+// light the dot on all of them; Codex alone stays behind.
+const VERSIONS = { ...Object.fromEntries(Object.entries(PREFERRED_CLI_RELEASES).map(([agent, release]) => [agent, release.version])), codex: '0.160.0' }
 
 try {
   let config = ''
@@ -99,7 +102,7 @@ try {
       const radios = page.locator('input[name="draft-agent"]')
       await radios.first().waitFor()
       assert.equal(await radios.count(), 6)
-      await page.getByText('v2.1.332').waitFor()
+      await page.getByText(`v${VERSIONS.claude}`).waitFor()
       // The account's synced appearance wins over local storage: set the theme on the page itself.
       await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
 

@@ -450,7 +450,7 @@ export function DraftConversationPage() {
           </fieldset>}
 
           {/* Directly below the CLI: the same question, what the session starts with. */}
-          {simple ? null : <AccountChoice config={effective} onChange={setConfig} enabled={blocked === null} />}
+          {simple ? null : <AccountChoice config={effective} onChange={setConfig} enabled={usable} />}
 
           {/*
            * A probe 502 means the CLI did not answer; hiding it would imply this directory
@@ -489,37 +489,41 @@ export function DraftConversationPage() {
           ) : null}
 
           {cardPending ? null : (
-            <Composer
-              variant="draft"
-              // An uncreated conversation's draft belongs to its project: the only thread we can
-              // identify before it exists. Keep one draft per card, otherwise the free-form
-              // creation draft would overwrite the card mention inserted here.
-              draftKey={draftKey}
-              // A sentence rather than just the number: a CLI unaware of the card has already
-              // interpreted bare “#5” as the fifth item in a list.
-              initialText={card ? `${t('draft.card.prompt', { number: card.number })} ` : ''}
-              config={effective}
-              // Nothing has launched: no CLI has MCP inventory or skills to report; these arrive
-              // on the first turn. Slash commands can be read without a session where supported
-              // (`draftCommands`). The composer filters Sillage-executed commands (`/compact`):
-              // without a thread, there is no
-              // plumbing to support them.
-              mcpInventory={NO_MCP_INVENTORY}
-              commands={projectCommands?.commands ?? NO_COMMANDS}
-              skills={NO_SKILLS}
-              status="idle"
-              // Missing CLIs cannot be recovered server-side: the turn would fail after creation,
-              // leaving an empty thread and a lost message.
-              disabled={createConversation.isPending || blocked !== null}
-              probeModels={usable}
-              agents={mentionable}
-              onSend={send}
-              onInterrupt={() => {}}
-              onConfigChange={setConfig}
-              projectId={projectId ?? null}
-              worktreeId={effectiveWorktreeId}
-              plain={simple}
-            />
+            // Phones: the options above outgrow the screen, so the composer stays pinned at the
+            // bottom while they scroll behind it, as in a thread. Wider screens keep it in flow.
+            <div className="max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:bg-canvas max-md:px-4 max-md:pt-2 max-md:pb-3 max-md:shadow-[0_-12px_12px_-12px_var(--color-canvas)]">
+              <Composer
+                variant="draft"
+                // An uncreated conversation's draft belongs to its project: the only thread we can
+                // identify before it exists. Keep one draft per card, otherwise the free-form
+                // creation draft would overwrite the card mention inserted here.
+                draftKey={draftKey}
+                // A sentence rather than just the number: a CLI unaware of the card has already
+                // interpreted bare “#5” as the fifth item in a list.
+                initialText={card ? `${t('draft.card.prompt', { number: card.number })} ` : ''}
+                config={effective}
+                // Nothing has launched: no CLI has MCP inventory or skills to report; these arrive
+                // on the first turn. Slash commands can be read without a session where supported
+                // (`draftCommands`). The composer filters Sillage-executed commands (`/compact`):
+                // without a thread, there is no
+                // plumbing to support them.
+                mcpInventory={NO_MCP_INVENTORY}
+                commands={projectCommands?.commands ?? NO_COMMANDS}
+                skills={NO_SKILLS}
+                status="idle"
+                // Missing CLIs cannot be recovered server-side: the turn would fail after creation,
+                // leaving an empty thread and a lost message.
+                disabled={createConversation.isPending || blocked !== null}
+                probeModels={usable}
+                agents={mentionable}
+                onSend={send}
+                onInterrupt={() => {}}
+                onConfigChange={setConfig}
+                projectId={projectId ?? null}
+                worktreeId={effectiveWorktreeId}
+                plain={simple}
+              />
+            </div>
           )}
 
           {/*

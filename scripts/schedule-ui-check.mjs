@@ -125,7 +125,7 @@ try {
 
   const card = page.locator('[data-schedule="Veille de test"]')
   await card.getByText('Active', { exact: true }).waitFor()
-  await card.getByText('Toutes les 1 min').waitFor()
+  await card.getByText('Toutes les minutes', { exact: true }).waitFor()
   const [created] = await schedules()
   assert.deepEqual(created.cadence, { kind: 'interval', minutes: 1 })
   assert.equal(created.maxDurationMinutes, 3)

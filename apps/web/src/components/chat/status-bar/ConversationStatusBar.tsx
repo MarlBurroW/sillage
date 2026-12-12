@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { AgentConfig, ConversationDto } from '@sillage/protocol'
+import { useAgentInstalled } from '../../../lib/agents'
 import type { BackgroundWork } from '../../../lib/background'
 import { setPanelOpen, setPanelTab, showAgentList } from '../../../lib/panel'
 import type { StatusItem } from '../../../lib/status-bar'
@@ -22,7 +23,9 @@ export function ConversationStatusBar({ conversation, stream, config, runningSub
   onOpenDetails: () => void
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const data = useStatusData({ conversation, stream, config, runningSubAgents, background, items })
+  // Read here rather than in `useStatusData`, whose pure helpers unit tests import without a DOM.
+  const agentInstalled = useAgentInstalled(conversation.agent, items.some((item) => item.key === 'quota' && item.on))
+  const data = useStatusData({ conversation, stream, config, runningSubAgents, background, items, agentInstalled })
   const open = (place: StatusPlace) => {
     if (place === 'usage') onOpenUsage()
     else if (place === 'details') onOpenDetails()

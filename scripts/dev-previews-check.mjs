@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { request as httpRequest } from 'node:http'
@@ -19,8 +19,7 @@ import { fileURLToPath } from 'node:url'
 // pages, hot reload over WebSocket), then the panel's Preview tab, the Services shortcut and the
 // thread card as the agent presents it (`describe_preview`: title, page, beside a second server it
 // never presents), the line a stopped server leaves, stopping servers from the card and the Preview tab,
-// and the settings page at 1440 and 390 px. Needs Vite in /var/tmp/preview-probe/app (any vanilla
-// template; only its node_modules are used).
+// and the settings page at 1440 and 390 px. The fixture app is served by the web app's own Vite.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -97,13 +96,12 @@ try {
   // The dev server, as an agent starts a permanent app.
   const app = join(data, 'fixture')
   await mkdir(join(app, 'src'), { recursive: true })
-  await symlink('/var/tmp/preview-probe/app/node_modules', join(app, 'node_modules'))
   await writeFile(join(app, 'index.html'), '<!doctype html><title>Fixture</title><h1 id="t">Preview v1</h1><script type="module" src="/src/main.js"></script>')
   await writeFile(join(app, 'src', 'main.js'), "document.querySelector('#t').dataset.ready = 'yes'\n")
   const unit = `sillage-app-pvcheck-${token.slice(0, 8)}`
   units.push(`${unit}.service`)
   await promisify(execFile)('systemd-run', ['--user', '--collect', `--unit=${unit}`, `--setenv=SILLAGE_PROCESS_ORIGIN=${token}`, `--working-directory=${app}`,
-    process.execPath, join(app, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(vitePort), '--strictPort'])
+    process.execPath, join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(vitePort), '--strictPort'])
   for (let i = 0; i < 100 && !(await fetch(`http://127.0.0.1:${vitePort}/`).then((r) => r.ok, () => false)); i++) await delay(200)
 
   // A second server of the same session, an API nobody opens, that the agent never presents.

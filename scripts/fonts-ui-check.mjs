@@ -84,7 +84,9 @@ async function openContext(width) {
 }
 
 const family = (page, selector) => page.locator(selector).evaluate((node) => getComputedStyle(node).fontFamily)
-const loaded = (page, name) => page.evaluate((name) => document.fonts.check(`400 16px "${name}"`), name)
+// A face of the family actually downloaded. Not `document.fonts.check()`: it answers true while no
+// face of that family is declared yet, so a poll could stop before the preview's CSS arrived.
+const loaded = (page, name) => page.evaluate((name) => [...document.fonts].some((face) => face.family.replace(/^["']|["']$/g, '') === name && face.status === 'loaded'), name)
 async function waitSaved(slot, id) {
   for (let i = 0; i < 40 && appearance.fonts?.[slot] !== id; i++) await delay(50)
   assert.equal(appearance.fonts?.[slot], id)
@@ -111,7 +113,7 @@ try {
   assert.match(systemSans, /^ui-sans-serif/, 'The default stays the platform stack')
 
   // Previews draw each card in its family: opening the tab loads them.
-  for (let i = 0; i < 60 && !(await loaded(first.page, 'Manrope Variable')); i++) await delay(100)
+  for (let i = 0; i < 150 && !(await loaded(first.page, 'Manrope Variable')); i++) await delay(100)
   assert.ok(await loaded(first.page, 'Manrope Variable'), 'Previews load their family')
   await first.page.screenshot({ path: `${output}/fonts-desktop-system.png`, fullPage: true })
 

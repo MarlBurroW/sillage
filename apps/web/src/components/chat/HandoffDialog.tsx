@@ -81,7 +81,11 @@ export function HandoffDialog({
       icon: <AgentIcon agent={candidate} size={15} />,
     }
   })
-  const blocked = unavailableReason(availability?.agents.find((a) => a.agent === agent))
+  const selectedAvailability = availability?.agents.find((a) => a.agent === agent)
+  const blocked = unavailableReason(selectedAvailability)
+  // `blocked` stays null while availability loads: usage probes wait until the CLI is known to be
+  // installed, or a disabled one answers with refusals.
+  const usable = selectedAvailability?.installed === true
 
   const models = catalog?.models ?? []
   const modelOptions: SettingOption[] = models.map((model) => ({
@@ -178,7 +182,7 @@ export function HandoffDialog({
             />
           )}
 
-          <AccountChoice config={effective} onChange={setConfig} enabled={open && blocked === null} />
+          <AccountChoice config={effective} onChange={setConfig} enabled={open && usable} />
 
           <Select
             label={t('conversation.handoff.budget.label')}

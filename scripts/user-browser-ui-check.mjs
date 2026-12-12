@@ -5,11 +5,11 @@ import { once } from 'node:events'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
+import { checkChrome } from './checks/check-chrome.mjs'
 
 // The user's own browser on a real instance: the download from Settings links a headed Chrome
 // with no typing, a session's browser tools act in a hidden tab, an agent's offer card is
@@ -23,7 +23,7 @@ const webDir = join(root, 'apps/web')
 const require = createRequire(join(serverDir, 'package.json'))
 const Database = require('better-sqlite3')
 const { chromium } = createRequire(join(root, 'package.json'))('playwright')
-const CHROME = process.env.SILLAGE_CHECK_CHROME ?? join(homedir(), '.cache/ms-playwright/chromium-1255/chrome-linux64/chrome')
+const CHROME = checkChrome()
 const EXTENSION_ID = 'jlbaifpkndkgaefdmfojadbonjdlmpjd'
 const data = await mkdtemp('/var/tmp/sillage-user-browser-ui-')
 const shots = process.env.SILLAGE_CHECK_SHOTS ?? '/var/tmp/sillage-user-browser-ui-check'

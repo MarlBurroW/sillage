@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
+import { checkChrome } from './checks/check-chrome.mjs'
 
 // The user's own browser, end to end: a headed Chrome under Xvfb loads the unpacked extension
 // with a download's ticket, enrolls by itself, and Playwright MCP (the agent's tools) drives its
@@ -22,7 +23,7 @@ const { UserBrowserHub } = await import(pathToFileURL(join(serverDir, 'src/user-
 const { MemoryDeviceStore, EnrollmentTickets } = await import(pathToFileURL(join(serverDir, 'src/user-browser/devices.ts')).href)
 const { registerUserBrowserRoutes } = await import(pathToFileURL(join(serverDir, 'src/user-browser/routes.ts')).href)
 
-const CHROME = process.env.SILLAGE_CHECK_CHROME ?? join(homedir(), '.cache/ms-playwright/chromium-1255/chrome-linux64/chrome')
+const CHROME = checkChrome()
 const MCP = process.env.SILLAGE_CHECK_MCP ?? join(homedir(), '.local/share/sillage/browser/mcp/node_modules/@playwright/mcp/cli.js')
 const shots = process.env.SILLAGE_CHECK_SHOTS ?? '/var/tmp/sillage-user-browser-check'
 const scratch = await mkdtemp('/var/tmp/sillage-user-browser-')
@@ -367,7 +368,13 @@ image.save('${join(shots, 'layout.png')}')`])
   assert.ok(mine, JSON.stringify(userTabs))
   log('user tab title before take:', mine.title)
   await timed('take the user tab', () => hub.take('conv-fix-login', mine.tabId, 'debugger'))
-  const listed = await agent.call('browser_tabs', { action: 'list' })
+  // The extension hands the tab over to the agent's browser context asynchronously: poll its list.
+  let listed
+  for (let i = 0; i < 25; i++) {
+    listed = await agent.call('browser_tabs', { action: 'list' })
+    if (/User tab/.test(listed.text)) break
+    await delay(200)
+  }
   assert.match(listed.text, /User tab/, listed.text)
   const index = Number(listed.text.split('\n').find((line) => line.includes('User tab'))?.match(/(\d+)/)?.[1])
   const selected = await timed('select the taken tab', () => agent.call('browser_tabs', { action: 'select', index }))

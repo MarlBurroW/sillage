@@ -1,6 +1,6 @@
 import { configAccount, type ConversationDto } from '@sillage/protocol'
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { useAgentModels } from '../../lib/agents'
+import { useAgentInstalled, useAgentModels } from '../../lib/agents'
 import { useConversationConfig } from '../../lib/conversation-config'
 import { useProjectInstructions } from '../../lib/instructions'
 import { useMcpServers } from '../../lib/mcp'
@@ -42,7 +42,9 @@ function ReadAhead({ conversation }: { conversation: ConversationDto }) {
   useProjectInstructions(conversation.projectId ?? undefined)
   useMcpServers()
   useAgentModels(conversation.agent, true, config && configAccount(config))
-  useAgentUsage(conversation.agent, quota, usageAccountOf(config))
+  // Same condition as the status bar's reading, so the read-ahead is the request it will make.
+  const installed = useAgentInstalled(conversation.agent, quota)
+  useAgentUsage(conversation.agent, quota && installed, usageAccountOf(config))
   return null
 }
 

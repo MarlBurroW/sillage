@@ -434,11 +434,20 @@ try {
   await page.keyboard.press('ArrowRight')
   assert.equal(await codex.isChecked(), true, 'Agent selection must support arrow keys')
   assert.equal(await message.inputValue(), 'Un brouillon qui doit rester en changeant d’agent.')
-  const usage = page.locator('section').filter({ has: page.getByText('Consommation du compte · Test', { exact: true }) })
-  await usage.getByText('95 %', { exact: true }).waitFor()
-  await usage.getByText('Session', { exact: true }).waitFor()
-  await usage.getByText(/Remise à zéro/).waitFor()
-  assert.equal(await usage.locator('.bg-critical').count(), 1, 'A nearly exhausted quota must be visibly highlighted')
+  // The account card is the draft's only usage display: with the CLI sign-in alone it is a plain
+  // group, its ring on the most loaded window, every window and its reset in the tooltip.
+  const usage = page.getByRole('group', { name: 'Compte', exact: true })
+  const session = usage.getByText('Session 95 %', { exact: true })
+  await session.waitFor()
+  await usage.getByText('Test', { exact: true }).waitFor()
+  assert.equal(await usage.locator('[aria-hidden]').getByText('95', { exact: true }).count(), 1, 'The ring shows the most loaded window')
+  assert.equal(await session.evaluate((node) => node.classList.contains('text-critical')), true, 'A nearly exhausted quota must be visibly highlighted')
+  assert.equal(await usage.getByText('Semaine 25 %', { exact: true }).evaluate((node) => node.className.includes('text-critical')), false)
+  await usage.hover()
+  const usageTip = page.getByRole('tooltip')
+  await usageTip.getByText(/Remise à zéro/).waitFor()
+  assert.equal(await usageTip.locator('.bg-critical').count(), 1, 'Its bar is highlighted too')
+  await page.mouse.move(0, 0)
 
   let submitted
   await page.route(`**/api/projects/${project.id}/conversations`, async (route) => {

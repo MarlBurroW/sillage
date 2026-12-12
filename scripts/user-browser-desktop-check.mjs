@@ -3,11 +3,11 @@ import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
+import { checkChrome } from './checks/check-chrome.mjs'
 
 // The Desktop app links this machine's Chrome, which installs the extension from the Chrome Web
 // Store: Settings › Your browser hands Sillage's link page, with a fresh ticket, to the system
@@ -21,7 +21,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
 const { chromium } = createRequire(join(root, 'package.json'))('playwright')
-const CHROME = process.env.SILLAGE_CHECK_CHROME ?? join(homedir(), '.cache/ms-playwright/chromium-1255/chrome-linux64/chrome')
+const CHROME = checkChrome()
 const EXTENSION_ID = 'jlbaifpkndkgaefdmfojadbonjdlmpjd'
 const data = await mkdtemp('/var/tmp/sillage-user-browser-desktop-')
 const shots = process.env.SILLAGE_CHECK_SHOTS ?? '/var/tmp/sillage-user-browser-desktop-check'

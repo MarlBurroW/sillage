@@ -112,7 +112,7 @@ try {
     await choices.getByRole('button', { name, exact: true }).click()
     await expectStyle(first.page, variant)
   }
-  const card = first.page.locator('.surface').filter({ has: first.page.getByRole('heading', { name: 'Indicateur d’activité', exact: true }) })
+  const card = first.page.getByRole('region', { name: 'Indicateur d’activité', exact: true })
   for (const theme of ['Clair', 'Sombre', 'Sombre contrasté']) {
     await first.page.getByRole('link', { name: 'Interface', exact: true }).click()
     await first.page.getByRole('button', { name: theme, exact: true }).click()
@@ -137,7 +137,7 @@ try {
   await mount(second.page)
   await expectStyle(second.page, 'orbit')
   assert.equal(await second.page.evaluate(() => localStorage.getItem('sillage.typingIndicator')), 'orbit')
-  const mobileCard = second.page.locator('.surface').filter({ has: second.page.getByRole('heading', { name: 'Indicateur d’activité', exact: true }) })
+  const mobileCard = second.page.getByRole('region', { name: 'Indicateur d’activité', exact: true })
   await mobileCard.screenshot({ path: output + '/mobile-dark.png' })
   assert.ok(await second.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await second.page.setViewportSize({ width: 320, height: 844 })

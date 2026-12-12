@@ -234,7 +234,11 @@ try {
     } else {
       await page.getByRole('button', { name: 'Personnaliser la barre d’état' }).click()
     }
+    const savedBefore = saved.length
     await dialog.getByRole('button', { name: 'Rétablir les défauts' }).click()
+    // The PATCH leaves after the click resolves: wait for it rather than read the last one sent.
+    for (let i = 0; i < 50 && saved.length === savedBefore; i++) await delay(100)
+    assert.equal(saved.length, savedBefore + 1, `${name}: restoring the defaults saves once`)
     assert.equal(saved.at(-1), null)
 
     assert.deepEqual(errors, [], `${name}: page errors`)

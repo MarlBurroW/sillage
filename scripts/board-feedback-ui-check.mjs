@@ -105,7 +105,8 @@ try {
   await page.mouse.move(5, 500)
   await tooltip.waitFor({ state: 'detached' })
 
-  // 2. Composer `#` suggests cards and inserts number.
+  // 2. Composer `#` suggests cards and inserts the number as the thread shows it, tinted as a
+  // recognised card; session-references-ui-check covers that sending writes `card:4`.
   const composer = page.getByPlaceholder(/Écris ton message/)
   await composer.click()
   await composer.pressSequentially('voir #rad')
@@ -113,7 +114,8 @@ try {
   await picker.getByRole('option', { name: /Radar map performance/ }).waitFor()
   await page.screenshot({ path: '/tmp/sillage-bf-composer-picker.png' })
   await page.keyboard.press('Enter')
-  assert.equal(await composer.inputValue(), 'voir card:4 ')
+  assert.equal(await composer.inputValue(), 'voir #4 ')
+  assert.equal(await page.locator('[data-composer-highlights] mark[data-kind="card"]').innerText(), '#4')
   await composer.fill('')
 
   // 3. Clicking a reference opens card on board.

@@ -52,6 +52,15 @@ export function useAgentAvailability(enabled = true) {
   })
 }
 
+/**
+ * Whether this CLI is known to be installed and enabled. Usage and model probes wait for it: a
+ * disabled or missing CLI could only answer them with a refusal. False while availability loads.
+ */
+export function useAgentInstalled(agent: AgentKind, enabled = true): boolean {
+  const { data } = useAgentAvailability(enabled)
+  return data?.agents.find((entry) => entry.agent === agent)?.installed === true
+}
+
 export function useRefreshAgentAvailability() {
   const client = useQueryClient()
   return useMutation({

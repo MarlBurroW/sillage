@@ -342,56 +342,64 @@ export function BoardPage() {
     // the bottom. `relative` anchors the absolutely positioned drawer.
     <div className="relative flex h-full min-h-0 flex-col overflow-clip">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line py-4 pr-1 pl-5">
-          <MobileNavigationButton />
-          <div className="min-w-0"><p className="truncate text-xs text-ink-faint">{project.name}</p><h1 className="text-xl font-semibold tracking-tight">{t('project.board.title')}</h1></div>
-          <span className="rounded-full bg-surface-high px-1.5 py-0.5 text-[0.6875rem] text-ink-faint">
-            {t('board.cardCount', { count: (cards ?? []).length })}
-          </span>
-          <div className="flex-1" />
-          {link ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<GitHubMark size={14} />}
-              aria-label={t('board.github.open', { repo: link.repo })}
-              title={link.lastError ? translateError(link.lastError, '') : t('board.github.open', { repo: link.repo })}
-              onClick={() => setLinking(true)}
-            >
-              <span className="hidden max-w-40 truncate font-mono text-xs lg:inline">{link.repo}</span>
-              {link.lastError ? <span className="size-1.5 rounded-full bg-caution" aria-hidden /> : null}
-            </Button>
-          ) : linkState && project.isOwner ? (
-            <Button variant="ghost" size="sm" icon={<GitHubMark size={14} />} onClick={() => setLinking(true)}>
-              <span className="hidden lg:inline">{t('board.github.connect')}</span>
-            </Button>
-          ) : null}
-          {wide && hasClosed ? (
+        {/*
+         * Only the secondary actions wrap: the new card button and the panel toggle stay on the
+         * first row, the toggle at the top right like on every other page, so the panel's own
+         * toggle opens under the pointer that clicked it.
+         */}
+        <header className="flex shrink-0 items-start gap-3 border-b border-line py-4 pr-1 pl-5">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <MobileNavigationButton />
+            <div className="min-w-0"><p className="truncate text-xs text-ink-faint">{project.name}</p><h1 className="text-xl font-semibold tracking-tight">{t('project.board.title')}</h1></div>
+            <span className="rounded-full bg-surface-high px-1.5 py-0.5 text-[0.6875rem] text-ink-faint">
+              {t('board.cardCount', { count: (cards ?? []).length })}
+            </span>
+            <div className="flex-1" />
+            {link ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<GitHubMark size={14} />}
+                aria-label={t('board.github.open', { repo: link.repo })}
+                title={link.lastError ? translateError(link.lastError, '') : t('board.github.open', { repo: link.repo })}
+                onClick={() => setLinking(true)}
+              >
+                <span className="hidden max-w-40 truncate font-mono text-xs lg:inline">{link.repo}</span>
+                {link.lastError ? <span className="size-1.5 rounded-full bg-caution" aria-hidden /> : null}
+              </Button>
+            ) : linkState && project.isOwner ? (
+              <Button variant="ghost" size="sm" icon={<GitHubMark size={14} />} onClick={() => setLinking(true)}>
+                <span className="hidden lg:inline">{t('board.github.connect')}</span>
+              </Button>
+            ) : null}
+            {wide && hasClosed ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={showClosed ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                onClick={() => setShowClosed((value) => !value)}
+              >
+                {t('board.closed')}
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="sm"
-              icon={showClosed ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-              onClick={() => setShowClosed((value) => !value)}
+              // `from`: navigating from here to a conversation must not make its draft the
+              // project home page when the user came from the board.
+              onClick={() => navigate(`/p/${projectId}/c/new`, { state: { from: 'board' } })}
             >
-              {t('board.closed')}
+              <span className="hidden sm:inline">{t('board.newConversation')}</span>
+              <span className="sm:hidden">{t('board.newConversation.short')}</span>
             </Button>
-          ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            // `from`: navigating from here to a conversation must not make its draft the
-            // project home page when the user came from the board.
-            onClick={() => navigate(`/p/${projectId}/c/new`, { state: { from: 'board' } })}
-          >
-            <span className="hidden sm:inline">{t('board.newConversation')}</span>
-            <span className="sm:hidden">{t('board.newConversation.short')}</span>
-          </Button>
-          {/*
-           * The panel uses the project workspace: open terminals, files or diffs without
-           * entering a session.
-           */}
-          <ActionsLauncher projectId={projectId} size="sm" />
-          <div className="ml-auto flex items-center gap-2">
+            {/*
+             * The panel uses the project workspace: open terminals, files or diffs without
+             * entering a session.
+             */}
+            <ActionsLauncher projectId={projectId} size="sm" />
+          </div>
+          {/* As tall as the title block, so both centre on the first row. */}
+          <div className="flex h-11 shrink-0 items-center gap-2">
             <Button icon={<Plus size={16} />} aria-label={t('board.create.title')} onClick={() => setCreating(true)}>
               <span className="sm:hidden">{t('board.create.short')}</span>
               <span className="hidden sm:inline">{t('board.create.title')}</span>

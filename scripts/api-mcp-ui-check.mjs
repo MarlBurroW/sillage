@@ -83,8 +83,15 @@ async function exercise(context, base, profile) {
     assert.ok(await surfaces.getByText('Serveur MCP', { exact: true }).isVisible())
     await page.screenshot({ path: join(shots, `${profile}-${name}-overview.png`), fullPage: true })
     if (name === 'wide') {
+      // Every settings section keeps the same reading width (max-w-4xl), centred in the column
+      // the list leaves, rather than stretching a row's control a screen away from its label.
       const bounds = await page.locator('[data-api-settings]').boundingBox()
-      assert.ok(bounds.width > 1100, `Settings still narrow: ${bounds.width}`)
+      assert.equal(Math.round(bounds.width), 896, `Settings left their reading width: ${bounds.width}`)
+      const column = await page.locator('[data-api-settings]').evaluate((node) => {
+        const box = node.parentElement.parentElement.getBoundingClientRect()
+        return { left: box.left, right: box.right }
+      })
+      assert.ok(Math.abs((bounds.x - column.left) - (column.right - bounds.x - bounds.width)) <= 24, `Settings not centred: ${JSON.stringify({ bounds, column })}`)
     }
     await page.getByRole('button', { name: 'Créer une clé', exact: true }).click()
     await page.getByRole('heading', { name: 'Nouvelle clé d’accès' }).waitFor()

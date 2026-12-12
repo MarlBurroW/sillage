@@ -7,6 +7,11 @@ export async function checkBoardPriorities(page) {
     const { McpPane } = await import('/src/components/panel/McpPane.tsx')
     const { WorktreePullRequest } = await import('/src/components/WorktreePullRequest.tsx')
     const { applyEvent, emptyChatState } = await import('/src/lib/chat-fold.ts')
+    // The pane reads the MCP registry and the conversation through queries: without a client it
+    // throws on mount and shows nothing. Same module instance as the app's, found through a source.
+    const settingsSource = await (await fetch('/src/lib/user-settings.ts')).text()
+    const { QueryClient, QueryClientProvider } = await import(settingsSource.match(/from ["']([^"']*tanstack[^"']+)["']/)[1])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const host = document.createElement('div')
     host.id = 'board-priorities-check'
     document.body.append(host)
@@ -18,7 +23,7 @@ export async function checkBoardPriorities(page) {
         type: 'mcp.updated',
         servers: [{ name: 'catalog-test', state: 'connected', tools: [], error: null, toolsError, external: false }],
       })
-      root.render(React.createElement(React.Fragment, null,
+      root.render(React.createElement(QueryClientProvider, { client },
         React.createElement(McpPane, { servers: state.mcp, agent: 'codex', conversationId: 'fixture' }),
         React.createElement(WorktreePullRequest, { pull: {
           number: 42, url: 'https://github.com/example/repo/pull/42',

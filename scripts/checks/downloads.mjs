@@ -40,15 +40,27 @@ export async function checkDownloads({ page, context, base, project, hero, data 
   await symlink(outside, join(folder, 'outside-link'))
   await symlink(data, join(folder, 'outside-dir'))
   await promisify(execFile)('mkfifo', [join(folder, 'pipe')])
-  for (const [path, status] of [
-    ['missing-file', 404], ['ui-downloads', 404], ['ui-downloads/pipe', 404],
-    ['../outside-download.txt', 400], [outside, 400],
-    ['ui-downloads/outside-link', 400], ['ui-downloads/outside-dir/outside-download.txt', 400],
-  ]) {
+  const refused = async (path, status) => {
     const response = await context.request.get(downloadUrl(path))
     assert.equal(response.status(), status, path)
     assert.equal(response.headers()['content-disposition'], undefined, 'An error is not a downloadable file')
   }
+  // Relative paths and links never leave the workspace, whatever the admin setting.
+  for (const [path, status] of [
+    ['missing-file', 404], ['ui-downloads', 404], ['ui-downloads/pipe', 404],
+    ['../outside-download.txt', 400],
+    ['ui-downloads/outside-link', 400], ['ui-downloads/outside-dir/outside-download.txt', 400],
+  ]) await refused(path, status)
+  // An absolute path outside every project follows « Files outside projects », on by default.
+  const outsideResponse = await context.request.get(downloadUrl(outside))
+  assert.equal(outsideResponse.status(), 200, 'Files outside projects are on by default')
+  assert.equal((await outsideResponse.body()).toString(), 'Outside the workspace')
+  const setOutsideFiles = async (outsideFiles) =>
+    assert.ok((await context.request.patch(`${base}/api/settings`, { data: { outsideFiles } })).ok())
+  await setOutsideFiles(false)
+  try {
+    await refused(outside, 403)
+  } finally { await setOutsideFiles(true) }
   const anonymous = await context.browser().newContext()
   try {
     assert.equal((await anonymous.request.get(downloadUrl('ui-downloads/note.txt'))).status(), 401)

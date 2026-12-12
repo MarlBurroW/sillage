@@ -83,7 +83,10 @@ try {
     assert.equal(await warnings.first().locator(':scope > summary').innerText(), '2 avertissements\n· Détails')
     assert.ok(await page.getByText('Blocking failure stays visible', { exact: true }).isVisible())
     assert.equal(await page.getByText('Different warning sharing the same code', { exact: true }).isVisible(), false)
-    assert.ok((await warnings.first().boundingBox()).height <= 40)
+    // Folded, two warnings take one line: no taller than the single warning further down.
+    const folded = (await warnings.first().boundingBox()).height
+    const single = (await warnings.nth(1).boundingBox()).height
+    assert.ok(folded <= single + 1 && folded <= 56, `Folded warnings take ${folded}px, a single one ${single}px`)
     await warnings.first().locator(':scope > summary').focus()
     await page.keyboard.press('Enter')
     await page.getByText('Different warning sharing the same code', { exact: true }).waitFor()

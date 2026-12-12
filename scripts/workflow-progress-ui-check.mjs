@@ -146,7 +146,7 @@ try {
     // Back to its workflow, which lists the agents again.
     await pane.getByRole('button', { name: 'Revenir au workflow' }).click()
     await pane.locator('button[aria-label^="release"]').waitFor()
-    await pane.getByRole('button', { name: 'Revenir à la liste des sous-agents' }).click()
+    await pane.getByRole('button', { name: 'Revenir à la liste', exact: true }).click()
     await pane.locator('button[aria-label^="release"]').waitFor()
 
     await page.evaluate(() => window.setWorkflow({ workflow: window.snapshot, done: true }))

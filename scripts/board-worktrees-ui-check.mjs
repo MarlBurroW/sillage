@@ -207,7 +207,13 @@ try {
   assert.equal(await row('Severe weather alerts').getAttribute('data-worktree-state'), 'untouched')
   assert.equal(await row('Build the onboarding flow').getAttribute('data-worktree-state'), 'merged')
   assert.match(await row('Severe weather alerts').getAttribute('aria-label'), /Vierge$/)
-  assert.match(await page.getByRole('link', { name: /^Worktrees/ }).innerText(), /1 terminé/)
+  // The view bar shows the one figure (finished trees, in the merged green); the full counts are
+  // its accessible description and tooltip.
+  const treesView = page.getByRole('link', { name: 'Worktrees', exact: true })
+  assert.equal(await treesView.innerText(), '1')
+  assert.equal(await treesView.locator('.nav-view-figure').getAttribute('data-tone'), 'positive')
+  const treesDetail = await treesView.evaluate((link) => document.getElementById(link.getAttribute('aria-describedby'))?.textContent)
+  assert.match(treesDetail, /(^| · )1 terminé$/, treesDetail)
   assert.deepEqual(desk.errors, [])
 
   // Phone: the in-progress tab with its uncommitted tree, then the panel.
