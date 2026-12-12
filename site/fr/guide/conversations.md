@@ -51,6 +51,8 @@ Infléchir un tour dépend du CLI : Claude Code, Codex, OpenCode et Grok Build l
 
 Après un redémarrage, un message dont la livraison n'a pas pu être confirmée affiche **Réception non confirmée** (ou **Envoi suspendu**). Utilise **Reprendre l’envoi** ou **Renvoyer le message** pour le livrer ; le renvoyer peut faire agir l'agent deux fois sur la même demande.
 
+Il en va de même quand le CLI ne répond plus. S'il n'a pas pris un message au bout de 5 minutes, démarrage compris, Sillage l'arrête, le signale dans le fil et garde le message dans la file ; le message suivant démarre un nouveau CLI. Un message envoyé en cours de tour sans accusé de réception sous 90 secondes reste lui aussi dans la file, et le tour continue.
+
 Appuie sur <kbd>↑</kbd> dans un composeur vide pour rappeler tes messages précédents, <kbd>↓</kbd> pour avancer. Écrire dans une conversation archivée la désarchive.
 
 ## Poser une question en aparté

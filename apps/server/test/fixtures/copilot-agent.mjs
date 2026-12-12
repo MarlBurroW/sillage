@@ -15,7 +15,8 @@
 // without `detach`; a new prompt meanwhile answers this one `cancelled` and stops them.
 // `_session/steering` during `steps` adds its text to the turn, and the turn then plays its
 // scenario's `steered` steps; `COPILOT_FIXTURE_NO_STEERING` plays a build older than 1.0.125.
-// Any other prompt gets a plain reply; `/compact` compacts.
+// Any other prompt gets a plain reply; `/compact` compacts, or never answers with
+// `COPILOT_FIXTURE_COMPACT_HANG`.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -121,6 +122,7 @@ async function play(steps, alive = () => true) {
 async function prompt(id, params) {
   const text = params.prompt.filter((block) => block.type === 'text').map((block) => block.text).join('\n')
   if (text === '/compact') {
+    if (process.env.COPILOT_FIXTURE_COMPACT_HANG) return
     event('session.compaction_start', { trigger: 'manual', currentTokens: 900, tokenLimit: 128000 })
     event('session.compaction_complete', { success: true, outcome: 'applied', preCompactionTokens: 900, postCompactionTokens: 300 })
     update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Compacted conversation history and removed 9 messages and 600 tokens.' } })

@@ -34,6 +34,8 @@ import { hostAuthFailureAgent } from '@sillage/protocol'
  */
 const ERROR_DETAILS: Record<string, (message: string) => string> = {
   daemon_restarted: () => '',
+  // The title says it all; the message waits right below in the queue, with its buttons.
+  delivery_timeout: () => '',
   // Only the final parenthesized reason adds information. Translate Sillage-authored reasons;
   // preserve native CLI errors.
   config_applied_by_restart: (message) => {

@@ -13,6 +13,7 @@ import { RunnerExitTimeout } from '../src/agents/session-close.js'
 import { loadConfig } from '../src/config.js'
 import { createPersonalWorkspace } from '../src/conversations/personal-workspaces.js'
 import { EventLog } from '../src/events/event-log.js'
+import type { DeliveryDeadlines } from '../src/sessions/deadline.js'
 import { MessageQueue } from '../src/sessions/message-queue.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
 
@@ -36,7 +37,7 @@ interface Fake {
   stops: number
 }
 
-async function harness(t: TestContext, rows: Record<string, ConversationStatus>, options: { limit?: number; idleMin?: number } = {}) {
+async function harness(t: TestContext, rows: Record<string, ConversationStatus>, options: { limit?: number; idleMin?: number; handOverMs?: number; steerMs?: number } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'sillage-lifecycle-'))
   const { db, sqlite } = openDatabase(join(root, 'test.db'))
   runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
@@ -53,6 +54,8 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
   const steerReplies = new Map<string, () => Promise<boolean>>()
   /** Set per conversation to hold its CLI start, or make it fail. */
   const starts = new Map<string, () => Promise<void>>()
+  /** Set per conversation to hold the acknowledgement of a message the CLI already has. */
+  const sendGates = new Map<string, () => Promise<void>>()
   /** Conversations whose CLI is gone: interrupting it rejects, like the Claude SDK after its process died. */
   const dead = new Set<string>()
   const adapter = fakeAdapter('codex', config.paths.agents, (ctx) => {
@@ -60,7 +63,13 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
     runners.set(ctx.conversationId, fake)
     return fakeRunner(ctx, {
       async start() { await starts.get(ctx.conversationId)?.() },
-      async send(...input) { received.push(input); fake.sends.push(input[0]); ctx.setStatus('running') },
+      async send(...input) {
+        received.push(input)
+        fake.sends.push(input[0])
+        const gate = sendGates.get(ctx.conversationId)
+        if (gate) await gate()
+        ctx.setStatus('running')
+      },
       async steer() { return await steerReplies.get(ctx.conversationId)?.() ?? false },
       async interrupt() {
         fake.interrupts++
@@ -71,6 +80,9 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
   })
   const log = new EventLog(db)
   const sessions = makeSessionManager({ db, log, config, adapters: [adapter] })
+  const deadlines = (sessions as unknown as { deadlines?: DeliveryDeadlines }).deadlines
+  if (deadlines && options.handOverMs) deadlines.handOverMs = options.handOverMs
+  if (deadlines && options.steerMs) deadlines.steerMs = options.steerMs
   const closeRestarts: Array<() => Promise<void>> = []
   t.after(async () => {
     await sessions.stopAll()
@@ -99,7 +111,9 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
     manager.recoverInterrupted()
     return manager
   }
-  return { db, log, sessions, runners, starts, dead, deliveries, row, events, types, run, workspace, restart, received, steerReplies, recoveryToken }
+  const delivery = (id: string, clientMessageId: string) =>
+    db.select().from(messageDeliveries).where(eq(messageDeliveries.clientMessageId, clientMessageId)).all().find((entry) => entry.conversationId === id)?.state
+  return { db, log, sessions, runners, starts, sendGates, dead, deliveries, row, events, types, run, workspace, restart, received, steerReplies, recoveryToken, delivery }
 }
 
 test('restart recovery interrupts open turns, closes what they left open, and spares idle conversations', async (t) => {
@@ -556,4 +570,122 @@ test('a configuration restart cannot replace a runner with an unconfirmed exit',
   assert.equal(pool.runners.get('c')?.runner, original)
   allowExit = true
   assert.notEqual(await pool.ensure(h.row('c')), original)
+})
+
+// A CLI that never answers (card:250): its start, the acknowledgement of a message it has, or a
+// steer never settle. Each used to keep the conversation delivering for good, every later message
+// queued behind it. The deadline ends the wait; the answer that may still come later changes nothing.
+
+test('a CLI start that never ends passes its deadline: the message is held, the CLI stopped, and the queue leaves on a fresh one', async (t) => {
+  const h = await harness(t, { c: 'idle' }, { handOverMs: 150 })
+  const late = deferred()
+  h.starts.set('c', () => late.promise)
+  await h.sessions.sendMessage('c', 'm1', 'first')
+  await until(() => h.runners.has('c'))
+  const stuck = h.runners.get('c')!
+  h.starts.delete('c')
+  await h.sessions.sendMessage('c', 'm2', 'second')
+  assert.equal(h.delivery('c', 'm2'), 'queued', 'a message sent meanwhile waits behind the hand-over')
+
+  await until(() => h.runners.get('c') !== stuck && h.runners.get('c')!.sends.length === 1, 'the deadline frees the conversation')
+  assert.equal(h.delivery('c', 'm1'), 'held', 'the CLI never had it: resuming it is safe')
+  assert.ok(h.events('c').some((event) => event.type === 'error' && event.code === 'delivery_timeout'))
+  assert.equal(stuck.stops, 1, 'the silent CLI is stopped')
+  assert.deepEqual(h.runners.get('c')!.sends, ['second'])
+
+  // The start answers at last: its runner is stopped and nothing else moves.
+  late.resolve()
+  await until(() => stuck.stops === 2)
+  assert.equal(h.delivery('c', 'm1'), 'held')
+  assert.equal(h.delivery('c', 'm2'), 'done')
+  assert.equal(h.sessions.isWarm('c'), true)
+  assert.equal(h.row('c').status, 'running')
+})
+
+test('a hand-over the CLI never acknowledges passes its deadline: the message is uncertain, the CLI stopped, and a late answer changes nothing', async (t) => {
+  const h = await harness(t, { c: 'idle' }, { handOverMs: 150 })
+  const late = deferred()
+  h.sendGates.set('c', () => late.promise)
+  await h.sessions.sendMessage('c', 'm1', 'first')
+  await until(() => h.runners.get('c')?.sends.length === 1)
+  const stuck = h.runners.get('c')!
+  h.sendGates.delete('c')
+  // Stop reaches a CLI that says nothing: the hand-over still waits.
+  await h.sessions.interrupt('c')
+  await h.sessions.sendMessage('c', 'm2', 'second')
+  assert.equal(h.delivery('c', 'm2'), 'queued')
+
+  await until(() => h.runners.get('c') !== stuck && h.runners.get('c')!.sends.length === 1, 'the deadline frees the conversation')
+  assert.equal(h.delivery('c', 'm1'), 'uncertain', 'the CLI may have it: resending asks first')
+  assert.ok(h.events('c').some((event) => event.type === 'error' && event.code === 'delivery_timeout'))
+  assert.equal(stuck.stops, 1)
+  assert.deepEqual(h.runners.get('c')!.sends, ['second'])
+
+  late.resolve()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(h.delivery('c', 'm1'), 'uncertain', 'the late acknowledgement does not make it delivered')
+  assert.equal(h.delivery('c', 'm2'), 'done')
+  assert.equal(h.row('c').status, 'running', 'the turn of the next message is not disturbed')
+  assert.equal(h.events('c').filter((event) => event.type === 'turn.started').length, 2)
+  assert.equal(h.events('c').filter((event) => event.type === 'turn.completed').length, 1)
+})
+
+test('a steer the CLI never acknowledges passes its deadline: the message is uncertain and the turn goes on', async (t) => {
+  const h = await harness(t, { c: 'idle' }, { steerMs: 150 })
+  await h.run('c', 'm1', 'first')
+  const late = deferred()
+  h.steerReplies.set('c', async () => { await late.promise; return true })
+  const steering = h.sessions.steer('c', 's1', 'steer')
+  await h.sessions.sendMessage('c', 'm2', 'next')
+  assert.equal(h.delivery('c', 'm2'), 'queued')
+
+  // Polled: the deadline's timer does not keep the process alive on its own.
+  let failure: { code?: string } | undefined
+  steering.catch((err: { code?: string }) => { failure = err })
+  await until(() => failure !== undefined, 'the deadline ends the steer')
+  assert.equal(failure!.code, 'steer_timeout')
+  assert.equal(h.delivery('c', 's1'), 'uncertain')
+  assert.equal(h.sessions.isWarm('c'), true, 'a turn may still run: the CLI is not stopped over a steer')
+  assert.equal(h.runners.get('c')!.stops, 0)
+
+  // The turn ends as usual and sends what waited behind the steer.
+  h.runners.get('c')!.ctx.setStatus('idle')
+  await until(() => h.runners.get('c')!.sends.length === 2)
+  assert.deepEqual(h.runners.get('c')!.sends, ['first', 'next'])
+  late.resolve()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(h.delivery('c', 's1'), 'uncertain', 'the late acknowledgement does not make it delivered')
+})
+
+test('a forced stop frees a conversation whose CLI never answers at once, without waiting for the deadline', async (t) => {
+  for (const hang of ['start', 'send', 'steer'] as const) {
+    await t.test(`${hang} never settles`, async (t) => {
+      const h = await harness(t, { c: 'idle' })
+      const never = () => new Promise<never>(() => {})
+      if (hang === 'steer') {
+        await h.run('c', 'm1', 'first')
+        h.steerReplies.set('c', never)
+        void h.sessions.steer('c', 's1', 'steer').catch(() => undefined)
+      } else {
+        if (hang === 'start') h.starts.set('c', never)
+        else h.sendGates.set('c', never)
+        await h.sessions.sendMessage('c', 'm1', 'first')
+        await until(() => (hang === 'start' ? h.runners.has('c') : h.runners.get('c')?.sends.length === 1))
+      }
+      const stuck = h.runners.get('c')!
+      h.starts.delete('c')
+      h.sendGates.delete('c')
+
+      await h.sessions.terminate('c')
+      await until(() => !h.deliveries.has('c') && (h.sessions as unknown as { phase(id: string): string }).phase('c') === 'cold', 'the conversation is free')
+      assert.equal(h.row('c').status, 'interrupted')
+      if (hang === 'send') assert.equal(h.delivery('c', 'm1'), 'uncertain')
+      if (hang === 'steer') assert.equal(h.delivery('c', 's1'), 'uncertain')
+
+      await h.run('c', 'm2', 'second')
+      assert.notEqual(h.runners.get('c'), stuck)
+      assert.deepEqual(h.runners.get('c')!.sends, ['second'])
+      assert.equal(h.delivery('c', 'm2'), 'done')
+    })
+  }
 })

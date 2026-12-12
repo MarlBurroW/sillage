@@ -792,8 +792,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     // A second prompt cancels the one in progress (probed on 1.0.116): let a compaction finish.
     await this.compacting
     if (this.refresh || !this.client) {
-      await this.closeClient()
-      await this.start(); this.refresh = false
+      await this.restartClient(); this.refresh = false
     }
     const { prompt } = this.prompt(message, attachments, mentions, skills)
     const token = this.turn.begin()
@@ -932,6 +931,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
   async reloadSkillLibrary(): Promise<void> { this.refresh = true }
 
   async stop(): Promise<void> {
+    this.stopped = true
     this.turn.dispose()
     this.interactions.expireAll()
     await this.closeClient()

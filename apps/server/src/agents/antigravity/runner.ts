@@ -458,8 +458,7 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
   async send(text: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[], skills: string[] = []): Promise<void> {
     if (this.turn.open) throw new Error('Antigravity already has an active turn.')
     if (this.refreshSkills || !this.client) {
-      await this.closeClient()
-      await this.start(); this.refreshSkills = false
+      await this.restartClient(); this.refreshSkills = false
     }
     // Native document fallback reads paths with file tools. Copy only this turn's
     // attachments into its allowed home, never expose another user's uploads.
@@ -562,6 +561,7 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
   async reloadSkillLibrary(): Promise<void> { this.refreshSkills = true }
 
   async stop(): Promise<void> {
+    this.stopped = true
     this.turn.dispose()
     for (const tool of this.tools.values()) if (tool.settle) { clearTimeout(tool.settle); tool.settle = null }
     this.interactions.expireAll()

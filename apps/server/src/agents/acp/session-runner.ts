@@ -41,6 +41,23 @@ export abstract class AcpSessionRunner<C extends AgentConfig> {
 
   get appliedConfig(): AgentConfig { return this.config }
 
+  /** Set by `stop`: the pool has let go of this runner and will not ask it for anything again. */
+  protected stopped = false
+
+  abstract start(): Promise<void>
+
+  /**
+   * Replaces the CLI process before a prompt (skills reloaded, process gone). A `stop` that came
+   * while the old process closed, or while a compaction the prompt waited for ended with it, must
+   * not be followed by a new process that nothing would ever stop. The session's hand-over
+   * deadline stops a runner waiting exactly there (card:250).
+   */
+  protected async restartClient(): Promise<void> {
+    await this.closeClient()
+    if (this.stopped) throw new Error('The session was stopped before its CLI could take the message.')
+    await this.start()
+  }
+
   /** The CLI process died on its own: nothing it was asked can be answered any more. */
   protected processDied(message: string): void {
     this.client = null

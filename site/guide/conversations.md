@@ -51,6 +51,8 @@ Steering needs the CLI's support: Claude Code, Codex, OpenCode and Grok Build ha
 
 After a restart, a message whose delivery could not be confirmed shows **Delivery unconfirmed** (or **Delivery paused**). Use **Resume delivery** or **Resend message** to deliver it; resending may make the agent act twice on the same request.
 
+The same happens when the CLI stops answering. If it has not taken a message after 5 minutes, start included, Sillage stops it, says so in the thread and keeps the message in the queue; the next message starts a fresh CLI. A steer not acknowledged within 90 seconds stays in the queue the same way, and the turn goes on.
+
 Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
 
 ## Ask a side question

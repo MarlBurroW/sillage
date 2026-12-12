@@ -691,6 +691,17 @@ test('Copilot compacts through its slash command, outside any turn', async (t) =
   assert.equal(turn.inputTokens, 10)
 })
 
+test('a Copilot runner stopped while its message waited for a compaction does not start a new CLI', async (t) => {
+  const f = await fixture(t, { processEnv: { COPILOT_FIXTURE_COMPACT_HANG: '1' } })
+  await until(() => f.of('commands.updated').length > 0)
+  assert.equal(await f.runner.compact(), true)
+  const sending = assert.rejects(f.runner.send('after the compaction', [], [], []), /stopped before its CLI could take the message/)
+  // What the session's hand-over deadline does to a send that waits that long (card:250).
+  await f.runner.stop()
+  await sending
+  assert.equal((await f.rpc()).filter((entry) => entry.method === 'initialize').length, 1, 'no second process, which nothing would stop')
+})
+
 test('Copilot says how to sign in when the machine has no Copilot login', async (t) => {
   const f = await fixture(t, { processEnv: { COPILOT_FIXTURE_SIGNED_OUT: '1' } }, {}, { start: false })
   await assert.rejects(f.runner.start(), (error: unknown) => {
