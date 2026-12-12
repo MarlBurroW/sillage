@@ -43,7 +43,7 @@ import { ToolDurations } from '../tool-durations.js'
 import { parseWorkflowProgress } from './workflow-progress.js'
 import { advisorIterations } from './advisor.js'
 import { assistantPart, compactTrigger, toolResult } from './translate.js'
-import { mcpServersDelivery, type McpServersDelivery } from './mcp-delivery.js'
+import { mcpServersDelivery, settingsDelivery, type McpServersDelivery } from './mcp-delivery.js'
 import { LiveShellOutput } from './live-output.js'
 import type {
   AgentRunner,
@@ -329,7 +329,8 @@ export class ClaudeRunner implements AgentRunner {
     const overview = this.ctx.projectOverview(config)
     this.skillRoots = this.ctx.skillRoots(config)
     const library = skillLibraryLaunchOptions(this.skillRoots)
-    this.mcpDelivery = mcpServersDelivery(await this.cliVersion().catch(() => null))
+    const cliVersion = await this.cliVersion().catch(() => null)
+    this.mcpDelivery = mcpServersDelivery(cliVersion)
 
     this.session = query({
       prompt: this.input,
@@ -377,6 +378,9 @@ export class ClaudeRunner implements AgentRunner {
           claudeMdExcludes(this.ctx.maskedInstructionRoots()),
           this.ctx.memoryDir(),
         ),
+        // Over stdin when the CLI reads it there (2.1.327), with the `sandbox` option merged in; see
+        // mcp-delivery.ts. Every later request waits for the CLI to confirm them.
+        settingsDelivery: settingsDelivery(cliVersion),
         // Caps for unattended sessions. Launch-only options: changes restart runner; see
         // `applyConfig`.
         ...(config.maxBudgetUsd === null ? {} : { maxBudgetUsd: config.maxBudgetUsd }),
@@ -915,11 +919,17 @@ export class ClaudeRunner implements AgentRunner {
           // `result` is then Claude's final reply, already shown: titled by a code and naming the
           // refused tools, it does not repeat the reply as a failure.
           const tools = [...new Set(unchecked.map((denial) => denial.tool_name))]
+          // `nobody_to_ask` (2.1.346): the call needed a person in place of the check, and the run
+          // had nobody to ask (a scheduled task). Titled apart: choosing another mode for an
+          // unattended run, not retrying, is what lets such calls through.
+          const nobodyToAsk = unchecked.every((denial) => denial.auto_mode_unchecked === 'nobody_to_ask')
           this.ctx.emit(
             {
               type: 'error',
-              code: 'auto_mode_unchecked',
-              message: `Refused without a safety check: ${tools.join(', ')}.`,
+              code: nobodyToAsk ? 'approval_nobody_to_ask' : 'auto_mode_unchecked',
+              message: nobodyToAsk
+                ? `Refused with nobody to approve: ${tools.join(', ')}.`
+                : `Refused without a safety check: ${tools.join(', ')}.`,
               recoverable: true,
             },
             message,

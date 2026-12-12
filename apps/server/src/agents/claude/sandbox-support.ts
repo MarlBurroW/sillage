@@ -71,7 +71,9 @@ export class ClaudeSandboxSupport {
         cwd: homedir(),
         tag: 'sandbox',
         // The sessions' own PATH: the CLI looks for bubblewrap and socat on it.
-        options: { env: agentProcessEnv(), sandbox: { enabled: true, failIfUnavailable: true } },
+        // Command line, which every CLI reads: this probe holds no secret, and naming the delivery
+        // silences the SDK's deprecation warning (0.3.346).
+        options: { env: agentProcessEnv(), sandbox: { enabled: true, failIfUnavailable: true }, settingsDelivery: 'argv' },
       },
       readSandboxSupport,
     ),

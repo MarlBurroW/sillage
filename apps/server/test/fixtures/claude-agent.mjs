@@ -26,6 +26,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (message.request.subtype === 'initialize' && process.env.CLAUDE_FIXTURE_MCP_APPLIED) {
       extra.mcp_servers_applied = process.env.CLAUDE_FIXTURE_MCP_APPLIED === 'true'
     }
+    // Like 2.1.327+: settings sent at initialize are confirmed, or the SDK ends the session.
+    if (message.request.subtype === 'initialize' && message.request.settings) extra.settings_applied = true
     if (message.request.subtype === 'set_permission_mode' && process.env.CLAUDE_FIXTURE_EFFECTIVE_MODE) {
       extra.mode = process.env.CLAUDE_FIXTURE_EFFECTIVE_MODE
     }

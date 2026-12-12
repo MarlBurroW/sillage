@@ -188,6 +188,27 @@ test('calls auto mode could not check end the turn with a titled error naming th
   assert.equal((closing(f.events) as { stopReason?: string } | undefined)?.stopReason, 'success')
 })
 
+test('calls refused because nobody could approve them get their own title (2.1.346)', async (t) => {
+  const titled = (denials: Record<string, unknown>[]) => {
+    const f = runner()
+    t.after(() => f.instance.stop())
+    f.translate(ping(null))
+    f.translate(unchecked(denials))
+    const failure = f.events.find((event) => event.type === 'error')
+    assert.ok(failure?.type === 'error')
+    return failure
+  }
+  const alone = titled([{ tool_name: 'Bash', tool_use_id: 't1', tool_input: {}, auto_mode_unchecked: 'nobody_to_ask' }])
+  assert.equal(alone.code, 'approval_nobody_to_ask')
+  assert.equal(alone.message, 'Refused with nobody to approve: Bash.')
+  // Mixed with calls the check could not judge, the safety-check title still covers them all.
+  const mixed = titled([
+    { tool_name: 'Bash', tool_use_id: 't1', tool_input: {}, auto_mode_unchecked: 'nobody_to_ask' },
+    { tool_name: 'Edit', tool_use_id: 't2', tool_input: {}, auto_mode_unchecked: 'no_verdict' },
+  ])
+  assert.equal(mixed.code, 'auto_mode_unchecked')
+})
+
 test('an API error stays a failed turn even when auto mode left calls unchecked earlier', async (t) => {
   const f = runner()
   t.after(() => f.instance.stop())

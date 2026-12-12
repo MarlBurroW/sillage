@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, type TestContext } from 'node:test'
 import { DEFAULT_CLAUDE_CONFIG, type ClaudeConfig, type McpServer, type SillageEvent } from '@sillage/protocol'
-import { INITIALIZE_DELIVERY_MIN_VERSION, mcpServersDelivery } from '../src/agents/claude/mcp-delivery.js'
+import { INITIALIZE_DELIVERY_MIN_VERSION, SETTINGS_INITIALIZE_MIN_VERSION, mcpServersDelivery, settingsDelivery } from '../src/agents/claude/mcp-delivery.js'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
 import type { RunnerContext } from '../src/agents/types.js'
 
@@ -63,6 +63,25 @@ test('the initialize delivery needs Claude Code 2.1.326 or newer', () => {
   // Unknown or unreadable versions keep the command line, which every CLI accepts.
   assert.equal(mcpServersDelivery(null), 'argv')
   assert.equal(mcpServersDelivery('2.1.400-beta'), 'argv')
+})
+
+test('inline settings go over stdin from Claude Code 2.1.327, the command line before', () => {
+  assert.equal(SETTINGS_INITIALIZE_MIN_VERSION, '2.1.327')
+  assert.equal(settingsDelivery('2.1.327'), 'initialize')
+  assert.equal(settingsDelivery('2.1.346'), 'initialize')
+  // 2.1.326 exits with "unknown option '--initialize-fields=settings'" (probed).
+  assert.equal(settingsDelivery('2.1.326'), 'argv')
+  assert.equal(settingsDelivery(null), 'argv')
+  assert.equal(settingsDelivery('2.1.400-beta'), 'argv')
+})
+
+test('a recent CLI receives its settings, sandbox included, over stdin and not on its command line', async (t) => {
+  const f = await setup(t, { cliVersion: '9.0.0', env: { CLAUDE_FIXTURE_MCP_APPLIED: 'true' }, config: { bashSandbox: true } })
+  const messages = await f.trace()
+  const launch = messages.find((message) => message.type === 'launch')
+  assert.equal(launch?.args.includes('--settings'), false)
+  const initialize = messages.find((message) => message.request?.subtype === 'initialize')
+  assert.deepEqual(initialize?.request.settings?.sandbox, { enabled: true, autoAllowBashIfSandboxed: true, failIfUnavailable: true })
 })
 
 test('a recent CLI receives MCP servers over stdin, never on its command line', async (t) => {
