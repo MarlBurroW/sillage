@@ -3,11 +3,13 @@ import { appSettings, type Db } from '@sillage/db'
 import {
   cronScheduleSchema,
   opencodeCustomProviderSchema,
+  opencodeShownModelsSchema,
   sanitizeAgentToolSettings,
   voiceSettingsFromDictation,
   voiceSettingsSchema,
   type AppSettingsDto,
   type OpencodeCustomProviderDto,
+  type OpencodeShownModels,
   type VoiceSettings,
 } from '@sillage/protocol'
 import type { Config } from '../config.js'
@@ -156,6 +158,29 @@ export function writeOpencodeCustomProviders(db: Db, providers: OpencodeCustomPr
   const serialized = JSON.stringify(providers)
   db.insert(appSettings)
     .values({ key: 'opencodeCustomProviders', value: serialized, updatedAt: now })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: serialized, updatedAt: now } })
+    .run()
+}
+
+/**
+ * Models offered per OpenCode provider (`agents/opencode/model-filter.ts`). Like the declared
+ * endpoints, kept out of `AppSettingsDto` and changed one provider at a time. A provider whose
+ * entry no longer validates offers all its models again rather than none.
+ */
+export function readOpencodeShownModels(db: Db): OpencodeShownModels {
+  const raw = readValue(db, 'opencodeShownModels')
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
+  return Object.fromEntries(Object.entries(raw).flatMap(([provider, models]) => {
+    const parsed = opencodeShownModelsSchema.safeParse({ [provider]: models })
+    return parsed.success ? Object.entries(parsed.data) : []
+  }))
+}
+
+export function writeOpencodeShownModels(db: Db, shown: OpencodeShownModels): void {
+  const now = Date.now()
+  const serialized = JSON.stringify(shown)
+  db.insert(appSettings)
+    .values({ key: 'opencodeShownModels', value: serialized, updatedAt: now })
     .onConflictDoUpdate({ target: appSettings.key, set: { value: serialized, updatedAt: now } })
     .run()
 }

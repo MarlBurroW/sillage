@@ -35,6 +35,7 @@ import { registerHostLoginRoutes } from '../src/http/routes/host-logins.js'
 import { HostLogins } from '../src/host-logins.js'
 import { registerOpencodeProviderRoutes } from '../src/http/routes/opencode-providers.js'
 import { OpencodeCustomProviders } from '../src/agents/opencode/custom-providers.js'
+import { OpencodeModelFilter } from '../src/agents/opencode/model-filter.js'
 import { registerConsumptionRoutes } from '../src/http/routes/consumption.js'
 import { TurnUsageRecorder } from '../src/consumption/recorder.js'
 import { PriceCatalog } from '../src/pricing/catalog.js'
@@ -113,7 +114,10 @@ async function harness(t: TestContext) {
     list: async () => [{ id: 'anthropic', name: 'Anthropic', methods: [], connections: [], custom: false }],
     connect: async () => {}, begin: async () => attempt, status: async () => ({ status: 'pending' as const, message: null }),
     complete: async () => {}, cancel: async () => {}, disconnect: async () => {}, disconnectAll: async () => {}, activate: async () => {}, rename: async () => {},
-  }, new OpencodeCustomProviders(db, () => {}))
+  }, new OpencodeCustomProviders(db, () => {}), {
+    list: async () => [{ id: 'nanogpt', name: 'NanoGPT', models: [{ value: 'nanogpt/tiny', name: 'Tiny' }], shown: null }],
+    set: (provider, shown) => new OpencodeModelFilter(db).set(provider, shown),
+  })
   // Prices never leave the test: what is checked is who may ask for them.
   registerConsumptionRoutes(app, ctx, new PriceCatalog(db, async () => { throw new Error('offline') }), new TurnUsageRecorder(db))
   // No browser is ever launched here: what is checked is who may reach each profile.
@@ -197,6 +201,9 @@ test('OpenCode providers serve the whole machine: administrators only, even to r
     ['GET', '/api/opencode/custom-providers'],
     ['PUT', '/api/opencode/custom-providers/acme', { provider: acme }],
     ['DELETE', '/api/opencode/custom-providers/acme'],
+    // So are the models offered: the pickers of every account follow them.
+    ['GET', '/api/opencode/provider-models'],
+    ['PUT', '/api/opencode/provider-models/nanogpt', { shown: ['nanogpt/tiny'] }],
   ] as const
   for (const [method, url, payload] of routes) {
     // Refused before anything is read, a body that would not validate included.
@@ -240,6 +247,25 @@ test('an endpoint declared for OpenCode: its ID is its own, its key goes to Open
   assert.equal((await call('admin', 'DELETE', '/api/opencode/custom-providers/acme')).status, 204)
   assert.equal((await call('admin', 'DELETE', '/api/opencode/custom-providers/acme')).status, 404)
   assert.deepEqual(Object.keys(custom.config()), ['ollama'])
+})
+
+test('models offered per OpenCode provider: a selection, all of them again, forgotten with a declared endpoint', async (t) => {
+  const { call, db } = await harness(t)
+  const filter = new OpencodeModelFilter(db)
+  const put = (id: string, shown: unknown) => call('admin', 'PUT', `/api/opencode/provider-models/${id}`, { shown })
+  assert.equal((await put('nanogpt', ['nanogpt/a', 'nanogpt/a', 'nanogpt/b'])).status, 204)
+  assert.equal((await put('openrouter', [])).status, 204)
+  assert.deepEqual(filter.read(), { nanogpt: ['nanogpt/a', 'nanogpt/b'], openrouter: [] })
+  // A model of another provider is a mistake, not a selection.
+  assert.equal((await put('nanogpt', ['openrouter/x'])).status, 400)
+  assert.equal((await put('nanogpt', null)).status, 204)
+  assert.deepEqual(filter.read(), { openrouter: [] })
+
+  const acme = { id: 'acme', name: 'Acme', kind: 'openai', baseUrl: 'http://127.0.0.1:9/v1', models: ['tiny'] }
+  assert.equal((await call('admin', 'PUT', '/api/opencode/custom-providers/acme', { provider: acme })).status, 204)
+  assert.equal((await put('acme', ['acme/tiny'])).status, 204)
+  assert.equal((await call('admin', 'DELETE', '/api/opencode/custom-providers/acme')).status, 204)
+  assert.deepEqual(filter.read(), { openrouter: [] })
 })
 
 test('moving a session is work: its owner may choose a visible project, regardless of project ownership or admin role', async t => {

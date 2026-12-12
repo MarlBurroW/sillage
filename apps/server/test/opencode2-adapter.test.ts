@@ -45,6 +45,24 @@ test('OpenCode 2 : catalogue des modèles utilisables, variantes, agents par ide
   assert.equal((await adapter.cli.describe()).version, '2.5.1')
 })
 
+test('OpenCode 2 : seuls les modèles choisis d’un fournisseur sont proposés, le défaut caché cède sa place', async (t) => {
+  const { adapter } = await adapterFixture(t)
+  let shown: Record<string, string[]> = { fixture: [], 'github-copilot': ['github-copilot/claude', 'github-copilot/gone'] }
+  adapter.useShownModels(() => shown)
+  const listing = await adapter.models()
+  assert.deepEqual(listing.models.map((model) => [model.value, model.isDefault]), [['github-copilot/claude', true]])
+  // A new conversation does not start on the hidden default.
+  assert.equal((await adapter.resolveDefaults(DEFAULT_OPENCODE_CONFIG)).model, 'github-copilot/claude')
+  // The selection window lists everything, and only the models still listed as chosen.
+  assert.deepEqual(await adapter.providerModels(), [
+    { id: 'fixture', name: 'Fixture Cloud', models: [{ value: 'fixture/small', name: 'Small' }], shown: [] },
+    { id: 'github-copilot', name: 'GitHub Copilot', models: [{ value: 'github-copilot/auto', name: 'Auto' }, { value: 'github-copilot/claude', name: 'Claude' }], shown: ['github-copilot/claude'] },
+  ])
+  // Read at each listing: a change shows without probing OpenCode again.
+  shown = {}
+  assert.equal((await adapter.models()).models.length, 3)
+})
+
 test('OpenCode 2 : fork au message qui suit le dernier gardé, coupe lue dans les deux formats', async (t) => {
   const { adapter, cwd, records } = await adapterFixture(t)
   const target = { agentSessionId: 'ses_root', cwd }

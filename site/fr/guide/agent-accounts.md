@@ -93,6 +93,16 @@ L’onglet **Personnalisés** de la même page déclare des serveurs de modèles
 
 L’adresse apparaît alors dans l’onglet **Connectés** comme n’importe quel fournisseur, et ses modèles dans le choix de modèle des conversations OpenCode. Une conversation déjà lancée voit un changement à son prochain démarrage. Sillage garde l’adresse et la liste des modèles et les donne à OpenCode chaque fois qu’il en démarre un : rien n’est écrit dans le fichier de configuration d’OpenCode, donc son interface de terminal ne voit pas ces adresses. La clé va à OpenCode, qui la garde comme les autres. **Supprimer** retire les modèles de l’adresse et fait oublier sa clé à OpenCode.
 
+## Choisir les modèles proposés d’un fournisseur OpenCode
+
+Certains fournisseurs apportent des centaines de modèles d’un coup (OpenRouter, NanoGPT) : ils arriveraient tous dans le choix de modèle des conversations OpenCode. L’onglet **Modèles** de la même page liste chaque fournisseur qui apporte des modèles, connecté ou non (les modèles gratuits d’OpenCode, un runtime sur cette machine), avec le nombre de modèles proposés.
+
+1. Ouvre l’onglet et clique sur **Choisir les modèles** sur la ligne du fournisseur.
+2. Pour n’en garder que quelques-uns, décoche **Tous les modèles**, puis cherche chaque modèle voulu et coche-le. La case au-dessus de la liste agit sur ce que la recherche affiche. Pour vérifier la sélection, bascule la liste de tous les modèles aux seuls modèles cochés.
+3. Clique sur **Enregistrer**.
+
+Le changement s’applique tout de suite, pour tous les comptes : le choix de modèle, et les agents qui lancent une session avec `start_session`, ne proposent plus que les modèles cochés. Une conversation déjà sur un modèle que tu masques le garde. Quand tous les modèles d’un fournisseur sont cochés, ceux qu’il ajoute plus tard sont proposés aussi ; avec une sélection, ils restent masqués tant que tu ne les coches pas. Si le modèle par défaut d’OpenCode est masqué, le premier modèle proposé prend sa place pour les nouvelles conversations. OpenCode lui-même n’est pas modifié : son interface de terminal liste toujours tout.
+
 ## Choisir le compte d’une conversation
 
 Quand tu démarres une conversation, le choix **Compte** apparaît juste sous le choix de l’agent dès que tu as un compte supplémentaire pour cet agent ; sans compte supplémentaire, une seule carte montre le quota de la connexion propre du CLI dès qu’il peut être lu. La connexion propre du CLI est listée en premier, puis tes comptes. Chacun montre un anneau pour sa fenêtre de quota la plus chargée, et une note quand il n’y a pas de jauge : **Clé API · facturée à l'usage**, **Pas de limite de forfait** ou **Budget affiché après son premier tour**. Quand le compte sélectionné dépasse 75 % et qu’un autre est plus libre d’au moins 20 points, ce dernier porte la mention **Plus de marge**.

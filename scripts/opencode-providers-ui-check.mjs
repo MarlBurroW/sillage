@@ -14,7 +14,8 @@ import { chromium } from 'playwright'
 // fixture): a provider connected by key, with the details its method asks, by device code and by
 // a browser sign-in whose landing address is pasted back; several accounts of one provider; then
 // a custom endpoint whose models are detected, which OpenCode receives in its launch
-// configuration. Disposable database and servers; no real provider is contacted.
+// configuration; last, which models of a provider the pickers offer. Disposable database and
+// servers; no real provider is contacted.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -226,7 +227,45 @@ try {
     }
     await page.getByText('Aucune adresse personnalisée').waitFor()
 
-    // 8. Everything disconnected again, after confirmation: the next viewport starts clean.
+    // 8. Which models of a provider are offered: a search narrows the list, the boxes act on it,
+    // and the pickers follow at once. Everything checked again offers all of them.
+    const offered = async () => (await (await context.request.get(`${base}/api/agents/opencode/models`)).json()).models.map((model) => model.value)
+    await page.getByRole('tab', { name: 'Modèles' }).click()
+    await row('Fixture Cloud').getByText('Tous proposés (1)').waitFor()
+    await row('GitHub Copilot').getByText('Tous proposés (2)').waitFor()
+    await row('GitHub Copilot').getByRole('button', { name: 'Choisir les modèles' }).click()
+    await dialog.getByRole('radio', { name: 'Cochés (2)' }).waitFor()
+    await dialog.getByRole('checkbox', { name: 'Tous les modèles' }).uncheck()
+    await dialog.getByText('Aucun modèle de GitHub Copilot ne sera proposé.').waitFor()
+    // The box above the list acts on what the search leaves.
+    await dialog.getByLabel('Chercher un modèle').fill('clau')
+    await dialog.getByRole('checkbox', { name: 'Le modèle trouvé' }).check()
+    await dialog.getByLabel('Chercher un modèle').fill('')
+    assert.equal(await dialog.getByRole('checkbox', { name: /^Auto/ }).isChecked(), false)
+    assert.equal(await dialog.getByRole('checkbox', { name: /^Claude/ }).isChecked(), true)
+    assert.equal(await dialog.getByRole('checkbox', { name: 'Tous les modèles' }).evaluate((box) => box.indeterminate), true)
+    // « Checked » lists the selection, and keeps a row unticked there until the view changes.
+    await dialog.getByRole('radio', { name: 'Cochés (1)' }).click()
+    assert.equal(await dialog.getByRole('checkbox', { name: /^Auto/ }).count(), 0)
+    await dialog.getByRole('checkbox', { name: /^Claude/ }).uncheck()
+    await dialog.getByRole('checkbox', { name: /^Claude/ }).check()
+    await dialog.getByRole('radio', { name: 'Tous (2)' }).click()
+    // Enter in the search field does not save half a choice.
+    await dialog.getByLabel('Chercher un modèle').press('Enter')
+    await shot('models-choose')
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await row('GitHub Copilot').getByText('Proposés : 1 sur 2').waitFor()
+    assert.deepEqual(await offered(), ['fixture/small', 'github-copilot/claude'])
+    await shot('models', { fullPage: true })
+    await row('GitHub Copilot').getByRole('button', { name: 'Choisir les modèles' }).click()
+    await dialog.getByRole('checkbox', { name: 'Tous les modèles' }).check()
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await row('GitHub Copilot').getByText('Tous proposés (2)').waitFor()
+    assert.deepEqual(await offered(), ['fixture/small', 'github-copilot/auto', 'github-copilot/claude'])
+
+    // 9. Everything disconnected again, after confirmation: the next viewport starts clean.
     await page.getByRole('tab', { name: 'Connectés' }).click()
     await page.getByText('GOOGLE_CLOUD_PROJECT').waitFor()
     // The list is read again from an OpenCode started without the endpoint: its row leaves then.

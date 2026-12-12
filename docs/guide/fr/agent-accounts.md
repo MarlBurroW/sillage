@@ -1,12 +1,12 @@
 ---
-source: a2170d901b15
+source: 246733f27fb7
 title: Utiliser plusieurs comptes par agent
 nav: Comptes par agent
 summary: Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.
 who: Chaque compte ajoute, renomme et supprime ses propres comptes d’agents, administrateurs compris. Les fournisseurs OpenCode sont globaux : un administrateur les connecte.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.claudeAccounts}} | /settings/comptes-claude", "{{ui:settings.title > settings.section.codexAccounts}} | /settings/comptes-codex", "{{ui:settings.title > settings.section.grokAccounts}} | /settings/comptes-grok", "{{ui:settings.title > settings.section.copilotAccounts}} | /settings/comptes-copilot", "{{ui:settings.title > settings.section.antigravityAccounts}} | /settings/comptes-antigravity", "{{ui:settings.title > settings.section.opencodeProviders}} | /settings/fournisseurs-opencode", "{{ui:composer.settings.title > composer.setting.account}}"]
-keywords: [abonnement, clé d’api, facturation, travail, perso, jeton, code d’appareil, fournisseur, chatgpt, supergrok, gemini, github, quota]
+keywords: [abonnement, clé d’api, facturation, travail, perso, jeton, code d’appareil, fournisseur, chatgpt, supergrok, gemini, github, quota, modèles, masquer des modèles, openrouter, nanogpt]
 features: [accounts]
 related: [connect-agents, usage-limits, composer-and-status-line, consumption, users-and-permissions]
 ---
@@ -91,6 +91,16 @@ L’onglet {{ui:opencodeProviders.tab.custom}} de la même page déclare des ser
 5. Clique sur {{ui:opencodeProviders.custom.add.action}}.
 
 L’adresse apparaît alors dans l’onglet {{ui:opencodeProviders.tab.connected}} comme n’importe quel fournisseur, et ses modèles dans le choix de modèle des conversations OpenCode. Une conversation déjà lancée voit un changement à son prochain démarrage. Sillage garde l’adresse et la liste des modèles et les donne à OpenCode chaque fois qu’il en démarre un : rien n’est écrit dans le fichier de configuration d’OpenCode, donc son interface de terminal ne voit pas ces adresses. La clé va à OpenCode, qui la garde comme les autres. {{ui:opencodeProviders.custom.remove.action}} retire les modèles de l’adresse et fait oublier sa clé à OpenCode.
+
+## Choisir les modèles proposés d’un fournisseur OpenCode
+
+Certains fournisseurs apportent des centaines de modèles d’un coup (OpenRouter, NanoGPT) : ils arriveraient tous dans le choix de modèle des conversations OpenCode. L’onglet {{ui:opencodeProviders.tab.models}} de la même page liste chaque fournisseur qui apporte des modèles, connecté ou non (les modèles gratuits d’OpenCode, un runtime sur cette machine), avec le nombre de modèles proposés.
+
+1. Ouvre l’onglet et clique sur {{ui:opencodeProviders.models.choose}} sur la ligne du fournisseur.
+2. Pour n’en garder que quelques-uns, décoche {{ui:opencodeProviders.models.everyModel}}, puis cherche chaque modèle voulu et coche-le. La case au-dessus de la liste agit sur ce que la recherche affiche. Pour vérifier la sélection, bascule la liste de tous les modèles aux seuls modèles cochés.
+3. Clique sur {{ui:common.save}}.
+
+Le changement s’applique tout de suite, pour tous les comptes : le choix de modèle, et les agents qui lancent une session avec `start_session`, ne proposent plus que les modèles cochés. Une conversation déjà sur un modèle que tu masques le garde. Quand tous les modèles d’un fournisseur sont cochés, ceux qu’il ajoute plus tard sont proposés aussi ; avec une sélection, ils restent masqués tant que tu ne les coches pas. Si le modèle par défaut d’OpenCode est masqué, le premier modèle proposé prend sa place pour les nouvelles conversations. OpenCode lui-même n’est pas modifié : son interface de terminal liste toujours tout.
 
 ## Choisir le compte d’une conversation
 

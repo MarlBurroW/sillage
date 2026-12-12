@@ -10,6 +10,7 @@ import type {
   OpencodeEndpointModelsDto,
   OpencodeFormFieldDto,
   OpencodeProviderListDto,
+  OpencodeProviderModelsListDto,
 } from '@sillage/protocol'
 import { api } from './api'
 
@@ -22,6 +23,8 @@ const PROVIDERS_KEY = ['opencode-providers']
 const CUSTOM_KEY = ['opencode-custom-providers']
 /** The model catalog lists what connected providers offer: it follows each change. */
 const MODELS_KEY = ['agents', 'opencode', 'models']
+/** Every model of every provider, hidden ones included, with what is offered. */
+const PROVIDER_MODELS_KEY = ['opencode-provider-models']
 
 export function useOpencodeProviders(enabled = true) {
   return useQuery({
@@ -49,6 +52,7 @@ export function useRefreshOpencodeProviders() {
     void queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY })
     void queryClient.invalidateQueries({ queryKey: CUSTOM_KEY })
     void queryClient.invalidateQueries({ queryKey: MODELS_KEY })
+    void queryClient.invalidateQueries({ queryKey: PROVIDER_MODELS_KEY })
   }
 }
 
@@ -122,6 +126,32 @@ export function useSaveOpencodeCustomProvider() {
 
 export function useRemoveOpencodeCustomProvider() {
   return useProviderMutation((id: string) => api.delete<void>(customPath(id)))
+}
+
+/** What each provider brings and what the model pickers offer of it (Models tab). */
+export function useOpencodeProviderModels(enabled = true) {
+  return useQuery({
+    queryKey: PROVIDER_MODELS_KEY,
+    queryFn: () => api.get<OpencodeProviderModelsListDto>('/api/opencode/provider-models'),
+    enabled,
+    // The server's catalog, which may start OpenCode: kept like the providers list.
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
+}
+
+/** Null offers every model of the provider again. The pickers follow at once: no OpenCode restarts. */
+export function useSetOpencodeShownModels() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ provider, shown }: { provider: string; shown: string[] | null }) =>
+      api.put<void>(`/api/opencode/provider-models/${encodeURIComponent(provider)}`, { shown }),
+    // Not the providers list: rereading it would start OpenCode for nothing.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: PROVIDER_MODELS_KEY })
+      void queryClient.invalidateQueries({ queryKey: MODELS_KEY })
+    },
+  })
 }
 
 /** Asks an endpoint which models it serves, before it is saved. */

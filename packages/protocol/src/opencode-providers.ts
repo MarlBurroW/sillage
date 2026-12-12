@@ -194,3 +194,42 @@ export const probeOpencodeEndpointBodySchema = z.object({
 export interface OpencodeEndpointModelsDto {
   models: string[]
 }
+
+/**
+ * Which models of a provider the model pickers offer, kept per provider ID; a provider absent
+ * from it offers all of its models, those it adds later included. Applied by Sillage to the
+ * catalog it reads: OpenCode itself has no list of models to keep (probed 2.5.1, it can only
+ * disable models one by one), and a conversation already on a model it hides keeps it.
+ */
+export const OPENCODE_SHOWN_MODELS_MAX = 5000
+const offeredModelSchema = z.string().min(1).max(300)
+export const opencodeShownModelsSchema = z.record(
+  z.string().min(1).max(100),
+  z.array(offeredModelSchema).max(OPENCODE_SHOWN_MODELS_MAX),
+)
+export type OpencodeShownModels = z.infer<typeof opencodeShownModelsSchema>
+
+/** One model as the selection window lists it: `provider/model`, and its name. */
+export interface OpencodeOfferedModelDto {
+  value: string
+  name: string
+}
+
+export interface OpencodeProviderModelsDto {
+  /** OpenCode's provider ID, the prefix of its models. */
+  id: string
+  name: string
+  /** Every model OpenCode lists for it, hidden ones included. */
+  models: OpencodeOfferedModelDto[]
+  /** The models offered, null when all are. */
+  shown: string[] | null
+}
+
+export interface OpencodeProviderModelsListDto {
+  providers: OpencodeProviderModelsDto[]
+}
+
+/** Null offers every model of the provider again. */
+export const setOpencodeShownModelsBodySchema = z.object({
+  shown: z.array(offeredModelSchema).max(OPENCODE_SHOWN_MODELS_MAX).nullable(),
+})

@@ -713,6 +713,16 @@ The **Custom** tab of the same page declares model servers that are not in OpenC
 
 The endpoint then shows in the **Connected** tab like any provider, and its models in the model choice of OpenCode conversations. A conversation that is already running sees a change when it next starts. Sillage keeps the address and the model list and gives them to OpenCode each time it starts one: nothing is written to OpenCode's own configuration file, so its terminal interface does not see these endpoints. The key goes to OpenCode, which keeps it like any other. **Remove** takes the endpoint's models away and makes OpenCode forget its key.
 
+### Choose which models of an OpenCode provider are offered
+
+Some providers bring hundreds of models at once (OpenRouter, NanoGPT): all of them would land in the model choice of OpenCode conversations. The **Models** tab of the same page lists every provider that brings models, connected or not (OpenCode's free models, a runtime on this machine), with how many are offered.
+
+1. Open the tab and click **Choose the models** on the provider's row.
+2. To keep only a few, untick **All models**, then search for each model you want and tick it. The box above the list acts on what the search shows. To review the selection, switch the list from all models to the checked ones.
+3. Click **Save**.
+
+The change applies at once, for every account: the model choice, and agents that start a session with `start_session`, only offer the ticked models. A conversation already on a model you hide keeps it. When every model of a provider is ticked, those it adds later are offered too; with a selection, they stay hidden until you tick them. If OpenCode's default model is hidden, the first model offered takes its place for new conversations. OpenCode itself is not changed: its terminal interface still lists everything.
+
 ### Choose the account of a conversation
 
 When you start a conversation, the **Account** choice appears right below the agent choice as soon as you have an extra account for that agent; with none, a single card shows the quota of the CLI's own sign-in once it can be read. The CLI's own sign-in is listed first, then your accounts. Each shows a ring for its most loaded quota window, and a note when there is no gauge: **API key · billed per use**, **No plan limits**, or **Budget shown after its first turn**. When the selected account passes 75 % and another is at least 20 points freer, the freer one is labelled **More room**.

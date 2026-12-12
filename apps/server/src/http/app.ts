@@ -96,6 +96,7 @@ import { registerHostLoginRoutes } from './routes/host-logins.js'
 import { HostLogins } from '../host-logins.js'
 import { registerOpencodeProviderRoutes } from './routes/opencode-providers.js'
 import { OpencodeCustomProviders } from '../agents/opencode/custom-providers.js'
+import { OpencodeModelFilter } from '../agents/opencode/model-filter.js'
 import type { AntigravityAccountStore } from '../antigravity-accounts/store.js'
 import { registerAttachmentRoutes } from './routes/attachments.js'
 import { registerAuthRoutes } from './routes/auth.js'
@@ -391,8 +392,13 @@ export async function buildApp(
     opencode.invalidateCatalogs()
   })
   opencode.useDeclaredProviders(() => opencodeCustomProviders.config())
+  const opencodeModelFilter = new OpencodeModelFilter(ctx.db)
+  opencode.useShownModels(() => opencodeModelFilter.read())
   app.addHook('onClose', async () => { opencode.providers.close() })
-  registerOpencodeProviderRoutes(app, opencode.providers, opencodeCustomProviders)
+  registerOpencodeProviderRoutes(app, opencode.providers, opencodeCustomProviders, {
+    list: (force) => opencode.providerModels(force),
+    set: (provider, shown) => opencodeModelFilter.set(provider, shown),
+  })
   registerWorktreeRoutes(app, ctx, worktreeStatus, worktreeCleanup)
   registerCardRoutes(app, ctx, attachments, board)
   registerTopicRoutes(app, ctx, sessions.statusBus)

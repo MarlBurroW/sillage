@@ -1,8 +1,9 @@
-import { CircleCheck, Pencil, Plug, Plus, Server, ShieldCheck, Trash2, Unplug } from 'lucide-react'
+import { Boxes, CircleCheck, ListChecks, Pencil, Plug, Plus, Server, ShieldCheck, Trash2, Unplug } from 'lucide-react'
 import { useState } from 'react'
-import type { OpencodeConnectionDto, OpencodeCustomProviderDto, OpencodeProviderDto } from '@sillage/protocol'
+import type { OpencodeConnectionDto, OpencodeCustomProviderDto, OpencodeProviderDto, OpencodeProviderModelsDto } from '@sillage/protocol'
 import { ConnectProviderDialog } from '../components/opencode/ConnectProviderDialog'
 import { CUSTOM_KIND_NAMES, CustomProviderDialog } from '../components/opencode/CustomProviderDialog'
+import { ProviderModelsDialog } from '../components/opencode/ProviderModelsDialog'
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, Tabs } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
@@ -11,6 +12,7 @@ import {
   useActivateOpencodeCredential,
   useDisconnectOpencodeCredential,
   useOpencodeCustomProviders,
+  useOpencodeProviderModels,
   useOpencodeProviders,
   useRemoveOpencodeCustomProvider,
   useRenameOpencodeCredential,
@@ -29,7 +31,7 @@ import { useCurrentUser } from '../lib/session'
 const errorOf = (error: unknown): string | null =>
   error instanceof ApiRequestError ? error.message : null
 
-type Tab = 'connected' | 'custom'
+type Tab = 'connected' | 'custom' | 'models'
 
 export function OpencodeProvidersSettingsPage() {
   const t = useTranslate()
@@ -38,6 +40,8 @@ export function OpencodeProvidersSettingsPage() {
   const { data, error, isPending } = useOpencodeProviders(isAdmin)
   const custom = useOpencodeCustomProviders(isAdmin)
   const [tab, setTab] = useState<Tab>('connected')
+  // Read when its tab opens: the catalog may start OpenCode and wait for its lists to fill.
+  const offered = useOpencodeProviderModels(isAdmin && tab === 'models')
   const [connecting, setConnecting] = useState(false)
   /** The declared endpoint being edited, `'new'` to add one. */
   const [declaring, setDeclaring] = useState<OpencodeCustomProviderDto | 'new' | null>(null)
@@ -69,11 +73,11 @@ export function OpencodeProvidersSettingsPage() {
           <Button size="sm" icon={<Plus size={15} />} disabled={!data} onClick={() => setConnecting(true)}>
             {t('opencodeProviders.connect.open')}
           </Button>
-        ) : (
+        ) : tab === 'custom' ? (
           <Button size="sm" icon={<Plus size={15} />} disabled={!custom.data} onClick={() => setDeclaring('new')}>
             {t('opencodeProviders.custom.add.open')}
           </Button>
-        )}
+        ) : undefined}
       />
 
       <Tabs
@@ -84,6 +88,7 @@ export function OpencodeProvidersSettingsPage() {
         tabs={[
           { value: 'connected', label: t('opencodeProviders.tab.connected') },
           { value: 'custom', label: t('opencodeProviders.tab.custom') },
+          { value: 'models', label: t('opencodeProviders.tab.models') },
         ]}
       >
         {tab === 'connected' ? (
@@ -106,6 +111,8 @@ export function OpencodeProvidersSettingsPage() {
               </SettingsGroup>
             )}
           </div>
+        ) : tab === 'models' ? (
+          <OfferedModels query={offered} />
         ) : declared.length === 0 ? (
           <EmptyState
             icon={<Server size={22} />}
@@ -254,5 +261,46 @@ function CustomRow({ provider, onEdit }: { provider: OpencodeCustomProviderDto; 
         {errorOf(remove.error) ? <Banner>{errorOf(remove.error)}</Banner> : null}
       </ConfirmDialog>
     </SettingsRow>
+  )
+}
+
+/**
+ * Each provider that brings models, with how many the pickers offer: connected ones, OpenCode's
+ * free models, declared endpoints and runtimes found on this machine alike, one row each.
+ */
+function OfferedModels({ query }: { query: ReturnType<typeof useOpencodeProviderModels> }) {
+  const t = useTranslate()
+  const [choosing, setChoosing] = useState<OpencodeProviderModelsDto | null>(null)
+  const providers = query.data?.providers ?? []
+  if (query.error) return <Banner>{errorOf(query.error) ?? t('opencodeProviders.models.loadFailed')}</Banner>
+  if (query.isPending) return <p className="px-1 text-sm text-ink-faint">{t('opencodeProviders.models.loading')}</p>
+  if (providers.length === 0) {
+    return <EmptyState icon={<Boxes size={22} />} title={t('opencodeProviders.models.empty.title')} description={t('opencodeProviders.models.empty.description')} />
+  }
+  return (
+    <>
+      <SettingsGroup title={t('opencodeProviders.models.title')} count={providers.length} hint={t('opencodeProviders.models.hint')}>
+        {providers.map((provider) => (
+          <SettingsRow
+            key={provider.id}
+            icon={<Boxes size={16} />}
+            title={<span className="truncate">{provider.name}</span>}
+            detail={<>
+              <span className={provider.shown ? 'text-ink-soft' : undefined}>
+                {provider.shown
+                  ? t('opencodeProviders.models.some', { shown: provider.shown.length, count: provider.models.length })
+                  : t('opencodeProviders.models.all', { count: provider.models.length })}
+              </span>
+              {' · '}<span className="font-mono text-ink-faint">{provider.id}</span>
+            </>}
+          >
+            <IconButton label={t('opencodeProviders.models.choose')} onClick={() => setChoosing(provider)}>
+              <ListChecks size={15} />
+            </IconButton>
+          </SettingsRow>
+        ))}
+      </SettingsGroup>
+      {choosing ? <ProviderModelsDialog provider={choosing} onClose={() => setChoosing(null)} /> : null}
+    </>
   )
 }

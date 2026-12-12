@@ -10,6 +10,8 @@ import {
   type AgentUsage,
   type ClaudeSessionDto,
   type EditDiffDto,
+  type OpencodeProviderModelsDto,
+  type OpencodeShownModels,
   type ProjectCommandsDto,
 } from '@sillage/protocol'
 import type { Message, Session } from '@sillage/opencode-bindings'
@@ -20,6 +22,7 @@ import { CliBinary, resolveBinary } from '../cli-binary.js'
 import { ForkError, type AgentAdapter, type DescribeEditArgs, type ForkTarget } from '../registry.js'
 import type { AgentRunner, RunnerContext } from '../types.js'
 import { OpencodeCatalog } from './model-catalog.js'
+import { offeredListing, providerModels } from './model-filter.js'
 import { withProbeServer } from './probe.js'
 import { OpencodeProviders } from './providers.js'
 import type { OpencodeServer } from './server.js'
@@ -70,6 +73,8 @@ export class OpencodeAdapter implements AgentAdapter {
   readonly providers: OpencodeProviders
   /** Providers declared in Sillage, as OpenCode's `providers` configuration; none until the app wires its store. */
   private declared: () => Record<string, unknown> = () => ({})
+  /** Models offered per provider (Settings › OpenCode providers › Models); all until the app wires its store. */
+  private shown: () => OpencodeShownModels = () => ({})
 
   constructor(config: Config) {
     this.binary = configuredBinary(config.agents.opencode.binary, config.paths.agents)
@@ -87,7 +92,25 @@ export class OpencodeAdapter implements AgentAdapter {
     this.declared = read
   }
 
+  /**
+   * Where the models offered per provider come from, read at each listing: a change shows in the
+   * next picker without probing OpenCode again.
+   */
+  useShownModels(read: () => OpencodeShownModels): void {
+    this.shown = read
+  }
+
   invalidateCatalogs(): void { this.catalog.invalidate() }
+
+  /** The catalog as Sillage offers it. */
+  private async offered(force = false) {
+    return offeredListing(await this.catalog.list(force), this.shown())
+  }
+
+  /** Every provider with all its models, hidden ones included: what the selection window lists. */
+  async providerModels(force = false): Promise<OpencodeProviderModelsDto[]> {
+    return providerModels((await this.catalog.list(force)).models, this.shown())
+  }
 
   createRunner(ctx: RunnerContext): AgentRunner {
     return new OpencodeRunnerSwitch(ctx, () => this.declared())
@@ -174,7 +197,7 @@ export class OpencodeAdapter implements AgentAdapter {
   }
 
   async models(_credential?: string, force = false): Promise<AgentModelsDto> {
-    const listing = await this.catalog.list(force)
+    const listing = await this.offered(force)
 
     const models: AgentModelDto[] = listing.models.map((model) => ({
       value: model.value,
@@ -228,7 +251,7 @@ export class OpencodeAdapter implements AgentAdapter {
 
   async resolveDefaults(config: AgentConfig): Promise<AgentConfig> {
     if (config.agent !== 'opencode' || config.model !== CLI_DEFAULT) return config
-    const model = await this.catalog.list().then((listing) => listing.defaultModel).catch(() => null)
+    const model = await this.offered().then((listing) => listing.defaultModel).catch(() => null)
     return model ? { ...config, model } : config
   }
 

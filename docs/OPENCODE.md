@@ -254,10 +254,24 @@ and drops the catalogs; a running conversation gets the change when it next star
 its server (the providers are part of its launch configuration, so `applyConfig`
 asks for a restart instead of patching a server that lacks them).
 
-Not offered: per-account isolation (one set of credentials per machine user), a
-choice of which models of a provider are listed, and DigitalOcean's browser sign-in
-from a remote browser (it has no paste fallback). GitLab's sign-in needs port 8080
-free on the host. 1.x keeps `opencode auth login`.
+**Models offered** (the Models tab): a provider may bring hundreds of models
+(NanoGPT, OpenRouter), so an administrator chooses which of each provider's the
+pickers offer. OpenCode has no list of models to keep: 2.5.1 only takes
+`providers.<id>.models.<model>.disabled: true`, one model at a time, which removes
+the model from `/api/model` (probed, for a declared provider and for a catalog one);
+`policies` with `provider.use` deny a whole provider and ignore a `provider/model`
+resource. So Sillage filters the catalog it reads instead
+(`agents/opencode/model-filter.ts`): the selection lives in `app_settings`
+(`opencodeShownModels`, provider ID → offered `provider/model` values, absent meaning
+all, those added later included) and applies in `OpencodeAdapter.models()` and
+`resolveDefaults()`, so the pickers, `list_models` and `start_session` follow it at
+once, without probing or restarting OpenCode. A conversation already on a hidden model
+keeps it (the picker shows it as saved); a hidden default gives way to the first
+model offered. Removing a declared endpoint forgets its selection.
+
+Not offered: per-account isolation (one set of credentials per machine user), and
+DigitalOcean's browser sign-in from a remote browser (it has no paste fallback).
+GitLab's sign-in needs port 8080 free on the host. 1.x keeps `opencode auth login`.
 
 ## Failures and usage limits
 

@@ -5,7 +5,7 @@ summary: Add extra subscriptions or API keys for an agent, then choose which one
 who: Each account adds, renames and deletes its own agent accounts, administrators included. OpenCode providers are global, so an administrator connects them.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.claudeAccounts}} | /settings/comptes-claude", "{{ui:settings.title > settings.section.codexAccounts}} | /settings/comptes-codex", "{{ui:settings.title > settings.section.grokAccounts}} | /settings/comptes-grok", "{{ui:settings.title > settings.section.copilotAccounts}} | /settings/comptes-copilot", "{{ui:settings.title > settings.section.antigravityAccounts}} | /settings/comptes-antigravity", "{{ui:settings.title > settings.section.opencodeProviders}} | /settings/fournisseurs-opencode", "{{ui:composer.settings.title > composer.setting.account}}"]
-keywords: [subscription, api key, billing, work, personal, token, device code, provider, chatgpt, supergrok, gemini, github, quota]
+keywords: [subscription, api key, billing, work, personal, token, device code, provider, chatgpt, supergrok, gemini, github, quota, models, hide models, openrouter, nanogpt]
 features: [accounts]
 related: [connect-agents, usage-limits, composer-and-status-line, consumption, users-and-permissions]
 ---
@@ -90,6 +90,16 @@ The {{ui:opencodeProviders.tab.custom}} tab of the same page declares model serv
 5. Click {{ui:opencodeProviders.custom.add.action}}.
 
 The endpoint then shows in the {{ui:opencodeProviders.tab.connected}} tab like any provider, and its models in the model choice of OpenCode conversations. A conversation that is already running sees a change when it next starts. Sillage keeps the address and the model list and gives them to OpenCode each time it starts one: nothing is written to OpenCode's own configuration file, so its terminal interface does not see these endpoints. The key goes to OpenCode, which keeps it like any other. {{ui:opencodeProviders.custom.remove.action}} takes the endpoint's models away and makes OpenCode forget its key.
+
+## Choose which models of an OpenCode provider are offered
+
+Some providers bring hundreds of models at once (OpenRouter, NanoGPT): all of them would land in the model choice of OpenCode conversations. The {{ui:opencodeProviders.tab.models}} tab of the same page lists every provider that brings models, connected or not (OpenCode's free models, a runtime on this machine), with how many are offered.
+
+1. Open the tab and click {{ui:opencodeProviders.models.choose}} on the provider's row.
+2. To keep only a few, untick {{ui:opencodeProviders.models.everyModel}}, then search for each model you want and tick it. The box above the list acts on what the search shows. To review the selection, switch the list from all models to the checked ones.
+3. Click {{ui:common.save}}.
+
+The change applies at once, for every account: the model choice, and agents that start a session with `start_session`, only offer the ticked models. A conversation already on a model you hide keeps it. When every model of a provider is ticked, those it adds later are offered too; with a selection, they stay hidden until you tick them. If OpenCode's default model is hidden, the first model offered takes its place for new conversations. OpenCode itself is not changed: its terminal interface still lists everything.
 
 ## Choose the account of a conversation
 

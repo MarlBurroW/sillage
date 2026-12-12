@@ -8,11 +8,14 @@ import {
   probeOpencodeEndpointBodySchema,
   renameOpencodeCredentialBodySchema,
   saveOpencodeCustomProviderBodySchema,
+  setOpencodeShownModelsBodySchema,
   type OpencodeAttemptDto,
   type OpencodeAttemptStatusDto,
   type OpencodeCustomProviderListDto,
   type OpencodeEndpointModelsDto,
   type OpencodeProviderListDto,
+  type OpencodeProviderModelsDto,
+  type OpencodeProviderModelsListDto,
 } from '@sillage/protocol'
 import { probeEndpoint, type OpencodeCustomProviders } from '../../agents/opencode/custom-providers.js'
 import { OpencodeProvidersUnsupported, type OpencodeProviders } from '../../agents/opencode/providers.js'
@@ -22,13 +25,18 @@ import { requireAdmin } from '../require-user.js'
 type Providers = Pick<OpencodeProviders,
   'list' | 'connect' | 'begin' | 'status' | 'complete' | 'cancel' | 'disconnect' | 'disconnectAll' | 'activate' | 'rename'>
 type CustomProviders = Pick<OpencodeCustomProviders, 'list' | 'has' | 'save' | 'remove'>
+/** The models offered per provider: the whole catalog to choose from, and the choice. */
+interface OfferedModels {
+  list: (force: boolean) => Promise<OpencodeProviderModelsDto[]>
+  set: (provider: string, shown: string[] | null) => void
+}
 
 /**
  * OpenCode model providers. A connection, and an endpoint declared for OpenCode, serve every
  * conversation on the machine, so all these routes belong to administrators (scope rule:
  * global). Secrets go through once, to OpenCode; nothing returned here carries one.
  */
-export function registerOpencodeProviderRoutes(app: FastifyInstance, providers: Providers, custom: CustomProviders): void {
+export function registerOpencodeProviderRoutes(app: FastifyInstance, providers: Providers, custom: CustomProviders, offered: OfferedModels): void {
   const failed = (err: unknown) => {
     // A body that does not validate is the caller's mistake, not OpenCode's.
     if (err instanceof HttpError || err instanceof ZodError) return err
@@ -116,6 +124,24 @@ export function registerOpencodeProviderRoutes(app: FastifyInstance, providers: 
       // answer must not keep the entry in place: the declaration is Sillage's to drop.
       await providers.disconnectAll(id).catch(() => undefined)
       custom.remove(id)
+      // The ID may come back for another endpoint, whose models would start out hidden.
+      offered.set(id, null)
+    })
+    return reply.status(204).send()
+  })
+
+  /** Reading may start an OpenCode server, like the model picker's catalog it shares. */
+  app.get('/api/opencode/provider-models', (request): Promise<OpencodeProviderModelsListDto> =>
+    run(request, async () => ({ providers: await offered.list((request.query as { refresh?: string }).refresh === '1') })))
+
+  app.put('/api/opencode/provider-models/:id', async (request, reply) => {
+    await run(request, async () => {
+      const id = idOf(request)
+      const { shown } = setOpencodeShownModelsBodySchema.parse(request.body)
+      if (shown?.some((value) => !value.startsWith(`${id}/`))) {
+        throw new HttpError(400, 'invalid_request', 'Every model must belong to the provider “{id}”.', { id })
+      }
+      offered.set(id, shown)
     })
     return reply.status(204).send()
   })
