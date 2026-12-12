@@ -156,7 +156,9 @@ export function shellExit(update: Fields): { shellId: string; exitCode: number }
 export function backgroundShell(update: Fields): string | null {
   const raw = fields(update.rawOutput)
   const shellId = fields(raw.structuredContent).shellId
-  return typeof shellId === 'string' && typeof raw.content === 'string' && /^<command started in (?:detached )?background with shellId: /.test(raw.content) ? shellId : null
+  if (typeof shellId !== 'string' || typeof raw.content !== 'string') return null
+  // A steered message moves the running foreground shell to the background (1.0.125).
+  return /^<command started in (?:detached )?background with shellId: /.test(raw.content) || /^<command with shellId: \S+ moved to background\b/.test(raw.content) ? shellId : null
 }
 
 /** Agent a `task` call left running in the background; its events then carry this ID. */

@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.124**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.125**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,10 +8,10 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** to **1.0.124** were then compared with it on the
+cover the same ground; **1.0.117** to **1.0.125** were then compared with it on the
 scripted provider only (see [1.0.117](#10117), [1.0.118](#10118), [1.0.119](#10119),
-[1.0.120](#10120), [1.0.121](#10121), [1.0.122](#10122), [1.0.123](#10123)
-and [1.0.124](#10124)):
+[1.0.120](#10120), [1.0.121](#10121), [1.0.122](#10122), [1.0.123](#10123),
+[1.0.124](#10124) and [1.0.125](#10125)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -35,6 +35,7 @@ requests) is listed under [Not yet verified](#not-yet-verified).
 | Sign-in | The machine's own: `copilot login` (device code on a server), or `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` in the server's environment, which win over a stored login. | Signed in. Without a sign-in, `session/new` answers `Authentication required` and the conversation says how to sign in. Classic tokens (`ghp_…`) are refused by Copilot, a GitHub CLI login made with one included. A server without a keychain needs `storeTokenPlaintext`; see [Sign-in](#sign-in-accounts-and-usage). |
 | Conversation | Streamed text and thinking, title, context meter, per-turn tokens. | Scripted and signed in. |
 | Interrupt | `session/cancel`, then a 15 s watchdog. Calls left open are closed as interrupted. | Scripted. |
+| Steering | `_session/steering` (1.0.125) adds a message to the running turn, which goes on; a foreground shell is moved to the background for it. An install that does not announce it in `initialize` leaves the message queued. | Scripted through the runner on 1.0.125 and 1.0.124. |
 | Resume | `session/load`. Copilot replays the whole history before answering; the runner drops it, already journaled. | Scripted and signed in. |
 | Native history | Sessions started in a terminal are listed for the project folder (`session/list`, no sign-in needed) and adopted from the history `session/load` replays: prompts, calls, replies, a sub-agent's included. | Scripted. Thoughts and to-do lists are not replayed by Copilot. Turns made in a terminal after the adoption are not resynced. |
 | Tools | Named after the native tool and mapped to canonical names and arguments; see [Tools](#tools). A command that exits non-zero shows as failed, a failed call shows its reason. | Scripted, every tool of the table. `apply_patch` (GPT models) signed in. |
@@ -177,7 +178,8 @@ Quirks of 1.0.116 the next maintainer must know, still true of 1.0.117 unless sa
   notice only when Copilot also writes its line into the reply.
 - **A failing command closes as `completed`.** Its exit code is in
   `rawOutput.contents`.
-- **A second `session/prompt` cancels the turn in progress** rather than steering it.
+- **A second `session/prompt` cancels the turn in progress** rather than steering it, on
+  1.0.125 too. Steering is a separate call, `_session/steering`; see [1.0.125](#10125).
 - **A refused permission ends the whole turn**, with `stopReason: "end_turn"`.
 - **A model error ends the turn with `end_turn` and no usage**, after an "Error: …"
   line.
@@ -209,7 +211,6 @@ Quirks of 1.0.116 the next maintainer must know, still true of 1.0.117 unless sa
 
 ## Deliberate differences
 
-- **Steering is off**: a message sent during a turn waits in Sillage's queue.
 - **`/cwd`, `/add-dir`, `/session`** are not offered.
 - **Repository instructions are not masked**: `--no-custom-instructions` is ignored
   under `--acp`, so a repository that holds `AGENTS.md` or `CLAUDE.md` reaches the
@@ -497,6 +498,39 @@ search for instruction files inside the working directory. What differs:
 - The release notes say trusted project extensions now launch without a prompt. Under
   `--acp` a project's `.github/extensions` loads only with `--experimental`, then without
   asking, on 1.0.123 as on 1.0.124. Sillage does not pass that flag.
+
+## 1.0.125
+
+Compared with 1.0.124 on the scripted provider (12 Dec 2026), with fresh `COPILOT_HOME`
+and `COPILOT_CACHE_HOME` folders; no signed-in turn. The `session/new` answer, the tools sent
+to the model and the frames of a turn with a shell call in Plan mode are identical, the
+command list too (1.0.124's first announcement also listed `rubber-duck`). What differs:
+
+- **Steering over ACP** ("Let ACP clients send follow-up messages to Copilot during an
+  active turn without cancelling or restarting it"). `initialize` answers
+  `_meta: {steering: {supported: true}}`, and the call is the extension method
+  `_session/steering` with `{sessionId, prompt}`, the same content blocks as a prompt.
+  During a turn it answers `{outcome: "injected"}`: the text reaches the model at its next
+  call, as a user message after the results so far, and the prompt in progress answers
+  `end_turn` as usual; Copilot then sends a `user.message` event with
+  `delivery: "steering"`, no `user_message_chunk`. Outside a turn it answers
+  `{outcome: "promptRequired", reason: "noRunningTurn"}`. A foreground shell still running
+  is moved to the background for the message: its call completes with "<command with
+  shellId: 0 moved to background for a new user message. It is still running. …>", and
+  Copilot reads it when it ends, as for a shell started in async mode. The parameters also
+  take an `idleBehavior`; only the default was tried. Neither `session/steer` nor a `_meta`
+  on `session/prompt` steers: a plain second prompt still cancels the first. Sillage now
+  steers through this call and lists the moved shell as background work; 1.0.124 answers
+  "Method not found" and does not announce the capability, so the runner does not try.
+- `user.message` events gain `clientTurnId`.
+- `api.schema.json` adds an `account.authenticate.*` flow (GitHub, GitHub Enterprise Cloud,
+  Microsoft Entra) that ACP does not expose; `session-events.schema.json` adds an internal
+  HydraFusion timing event; image-generation options become stable in
+  `runtime-contracts.schema.json`.
+- The release notes also add `copilot sessions list --json` (Sillage already lists native
+  sessions through `session/list`), fix a premature compaction when the model catalog omits
+  token limits, and stop MCP tool calls from waiting forever on a server that is starting or
+  reauthorizing.
 
 ## Sources
 

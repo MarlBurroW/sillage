@@ -585,6 +585,61 @@ test('Copilot hands the conversation back when its reply is over, while an attac
   assert.ok(f.of('message.completed').some((event) => event.blocks.some((block) => block.type === 'text' && block.text === 'Still here.')))
 })
 
+test('Copilot steers the running turn, and the shell it moves to the background goes on there', async (t) => {
+  const f = await fixture(t)
+  assert.equal(AGENT_CAPABILITIES.copilot.steer, true)
+  // Outside a turn there is nothing to steer: the message is sent as the next prompt.
+  assert.equal(await f.runner.steer('Too early', [], [], []), false)
+  await f.runner.send('fixture:' + JSON.stringify({
+    steps: [
+      announce({ toolCallId: 'slow', name: 'bash', arguments: {} }),
+      { update: { sessionUpdate: 'tool_call', toolCallId: 'slow', title: 'sleep 8', kind: 'execute', status: 'pending', rawInput: { command: 'sleep 8 && npm test', description: 'Slow tests' } } },
+      { wait: 150 },
+    ],
+    // What 1.0.125 sends once the steered message is in: the foreground shell is moved away.
+    steered: [
+      { update: { sessionUpdate: 'tool_call_update', toolCallId: 'slow', status: 'completed', rawOutput: { content: '<command with shellId: 0 moved to background for a new user message. It is still running. You will be automatically notified when it completes. Read the new message and act on it; use read_bash with shellId 0 if you need this command\'s output.>', structuredContent: { shellId: '0' } } } },
+      { event: { type: 'assistant.usage', data: { model: 'gpt-test', inputTokens: 100, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 } } },
+      chunk('Hello while the tests run.', 'r-steer'),
+    ],
+    attached: [
+      { wait: 100 },
+      announce({ toolCallId: 'read', name: 'read_bash', arguments: { shellId: '0' } }),
+      { update: { sessionUpdate: 'tool_call', toolCallId: 'read', title: 'Reading shell output', kind: 'read', status: 'pending', rawInput: { shellId: '0' } } },
+      { update: { sessionUpdate: 'tool_call_update', toolCallId: 'read', status: 'completed', rawOutput: { content: 'ok\n<shellId: 0 completed with exit code 0>', contents: [{ type: 'shell_exit', shellId: '0', exitCode: 0 }] } } },
+      { event: { type: 'assistant.usage', data: { model: 'gpt-test', inputTokens: 40, outputTokens: 4, cacheReadTokens: 0, cacheWriteTokens: 0 } } },
+      chunk('The tests pass.', 'r-done'),
+    ],
+  }), [], [], [])
+  await until(() => f.of('tool.started').length > 0)
+  assert.equal(await f.runner.steer('Also say hello.', [], [], []), true)
+  const steering = (await f.rpc()).find((entry) => entry.method === '_session/steering')
+  assert.deepEqual(steering.params.prompt, [{ type: 'text', text: 'Also say hello.' }])
+  // The thread shows the steered message; Copilot's own `user.message` for it is not a second one.
+  await until(() => f.of('turn.completed').length > 0)
+  const users = f.of('message.completed').filter((event) => event.role === 'user')
+  assert.deepEqual(users.map((event) => event.blocks), [[{ type: 'text', text: 'Also say hello.' }]])
+  // The steered prompt was never cancelled, and its reply closes the turn while the shell runs on.
+  assert.equal(f.of('turn.completed')[0]!.stopReason, 'completed')
+  assert.deepEqual(f.of('background.updated').at(-1)!.tasks, [{ id: 'slow', kind: 'shell', description: 'Slow tests' }])
+  assert.ok(f.of('message.completed').some((event) => event.blocks.some((block) => block.type === 'text' && block.text === 'Hello while the tests run.')))
+  // When the shell ends, Copilot reads it in a turn of its own.
+  await until(() => f.of('turn.completed').length === 2)
+  assert.deepEqual(f.of('background.updated').at(-1)!.tasks, [])
+  assert.equal(f.of('tool.started').at(-1)!.name, 'read_bash')
+})
+
+test('Copilot leaves a message queued when the installed build cannot steer', async (t) => {
+  const f = await fixture(t, { processEnv: { COPILOT_FIXTURE_NO_STEERING: '1' } })
+  await f.runner.send('fixture:' + JSON.stringify({ steps: [{ wait: 200 }, chunk('Done.', 'r1')] }), [], [], [])
+  await until(() => f.of('turn.started').length > 0)
+  // A second prompt would cancel the turn on 1.0.124 and older: nothing is sent.
+  assert.equal(await f.runner.steer('Also this.', [], [], []), false)
+  await until(() => f.of('turn.completed').length > 0)
+  assert.equal(f.of('turn.completed')[0]!.stopReason, 'completed')
+  assert.equal((await f.rpc()).some((entry) => entry.method === '_session/steering' || (entry.method === 'session/prompt' && JSON.stringify(entry.params).includes('Also this.'))), false)
+})
+
 test('Copilot schedules are loops, and the prompt a schedule sends opens its turn in the thread', async (t) => {
   const f = await fixture(t)
   assert.deepEqual([scheduleInterval(3_600_000), scheduleInterval(10_000), scheduleInterval(5_400_000), scheduleInterval(90_061_000)], ['1h', '10s', '1h30m', '1d1h1m1s'])

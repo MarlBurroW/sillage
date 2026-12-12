@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `copilot --acp` as GitHub Copilot CLI 1.0.124 speaks it: wire shapes captured from the real
+// `copilot --acp` as GitHub Copilot CLI 1.0.125 speaks it: wire shapes captured from the real
 // binary driven by a scripted model provider. No network, no model, no sign-in.
 //
 // A prompt starting with `fixture:{…}` (JSON on its first line) plays its `steps` in order:
@@ -13,13 +13,15 @@
 // answered: what Copilot does by itself when background work reports back. `attached` steps
 // play after `assistant.idle` but before the answer, as for a shell started in async mode
 // without `detach`; a new prompt meanwhile answers this one `cancelled` and stops them.
+// `_session/steering` during `steps` adds its text to the turn, and the turn then plays its
+// scenario's `steered` steps; `COPILOT_FIXTURE_NO_STEERING` plays a build older than 1.0.125.
 // Any other prompt gets a plain reply; `/compact` compacts.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 if (process.argv.includes('--version') || process.argv[2] === 'version') {
-  console.log('GitHub Copilot CLI 1.0.124.')
+  console.log('GitHub Copilot CLI 1.0.125.')
   process.exit(0)
 }
 
@@ -54,6 +56,9 @@ let effort = 'medium'
 let mode = MODE + 'agent'
 let allowAll = 'off'
 let active = null
+// Text steered into the running prompt, played as its scenario's `steered` steps once `steps` end.
+let steered = []
+const steering = !process.env.COPILOT_FIXTURE_NO_STEERING
 const spent = { inputTokens: 0, outputTokens: 0, totalTokens: 0, thoughtTokens: 0, cachedReadTokens: 0, cachedWriteTokens: 0 }
 writeFileSync(join(root, 'launch.json'), JSON.stringify({ args: process.argv.slice(2), instructions: process.env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS ?? null, autoUpdate: process.env.COPILOT_AUTO_UPDATE, cwd: process.cwd(), home: process.env.COPILOT_HOME ?? null, tokens: ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'].filter((name) => process.env[name]) }))
 
@@ -126,9 +131,15 @@ async function prompt(id, params) {
   // Copilot cancels the pending request, without stopping the shell it waits for (1.0.117).
   if (active !== null) write({ id: active, result: { stopReason: 'cancelled', usage: { ...spent } } })
   active = id
+  steered = []
   event('assistant.turn_start', { turnId: '0', agentMode: 'interactive' })
   await play(scenario.steps, () => active === id)
   if (active !== id) return
+  if (steered.length) {
+    event('user.message', { content: steered.join('\n'), delivery: 'steering', messageId: `steered-${id}` })
+    await play(scenario.steered, () => active === id)
+    if (active !== id) return
+  }
   if (scenario.attached) {
     event('assistant.idle', {})
     await play(scenario.attached, () => active === id)
@@ -152,7 +163,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   record(message)
   const reply = (result) => write({ id: message.id, result })
   switch (message.method) {
-    case 'initialize': return reply({ protocolVersion: 1, agentInfo: { name: 'Copilot', title: 'Copilot', version: '1.0.124' }, agentCapabilities: { loadSession: true, auth: { logout: {} }, mcpCapabilities: { http: true, sse: true }, promptCapabilities: { image: true, audio: false, embeddedContext: true }, sessionCapabilities: { close: {}, list: {} } }, authMethods: [] })
+    case 'initialize': return reply({ protocolVersion: 1, agentInfo: { name: 'Copilot', title: 'Copilot', version: steering ? '1.0.125' : '1.0.124' }, agentCapabilities: { loadSession: true, auth: { logout: {} }, mcpCapabilities: { http: true, sse: true }, promptCapabilities: { image: true, audio: false, embeddedContext: true }, sessionCapabilities: { close: {}, list: {} } }, authMethods: [], ...(steering ? { _meta: { steering: { supported: true } } } : {}) })
     case 'session/new':
       // What Copilot answers without a sign-in, and all it says.
       if (process.env.COPILOT_FIXTURE_SIGNED_OUT) return write({ id: message.id, error: { code: -32000, message: 'Authentication required' } })
@@ -208,6 +219,13 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       return reply({ configOptions: options() })
     }
     case 'session/prompt': return void prompt(message.id, message.params)
+    case '_session/steering':
+      if (!steering) break
+      // Probed on 1.0.125: injected into the running prompt, which goes on; refused when idle.
+      if (active === null) return reply({ outcome: 'promptRequired', reason: 'noRunningTurn' })
+      steered.push(message.params.prompt.filter((block) => block.type === 'text').map((block) => block.text).join('\n'))
+      event('pending_messages.modified', {})
+      return reply({ outcome: 'injected' })
     case 'session/cancel':
       if (active !== null) {
         event('session.info', { infoType: 'cancellation', message: 'Operation cancelled by user' })
@@ -217,7 +235,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
         event('session.idle', { aborted: true, mode: 'interactive' })
       }
       return
-    default: return write({ id: message.id, error: { code: -32601, message: `"Method not found": ${message.method}`, data: { method: message.method } } })
   }
+  write({ id: message.id, error: { code: -32601, message: `"Method not found": ${message.method}`, data: { method: message.method } } })
 })
 }

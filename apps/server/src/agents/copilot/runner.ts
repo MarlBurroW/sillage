@@ -133,6 +133,8 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
   private mcp: McpServerStatus[] = []
   /** Session events arrived: `session.idle` can then be trusted to close a turn Copilot opened. */
   private events = false
+  /** `initialize` announced `_session/steering` (1.0.125); older builds only cancel on a second prompt. */
+  private steerable = false
   /** Token of a turn Copilot started by itself, when background work reported back. */
   private wake: number | null = null
   /** The prompt response counts tokens since the process started: what it said last. */
@@ -240,7 +242,8 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
       },
     })
     this.client = client
-    await client.initialize(CLIENT_INFO, COPILOT_CLIENT_CAPABILITIES)
+    const init = await client.initialize(CLIENT_INFO, COPILOT_CLIENT_CAPABILITIES)
+    this.steerable = fields(fields(fields(init)._meta).steering).supported === true
     const open = async (method: string, params: Fields): Promise<Fields> => {
       // The servers come from `--additional-mcp-config`, where Copilot's own files cannot shadow them.
       try { return fields(await client.request(method, { ...params, cwd: this.ctx.cwd, mcpServers: [] }, 90_000)) }
@@ -792,11 +795,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
       await this.closeClient()
       await this.start(); this.refresh = false
     }
-    const { promptText } = describeOutgoingMessage(message, attachments, this.ctx.sessionReferenceContext?.(message, this.config))
-    const command = parseSlashCommand(message)
-    const native = command !== null && this.commands.has(command.name)
-    const prompt: AcpContent[] = [{ type: 'text', text: native ? message : promptText }]
-    if (!native) prompt.push(...promptAttachments({ skills: skills.flatMap((name) => this.skills.get(name)?.path ?? []), mentions, attachments }))
+    const { prompt } = this.prompt(message, attachments, mentions, skills)
     const token = this.turn.begin()
     this.wake = null
     this.spent = NO_TOKENS
@@ -813,6 +812,34 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
         this.endTurn({ stopReason: 'failed' }, null, token)
       },
     )
+  }
+
+  /** Content blocks of a message; a native slash command goes as typed, without attachments. */
+  private prompt(message: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[], skills: string[]): { prompt: AcpContent[]; native: boolean } {
+    const { promptText } = describeOutgoingMessage(message, attachments, this.ctx.sessionReferenceContext?.(message, this.config))
+    const command = parseSlashCommand(message)
+    const native = command !== null && this.commands.has(command.name)
+    const prompt: AcpContent[] = [{ type: 'text', text: native ? message : promptText }]
+    if (!native) prompt.push(...promptAttachments({ skills: skills.flatMap((name) => this.skills.get(name)?.path ?? []), mentions, attachments }))
+    return { prompt, native }
+  }
+
+  /**
+   * Steers through `_session/steering` (1.0.125): the message joins the running turn at its next
+   * model call, and the prompt in progress keeps going. A foreground shell is moved to the
+   * background for it. When no turn runs any more Copilot answers `promptRequired`, and the
+   * message stays queued for the next prompt; a slash command too, since it is not model input.
+   */
+  override async steer(text: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[] = [], skills: string[] = []): Promise<boolean> {
+    const client = this.client
+    if (!client || !this.sessionId || !this.steerable || !this.turn.open) return false
+    const { prompt, native } = this.prompt(text, attachments, mentions, skills)
+    if (native) return false
+    const answer = fields(await client.request('_session/steering', { sessionId: this.sessionId, prompt }))
+    if (answer.outcome !== 'injected') return false
+    const { blocks } = describeOutgoingMessage(text, attachments, null, { mentions, skills })
+    this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'user', blocks, parentToolCallId: null })
+    return true
   }
 
   private endTurn(response: Fields, raw: unknown, token?: number): void {

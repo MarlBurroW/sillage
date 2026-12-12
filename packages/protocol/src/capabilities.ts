@@ -112,15 +112,16 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: true,
   },
-  // GitHub Copilot CLI 1.0.116 over ACP. A prompt sent during a turn cancels it rather than
-  // steering it. `/compact` is a slash command the runner sends as a prompt. Plan mode offers no
-  // review request to an ACP client (no `exit_plan_mode` tool). Sessions started in a terminal
+  // GitHub Copilot CLI 1.0.116 over ACP. A prompt sent during a turn cancels it; 1.0.125 steers
+  // through `_session/steering` instead, and an older install leaves the message queued.
+  // `/compact` is a slash command the runner sends as a prompt. Plan mode offers no review
+  // request to an ACP client (no `exit_plan_mode` tool). Sessions started in a terminal
   // are listed by `session/list` and adopted from the history `session/load` replays; later
   // turns made outside Sillage are not resynced. Background shells can only be stopped by the
   // model (`stop_bash`). Slash commands need a session, which a probe opens without a turn.
   // No fork RPC (`session/fork`: Method not found).
   copilot: {
-    steer: false,
+    steer: true,
     compact: true,
     resyncSessions: false,
     planReview: false,
