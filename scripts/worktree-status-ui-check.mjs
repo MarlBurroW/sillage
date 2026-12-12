@@ -522,9 +522,24 @@ try {
   const english = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'en-US', serviceWorkers: 'block' })
   await english.addCookies([{ name: 'sillage_session', value: handshake.session, url: deskBase }])
   await english.addInitScript(() => { localStorage.setItem('sillage.locale', 'en'); localStorage.setItem('sillage.theme', 'dark') })
+  // The live socket is why Desktop serves the web from its own origin. Since 27 Nov a working
+  // connection shows nothing (only "Connection lost" when it drops), so prove it from both sides:
+  // frames arrive and the signal stays away here, while a refused socket raises it on the same screen.
   const englishPage = await english.newPage()
+  const socketFrame = englishPage
+    .waitForEvent('websocket', (socket) => socket.url() === `${deskBase.replace(/^http/, 'ws')}/api/ws`)
+    .then((socket) => socket.waitForEvent('framereceived'))
   await englishPage.goto(`${deskBase}/p/${project.id}/c/${offlineConversation.id}`)
   await englishPage.getByRole('region', { name: 'Conversation worktree' }).getByText('Uncommitted', { exact: true }).waitFor()
+  await socketFrame
+  // Shown twice when it drops: in the header and above the composer.
+  await englishPage.getByText('Connection lost', { exact: true }).first().waitFor({ state: 'hidden' })
+  const refused = await english.newPage()
+  await refused.routeWebSocket('**/api/ws', (socket) => socket.close())
+  await refused.goto(`${deskBase}/p/${project.id}/c/${offlineConversation.id}`)
+  await refused.getByRole('region', { name: 'Conversation worktree' }).getByText('Uncommitted', { exact: true }).waitFor()
+  await refused.getByText('Connection lost', { exact: true }).first().waitFor()
+  await refused.close()
   await englishPage.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
   await englishPage.screenshot({ path: join(shots, 'conversation-dark-english.png') })
   console.log('OK : barre contextuelle dans l’édition Desktop.')
