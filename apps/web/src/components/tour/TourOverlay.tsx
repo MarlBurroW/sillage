@@ -123,6 +123,15 @@ export function TourOverlay({ onEnd }: { onEnd: () => void }) {
     bubble.current?.querySelector<HTMLButtonElement>('[data-tour-next]')?.focus()
   }, [stepId, placed])
 
+  // The bubble glides between steps, but not into its first place: it was laid out once with no
+  // size, off its element, and would sweep across the screen, under the reader's first click.
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!placed || settled) return
+    const frameId = window.requestAnimationFrame(() => setSettled(true))
+    return () => window.cancelAnimationFrame(frameId)
+  }, [placed, settled])
+
   useEffect(() => {
     if (!step) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -174,7 +183,7 @@ export function TourOverlay({ onEnd }: { onEnd: () => void }) {
         aria-labelledby="interface-tour-title"
         aria-describedby="interface-tour-body"
         data-tour-step={step.id}
-        className="surface shadow-float absolute flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-xl border border-line p-4 text-ink motion-safe:transition-[top,left] motion-safe:duration-200"
+        className={`surface shadow-float absolute flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-xl border border-line p-4 text-ink ${settled ? 'motion-safe:transition-[top,left] motion-safe:duration-200' : ''}`}
         style={{ top: place.top, left: place.left, visibility: placed ? 'visible' : 'hidden' }}
       >
         <p className="text-xs font-medium text-ink-faint">{t('tour.progress', { step: index + 1, total: steps.length })}</p>
