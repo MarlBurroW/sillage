@@ -50,6 +50,13 @@ export function TourOverlay({ onEnd }: { onEnd: () => void }) {
   const [index, setIndex] = useState(0)
   const [box, setBox] = useState<Box | null>(null)
   const bubble = useRef<HTMLDivElement>(null)
+  // Where focus goes back after a click that took it out of the bubble's buttons.
+  const lastFocused = useRef<HTMLElement | null>(null)
+  const pressedAt = useRef<{ x: number; y: number } | null>(null)
+  const refocus = () => {
+    const from = lastFocused.current
+    ;(from?.isConnected ? from : bubble.current?.querySelector<HTMLButtonElement>('[data-tour-next]'))?.focus()
+  }
   const [bubbleSize, setBubbleSize] = useState({ width: 0, height: 0 })
 
   useEffect(() => {
@@ -169,7 +176,14 @@ export function TourOverlay({ onEnd }: { onEnd: () => void }) {
   return createPortal(
     <div className="fixed inset-0 z-[90]" data-interface-tour>
       {/* Catches every click: the interface behind is shown, not offered. Focus stays in the bubble. */}
-      <div className="absolute inset-0" onMouseDown={(event) => event.preventDefault()} onClick={(event) => event.stopPropagation()} />
+      <div
+        className="absolute inset-0"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={(event) => {
+          event.stopPropagation()
+          refocus()
+        }}
+      />
       {/* One element makes both the dimming and the hole: its shadow covers everything but itself. */}
       <div
         aria-hidden
@@ -185,6 +199,20 @@ export function TourOverlay({ onEnd }: { onEnd: () => void }) {
         data-tour-step={step.id}
         className={`surface shadow-float absolute flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-xl border border-line p-4 text-ink ${settled ? 'motion-safe:transition-[top,left] motion-safe:duration-200' : ''}`}
         style={{ top: place.top, left: place.left, visibility: placed ? 'visible' : 'hidden' }}
+        onFocus={(event) => {
+          lastFocused.current = event.target
+        }}
+        onPointerDown={(event) => {
+          pressedAt.current = { x: event.clientX, y: event.clientY }
+        }}
+        onClick={(event) => {
+          // A click on the bubble's text leaves focus on the page's body, where Enter does nothing.
+          // Not after a drag: focus would be fine there, but the reader is selecting text.
+          if ((event.target as Element).closest('button')) return
+          const from = pressedAt.current
+          if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4) return
+          refocus()
+        }}
       >
         <p className="text-xs font-medium text-ink-faint">{t('tour.progress', { step: index + 1, total: steps.length })}</p>
         <h2 id="interface-tour-title" className="text-base font-semibold">{t(step.title)}</h2>
