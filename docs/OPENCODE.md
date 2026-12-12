@@ -244,7 +244,9 @@ Declared providers show up as integrations with a key method, so their key conne
 like any other. "Detect" reads the model list from the endpoint itself
 (`/models`, or Ollama's `/api/tags`). The model list fills in passes too, in no
 fixed order: the free models may come alone, then those of declared providers, and
-a declared runtime's only once it has answered. The catalog probe reads until two
+a declared runtime's only once it has answered. Provider names (`/api/provider`, the
+picker's section titles) fill the same way: empty at the first read, whole 300 ms
+later on 2.5.1, so they are read after the models. The catalog probe reads until two
 reads agree and each declared provider has a model, five seconds at most, and a
 list one is missing from (a runtime may only be off) is read again after five
 minutes instead of an hour. Saving or removing one closes the kept server

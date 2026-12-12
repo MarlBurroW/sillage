@@ -148,7 +148,8 @@ const server = createServer((request, response) => {
     }
     if (route === 'GET /api/model/default') return json(response, 200, located(null))
     if (route === 'GET /api/provider') {
-      return json(response, 200, located([{ id: 'fixture', name: 'Fixture Cloud' }, { id: 'github-copilot', name: 'GitHub Copilot' }]))
+      // Empty at first too, then whole (2.5.1: about 300 ms after the start).
+      return json(response, 200, located(process.uptime() > 0.3 ? [{ id: 'fixture', name: 'Fixture Cloud' }, { id: 'github-copilot', name: 'GitHub Copilot' }] : []))
     }
     if (route === 'GET /api/session') {
       const query = new URL(request.url, 'http://fixture').searchParams

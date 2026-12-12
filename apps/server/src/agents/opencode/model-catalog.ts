@@ -153,15 +153,13 @@ async function listing1(server: OpencodeServer): Promise<Listing> {
  * "no variant".
  */
 async function listing2(server: OpencodeServer, expected: string[] = [], fillMs = 0): Promise<Listing> {
-  const [models, fallback, agents, providers] = await Promise.all([
+  const [models, fallback, agents] = await Promise.all([
     readSettledModels(server, expected, fillMs),
     server.get<{ data: ModelRef | null }>('/api/model/default'),
     readAgents2(server),
-    // Names only: a failure leaves provider IDs as section titles.
-    server.get<{ data?: ProviderInfo[] } | null>('/api/provider').then((response) => response?.data ?? [], () => []),
   ])
-  const names = new Map(providers.map((provider) => [provider.id as string, provider.name]))
   const usable = models.filter((model) => model.enabled && model.status !== 'deprecated')
+  const names = await readProviderNames(server, new Set(usable.map((model) => model.providerID as string)))
   const first = usable[0]
   return {
     models: providerSections(usable.map((model) => ({
@@ -196,6 +194,23 @@ async function readSettledModels(server: OpencodeServer, expected: string[], fil
     const whole = expected.every((id) => models.some((model) => model.providerID === id))
     if ((whole && models.length === before) || Date.now() >= deadline) return models
   }
+}
+
+/**
+ * Provider names, the picker's section titles. `/api/provider` fills in passes like the models
+ * (probed 2.5.1: empty at the first read, whole 300 ms later), so it is read once the models have
+ * settled, and again for a second at most while a listed provider has no name. Names only: a
+ * failure leaves provider IDs as titles.
+ */
+async function readProviderNames(server: OpencodeServer, listed: Set<string>): Promise<Map<string, string>> {
+  const read = () => server.get<{ data?: ProviderInfo[] } | null>('/api/provider')
+    .then((response) => new Map((response?.data ?? []).map((provider) => [provider.id as string, provider.name])), () => new Map<string, string>())
+  let names = await read()
+  for (let pass = 0; pass < 4 && [...listed].some((id) => !names.has(id)); pass++) {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    names = await read()
+  }
+  return names
 }
 
 /**
