@@ -755,3 +755,35 @@ and LF; a failed `/compact` answering with a blank line.
 
 On Linux the binary is now compiled ahead of time: it may not start with
 `vm.overcommit_memory=2` or a low `ulimit -d`.
+
+## December 12, 2026 addendum: target 2.1.346
+
+Card #264 bumps the target from 2.1.341 to 2.1.346 (2.1.345 and 2.1.346 were published) and
+the SDK to `^0.3.346`. The host's native binary is still **2.1.334**; the managed prefix is
+2.1.341. Probe: downloaded binaries 2.1.326, 2.1.327, 2.1.341 and 2.1.346 under `/var/tmp`, the
+host's 2.1.334 read-only, SDK 0.3.346, empty `CLAUDE_CONFIG_DIR`, a local fake Messages API.
+`mcpServersDelivery` still names 2.1.326, so the MCP delivery floor is unchanged.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| `settingsDelivery: 'argv' \| 'initialize'` (SDK 0.3.346): inline `settings` and the `sandbox` option over stdin; unset prints a `DeprecationWarning` once per process when the host sets `pathToClaudeCodeExecutable`, and a later SDK defaults to `'initialize'` | The runner sends them over stdin from 2.1.327, on the command line before or when the version is unknown, like MCP servers. The sandbox support probe names `'argv'` | Probe: settings applied over stdin and absent from `ps` on 2.1.327, 2.1.334, 2.1.341 and 2.1.346; 2.1.326 exits with "unknown option '--initialize-fields=settings'"; unit tests |
+| `auto_mode_unchecked: 'nobody_to_ask'` on permission denials: the call needed a person in place of the check and nobody could be asked | Its own error code and title, which points to the task's permission mode rather than a retry. Mixed with other unchecked calls, the existing title stays | Unit test. Not reproduced against the fake API: scheduled auto mode runs there still report `no_check_in_session` or `no_verdict`, as 2.1.341 does |
+| `terminal_reason: 'five_hour_line_reached'`: a turn stopped at a share of the 5-hour limit the person set for the session | Nothing to do yet: no SDK option or setting sets that line, and the binary gates it behind a server flag. The result arrives as an ordinary turn end | Binary strings, type diff |
+| `can_use_tool` request `non_blocking` | Not reachable: the SDK does not pass it to `canUseTool`. Sillage's composer never waits on a permission card anyway | Type diff |
+| `update_settings` source `projectConfig` (`hasClaudeMdExternalIncludesApproved`) | Not used: Sillage sessions have no prompt for external `CLAUDE.md` imports | Type diff |
+| Hook input `model` and `context_window` | Not used: Sillage registers only a `Stop` hook and reads the model from the stream | Type diff |
+| `sandbox.allowNewRepositories` (macOS), `allowManagedExcludedCommandsOnly`, `webFetchAllowRulesSkipAsk` (managed) | Not exposed: the first only matters on macOS Server installs with the Bash sandbox; the others are managed settings | Type diff |
+| Results of background MCP tools over 50,000 characters saved to a file (`anthropic/maxResultSizeChars` raises it) | Nothing to do: Sillage's own MCP tools are not background tools | Changelog |
+| 2.1.345: after `AskUserQuestion`, the other actions planned in the same reply no longer run; plan mode decides itself whether to use Explore and Plan agents | Nothing to do: the question card is answered as before | Changelog |
+
+Fixes that explain behaviour seen in Sillage: commands with a `timeout` over 10 minutes stopped
+early in Agent SDK sessions; sub-agents ending without a result after starting a Monitor, or
+losing their task on resume; Claude ignoring the next message after Esc on `/compact`; MCP tool
+changes unseen until a reconnect when a server does not declare `tools.listChanged`; Claude
+waiting for background agents already finished after a retry; Bash commands of parallel
+sub-agents waiting minutes where `git status` is slow; sub-agents of a scheduled task receiving
+the whole task.
+
+On Linux the sandbox now starts the system's `bwrap` and `socat` even when others come first on
+`PATH` (breaking for setups that relied on a private copy), and keeps Claude Code's own program
+read-only.
