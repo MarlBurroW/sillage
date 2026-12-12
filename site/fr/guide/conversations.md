@@ -1,6 +1,6 @@
 # Travailler dans une conversation
 
-> Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
+> Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
 
 - Où : **Sessions** (adresse dans Sillage `/p/:project/c/new`)
 - Où : **Discussions** (adresse dans Sillage `/discussions/new`)
@@ -53,6 +53,15 @@ Après un redémarrage, un message dont la livraison n'a pas pu être confirmée
 
 Appuie sur <kbd>↑</kbd> dans un composeur vide pour rappeler tes messages précédents, <kbd>↓</kbd> pour avancer. Écrire dans une conversation archivée la désarchive.
 
+## Poser une question en aparté
+
+Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre l'agent ni rien ajouter à sa conversation, clique sur **Poser une question en aparté** dans l'en-tête. Un petit panneau s'ouvre au-dessus du composeur : écris la question et appuie sur <kbd>Entrée</kbd>. Le CLI de l'agent répond à partir de ce que la session sait déjà, pendant un tour comme entre deux tours, et la réponse reste dans le panneau : elle n'entre jamais dans le fil, ni dans l'historique du CLI, ni dans le contexte du tour suivant. Pose tes questions de suivi dans le même panneau. **Citer dans le message** place une question et sa réponse dans le composeur, en citation que tu complètes avant d'envoyer. Fermer le panneau efface les échanges.
+
+- La question utilise le modèle et le quota de la session, avec tout le contexte en entrée. Codex et OpenCode comptent ses jetons dans la consommation de la conversation ; Claude Code les compte avec le tour suivant ; Grok Build ne les rapporte pas.
+- Une session dont le CLI est arrêté est relancée pour répondre. Une session qui n'a encore jamais fait de tour n'a rien sur quoi répondre.
+- Claude Code, Codex, OpenCode (2.x) et Grok Build répondent en aparté. Google Antigravity et GitHub Copilot CLI n'offrent aucun moyen de le faire hors du fil : le bouton n'apparaît pas pour eux.
+- Seul le propriétaire de la conversation peut poser la question : elle consomme son quota.
+
 ## Répondre à l'agent
 
 Quand l'agent a besoin de toi, la conversation affiche **Attente de réponse** et la même demande apparaît dans Activité. Vois [activité et notifications](activity-and-notifications.md).
@@ -95,7 +104,7 @@ Un administrateur peut aussi faire archiver les conversations inactives selon un
 
 ## Ce que propose l'en-tête
 
-La barre en haut d'une conversation contient **Consommation du compte**, les consignes, **Rechercher dans la conversation**, **Exporter et partager** pour le propriétaire (vois [exporter et partager](export-and-share.md)), **Compacter le contexte** pour les CLI qui le gèrent (seulement entre deux tours), **Détails de la session**, **Continuer dans un autre CLI...** et **Déplacer vers un autre projet** (vois [changer d'agent](switch-agents.md)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose **Créer un projet** à la place des actions du projet. Le bouton du panneau ouvre le panneau latéral à côté du fil.
+La barre en haut d'une conversation contient **Consommation du compte**, les consignes, **Rechercher dans la conversation**, **Poser une question en aparté** (vois [plus haut](#poser-une-question-en-aparte)), **Exporter et partager** pour le propriétaire (vois [exporter et partager](export-and-share.md)), **Compacter le contexte** pour les CLI qui le gèrent (seulement entre deux tours), **Détails de la session**, **Continuer dans un autre CLI...** et **Déplacer vers un autre projet** (vois [changer d'agent](switch-agents.md)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose **Créer un projet** à la place des actions du projet. Le bouton du panneau ouvre le panneau latéral à côté du fil.
 
 > [!NOTE]
 > Un réglage modifié pendant un tour et qui exige un redémarrage s'applique à la fin du tour ; la ligne **Réglage en attente** l'indique.

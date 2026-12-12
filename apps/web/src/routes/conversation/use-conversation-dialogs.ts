@@ -15,6 +15,8 @@ export function useConversationDialogs() {
   const [findOpen, setFindOpen] = useState(false)
   const [instructionsOpen, setInstructionsOpen] = useState(false)
   const [cardLinkOpen, setCardLinkOpen] = useState(false)
+  /** The side-question panel above the composer: not a dialog, the thread stays readable beside it. */
+  const [sideQuestionOpen, setSideQuestionOpen] = useState(false)
 
   return {
     usageOpen,
@@ -37,6 +39,8 @@ export function useConversationDialogs() {
     setInstructionsOpen,
     cardLinkOpen,
     setCardLinkOpen,
+    sideQuestionOpen,
+    setSideQuestionOpen,
   }
 }
 

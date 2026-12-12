@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Travailler dans une conversation: guide de Sillage</title>
-  <meta name="description" content="Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.">
+  <meta name="description" content="Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/conversations.html">
   <link rel="alternate" type="text/markdown" href="conversations.md">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/conversations.html">
@@ -23,7 +23,7 @@
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Travailler dans une conversation">
-  <meta property="og:description" content="Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.">
+  <meta property="og:description" content="Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/conversations.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -50,7 +50,7 @@
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
           <h1>Travailler dans une conversation</h1>
-          <p class="lede">Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</p>
+          <p class="lede">Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -96,6 +96,14 @@
 <p>Infléchir un tour dépend du CLI : Claude Code, Codex, OpenCode et Grok Build le gèrent. Google Antigravity et GitHub Copilot CLI non : leur composeur ne propose que la file et l'interruption.</p>
 <p>Après un redémarrage, un message dont la livraison n'a pas pu être confirmée affiche <span class="ui-path"><span class="ui">Réception non confirmée</span></span> (ou <span class="ui-path"><span class="ui">Envoi suspendu</span></span>). Utilise <span class="ui-path"><span class="ui">Reprendre l’envoi</span></span> ou <span class="ui-path"><span class="ui">Renvoyer le message</span></span> pour le livrer ; le renvoyer peut faire agir l'agent deux fois sur la même demande.</p>
 <p>Appuie sur <kbd>↑</kbd> dans un composeur vide pour rappeler tes messages précédents, <kbd>↓</kbd> pour avancer. Écrire dans une conversation archivée la désarchive.</p>
+<h2 id="poser-une-question-en-aparte">Poser une question en aparté<a class="anchor" href="#poser-une-question-en-aparte" aria-label="Lien vers cette section">#</a></h2>
+<p>Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre l'agent ni rien ajouter à sa conversation, clique sur <span class="ui-path"><span class="ui">Poser une question en aparté</span></span> dans l'en-tête. Un petit panneau s'ouvre au-dessus du composeur : écris la question et appuie sur <kbd>Entrée</kbd>. Le CLI de l'agent répond à partir de ce que la session sait déjà, pendant un tour comme entre deux tours, et la réponse reste dans le panneau : elle n'entre jamais dans le fil, ni dans l'historique du CLI, ni dans le contexte du tour suivant. Pose tes questions de suivi dans le même panneau. <span class="ui-path"><span class="ui">Citer dans le message</span></span> place une question et sa réponse dans le composeur, en citation que tu complètes avant d'envoyer. Fermer le panneau efface les échanges.</p>
+<ul>
+<li>La question utilise le modèle et le quota de la session, avec tout le contexte en entrée. Codex et OpenCode comptent ses jetons dans la consommation de la conversation ; Claude Code les compte avec le tour suivant ; Grok Build ne les rapporte pas.</li>
+<li>Une session dont le CLI est arrêté est relancée pour répondre. Une session qui n'a encore jamais fait de tour n'a rien sur quoi répondre.</li>
+<li>Claude Code, Codex, OpenCode (2.x) et Grok Build répondent en aparté. Google Antigravity et GitHub Copilot CLI n'offrent aucun moyen de le faire hors du fil : le bouton n'apparaît pas pour eux.</li>
+<li>Seul le propriétaire de la conversation peut poser la question : elle consomme son quota.</li>
+</ul>
 <h2 id="repondre-a-l-agent">Répondre à l'agent<a class="anchor" href="#repondre-a-l-agent" aria-label="Lien vers cette section">#</a></h2>
 <p>Quand l'agent a besoin de toi, la conversation affiche <span class="ui-path"><span class="ui">Attente de réponse</span></span> et la même demande apparaît dans Activité. Vois <a href="activity-and-notifications.html">activité et notifications</a>.</p>
 <ul>
@@ -125,7 +133,7 @@
 <p>Seul le propriétaire peut renommer, archiver ou supprimer. Les autres membres d'un projet partagé ouvrent la conversation en lecture seule (<span class="ui-path"><span class="ui ui-long">Conversation en lecture seule</span></span>).</p>
 <p>Un administrateur peut aussi faire archiver les conversations inactives selon un horaire, dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Archivage</span></span> : une conversation n'est classée qu'une fois lue jusqu'au bout par son propriétaire, et jamais tant qu'elle tourne, attend une réponse ou porte encore du travail en arrière-plan. Vois <a href="storage-and-backup.html#archiver-des-conversations">stockage et sauvegarde</a>.</p>
 <h2 id="ce-que-propose-l-en-tete">Ce que propose l'en-tête<a class="anchor" href="#ce-que-propose-l-en-tete" aria-label="Lien vers cette section">#</a></h2>
-<p>La barre en haut d'une conversation contient <span class="ui-path"><span class="ui">Consommation du compte</span></span>, les consignes, <span class="ui-path"><span class="ui ui-long">Rechercher dans la conversation</span></span>, <span class="ui-path"><span class="ui">Exporter et partager</span></span> pour le propriétaire (vois <a href="export-and-share.html">exporter et partager</a>), <span class="ui-path"><span class="ui">Compacter le contexte</span></span> pour les CLI qui le gèrent (seulement entre deux tours), <span class="ui-path"><span class="ui">Détails de la session</span></span>, <span class="ui-path"><span class="ui ui-long">Continuer dans un autre CLI...</span></span> et <span class="ui-path"><span class="ui ui-long">Déplacer vers un autre projet</span></span> (vois <a href="switch-agents.html">changer d'agent</a>), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose <span class="ui-path"><span class="ui">Créer un projet</span></span> à la place des actions du projet. Le bouton du panneau ouvre le panneau latéral à côté du fil.</p>
+<p>La barre en haut d'une conversation contient <span class="ui-path"><span class="ui">Consommation du compte</span></span>, les consignes, <span class="ui-path"><span class="ui ui-long">Rechercher dans la conversation</span></span>, <span class="ui-path"><span class="ui">Poser une question en aparté</span></span> (vois <a href="#poser-une-question-en-aparte">plus haut</a>), <span class="ui-path"><span class="ui">Exporter et partager</span></span> pour le propriétaire (vois <a href="export-and-share.html">exporter et partager</a>), <span class="ui-path"><span class="ui">Compacter le contexte</span></span> pour les CLI qui le gèrent (seulement entre deux tours), <span class="ui-path"><span class="ui">Détails de la session</span></span>, <span class="ui-path"><span class="ui ui-long">Continuer dans un autre CLI...</span></span> et <span class="ui-path"><span class="ui ui-long">Déplacer vers un autre projet</span></span> (vois <a href="switch-agents.html">changer d'agent</a>), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose <span class="ui-path"><span class="ui">Créer un projet</span></span> à la place des actions du projet. Le bouton du panneau ouvre le panneau latéral à côté du fil.</p>
 <aside class="callout callout-note" data-label="Note">
 <p>Un réglage modifié pendant un tour et qui exige un redémarrage s'applique à la fin du tour ; la ligne <span class="ui-path"><span class="ui">Réglage en attente</span></span> l'indique.</p>
 </aside>
@@ -136,7 +144,7 @@
           <p class="guide-tools"><a href="conversations.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/conversations.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
         </footer>
       </article>
-      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#demarrer-une-conversation">Démarrer une conversation</a></li><li><a href="#envoyer-mettre-en-file-et-inflechir">Envoyer, mettre en file et infléchir</a></li><li><a href="#repondre-a-l-agent">Répondre à l'agent</a></li><li><a href="#joindre-des-fichiers-des-images-et-des-medias">Joindre des fichiers, des images et des médias</a></li><li><a href="#garder-ses-conversations-en-ordre">Garder ses conversations en ordre</a></li><li><a href="#ce-que-propose-l-en-tete">Ce que propose l'en-tête</a></li></ol></div></aside>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#demarrer-une-conversation">Démarrer une conversation</a></li><li><a href="#envoyer-mettre-en-file-et-inflechir">Envoyer, mettre en file et infléchir</a></li><li><a href="#poser-une-question-en-aparte">Poser une question en aparté</a></li><li><a href="#repondre-a-l-agent">Répondre à l'agent</a></li><li><a href="#joindre-des-fichiers-des-images-et-des-medias">Joindre des fichiers, des images et des médias</a></li><li><a href="#garder-ses-conversations-en-ordre">Garder ses conversations en ordre</a></li><li><a href="#ce-que-propose-l-en-tete">Ce que propose l'en-tête</a></li></ol></div></aside>
     </div>
   </main>
   <footer class="footer">

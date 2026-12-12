@@ -684,3 +684,29 @@ test('/review starts the native review, whose turn closes under its root id', as
   // The review reads as the agent's answer.
   assert.ok(f.events.some(event => event.type === 'message.completed' && event.role === 'assistant'))
 })
+
+test('a side question samples the latest turn, journals only its tokens, and reaches no turn', async (t) => {
+  const { runner, events, emit, records } = await runnerFixture(t)
+  const signal = new AbortController().signal
+  assert.equal(await runner.askSideQuestion('Where are you?', { history: [], signal }), null, 'no turn yet: nothing to sample')
+
+  await emit([done('turn-1')])
+  events.length = 0
+  const answer = await runner.askSideQuestion('Where are you?', { history: [{ question: 'Before?', answer: 'Yes.' }], signal })
+  assert.equal(answer, 'answer to Question: Where are you?')
+  assert.deepEqual(events, [{
+    type: 'usage.consumed', model: DEFAULT_CODEX_CONFIG.model || 'fixture', costUsd: 0,
+    inputTokens: 60, cacheReadTokens: 40, cacheCreationTokens: 0, outputTokens: 9,
+  }])
+  const sample = (await records()).find((record) => record.method === 'thread/sample')
+  assert.equal(sample.params.expectedTurnId, 'turn-1')
+  assert.equal(sample.params.allowInProgressTurn, false)
+  assert.match(sample.params.prompt, /Q: Before\?\nA: Yes\./)
+
+  // Mid-turn, the running turn is the source.
+  await emit()
+  await runner.askSideQuestion('Still there?', { history: [], signal })
+  const midTurn = (await records()).filter((record) => record.method === 'thread/sample').at(-1)
+  assert.equal(midTurn.params.expectedTurnId, 'turn-2')
+  assert.equal(midTurn.params.allowInProgressTurn, true)
+})

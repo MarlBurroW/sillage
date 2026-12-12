@@ -799,7 +799,7 @@ The setting is yours: the resumed work spends the quota of the account the sessi
 
 ## Work in a conversation
 
-> Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.
+> Start a conversation with an agent, steer it or ask it a side question while it works, answer its requests, and keep, rename, archive or delete it.
 
 - Where: **Sessions** (address in Sillage `/p/:project/c/new`)
 - Where: **Discussions** (address in Sillage `/discussions/new`)
@@ -852,6 +852,15 @@ After a restart, a message whose delivery could not be confirmed shows **Deliver
 
 Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
 
+### Ask a side question
+
+To ask « where are you at? » or « why this choice? » without interrupting the agent or adding to its conversation, click **Ask a side question** in the header. A small panel opens above the composer: type the question and press <kbd>Enter</kbd>. The agent's CLI answers from what the session already knows, while a turn runs or between turns, and the answer stays in the panel: it never enters the thread, the CLI's own history or the context of the next turn. Ask follow-ups in the same panel. **Quote in the message** puts a question and its answer in the composer, as a quote you complete before sending. Closing the panel discards the exchanges.
+
+- The question uses the session's model and quota, with the whole context as input. Codex and OpenCode count its tokens in the conversation's consumption; Claude Code counts them with the next turn; Grok Build does not report them.
+- A session whose CLI is stopped is resumed to answer. One that has never run a turn has nothing to answer from yet.
+- Claude Code, Codex, OpenCode (2.x) and Grok Build answer side questions. Google Antigravity and GitHub Copilot CLI offer no way to do it outside the thread, so the button is not shown for them.
+- Only the conversation's owner can ask: the question spends their quota.
+
 ### Answer the agent
 
 When the agent needs you, the conversation shows **Waiting for you** and the same request appears in Activity. See [activity and notifications](activity-and-notifications.md).
@@ -894,7 +903,7 @@ An administrator can also have inactive conversations archived on a schedule, in
 
 ### What the header offers
 
-The bar at the top of a conversation holds **Account usage**, instructions, **Search the conversation**, **Export and share** for the owner (see [export and share](export-and-share.md)), **Compact the context** for CLIs that support it (only between turns), **Session details**, **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project actions. The panel button opens the side panel beside the thread.
+The bar at the top of a conversation holds **Account usage**, instructions, **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), **Export and share** for the owner (see [export and share](export-and-share.md)), **Compact the context** for CLIs that support it (only between turns), **Session details**, **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project actions. The panel button opens the side panel beside the thread.
 
 > [!NOTE]
 > Settings changed during a turn that need a restart apply when the turn ends; the line **Setting not in force yet** says so.

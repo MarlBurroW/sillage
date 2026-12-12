@@ -54,6 +54,7 @@ import type {
   PlanReview,
   QuestionAnswer,
   RunnerContext,
+  SideQuestionOptions,
   SteerOptions,
 } from '../types.js'
 import { toDto as toCommandDtos } from './command-catalog.js'
@@ -79,11 +80,11 @@ import { detach } from '../../detach.js'
 import { claudeCredentialOfEnv } from './credential.js'
 
 /**
- * Native messages intentionally ignored: internal progress (session state changes) adds nothing to
- * thread. Named list instead of silent `default:` keeps unknown new types visible. Others pass
- * through `translateSignal`.
+ * Native messages intentionally ignored: internal progress (session state changes, a side
+ * question's `control_request_progress`) adds nothing to thread. Named list instead of silent
+ * `default:` keeps unknown new types visible. Others pass through `translateSignal`.
  */
-const IGNORED_SUBTYPES = new Set(['session_state_changed'])
+const IGNORED_SUBTYPES = new Set(['session_state_changed', 'control_request_progress'])
 
 /**
  * Thinking-counter step, in estimated tokens.
@@ -160,6 +161,18 @@ async function buildUserMessage(
 /** `get_task_output` as the SDK answers it (see SDKControlGetTaskOutputResponse). */
 interface TaskOutputReader {
   getTaskOutput(taskId: string): Promise<{ output?: unknown; total_bytes?: unknown; truncated?: unknown } | undefined>
+}
+
+/**
+ * `Query.askSideQuestion` (control request `side_question`) exists at runtime but not in the SDK's
+ * public types (0.3.346). `history` takes earlier side exchanges as `{question, response}` pairs:
+ * the CLI keeps none from one question to the next (probed on 2.1.346).
+ */
+interface SideQuestionAsker {
+  askSideQuestion(
+    question: string,
+    options?: { history?: { question: string; response: string }[]; signal?: AbortSignal },
+  ): Promise<{ response?: unknown; synthetic?: unknown } | null>
 }
 
 /** `terminal_reason` values of a turn cut short by an interrupt. */
@@ -1524,6 +1537,23 @@ export class ClaudeRunner implements AgentRunner {
     } catch {
       return null
     }
+  }
+
+  /**
+   * Probed on 2.1.346 against a fake API: the CLI sends the session's context, the question in a
+   * reminder of its own (single reply, no tools) and the tool list, idle or mid-turn; it streams
+   * nothing (only `control_request_progress`), writes nothing to the transcript, and the next
+   * turn's context holds none of it. The tokens are not reported apart: they reach the next
+   * `result`'s counters, so they count with the next turn.
+   */
+  async askSideQuestion(question: string, options: SideQuestionOptions): Promise<string | null> {
+    const session = this.session as (Query & Partial<SideQuestionAsker>) | null
+    if (typeof session?.askSideQuestion !== 'function') return null
+    const answer = await session.askSideQuestion(question, {
+      history: options.history.map((entry) => ({ question: entry.question, response: entry.answer })),
+      signal: options.signal,
+    })
+    return typeof answer?.response === 'string' ? answer.response : null
   }
 
   /** SDK control requests apply these settings without restarting CLI, preserving loaded context. */

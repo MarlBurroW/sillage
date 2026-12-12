@@ -677,3 +677,16 @@ test('a turn a Grok hook ends says so in the thread', async (t) => {
   assert.deepEqual(f.events.filter((event) => event.type === 'agent.notice').map((event) => event.type === 'agent.notice' && event.code), ['grok_hook_blocked', 'grok_hook_stopped'])
   assert.deepEqual(f.events.filter((event) => event.type === 'turn.completed').map((event) => event.type === 'turn.completed' && event.stopReason), ['hook_blocked', 'hook_stopped'])
 })
+
+test('a side question is a _x.ai/btw call that adds nothing to the thread', async (t) => {
+  const f = await runnerFixture(t)
+  const before = f.events.length
+  const signal = new AbortController().signal
+  assert.equal(await f.runner.askSideQuestion('Where are you?', { history: [], signal }), 'answer to Where are you?')
+  // Grok keeps no exchange for the next question: the follow-up carries it.
+  assert.equal(
+    await f.runner.askSideQuestion('Why?', { history: [{ question: 'Where?', answer: 'Here.' }], signal }),
+    'answer to Earlier side exchanges, oldest first:\nQ: Where?\nA: Here.\n\nQuestion: Why?',
+  )
+  assert.deepEqual(f.events.slice(before).filter((event) => /^(message|turn|thinking|tool|usage|agent)\./.test(event.type)), [])
+})

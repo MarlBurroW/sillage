@@ -34,6 +34,8 @@ import {
   reorderConversationsBodySchema,
   resumeQueuedBodySchema,
   sendMessageBodySchema,
+  sideQuestionBodySchema,
+  type SideQuestionAnswerDto,
   steerBodySchema,
   updateConversationBodySchema,
   type CardLinkDto,
@@ -903,6 +905,23 @@ export function registerConversationRoutes(
     if (bumpConversation(ctx.db, conversation)) sessions.statusBus.emit('lists')
 
     return reply.status(202).send({ accepted: true })
+  })
+
+  /**
+   * A side question (the CLIs' `/btw`): answered from the session's context, nothing journaled
+   * but the tokens where the CLI reports them. Owner only, like a message: it spends the owner's
+   * quota and may resume their CLI. Closing the panel drops the request, and the CLI stops where
+   * it can.
+   */
+  app.post('/api/conversations/:id/side-question', async (request, reply): Promise<SideQuestionAnswerDto> => {
+    const user = requireUser(request)
+    const { id } = request.params as { id: string }
+    const body = sideQuestionBodySchema.parse(request.body)
+    await loadWritable(id, user.id)
+
+    const gone = new AbortController()
+    reply.raw.on('close', () => gone.abort())
+    return { answer: await sessions.askSideQuestion(id, body.question, body.history, gone.signal) }
   })
 
   /** Asks the agent to summarize the conversation to free context. */

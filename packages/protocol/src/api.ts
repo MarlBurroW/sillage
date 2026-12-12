@@ -370,6 +370,27 @@ export const sendMessageBodySchema = messagePayloadSchema
  */
 export const steerBodySchema = messagePayloadSchema
 
+/** One earlier exchange of a side-question panel, sent back so a follow-up (« and why? ») has its context. */
+export const sideExchangeSchema = z.object({
+  question: z.string().min(1).max(4000),
+  answer: z.string().max(20000),
+})
+export type SideExchange = z.infer<typeof sideExchangeSchema>
+
+/**
+ * A side question (the CLIs' `/btw`): answered from the session's context without entering its
+ * thread, its native history or the next turn's context. `history` holds the panel's earlier
+ * exchanges, oldest first; the server keeps none of them.
+ */
+export const sideQuestionBodySchema = z.object({
+  question: z.string().trim().min(1).max(4000),
+  history: z.array(sideExchangeSchema).max(20).default([]),
+})
+
+export interface SideQuestionAnswerDto {
+  answer: string
+}
+
 /**
  * Forks a conversation at a point in the thread.
  *

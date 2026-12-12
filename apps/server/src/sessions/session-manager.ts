@@ -8,13 +8,15 @@ import { EventEmitter } from 'node:events'
 import { and, eq } from 'drizzle-orm'
 import { statusPatch } from '../conversations/status-change.js'
 import { conversations, permissionRequests, type ConversationRow, type Db } from '@sillage/db'
-import type {
-  AgentConfig,
-  AgentKind,
-  BackgroundTaskOutput,
-  ConversationMetrics,
-  ConversationStatus,
-  SillageEvent,
+import {
+  AGENT_CAPABILITIES,
+  type AgentConfig,
+  type AgentKind,
+  type BackgroundTaskOutput,
+  type ConversationMetrics,
+  type ConversationStatus,
+  type SideExchange,
+  type SillageEvent,
 } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { adoptSessionTitle } from '../conversations/title.js'
@@ -760,6 +762,34 @@ export class SessionManager {
     }
   }
 
+  /**
+   * Answers a side question from the conversation's context without touching its thread (see
+   * `AgentRunner.askSideQuestion`), during a turn too. Like compaction, a cold conversation is
+   * resumed: the question is about work the CLI holds, and the next message would resume it
+   * anyway. A conversation that never reached its CLI has nothing to answer from.
+   */
+  async askSideQuestion(conversationId: string, question: string, history: SideExchange[], signal: AbortSignal): Promise<string> {
+    this.assertOpen()
+    const conversation = this.loadConversation(conversationId)
+    if (!AGENT_CAPABILITIES[conversation.agent].sideQuestion) {
+      throw new HttpError(400, 'side_question_unsupported', 'This CLI cannot answer a side question without adding it to the conversation.')
+    }
+    if (!conversation.agentSessionId) throw noSideContext()
+    const release = this.useCli(conversation.agent)
+    try {
+      const restore = this.waitingForRestore(conversation)
+      if (restore) await restore
+      signal.throwIfAborted()
+      const runner = await this.pool.ensure(conversation)
+      this.pool.touch(conversationId)
+      const answer = await runner.askSideQuestion?.(question, { history, signal })
+      if (answer === null || answer === undefined) throw noSideContext()
+      return answer
+    } finally {
+      release()
+    }
+  }
+
   /** Stops background conversation work. Unlike compaction, do not restart cold runners: background work dies with CLI processes, leaving nothing to stop. */
   async stopBackgroundTask(conversationId: string, taskId: string): Promise<boolean> {
     const managed = this.runners.get(conversationId)
@@ -954,4 +984,9 @@ export class SessionManager {
   activeCount(): number {
     return this.runners.size
   }
+}
+
+/** No native session yet (no turn ever ran), or a CLI version without the call (OpenCode 1.x). */
+function noSideContext(): HttpError {
+  return new HttpError(409, 'side_question_unavailable', 'This session cannot answer a side question yet: it has no conversation with its CLI, or this CLI version does not offer it.')
 }

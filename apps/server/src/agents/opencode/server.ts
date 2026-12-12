@@ -256,8 +256,12 @@ export class OpencodeServer<E = Event> {
     path: string,
     body?: unknown,
     timeoutMs: number | null = REQUEST_TIMEOUT_MS,
+    /** The caller gave up (a side question closed): the request is dropped like on a timeout. */
+    abort?: AbortSignal,
   ): Promise<T> {
     if (this.closed) throw new Error('Le serveur opencode est fermé.')
+    const timeout = timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs)
+    const signal = timeout && abort ? AbortSignal.any([timeout, abort]) : timeout ?? abort
 
     const response = await fetch(`${this.baseUrl}${path}`, {
       method,
@@ -266,7 +270,7 @@ export class OpencodeServer<E = Event> {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs),
+      signal,
     })
 
     const text = await response.text()
@@ -286,8 +290,8 @@ export class OpencodeServer<E = Event> {
     return this.request<T>('GET', path)
   }
 
-  post<T>(path: string, body: unknown = {}, timeoutMs?: number | null): Promise<T> {
-    return this.request<T>('POST', path, body, timeoutMs)
+  post<T>(path: string, body: unknown = {}, timeoutMs?: number | null, abort?: AbortSignal): Promise<T> {
+    return this.request<T>('POST', path, body, timeoutMs, abort)
   }
 
   close(): void {

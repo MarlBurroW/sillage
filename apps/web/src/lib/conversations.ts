@@ -6,6 +6,8 @@ import type {
   ConversationDto,
   HandoffDto,
   JournalPageDto,
+  SideExchange,
+  SideQuestionAnswerDto,
   SillageEvent,
 } from '@sillage/protocol'
 import { api } from './api'
@@ -298,6 +300,16 @@ export function steerConversation(
     skills,
     voice,
   })
+}
+
+/**
+ * A side question answered from the session's context; nothing reaches its thread. `history` holds
+ * the panel's earlier exchanges for a follow-up. Aborting drops the request, and the CLI stops
+ * where it can.
+ */
+export async function askSideQuestion(conversationId: string, question: string, history: SideExchange[], signal: AbortSignal): Promise<string> {
+  const { answer } = await api.post<SideQuestionAnswerDto>(`/api/conversations/${conversationId}/side-question`, { question, history }, signal)
+  return answer
 }
 
 /** Ask the agent to summarize the conversation to free context. */

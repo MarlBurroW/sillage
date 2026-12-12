@@ -4,6 +4,7 @@ import type {
   ConversationStatus,
   ElicitationAction,
   ElicitationValue,
+  SideExchange,
   SillageEvent,
 } from '@sillage/protocol'
 import type { ResolvedMcpServers } from './mcp-registry.js'
@@ -45,6 +46,14 @@ export interface SteerOptions {
    * user's other sessions are not: they are orchestration the user set up and must be followed.
    */
   untrusted?: boolean
+}
+
+/** See `AgentRunner.askSideQuestion`. */
+export interface SideQuestionOptions {
+  /** The panel's earlier exchanges, oldest first: no CLI keeps them from one question to the next. */
+  history: SideExchange[]
+  /** Aborted when the asker gives up: the CLI stops the request where it can. */
+  signal: AbortSignal
 }
 
 /** Session-manager inputs enabling runner output. */
@@ -179,5 +188,13 @@ export interface AgentRunner {
    * Null when the session is gone or the CLI refuses the ID (not a shell, or redacted lane).
    */
   readBackgroundTaskOutput?(taskId: string): Promise<BackgroundTaskOutput | null>
+  /**
+   * Answers a side question (`sideQuestion` capability, the CLIs' `/btw`) from the session's
+   * context, idle or during a turn, without adding anything to the thread, the native history or
+   * the next turn's context: it emits no thread event, only `usage.consumed` where the CLI reports
+   * the tokens apart from a turn. Null when the CLI has no such call or the session has no
+   * context to answer from yet.
+   */
+  askSideQuestion?(question: string, options: SideQuestionOptions): Promise<string | null>
   stop(): Promise<void>
 }

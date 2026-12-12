@@ -20,6 +20,13 @@ for await (const line of createInterface({ input: process.stdin })) {
             response: { output: 'tick 1\ntick 2\n', total_bytes: 9000, truncated: true } } })
       continue
     }
+    // Like 2.1.346: progress first, then the answer; history pairs come back as `{question, response}`.
+    if (message.request.subtype === 'side_question') {
+      send({ type: 'system', subtype: 'control_request_progress', request_id: message.request_id, status: 'started', uuid: 'progress', session_id: 'session' })
+      send({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id,
+        response: { response: `answer to ${message.request.question} after ${(message.request.history ?? []).length}`, synthetic: false } } })
+      continue
+    }
     // Like 2.1.332: initialize says whether launch servers were taken, set_permission_mode names
     // the mode in effect. Both stay absent unless a test asks, as with older CLIs.
     const extra = {}

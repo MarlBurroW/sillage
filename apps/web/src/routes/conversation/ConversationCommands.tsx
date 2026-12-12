@@ -5,6 +5,7 @@ import {
   FolderPlus,
   GaugeCircle,
   Info,
+  MessageCircleQuestion,
   Search,
   Share2,
   Shrink,
@@ -32,6 +33,7 @@ export function ConversationCommands({
   canCompact,
   compactBusy,
   canMove,
+  canAskAside,
   turnOpen,
   compact,
   showCard,
@@ -44,6 +46,7 @@ export function ConversationCommands({
   canCompact: boolean
   compactBusy: boolean
   canMove: boolean
+  canAskAside: boolean
   turnOpen: boolean
   compact: () => Promise<void>
   showCard: () => void
@@ -52,6 +55,9 @@ export function ConversationCommands({
   const t = useTranslate()
   usePublishSessionCommands([
     { key: 'find', label: t('conversation.search'), icon: <Search size={15} />, run: () => dialogs.setFindOpen(true) },
+    ...(canAskAside
+      ? [{ key: 'side-question', label: t('conversation.aside.open'), icon: <MessageCircleQuestion size={15} />, run: () => dialogs.setSideQuestionOpen(true) }]
+      : []),
     ...(isOwner ? [{ key: 'export', label: t('export.title'), icon: <Share2 size={15} />, run: () => dialogs.setExportOpen(true) }] : []),
     // Summarizing during a turn would discard context still being changed.
     ...(canCompact && !compactBusy && status === 'idle'

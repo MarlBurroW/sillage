@@ -34,7 +34,8 @@ import { failedStatuses } from '../mcp-registry.js'
 import { describeOutgoingMessage } from '../outgoing.js'
 import { toWorkspacePath } from '../paths.js'
 import { agentProcessEnv } from '../process-env.js'
-import type { AgentRunner, OutgoingAttachment, OutgoingMention, RunnerContext } from '../types.js'
+import type { AgentRunner, OutgoingAttachment, OutgoingMention, RunnerContext, SideQuestionOptions } from '../types.js'
+import { sideQuestionPrompt } from '../side-question.js'
 import { builtInModels, MODELS_UPDATE_WAIT_MS, toSlashCommands } from './catalog.js'
 import { grokHome, outputFiles, readOutputTail, runningTasks, type GrokBackgroundTask } from './background.js'
 import { consumedAnything, parseSessionUsage, toTurnUsage, usageSince, type SessionUsage } from './session-usage.js'
@@ -108,6 +109,9 @@ interface SubAgentTrack {
   taskId: string
   finished: boolean
 }
+
+/** A side question waits on the model with the whole context as input, far beyond a control call. */
+const SIDE_QUESTION_TIMEOUT_MS = 5 * 60_000
 
 /** Grok permission flags and session mode requested by Sillage modes. */
 function permissionFlags(mode: GrokPermissionMode): { yoloMode: boolean; autoMode: boolean; sessionMode: string } {
@@ -1079,6 +1083,30 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
     await this.client.request('_x.ai/interject', { sessionId: this.sessionId, text: promptText })
     this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'user', blocks, parentToolCallId: null })
     return true
+  }
+
+  /**
+   * `_x.ai/btw {sessionId, question}` answers `{result: {answer}}`. Probed on 1.0.106 against a
+   * fake xAI API: Grok frames the question itself (« side question… do not promise to act »),
+   * answers at once even mid-turn, sends no notification, and keeps the exchange only in
+   * `btw_history.jsonl`, which neither the next turn nor the next question reads. Its tokens
+   * reach neither the answer nor `_x.ai/session/usage`: Sillage cannot count them. No cancel
+   * method: giving up only stops waiting.
+   */
+  async askSideQuestion(question: string, options: SideQuestionOptions): Promise<string | null> {
+    const client = this.client
+    if (!client || !this.sessionId) return null
+    options.signal.throwIfAborted()
+    const asked = client.request<{ result?: { answer?: unknown } }>(
+      '_x.ai/btw',
+      { sessionId: this.sessionId, question: sideQuestionPrompt(question, options.history, false) },
+      SIDE_QUESTION_TIMEOUT_MS,
+    )
+    const gaveUp = new Promise<never>((_, reject) => {
+      options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true })
+    })
+    const reply = await Promise.race([asked, gaveUp])
+    return typeof reply.result?.answer === 'string' ? reply.result.answer : ''
   }
 
   /** Compacts through `_x.ai/compact_conversation`, responding after summary persistence. `auto_compact_completed` reports before/after sizes. */

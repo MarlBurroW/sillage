@@ -1,11 +1,11 @@
 ---
 title: Work in a conversation
 nav: Conversations
-summary: Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.
+summary: Start a conversation with an agent, steer it or ask it a side question while it works, answer its requests, and keep, rename, archive or delete it.
 who: Anyone who can open the project starts conversations in it. Only a conversation's owner writes to it; other members of a shared project read it.
 editions: [desktop, server]
 where: ["{{ui:shell.project.sessions}} | /p/:project/c/new", "{{ui:discussions.title}} | /discussions/new", "{{ui:composer.settings.title}}", "{{ui:settings.title > settings.section.files > files.outside.title}} | /settings/fichiers"]
-keywords: [session, thread, chat, prompt, queue, steer, interrupt, permissions, attachments, images, outputs, file links, archive, delete, rename, resume, journal]
+keywords: [session, thread, chat, prompt, queue, steer, interrupt, side question, btw, aside, permissions, attachments, images, outputs, file links, archive, delete, rename, resume, journal]
 features: [native-agents, persistent-sessions, queue-and-steer, media]
 related: [composer-and-status-line, tool-activity, switch-agents, find-your-work, worktrees, personal-discussions]
 ---
@@ -54,6 +54,15 @@ After a restart, a message whose delivery could not be confirmed shows {{ui:queu
 
 Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
 
+## Ask a side question
+
+To ask « where are you at? » or « why this choice? » without interrupting the agent or adding to its conversation, click {{ui:conversation.aside.open}} in the header. A small panel opens above the composer: type the question and press <kbd>Enter</kbd>. The agent's CLI answers from what the session already knows, while a turn runs or between turns, and the answer stays in the panel: it never enters the thread, the CLI's own history or the context of the next turn. Ask follow-ups in the same panel. {{ui:conversation.aside.toComposer}} puts a question and its answer in the composer, as a quote you complete before sending. Closing the panel discards the exchanges.
+
+- The question uses the session's model and quota, with the whole context as input. Codex and OpenCode count its tokens in the conversation's consumption; Claude Code counts them with the next turn; Grok Build does not report them.
+- A session whose CLI is stopped is resumed to answer. One that has never run a turn has nothing to answer from yet.
+- Claude Code, Codex, OpenCode (2.x) and Grok Build answer side questions. Google Antigravity and GitHub Copilot CLI offer no way to do it outside the thread, so the button is not shown for them.
+- Only the conversation's owner can ask: the question spends their quota.
+
 ## Answer the agent
 
 When the agent needs you, the conversation shows {{ui:signal.awaiting}} and the same request appears in Activity. See [activity and notifications](activity-and-notifications.md).
@@ -96,7 +105,7 @@ An administrator can also have inactive conversations archived on a schedule, in
 
 ## What the header offers
 
-The bar at the top of a conversation holds {{ui:conversation.usage.title}}, instructions, {{ui:conversation.search}}, {{ui:export.title}} for the owner (see [export and share](export-and-share.md)), {{ui:conversation.compact.action}} for CLIs that support it (only between turns), {{ui:conversation.meta.details}}, {{ui:conversation.handoff.menu}} and {{ui:conversation.move.title}} (see [switch agents](switch-agents.md)), the link to a card, the actions launcher and the focus mode button. A personal discussion has {{ui:discussions.project.create}} instead of the project actions. The panel button opens the side panel beside the thread.
+The bar at the top of a conversation holds {{ui:conversation.usage.title}}, instructions, {{ui:conversation.search}}, {{ui:conversation.aside.open}} (see [above](#ask-a-side-question)), {{ui:export.title}} for the owner (see [export and share](export-and-share.md)), {{ui:conversation.compact.action}} for CLIs that support it (only between turns), {{ui:conversation.meta.details}}, {{ui:conversation.handoff.menu}} and {{ui:conversation.move.title}} (see [switch agents](switch-agents.md)), the link to a card, the actions launcher and the focus mode button. A personal discussion has {{ui:discussions.project.create}} instead of the project actions. The panel button opens the side panel beside the thread.
 
 > [!NOTE]
 > Settings changed during a turn that need a restart apply when the turn ends; the line {{ui:signal.pending}} says so.

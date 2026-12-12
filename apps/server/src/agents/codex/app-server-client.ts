@@ -56,6 +56,13 @@ export interface CodexClientOptions {
   onExit?: (code: number | null) => void
 }
 
+interface CallOptions {
+  /** Longer than the default for a request that waits on the model (`thread/sample`). */
+  timeoutMs?: number
+  /** Receives the JSON-RPC ID before sending: some requests are cancelled by it (`thread/sample/cancel`). */
+  onId?: (id: number) => void
+}
+
 export class CodexAppServerClient {
   /** How long a call waits for its answer; tests shorten it. */
   static requestTimeoutMs = 30_000
@@ -181,15 +188,16 @@ export class CodexAppServerClient {
     this.child.stdin.write(`${JSON.stringify(payload)}\n`)
   }
 
-  call<T, M extends CodexMethod = CodexMethod>(method: M, params: CodexParams<M>): Promise<T> {
+  call<T, M extends CodexMethod = CodexMethod>(method: M, params: CodexParams<M>, options: CallOptions = {}): Promise<T> {
     if (this.closed) return Promise.reject(new Error('Le client Codex est fermé.'))
 
     const id = this.nextId++
+    options.onId?.(id)
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id)
         reject(new Error(`Délai dépassé sur ${method}.`))
-      }, CodexAppServerClient.requestTimeoutMs)
+      }, options.timeoutMs ?? CodexAppServerClient.requestTimeoutMs)
 
       this.pending.set(id, {
         resolve: resolve as (value: unknown) => void,
@@ -205,8 +213,8 @@ export class CodexAppServerClient {
    * union, so ordinary call rejects them. Explicit naming keeps this bypass visible: these features
    * may disappear next CLI release, unlike protocol drift detected by pnpm codex:types:check.
    */
-  callExperimental<T>(method: string, params: unknown): Promise<T> {
-    return this.call<T, CodexMethod>(method as CodexMethod, params as CodexParams<CodexMethod>)
+  callExperimental<T>(method: string, params: unknown, options?: CallOptions): Promise<T> {
+    return this.call<T, CodexMethod>(method as CodexMethod, params as CodexParams<CodexMethod>, options)
   }
 
   async initialize(clientInfo: InitializeParams['clientInfo']): Promise<InitializeResponse> {
