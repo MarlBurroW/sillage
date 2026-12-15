@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.125**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.126**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,10 +8,10 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** to **1.0.125** were then compared with it on the
+cover the same ground; **1.0.117** to **1.0.126** were then compared with it on the
 scripted provider only (see [1.0.117](#10117), [1.0.118](#10118), [1.0.119](#10119),
 [1.0.120](#10120), [1.0.121](#10121), [1.0.122](#10122), [1.0.123](#10123),
-[1.0.124](#10124) and [1.0.125](#10125)):
+[1.0.124](#10124), [1.0.125](#10125) and [1.0.126](#10126)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -531,6 +531,29 @@ command list too (1.0.124's first announcement also listed `rubber-duck`). What 
   sessions through `session/list`), fix a premature compaction when the model catalog omits
   token limits, and stop MCP tool calls from waiting forever on a server that is starting or
   reauthorizing.
+
+## 1.0.126
+
+Compared with 1.0.125 on the scripted provider (15 Dec 2026), with fresh `COPILOT_HOME`
+and `COPILOT_CACHE_HOME` folders; no signed-in turn. `initialize` (steering still announced),
+the `session/new` answer, the frames of a turn with a shell call in Plan mode, and launches
+with every flag Sillage passes (`--auto-tier balance|intelligence`, `--add-dir`,
+`--plugin-dir`, `--additional-mcp-config`) are identical; the adapter did not change. What
+differs:
+
+- `session-events.schema.json` only adds optional fields (`routerArm` on the Fusion
+  resolution event, `websocket*` details on model call failures). `api.schema.json` adds
+  internal pull-request target binding and MCP registry filtering that ACP does not expose.
+- A `reasoningSummary` setting in Copilot's `settings.json` (`auto`, `none`, `concise`,
+  `detailed`; read at launch). `auto` keeps Copilot's own experiments, which may hide
+  reasoning summaries; an explicit value opts out of them. Sillage does not set it, so Copilot
+  thinking in the thread follows Copilot's default. It already appeared in 1.0.125's schemas.
+- The first command announcement still lists `rubber-duck` (an independent critique by a
+  second agent), dropped from the next one, as on 1.0.124.
+- The release notes also reuse MCP OAuth sign-ins across processes that share a
+  `COPILOT_HOME` in headless server mode, time out stalled MCP tool calls and MCP sign-ins,
+  ask to wait on an account-wide request limit instead of switching to Auto, and add
+  GPT-6.3 Astra to the catalog (Sillage reads models from the account's catalog).
 
 ## Sources
 
