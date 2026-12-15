@@ -787,3 +787,31 @@ the whole task.
 On Linux the sandbox now starts the system's `bwrap` and `socat` even when others come first on
 `PATH` (breaking for setups that relied on a private copy), and keeps Claude Code's own program
 read-only.
+
+## December 15, 2026 addendum: target 2.1.347
+
+Card #272 bumps the target from 2.1.346 to 2.1.347 and the SDK to `^0.3.347`. The host's native
+binary is still **2.1.334**; the managed prefix is 2.1.341. Probe: downloaded binary 2.1.347 under
+`/var/tmp` and the managed prefix's 2.1.341 read-only, SDK 0.3.347, empty `CLAUDE_CONFIG_DIR`, a
+local fake Messages API. The `mcpServersDelivery` and `settingsDelivery` docs are unchanged, so
+both floors (2.1.326 and 2.1.327) stay.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| Breaking: in Agent SDK sessions, read-only Bash commands with shell syntax (`$`, brackets) are no longer auto-allowed | Nothing to change in the runner: they reach `canUseTool` like any other command, so conversations in Default (or plan) mode show more approval cards. Bypass and auto modes are not affected | Probe, `permissionMode: 'default'`: `echo $HOME` reaches `canUseTool` on 2.1.347, runs without asking on 2.1.341 |
+| `SDKControlGetTaskOutputResponse.task_id`: the task a `get_task_output` reply answers, so clients that share a session can drop replies meant for another | Not used: Sillage is the only client of the CLI's stdio, so request ids cannot cross | Probe: replies echo the requested `task_id`; live output still reads while the command runs |
+| Rewind `skippedForFailedBackup` | Not used: Sillage does not call `rewindFiles` | Type diff |
+| `SendFeedback` tool and its setting removed | Nothing to do: Sillage never rendered or set it | Type diff |
+| Artifact tool: `search` in list results, `created_this_turn` | Nothing to do: the generic tool card shows them | Type diff |
+| `inferenceIdpOidc`, `registryPolicyFingerprint` removed (alpha, Windows) | Not exposed: managed settings and a Windows host hook | Type diff |
+| Prompt to allow an action that auto mode blocked, once or always, when Claude stops without it | Terminal only: no new stream message or control request. Follow-up card for a Sillage equivalent on the existing denial notice | Changelog, type diff |
+| Breaking: with `CLAUDE_CONFIG_DIR` set, `~/.claude` instructions stop loading | Not affected: Sillage sets it only for the temporary directory of an account sign-in, never for sessions | Code search |
+| Breaking: Bash allow rules no longer cover commands run through `xargs` | Nothing to change: those calls now reach `canUseTool` (approval card) | Changelog |
+
+Fixes that explain behaviour seen in Sillage: Claude told to carry on without asking after a
+compaction; MCP tools missing for a whole session when an HTTP server's first list was cut off;
+`/rewind` leaving agents running; Claude overwriting `MEMORY.md` lines another session added;
+subagents restarting after a stop; `SessionStart` hooks appending to `CLAUDE_ENV_FILE` at every
+resume. On Linux, Claude Code no longer crashes at startup where a seccomp profile blocks
+`personality` (Docker's default profile only allows a few values; `deploy/sillage-seccomp.json`
+does the same).
