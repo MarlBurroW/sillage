@@ -258,6 +258,35 @@ test('Copilot charges a turn to the model Auto routed it to, apart from other mo
   assert.equal(f.of('usage.consumed').length, 1)
 })
 
+test('Copilot drops a prompt a session approval already settled (1.0.127)', async (t) => {
+  const f = await fixture(t)
+  const shell = (id: string, command: string) => ({ toolCallId: id, title: command, kind: 'execute', status: 'pending', rawInput: { command, commands: [command.split(' ')[0]] } })
+  // Two parallel calls, both asking. Approving the first for the session covers the second,
+  // which Copilot then runs without answering or cancelling its request.
+  const answered = f.turn([
+    { update: { sessionUpdate: 'tool_call', ...shell('one', 'touch a1') } },
+    { update: { sessionUpdate: 'tool_call', ...shell('two', 'touch a2') } },
+    { prompt: { toolCall: shell('one', 'touch a1'), options: PERMISSION_OPTIONS } },
+    { prompt: { toolCall: shell('two', 'touch a2'), options: PERMISSION_OPTIONS } },
+    { wait: 300 },
+    { update: { sessionUpdate: 'tool_call_update', toolCallId: 'two', status: 'completed', rawOutput: { content: '' } } },
+    { update: { sessionUpdate: 'tool_call_update', toolCallId: 'one', status: 'completed', rawOutput: { content: '' } } },
+    { wait: 300 },
+    chunk('Done', 'reply-1'),
+  ])
+  await until(() => f.of('permission.requested').length === 2)
+  const [first, second] = f.of('permission.requested')
+  f.runner.resolvePermission(first!.requestId, { decision: 'allowed', scope: 'session', decidedBy: null })
+  await until(() => f.of('permission.resolved').length === 2)
+  assert.deepEqual(f.of('permission.resolved').map((event) => [event.requestId, event.decision]), [[first!.requestId, 'allowed'], [second!.requestId, 'expired']])
+  // Back to working while the turn goes on, rather than waiting on a prompt nobody needs to answer.
+  assert.equal(f.statuses.at(-1), 'running')
+  await answered
+  // The late `cancelled` answer neither denies nor cancels the turn.
+  assert.equal(f.of('turn.completed')[0]!.stopReason, 'completed')
+  assert.equal(f.runner.resolvePermission(second!.requestId, { decision: 'allowed', scope: 'once', decidedBy: null }), false)
+})
+
 test('Copilot applies model, effort, permissions and mode as session options, live', async (t) => {
   const f = await fixture(t, {}, { model: 'gpt-test', reasoningEffort: 'high', mode: 'plan', allowAll: 'auto' })
   const sets = async () => (await f.rpc()).filter((entry) => entry.method === 'session/set_config_option').map((entry) => [entry.params.configId, entry.params.value])

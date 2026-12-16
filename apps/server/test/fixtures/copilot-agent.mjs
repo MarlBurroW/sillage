@@ -6,6 +6,8 @@
 //   {update}            a `session/update`
 //   {event, agentId?}   a `github.com/copilot/sessionEvent` notification: {type, data}
 //   {permission}        a `session/request_permission` request; the answer is recorded
+//   {prompt}            the same request without waiting for its answer, as Copilot sends
+//                       prompts for parallel calls; the answer is recorded when it comes
 //   {elicit}            an `elicitation/create` request (`ask_user`); the answer is recorded
 //   {wait}              milliseconds
 // then answers with `stop` (default `end_turn`) and, as Copilot does, the tokens of the whole
@@ -114,6 +116,7 @@ async function play(steps, alive = () => true) {
     if (step.update) update(step.update)
     if (step.event) event(step.event.type, step.event.data, step.agentId)
     if (step.permission) record({ answer: await ask('session/request_permission', step.permission) })
+    if (step.prompt) void ask('session/request_permission', step.prompt).then((answer) => record({ answer }))
     if (step.elicit) record({ elicited: await ask('elicitation/create', { mode: 'form', ...step.elicit }) })
     if (step.wait) await new Promise((resolve) => setTimeout(resolve, step.wait))
   }
