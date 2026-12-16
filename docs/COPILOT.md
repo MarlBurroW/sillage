@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.126**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.127**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,10 +8,10 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** to **1.0.126** were then compared with it on the
+cover the same ground; **1.0.117** to **1.0.127** were then compared with it on the
 scripted provider only (see [1.0.117](#10117), [1.0.118](#10118), [1.0.119](#10119),
 [1.0.120](#10120), [1.0.121](#10121), [1.0.122](#10122), [1.0.123](#10123),
-[1.0.124](#10124), [1.0.125](#10125) and [1.0.126](#10126)):
+[1.0.124](#10124), [1.0.125](#10125), [1.0.126](#10126) and [1.0.127](#10127)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -43,7 +43,7 @@ requests) is listed under [Not yet verified](#not-yet-verified).
 | Sub-agents | `task` is an `Agent` row; its calls, thoughts and replies nest under it, in the foreground and in the background. | Scripted. On the signed-in plan the call itself failed (`400 The requested model is not supported.`), shown as a failed row with that reason. `/fleet` and `/delegate` not tried. |
 | Background work | A shell left running (`mode: async`) is listed as background work until Copilot reads its exit. When it finishes after the turn, Copilot reads it by itself: that is journaled as a turn of its own. | Scripted, attached and detached shells; an attached `sleep 12` through the runner on 1.0.116 and 1.0.117 (turn closed at 0.8 s, Copilot's own turn at 12.8 s). Copilot has no client call to stop a shell: only the model can (`stop_bash`). |
 | To-do list | Copilot keeps it in a session database; changes arrive as an ACP `plan` and show as the plan card. | Scripted. |
-| Permissions | Allow once, allow for the session, deny, from `session/request_permission`: tools, paths outside the allowed folders, URLs. A refusal ends Copilot's whole turn, which closes as `permission_denied`. | Scripted. |
+| Permissions | Allow once, allow for the session, deny, from `session/request_permission`: tools, paths outside the allowed folders, URLs. A refusal ends Copilot's whole turn, which closes as `permission_denied`. Read-only shell commands never ask (`approveReadOnlyShellCommands`, 1.0.127); a prompt that an approval for the session settled closes by itself. | Scripted. |
 | Questions | `ask_user` arrives as an `elicitation/create` form. A form made only of choices is a question card (a free answer is allowed); anything else is a form. The call itself is not shown as a tool row. | Scripted and signed in. Copilot only offers `ask_user` to a client that announces forms, which Sillage does. |
 | Plan review | Not offered over ACP: plan mode exposes no `exit_plan_mode` tool to an ACP client. Plan mode itself works. | Scripted (tool list of plan mode). |
 | Composer | Model, effort when the model has one, Auto profile, mode (Agent, Plan, Autopilot), permissions (Manual, Assisted, Allow all), skill library, MCP servers. With Auto, a notice names the model that answered. | Scripted and signed in. Efforts and a multi-model catalog only with the fixture. |
@@ -554,6 +554,37 @@ differs:
   `COPILOT_HOME` in headless server mode, time out stalled MCP tool calls and MCP sign-ins,
   ask to wait on an account-wide request limit instead of switching to Auto, and add
   GPT-6.3 Astra to the catalog (Sillage reads models from the account's catalog).
+
+## 1.0.127
+
+Compared with 1.0.126 on the scripted provider (16 Dec 2026), with fresh `COPILOT_HOME`
+and `COPILOT_CACHE_HOME` folders; no signed-in turn. `session-events.schema.json`,
+`--help` and `copilot help config | environment | permissions` are identical;
+`api.schema.json` only adds SDK-internal MCP installation from the catalog and delegated
+user messages, which ACP does not expose. Two permission changes needed adapter work:
+
+- **Manual asks before read-only shell commands.** In Agent mode with Manual permissions,
+  `ls -la` or `echo` ran without a prompt on 1.0.126 and ask on 1.0.127: the request keeps
+  `kind: "execute"`, offers only `allow_once` and `reject_once`, and carries
+  `_meta["github.com/copilot"].readOnly: true`. Sillage opts out with
+  `clientCapabilities._meta["github.com/copilot"].approveReadOnlyShellCommands: true`,
+  which `initialize` echoes at the same place; Manual behaves as before (Claude and Codex
+  do not ask for read-only commands either), and writes such as `touch` still ask. Checked
+  through the real `CopilotRunner`. 1.0.126 ignores the key.
+- **A session approval settles the prompts it covers without answering them.** With two
+  parallel `touch` calls both asking, allowing the first "for the session" runs the second
+  too: Copilot never answers or cancels its request, only its `tool_call_update` says it
+  ran. The runner now expires a prompt whose call leaves `pending`, and returns the
+  conversation to working. The resulting late `cancelled` answer is ignored by Copilot: the
+  turn still ends with `end_turn`.
+- `help acp` states that every client other than GitHub's own plugins counts as automation
+  unless it sends `_meta["github.com/copilot"].interactive`. Sending `interactive: true`
+  changed nothing observable on the scripted provider (tools, system prompt, prompts), so
+  Sillage does not send it.
+- The release notes also fix inflated context estimates once GPT's hosted tool search
+  loads MCP tools (the context gauge), keep the cached context when the reasoning effort of
+  newer GPT models changes (Sillage changes it live), and make Autopilot stop stalling on
+  plugin launch prompts with Assisted permissions.
 
 ## Sources
 

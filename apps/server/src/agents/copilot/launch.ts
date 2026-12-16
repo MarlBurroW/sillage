@@ -99,12 +99,14 @@ export function scheduleInterval(ms: number): string {
 
 /**
  * Announced on top of the shared ACP handshake. `elicitation.form` is what makes Copilot offer
- * its `ask_user` tool at all; naming the client (`clientInfo`) already marks the session as driven
- * by a person.
+ * its `ask_user` tool at all. `approveReadOnlyShellCommands` keeps Manual as it was before 1.0.127,
+ * which started asking ACP clients before read-only commands (`ls`, `git status`): Claude and
+ * Codex do not ask for those either, and a prompt per `ls` would make Manual unusable. Writes,
+ * other commands and paths outside the trusted directories still ask.
  */
 export const COPILOT_CLIENT_CAPABILITIES: Record<string, unknown> = {
   elicitation: { form: {} },
-  _meta: { [COPILOT_META]: { events: [...COPILOT_SESSION_EVENTS] } },
+  _meta: { [COPILOT_META]: { events: [...COPILOT_SESSION_EVENTS], approveReadOnlyShellCommands: true } },
 }
 
 /**

@@ -169,6 +169,8 @@ test('Copilot announces forms and subscribes to the session events it relies on'
   const initialize = (await f.rpc()).find((entry) => entry.method === 'initialize')
   assert.deepEqual(initialize.params.clientCapabilities.elicitation, { form: {} })
   assert.deepEqual(initialize.params.clientCapabilities._meta['github.com/copilot'].events, [...COPILOT_SESSION_EVENTS])
+  // Manual keeps not asking before `ls` or `git status`, as before 1.0.127.
+  assert.equal(initialize.params.clientCapabilities._meta['github.com/copilot'].approveReadOnlyShellCommands, true)
   assert.equal(initialize.params.clientInfo.name.length > 0, true)
   // Copilot repeats the command list at startup: one journal entry.
   await until(() => f.of('commands.updated').length > 0)
