@@ -1,27 +1,43 @@
 (() => {
-  const controls = document.querySelector('[data-catalog-controls]')
+  const catalog = document.getElementById('catalog')
   const search = document.getElementById('feature-search')
+  const topic = document.getElementById('feature-topic')
   const edition = document.getElementById('feature-edition')
   const resultCount = document.getElementById('catalog-result-count')
   const empty = document.querySelector('[data-catalog-empty]')
   const clearSearch = document.querySelector('[data-clear-search]')
-  if (!controls || !search || !edition || !resultCount || !empty || !clearSearch) return
+  if (typeof normalizeSearch !== 'function' || !catalog || !search || !topic || !edition || !resultCount || !empty || !clearSearch) return
 
-  // The French page is built from this one; only the count below is written by this script.
   const french = document.documentElement.lang === 'fr'
-  const normalize = (value) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
   const categories = [...document.querySelectorAll('[data-feature-category]')]
   const links = [...document.querySelectorAll('[data-category]')]
-  const features = [...document.querySelectorAll('[data-feature]')].map((element) => ({
-    element,
-    category: element.closest('[data-feature-category]').id,
-    edition: element.dataset.editions,
-    text: normalize(`${element.textContent} ${element.dataset.keywords || ''}`),
-  }))
-  // The stylesheet hides the no-script notice once the filters work.
-  document.documentElement.setAttribute('data-catalog-ready', '')
+  for (const link of links) topic.add(new Option(link.textContent.trim(), link.dataset.category))
+
+  // Eight subjects, eight points of the compass. Always take the short arc.
+  const needle = document.querySelector('.bearing')
+  let bearing = 31
+  function pointTo(category) {
+    const index = links.findIndex((link) => link.dataset.category === category)
+    const target = index < 0 ? 31 : (index * 360) / links.length
+    bearing += ((target - bearing) % 360 + 540) % 360 - 180
+    needle?.style.setProperty('--bearing', bearing + 'deg')
+  }
+  for (const link of links) {
+    link.addEventListener('pointerenter', () => pointTo(link.dataset.category))
+    link.addEventListener('focus', () => pointTo(link.dataset.category))
+    link.addEventListener('blur', () => pointTo(topic.value))
+  }
+  links[0]?.parentElement.addEventListener('pointerleave', () => pointTo(topic.value))
+  const features = [...document.querySelectorAll('[data-feature]')].map((element) => {
+    const content = [...element.querySelectorAll('.feature-title, .feature-description, .feature-detail p')]
+    return {
+      element, content,
+      category: element.closest('[data-feature-category]').id,
+      edition: element.dataset.editions,
+      text: normalizeSearch([...content.map((node) => node.textContent), element.dataset.keywords || ''].join(' ')),
+    }
+  })
   const autoOpened = new Set()
-  let category = 'all'
 
   function currentTarget() {
     try { return document.getElementById(decodeURIComponent(location.hash.slice(1))) } catch { return null }
@@ -35,19 +51,34 @@
     else url.searchParams.delete('edition')
     if (hash !== undefined) url.hash = hash
     if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
+    // Keep the subject, edition and exact feature, but not words from the other language.
+    const anchor = currentTarget()?.matches('#catalog, [data-feature-category], [data-feature]') ? url.hash : ''
+    syncLanguageLinks((edition.value === 'all' ? '' : '?edition=' + edition.value) + anchor)
+  }
+
+  function countLabel(count) {
+    return french
+      ? `${count} ${count === 1 ? 'fonctionnalité' : 'fonctionnalités'}`
+      : `${count} ${count === 1 ? 'feature' : 'features'}`
   }
 
   function applyFilters() {
-    const words = normalize(search.value.trim()).split(/\s+/).filter(Boolean)
+    const words = searchWords(search.value)
     const counts = new Map(categories.map((group) => [group.id, 0]))
+    const matches = []
     let total = 0
-    features.forEach(({ element, category: group, edition: available, text }) => {
-      const matches = (edition.value === 'all' || available === 'both' || available === edition.value) && words.every((word) => text.includes(word))
-      if (matches) counts.set(group, counts.get(group) + 1)
-      const visible = matches && (category === 'all' || group === category)
+    catalog.toggleAttribute('data-catalog-searching', words.length > 0)
+    for (const { element, content, category, edition: available, text } of features) {
+      const visible = (topic.value === 'all' || topic.value === category)
+        && (edition.value === 'all' || available === 'both' || available === edition.value)
+        && words.every((word) => text.includes(word))
       element.hidden = !visible
-      if (visible) total++
-      // Matching text may be in the explanation, so make it visible during a search.
+      if (visible) {
+        counts.set(category, counts.get(category) + 1)
+        if (words.length) matches.push(...content)
+        total++
+      }
+      // A word can occur only in the explanation. Leave manually opened rows open on reset.
       if (visible && words.length && !element.open) {
         element.open = true
         autoOpened.add(element)
@@ -55,36 +86,34 @@
         element.open = false
         autoOpened.delete(element)
       }
-    })
+    }
     categories.forEach((group) => {
-      group.hidden = (category !== 'all' && category !== group.id) || counts.get(group.id) === 0
+      const count = counts.get(group.id)
+      group.hidden = !count
+      if (count) group.querySelector('.category-size').textContent = countLabel(count)
     })
     links.forEach((link) => {
-      if (link.dataset.category === category) link.setAttribute('aria-current', 'true')
+      if (link.dataset.category === topic.value) link.setAttribute('aria-current', 'true')
       else link.removeAttribute('aria-current')
-      if (link.closest('.catalog-sidebar')) {
-        const count = link.querySelector('.category-count')
-        if (count) count.textContent = link.dataset.category === 'all'
-          ? [...counts.values()].reduce((sum, number) => sum + number, 0)
-          : counts.get(link.dataset.category)
-      }
     })
-    const filtered = words.length > 0 || edition.value !== 'all' || category !== 'all'
-    resultCount.textContent = french
-      ? `${total} ${total === 1 ? 'fonctionnalité' : 'fonctionnalités'}${filtered ? ` sur ${features.length}` : ' à découvrir'}`
-      : `${total} ${total === 1 ? 'feature' : 'features'}${filtered ? ` of ${features.length}` : ' to explore'}`
+    pointTo(topic.value)
+    highlightSearch(words, matches)
+    const filtered = words.length > 0 || edition.value !== 'all' || topic.value !== 'all'
+    resultCount.textContent = countLabel(total) + (french
+      ? filtered ? ` sur ${features.length}` : ' à découvrir'
+      : filtered ? ` of ${features.length}` : ' to explore')
     empty.hidden = total > 0
     clearSearch.hidden = !search.value
     document.querySelector('.catalog-results-bar [data-reset-filters]').hidden = !filtered
   }
 
-  function restoreUrl({ scroll = false } = {}) {
+  function restoreUrl() {
     const params = new URL(location.href).searchParams
     search.value = params.get('q') || ''
     edition.value = ['desktop', 'server'].includes(params.get('edition')) ? params.get('edition') : 'all'
     const target = currentTarget()
     const feature = features.find(({ element }) => element === target)
-    category = categories.some((group) => group === target) ? target.id : feature?.category || 'all'
+    topic.value = categories.includes(target) ? target.id : feature?.category || 'all'
     if (feature) {
       // A permanent feature link must remain useful even after a filtered search.
       search.value = ''
@@ -92,53 +121,53 @@
     }
     applyFilters()
     if (feature) feature.element.open = true
-    if (scroll && target && !target.hidden) requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }))
     writeUrl()
+    if (target === catalog || feature || categories.includes(target)) {
+      requestAnimationFrame(() => (feature ? target : catalog).scrollIntoView({ behavior: 'instant', block: 'start' }))
+    }
   }
 
-  function reset() {
-    search.value = ''
-    edition.value = 'all'
-    category = 'all'
-    writeUrl({ push: true, hash: 'catalog' })
+  function update(push = false) {
+    writeUrl({ push, hash: topic.value === 'all' ? 'catalog' : topic.value })
     applyFilters()
+    // Changing a filter halfway down a group should show the first match again.
+    catalog.scrollIntoView({ behavior: 'instant', block: 'start' })
+  }
+
+  function resetSearch() {
+    search.value = ''
+    update()
     search.focus({ preventScroll: true })
   }
 
+  // Firefox may leave a partly visible control behind the sticky bars on Shift+Tab.
+  document.addEventListener('focusin', (event) => {
+    if (event.target.matches(':is(.catalog-topics, .catalog-main) :focus-visible')) {
+      event.target.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    }
+  })
   links.forEach((link) => link.addEventListener('click', (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    category = link.dataset.category
-    writeUrl({ push: true, hash: category === 'all' ? 'catalog' : category })
-    applyFilters()
-    document.getElementById('catalog').scrollIntoView({ block: 'start' })
+    topic.value = link.dataset.category
+    update(true)
+    // Keep keyboard navigation with the filtered list instead of the offscreen topic links.
+    if (event.detail === 0) topic.focus({ preventScroll: true })
   }))
-  search.addEventListener('input', () => {
-    writeUrl({ hash: category === 'all' ? 'catalog' : category })
-    applyFilters()
-  })
-  edition.addEventListener('change', () => {
-    writeUrl({ push: true, hash: category === 'all' ? 'catalog' : category })
-    applyFilters()
-  })
-  clearSearch.addEventListener('click', () => {
+  search.addEventListener('input', () => update())
+  topic.addEventListener('change', () => update(true))
+  edition.addEventListener('change', () => update(true))
+  clearSearch.addEventListener('click', resetSearch)
+  document.querySelectorAll('[data-reset-filters]').forEach((button) => button.addEventListener('click', () => {
     search.value = ''
-    writeUrl()
-    applyFilters()
+    edition.value = 'all'
+    topic.value = 'all'
+    update(true)
     search.focus({ preventScroll: true })
-  })
-  document.querySelectorAll('[data-reset-filters]').forEach((button) => button.addEventListener('click', reset))
-  addEventListener('hashchange', () => restoreUrl({ scroll: true }))
-  addEventListener('popstate', () => restoreUrl({ scroll: true }))
-  // "/" jumps to the search, as on documentation sites, unless the reader is already typing.
-  addEventListener('keydown', (event) => {
-    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
-    const target = event.target
-    if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return
-    event.preventDefault()
-    search.focus()
-    search.select()
-  })
-  controls.hidden = false
-  restoreUrl({ scroll: Boolean(location.hash) })
+  }))
+  searchShortcuts(search, resetSearch)
+  addEventListener('hashchange', restoreUrl)
+  addEventListener('popstate', restoreUrl)
+  document.documentElement.setAttribute('data-catalog-ready', '')
+  restoreUrl()
 })()

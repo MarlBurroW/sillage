@@ -15,9 +15,9 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=credible-1">
-  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../../style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sillage">
   <meta property="og:locale" content="fr_FR">
@@ -28,7 +28,8 @@
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../main.js?v=trace-4" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -45,7 +46,7 @@
     </div>
   </header>
   <main id="main">
-    <header class="guide-hero">
+    <header class="guide-hero" data-section="context">
       <div class="guide-hero-inner wrap">
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-context">Contexte et outils des agents</a></p>
@@ -54,13 +55,21 @@
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
+          <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Où le trouver</span><span>Desktop et Server</span></button>
+          <div id="guide-facts">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Serveurs MCP</span></span></li><li><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP</span></span></li><li><span class="ui-path"><span class="ui">Réglages de la conversation</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Serveurs MCP</span></span></li><li><span class="ui-path"><span class="ui">Le panneau</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP</span></span></li></ul></div>
           <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Serveurs globaux, un administrateur. Serveurs d’un projet, son propriétaire. Chacun coche les serveurs globaux dans ses propres conversations.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+          </div>
         </aside>
       </div>
     </header>
     <div class="guide-page wrap">
-      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html" aria-current="page">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html" aria-current="page">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <nav class="guide-nav" aria-label="Pages du guide">
+        <div class="guide-search-slot"></div>
+        <details class="guide-nav-fold" name="guide-menu"><summary>Guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html" aria-current="page">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details>
+        <details class="guide-section-fold" name="guide-menu"><summary>Sur cette page</summary><ol><li><a href="#declarer-un-serveur">Déclarer un serveur</a></li><li><a href="#activer-un-serveur-global">Activer un serveur global</a></li><li><a href="#se-connecter-avec-oauth">Se connecter avec OAuth</a></li><li><a href="#laisser-un-agent-proposer-un-serveur">Laisser un agent proposer un serveur</a></li><li><a href="#verifier-et-reconnecter-un-serveur">Vérifier et reconnecter un serveur</a></li><li><a href="#n-utiliser-que-les-serveurs-de-sillage">N’utiliser que les serveurs de Sillage</a></li></ol></details>
+        <div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html" aria-current="page">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div>
+      </nav>
       <article class="guide-article">
         <div class="guide-body">
 <p>Un serveur MCP donne aux agents des outils en plus : un gestionnaire de tickets, une base de
@@ -68,7 +77,7 @@ données, un outil de design, un moteur de recherche. Dans Sillage, tu déclares
 seule fois, et Sillage le passe au CLI de chaque conversation, Claude Code, Codex, OpenCode,
 Grok Build, Antigravity ou Copilot, sans toucher à la configuration de chacun.</p>
 <p>Les serveurs existent à deux niveaux :</p>
-<div class="table-scroll"><table>
+<div class="table-scroll"><table class="stack-rows">
 <thead>
 <tr>
 <th>Niveau</th>
@@ -78,20 +87,20 @@ Grok Build, Antigravity ou Copilot, sans toucher à la configuration de chacun.<
 </thead>
 <tbody>
 <tr>
-<td>Global</td>
-<td><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Serveurs MCP</span></span></td>
-<td>Proposé à toutes les conversations de l’instance, coché là où il sert</td>
+<th scope="row">Global</th>
+<td><div class="column-label" aria-hidden="true">Déclaré dans</div><div><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Serveurs MCP</span></span></div></td>
+<td><div class="column-label" aria-hidden="true">Atteint</div><div>Proposé à toutes les conversations de l’instance, coché là où il sert</div></td>
 </tr>
 <tr>
-<td>Projet</td>
-<td><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP</span></span></td>
-<td>Toutes les conversations de ce projet, toujours actif</td>
+<th scope="row">Projet</th>
+<td><div class="column-label" aria-hidden="true">Déclaré dans</div><div><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP</span></span></div></td>
+<td><div class="column-label" aria-hidden="true">Atteint</div><div>Toutes les conversations de ce projet, toujours actif</div></td>
 </tr>
 </tbody>
 </table></div>
 <p>Un serveur global est éteint par défaut : chacun lance un processus et prend de la place dans le
 contexte de l’agent. Les serveurs d’un projet sont actifs dans toutes ses conversations.</p>
-<h2 id="declarer-un-serveur">Déclarer un serveur<a class="anchor" href="#declarer-un-serveur" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="declarer-un-serveur" data-alternate="declare-a-server">Déclarer un serveur<a class="anchor" href="#declarer-un-serveur" aria-label="Lien vers cette section">#</a></h2>
 <ol>
 <li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Serveurs MCP</span></span> pour un serveur global, ou
 <span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">MCP</span></span> pour un serveur de projet.</li>
@@ -113,7 +122,7 @@ son <span class="ui-path"><span class="ui">URL</span></span> et une méthode d�
 comme secret et écris <code>{{secret.NOM}}</code> dans l’en-tête ou la variable : Sillage le remplace au
 lancement du CLI, et la valeur n’atteint jamais l’agent. Voir <a href="secrets-and-git.html">Secrets et accès Git</a>.</p>
 </aside>
-<h2 id="activer-un-serveur-global">Activer un serveur global<a class="anchor" href="#activer-un-serveur-global" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="activer-un-serveur-global" data-alternate="turn-a-global-server-on">Activer un serveur global<a class="anchor" href="#activer-un-serveur-global" aria-label="Lien vers cette section">#</a></h2>
 <p>Un serveur global n’atteint une conversation que là où il est coché :</p>
 <ul>
 <li><strong>Dans une conversation</strong> : ouvre <span class="ui-path"><span class="ui">Réglages de la conversation</span></span> depuis le composeur et coche-le
@@ -123,7 +132,7 @@ sous <span class="ui-path"><span class="ui">Serveurs MCP</span></span>.</li>
 <li><strong>Dans chaque nouvelle conversation que tu ouvres</strong> : <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Défauts des CLI</span></span>.</li>
 </ul>
 <p>Les conversations déjà ouvertes gardent leur propre choix.</p>
-<h2 id="se-connecter-avec-oauth">Se connecter avec OAuth<a class="anchor" href="#se-connecter-avec-oauth" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="se-connecter-avec-oauth" data-alternate="sign-in-with-oauth">Se connecter avec OAuth<a class="anchor" href="#se-connecter-avec-oauth" aria-label="Lien vers cette section">#</a></h2>
 <p>Les serveurs hébergés comme Linear, Notion, Sentry, Cloudflare ou Atlassian connectent leurs
 utilisateurs par leur propre page plutôt qu’avec un jeton.</p>
 <ol>
@@ -140,7 +149,7 @@ CLI ne les détient. Quand une connexion expire, le serveur affiche <span class=
 Certains fournisseurs, dont Atlassian, demandent d’abord à un administrateur de ton organisation
 d’autoriser cette adresse.</p>
 </aside>
-<h2 id="laisser-un-agent-proposer-un-serveur">Laisser un agent proposer un serveur<a class="anchor" href="#laisser-un-agent-proposer-un-serveur" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="laisser-un-agent-proposer-un-serveur" data-alternate="let-an-agent-propose-a-server">Laisser un agent proposer un serveur<a class="anchor" href="#laisser-un-agent-proposer-un-serveur" aria-label="Lien vers cette section">#</a></h2>
 <p>Quand une tâche demande une intégration, un agent peut en proposer une dans la conversation. Tu
 vois en entier ce qu’il lancerait ou appellerait : vérifie-le, corrige-le sous <span class="ui-path"><span class="ui">Modifier les paramètres</span></span>, choisis la
 <span class="ui-path"><span class="ui">Portée</span></span> (projet ou globale), tape toi-même les secrets, puis clique sur
@@ -148,7 +157,7 @@ vois en entier ce qu’il lancerait ou appellerait : vérifie-le, corrige-le so
 et les secrets que tu tapes n’atteignent jamais l’agent ni la conversation.</p>
 <p>L’installation dans la portée d’un projet revient à son propriétaire ; dans la portée globale, à
 un administrateur.</p>
-<h2 id="verifier-et-reconnecter-un-serveur">Vérifier et reconnecter un serveur<a class="anchor" href="#verifier-et-reconnecter-un-serveur" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="verifier-et-reconnecter-un-serveur" data-alternate="check-and-reconnect-a-server">Vérifier et reconnecter un serveur<a class="anchor" href="#verifier-et-reconnecter-un-serveur" aria-label="Lien vers cette section">#</a></h2>
 <p>L’onglet <span class="ui-path"><span class="ui">MCP</span></span> du panneau de la conversation liste les serveurs que la session a
 reçus, avec leur état et leurs outils. Un serveur tombé au démarrage de la session revient avec
 <span class="ui-path"><span class="ui">Reconnecter</span></span>, sans redémarrer la session. Claude Code retente aussi les serveurs en
@@ -160,7 +169,7 @@ lui-même, hors de Sillage.</p>
 <code>~/.claude.json</code>, <code>~/.codex/config.toml</code> ou <code>opencode.json</code>. Une conversation reprise
 directement dans un CLI, hors de Sillage, ne les a pas.</p>
 </aside>
-<h2 id="n-utiliser-que-les-serveurs-de-sillage">N’utiliser que les serveurs de Sillage<a class="anchor" href="#n-utiliser-que-les-serveurs-de-sillage" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="n-utiliser-que-les-serveurs-de-sillage" data-alternate="use-only-sillage-s-servers">N’utiliser que les serveurs de Sillage<a class="anchor" href="#n-utiliser-que-les-serveurs-de-sillage" aria-label="Lien vers cette section">#</a></h2>
 <p>Claude Code lit aussi les serveurs de <code>~/.claude.json</code> et les connecteurs de claude.ai. Pour
 limiter une conversation aux serveurs déclarés dans Sillage, active
 <span class="ui-path"><span class="ui ui-long">N'utiliser que les serveurs déclarés dans Sillage</span></span> dans <span class="ui-path"><span class="ui">Réglages de la conversation</span></span>. Codex lit toujours son propre
@@ -175,13 +184,24 @@ limiter une conversation aux serveurs déclarés dans Sillage, active
       <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#declarer-un-serveur">Déclarer un serveur</a></li><li><a href="#activer-un-serveur-global">Activer un serveur global</a></li><li><a href="#se-connecter-avec-oauth">Se connecter avec OAuth</a></li><li><a href="#laisser-un-agent-proposer-un-serveur">Laisser un agent proposer un serveur</a></li><li><a href="#verifier-et-reconnecter-un-serveur">Vérifier et reconnecter un serveur</a></li><li><a href="#n-utiliser-que-les-serveurs-de-sillage">N’utiliser que les serveurs de Sillage</a></li></ol></div></aside>
     </div>
   </main>
+  <button type="button" class="guide-search-open" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg> <span>Rechercher dans le guide</span> <kbd></kbd></button>
+  <dialog class="guide-search" aria-label="Rechercher dans le guide">
+    <div class="guide-query">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="search" role="combobox" aria-controls="guide-results" aria-expanded="false" aria-autocomplete="list" aria-label="Rechercher dans le guide" placeholder="Rechercher dans le guide" autofocus autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button type="button" data-dialog-close>Fermer</button>
+    </div>
+    <p class="guide-search-status" role="status" aria-live="polite"></p>
+    <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
+    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+  </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">
       <div class="footer-brand">
         <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

@@ -14,9 +14,10 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=credible-1">
-  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="../art/lake.svg" as="fetch" data-lake-source crossorigin media="(scripting: enabled)">
+  <link rel="stylesheet" href="../style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sillage">
   <meta property="og:locale" content="fr_FR">
@@ -26,9 +27,17 @@
   <meta property="og:url" content="https://usesillage.dev/fr/">
   <meta property="og:image" content="https://usesillage.dev/og/fr/home.png">
   <meta name="twitter:card" content="summary_large_image">
-  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../wake.js?v=wake-8" defer></script>
+  <script>document.documentElement.classList.add('js','draw-lake'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=trace-4" defer blocking="render" onerror="document.documentElement.classList.remove('js')"></script>
+  <script>
+    // Only the return from a profile needs both rows of marks before
+    // pagereveal. Never hold the first paint waiting for a slow script.
+    const agentLayout = document.currentScript.previousElementSibling
+    if (window.navigation?.activation?.from?.url?.includes('/agents.html#agent-')) {
+      document.addEventListener('readystatechange', () => agentLayout.removeAttribute('blocking'), { once: true })
+    } else agentLayout.removeAttribute('blocking')
+  </script>
+  <script src="../tour.js?v=trace-4" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -37,7 +46,7 @@
     "description": "Un seul espace de travail auto-hébergé pour Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI, en app de bureau ou sur un serveur.",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "macOS, Windows, Linux",
-    "softwareVersion": "0.55.0",
+    "softwareVersion": "0.61.0",
     "url": "https://usesillage.dev/fr/",
     "downloadUrl": "https://usesillage.dev/download.html",
     "releaseNotes": "https://usesillage.dev/changelog.html",
@@ -71,74 +80,136 @@
         <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
+    <div class="passage" aria-hidden="true">
+      <svg viewBox="0 0 42 26" fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M12 18Q16 10 25 1V16Z" fill="#ff7625"/>
+        <path d="M28 5Q33 10 37 18L28 16Z" fill="var(--surface)" stroke="currentColor" stroke-width="1.25"/>
+        <path d="M9 20Q22 21 41 18Q38 22 33 23H14Z" fill="currentColor"/>
+        <path d="M2 19H6M7 25H16M28 25H34" stroke="currentColor" stroke-width="1.25"/>
+      </svg>
+    </div>
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
-      <canvas class="wake" data-wake aria-hidden="true"></canvas>
+      <div class="lake" aria-hidden="true"><canvas class="wake" data-wake aria-hidden="true"></canvas></div>
       <div class="hero-inner wrap">
         <h1 id="hero-title">Tes agents de code,<br> <span class="keep">au même endroit.</span></h1>
-        <p class="lede">Lance Claude Code, Codex, OpenCode, Grok Build, Antigravity et GitHub Copilot CLI avec tes propres comptes. Relis ce qu’ils modifient, et reprends n’importe quelle session depuis ton bureau ou ton téléphone.</p>
-        <div class="hero-actions"><a class="button button-primary" href="download.html#install-desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Télécharger l’app</a> <a class="button button-secondary" href="download.html#install">Installer sur un serveur</a> <a class="film-link" href="#tour" data-film-open="tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg>Faire le tour <small>7 min 30</small></a></div>
-        <p class="hero-terms">Gratuit et open source. macOS, Windows et Linux.<span class="hero-release">Dernière version : <!-- latest-release --><a href="changelog.html#v0.55.0">v0.55.0</a>, <time datetime="2026-12-05">5 décembre 2026</time><!-- /latest-release --></span></p>
+        <p class="lede">Lance Claude Code, Codex et quatre autres agents en parallèle. Relis leur code et reprends tes sessions depuis ton téléphone.</p>
+        <div class="hero-actions"><a class="button button-primary" href="download.html#install-desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Télécharger l’app</a> <a class="button button-secondary" href="#tour" data-film-open="tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg>Voir la démo <small>7 min 30</small></a></div>
+        <p class="hero-terms">Gratuit et open source <span aria-hidden="true">·</span> <a href="download.html#install">Installer sur un serveur</a></p>
         <div class="hero-agents"><p>Fonctionne avec</p><ul aria-label="Agents de code pilotés par Sillage"><li><a href="agents.html#agent-claude" title="Claude Code"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" /></svg><span class="sr-only">Claude Code</span></a></li><li><a href="agents.html#agent-codex" title="Codex"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" /></svg><span class="sr-only">Codex</span></a></li><li><a href="agents.html#agent-opencode" title="OpenCode"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false"><path d="M4 1h16v22H4V1zm4 4v14h8V5H8z" /><path d="M8 10h8v9H8z" opacity="0.3" /></svg><span class="sr-only">OpenCode</span></a></li><li><a href="agents.html#agent-grok" title="Grok Build"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" /></svg><span class="sr-only">Grok Build</span></a></li><li><a href="agents.html#agent-antigravity" title="Antigravity"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z"/></svg><span class="sr-only">Antigravity</span></a></li><li><a href="agents.html#agent-copilot" title="GitHub Copilot"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M7.998 14C4.006 14 1.11 11.457 1 10.728v-1.7c.074-.549.592-1.472 1.39-1.803l.031-.19a4 4 0 0 1 .11-.534c-.176-.444-.222-.946-.222-1.446 0-.759.112-1.544.606-2.168.507-.64 1.308-.98 2.384-1.1 1.055-.117 1.98.03 2.576.667q.066.07.121.144a2 2 0 0 1 .126-.144c.596-.638 1.52-.784 2.576-.667 1.076.12 1.877.46 2.383 1.1.495.624.607 1.41.607 2.168 0 .5-.047 1.002-.223 1.446.058.199.086.374.11.534l.033.19c.808.336 1.332 1.284 1.392 1.829v1.634C15 11.356 12.068 14 7.998 14m0-1.296c1.995 0 4.011-.969 4.377-1.25V7.738l-.02-.1c-.429.182-.94.253-1.511.253-1.003 0-1.802-.285-2.371-.865A2.82 2.812 0 0 1 8 6.38a2.835 2.828 0 0 1-.476.648c-.569.58-1.368.865-2.371.865-.57 0-1.082-.07-1.511-.254l-.02.101v3.714c.366.282 2.381 1.25 4.376 1.25M6.917 3.347c-.17-.18-.558-.36-1.472-.259-.892.099-1.294.353-1.499.611-.216.272-.323.689-.323 1.356 0 .693.113 1.022.27 1.197.142.158.454.33 1.262.33.746 0 1.171-.204 1.433-.47.275-.282.46-.722.54-1.356.102-.816-.033-1.218-.211-1.409m3.635-.259c-.913-.101-1.302.08-1.47.26-.179.19-.315.592-.212 1.408.08.634.265 1.074.54 1.356.262.266.687.47 1.434.47.807 0 1.12-.172 1.262-.33.156-.175.269-.504.269-1.197 0-.667-.108-1.084-.324-1.356-.204-.258-.606-.512-1.499-.61Z"/><path d="M6.469 8.765a.656.655 0 0 1 .656.654v1.31a.656.655 0 0 1-1.313 0V9.42a.656.655 0 0 1 .657-.654Zm3.718.654v1.31a.656.655 0 0 1-1.312 0V9.42a.656.655 0 0 1 1.313 0z"/></svg><span class="sr-only">GitHub Copilot</span></a></li></ul></div>
       </div>
-      <p class="wake-note">Le <i>sillage</i> est la trace qu’un bateau laisse sur l’eau.</p>
+      <button class="daylight" data-daylight type="button" aria-label="Changer de thème" disabled hidden></button>
     </section>
+    <!-- Let the lake paint as soon as its markup is available, even if main.js is still loading. -->
+    <script src="../wake.js?v=trace-4" async fetchpriority="high" onerror="document.documentElement.classList.remove('draw-lake')"></script>
 
     <div class="soundings">
     <section id="gallery" class="gallery wrap" data-tabs aria-label="Sillage en cinq écrans">
-      <div class="gallery-index">
-        <div class="tabs" role="tablist" aria-label="Choisir un écran">
-          <button id="tab-conversation" type="button" role="tab" aria-controls="preview-conversation" aria-selected="true" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"/></svg>Conversation</button>
-          <button id="tab-board" type="button" role="tab" aria-controls="preview-board" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4h18v16H3z M9 4v16 M15 4v16"/></svg>Board</button>
-          <button id="tab-code" type="button" role="tab" aria-controls="preview-code" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 8v9 M17 8c0 5-10 3-10 9 M7 3a2.5 2.5 0 1 0 .01 0 M17 3a2.5 2.5 0 1 0 .01 0 M7 17a2.5 2.5 0 1 0 .01 0"/></svg>Git et diffs</button>
-          <button id="tab-activity" type="button" role="tab" aria-controls="preview-activity" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 13h4l3-8 5 14 3-8 2 2h3"/></svg>Activité</button>
-          <button id="tab-usage" type="button" role="tab" aria-controls="preview-usage" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4v16h17 M8 16v-4 M13 16V8 M18 16V5"/></svg>Consommation</button>
-        </div>
-        <a class="film-link" href="#film" data-film-open="film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg>Voir le film <small>2 min 15</small></a>
+      <svg width="0" height="0" aria-hidden="true" class="gallery-defs">
+        <defs>
+          <path id="crossing" d="M0 50H48C112 50 106 134 184 134H280" pathLength="1"/>
+          <g id="bridge">
+            <path d="M0 66H45C95 66 101 150 178 150H262 M0 82H42C85 82 90 166 171 166H275" opacity=".23"/>
+            <use href="#crossing" stroke-width="1.8" opacity=".62"/>
+            <circle cx="48" cy="50" r="6" fill="var(--paper)" stroke-width="2"/>
+            <circle cx="48" cy="50" r="2.8" fill="#ff7625" stroke="none"/>
+          </g>
+        </defs>
+      </svg>
+      <div class="tabs" role="tablist" aria-label="Choisir un écran">
+        <button id="tab-conversation" type="button" role="tab" aria-controls="preview-conversation" aria-selected="true" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"/></svg><span class="tab-long">Conversation</span><span class="tab-short">Chat</span></button>
+        <button id="tab-board" type="button" role="tab" aria-controls="preview-board" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4h18v16H3z M9 4v16 M15 4v16"/></svg><span>Board</span></button>
+        <button id="tab-code" type="button" role="tab" aria-controls="preview-code" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 8v9 M17 8c0 5-10 3-10 9 M7 3a2.5 2.5 0 1 0 .01 0 M17 3a2.5 2.5 0 1 0 .01 0 M7 17a2.5 2.5 0 1 0 .01 0"/></svg><span class="tab-long">Git et diffs</span><span class="tab-short">Git</span></button>
+        <button id="tab-activity" type="button" role="tab" aria-controls="preview-activity" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 13h4l3-8 5 14 3-8 2 2h3"/></svg><span>Activité</span></button>
+        <button id="tab-usage" type="button" role="tab" aria-controls="preview-usage" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4v16h17 M8 16v-4 M13 16V8 M18 16V5"/></svg><span class="tab-long">Consommation</span><span class="tab-short">Conso</span></button>
       </div>
       <div id="preview-conversation" role="tabpanel" aria-labelledby="tab-conversation" tabindex="0">
         <figure>
-          <button class="shot crop" data-narrow style="--a:0.6250;--ratio:1600/1000;--w:1;--x:0;--y:0;--nratio:480/560;--nw:1;--nx:0;--ny:0" type="button" data-zoom disabled aria-label="Agrandir la capture de la conversation"><picture>
-            <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../screenshots/hero-mobile-dark.webp, ../screenshots/hero-mobile-2x-dark.webp 2x">
-            <source media="(max-width: 600px)" srcset="../screenshots/hero-mobile-light.webp, ../screenshots/hero-mobile-2x-light.webp 2x">
-            <source srcset="../screenshots/hero-dark.webp 1600w, ../screenshots/hero-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.333), calc(min(100vw, 1240px) * 1.3)" media="(prefers-color-scheme: dark)"><img src="../screenshots/hero-light.webp" srcset="../screenshots/hero-light.webp 1600w, ../screenshots/hero-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.333), calc(min(100vw, 1240px) * 1.3)" width="1600" height="1000" alt="Claude Code rend compte de ses modifications du cache hors ligne dans Nimbus" loading="eager" decoding="async" fetchpriority="high"></picture></button>
+          <div class="screens">
+            <button id="preview-conversation-computer" class="shot" type="button" data-zoom data-layout="computer" disabled aria-label="Agrandir la capture de la conversation"><picture>
+              <source srcset="../screenshots/hero-dark.webp 1600w, ../screenshots/hero-2x-dark.webp 3200w" sizes="min(100vw, 944px)" media="(prefers-color-scheme: dark)"><img src="../screenshots/hero-light.webp" srcset="../screenshots/hero-light.webp 1600w, ../screenshots/hero-2x-light.webp 3200w" sizes="min(100vw, 944px)" width="1600" height="1000" alt="Claude Code rend compte de ses modifications du cache hors ligne dans Nimbus" loading="lazy" decoding="async" fetchpriority="high"></picture></button>
+            <svg class="transfer" viewBox="0 0 300 590" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+              <use href="#bridge"/><use href="#bridge" transform="translate(0 590) scale(1 -1)"/>
+              <use class="signal" href="#crossing"/><use class="signal" href="#crossing" transform="translate(0 590) scale(1 -1)"/>
+            </svg>
+            <button id="preview-conversation-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Agrandir la conversation sur mobile"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="../screenshots/hero-mobile-dark.webp, ../screenshots/hero-mobile-2x-dark.webp 2x"><img width="480" height="712" src="../screenshots/hero-mobile-light.webp" srcset="../screenshots/hero-mobile-light.webp, ../screenshots/hero-mobile-2x-light.webp 2x" alt="Claude Code modifie Nimbus sur un téléphone" loading="lazy" decoding="async"></picture></button>
+          </div>
           <figcaption class="caption">Claude Code modifie le cache hors ligne de Nimbus, puis indique quels tests passent.</figcaption>
         </figure>
       </div>
       <div id="preview-board" role="tabpanel" aria-labelledby="tab-board" tabindex="0">
         <figure>
-          <button class="shot crop" data-narrow style="--a:0.5978;--ratio:1840/1100;--w:1;--x:0;--y:0;--nratio:570/665;--nw:0.3098;--nx:0.1832;--ny:0.1364" type="button" data-zoom disabled aria-label="Agrandir la capture du board"><picture><source srcset="../screenshots/board-dark.webp 1840w, ../screenshots/board-2x-dark.webp 3680w" sizes="(max-width: 600px) calc(100vw * 4.196), calc(min(100vw, 1240px) * 1.3)" media="(prefers-color-scheme: dark)"><img src="../screenshots/board-light.webp" srcset="../screenshots/board-light.webp 1840w, ../screenshots/board-2x-light.webp 3680w" sizes="(max-width: 600px) calc(100vw * 4.196), calc(min(100vw, 1240px) * 1.3)" width="1840" height="1100" alt="Le board du projet Nimbus, avec ses cartes rangées par avancement" loading="lazy" decoding="async"></picture></button>
+          <div class="screens">
+            <button id="preview-board-computer" class="shot" type="button" data-zoom data-layout="computer" disabled aria-label="Agrandir la capture du board"><picture>
+              <source srcset="../screenshots/board-dark.webp 1840w, ../screenshots/board-2x-dark.webp 3680w" sizes="min(100vw, 944px)" media="(prefers-color-scheme: dark)"><img src="../screenshots/board-light.webp" srcset="../screenshots/board-light.webp 1840w, ../screenshots/board-2x-light.webp 3680w" sizes="min(100vw, 944px)" width="1840" height="1100" alt="Le board du projet Nimbus, avec ses cartes rangées par avancement" loading="lazy" decoding="async"></picture></button>
+            <svg class="transfer" viewBox="0 0 300 590" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+              <use href="#bridge"/><use href="#bridge" transform="translate(0 590) scale(1 -1)"/>
+              <use class="signal" href="#crossing"/><use class="signal" href="#crossing" transform="translate(0 590) scale(1 -1)"/>
+            </svg>
+            <button id="preview-board-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Agrandir le board sur mobile"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="../screenshots/board-mobile-dark.webp, ../screenshots/board-mobile-2x-dark.webp 2x"><img width="480" height="712" src="../screenshots/board-mobile-light.webp" srcset="../screenshots/board-mobile-light.webp, ../screenshots/board-mobile-2x-light.webp 2x" alt="Board de Nimbus sur un téléphone" loading="lazy" decoding="async"></picture></button>
+          </div>
           <figcaption class="caption">Le board du projet. Une carte garde son topic, sa branche et les sessions qui y travaillent.</figcaption>
         </figure>
       </div>
       <div id="preview-code" role="tabpanel" aria-labelledby="tab-code" tabindex="0">
         <figure>
-          <button class="shot crop" data-narrow style="--a:0.5978;--ratio:1840/1100;--w:1;--x:0;--y:0;--nratio:560/653;--nw:0.3043;--nx:0.4609;--ny:0.1782" type="button" data-zoom disabled aria-label="Agrandir la capture Git"><picture><source srcset="../screenshots/panel-git-dark.webp 1840w, ../screenshots/panel-git-2x-dark.webp 3680w" sizes="(max-width: 600px) calc(100vw * 4.272), calc(min(100vw, 1240px) * 1.3)" media="(prefers-color-scheme: dark)"><img src="../screenshots/panel-git-light.webp" srcset="../screenshots/panel-git-light.webp 1840w, ../screenshots/panel-git-2x-light.webp 3680w" sizes="(max-width: 600px) calc(100vw * 4.272), calc(min(100vw, 1240px) * 1.3)" width="1840" height="1100" alt="L’historique Git et le diff d’un fichier à côté d’une conversation Sillage" loading="lazy" decoding="async"></picture></button>
-          <figcaption class="caption">Les modifications non commitées, leur diff et l’historique de la branche, ancrés à côté de la conversation.</figcaption>
+          <div class="screens">
+            <button id="preview-code-computer" class="shot" type="button" data-zoom data-layout="computer" disabled aria-label="Agrandir la capture Git"><picture>
+              <source srcset="../screenshots/panel-git-dark.webp 1840w, ../screenshots/panel-git-2x-dark.webp 3680w" sizes="min(100vw, 944px)" media="(prefers-color-scheme: dark)"><img src="../screenshots/panel-git-light.webp" srcset="../screenshots/panel-git-light.webp 1840w, ../screenshots/panel-git-2x-light.webp 3680w" sizes="min(100vw, 944px)" width="1840" height="1100" alt="Panneau Git avec les modifications de forecast.ts" loading="lazy" decoding="async"></picture></button>
+            <svg class="transfer" viewBox="0 0 300 590" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+              <use href="#bridge"/><use href="#bridge" transform="translate(0 590) scale(1 -1)"/>
+              <use class="signal" href="#crossing"/><use class="signal" href="#crossing" transform="translate(0 590) scale(1 -1)"/>
+            </svg>
+            <button id="preview-code-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Agrandir la vue Git sur mobile"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="../screenshots/panel-git-mobile-dark.webp, ../screenshots/panel-git-mobile-2x-dark.webp 2x"><img width="480" height="712" src="../screenshots/panel-git-mobile-light.webp" srcset="../screenshots/panel-git-mobile-light.webp, ../screenshots/panel-git-mobile-2x-light.webp 2x" alt="Modifications de forecast.ts sur un téléphone" loading="lazy" decoding="async"></picture></button>
+          </div>
+          <figcaption class="caption">Vérifie les lignes que ton agent a modifiées dans forecast.ts avant de faire ton commit.</figcaption>
         </figure>
       </div>
       <div id="preview-activity" role="tabpanel" aria-labelledby="tab-activity" tabindex="0">
         <figure>
-          <button class="shot crop" data-narrow style="--a:0.6250;--ratio:1600/1000;--w:1;--x:0;--y:0;--nratio:480/560;--nw:0.3;--nx:0.1981;--ny:0.06" type="button" data-zoom disabled aria-label="Agrandir la capture de l’activité"><picture><source srcset="../screenshots/wall-dark.webp 1600w, ../screenshots/wall-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.333), calc(min(100vw, 1240px) * 1.3)" media="(prefers-color-scheme: dark)"><img src="../screenshots/wall-light.webp" srcset="../screenshots/wall-light.webp 1600w, ../screenshots/wall-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.333), calc(min(100vw, 1240px) * 1.3)" width="1600" height="1000" alt="La page Activité de Sillage, avec deux conversations de projet côte à côte" loading="lazy" decoding="async"></picture></button>
-          <figcaption class="caption">Deux sessions côte à côte dans Activité. Celle de gauche attend une permission.</figcaption>
+          <div class="screens">
+            <button id="preview-activity-computer" class="shot" type="button" data-zoom data-layout="computer" disabled aria-label="Agrandir la capture de l’activité"><picture>
+              <source srcset="../screenshots/wall-dark.webp 1600w, ../screenshots/wall-2x-dark.webp 3200w" sizes="min(100vw, 944px)" media="(prefers-color-scheme: dark)"><img src="../screenshots/wall-light.webp" srcset="../screenshots/wall-light.webp 1600w, ../screenshots/wall-2x-light.webp 3200w" sizes="min(100vw, 944px)" width="1600" height="1000" alt="Activité avec un agent en attente d’autorisation et un autre qui modifie un fichier" loading="lazy" decoding="async"></picture></button>
+            <svg class="transfer" viewBox="0 0 300 590" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+              <use href="#bridge"/><use href="#bridge" transform="translate(0 590) scale(1 -1)"/>
+              <use class="signal" href="#crossing"/><use class="signal" href="#crossing" transform="translate(0 590) scale(1 -1)"/>
+            </svg>
+            <button id="preview-activity-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Agrandir la vue Activité sur mobile"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="../screenshots/wall-mobile-dark.webp, ../screenshots/wall-mobile-2x-dark.webp 2x"><img width="480" height="712" src="../screenshots/wall-mobile-light.webp" srcset="../screenshots/wall-mobile-light.webp, ../screenshots/wall-mobile-2x-light.webp 2x" alt="Sessions en cours sur un téléphone" loading="lazy" decoding="async"></picture></button>
+          </div>
+          <figcaption class="caption">Dans Activité, tu vois quelle session attend ton autorisation pendant que l’autre avance.</figcaption>
         </figure>
       </div>
       <div id="preview-usage" role="tabpanel" aria-labelledby="tab-usage" tabindex="0">
         <figure>
-          <button class="shot crop" data-narrow style="--a:0.6250;--ratio:1600/1000;--w:1;--x:0;--y:0;--nratio:540/630;--nw:0.3375;--nx:0.1969;--ny:0.072" type="button" data-zoom disabled aria-label="Agrandir la capture de la consommation"><picture><source srcset="../screenshots/consumption-dark.webp 1600w, ../screenshots/consumption-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 3.852), calc(min(100vw, 1240px) * 1.3)" media="(prefers-color-scheme: dark)"><img src="../screenshots/consumption-light.webp" srcset="../screenshots/consumption-light.webp 1600w, ../screenshots/consumption-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 3.852), calc(min(100vw, 1240px) * 1.3)" width="1600" height="1000" alt="Le tableau de bord Consommation, avec 30 jours de consommation fictive de tokens" loading="lazy" decoding="async"></picture></button>
-          <figcaption class="caption">Consommation de tokens par agent, modèle et projet. Les chiffres de cette capture sont fictifs.</figcaption>
+          <div class="screens">
+            <button id="preview-usage-computer" class="shot" type="button" data-zoom data-layout="computer" disabled aria-label="Agrandir la capture de la consommation"><picture>
+              <source srcset="../screenshots/consumption-dark.webp 1600w, ../screenshots/consumption-2x-dark.webp 3200w" sizes="min(100vw, 944px)" media="(prefers-color-scheme: dark)"><img src="../screenshots/consumption-light.webp" srcset="../screenshots/consumption-light.webp 1600w, ../screenshots/consumption-2x-light.webp 3200w" sizes="min(100vw, 944px)" width="1600" height="1000" alt="Le tableau de bord Consommation, avec 30 jours de consommation fictive de tokens" loading="lazy" decoding="async"></picture></button>
+            <svg class="transfer" viewBox="0 0 300 590" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+              <use href="#bridge"/><use href="#bridge" transform="translate(0 590) scale(1 -1)"/>
+              <use class="signal" href="#crossing"/><use class="signal" href="#crossing" transform="translate(0 590) scale(1 -1)"/>
+            </svg>
+            <button id="preview-usage-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Agrandir la vue Consommation sur mobile"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="../screenshots/consumption-mobile-dark.webp, ../screenshots/consumption-mobile-2x-dark.webp 2x"><img width="480" height="712" src="../screenshots/consumption-mobile-light.webp" srcset="../screenshots/consumption-mobile-light.webp, ../screenshots/consumption-mobile-2x-light.webp 2x" alt="Consommation de tokens sur un téléphone" loading="lazy" decoding="async"></picture></button>
+          </div>
+          <figcaption class="caption">Suis ta consommation de tokens et son coût estimé sur 30 jours. Les chiffres sont donnés à titre d’exemple.</figcaption>
         </figure>
       </div>
+      <a class="film-link" href="#film" data-film-open="film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg>Voir le film <small>2 min 15</small></a>
     </section>
 
-    <section class="section band" aria-labelledby="agents-title">
+    <section class="section band roster" aria-labelledby="agents-title">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="agents-title">Les agents restent eux-mêmes.</h2>
-          <p>Sillage ne cache pas un modèle derrière un agent maison. Il pilote le CLI de chaque éditeur : plans, permissions, modèles et limites restent ceux que tu connais.</p>
+          <h2 id="agents-title">Garde tes comptes.</h2>
+          <p>Sillage lance le CLI officiel de chaque agent. Tu conserves tes abonnements, tes modèles et tes permissions.</p>
+          <p><a class="link" href="agents.html?pair=claude,codex#compare">Comparer Claude Code et Codex</a></p>
         </div>
-        <div class="agent-table"><a class="agent-row" href="agents.html#agent-claude"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" /></svg><span class="agent-name">Claude Code<small>Anthropic</small></span><span class="agent-what">Plans, sous-agents, questions et demandes de permission, avec un abonnement Claude ou une clé API.</span><span class="agent-more">Détails</span></a> <a class="agent-row" href="agents.html#agent-codex"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" /></svg><span class="agent-name">Codex<small>OpenAI</small></span><span class="agent-what">Des threads que tu peux reprendre, avec un modèle et un effort de réflexion par conversation. Connexion ChatGPT ou clé API.</span><span class="agent-more">Détails</span></a> <a class="agent-row" href="agents.html#agent-opencode"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M4 1h16v22H4V1zm4 4v14h8V5H8z" /><path d="M8 10h8v9H8z" opacity="0.3" /></svg><span class="agent-name">OpenCode<small>Open source</small></span><span class="agent-what">Les fournisseurs que tu as configurés dans OpenCode, modèles locaux compris quand le fournisseur les gère.</span><span class="agent-more">Détails</span></a> <a class="agent-row" href="agents.html#agent-grok"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" /></svg><span class="agent-name">Grok Build<small>xAI</small></span><span class="agent-what">L’agent de code de xAI, avec un abonnement Grok ou une clé API xAI.</span><span class="agent-more">Détails</span></a> <a class="agent-row" href="agents.html#agent-antigravity"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z"/></svg><span class="agent-name">Antigravity<small>Google</small></span><span class="agent-what">L’agent officiel de Google pour Gemini, avec ses modèles et ses niveaux de réflexion.</span><span class="agent-more">Détails</span></a> <a class="agent-row" href="agents.html#agent-copilot"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.998 14C4.006 14 1.11 11.457 1 10.728v-1.7c.074-.549.592-1.472 1.39-1.803l.031-.19a4 4 0 0 1 .11-.534c-.176-.444-.222-.946-.222-1.446 0-.759.112-1.544.606-2.168.507-.64 1.308-.98 2.384-1.1 1.055-.117 1.98.03 2.576.667q.066.07.121.144a2 2 0 0 1 .126-.144c.596-.638 1.52-.784 2.576-.667 1.076.12 1.877.46 2.383 1.1.495.624.607 1.41.607 2.168 0 .5-.047 1.002-.223 1.446.058.199.086.374.11.534l.033.19c.808.336 1.332 1.284 1.392 1.829v1.634C15 11.356 12.068 14 7.998 14m0-1.296c1.995 0 4.011-.969 4.377-1.25V7.738l-.02-.1c-.429.182-.94.253-1.511.253-1.003 0-1.802-.285-2.371-.865A2.82 2.812 0 0 1 8 6.38a2.835 2.828 0 0 1-.476.648c-.569.58-1.368.865-2.371.865-.57 0-1.082-.07-1.511-.254l-.02.101v3.714c.366.282 2.381 1.25 4.376 1.25M6.917 3.347c-.17-.18-.558-.36-1.472-.259-.892.099-1.294.353-1.499.611-.216.272-.323.689-.323 1.356 0 .693.113 1.022.27 1.197.142.158.454.33 1.262.33.746 0 1.171-.204 1.433-.47.275-.282.46-.722.54-1.356.102-.816-.033-1.218-.211-1.409m3.635-.259c-.913-.101-1.302.08-1.47.26-.179.19-.315.592-.212 1.408.08.634.265 1.074.54 1.356.262.266.687.47 1.434.47.807 0 1.12-.172 1.262-.33.156-.175.269-.504.269-1.197 0-.667-.108-1.084-.324-1.356-.204-.258-.606-.512-1.499-.61Z"/><path d="M6.469 8.765a.656.655 0 0 1 .656.654v1.31a.656.655 0 0 1-1.313 0V9.42a.656.655 0 0 1 .657-.654Zm3.718.654v1.31a.656.655 0 0 1-1.312 0V9.42a.656.655 0 0 1 1.313 0z"/></svg><span class="agent-name">GitHub Copilot<small>GitHub</small></span><span class="agent-what">L’agent de GitHub, avec le routage de modèle Auto et ses modes Agent, Plan et Autopilot.</span><span class="agent-more">Détails</span></a></div>
+        <div class="agent-table"><a class="agent-row" href="agents.html#agent-claude"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" /></svg><span class="agent-name">Claude Code<small>Anthropic</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a> <a class="agent-row" href="agents.html#agent-codex"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" /></svg><span class="agent-name">Codex<small>OpenAI</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a> <a class="agent-row" href="agents.html#agent-opencode"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M4 1h16v22H4V1zm4 4v14h8V5H8z" /><path d="M8 10h8v9H8z" opacity="0.3" /></svg><span class="agent-name">OpenCode<small>Open source</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a> <a class="agent-row" href="agents.html#agent-grok"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" /></svg><span class="agent-name">Grok Build<small>xAI</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a> <a class="agent-row" href="agents.html#agent-antigravity"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z"/></svg><span class="agent-name">Antigravity<small>Google</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a> <a class="agent-row" href="agents.html#agent-copilot"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.998 14C4.006 14 1.11 11.457 1 10.728v-1.7c.074-.549.592-1.472 1.39-1.803l.031-.19a4 4 0 0 1 .11-.534c-.176-.444-.222-.946-.222-1.446 0-.759.112-1.544.606-2.168.507-.64 1.308-.98 2.384-1.1 1.055-.117 1.98.03 2.576.667q.066.07.121.144a2 2 0 0 1 .126-.144c.596-.638 1.52-.784 2.576-.667 1.076.12 1.877.46 2.383 1.1.495.624.607 1.41.607 2.168 0 .5-.047 1.002-.223 1.446.058.199.086.374.11.534l.033.19c.808.336 1.332 1.284 1.392 1.829v1.634C15 11.356 12.068 14 7.998 14m0-1.296c1.995 0 4.011-.969 4.377-1.25V7.738l-.02-.1c-.429.182-.94.253-1.511.253-1.003 0-1.802-.285-2.371-.865A2.82 2.812 0 0 1 8 6.38a2.835 2.828 0 0 1-.476.648c-.569.58-1.368.865-2.371.865-.57 0-1.082-.07-1.511-.254l-.02.101v3.714c.366.282 2.381 1.25 4.376 1.25M6.917 3.347c-.17-.18-.558-.36-1.472-.259-.892.099-1.294.353-1.499.611-.216.272-.323.689-.323 1.356 0 .693.113 1.022.27 1.197.142.158.454.33 1.262.33.746 0 1.171-.204 1.433-.47.275-.282.46-.722.54-1.356.102-.816-.033-1.218-.211-1.409m3.635-.259c-.913-.101-1.302.08-1.47.26-.179.19-.315.592-.212 1.408.08.634.265 1.074.54 1.356.262.266.687.47 1.434.47.807 0 1.12-.172 1.262-.33.156-.175.269-.504.269-1.197 0-.667-.108-1.084-.324-1.356-.204-.258-.606-.512-1.499-.61Z"/><path d="M6.469 8.765a.656.655 0 0 1 .656.654v1.31a.656.655 0 0 1-1.313 0V9.42a.656.655 0 0 1 .657-.654Zm3.718.654v1.31a.656.655 0 0 1-1.312 0V9.42a.656.655 0 0 1 1.313 0z"/></svg><span class="agent-name">GitHub Copilot<small>GitHub</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></div>
       </div>
     </section>
 
@@ -147,15 +218,15 @@
     <section class="section capabilities" id="capabilities" aria-labelledby="capabilities-title">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="capabilities-title">Tout ce qui entoure l’agent.</h2>
-          <p>Les agents écrivent le code. Sillage s’occupe du reste : branches, contexte, relecture, planification et coûts, à ton bureau ou sur ton téléphone.</p>
+          <h2 id="capabilities-title">Du premier prompt à la fusion.</h2>
+          <p>Donne une branche à chaque agent, relis le diff et fusionne quand tu veux. Dans Sillage, la conversation et le code restent côte à côte.</p>
         </div>
       </div>
       <!-- The names of the catalog's features, drifting. Decoration: scripts/site-currents.mjs fills it. -->
       <div class="currents" aria-hidden="true">
         <!-- currents -->
         <div class="current"><div class="current-run"><span>Six agents de code natifs</span><span>Changer d’agent sans repartir de zéro</span><span>Sous-agents et travail de fond, sous tes yeux</span><span>Un espace de travail qui se fait oublier</span><span>Des raccourcis clavier pour ce que tu répètes</span><span>Un explorateur de fichiers à côté de la conversation</span><span>Historique Git et revue de code</span><span>Suivre une branche jusqu’à la livraison</span><span>Tes commandes récurrentes, à un clic</span><span>Images, audio et vidéo en contexte</span><span>Lancer des sessions depuis le board</span><span>Des topics pour les sessions et les cartes</span><span>Consignes de projet partagées</span><span>Serveurs MCP au même endroit</span><span>Des agents qui trouvent le skill qu’il leur faut</span><span>Ton propre navigateur, prêté aux agents</span><span>Gérer les installations des agents</span><span>Travail déclenché par webhook</span><span>Reprendre après une limite d’usage</span><span>Un mur des sessions pour le travail en parallèle</span><span>Comprendre la consommation de tokens</span><span>Faire un retour et commenter les runs</span><span>Garder la base de données sous contrôle</span><span>Liens publics pour les conversations</span><span>Présenter un benchmark</span><span>Accès privé depuis tes appareils</span><span>Lire ce qu’apporte une mise à jour</span></div><div class="current-run"><span>Six agents de code natifs</span><span>Changer d’agent sans repartir de zéro</span><span>Sous-agents et travail de fond, sous tes yeux</span><span>Un espace de travail qui se fait oublier</span><span>Des raccourcis clavier pour ce que tu répètes</span><span>Un explorateur de fichiers à côté de la conversation</span><span>Historique Git et revue de code</span><span>Suivre une branche jusqu’à la livraison</span><span>Tes commandes récurrentes, à un clic</span><span>Images, audio et vidéo en contexte</span><span>Lancer des sessions depuis le board</span><span>Des topics pour les sessions et les cartes</span><span>Consignes de projet partagées</span><span>Serveurs MCP au même endroit</span><span>Des agents qui trouvent le skill qu’il leur faut</span><span>Ton propre navigateur, prêté aux agents</span><span>Gérer les installations des agents</span><span>Travail déclenché par webhook</span><span>Reprendre après une limite d’usage</span><span>Un mur des sessions pour le travail en parallèle</span><span>Comprendre la consommation de tokens</span><span>Faire un retour et commenter les runs</span><span>Garder la base de données sous contrôle</span><span>Liens publics pour les conversations</span><span>Présenter un benchmark</span><span>Accès privé depuis tes appareils</span><span>Lire ce qu’apporte une mise à jour</span></div></div>
-        <div class="current"><div class="current-run"><span>Conversations qui te suivent</span><span>Références entre conversations</span><span>Un composeur agencé à ta façon</span><span>Rechercher dans toutes tes conversations</span><span>Dictée qui connaît ton projet</span><span>Dossiers au-delà du dépôt</span><span>Un point de reprise autour de chaque tour</span><span>Nettoyer le travail terminé</span><span>Prévisualiser ce que construit l’agent</span><span>Une place pour chaque projet</span><span>Relier le travail connexe</span><span>Sessions qui se coordonnent</span><span>Mémoire de projet d’une session à l’autre</span><span>Se connecter aux serveurs MCP hébergés</span><span>Choisir les outils des agents</span><span>Plusieurs comptes par agent</span><span>Tâches d’agent planifiées</span><span>Maintenance des issues GitHub</span><span>Une API pour les tâches</span><span>Savoir quand une session a besoin de toi</span><span>Comparer les modèles sur le même travail</span><span>Savoir ce qui tourne sur ta machine</span><span>Exports de conversation qui fonctionnent hors ligne</span><span>Liens de démo pour un aperçu</span><span>Sillage Desktop</span><span>Une app web installable, avec notifications push</span><span>Mises à jour de Desktop dans l’app</span></div><div class="current-run"><span>Conversations qui te suivent</span><span>Références entre conversations</span><span>Un composeur agencé à ta façon</span><span>Rechercher dans toutes tes conversations</span><span>Dictée qui connaît ton projet</span><span>Dossiers au-delà du dépôt</span><span>Un point de reprise autour de chaque tour</span><span>Nettoyer le travail terminé</span><span>Prévisualiser ce que construit l’agent</span><span>Une place pour chaque projet</span><span>Relier le travail connexe</span><span>Sessions qui se coordonnent</span><span>Mémoire de projet d’une session à l’autre</span><span>Se connecter aux serveurs MCP hébergés</span><span>Choisir les outils des agents</span><span>Plusieurs comptes par agent</span><span>Tâches d’agent planifiées</span><span>Maintenance des issues GitHub</span><span>Une API pour les tâches</span><span>Savoir quand une session a besoin de toi</span><span>Comparer les modèles sur le même travail</span><span>Savoir ce qui tourne sur ta machine</span><span>Exports de conversation qui fonctionnent hors ligne</span><span>Liens de démo pour un aperçu</span><span>Sillage Desktop</span><span>Une app web installable, avec notifications push</span><span>Mises à jour de Desktop dans l’app</span></div></div>
+        <div class="current"><div class="current-run"><span>Conversations qui te suivent</span><span>Références entre conversations</span><span>Un composeur agencé à ta façon</span><span>Rechercher dans toutes tes conversations</span><span>Dictée et mode vocal</span><span>Dossiers au-delà du dépôt</span><span>Un point de reprise autour de chaque tour</span><span>Nettoyer le travail terminé</span><span>Prévisualiser ce que construit l’agent</span><span>Une place pour chaque projet</span><span>Relier le travail connexe</span><span>Sessions qui se coordonnent</span><span>Mémoire de projet d’une session à l’autre</span><span>Se connecter aux serveurs MCP hébergés</span><span>Choisir les outils des agents</span><span>Plusieurs comptes par agent</span><span>Tâches d’agent planifiées</span><span>Maintenance des issues GitHub</span><span>Une API pour les tâches</span><span>Savoir quand une session a besoin de toi</span><span>Comparer les modèles sur le même travail</span><span>Savoir ce qui tourne sur ta machine</span><span>Exports de conversation qui fonctionnent hors ligne</span><span>Liens de démo pour un aperçu</span><span>Sillage Desktop</span><span>Une app web installable, avec notifications push</span><span>Mises à jour de Desktop dans l’app</span></div><div class="current-run"><span>Conversations qui te suivent</span><span>Références entre conversations</span><span>Un composeur agencé à ta façon</span><span>Rechercher dans toutes tes conversations</span><span>Dictée et mode vocal</span><span>Dossiers au-delà du dépôt</span><span>Un point de reprise autour de chaque tour</span><span>Nettoyer le travail terminé</span><span>Prévisualiser ce que construit l’agent</span><span>Une place pour chaque projet</span><span>Relier le travail connexe</span><span>Sessions qui se coordonnent</span><span>Mémoire de projet d’une session à l’autre</span><span>Se connecter aux serveurs MCP hébergés</span><span>Choisir les outils des agents</span><span>Plusieurs comptes par agent</span><span>Tâches d’agent planifiées</span><span>Maintenance des issues GitHub</span><span>Une API pour les tâches</span><span>Savoir quand une session a besoin de toi</span><span>Comparer les modèles sur le même travail</span><span>Savoir ce qui tourne sur ta machine</span><span>Exports de conversation qui fonctionnent hors ligne</span><span>Liens de démo pour un aperçu</span><span>Sillage Desktop</span><span>Une app web installable, avec notifications push</span><span>Mises à jour de Desktop dans l’app</span></div></div>
         <div class="current"><div class="current-run"><span>Une file de messages et un guidage en direct</span><span>Activité des outils, à ton rythme de lecture</span><span>Une barre d’état à ton choix</span><span>Une palette de commandes qui agit</span><span>Un peu de lecture pendant que les agents travaillent</span><span>Un éditeur qui suit le travail</span><span>Travail en parallèle, worktrees séparés</span><span>Terminaux dans ton espace de travail</span><span>Accès Git et GitHub pour les agents</span><span>Cartes locales et issues GitHub</span><span>Garder la conversation avec sa tâche</span><span>Agir sur tes autres projets</span><span>Une bibliothèque de skills partagée</span><span>Intégrations proposées par les agents</span><span>Un navigateur pour les agents, suivi en direct</span><span>Renouveler la connexion d’un CLI depuis Sillage</span><span>Vérifier d’abord, réveiller l’agent au besoin</span><span>Décisions pour les tâches autonomes</span><span>Brancher tes propres outils sur Sillage</span><span>Ce qu’une session a coûté et utilisé</span><span>Comparer les productions, pas seulement les chiffres</span><span>Voir ce que fait la machine</span><span>Relire avant de partager</span><span>Partager un benchmark complet</span><span>Sillage Server</span><span>Un premier projet guidé</span></div><div class="current-run"><span>Une file de messages et un guidage en direct</span><span>Activité des outils, à ton rythme de lecture</span><span>Une barre d’état à ton choix</span><span>Une palette de commandes qui agit</span><span>Un peu de lecture pendant que les agents travaillent</span><span>Un éditeur qui suit le travail</span><span>Travail en parallèle, worktrees séparés</span><span>Terminaux dans ton espace de travail</span><span>Accès Git et GitHub pour les agents</span><span>Cartes locales et issues GitHub</span><span>Garder la conversation avec sa tâche</span><span>Agir sur tes autres projets</span><span>Une bibliothèque de skills partagée</span><span>Intégrations proposées par les agents</span><span>Un navigateur pour les agents, suivi en direct</span><span>Renouveler la connexion d’un CLI depuis Sillage</span><span>Vérifier d’abord, réveiller l’agent au besoin</span><span>Décisions pour les tâches autonomes</span><span>Brancher tes propres outils sur Sillage</span><span>Ce qu’une session a coûté et utilisé</span><span>Comparer les productions, pas seulement les chiffres</span><span>Voir ce que fait la machine</span><span>Relire avant de partager</span><span>Partager un benchmark complet</span><span>Sillage Server</span><span>Un premier projet guidé</span></div></div>
         <!-- /currents -->
       </div>
@@ -181,8 +252,8 @@
           <div class="tile-art" aria-hidden="true"><svg viewBox="0 0 280 190" focusable="false"><rect class="art-node" x="24" y="48" width="112" height="74" rx="7"/><path class="art-line art-round" d="M12 133h136"/><circle class="any-ack" cx="80" cy="85" r="22"/><use class="art-brand" href="#m-sillage" x="64" y="69" width="32" height="32"/><rect class="art-node" x="204" y="36" width="54" height="108" rx="11"/><path class="art-line art-round" d="M223 47h16"/><use class="art-brand" href="#m-sillage" x="219" y="80" width="24" height="24"/><circle class="any-tap" cx="231" cy="124" r="6"/><path class="art-line art-dash" d="M142 78C162 54 184 54 200 74"/><path class="any-pulse any-out" pathLength="100" d="M142 78C162 54 184 54 200 74"/><path class="any-pulse any-back" pathLength="100" d="M200 74C184 54 162 54 142 78"/><circle class="any-ping" cx="254" cy="40" r="6.5"/><g class="any-dot"><circle class="art-dot-accent" cx="254" cy="40" r="6.5"/></g></svg></div>
           <div class="tile-text">
             <h3>Réponds de n’importe où.</h3>
-            <p>Les sessions continuent sur l’hôte. Réponds à une question depuis ton téléphone.</p>
-            <ul class="tile-links"><li><a href="features.html#persistent-sessions">Sessions persistantes</a></li><li><a href="features.html#remote-access">Accès distant</a></li><li><a href="features.html#notifications">Notifications push <span class="tile-tag">Server</span></a></li><li><a href="features.html#decisions">Décisions</a></li><li><a href="features.html#usage-resume">Reprise après limite</a></li><li><a href="features.html#attention">Sons et compteur d’onglet</a></li></ul>
+            <p>Réponds depuis ton téléphone ou parle à ton agent les mains libres et écoute sa réponse.</p>
+            <ul class="tile-links"><li><a href="features.html#persistent-sessions">Sessions persistantes</a></li><li><a href="features.html#remote-access">Accès distant</a></li><li><a href="features.html#dictation">Mode vocal</a></li><li><a href="features.html#notifications">Notifications push <span class="tile-tag">Server</span></a></li><li><a href="features.html#decisions">Décisions</a></li><li><a href="features.html#usage-resume">Reprise après limite</a></li><li><a href="features.html#attention">Sons et compteur d’onglet</a></li></ul>
           </div>
         </article>
         <article class="tile">
@@ -210,9 +281,11 @@
           </div>
         </article>
         <article class="tile tile-catalog">
-          <div class="tile-art tile-figure" aria-hidden="true"><span>80</span></div>
+          <div class="tile-art tile-figure" aria-hidden="true">
+            <i></i><i></i><span>80</span><i></i><i></i>
+          </div>
           <div class="tile-text">
-            <h3>Et 41 de plus.</h3>
+            <h3>Et 40 de plus.</h3>
             <p>Cherche parmi les 80 fonctionnalités, avec ce qui marche dans Desktop, dans Server ou dans les deux.</p>
             <p class="tile-cta"><a class="link" href="features.html">Ouvrir le catalogue</a></p>
           </div>
@@ -224,7 +297,13 @@
       <div class="film wrap">
         <div class="film-text">
           <h2 id="film-title">Fais le tour.</h2>
-          <p>Son développeur te montre Sillage en moins de huit minutes : une vraie session, de la carte à l’aperçu, neuf agents à la fois, puis tout ce qu’il y a autour. Commenté, avec sous-titres.</p>
+          <p>Le développeur de Sillage te montre une vraie session en moins de huit minutes, avec sous-titres.</p>
+          <ol class="film-chapters">
+            <li><button type="button" data-chapter="preview"><span>0:32</span>Du ticket à l’aperçu</button></li>
+            <li><button type="button" data-chapter="parallel"><span>1:59</span>Neuf agents en parallèle</button></li>
+            <li><button type="button" data-chapter="board"><span>4:01</span>Le board et les automatisations</button></li>
+            <li><button type="button" data-chapter="editions"><span>6:29</span>Desktop ou Server ?</button></li>
+          </ol>
           <p class="film-also"><a class="film-link" href="../film/sillage-film.mp4" data-film-open="film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg>Ou le film de deux minutes <small>en musique, sans voix</small></a></p>
         </div>
         <div class="film-stage">
@@ -238,31 +317,54 @@
     <section class="section" id="how" aria-labelledby="how-title">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="how-title">Ce qui tourne où.</h2>
-          <p>Sillage tourne sur la machine de ton choix et y pilote les CLI officiels des agents. Tes projets et tes conversations restent sur cette machine, et les agents joignent leurs fournisseurs comme d’habitude.</p>
+          <h2 id="how-title">Où reste ton code ?</h2>
+          <p>Tu choisis la machine qui conserve tes projets et tes conversations. Chaque agent se connecte directement à son fournisseur.</p>
         </div>
-        <ol class="flow">
-          <li>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M6 18h6M9 14v4"/><rect x="17" y="9" width="5" height="10" rx="1.2"/></svg>
-            <h3>Tes écrans</h3>
-            <p>La fenêtre de Desktop, ou un navigateur sur ton ordinateur portable, ton téléphone ou ta tablette.</p>
-          </li>
-          <li class="flow-core">
-            <svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79ZM23 79C47 79 39 21 65 21H78C54 21 62 79 36 79ZM42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>
-            <h3>Sillage</h3>
-            <p>Desktop sur ton ordinateur, ou Server sur une machine que tu contrôles. Projets, conversations, board et mémoire sont stockés dans sa base de données locale.</p>
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m6.5 9 3 3-3 3M12 15h5"/></svg>
-            <h3>Les CLI des agents</h3>
-            <p>Claude Code, Codex, OpenCode, Grok Build, Antigravity et Copilot CLI tournent sur la même machine, dans tes dépôts Git.</p>
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.6 4.5 4.5 0 0 0 7 18.5Z"/></svg>
-            <h3>Leurs fournisseurs</h3>
-            <p>Chaque CLI se connecte avec ton compte ou ta clé API et appelle son propre fournisseur. Sillage n’est pas un proxy et n’a aucun modèle à lui.</p>
-          </li>
-        </ol>
+        <div class="flow-map">
+          <ol class="flow">
+            <li>
+              <h3><a href="guide/remote-access.html">Tes écrans</a></h3>
+              <p>Avec l’accès à distance, reprends sur ton téléphone une session ouverte dans Desktop ou le navigateur.</p>
+            </li>
+            <li>
+              <h3><a href="download.html#compare">Sillage</a></h3>
+              <p>La machine qui héberge tes dépôts Git conserve aussi tes conversations, tes cartes et la mémoire.</p>
+            </li>
+            <li>
+              <h3><a href="agents.html">CLI des agents</a></h3>
+              <p>Les agents lisent les fichiers et exécutent les commandes sur la même machine que Sillage.</p>
+            </li>
+            <li>
+              <h3><a href="security.html#leaves">Les fournisseurs</a></h3>
+              <p>Chaque CLI envoie tes demandes et du code à son fournisseur avec ton compte ou ta clé API.</p>
+            </li>
+          </ol>
+          <svg class="flow-route" viewBox="0 0 1440 300" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <defs>
+              <g id="mooring">
+                <circle r="7" stroke="var(--wake)" fill="var(--paper)" stroke-width="2"/>
+                <circle r="3" fill="var(--signal)"/>
+              </g>
+            </defs>
+            <path d="M180 280H1260" stroke="var(--wake)" stroke-dasharray="3 7" opacity=".65" stroke-width="2"/>
+            <path class="course" pathLength="3" d="M180 280H1260" stroke="var(--wake)" stroke-width="2" stroke-dasharray="3"/>
+            <use href="#mooring" x="180" y="280"/>
+            <use href="#mooring" x="540" y="280"/>
+            <use href="#mooring" x="900" y="280"/>
+            <use href="#mooring" x="1260" y="280"/>
+            <g class="traveller">
+              <g transform="translate(0 280) scale(.8)">
+                <path d="M-53 4h16m23 9h30M24 7h30M-36 8h20m-18 -14h-18" stroke="var(--wake)" stroke-width="2" opacity=".62"/>
+                <path d="M-29 -6Q0 -2 31 -8L21 3H-17Z" fill="#182f76" stroke="var(--wake)" stroke-width="1.7"/>
+                <path d="M-19 -2H16M-6 7H9" stroke="#fff" stroke-width="2"/>
+                <path d="M1 -5V-54M-20 -6L1 -49L22 -8" stroke="var(--ink)" stroke-width="1.6"/>
+                <path d="M-1 -49Q-23 -29 -27 -10L-1 -14Z" fill="var(--signal)" stroke="#ff6b25" stroke-width="1.5"/>
+                <path d="M4 -44L24 -11L4 -14Q8 -31 4 -44Z" fill="#fff" stroke="#354bd4" stroke-width="1.6"/>
+                <path d="M1 -54L-15 -51L1 -48Z" fill="var(--signal)"/>
+              </g>
+            </g>
+          </svg>
+        </div>
         <p class="flow-foot"><a class="link" href="security.html">Ce qui reste sur ta machine, et ce qui en sort</a></p>
       </div>
     </section>
@@ -270,26 +372,35 @@
     <section class="section band band-left" id="get" aria-labelledby="get-title">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="get-title">Deux façons de le faire tourner.</h2>
-          <p>Les deux ont les mêmes projets, agents, board et outils Git. Leurs données restent séparées, et tu peux utiliser l’un, l’autre ou les deux.</p>
+          <h2 id="get-title">Où installer Sillage ?</h2>
+          <p>Les deux éditions offrent les mêmes outils pour tes projets, tes agents et Git. Chacune garde ses propres données. <a class="link" href="download.html#compare">Comparer les éditions</a></p>
         </div>
         <div class="install">
           <div class="install-way">
-            <h3>Desktop, sur ton ordinateur</h3>
-            <p>Une app avec son propre serveur et son propre runtime Node. Rien à configurer ; elle se met à jour toute seule.</p>
-            <div class="install-list"><a data-asset="mac-arm64.dmg" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-mac-arm64.dmg"><span>macOS</span><span>Apple Silicon, .dmg · <span data-asset-size="mac-arm64.dmg">190 Mo</span></span></a> <a data-asset="win-x64.exe" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-win-x64.exe"><span>Windows</span><span>x64, .exe · <span data-asset-size="win-x64.exe">159 Mo</span></span></a> <a href="download.html#install-desktop"><span>Linux</span><span>.deb ou AppImage, x64 ou arm64</span></a></div>
-            <a class="link" href="download.html#install-desktop">Tous les paquets et les notes pour le premier lancement</a>
+            <picture class="cabin cabin-desktop">
+              <source srcset="../art/cabin-dark.svg" media="(prefers-color-scheme: dark)">
+              <img src="../art/cabin-light.svg" width="960" height="640" alt="" loading="lazy" decoding="async">
+            </picture>
+            <h3>Desktop</h3>
+            <p>Travaille sur ton ordinateur. L’application te guide au premier lancement et gère les mises à jour.</p>
+            <a class="button button-primary" href="download.html#install-desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Télécharger Desktop</a>
+            <div class="install-list"><a data-asset="mac-arm64.dmg" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-mac-arm64.dmg"><span>macOS</span><span>Apple Silicon, .dmg · <span data-asset-size="mac-arm64.dmg">193 Mo</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a> <a data-asset="win-x64.exe" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-win-x64.exe"><span>Windows</span><span>x64, .exe · <span data-asset-size="win-x64.exe">162 Mo</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a> <a href="download.html?platform=linux#install-desktop"><span>Linux</span><span>.deb ou AppImage, x64 ou arm64</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></div>
+            <a class="link" href="guide/install-desktop.html">Guide d’installation de Desktop</a>
           </div>
           <div class="install-way">
-            <h3>Server, sur une machine que tu contrôles</h3>
-            <p>Un service en arrière-plan sur Linux ou sur un Mac Apple Silicon. Les agents continuent de travailler quand tu fermes le navigateur, et tu y accèdes depuis n’importe quel appareil.</p>
+            <picture class="cabin cabin-server">
+              <source srcset="../art/cabin-dark.svg" media="(prefers-color-scheme: dark)">
+              <img src="../art/cabin-light.svg" width="960" height="640" alt="" loading="lazy" decoding="async">
+            </picture>
+            <h3>Server</h3>
+            <p>Lance tes agents sur Linux ou un Mac Apple Silicon. Ferme ton navigateur et reprends sur un autre appareil.</p>
             <div class="command">
               <pre><code id="home-install-command">curl -fsSL https://<wbr>raw.githubusercontent.com/<wbr>MarlBurroW/<wbr>sillage/<wbr>main/<wbr>install.sh | bash</code></pre>
               <button class="copy-button" type="button" data-copy="#home-install-command" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button>
             </div>
             <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
             <div class="install-list"><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#docker"><span>Docker</span><span>Image amd64 et arm64</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md"><span>Kubernetes</span><span>Chart Helm</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/windows.md"><span>Windows</span><span>Via WSL2</span></a></div>
-            <a class="link" href="download.html#install">Prérequis, guides et accès distant</a>
+            <a class="link" href="download.html#install">Installer Server et y accéder à distance</a>
           </div>
         </div>
       </div>
@@ -312,7 +423,7 @@
           <details><summary>Puis-je l’utiliser depuis mon téléphone ?</summary><p>Oui. Ouvre Sillage Server dans le navigateur de ton téléphone, ou active l’accès distant dans Desktop, qui passe par Tailscale. Desktop doit rester ouvert ; Server tourne comme un service. Dans les deux cas, la machine hôte doit rester éveillée. Les notifications push sont disponibles dans l’édition Server.</p></details>
           <details><summary>Puis-je partager mon serveur avec une équipe ?</summary><p>Server gère plusieurs comptes et des projets partagés pour des personnes de confiance. Les agents tournent sous le même compte système : ce n’est donc pas un environnement isolé pour des utilisateurs en qui tu n’as pas confiance. Place-le derrière un VPN ou une adresse HTTPS protégée. <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/remote-access.md">Guide d’accès à distance</a></p></details>
           <details><summary>Comment fonctionnent les mises à jour ?</summary><p>Desktop cherche une nouvelle version sur GitHub au démarrage puis toutes les quatre heures, la télécharge en arrière-plan et l’installe quand tu choisis <strong>Redémarrer et mettre à jour</strong>. Server se met à jour depuis Réglages › À propos ou en relançant la commande d’installation, et garde les deux versions précédentes sur le disque. Avec Docker, récupère une image plus récente.</p></details>
-          <details><summary>Sillage est-il mature ?</summary><p>Jeune, et il évolue vite : <!-- release-count -->64<!-- /release-count --> versions depuis juillet 2026, chacune listée avec ses notes. Une bonne partie de Sillage est construite depuis Sillage lui-même, donc ses parcours de tous les jours sont utilisés en permanence. Les bugs et les imperfections vont dans les issues GitHub.</p><a class="link" href="changelog.html">Lire les nouveautés</a></details>
+          <details><summary>Sillage est-il mature ?</summary><p>Jeune, et il évolue vite : <!-- release-count -->70<!-- /release-count --> versions depuis juillet 2026, chacune listée avec ses notes. Une bonne partie de Sillage est construite depuis Sillage lui-même, donc ses parcours de tous les jours sont utilisés en permanence. Les bugs et les imperfections vont dans les issues GitHub.</p><a class="link" href="changelog.html">Lire les nouveautés</a></details>
         </div>
       </div>
     </section>
@@ -322,7 +433,7 @@
         <div>
           <h2 id="why-title" class="sr-only">Pourquoi Sillage existe</h2>
           <blockquote>« Je voulais un seul endroit, sur un serveur à moi, où reprendre un projet depuis mon téléphone, sans transporter d’ordinateur portable ni garder le fil d’une douzaine de terminaux. »</blockquote>
-          <a class="signature" href="https://github.com/MarlBurroW"><img src="../avatar-marlburrow.jpg" alt="" width="44" height="44" loading="lazy"><span><strong>MarlBurroW</strong><small>Créateur de Sillage</small></span></a>
+          <a class="signature" href="https://github.com/MarlBurroW"><img src="../avatar-marlburrow.jpg" alt="" width="56" height="56" loading="lazy"><span><strong>MarlBurroW</strong><small>Créateur de Sillage</small></span></a>
         </div>
         <div class="origin-text">
           <p>Je voulais aussi garder les agents que j’utilisais déjà. Sillage fait tourner leurs outils natifs et leur donne un espace de travail commun : projets, board, consignes et mémoire. Une session peut retrouver une décision antérieure et laisser du contexte à l’agent suivant, même quand je change de CLI.</p>
@@ -331,7 +442,8 @@
       </div>
     </section>
     <section class="section closing" aria-labelledby="closing-title">
-      <div class="next-step wrap">
+      <div class="next-step wrap landing">
+        <div class="harbour" aria-hidden="true"></div>
         <div><h2 id="closing-title">Essaie Sillage sur ta prochaine tâche.</h2><p>Gratuit et open source. Installe l’app de bureau, ou mets Sillage sur un serveur que tu contrôles.</p></div>
         <div class="next-actions"><a class="button button-primary" href="download.html#install-desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Télécharger l’app</a> <a class="button button-secondary" href="download.html#install">Installer sur un serveur</a> <a class="film-link" href="#tour" data-film-open="tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg>Faire le tour <small>7 min 30</small></a></div>
       </div>
@@ -343,7 +455,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>
@@ -386,13 +498,65 @@
     </div>
     <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
   </footer>
-  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture d’écran du produit">
-    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Agrandir</button><button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  <dialog class="zoom-dialog gallery-viewer" data-zoom-dialog aria-label="Capture d’écran du produit">
+    <div class="viewer-toolbar">
+      <button type="button" class="icon-button" data-zoom-prev aria-keyshortcuts="ArrowLeft" aria-label="Capture précédente"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+      <span class="viewer-position" data-zoom-position></span>
+      <button type="button" class="icon-button" data-zoom-next aria-keyshortcuts="ArrowRight" aria-label="Capture suivante"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+      <p data-zoom-title role="status"></p>
+      <div class="viewer-layout">
+        <button type="button" class="icon-button" data-view="computer" title="Vue ordinateur" aria-label="Vue ordinateur" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3.5" width="20" height="13.5" rx="2"/><path d="M12 17v3.5M7.5 20.5h9"/></svg></button>
+        <button type="button" class="icon-button" data-view="phone" title="Vue téléphone" aria-label="Vue téléphone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg></button>
+      </div>
+      <button type="button" class="icon-button" data-zoom-share title="Copier le lien de la capture" aria-label="Copier le lien de la capture"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.5-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.71"/></svg></button>
+      <span class="share-status" role="status"></span>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg> <span>Agrandir</span></button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="zoom-viewport">
+      <img data-zoom-image alt="">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+    </div>
   </dialog>
   <dialog class="film-dialog" data-film-dialog aria-labelledby="film-dialog-title">
-    <div class="viewer-toolbar"><p id="film-dialog-title"><span data-film-title="tour">Le tour de Sillage</span><span data-film-title="film" hidden>Sillage en deux minutes</span></p><button class="icon-button" type="button" data-dialog-close aria-label="Fermer la vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="film-modal-content"></div>
+    <div class="viewer-toolbar"><p id="film-dialog-title"><span data-film-title="tour">Le tour de Sillage</span><span data-film-title="film" hidden>Sillage en deux minutes</span></p>
+      <div class="tour-position" hidden>
+        <div class="tour-wave" hidden>
+          <input type="range" min="0" step="1" value="0" aria-label="Avancer ou reculer dans la démo">
+          <span aria-hidden="true" hidden></span>
+        </div>
+        <button type="button" class="tour-share" title="Copier un lien vers ce passage"><span class="sr-only">Copier un lien vers ce passage</span> <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.5-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.71"/></svg> <span data-time>0:00</span></button>
+        <span class="tour-status" role="status"></span>
+      </div>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Fermer la vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="cinema">
+      <div class="film-modal-content"></div>
+      <aside class="tour-tools" aria-label="Explorer la démo" data-tabs hidden>
+        <div class="tabs" role="tablist" aria-label="Explorer la démo">
+          <button type="button" role="tab" id="chapters-tab" aria-controls="tour-chapters" aria-selected="true">Chapitres</button>
+          <button type="button" role="tab" id="text-tab" aria-controls="tour-text" aria-selected="false" tabindex="-1">Transcription</button>
+        </div>
+        <div id="tour-chapters" role="tabpanel" aria-labelledby="chapters-tab">
+          <ol class="tour-scenes">
+            <li><button type="button"><span>0:00</span>Introduction</button></li>
+          </ol>
+        </div>
+        <div id="tour-text" role="tabpanel" aria-labelledby="text-tab" hidden>
+          <div class="tour-find">
+            <label>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+              <input type="search" aria-label="Rechercher dans la transcription" aria-keyshortcuts="/" placeholder="Chercher dans la vidéo" autocomplete="off" spellcheck="false">
+            </label>
+            <button type="button" class="icon-button" data-follow aria-label="Suivre la lecture" title="Suivre la lecture" aria-pressed="true">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5h14M5 19h14M10 12h10"/><path d="m3 9 4 3-4 3z" fill="currentColor"/></svg>
+            </button>
+          </div>
+          <p class="tour-loading" role="status">Chargement des sous-titres…</p>
+          <p class="tour-missing" role="status" hidden>La transcription est indisponible. Tu peux toujours regarder la vidéo.</p>
+          <p class="tour-empty" role="status" hidden>Aucun passage trouvé.</p>
+          <div class="tour-cues"></div>
+        </div>
+      </aside>
+    </div>
   </dialog>
 </body>
 </html>

@@ -1,5 +1,5 @@
 ---
-source: b94144c87dc7
+source: ddf10c33b615
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -49,7 +49,7 @@ Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> po
 - **Reprendre ou retirer** : sur un message en file, {{ui:queued.edit}} le remet dans le composeur, et {{ui:queued.remove}} l'enlève.
 - **Interrompre** : clique sur {{ui:composer.interrupt}}. Le texte que tu as tapé reste dans le champ.
 
-Infléchir un tour dépend du CLI : Claude Code, Codex, OpenCode et Grok Build le gèrent. Google Antigravity et GitHub Copilot CLI non : leur composeur ne propose que la file et l'interruption.
+Tu peux infléchir un tour avec Claude Code, Codex, OpenCode et Grok Build. GitHub Copilot CLI le permet à partir de la version 1.0.125. Les versions antérieures gardent le message en file d'attente. Avec Google Antigravity, tu peux mettre un message en file ou interrompre le tour.
 
 Après un redémarrage, un message dont la livraison n'a pas pu être confirmée affiche {{ui:queued.uncertain}} (ou {{ui:queued.held}}). Utilise {{ui:queued.resume}} ou {{ui:queued.resend}} pour le livrer ; le renvoyer peut faire agir l'agent deux fois sur la même demande.
 

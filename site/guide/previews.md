@@ -11,7 +11,7 @@ When an agent starts a dev server (Vite, Next, Django and the like), you can loo
 
 How it works depends on the edition:
 
-| | Desktop | Server, preview domain set | Server, no domain |
+| Feature | Desktop | Server, preview domain set | Server, no domain |
 | --- | --- | --- | --- |
 | **Preview** tab | Works at once, on the loopback address | Works | Explains that previews are not set up |
 | Element picking | No | Yes | No |

@@ -15,9 +15,9 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=credible-1">
-  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sillage">
   <meta property="og:locale" content="en_US">
@@ -28,7 +28,8 @@
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../main.js?v=trace-4" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -52,7 +53,7 @@
     </div>
   </header>
   <main id="main">
-    <header class="guide-hero">
+    <header class="guide-hero" data-section="automation">
       <div class="guide-hero-inner wrap">
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-automation">Automation</a></p>
@@ -61,13 +62,21 @@
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
+          <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Where to find it</span><span>Desktop and Server</span></button>
+          <div id="guide-facts">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Project views</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Automations</span></span></li></ul></div>
           <dl class="guide-card-meta"><div><dt>Who</dt><dd>Anyone working in the project (owner or member) creates tasks. A task is edited, run, paused or deleted by its creator or the project's owner; other members see it and its run history. Agents can create tasks themselves when the schedules tool family is on.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+          </div>
         </aside>
       </div>
     </header>
     <div class="guide-page wrap">
-      <nav class="guide-nav" aria-label="Guide pages"><details class="guide-nav-fold"><summary>All guide pages</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group" open><summary>Automation</summary><ul><li><a href="scheduled-tasks.html" aria-current="page">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group" open><summary>Automation</summary><ul><li><a href="scheduled-tasks.html" aria-current="page">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></nav>
+      <nav class="guide-nav" aria-label="Guide pages">
+        <div class="guide-search-slot"></div>
+        <details class="guide-nav-fold" name="guide-menu"><summary>Guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group" open><summary>Automation</summary><ul><li><a href="scheduled-tasks.html" aria-current="page">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details>
+        <details class="guide-section-fold" name="guide-menu"><summary>On this page</summary><ol><li><a href="#find-the-automations-of-a-project">Find the automations of a project</a></li><li><a href="#create-a-task">Create a task</a></li><li><a href="#runs-in-time-windows">Runs in time windows</a></li><li><a href="#check-first-wake-the-agent-when-needed">Check first, wake the agent when needed</a></li><li><a href="#follow-a-task-and-its-runs">Follow a task and its runs</a></li></ol></details>
+        <div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group" open><summary>Automation</summary><ul><li><a href="scheduled-tasks.html" aria-current="page">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div>
+      </nav>
       <article class="guide-article">
         <div class="guide-body">
 <p>A scheduled task runs a prompt at times you choose, with nobody at the keyboard: a daily look at
@@ -77,12 +86,12 @@ run. A check script can decide beforehand whether the run is needed at all.</p>
 <p>The host must be awake and Sillage running when a task is due. On Desktop, quitting the app or
 putting the computer to sleep means no runs.</p>
 <figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: The automations view of a project, with a weekly task and its run history"><picture><source srcset="../screenshots/schedule-dark.webp 1600w, ../screenshots/schedule-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/schedule-light.webp" srcset="../screenshots/schedule-light.webp 1600w, ../screenshots/schedule-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="The automations view of a project, with a weekly task and its run history" loading="lazy" decoding="async"></picture></button><figcaption>The automations view of a project, with a weekly task and its run history</figcaption></figure>
-<h2 id="find-the-automations-of-a-project">Find the automations of a project<a class="anchor" href="#find-the-automations-of-a-project" aria-label="Link to this section">#</a></h2>
+<h2 id="find-the-automations-of-a-project" data-alternate="trouver-les-automatisations-d-un-projet">Find the automations of a project<a class="anchor" href="#find-the-automations-of-a-project" aria-label="Link to this section">#</a></h2>
 <p>Open the project and choose <span class="ui-path"><span class="ui">Automations</span></span> in its views bar. The page lists the
 project's tasks, with when each runs, its next and last run, and its limits. The sessions that
 runs open stay out of the project's session list: they are grouped under their task, in its run
 history.</p>
-<h2 id="create-a-task">Create a task<a class="anchor" href="#create-a-task" aria-label="Link to this section">#</a></h2>
+<h2 id="create-a-task" data-alternate="creer-une-tache">Create a task<a class="anchor" href="#create-a-task" aria-label="Link to this section">#</a></h2>
 <ol>
 <li>
 <p>In <span class="ui-path"><span class="ui">Automations</span></span>, click <span class="ui-path"><span class="ui">New automation</span></span>.</p>
@@ -140,7 +149,7 @@ you the link to its session. A run can
 also change the cadence of its own task, and nothing else, if its prompt tells it to pace itself:
 check again sooner when something is moving, later when nothing is. The change shows in the run's
 session, and the task card shows the new cadence.</p>
-<h2 id="runs-in-time-windows">Runs in time windows<a class="anchor" href="#runs-in-time-windows" aria-label="Link to this section">#</a></h2>
+<h2 id="runs-in-time-windows" data-alternate="executer-dans-des-plages-horaires">Runs in time windows<a class="anchor" href="#runs-in-time-windows" aria-label="Link to this section">#</a></h2>
 <p><span class="ui-path"><span class="ui">Windows</span></span> places runs inside windows rather than at fixed times. Each
 window chooses its days, its hours (or <span class="ui-path"><span class="ui">All day</span></span>) and how its runs are spread:</p>
 <ul>
@@ -159,7 +168,7 @@ will use, and <span class="ui-path"><span class="ui">Draw other times</span></sp
 <a href="appearance-and-preferences.html#language-time-zone-and-time-format">time zone</a> when you create the
 task, shown next to the list; if yours is another one when you later edit the task, the form offers
 to switch.</p>
-<h2 id="check-first-wake-the-agent-when-needed">Check first, wake the agent when needed<a class="anchor" href="#check-first-wake-the-agent-when-needed" aria-label="Link to this section">#</a></h2>
+<h2 id="check-first-wake-the-agent-when-needed" data-alternate="verifier-d-abord-reveiller-l-agent-si-besoin">Check first, wake the agent when needed<a class="anchor" href="#check-first-wake-the-agent-when-needed" aria-label="Link to this section">#</a></h2>
 <p>A check is a script Sillage runs before each run of a scheduled task (webhook automations have
 none). The run only costs a session when there is something to do: a new version, a changed file, a
 failing test. A recurring watch then uses tokens only when it finds something.</p>
@@ -186,19 +195,19 @@ last time. <code>SILLAGE_FIRED_AT</code>, <code>SILLAGE_TRIGGER</code>, <code>SI
 </thead>
 <tbody>
 <tr>
-<td>0</td>
+<th scope="row">0</th>
 <td>Wake the agent, with the script's output</td>
 </tr>
 <tr>
-<td>10</td>
+<th scope="row">10</th>
 <td>Nothing to do: no session, the first output line is the reason</td>
 </tr>
 <tr>
-<td>11</td>
+<th scope="row">11</th>
 <td>Notify you with what the script prints (a title line, or JSON), no session</td>
 </tr>
 <tr>
-<td>Anything else</td>
+<th scope="row">Anything else</th>
 <td>An error: nothing runs</td>
 </tr>
 </tbody>
@@ -224,7 +233,7 @@ click <span class="ui-path"><span class="ui">Approve</span></span>. Until then r
 script later, it needs your approval again. The script runs on the server with your account's
 rights, outside any session.</p>
 </aside>
-<h2 id="follow-a-task-and-its-runs">Follow a task and its runs<a class="anchor" href="#follow-a-task-and-its-runs" aria-label="Link to this section">#</a></h2>
+<h2 id="follow-a-task-and-its-runs" data-alternate="suivre-une-tache-et-ses-executions">Follow a task and its runs<a class="anchor" href="#follow-a-task-and-its-runs" aria-label="Link to this section">#</a></h2>
 <p>Each task card has:</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Run now</span></span>, to fire it by hand. It is refused while a run is in progress.</li>
@@ -256,13 +265,28 @@ automatically. See <a href="usage-limits.html">usage limits</a>.</p>
       <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#find-the-automations-of-a-project">Find the automations of a project</a></li><li><a href="#create-a-task">Create a task</a></li><li><a href="#runs-in-time-windows">Runs in time windows</a></li><li><a href="#check-first-wake-the-agent-when-needed">Check first, wake the agent when needed</a></li><li><a href="#follow-a-task-and-its-runs">Follow a task and its runs</a></li></ol></div></aside>
     </div>
   </main>
+  <button type="button" class="guide-search-open" aria-haspopup="dialog" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+    <span>Search the guide</span>
+    <kbd></kbd>
+  </button>
+  <dialog class="guide-search" aria-label="Search the guide">
+    <div class="guide-query">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="search" role="combobox" aria-controls="guide-results" aria-expanded="false" aria-autocomplete="list" aria-label="Search the guide" placeholder="Search the guide" autofocus autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button type="button" data-dialog-close>Close</button>
+    </div>
+    <p class="guide-search-status" role="status" aria-live="polite"></p>
+    <ul id="guide-results" class="guide-results" role="listbox" aria-label="Search results"></ul>
+    <a class="link guide-browse" href="../docs.html#guides">Browse by topic</a>
+  </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">
       <div class="footer-brand">
         <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 December 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>

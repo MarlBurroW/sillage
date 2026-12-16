@@ -13,9 +13,9 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=credible-1">
-  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sillage">
   <meta property="og:locale" content="en_US">
@@ -26,8 +26,8 @@
   <meta property="og:image" content="https://usesillage.dev/og/download.png">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="pages.js?v=wake-8" defer onerror="document.querySelector('[data-platform-filter]').hidden = true"></script>
+  <script src="main.js?v=trace-4" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="pages.js?v=trace-4" defer onerror="document.querySelector('[data-platform-filter]').hidden = true"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -45,52 +45,56 @@
       <div class="nav-actions">
         <a class="lang-switch" href="fr/download.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
         <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
-        <a class="button button-small button-primary" href="download.html">Get Sillage</a>
+        <a class="button button-small button-primary" href="download.html" aria-current="page">Get Sillage</a>
         <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
   </header>
   <main id="main">
-<section class="page-intro wrap">
+    <section class="page-intro wrap">
       <h1>Download Sillage</h1>
-      <p class="lede">Desktop is an app on your computer. Server is a service on a host you control, reachable from any device. Both are free; you bring your own agent accounts.</p>
-      <p class="page-intro-meta"><span>Latest release: <!-- latest-release --><a href="changelog.html#v0.55.0">v0.55.0</a>, <time datetime="2026-12-05">5 December 2026</time><!-- /latest-release --></span><a class="link" href="changelog.html">What changed</a></p>
+      <p class="lede">Free and open source for macOS, Windows and Linux.</p>
+      <p class="page-intro-meta"><span>Latest release: <!-- latest-release --><a href="changelog.html#v0.61.0">v0.61.0</a>, <time datetime="2026-12-12">12 December 2026</time><!-- /latest-release --></span><a class="link" href="changelog.html">What changed</a></p>
     </section>
 
     <section class="editions wrap" data-tabs aria-label="Choose your Sillage edition">
       <div class="tabs" role="tablist" aria-label="Sillage editions">
-        <button type="button" role="tab" id="edition-desktop-tab" aria-controls="install-desktop" aria-selected="true" disabled><span>Desktop <small>an app on your computer</small></span></button>
-        <button type="button" role="tab" id="edition-server-tab" aria-controls="install" aria-selected="false" tabindex="-1" disabled><span>Server <small>a service on your host</small></span></button>
+        <button type="button" role="tab" id="edition-desktop-tab" aria-controls="install-desktop" aria-selected="true" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="14" rx="2"/><path d="M12 17.5v3M8 20.5h8"/></svg><span>Desktop <small>an app on your computer</small></span></button>
+        <button type="button" role="tab" id="edition-server-tab" aria-controls="install" aria-selected="false" tabindex="-1" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="19" height="7" rx="2"/><rect x="2.5" y="14" width="19" height="7" rx="2"/><path d="M6 6.5h.5m-.5 11h.5M14 6.5h4m-4 11h4"/></svg><span>Server <small>a service on your host</small></span></button>
       </div>
 
+      <div class="install-share" hidden>
+        <button type="button" class="copy-link" title="Copy installation link" aria-label="Copy installation link"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.5-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.71"/></svg></button>
+        <span class="share-status" role="status"></span>
+      </div>
       <div class="edition-panel" id="install-desktop" role="tabpanel" aria-labelledby="edition-desktop-tab">
         <div class="edition-intro">
           <h2>Sillage Desktop</h2>
-          <p>A native window, guided setup and in-app updates. The app includes its own server and Node runtime, so there is no server to configure.</p>
+          <p>Get guided setup and in-app updates. No server to configure.</p>
         </div>
         <div class="platform-filter" data-platform-filter role="group" aria-label="Filter desktop downloads">
-          <button type="button" data-platform="all" aria-pressed="true">All downloads</button><button type="button" data-platform="mac" aria-pressed="false">macOS</button><button type="button" data-platform="windows" aria-pressed="false">Windows</button><button type="button" data-platform="linux" aria-pressed="false">Linux</button>
+          <button type="button" data-platform="all" aria-pressed="true">All</button><button type="button" data-platform="mac" aria-pressed="false">macOS</button><button type="button" data-platform="windows" aria-pressed="false">Windows</button><button type="button" data-platform="linux" aria-pressed="false">Linux</button>
         </div>
         <div class="download-options package-grid">
           <section class="package-group" data-platform-group="mac" aria-labelledby="package-mac-title">
             <div class="package-heading"><h3 id="package-mac-title">macOS</h3><p>Apple Silicon only</p></div>
             <div class="package-links">
-              <a class="package-link" data-asset="mac-arm64.dmg" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-mac-arm64.dmg"><span><strong>Download for Apple Silicon</strong><small>.dmg · <span data-asset-size="mac-arm64.dmg">190 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
+              <a class="package-link" data-asset="mac-arm64.dmg" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-mac-arm64.dmg"><span><strong>Download for Apple Silicon</strong><small>.dmg · <span data-asset-size="mac-arm64.dmg">193 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
             </div>
           </section>
           <section class="package-group" data-platform-group="windows" aria-labelledby="package-windows-title">
             <div class="package-heading"><h3 id="package-windows-title">Windows</h3><p>x64 PCs</p></div>
             <div class="package-links">
-              <a class="package-link" data-asset="win-x64.exe" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-win-x64.exe"><span><strong>Download for Windows x64</strong><small>.exe installer · <span data-asset-size="win-x64.exe">159 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
+              <a class="package-link" data-asset="win-x64.exe" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-win-x64.exe"><span><strong>Download for Windows x64</strong><small>.exe installer · <span data-asset-size="win-x64.exe">162 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
             </div>
           </section>
           <section class="package-group" data-platform-group="linux" aria-labelledby="package-linux-title">
             <div class="package-heading"><h3 id="package-linux-title">Linux</h3><p>Pick your distribution and processor</p></div>
             <div class="package-links">
-              <a class="package-link" data-asset="linux-amd64.deb" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-amd64.deb"><span><strong>Debian and Ubuntu, x64</strong><small>.deb · <span data-asset-size="linux-amd64.deb">148 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
-              <a class="package-link" data-asset="linux-arm64.deb" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-arm64.deb"><span><strong>Debian and Ubuntu, arm64</strong><small>.deb · <span data-asset-size="linux-arm64.deb">142 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
-              <a class="package-link" data-asset="linux-x86_64.AppImage" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-x86_64.AppImage"><span><strong>Other distributions, x64</strong><small>AppImage · <span data-asset-size="linux-x86_64.AppImage">195 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
-              <a class="package-link" data-asset="linux-arm64.AppImage" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-arm64.AppImage"><span><strong>Other distributions, arm64</strong><small>AppImage · <span data-asset-size="linux-arm64.AppImage">196 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
+              <a class="package-link" data-asset="linux-amd64.deb" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-amd64.deb"><span><strong>Debian and Ubuntu, x64</strong><small>.deb · <span data-asset-size="linux-amd64.deb">150 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
+              <a class="package-link" data-asset="linux-arm64.deb" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-arm64.deb"><span><strong>Debian and Ubuntu, arm64</strong><small>.deb · <span data-asset-size="linux-arm64.deb">145 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
+              <a class="package-link" data-asset="linux-x86_64.AppImage" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-x86_64.AppImage"><span><strong>Other distributions, x64</strong><small>AppImage · <span data-asset-size="linux-x86_64.AppImage">198 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
+              <a class="package-link" data-asset="linux-arm64.AppImage" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-arm64.AppImage"><span><strong>Other distributions, arm64</strong><small>AppImage · <span data-asset-size="linux-arm64.AppImage">199 MB</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
             </div>
           </section>
         </div>
@@ -100,9 +104,9 @@
             <p>The app brings its own server and Node.js runtime. Git is the one thing to install yourself, except with the .deb, which installs it.</p>
           </div>
           <dl class="facts">
-            <div><dt>macOS</dt><dd>macOS 13 Ventura or later, on Apple Silicon. Git comes with Apple’s Command Line Tools.</dd></div>
-            <div><dt>Windows</dt><dd>Windows 10 or 11 on x64. Install Git for Windows: Sillage and Claude Code use its Git and its Bash.</dd></div>
-            <div><dt>Linux</dt><dd>x64 or arm64, on Ubuntu 22.04, Debian 12 or a later distribution.</dd></div>
+            <div data-platform-note="mac"><dt>macOS</dt><dd>macOS 13 Ventura or later, on Apple Silicon. Git comes with Apple’s Command Line Tools.</dd></div>
+            <div data-platform-note="windows"><dt>Windows</dt><dd>Windows 10 or 11 on x64. Install Git for Windows: Sillage and Claude Code use its Git and its Bash.</dd></div>
+            <div data-platform-note="linux"><dt>Linux</dt><dd>x64 or arm64, on Ubuntu 22.04, Debian 12 or a later distribution.</dd></div>
             <div><dt>Agents</dt><dd>Install the CLIs from the app, then sign in with your own accounts. A CLI already installed on the computer is picked up.</dd></div>
             <div><dt>Memory</dt><dd>Sillage itself needs little. Each running session uses what its CLI needs: a Claude Code session takes 400 to 500 MB.</dd></div>
           </dl>
@@ -113,9 +117,9 @@
             <p>The apps are not signed yet, and Sillage needs Git. Each system has one or two things to know.</p>
           </div>
           <div class="rows">
-            <details><summary>macOS: Git and the first-open permission</summary><p>Move Sillage from the disk image to Applications. Install Apple’s Command Line Tools if Git is missing. The app is not notarized yet; macOS may require <strong>System Settings › Privacy &amp; Security › Open Anyway</strong> on first launch.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#macos">macOS setup guide</a></details>
-            <details><summary>Windows: Git and SmartScreen</summary><p>Install Git for Windows, then run the Sillage installer. Installation is per user. The app is not signed yet, so SmartScreen may show a first-run warning; the guide explains the <strong>More info › Run anyway</strong> step.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#windows">Windows setup guide</a></details>
-            <details><summary>Linux: choosing the package</summary><p>On Debian or Ubuntu, use the .deb package: it installs Git and the AppArmor profile Chromium’s sandbox needs on recent Ubuntu versions. AppImage is there for other distributions. Choose x64 or arm64 to match your processor.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#linux">Linux setup guide</a></details>
+            <details data-platform-note="mac"><summary>macOS: Git and the first-open permission</summary><p>Move Sillage from the disk image to Applications. Install Apple’s Command Line Tools if Git is missing. The app is not notarized yet; macOS may require <strong>System Settings › Privacy &amp; Security › Open Anyway</strong> on first launch.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#macos">macOS setup guide</a></details>
+            <details data-platform-note="windows"><summary>Windows: Git and SmartScreen</summary><p>Install Git for Windows, then run the Sillage installer. Installation is per user. The app is not signed yet, so SmartScreen may show a first-run warning; the guide explains the <strong>More info › Run anyway</strong> step.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#windows">Windows setup guide</a></details>
+            <details data-platform-note="linux"><summary>Linux: choosing the package</summary><p>On Debian or Ubuntu, use the .deb package: it installs Git and the AppArmor profile Chromium’s sandbox needs on recent Ubuntu versions. AppImage is there for other distributions. Choose x64 or arm64 to match your processor.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#linux">Linux setup guide</a></details>
             <details><summary>Reaching Desktop from your phone</summary><p>Enable private Tailscale access in Desktop’s Remote access settings. The app must remain open and the computer awake.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#remote-access">Remote access for Desktop</a></details>
           </div>
         </div>
@@ -124,7 +128,7 @@
       <div class="edition-panel" id="install" role="tabpanel" aria-labelledby="edition-server-tab">
         <div class="edition-intro">
           <h2>Sillage Server</h2>
-          <p>Install Sillage on a host you control. The background service keeps agents working when you close the browser, as long as the host stays awake.</p>
+          <p>Run agents on your own machine, even with the browser closed.</p>
         </div>
         <div class="server-install">
           <div class="server-lead">
@@ -180,10 +184,27 @@
           <h2 id="comparison-title">Desktop or Server</h2>
           <p>The workspace is the same. What differs is where it runs and how you reach it.</p>
         </div>
-        <p class="table-help">Scroll sideways to compare both editions.</p>
-        <div class="table-scroll comparison-scroll" tabindex="0" role="region" aria-label="Desktop and Server comparison">
+        <div class="table-scroll comparison-scroll" role="region" aria-label="Desktop and Server comparison">
           <table>
-            <thead><tr><th scope="col">How you work</th><th scope="col">Desktop</th><th scope="col">Server</th></tr></thead>
+            <thead>
+              <tr>
+                <th scope="col">How you work</th>
+                <th scope="col">
+                  <picture class="cabin cabin-desktop">
+                    <source srcset="art/cabin-dark.svg" media="(prefers-color-scheme: dark)">
+                    <img src="art/cabin-light.svg" width="960" height="640" alt="" loading="lazy" decoding="async">
+                  </picture>
+                  <a class="link" href="#install-desktop">Desktop</a>
+                </th>
+                <th scope="col">
+                  <picture class="cabin cabin-server">
+                    <source srcset="art/cabin-dark.svg" media="(prefers-color-scheme: dark)">
+                    <img src="art/cabin-light.svg" width="960" height="640" alt="" loading="lazy" decoding="async">
+                  </picture>
+                  <a class="link" href="#install">Server</a>
+                </th>
+              </tr>
+            </thead>
             <tbody>
               <tr><th scope="row">Projects, agents, board and Git</th><td>Included</td><td>Included</td></tr>
               <tr><th scope="row">Where it runs</th><td>Inside the desktop app</td><td>A background service</td></tr>
@@ -212,7 +233,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 December 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>

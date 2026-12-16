@@ -15,9 +15,9 @@
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="alternate" type="application/atom+xml" title="Versions de Sillage" href="https://github.com/MarlBurroW/sillage/releases.atom">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=credible-1">
-  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sillage">
   <meta property="og:locale" content="fr_FR">
@@ -28,8 +28,8 @@
   <meta property="og:image" content="https://usesillage.dev/og/fr/changelog.png">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../changelog.js?v=credible-1" defer onerror="document.querySelector('[data-changelog-search]').hidden = true"></script>
+  <script src="../main.js?v=trace-4" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../changelog.js?v=trace-1" defer onerror="document.querySelector('[data-changelog-search]').hidden = true"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -48,33 +48,172 @@
   <main id="main">
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Nouveautés</h1>
-      <p class="lede">Ce qui a changé à chaque version, la plus récente en premier. Desktop et Server sont construits à partir du même code et sortent ensemble.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->64 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.55.0, est sortie le <time datetime="2026-12-05">5 décembre 2026</time>.<!-- /changelog:stats --></p>
-      <div class="page-intro-meta"><a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Suivre les versions avec le flux Atom</a> <a class="link" href="https://github.com/MarlBurroW/sillage/releases">Les paquets de chaque version</a></div>
-      <div class="changelog-search" data-changelog-search>
-        <div class="catalog-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><label class="sr-only" for="release-search">Chercher dans les versions</label><input type="search" id="release-search" placeholder="Chercher dans les versions" autocomplete="off" spellcheck="false" aria-controls="changelog-list" aria-keyshortcuts="/"><kbd class="search-key" aria-hidden="true">/</kbd><button type="button" data-clear-search aria-label="Effacer la recherche" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
-        <p id="release-search-status" class="changelog-results" role="status" aria-live="polite"></p>
-      </div>
+      <p class="lede">Découvre ce qui a changé dans Desktop et Server depuis ta dernière mise à jour.</p>
+      <p class="changelog-stats"><!-- changelog:stats -->70 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.61.0, est sortie le <time datetime="2026-12-12">12 décembre 2026</time>.<!-- /changelog:stats --></p>
+      <div class="page-intro-meta"><a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Flux Atom</a> <a class="link" href="https://github.com/MarlBurroW/sillage/releases">Tous les téléchargements</a></div>
     </section>
-    <div class="changelog wrap">
-      <nav class="changelog-jump" aria-label="Versions par mois"><!-- changelog:months --><a href="#month-2026-12">Décembre 2026</a><a href="#month-2026-11">Novembre 2026</a><a href="#month-2026-10">Octobre 2026</a><a href="#month-2026-09">Septembre 2026</a><a href="#month-2026-08">Août 2026</a><a href="#month-2026-07">Juillet 2026</a><!-- /changelog:months --></nav>
-      <div class="changelog-list" id="changelog-list">
+    <div class="catalog-container" id="releases">
+      <div class="catalog-controls changelog-search" data-changelog-search>
+        <div class="wrap">
+          <div class="catalog-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><label class="sr-only" for="release-search">Chercher dans les notes</label><input type="search" id="release-search" placeholder="Chercher dans les notes" autocomplete="off" spellcheck="false" aria-controls="changelog-list" aria-keyshortcuts="/"><kbd class="search-key" aria-hidden="true">/</kbd><button type="button" data-clear-search aria-label="Effacer la recherche" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
+          <label class="edition-filter"><span class="sr-only">Voir les changements depuis ta version</span><select id="release-since" aria-controls="changelog-list"><option value="">Toutes les versions</option></select></label>
+          <p id="release-search-status" class="changelog-results" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <nav class="changelog-jump wrap" aria-label="Versions par mois"><!-- changelog:months --><a href="#month-2026-12">Décembre 2026</a><a href="#month-2026-11">Novembre 2026</a><a href="#month-2026-10">Octobre 2026</a><a href="#month-2026-09">Septembre 2026</a><a href="#month-2026-08">Août 2026</a><a href="#month-2026-07">Juillet 2026</a><!-- /changelog:months --></nav>
+      <div class="changelog-list wrap" id="changelog-list">
         <!-- changelog:releases -->
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
-          <h2 class="month-heading" id="month-2026-12-title">Décembre 2026 <span>7 versions</span></h2>
+          <h2 class="month-heading" id="month-2026-12-title">Décembre 2026 <span>13 versions</span></h2>
+          <article class="release-entry" id="v0.61.0" aria-labelledby="v0.61.0-title">
+            <header class="release-meta">
+              <h3 id="v0.61.0-title"><a href="#v0.61.0">Version 0.61.0</a></h3>
+              <time datetime="2026-12-12">12 décembre 2026</time><span class="release-latest">Dernière</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Parle à un agent les mains libres, réponds à une question sans quitter le mur d’Activité et choisis les modèles OpenCode proposés dans Sillage.</p>
+              <div class="release-notes">
+                <h4>Voix et dictée</h4>
+                <ul><li>Ouvre le mode vocal à côté du micro. Parle et marque une pause pour envoyer ton message. Sillage lit la réponse à voix haute à mesure qu’elle arrive et garde la conversation dans le fil.</li><li>Pour te relire avant l’envoi, utilise la dictée. Tu vois maintenant le texte apparaître pendant que tu parles et tu peux configurer un fournisseur depuis le micro. Une clé API ElevenLabs, Mistral ou Google donne accès aux deux modes.</li><li>La langue, le fuseau horaire et le format de l’heure se règlent désormais sur la même page dans les réglages généraux.</li></ul>
+                <h4>Activité et sessions</h4>
+                <ul><li>Clique sur une tuile pour ouvrir la conversation complète par-dessus le mur. Réponds à une question ou accorde une permission, puis ferme la conversation pour retrouver ta vue.</li><li>Un bandeau personnalisable au-dessus des tuiles affiche les quotas de tes abonnements. Survole une jauge pour voir quand chaque quota repart à zéro. Les jauges en direct de Codex indiquent maintenant les bonnes échéances.</li><li>Une branche bleue signale le travail à fusionner. Un nuage vert indique que la fusion est faite en local et qu’il reste à pousser.</li></ul>
+                <h4>Modèles et agents</h4>
+                <ul><li>Recherche un modèle dans chaque sélecteur et consulte la taille de sa fenêtre de contexte quand elle est connue. Connecte les fournisseurs OpenCode, ajoute des comptes ou une adresse d’API personnalisée et choisis les modèles proposés par chaque fournisseur.</li><li>Suis la sortie Bash de Claude Code pendant l’exécution de la commande. Ses commentaires entre deux appels d’outils apparaissent désormais dans le fil comme des messages.</li><li>Envoie une précision pendant que GitHub Copilot CLI travaille. Les versions compatibles la reçoivent pendant le tour en cours. Avec les anciennes versions, elle reste en file d’attente.</li></ul>
+                <h4>Corrections</h4>
+                <ul><li>Remonte le fil pendant que l’agent écrit sans être ramené en bas. Les blocs de code colorés restent en place et la sélection reste visible sur la ligne active de l’éditeur.</li><li>Arrêter un tour ne bloque plus les messages en attente. Au redémarrage, Sillage clôt les tours interrompus qui semblaient encore actifs.</li><li>Un navigateur resté ouvert après une session ne bloque plus son profil. L’image Docker de Server inclut désormais les bibliothèques nécessaires aux navigateurs des agents.</li></ul>
+                <h4>CLI</h4>
+                <ul><li>Sillage cible Claude Code 2.1.346, Codex 0.177.3, OpenCode 2.5.1 et GitHub Copilot CLI 1.0.125.</li></ul>
+              </div>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.61.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.60.0...v0.61.0">Changements depuis la v0.60.0</a></p>
+            </div>
+          </article>
+          <article class="release-entry" id="v0.60.0" aria-labelledby="v0.60.0-title">
+            <header class="release-meta">
+              <h3 id="v0.60.0-title"><a href="#v0.60.0">Version 0.60.0</a></h3>
+              <time datetime="2026-12-09">9 décembre 2026</time>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Les agents montrent des maquettes HTML en direct dans leurs réponses, toutes les demandes qui t’attendent sont des cartes construites de la même façon, un jeton git manquant se demande dans la conversation, et le serveur a plus de mémoire et dit quand il en manque.</p>
+              <div class="release-notes">
+                <h4>Maquettes dans le fil</h4>
+                <ul><li>Demande le design d’un élément et l’agent peut le montrer dans sa réponse, en direct : survole-le, clique dessus, ouvre ses menus. Ni serveur de dev ni domaine d’aperçu : ça marche pareil sur Desktop et sur Server.</li><li>Plusieurs pistes partagent une carte, montrées une à la fois à leur vraie taille, en clair ou en sombre, en largeur téléphone ou agrandies. Je prends celle-ci écrit ton choix dans ton message, et tu peux choisir une partie de la maquette pour la décrire. Rien n’est envoyé à ta place.</li><li>Chaque message garde la maquette telle qu’elle était quand l’agent l’a montrée. La page tourne à part de Sillage, sans ta session, et ne charge scripts, styles, polices et images que depuis quelques CDN publics.</li></ul>
+                <h4>Cartes de demande</h4>
+                <ul><li>Permissions, questions, plans, saisies MCP, propositions de serveur MCP et de skill, connexions et offres de navigateur partagent un même cadre : ce qui est demandé et pourquoi, la réponse principale d’abord, la sortie en dernier. Un liseré coloré signale que ta réponse est attendue ; une fois donnée, la carte se replie sur ce qui a été décidé.</li><li>Une proposition de serveur MCP montre tout ce qu’elle lancerait ou appellerait, son formulaire à un clic. Envoyer reste disponible et dit ce qui manque.</li></ul>
+                <h4>Accès git</h4>
+                <ul><li>Quand un push, un fetch ou un clone en https échoue faute de jeton, ou parce qu’il manque un droit au jeton, l’agent t’en demande un par une carte dans la conversation. GitHub et GitLab ouvrent leur page de jeton avec les droits nécessaires déjà cochés. Le jeton va, chiffré, dans ton Accès git, l’agent ne le voit jamais, et il réessaie.</li></ul>
+                <h4>Composeur et fichiers</h4>
+                <ul><li>Les cartes choisies avec <code>#</code> et les sessions choisies avec <code>@@</code> s’affichent <code>#12</code> et par le titre de la session dans le champ, avec leur aperçu au survol. L’agent reçoit toujours la référence exacte.</li><li>Un fichier ouvert ne garde plus un ancien texte quand un agent l’écrit pendant que l’onglet charge ou enregistre, ou pendant une coupure de connexion.</li></ul>
+                <h4>Serveur</h4>
+                <ul><li>Corrige une boucle de plantages : le déplacement des images des journaux et l’allègement des sessions archivées pouvaient charger d’un coup plus que la mémoire du serveur, et le faire redémarrer sans fin.</li><li>La limite de mémoire propre au serveur passe de 256 Mo (512 Mo dans Docker) à 1 Go, réglée par <code>SILLAGE_HEAP_MB</code>. Docker la prend avec la nouvelle image. Sous Linux et macOS, relance le script d’installation pour l’obtenir : la mise à jour depuis l’interface garde l’ancienne limite. Desktop n’est pas concerné.</li><li>Quand le serveur manque de mémoire, les administrateurs reçoivent une notification. Ressources montre la mémoire du serveur face à sa limite, et le changement exact pour l’augmenter sur ton installation.</li><li>Aucune migration ni nouvelle dépendance.</li></ul>
+                <h4>CLI</h4>
+                <ul><li>Cible Codex 0.175.0, OpenCode 2.5.0 et GitHub Copilot CLI 1.0.123.</li></ul>
+              </div>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.60.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.59.0...v0.60.0">Changements depuis la v0.59.0</a></p>
+            </div>
+          </article>
+          <article class="release-entry" id="v0.59.0" aria-labelledby="v0.59.0-title">
+            <header class="release-meta">
+              <h3 id="v0.59.0-title"><a href="#v0.59.0">Version 0.59.0</a></h3>
+              <time datetime="2026-12-08">8 décembre 2026</time>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Le navigateur de l’agent fonctionne ou dit pourquoi il ne peut pas, chaque conversation a ses propres onglets et sait qui a la main, les connexions faites dans le panneau se gardent, et le code cité dans le fil s’ouvre, s’aperçoit et se cite à ses lignes.</p>
+              <div class="release-notes">
+                <h4>Navigateur de l’agent</h4>
+                <ul><li>Quand le navigateur est proposé dans le panneau, la session reçoit ses outils. Le paquet MCP s’installe tout seul dès que le navigateur est activé quelque part, et les sessions lancées sans lui le reçoivent en cours de route (Claude tout de suite, les autres CLI à la fin du tour). Si l’agent ne peut toujours pas joindre le navigateur du panneau, un bandeau dit pourquoi, avec le seul contrôle qui règle le problème : Donner l’accès à l’agent, installer le moteur ou réessayer.</li><li>Les onglets appartiennent à une conversation. Son panneau les montre, son agent les voit quel que soit celui qui les a ouverts, et deux conversations d’un même profil regardent deux onglets différents en même temps. Une page que tu prépares est confiée à l’agent telle quelle, et il en est prévenu à son message suivant.</li><li>On sait désormais qui a la main. Agir dans la page la prend, et les actions de l’agent sur la page attendent que tu la rendes, que tu envoies un message ou que tu partes ; le panneau montre l’agent au travail ou toi aux commandes, avec le seul bouton qui bascule.</li><li>Les connexions faites dans le navigateur propre d’une conversation se gardent : Garder mes connexions… déplace les sites choisis dans un profil nouveau ou existant, et la conversation y continue, sur la même page. Fermer ce navigateur sans les avoir gardées demande confirmation. Le menu des profils du panneau liste les sites de chaque profil.</li><li>Face à un formulaire de connexion, l’agent appelle <code>request_browser_signin</code> : une carte dans le fil ouvre la page dans le panneau, tu te connectes, tu réponds C’est fait, je suis connecté, et l’agent reprend.</li><li>Les adresses tapées se complètent comme dans un navigateur (<code>localhost:3000</code> s’ouvre en http), les navigations échouées sont signalées, et chaque compte choisit le Moteur de recherche de ses barres d’adresse.</li><li>Un membre qui lit une conversation travaillant dans le profil du propriétaire n’en reçoit plus la vue en direct, qui pilotait les connexions personnelles du propriétaire.</li></ul>
+                <h4>Références de code</h4>
+                <ul><li>Un lien <code>chemin:42</code> ou <code>chemin:42-60</code> dans le fil ouvre le fichier à cette ligne ou cette plage, et le <code>#L42-L60</code> de GitHub marche aussi. Le survoler en montre les lignes ; au téléphone, un toucher épingle l’aperçu.</li><li>Une plage de lignes écrite seule sur sa ligne affiche ces lignes dans le fil, telles qu’elles étaient à la fin du tour, marquées Modifié depuis quand le fichier a bougé.</li><li>Dans un diff, sélectionne des lignes par leurs numéros, ou du texte dans l’éditeur, puis Citer dans le message. Chaque citation attend au-dessus du composeur avec un commentaire facultatif : plusieurs font une revue en un seul message.</li></ul>
+                <h4>Conversation</h4>
+                <ul><li>Quand la recherche dans le fil est ouverte, un clic replie de nouveau un bloc de réflexion.</li><li>L’infobulle des détails de session réunit le titre et l’usage du contexte dans un même en-tête.</li></ul>
+                <h4>CLI</h4>
+                <ul><li>Cible GitHub Copilot CLI 1.0.122, Grok Build 1.0.106 et OpenCode 2.4.6.</li></ul>
+                <h4>Serveur</h4>
+                <ul><li>La migration 0099 ajoute les sites auxquels un profil de navigateur semble connecté. Aucune nouvelle dépendance.</li></ul>
+              </div>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.59.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.58.0...v0.59.0">Changements depuis la v0.58.0</a></p>
+            </div>
+          </article>
+          <article class="release-entry" id="v0.58.0" aria-labelledby="v0.58.0-title">
+            <header class="release-meta">
+              <h3 id="v0.58.0-title"><a href="#v0.58.0">Version 0.58.0</a></h3>
+              <time datetime="2026-12-07">7 décembre 2026</time>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Les liens du fil ouvrent les fichiers qu’un agent cite, où qu’ils soient ; un service en cours se relance en un clic ; et l’app Desktop n’installe plus une mise à jour déjà dépassée par une version plus récente.</p>
+              <details class="release-more"><summary>Toutes les notes de la v0.58.0</summary><div class="release-notes">
+                <h4>Fichiers</h4>
+                <ul><li>Le dossier des médias de chaque conversation devient son dossier de sorties. Les agents y rangent ce qu’ils produisent pour toi hors du projet, comme des captures, des rendus, des exports ou des rapports, et citent son chemin au lieu d’en coller le contenu dans le fil. Tout fichier qu’il contient s’ouvre dans le panneau, où les lecteurs de la conversation peuvent le lire, le copier, le modifier ou le télécharger.</li><li>Un chemin de fichier dans le fil s’ouvre aussi depuis les dossiers rattachés au projet et, sauf si un admin le désactive, depuis n’importe où sur la machine, hors <code>/proc</code>, <code>/sys</code>, <code>/dev</code> et <code>/run</code>. Le nouveau réglage est Réglages › Fichiers › Fichiers hors des projets, activé par défaut, comme l’explorateur qui ouvrait déjà n’importe quel dossier. Désactivé, ces liens et les dossiers libres de l’explorateur sont refusés avec une erreur qui nomme le réglage, et les agents le savent, pour pouvoir t’y renvoyer.</li></ul>
+                <h4>Actions du projet</h4>
+                <ul><li>Relancer sort du menu : tant qu’un service tourne, un bouton Relancer à côté d’Arrêter le relance en un clic. Sous systemd, le menu garde Suivre le journal.</li></ul>
+                <h4>Desktop</h4>
+                <ul><li>À partir de cette version, une mise à jour qui attend d’être installée ne cache plus une version plus récente. L’app continue de vérifier toutes les quatre heures et télécharge la nouvelle version à sa place, et À propos vérifie tout de suite quand la page affiche une version plus récente que celle qui attend. Jusqu’ici, quand deux versions sortaient à peu d’intervalle, l’app installait la première et proposait la seconde après le redémarrage.</li><li>Sur macOS, préparer une mise à jour par-dessus une autre restée d’un téléchargement précédent, après un plantage ou un échange raté, n’échoue plus avec <code>ENOTEMPTY</code> sur <code>Contents/Resources</code>.</li></ul>
+                <h4>Serveur</h4>
+                <ul><li>Pas de migration ni de nouvelle dépendance.</li><li>Au démarrage, <code>conversation-media</code> devient <code>conversation-outputs</code> dans le dossier de données et laisse un lien à sa place : les anciens fils et les CLI lancés avant la mise à jour gardent leurs chemins. Les agents reçoivent <code>$SILLAGE_OUTPUT_DIR</code>, et <code>$SILLAGE_MEDIA_DIR</code> reste un alias. Le déplacement attend le verrou de l’instance : un second démon lancé par erreur sur le même dossier de données ne renomme plus le dossier sous les pieds de celui qui tourne.</li></ul>
+              </div></details>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.58.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.57.0...v0.58.0">Changements depuis la v0.57.0</a></p>
+            </div>
+          </article>
+          <article class="release-entry" id="v0.57.0" aria-labelledby="v0.57.0-title">
+            <header class="release-meta">
+              <h3 id="v0.57.0-title"><a href="#v0.57.0">Version 0.57.0</a></h3>
+              <time datetime="2026-12-06">6 décembre 2026</time>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Le terminal du panneau garde son écran sur le serveur ; les tâches planifiées tournent à des heures variables dans les plages que tu choisis, et les agents peuvent les consulter, les modifier et les lancer à l’essai ; l’aperçu affiche les apps qui refusent d’être encadrées ; et le rail gagne un panneau d’apparence.</p>
+              <details class="release-more"><summary>Toutes les notes de la v0.57.0</summary><div class="release-notes">
+                <h4>Terminal</h4>
+                <ul><li>Chaque terminal garde son écran sur le serveur, dans le même émulateur que celui du navigateur. Un affichage qui se connecte, se reconnecte ou prend du retard se redessine à partir de lui avec ses modes intacts : les réponses parasites comme <code>^[]11;rgb:…</code> n’arrivent plus à l’invite, et une connexion perdue se rétablit toute seule.</li><li>Recherche, taille du texte, une rangée de touches sur les écrans tactiles, renommer et déplacer les onglets, le dossier courant du shell sur son onglet, des liens localhost qui s’ouvrent dans l’onglet Aperçu, et l’envoi d’une sélection au composeur. Plusieurs appareils partagent une seule taille : celui qu’on utilise la fixe.</li><li>Un shell terminé se relance dans son propre onglet, sous son dernier écran. Une commande garde ses dernières lignes et son code de sortie même quand elle se termine pendant que le serveur est occupé.</li><li>Les agents listent et lisent les terminaux du panneau avec <code>list_terminals</code> et <code>read_terminal</code>. Une sonnerie quand personne ne regarde devient une notification pour la personne qui a ouvert le terminal.</li></ul>
+                <h4>Tâches planifiées</h4>
+                <ul><li>Une nouvelle cadence, Plages, place les exécutions à des heures variables dans les plages que tu choisis : trois fois par jour n’importe quand, ou cinq fois entre 9 h et 12 h. Chaque plage choisit ses jours et ses heures, puis soit un nombre d’exécutions tirées au hasard par jour ou par semaine, séparées par un écart minimal, soit une exécution toutes les N minutes avec une variation facultative. Les plages s’additionnent : la fréquence peut changer selon l’heure ou le jour.</li><li>Le formulaire liste les prochaines exécutions, celles que Sillage utilisera, et tire d’autres heures à la demande. Les heures sont lues dans le fuseau de ton appareil au moment de créer la tâche.</li><li>Les agents posent des plages avec <code>schedule_task</code>, listent les tâches d’un projet avec <code>list_schedules</code>, en modifient une quand tu le demandes avec <code>update_schedule</code>, et lancent un essai une fois que tu es d’accord avec <code>run_schedule</code>. Les règles du formulaire et de « Lancer maintenant » s’appliquent. Une exécution peut changer la cadence de sa propre tâche et rien d’autre, pour qu’une veille règle son rythme quand son prompt le demande.</li></ul>
+                <h4>Aperçu</h4>
+                <ul><li>Les apps qui refusent d’être encadrées (X-Frame-Options ou frame-ancestors, comme les envoient Django, Rails, Phoenix, helmet ou Sillage lui-même) s’affichent désormais dans l’onglet Aperçu, sur Server et dans l’app Desktop. Les liens de démo gardent les en-têtes de l’app.</li></ul>
+                <h4>Interface</h4>
+                <ul><li>Un panneau d’apparence s’ouvre depuis le rail, au-dessus de Réglages : thème, teinte, intensité, luminosité, taille du texte, largeur de la conversation, affichage des outils et de la réflexion. La conversation reste visible et sert d’aperçu. Au téléphone, il s’ouvre en feuille sur la moitié basse de l’écran.</li><li>Réglages › Notifications a deux onglets. Alertes donne à chaque type ses propres interrupteurs : Dans Sillage pour le toast quand l’app est ouverte, Appareils pour la notification sur tes appareils abonnés. Appareils regroupe les abonnements push. L’app Desktop, sans push, retrouve la page avec les interrupteurs des toasts.</li></ul>
+                <h4>Agents</h4>
+                <ul><li><code>search_guide</code> et <code>read_guide</code> répondent dans la langue de ton interface, avec ses libellés.</li><li>Une session Claude reprise apprend que les fichiers signalés comme modifiés sur disque peuvent être ses propres modifications faites par des commandes shell, au lieu de chercher quelqu’un d’autre.</li></ul>
+                <h4>Serveur</h4>
+                <ul><li>Pas de migration. L’émulateur du terminal ajoute trois dépendances d’exécution : <code>@xterm/headless</code>, <code>@xterm/addon-serialize</code> et <code>@xterm/addon-unicode11</code>.</li><li>Les hooks Git vivent dans <code>.githooks</code>, et <code>pnpm install</code> les active dans un clone : un rappel pour mettre à jour le guide, et un filtre des mentions de co-auteur IA.</li></ul>
+              </div></details>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.57.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.56.0...v0.57.0">Changements depuis la v0.56.0</a></p>
+            </div>
+          </article>
+          <article class="release-entry" id="v0.56.0" aria-labelledby="v0.56.0-title">
+            <header class="release-meta">
+              <h3 id="v0.56.0-title"><a href="#v0.56.0">Version 0.56.0</a></h3>
+              <time datetime="2026-12-06">6 décembre 2026</time>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Les notifications ont leur propre espace, avec historique, boutons et fichiers ; Sillage fait tourner des profils de navigateur où tu te connectes pour tes agents ; un guide sert les gens et leurs agents ; et l’extension de navigateur vient désormais du seul Chrome Web Store.</p>
+              <details class="release-more"><summary>Toutes les notes de la v0.56.0</summary><div class="release-notes">
+                <h4>Notifications</h4>
+                <ul><li>Les messages passent dans un espace Notifications du rail, du plus récent au plus ancien, avec un point pour les non-lus ; Activité garde ce qui attend une réponse, comme la demande d’une session ou une décision. Chaque message a sa page, présentée comme une carte de tâche, avec son texte, ses fichiers et ses boutons.</li><li>Sillage garde chaque notification 90 jours : un toast refermé trop vite ou un push vu sur un autre appareil reste là.</li><li>Les notifications portent des boutons qui agissent depuis le toast, la page du message ou la notification du téléphone : répondre à une décision, relancer une tâche planifiée en échec, lancer la connexion Claude de l’hôte ou ouvrir la confirmation de mise à jour. Les admins des instances installées par l’installeur ou par Docker apprennent une fois chaque nouvelle release.</li><li>Les tâches planifiées, les automatisations et la maintenance du board préviennent leur propriétaire avec <code>notify_user</code> : un titre, du Markdown, des fichiers, des liens et des boutons qui lancent des actions de projet déjà approuvées ; une notification par exécution. Un script de vérification peut envoyer une notification sans lancer de session en sortant avec le code 11 : sa sortie devient la notification, et l’exécution ne coûte aucun jeton.</li><li>Le même message renvoyé se replie dans sa ligne non lue, avec un compteur. On supprime les messages un par un, par source, ou tous ceux déjà lus. Depuis la carte d’une tâche ou la page d’une automatisation, chaque compte peut la rendre muette : ses notifications restent dans l’historique, sans son, toast, push ni ligne dans Activité.</li></ul>
+                <h4>Profils de navigateur</h4>
+                <ul><li>Réglages › Navigateurs Sillage rassemble des navigateurs que Sillage garde sur le serveur, où tu te connectes une fois, par la vue en direct, aux sites dont tes agents ont besoin (LinkedIn, GitHub, Reddit…). Un profil est à toi ou appartient à un projet, que son propriétaire modifie et que ses membres utilisent.</li><li>Les agents en choisissent un avec <code>use_browser_profile</code> et y agissent connectés à ta place, chacun dans ses propres onglets. Le panneau d’une conversation peut choisir le profil de son agent, et ferme le navigateur.</li><li>L’écran d’un profil fonctionne comme un navigateur de bureau : onglets, barre d’adresse avec suggestions, barre des sites suivis, page d’accueil, import et export des cookies. Au téléphone, un toucher clique, un glissement fait défiler et le clavier s’ouvre.</li><li>Chaque profil suit ses sites : s’il y est toujours connecté, quand la session expire, et une visite quotidienne qui la prolonge souvent. Quand un site déconnecte le profil, son propriétaire reçoit une notification.</li><li>Les demandes de clé d’accès (passkey) sont refusées tout de suite, pour que les sites proposent leurs autres façons de se connecter. Une courte description facultative aide les agents à distinguer deux profils proches.</li></ul>
+                <h4>Guide</h4>
+                <ul><li>usesillage.dev a un guide : 42 pages en anglais et en français, une par tâche, qui disent où se trouve le réglage dans l’interface, qui peut le changer et dans quelle édition. <code>llms.txt</code>, <code>llms-full.txt</code> et une version Markdown de chaque page servent aux autres agents.</li><li>Dans Sillage, les agents lisent le guide de la version installée avec les outils <code>search_guide</code> et <code>read_guide</code> du serveur <code>sillage</code>, hors ligne aussi, avec les adresses de ton instance.</li></ul>
+                <h4>Extension de navigateur</h4>
+                <ul><li>L’extension vient du seul <a href="https://chromewebstore.google.com/detail/jlbaifpkndkgaefdmfojadbonjdlmpjd">Chrome Web Store</a> et se met à jour depuis là : Sillage ne sert plus de téléchargement, et l’app Desktop ne la dépose plus dans un dossier.</li><li>« Lier un navigateur » propose le Chrome Web Store, puis trouve l’extension quand tu reviens sur l’onglet et la lie une fois que tu as confirmé. Dans l’app Desktop, il ouvre dans ton navigateur la page de liaison de Sillage, qui passe son ticket à l’extension.</li><li>Avec l’extension 0.7.1, le popup d’un navigateur pas encore lié dit où le lier, et propose en un clic un Sillage déjà ouvert dans un de tes onglets.</li></ul>
+                <h4>Agents</h4>
+                <ul><li>Quand le mode auto de Claude Code refuse des appels qu’il n’a pas pu vérifier, le tour le dit et nomme les outils, au lieu de réafficher la réponse comme un tour en échec.</li><li>Cible Claude Code 2.1.337 (SDK 0.3.337), OpenCode 2.4.5, Grok Build 1.0.104 et GitHub Copilot CLI 1.0.121. Les réglages montrent la version de Copilot que les sessions font vraiment tourner : sa mise à jour est de nouveau proposée.</li></ul>
+                <h4>Serveur</h4>
+                <ul><li>Neuf migrations additives (0090 à 0098) ajoutent l’historique des notifications, les notifications coupées et les profils de navigateur, avec leurs sites et leur historique.</li><li>Un serveur Sillage lancé depuis une copie du dépôt, par un agent qui teste un changement, ne se prend plus pour celui qui est installé : il ne peut plus mettre à jour ni redémarrer la prod.</li></ul>
+              </div></details>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.56.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.55.0...v0.56.0">Changements depuis la v0.55.0</a></p>
+            </div>
+          </article>
           <article class="release-entry" id="v0.55.0" aria-labelledby="v0.55.0-title">
             <header class="release-meta">
               <h3 id="v0.55.0-title"><a href="#v0.55.0">Version 0.55.0</a></h3>
-              <time datetime="2026-12-05">5 décembre 2026</time><span class="release-latest">Dernière</span>
+              <time datetime="2026-12-05">5 décembre 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Chaque compte choisit maintenant ce que dit la liste des sessions : neuf présentations dans Réglages › Apparence, d’une ligne minimale à une ligne avec l’état, Git, le modèle et l’usage.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>Toutes les notes de la v0.55.0</summary><div class="release-notes">
                 <h4>Liste des sessions</h4>
                 <ul><li>Réglages › Apparence › Interface › Liste des sessions propose neuf présentations, de la plus sobre à la plus riche : Minimale, Standard (la ligne actuelle, toujours par défaut), État en clair, Modèle et compte, Git, Usage, Organisation, Dernier message et Complète. Le choix suit ton compte sur tous tes appareils, et le groupe montre tes dernières sessions telles que la liste les affichera.</li><li>Sous le titre, une ligne peut dire ce que fait la session et depuis quand ; son modèle, son effort de raisonnement et son compte ; sa branche, ses commits à fusionner ou de retard, ses fichiers modifiés, ses conflits et sa pull request avec ses vérifications ; son coût aux prix publics de l’API, comme dans ses détails et sur la page Consommation, avec le contexte utilisé, les tours et les jetons ; sa carte, son origine (une clé d’API, une session d’un autre CLI qu’elle continue, un fork) et, dans un projet partagé, à qui elle est ; ou le début de son dernier message, comme la question qu’un agent attend.</li><li>Toutes les présentations gardent le logo du CLI et l’état du worktree en vue. Les sessions affichées sur plusieurs lignes laissent de l’air entre elles, et dans une colonne étroite la fin d’une ligne s’estompe au lieu d’être coupée.</li></ul>
                 <h4>Serveur</h4>
                 <ul><li>Une migration ajoute trois colonnes aux conversations. Au premier démarrage, le serveur donne une fois aux sessions existantes le début de leur dernier message, depuis l’index de recherche.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.55.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.54.0...v0.55.0">Changements depuis la v0.54.0</a></p>
             </div>
           </article>
@@ -85,14 +224,14 @@
             </header>
             <div class="release-body">
               <p class="release-summary">L’extension de navigateur se prépare pour le Chrome Web Store : l’interrupteur « Autoriser les scripts utilisateur » de Chrome n’est plus nécessaire, et un navigateur qui a déjà l’extension se lie sans rien télécharger.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>Toutes les notes de la v0.54.0</summary><div class="release-notes">
                 <h4>Extension de navigateur</h4>
                 <ul><li>L’extension 0.7.0, la version soumise au Chrome Web Store, embarque son moteur de page. L’interrupteur « Autoriser les scripts utilisateur » de Chrome n’est plus nécessaire, et l’extension prend l’identifiant du Web Store.</li><li>Quand l’extension est installée dans le navigateur d’où tu utilises Sillage, « Lier un navigateur » dans Réglages › Navigateur la trouve : « Lier ce navigateur » ouvre la page de l’extension, qui affiche l’adresse de ton Sillage et lie le navigateur une fois que tu as confirmé. Le popup de l’extension peut partir de l’autre bout : entres-y l’adresse de ton Sillage.</li><li>Le JavaScript qu’un agent évalue dans une page passe maintenant par le débogueur de Chrome : Chrome affiche son bandeau de débogage le temps de l’appel. Tout le reste se fait toujours en arrière-plan.</li><li>Les extensions antérieures à la 0.7.0 affichent « Mise à jour requise » dans Réglages › Navigateur et restent déconnectées. « Mettre à jour » installe la 0.7.0, qui arrive comme une nouvelle extension puisque son identifiant a changé : une fois qu’elle est liée, retire l’ancienne de chrome://extensions et de la liste.</li><li>Une extension plus récente que son Sillage le dit dans son popup, et se reconnecte d’elle-même une fois Sillage mis à jour.</li></ul>
                 <h4>Agents</h4>
                 <ul><li>Avec Grok, « Autoriser » n’accorde plus une permission pour toute la session quand le CLI ne propose pas de choix ponctuel : Sillage annule la demande.</li></ul>
                 <h4>Site web</h4>
                 <ul><li>Le site a déménagé sur usesillage.dev, et les anciennes adresses y redirigent. Il publie aussi une politique de confidentialité pour l’extension.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.54.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.53.0...v0.54.0">Changements depuis la v0.53.0</a></p>
             </div>
           </article>
@@ -103,7 +242,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Des réglages qui se lisent tous de la même façon, « Se reconnecter » pour Codex, Grok et Copilot, et un serveur qui garde les secrets hors de ses journaux.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>Toutes les notes de la v0.53.0</summary><div class="release-notes">
                 <h4>Réglages</h4>
                 <ul><li>Chaque rubrique a la même forme : un titre avec une ligne de description, l’explication derrière une icône d’information, et l’action principale (Ajouter un compte, Créer une clé…) en haut à droite.</li><li>Les listes (comptes, serveurs MCP, secrets, clés API, accès Git, navigateurs, utilisateurs) montrent une ligne par élément, avec son état et des actions en icônes. Créer ou modifier ouvre une fenêtre au lieu d’un formulaire sous le bouton.</li><li>Les interrupteurs et les menus s’appliquent tout de suite ; les champs texte s’enregistrent ensemble, avec Enregistrer en bas à droite de leur carte et Annuler dès qu’un champ a changé.</li><li>Sur grand écran, la liste des rubriques prend l’allure de la colonne de navigation, et le contenu garde une largeur de lecture, centrée.</li><li>Modifier un utilisateur, dans Réglages › Comptes, marche maintenant au téléphone.</li></ul>
                 <h4>Agents</h4>
@@ -114,7 +253,7 @@
                 <ul><li>Les requêtes refusées n’écrivent plus de mots de passe, de jetons ni de clés API dans le journal du serveur, et les lignes de requête retirent les paramètres sensibles.</li><li>Les réponses portent <code>X-Content-Type-Options: nosniff</code>, <code>Referrer-Policy: same-origin</code> et une protection contre l’encadrement : un autre site ne peut plus afficher Sillage dans une iframe. Les aperçus des serveurs de dev restent affichables.</li></ul>
                 <h4>Desktop</h4>
                 <ul><li>Sous Linux, l’icône de l’app s’affiche dans les docks et les menus d’applications au lieu d’un engrenage générique.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.53.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.52.0...v0.53.0">Changements depuis la v0.52.0</a></p>
             </div>
           </article>
@@ -1290,7 +1429,7 @@
           </article>
         </section>
         <!-- /changelog:releases -->
-        <div class="catalog-empty" data-changelog-empty hidden><h2>Aucune version ne correspond.</h2><p>Essaie un autre mot, ou vérifie l’orthographe.</p><button type="button" class="button button-secondary" data-reset-search>Afficher toutes les versions</button></div>
+        <div class="catalog-empty" data-changelog-empty hidden><h2>Aucune version ne correspond.</h2><h2 hidden>Tu as la dernière version.</h2><button type="button" class="button button-secondary" data-reset-search>Afficher toutes les versions</button></div>
       </div>
     </div>
   </main>
@@ -1300,7 +1439,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

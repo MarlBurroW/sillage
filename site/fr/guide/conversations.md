@@ -47,7 +47,7 @@ Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> po
 - **Reprendre ou retirer** : sur un message en file, **Modifier : le reprendre dans le composeur** le remet dans le composeur, et **Retirer ce message de la file** l'enlève.
 - **Interrompre** : clique sur **Interrompre l'agent**. Le texte que tu as tapé reste dans le champ.
 
-Infléchir un tour dépend du CLI : Claude Code, Codex, OpenCode et Grok Build le gèrent. Google Antigravity et GitHub Copilot CLI non : leur composeur ne propose que la file et l'interruption.
+Tu peux infléchir un tour avec Claude Code, Codex, OpenCode et Grok Build. GitHub Copilot CLI le permet à partir de la version 1.0.125. Les versions antérieures gardent le message en file d'attente. Avec Google Antigravity, tu peux mettre un message en file ou interrompre le tour.
 
 Après un redémarrage, un message dont la livraison n'a pas pu être confirmée affiche **Réception non confirmée** (ou **Envoi suspendu**). Utilise **Reprendre l’envoi** ou **Renvoyer le message** pour le livrer ; le renvoyer peut faire agir l'agent deux fois sur la même demande.
 

@@ -14,9 +14,9 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=credible-1">
-  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sillage">
   <meta property="og:locale" content="fr_FR">
@@ -27,7 +27,7 @@
   <meta property="og:image" content="https://usesillage.dev/og/fr/security.png">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../main.js?v=trace-4" defer onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -43,13 +43,17 @@
       </div>
     </div>
   </header>
-  <main id="main">
+  <main id="main" class="policy">
     <section class="page-intro wrap" aria-labelledby="privacy-title">
       <h1 id="privacy-title">Politique de confidentialité de l’extension Sillage</h1>
       <p class="lede">L’extension Sillage permet aux agents de code de ton propre Sillage d’utiliser ce navigateur quand tu l’autorises. Tout ce qu’elle lit va à ton Sillage, et à personne d’autre.</p>
       <p class="security-checked">S’applique à l’extension Sillage à partir de la version 0.7.0. Dernière mise à jour le <time datetime="2026-12-05">5 décembre 2026</time>.</p>
-      <nav class="page-intro-meta" aria-label="Sur cette page"><a class="link" href="#does">Ce qu’elle fait</a> <a class="link" href="#reads">Ce qu’elle lit</a> <a class="link" href="#keeps">Ce qu’elle garde</a> <a class="link" href="#permissions">Permissions</a> <a class="link" href="#control">Tu gardes la main</a> <a class="link" href="#contact">Contact</a></nav>
     </section>
+    <nav class="chapter-nav" aria-label="Sur cette page">
+      <div class="wrap">
+        <div class="chapter-links"><a href="#does">Ce qu’elle fait</a> <a href="#reads">Ce qu’elle lit</a> <a href="#keeps">Ce qu’elle garde</a> <a href="#permissions">Permissions</a> <a href="#control">Tu gardes la main</a> <a href="#contact">Contact</a></div>
+      </div>
+    </nav>
 
     <section class="section band" id="does" aria-labelledby="does-title">
       <div class="split wrap">
@@ -135,7 +139,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

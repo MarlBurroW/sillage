@@ -1,5 +1,5 @@
 ---
-source: 423fb3ddf2fd
+source: ec748d5addba
 title: Prévisualiser ce qu’un agent construit
 nav: Aperçus
 summary: Ouvre le serveur de dev d’un agent dans le panneau avec rechargement à chaud, désigne un élément de la page pour l’envoyer à l’agent, et sur Server donne un lien de démo à des personnes sans compte.
@@ -15,7 +15,7 @@ Quand un agent démarre un serveur de dev (Vite, Next, Django et autres), tu peu
 
 Le fonctionnement dépend de l’édition :
 
-| | Desktop | Server, domaine défini | Server, sans domaine |
+| Fonction | Desktop | Server, domaine défini | Server, sans domaine |
 | --- | --- | --- | --- |
 | Onglet {{ui:panel.tab.preview}} | Marche tout de suite, sur l’adresse de bouclage | Marche | Explique que les aperçus ne sont pas configurés |
 | Sélection d’un élément | Non | Oui | Non |

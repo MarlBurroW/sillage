@@ -15,9 +15,9 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=credible-1">
-  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../../style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sillage">
   <meta property="og:locale" content="fr_FR">
@@ -28,7 +28,8 @@
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../main.js?v=trace-4" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -45,7 +46,7 @@
     </div>
   </header>
   <main id="main">
-    <header class="guide-hero">
+    <header class="guide-hero" data-section="context">
       <div class="guide-hero-inner wrap">
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-context">Contexte et outils des agents</a></p>
@@ -54,13 +55,21 @@
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
+          <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Où le trouver</span><span>Desktop et Server</span></button>
+          <div id="guide-facts">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Skills</span></span></li><li><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Skills</span></span></li><li><span class="ui-path"><span class="ui">Réglages de la conversation</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Bibliothèque de skills</span></span></li></ul></div>
           <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Skills et sources globaux, un administrateur. Skills d’un projet, son propriétaire. Les membres et les autres comptes les lisent et s’en servent. Chacun répond à la proposition d’un agent dans sa propre conversation, si ses droits couvrent la portée.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+          </div>
         </aside>
       </div>
     </header>
     <div class="guide-page wrap">
-      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html" aria-current="page">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html" aria-current="page">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <nav class="guide-nav" aria-label="Pages du guide">
+        <div class="guide-search-slot"></div>
+        <details class="guide-nav-fold" name="guide-menu"><summary>Guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html" aria-current="page">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details>
+        <details class="guide-section-fold" name="guide-menu"><summary>Sur cette page</summary><ol><li><a href="#installer-un-skill">Installer un skill</a></li><li><a href="#modifier-et-gerer-un-skill">Modifier et gérer un skill</a></li><li><a href="#garder-les-skills-a-jour">Garder les skills à jour</a></li><li><a href="#les-skills-du-depot">Les skills du dépôt</a></li><li><a href="#laisser-un-agent-trouver-un-skill">Laisser un agent trouver un skill</a></li><li><a href="#couper-la-bibliotheque">Couper la bibliothèque</a></li></ol></details>
+        <div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group" open><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html" aria-current="page">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div>
+      </nav>
       <article class="guide-article">
         <div class="guide-body">
 <p>Un skill est un ensemble d’instructions, parfois avec des scripts et des fichiers de référence, qu’un
@@ -73,7 +82,7 @@ l’agent lui-même quand la description du skill correspond à la demande. La d
 dans le contexte de l’agent, le reste du skill seulement quand il sert : écris-la comme un « quand
 l’utiliser ».</p>
 <p>La bibliothèque a deux niveaux :</p>
-<div class="table-scroll"><table>
+<div class="table-scroll"><table class="stack-rows">
 <thead>
 <tr>
 <th>Niveau</th>
@@ -83,20 +92,20 @@ l’utiliser ».</p>
 </thead>
 <tbody>
 <tr>
-<td>Global</td>
-<td><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Skills</span></span></td>
-<td>Toutes les conversations de l’instance</td>
+<th scope="row">Global</th>
+<td><div class="column-label" aria-hidden="true">Géré dans</div><div><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Skills</span></span></div></td>
+<td><div class="column-label" aria-hidden="true">Atteint</div><div>Toutes les conversations de l’instance</div></td>
 </tr>
 <tr>
-<td>Projet</td>
-<td><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Skills</span></span></td>
-<td>Toutes les conversations de ce projet, en plus des skills globaux</td>
+<th scope="row">Projet</th>
+<td><div class="column-label" aria-hidden="true">Géré dans</div><div><span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Skills</span></span></div></td>
+<td><div class="column-label" aria-hidden="true">Atteint</div><div>Toutes les conversations de ce projet, en plus des skills globaux</div></td>
 </tr>
 </tbody>
 </table></div>
 <p>Le nom d’un skill doit être unique là où il est visible. Une conversation reprise directement dans un
 CLI, hors de Sillage, n’a pas la bibliothèque.</p>
-<h2 id="installer-un-skill">Installer un skill<a class="anchor" href="#installer-un-skill" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="installer-un-skill" data-alternate="install-a-skill">Installer un skill<a class="anchor" href="#installer-un-skill" aria-label="Lien vers cette section">#</a></h2>
 <ol>
 <li>Ouvre la page des skills du niveau voulu (la page des réglages pour un skill global, la section du
 projet pour un skill de projet) et va dans l’onglet <span class="ui-path"><span class="ui">Découvrir</span></span>.</li>
@@ -116,7 +125,7 @@ une archive (<span class="ui-path"><span class="ui ui-long">Importer une archive
 plusieurs dans une source (<span class="ui-path"><span class="ui">Depuis un catalogue…</span></span>, où l’on coche des skills pour les installer
 ensemble), ou rapatrier un skill déjà présent sur la machine (<span class="ui-path"><span class="ui">Depuis cette machine…</span></span>) : le rapatrier
 le copie dans la bibliothèque, donc chaque CLI le reçoit, et l’original reste où il est.</p>
-<h2 id="modifier-et-gerer-un-skill">Modifier et gérer un skill<a class="anchor" href="#modifier-et-gerer-un-skill" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="modifier-et-gerer-un-skill" data-alternate="edit-and-manage-a-skill">Modifier et gérer un skill<a class="anchor" href="#modifier-et-gerer-un-skill" aria-label="Lien vers cette section">#</a></h2>
 <p>Ouvre un skill depuis l’onglet <span class="ui-path"><span class="ui">Installés</span></span>. Tu modifies son <span class="ui-path"><span class="ui">Nom</span></span>
 (aussi le nom de son dossier et sa commande), sa <span class="ui-path"><span class="ui">Description</span></span> et ses instructions,
 puis <span class="ui-path"><span class="ui">Enregistrer</span></span> (<kbd>Ctrl</kbd>+<kbd>S</kbd> marche aussi). Les fichiers d’appui,
@@ -132,7 +141,7 @@ scripts : l’agent les exécute avec ses propres droits sur l’hôte, dans ch
 le skill. Lis un skill installé avant de lui faire confiance.</p>
 <p>Tu peux lire tout skill que tu vois. Les skills globaux ne s’écrivent que par les administrateurs,
 ceux d’un projet par son propriétaire.</p>
-<h2 id="garder-les-skills-a-jour">Garder les skills à jour<a class="anchor" href="#garder-les-skills-a-jour" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="garder-les-skills-a-jour" data-alternate="keep-skills-up-to-date">Garder les skills à jour<a class="anchor" href="#garder-les-skills-a-jour" aria-label="Lien vers cette section">#</a></h2>
 <p>Un skill installé depuis une source se souvient d’où il vient. Dans l’onglet <span class="ui-path"><span class="ui">Mises à jour</span></span>,
 un administrateur clique sur <span class="ui-path"><span class="ui">Rechercher les mises à jour</span></span> : Sillage liste les skills dont la source a une version plus
 récente, et <span class="ui-path"><span class="ui">Mise à jour disponible</span></span> les marque dans la liste. Clique sur <span class="ui-path"><span class="ui">Voir les changements</span></span>
@@ -145,11 +154,11 @@ Tout le monde le voit ; les administrateurs en ajoutent un avec <span class="u
 ou n’importe quelle URL git, avec une branche et un dossier facultatifs), et l’actualisent ou le
 suppriment. Supprimer une source garde les skills qui en
 viennent, sans mises à jour. Les dépôts privés utilisent tes <a href="secrets-and-git.html">identifiants Git</a>.</p>
-<h2 id="les-skills-du-depot">Les skills du dépôt<a class="anchor" href="#les-skills-du-depot" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="les-skills-du-depot" data-alternate="skills-in-the-repository">Les skills du dépôt<a class="anchor" href="#les-skills-du-depot" aria-label="Lien vers cette section">#</a></h2>
 <p>L’onglet <span class="ui-path"><span class="ui">Dépôt</span></span> d’un projet liste les skills trouvés dans le dossier du projet
 (comme <code>.claude/skills</code> ou <code>.agents/skills</code>). Certains CLI lisent ces dossiers directement, pas tous.
 Rapatrie-les dans la bibliothèque avec <span class="ui-path"><span class="ui">Depuis cette machine…</span></span> pour donner les mêmes skills à chaque CLI.</p>
-<h2 id="laisser-un-agent-trouver-un-skill">Laisser un agent trouver un skill<a class="anchor" href="#laisser-un-agent-trouver-un-skill" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="laisser-un-agent-trouver-un-skill" data-alternate="let-an-agent-find-a-skill">Laisser un agent trouver un skill<a class="anchor" href="#laisser-un-agent-trouver-un-skill" aria-label="Lien vers cette section">#</a></h2>
 <p>Quand tu demandes un skill, ou qu’une tâche en demande clairement un, un agent peut chercher parmi les
 skills déjà dans la bibliothèque, tes sources et skills.sh, puis en proposer un. La proposition
 apparaît dans la conversation avec le dépôt, le commit et le SKILL.md et les fichiers complets, pour que
@@ -160,7 +169,7 @@ et le skill installé atteint la session sans que tu la redémarres.</p>
 <p>Seul le propriétaire de la conversation répond. Les droits habituels s’appliquent : installer dans un
 projet demande son propriétaire, en global un administrateur, et un dépôt qui n’est pas encore une
 source demande aussi un administrateur. Sans les droits, tu peux quand même refuser.</p>
-<h2 id="couper-la-bibliotheque">Couper la bibliothèque<a class="anchor" href="#couper-la-bibliotheque" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="couper-la-bibliotheque" data-alternate="turn-the-library-off">Couper la bibliothèque<a class="anchor" href="#couper-la-bibliotheque" aria-label="Lien vers cette section">#</a></h2>
 <p>Pour une seule conversation, ouvre <span class="ui-path"><span class="ui">Réglages de la conversation</span></span> et mets <span class="ui-path"><span class="ui">Bibliothèque de skills</span></span>
 sur <span class="ui-path"><span class="ui">Coupée</span></span> : le CLI ne voit alors que les skills qu’il trouve seul. Un
 administrateur peut aussi désactiver la bibliothèque pour toute l’instance dans <code>config.toml</code>
@@ -177,13 +186,24 @@ administrateur peut aussi désactiver la bibliothèque pour toute l’instance d
       <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#installer-un-skill">Installer un skill</a></li><li><a href="#modifier-et-gerer-un-skill">Modifier et gérer un skill</a></li><li><a href="#garder-les-skills-a-jour">Garder les skills à jour</a></li><li><a href="#les-skills-du-depot">Les skills du dépôt</a></li><li><a href="#laisser-un-agent-trouver-un-skill">Laisser un agent trouver un skill</a></li><li><a href="#couper-la-bibliotheque">Couper la bibliothèque</a></li></ol></div></aside>
     </div>
   </main>
+  <button type="button" class="guide-search-open" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg> <span>Rechercher dans le guide</span> <kbd></kbd></button>
+  <dialog class="guide-search" aria-label="Rechercher dans le guide">
+    <div class="guide-query">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="search" role="combobox" aria-controls="guide-results" aria-expanded="false" aria-autocomplete="list" aria-label="Rechercher dans le guide" placeholder="Rechercher dans le guide" autofocus autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button type="button" data-dialog-close>Fermer</button>
+    </div>
+    <p class="guide-search-status" role="status" aria-live="polite"></p>
+    <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
+    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+  </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">
       <div class="footer-brand">
         <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

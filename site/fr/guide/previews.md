@@ -11,7 +11,7 @@ Quand un agent démarre un serveur de dev (Vite, Next, Django et autres), tu peu
 
 Le fonctionnement dépend de l’édition :
 
-| | Desktop | Server, domaine défini | Server, sans domaine |
+| Fonction | Desktop | Server, domaine défini | Server, sans domaine |
 | --- | --- | --- | --- |
 | Onglet **Aperçu** | Marche tout de suite, sur l’adresse de bouclage | Marche | Explique que les aperçus ne sont pas configurés |
 | Sélection d’un élément | Non | Oui | Non |

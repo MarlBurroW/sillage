@@ -15,9 +15,9 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=credible-1">
-  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../../style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sillage">
   <meta property="og:locale" content="fr_FR">
@@ -28,7 +28,8 @@
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../main.js?v=trace-4" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -45,7 +46,7 @@
     </div>
   </header>
   <main id="main">
-    <header class="guide-hero">
+    <header class="guide-hero" data-section="start">
       <div class="guide-hero-inner wrap">
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Premiers pas</a></p>
@@ -54,18 +55,26 @@
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
+          <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Où le trouver</span><span>Desktop et Server</span></button>
+          <div id="guide-facts">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accès distant</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span></li><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Première visite</span></span></li></ul></div>
           <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Régler l’adresse et, sur Desktop, l’accès à distance, revient aux administrateurs. Chaque compte active les notifications pour ses propres appareils.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+          </div>
         </aside>
       </div>
     </header>
     <div class="guide-page wrap">
-      <nav class="guide-nav" aria-label="Pages du guide"><details class="guide-nav-fold"><summary>Toutes les pages du guide</summary><div class="guide-nav-groups"><details class="guide-nav-group" open><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html" aria-current="page">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details><div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group" open><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html" aria-current="page">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></nav>
+      <nav class="guide-nav" aria-label="Pages du guide">
+        <div class="guide-search-slot"></div>
+        <details class="guide-nav-fold" name="guide-menu"><summary>Guide</summary><div class="guide-nav-groups"><details class="guide-nav-group" open><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html" aria-current="page">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details>
+        <details class="guide-section-fold" name="guide-menu"><summary>Sur cette page</summary><ol><li><a href="#desktop-activer-l-acces-a-distance">Desktop : activer l’accès à distance</a></li><li><a href="#server-choisir-un-chemin-d-acces">Server : choisir un chemin d’accès</a></li><li><a href="#installer-sillage-comme-une-app-server">Installer Sillage comme une app (Server)</a></li><li><a href="#activer-les-notifications-push-server">Activer les notifications push (Server)</a></li><li><a href="#quand-ca-ne-marche-pas">Quand ça ne marche pas</a></li></ol></details>
+        <div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group" open><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html" aria-current="page">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div>
+      </nav>
       <article class="guide-article">
         <div class="guide-body">
 <p>Fermer le navigateur n’arrête pas un agent : tu peux lancer un tour à ton bureau et le suivre depuis ton téléphone. Il te faut un chemin de cet appareil jusqu’à la machine qui fait tourner Sillage, de préférence en HTTPS. Un VPN apporte la connexion, pas la puissance de calcul : si l’hôte s’endort, Sillage devient indisponible et les agents s’arrêtent.</p>
 <p>La façon de procéder dépend de l’édition.</p>
-<h2 id="desktop-activer-l-acces-a-distance">Desktop : activer l’accès à distance<a class="anchor" href="#desktop-activer-l-acces-a-distance" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="desktop-activer-l-acces-a-distance" data-alternate="desktop-turn-on-remote-access">Desktop : activer l’accès à distance<a class="anchor" href="#desktop-activer-l-acces-a-distance" aria-label="Lien vers cette section">#</a></h2>
 <p>Desktop n’écoute que sur <code>127.0.0.1</code>. <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accès distant</span></span> l’ouvre à tes propres appareils via Tailscale Serve, sans rien ouvrir sur ta box. La section est réservée aux administrateurs et n’existe que sur Desktop.</p>
 <ol>
 <li>Installe <a href="https://tailscale.com/download">Tailscale</a> sur cet ordinateur et sur tes appareils, et connecte-les au même tailnet.</li>
@@ -74,7 +83,7 @@
 </ol>
 <p>Sillage n’accepte que le compte Tailscale propriétaire de la machine. Un appareil connecté à ce compte est connecté à Sillage tout de suite, sans mot de passe. Les autres membres du tailnet, et les visiteurs passant par Funnel, sont refusés ; si la page avertit que Funnel est actif, désactive-le.</p>
 <p>Si Tailscale ne laisse pas Sillage configurer Serve lui-même (sous Linux, il faut <code>sudo</code> à moins que ton compte soit l’opérateur de Tailscale), la page affiche la commande à lancer une fois. Tant que l’accès à distance est actif, l’app empêche l’ordinateur de s’endormir, même si l’écran peut s’éteindre ; quitter Sillage met fin à l’accès. Desktop n’a ni notifications push ni app installable : le téléphone utilise la page dans un navigateur.</p>
-<h2 id="server-choisir-un-chemin-d-acces">Server : choisir un chemin d’accès<a class="anchor" href="#server-choisir-un-chemin-d-acces" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="server-choisir-un-chemin-d-acces" data-alternate="server-pick-a-route">Server : choisir un chemin d’accès<a class="anchor" href="#server-choisir-un-chemin-d-acces" aria-label="Lien vers cette section">#</a></h2>
 <p>Sillage Server écoute par défaut sur la boucle locale de l’hôte. Choisis une façon de l’atteindre, et garde la connexion propre à Sillage par-dessus.</p>
 <div class="table-scroll"><table>
 <thead>
@@ -85,38 +94,39 @@
 </thead>
 <tbody>
 <tr>
-<td>Tailscale avec Serve (recommandé)</td>
+<th scope="row">Tailscale avec Serve (recommandé)</th>
 <td>Un accès privé depuis tes propres appareils</td>
 </tr>
 <tr>
-<td>Un VPN existant comme WireGuard</td>
+<th scope="row">Un VPN existant comme WireGuard</th>
 <td>Un réseau privé que tu gères déjà : ajoute le routage et un proxy inverse HTTPS</td>
 </tr>
 <tr>
-<td>Cloudflare Tunnel avec Access</td>
+<th scope="row">Cloudflare Tunnel avec Access</th>
 <td>Un accès par navigateur sans VPN client : ajoute une politique Access, le tunnel seul ne vérifie pas l’identité</td>
 </tr>
 </tbody>
 </table></div>
 <p>Avec Tailscale, installe-le sur l’hôte et sur chaque appareil, connecte-les au même tailnet, puis sur l’hôte lance :</p>
-<pre><code class="language-bash">tailscale serve --bg --https=443 7317
+<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-82" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-82"><code class="language-bash">tailscale serve --bg --https=443 7317
 tailscale serve status
 </code></pre>
+</div>
 <p>Ouvre l’adresse exacte <code>https://&lt;hôte&gt;.&lt;tailnet&gt;.ts.net</code> affichée par Serve, pas l’adresse numérique du VPN. Vérifie-la depuis le téléphone en données mobiles. Serve reste privé à ton tailnet ; Funnel le publierait, ne l’utilise donc pas. Si le port 443 a déjà un mappage, choisis un autre port HTTPS. Windows avec WSL2, macOS et Docker ont leurs détails dans le <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/remote-access.md">guide d’accès à distance</a>.</p>
 <aside class="callout callout-warning" data-label="Attention">
 <p>Les comptes Sillage font tourner des agents et un terminal sous le compte système de l’hôte. Limite l’accès aux personnes à qui tu fais confiance sur cette machine.</p>
 </aside>
-<h3 id="regler-l-adresse-publique">Régler l’adresse publique<a class="anchor" href="#regler-l-adresse-publique" aria-label="Lien vers cette section">#</a></h3>
+<h3 id="regler-l-adresse-publique" data-alternate="set-the-public-address">Régler l’adresse publique<a class="anchor" href="#regler-l-adresse-publique" aria-label="Lien vers cette section">#</a></h3>
 <p>Sillage met son adresse dans les notifications, les URL de webhooks et les liens qu’il donne aux agents. Un administrateur la confirme dans la visite de démarrage, à l’étape <span class="ui-path"><span class="ui">Adresse et téléphone</span></span>, sous <span class="ui-path"><span class="ui">Adresse publique</span></span>. Elle part de l’adresse qu’utilise ton navigateur.</p>
 <p>Une fois une adresse enregistrée, Sillage ne répond plus que sur cet hôte, en plus de sa propre adresse locale sur l’hôte lui-même. La visite vérifie que la nouvelle adresse répond, puis t’y emmène pour te reconnecter. Une adresse locale laissée telle quelle n’est pas enregistrée. Pour la régler plus tard, rejoue la visite depuis <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Revoir la visite</span></span>. L’adresse peut aussi se régler avec <code>public_url</code> dans la table <code>[server]</code> du fichier de configuration ; celle enregistrée depuis la visite l’emporte.</p>
-<h2 id="installer-sillage-comme-une-app-server">Installer Sillage comme une app (Server)<a class="anchor" href="#installer-sillage-comme-une-app-server" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="installer-sillage-comme-une-app-server" data-alternate="install-sillage-as-an-app-server">Installer Sillage comme une app (Server)<a class="anchor" href="#installer-sillage-comme-une-app-server" aria-label="Lien vers cette section">#</a></h2>
 <p>Une app web installable demande du HTTPS. L’étape <span class="ui-path"><span class="ui">Adresse et téléphone</span></span> de la visite montre un QR code de l’adresse et la marche à suivre :</p>
 <ul>
 <li>iPhone et iPad : Safari, Partager, Sur l’écran d’accueil.</li>
 <li>Android : Chrome, menu, Installer l’application.</li>
 </ul>
 <p>Elle s’ouvre en plein écran avec sa propre icône. Sur iPhone, c’est une condition pour les notifications.</p>
-<h2 id="activer-les-notifications-push-server">Activer les notifications push (Server)<a class="anchor" href="#activer-les-notifications-push-server" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="activer-les-notifications-push-server" data-alternate="turn-on-push-notifications-server">Activer les notifications push (Server)<a class="anchor" href="#activer-les-notifications-push-server" aria-label="Lien vers cette section">#</a></h2>
 <p>Les notifications sont propres à chaque appareil et demandent du HTTPS.</p>
 <ol>
 <li>Sur l’appareil, ouvre l’app installée (sur iPhone, depuis l’icône de l’écran d’accueil).</li>
@@ -127,7 +137,7 @@ tailscale serve status
 </ol>
 <p><span class="ui-path"><span class="ui">Appareils abonnés</span></span> liste chaque appareil, avec un moyen de le retirer. Rien n’est envoyé à l’appareil où Sillage est ouvert devant toi : il affiche une notification dans la page à la place. Une notification ne rend pas joignable un hôte hors ligne.</p>
 <figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils"><picture><source srcset="../../screenshots/editions-dark.webp 1600w, ../../screenshots/editions-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/editions-light.webp" srcset="../../screenshots/editions-light.webp 1600w, ../../screenshots/editions-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils" loading="lazy" decoding="async"></picture></button><figcaption>Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils</figcaption></figure>
-<h2 id="quand-ca-ne-marche-pas">Quand ça ne marche pas<a class="anchor" href="#quand-ca-ne-marche-pas" aria-label="Lien vers cette section">#</a></h2>
+<h2 id="quand-ca-ne-marche-pas" data-alternate="when-it-does-not-work">Quand ça ne marche pas<a class="anchor" href="#quand-ca-ne-marche-pas" aria-label="Lien vers cette section">#</a></h2>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -137,24 +147,25 @@ tailscale serve status
 </thead>
 <tbody>
 <tr>
-<td>Ça marche sur l’hôte, pas sur le téléphone</td>
+<th scope="row">Ça marche sur l’hôte, pas sur le téléphone</th>
 <td>L’hôte est éveillé et Sillage tourne ; les deux appareils sont sur le VPN ; tes règles d’accès autorisent le port</td>
 </tr>
 <tr>
-<td>Erreur HTTPS</td>
+<th scope="row">Erreur HTTPS</th>
 <td>Le nom d’hôte complet affiché par Serve ; HTTPS activé pour le tailnet</td>
 </tr>
 <tr>
-<td>Notifications ou installation indisponibles</td>
+<th scope="row">Notifications ou installation indisponibles</th>
 <td>Tu es en HTTPS, le navigateur le gère, et sur iPhone tu as ouvert l’app de l’écran d’accueil</td>
 </tr>
 <tr>
-<td>L’aperçu d’un serveur de dev ne s’ouvre pas</td>
+<th scope="row">L’aperçu d’un serveur de dev ne s’ouvre pas</th>
 <td>Il lui faut son propre chemin : exposer Sillage n’expose pas les autres ports. Voir <a href="previews.html">previews</a></td>
 </tr>
 </tbody>
 </table></div>
         </div>
+        <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="getting-started.html"><strong>Démarrer avec Sillage</strong><span>De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.</span></a><a href="desktop-or-server.html"><strong>Choisir entre Desktop et Server</strong><span>Sillage existe en deux éditions, avec les mêmes agents et les mêmes outils de projet ; cette page dit ce qui diffère, pour que tu choisisses.</span></a><a href="install-server.html"><strong>Installer Sillage Server</strong><span>Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.</span></a><a href="install-desktop.html"><strong>Installer Sillage Desktop</strong><span>Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.</span></a><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a><a href="users-and-permissions.html"><strong>Gérer les comptes et savoir qui peut changer quoi</strong><span>Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.</span></a></div></section>
           <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="install-server.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Installer Sillage Server</strong></a><a class="guide-pager-next" href="connect-agents.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Installer et connecter tes agents</strong></a></nav>
@@ -164,13 +175,24 @@ tailscale serve status
       <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#desktop-activer-l-acces-a-distance">Desktop : activer l’accès à distance</a></li><li><a href="#server-choisir-un-chemin-d-acces">Server : choisir un chemin d’accès</a></li><li><a href="#installer-sillage-comme-une-app-server">Installer Sillage comme une app (Server)</a></li><li><a href="#activer-les-notifications-push-server">Activer les notifications push (Server)</a></li><li><a href="#quand-ca-ne-marche-pas">Quand ça ne marche pas</a></li></ol></div></aside>
     </div>
   </main>
+  <button type="button" class="guide-search-open" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg> <span>Rechercher dans le guide</span> <kbd></kbd></button>
+  <dialog class="guide-search" aria-label="Rechercher dans le guide">
+    <div class="guide-query">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="search" role="combobox" aria-controls="guide-results" aria-expanded="false" aria-autocomplete="list" aria-label="Rechercher dans le guide" placeholder="Rechercher dans le guide" autofocus autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button type="button" data-dialog-close>Fermer</button>
+    </div>
+    <p class="guide-search-status" role="status" aria-live="polite"></p>
+    <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
+    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+  </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">
       <div class="footer-brand">
         <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

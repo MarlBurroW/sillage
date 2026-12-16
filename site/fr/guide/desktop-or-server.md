@@ -12,7 +12,7 @@ Les deux éditions font tourner le même Sillage : les mêmes agents, conversati
 
 ## Les comparer
 
-| | Desktop | Server |
+| Critère | Desktop | Server |
 | --- | --- | --- |
 | Pour qui | Une personne | Une personne ou plusieurs personnes de confiance |
 | Installé comme | Une application : macOS (Apple Silicon), Windows (x64), Linux (x64, arm64) | Un service : script en une ligne sur Linux ou macOS (Apple Silicon), Docker, Kubernetes (Helm), WSL2 sous Windows |

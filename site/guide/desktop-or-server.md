@@ -12,7 +12,7 @@ Both editions run the same Sillage: the same agents, conversations, projects, bo
 
 ## Compare them
 
-| | Desktop | Server |
+| Comparison | Desktop | Server |
 | --- | --- | --- |
 | Who it is for | One person | One person or several trusted people |
 | Installed as | An app: macOS (Apple Silicon), Windows (x64), Linux (x64, arm64) | A service: one-line script on Linux or macOS (Apple Silicon), Docker, Kubernetes (Helm), WSL2 on Windows |

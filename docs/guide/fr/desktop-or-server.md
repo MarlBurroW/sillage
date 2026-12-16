@@ -1,5 +1,5 @@
 ---
-source: cdec781ae8d9
+source: 8e5a3789f511
 title: Choisir entre Desktop et Server
 nav: Desktop ou Server
 summary: Sillage existe en deux éditions, avec les mêmes agents et les mêmes outils de projet ; cette page dit ce qui diffère, pour que tu choisisses.
@@ -17,7 +17,7 @@ Les deux éditions font tourner le même Sillage : les mêmes agents, conversati
 
 ## Les comparer
 
-| | Desktop | Server |
+| Critère | Desktop | Server |
 | --- | --- | --- |
 | Pour qui | Une personne | Une personne ou plusieurs personnes de confiance |
 | Installé comme | Une application : macOS (Apple Silicon), Windows (x64), Linux (x64, arm64) | Un service : script en une ligne sur Linux ou macOS (Apple Silicon), Docker, Kubernetes (Helm), WSL2 sous Windows |

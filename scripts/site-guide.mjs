@@ -55,6 +55,7 @@ const STRINGS = {
     guide: 'User guide',
     guideNav: 'Guide pages',
     onThisPage: 'On this page',
+    copy: 'Copy',
     where: 'Where',
     whereTitle: 'Where to find it',
     who: 'Who',
@@ -70,19 +71,19 @@ const STRINGS = {
     appPath: 'address in Sillage',
     untranslated: '',
     callout: { NOTE: 'Note', TIP: 'Tip', WARNING: 'Watch out' },
-    menu: 'All guide pages',
+    menu: 'Guide',
     zoomLabel: 'Product screenshot',
     zoomIn: 'Zoom in',
     closeShot: 'Close screenshot',
     enlarge: (alt) => `Enlarge: ${alt}`,
     titleSuffix: 'Sillage guide',
-    pages: (count) => `${count} pages`,
   },
   fr: {
     docs: 'Docs',
     guide: 'Guide d’utilisation',
     guideNav: 'Pages du guide',
     onThisPage: 'Sur cette page',
+    copy: 'Copier',
     where: 'Où',
     whereTitle: 'Où le trouver',
     who: 'Qui',
@@ -98,13 +99,12 @@ const STRINGS = {
     appPath: 'adresse dans Sillage',
     untranslated: 'Cette page n’est pas encore traduite : voici sa version anglaise.',
     callout: { NOTE: 'Note', TIP: 'Astuce', WARNING: 'Attention' },
-    menu: 'Toutes les pages du guide',
+    menu: 'Guide',
     zoomLabel: 'Capture du produit',
     zoomIn: 'Agrandir',
     closeShot: 'Fermer la capture',
     enlarge: (alt) => `Agrandir : ${alt}`,
     titleSuffix: 'guide de Sillage',
-    pages: (count) => `${count} pages`,
   },
 }
 
@@ -332,8 +332,38 @@ function createRenderer(MarkdownIt) {
     return defaultLinkOpen(tokens, idx, options, env, self)
   }
 
-  // Tables scroll on their own on phones instead of widening the page.
-  md.renderer.rules.table_open = () => '<div class="table-scroll"><table>\n'
+  // Keep the command itself separate from the language and clipboard controls.
+  const defaultFence = md.renderer.rules.fence
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+    const id = `guide-snippet-${idx}`
+    const language = tokens[idx].info.trim().split(/\s+/)[0]
+    const body = defaultFence(tokens, idx, options, env, self).replace('<pre>', `<pre id="${id}">`)
+    const copy = `<button class="copy-button" type="button" data-copy="#${id}" hidden>${ICONS.copy}<span data-copy-label>${escapeHtml(env.strings.copy)}</span></button>`
+    return `<div class="guide-snippet"><div><span>${escapeHtml(language)}</span>${copy}</div>${body}</div>\n`
+  }
+
+  // Wide tables stack by row on phones. Repeat the translated headers for sighted
+  // readers only. The original columns and row headers still describe the cells.
+  md.renderer.rules.table_open = (tokens, idx, options, env) => {
+    env.columns = []
+    for (let i = idx + 1; i < tokens.length && tokens[i].type !== 'thead_close'; i++) {
+      if (tokens[i].type === 'inline') env.columns.push(tokens[i].children.map((child) => child.content).join(''))
+    }
+    env.column = -1
+    const stack = env.columns.length > 2 ? ' class="stack-rows"' : ''
+    return `<div class="table-scroll"><table${stack}>\n`
+  }
+  md.renderer.rules.td_open = (tokens, idx, options, env, self) => {
+    env.column = (env.column + 1) % env.columns.length
+    if (!env.column) return '<th scope="row">'
+    const open = self.renderToken(tokens, idx, options)
+    if (env.columns.length === 2) return open
+    return `${open}<div class="column-label" aria-hidden="true">${escapeHtml(env.columns[env.column])}</div><div>`
+  }
+  md.renderer.rules.td_close = (tokens, idx, options, env) => {
+    if (!env.column) return '</th>\n'
+    return env.columns.length === 2 ? '</td>\n' : '</div></td>\n'
+  }
   md.renderer.rules.table_close = () => '</table></div>\n'
   return md
 }
@@ -426,6 +456,7 @@ function pageHead(head, entry, lang) {
 
 const icon = (path) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`
 const ICONS = {
+  copy: icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),
   // The wake's three strokes, small: marks the card that says where a feature lives.
   wake: '<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>',
   previous: icon('<path d="M15 6l-6 6 6 6"/>'),
@@ -434,7 +465,7 @@ const ICONS = {
   edit: icon('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
 }
 
-function navHtml(context, lang, current) {
+function navHtml(context, lang, current, outline) {
   const strings = STRINGS[lang]
   // Each section folds; the current page's section starts open, so the list stays short.
   const groups = context.sections.map((section) => {
@@ -448,7 +479,28 @@ function navHtml(context, lang, current) {
   }).join('')
   // The same list twice: a column on wide screens, a fold above the page on narrow ones. CSS picks
   // one, so neither depends on a script or on the fold's open state.
-  return `<nav class="guide-nav" aria-label="${escapeHtml(strings.guideNav)}"><details class="guide-nav-fold"><summary>${escapeHtml(strings.menu)}</summary><div class="guide-nav-groups">${groups}</div></details><div class="guide-nav-groups guide-nav-side">${groups}</div></nav>`
+  const sections = outline
+    ? `<details class="guide-section-fold" name="guide-menu"><summary>${escapeHtml(strings.onThisPage)}</summary>${outline}</details>`
+    : ''
+  return `<nav class="guide-nav" aria-label="${escapeHtml(strings.guideNav)}">
+        <div class="guide-search-slot"></div>
+        <details class="guide-nav-fold" name="guide-menu"><summary>${escapeHtml(strings.menu)}</summary><div class="guide-nav-groups">${groups}</div></details>
+        ${sections}
+        <div class="guide-nav-groups guide-nav-side">${groups}</div>
+      </nav>`
+}
+
+// Keep deep links when changing languages. Fall back to the article if the
+// two outlines diverge, instead of pointing to an unrelated section.
+function articleBody(context, entry, lang) {
+  const other = context.entries[lang === 'en' ? 'fr' : 'en'].get(entry.slug)
+  const body = entry.html.trim()
+  const headings = /<(h[234]) id="([^"]+)">/g
+  const peer = [...other.html.matchAll(headings)]
+  const local = [...body.matchAll(headings)]
+  if (local.length !== peer.length || local.some((match, i) => match[1] !== peer[i][1])) return body
+  const ids = new Map(local.map((match, i) => [match[2], peer[i][2]]))
+  return body.replace(headings, (_, tag, id) => `<${tag} id="${id}" data-alternate="${ids.get(id)}">`)
 }
 
 function pageHtml(context, entry, lang) {
@@ -461,11 +513,17 @@ function pageHtml(context, entry, lang) {
   // The card beside the title: where the feature lives, who may change it, which editions have it.
   const onlyOne = entry.editions.length === 1
   const card = `<aside class="guide-card" aria-label="${escapeHtml(strings.whereTitle)}">
+          <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts">${ICONS.wake}<span>${escapeHtml(strings.whereTitle)}</span><span>${escapeHtml(entry.editionText)}</span></button>
+          <div id="guide-facts">
           ${entry.where.length ? `<div class="guide-card-where"><p class="guide-card-title">${ICONS.wake}${escapeHtml(strings.whereTitle)}</p><ul>${entry.where.map((where) => `<li>${where.html}</li>`).join('')}</ul></div>` : ''}
           <dl class="guide-card-meta">${entry.whoHtml ? `<div><dt>${escapeHtml(strings.who)}</dt><dd>${entry.whoHtml}</dd></div>` : ''}<div><dt>${escapeHtml(strings.editions)}</dt><dd${onlyOne ? ' class="guide-card-only"' : ''}>${escapeHtml(entry.editionText)}</dd></div></dl>
+          </div>
         </aside>`
-  const toc = entry.toc.length > 1
-    ? `<aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">${escapeHtml(strings.onThisPage)}</p><ol>${entry.toc.map((item) => `<li><a href="#${item.id}">${escapeHtml(item.text)}</a></li>`).join('')}</ol></div></aside>`
+  const outline = entry.toc.length > 1
+    ? `<ol>${entry.toc.map((item) => `<li><a href="#${item.id}">${escapeHtml(item.text)}</a></li>`).join('')}</ol>`
+    : ''
+  const toc = outline
+    ? `<aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">${escapeHtml(strings.onThisPage)}</p>${outline}</div></aside>`
     : '<aside class="guide-toc" aria-hidden="true"></aside>'
   const relatedPages = entry.related.filter((slug) => context.entries[lang].has(slug))
   const related = relatedPages.length
@@ -482,7 +540,7 @@ function pageHtml(context, entry, lang) {
     ? `\n  <dialog class="zoom-dialog" data-zoom-dialog aria-label="${escapeHtml(strings.zoomLabel)}">\n    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">${escapeHtml(strings.zoomIn)}</button><button class="icon-button" type="button" data-dialog-close aria-label="${escapeHtml(strings.closeShot)}">${icon('<path d="m6 6 12 12M18 6 6 18"/>')}</button></div>\n    <div class="zoom-viewport"><img data-zoom-image alt=""></div>\n  </dialog>`
     : ''
   const main = `<main id="main">
-    <header class="guide-hero"${entry.untranslated ? ' lang="en"' : ''}>
+    <header class="guide-hero" data-section="${section.id}"${entry.untranslated ? ' lang="en"' : ''}>
       <div class="guide-hero-inner wrap">
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">${escapeHtml(strings.docs)}</a><span aria-hidden="true">/</span><a href="../docs.html#guide-${section.id}">${escapeHtml(section.title[lang])}</a></p>
@@ -494,11 +552,11 @@ function pageHtml(context, entry, lang) {
       </div>
     </header>
     <div class="guide-page wrap">
-      ${navHtml(context, lang, entry.slug)}
+      ${navHtml(context, lang, entry.slug, outline)}
       <article class="guide-article"${entry.untranslated ? ' lang="en"' : ''}>
         <div class="guide-body">
-${entry.html.trim()}
-        </div>
+${articleBody(context, entry, lang)}
+        </div>${entry.html.includes('data-copy=') ? '\n        <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>' : ''}
         <footer class="guide-footer">
           ${related}
           ${pager}
@@ -534,16 +592,32 @@ function typesetFrench(html) {
 /* The docs page's index of the guide, filled in each language. */
 
 function indexHtml(index, lang) {
-  const strings = STRINGS[lang]
   const groups = index.sections.map((section) => {
     const pages = section.pages.map((slug) => index.pages.find((page) => page.slug === slug)).map((page) => {
       const entry = page[lang] ?? page.en
-      return `<a class="chapter guide-entry" href="guide/${page.slug}.html"><strong>${escapeHtml(entry.title)}</strong><span>${escapeHtml(entry.summary)}</span></a>`
+      return `<a class="guide-entry" href="guide/${page.slug}.html">${escapeHtml(entry.title)}${ICONS.next}</a>`
     }).join('')
-    // Prefixed: the docs page has ids of its own (#start is its getting-started band).
-    return `<section class="guide-group" id="guide-${section.id}" aria-labelledby="guide-${section.id}-title"><div class="guide-head"><h2 id="guide-${section.id}-title">${escapeHtml(section.title[lang])}</h2>${section.summary ? `<p>${escapeHtml(section.summary[lang] ?? section.summary.en)}</p>` : ''}<p class="guide-head-count">${escapeHtml(strings.pages(section.pages.length))}</p></div><div class="chapters guides-list">${pages}</div></section>`
-  }).join('\n        ')
-  return `\n        ${groups}\n        `
+    const id = `guide-${section.id}`
+    return `<section class="guide-group" data-section="${section.id}" id="${id}" aria-labelledby="${id}-title">
+            <h2 id="${id}-title">${escapeHtml(section.title[lang])}</h2>
+            <div class="guides-list">${pages}</div>
+          </section>`
+  }).join('\n          ')
+  return `\n          ${groups}\n        `
+}
+
+// The in-browser finder only needs the reader's language and the headings
+// already linked by the table of contents, not both guides in full.
+function searchIndex(context, lang) {
+  const pages = context.order.map(({ slug, section }) => {
+    const entry = context.entries[lang].get(slug)
+    return {
+      slug, title: entry.title, section: section.id, topic: section.title[lang], summary: entry.summary,
+      terms: [entry.nav, ...entry.keywords, ...entry.where.map((where) => where.text)].join(' '),
+      headings: entry.toc.map(({ id, text }) => ({ id, text: text.replaceAll('`', '') })),
+    }
+  })
+  return pages.map((page) => JSON.stringify(page)).join(',\n')
 }
 
 function fillRegion(html, name, content, file) {
@@ -744,6 +818,10 @@ async function build() {
       }
     }
     index.pages.push(record)
+  }
+  for (const lang of LANGUAGES) {
+    const directory = lang === 'en' ? 'guide/' : `${lang}/guide/`
+    outputs.set(new URL(`${directory}search.json`, site).href, `[\n${searchIndex(context, lang)}\n]\n`)
   }
   outputs.set(new URL('guide/index.json', site).href, `${JSON.stringify(index, null, 1)}\n`)
   outputs.set(new URL('llms.txt', site).href, llms(index))

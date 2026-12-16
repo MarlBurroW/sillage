@@ -19,7 +19,8 @@
  * turn_usage rows on models the price lists know, and memory notes on Nimbus). `sharing`
  * needs a public URL on the instance (`public_url` under `[server]` in its configuration),
  * otherwise the dialog shows its configuration notice instead of the link button.
- * Locale forced to English because the site is English.
+ * The mobile gallery uses board-mobile, wall-mobile, consumption-mobile and
+ * panel-git-mobile alongside hero-mobile. Both languages share the captures.
  */
 import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -44,11 +45,13 @@ const fileName = (name, theme) => `${name}${HIGH_DENSITY ? '-2x' : ''}-${theme}.
 const APPEARANCE = { hue: 275, tint: 0.25, lift: 0 }
 
 /** Website-only views, captured only when named in SILLAGE_SHOTS. */
-const OPT_IN = ['consumption', 'context', 'sharing']
+const OPT_IN = ['consumption', 'context', 'sharing', 'board-mobile', 'wall-mobile', 'consumption-mobile', 'panel-git-mobile']
 
 const VIEWPORT = { width: 1600, height: 1000 }
 /** Wider for the board so all five columns fit without cropping. */
 const BOARD_VIEWPORT = { width: 1840, height: 1100 }
+// Wide enough to read a complete board card and the daily consumption chart.
+const MOBILE_VIEWPORT = { width: 480, height: 712 }
 
 async function fetchJson(context, path) {
   const response = await context.request.get(`${BASE_URL}${path}`)
@@ -102,7 +105,7 @@ function buildShots(t) {
       name: 'hero-mobile',
       path: `/p/${t.nimbus.id}/c/${t.hero.id}`,
       waitFor: 'text=Offline fallback is in place',
-      viewport: { width: 390, height: 844 },
+      viewport: MOBILE_VIEWPORT,
     },
     {
       name: 'permission',
@@ -180,14 +183,31 @@ function buildShots(t) {
       name: 'wall',
       path: '/wall',
       waitFor: '.wall-tile',
-      interact: async (page) => {
-        await page.getByRole('button', { name: '2 col.', exact: true }).click()
-      },
+      // Apply the saved layout before capture so the columns menu leaves no focus tooltip.
+      storage: { 'sillage.wall.sectionLayout': '2' },
     },
     {
       name: 'consumption',
       path: '/consumption',
       waitFor: '[data-consumption-chart]',
+    },
+    {
+      name: 'board-mobile',
+      path: `/p/${t.nimbus.id}/board`,
+      waitFor: 'text=Severe weather alerts',
+      viewport: MOBILE_VIEWPORT,
+    },
+    {
+      name: 'wall-mobile',
+      path: '/wall',
+      waitFor: '.wall-tile',
+      viewport: MOBILE_VIEWPORT,
+    },
+    {
+      name: 'consumption-mobile',
+      path: '/consumption',
+      waitFor: '[data-consumption-chart]',
+      viewport: MOBILE_VIEWPORT,
     },
     {
       name: 'card',
@@ -244,6 +264,21 @@ function buildShots(t) {
         await panel.locator('text=lib').first().click()
         await panel.locator('text=forecast.ts').first().click()
         await panel.locator('text=API_BASE').first().waitFor({ timeout: 10000 })
+      },
+    },
+    {
+      name: 'panel-git-mobile',
+      path: `/p/${t.nimbus.id}/c/${t.hero.id}`,
+      waitFor: 'text=Offline fallback is in place',
+      storage: { 'sillage.panelOpen': '1' },
+      viewport: MOBILE_VIEWPORT,
+      interact: async (page) => {
+        const panel = page.locator('[data-panel="workspace"]')
+        await panel.getByRole('button', { name: 'Git', exact: true }).click()
+        await panel.getByRole('button', { name: /Working tree/ }).click()
+        await panel.getByText('forecast.ts', { exact: true }).click()
+        await panel.getByText(/fromCache/).first().waitFor({ timeout: 10000 })
+        await page.mouse.move(0, 0)
       },
     },
     {
@@ -366,7 +401,10 @@ async function captureTheme(browser, theme, shots) {
   if (!login.ok()) throw new Error(`Login failed: ${login.status()} ${await login.text()}`)
   // Account is authoritative after sign-in: keep its copy synchronized with cache.
   const settings = await context.request.patch(`${BASE_URL}/api/me/settings`, {
-    data: { appearance: { theme, syntax: 'sillage', values: APPEARANCE } },
+    data: {
+      appearance: { theme, syntax: 'sillage', values: APPEARANCE },
+      whatsNew: { lastSeenVersion: null, showAfterUpdate: false },
+    },
   })
   if (!settings.ok()) throw new Error(`Appearance update failed: ${settings.status()}`)
   for (const shot of shots.filter((s) => !s.anonymous)) {

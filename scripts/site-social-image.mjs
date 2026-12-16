@@ -6,39 +6,41 @@ import { chromium } from 'playwright'
 const root = new URL('../', import.meta.url)
 
 const homeCard = {
-  en: { title: 'One workspace for Claude Code, Codex, OpenCode, Grok Build, Antigravity and GitHub Copilot.', line: 'Self-hosted and open source', files: ['site/og.png', 'apps/web/public/og.png'] },
-  // French runs longer: one size down keeps the headline on three lines, clear of the capture.
-  fr: { title: 'Un espace de travail pour Claude Code, Codex, OpenCode, Grok Build, Antigravity et GitHub Copilot.', line: 'Auto-hébergé et open source', files: ['site/og/fr/home.png'], size: 52 },
+  en: { title: 'Your coding agents,<br>in one workspace.', line: 'Open source · Desktop and Server', files: ['site/og.png', 'apps/web/public/og.png'] },
+  fr: { title: 'Tes agents de code,<br>au même endroit.', line: 'Open source · Desktop et Server', files: ['site/og/fr/home.png'] },
 }
 
 /** Render the social card from the same local brand and product assets. The site and the app share the English one, so a link to either previews the same product. */
 export async function renderSiteSocialImage(browser, language = 'en') {
   const card = homeCard[language]
-  const [symbol, font, screenshot] = await Promise.all([
+  const [symbol, font, screenshot, lake] = await Promise.all([
     readFile(new URL('docs/brand/symbol.svg', root), 'utf8'),
     readFile(new URL('site/fonts/archivo-latin.woff2', root)),
     readFile(new URL('site/screenshots/hero-light.webp', root)),
+    readFile(new URL('site/art/lake.svg', root)),
   ])
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })
   try {
-    await page.setContent(`<!doctype html><html lang="en"><head><style>
+    await page.setContent(`<!doctype html><html lang="${language}"><head><style>
       @font-face { font-family: Archivo; src: url(data:font/woff2;base64,${font.toString('base64')}); font-weight: 100 900; font-stretch: 62% 125%; }
       * { box-sizing: border-box; }
-      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #f0f2f6; color: #0c1a2b; font-family: Archivo, sans-serif; }
+      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #f7f9fd; color: #101e38; font-family: Archivo, sans-serif; }
       .brand { position: absolute; top: 52px; left: 64px; display: flex; align-items: center; gap: 12px; font-size: 30px; font-weight: 680; font-stretch: 112%; letter-spacing: -0.9px; }
-      .brand svg { width: 42px; height: 42px; color: #3b4bdb; }
-      h1 { position: absolute; left: 64px; top: 150px; width: 1070px; margin: 0; font-size: ${card.size || 60}px; line-height: 1.04; letter-spacing: -1.7px; font-weight: 620; font-stretch: 114%; }
-      p { position: absolute; left: 64px; bottom: 54px; margin: 0; font-size: 24px; color: #47566b; }
-      .product { position: absolute; top: 392px; left: 640px; width: 760px; background: #fff; border: 1px solid #d3d9e3; border-radius: 10px; box-shadow: 0 24px 60px -18px #0c1a2b40; overflow: hidden; }
+      .brand svg { width: 42px; height: 42px; color: #354bd4; }
+      .lake { position: absolute; right: -24px; top: 54px; width: 690px; mask-image: linear-gradient(90deg, transparent, #000 24%); }
+      h1 { position: absolute; left: 64px; top: 146px; margin: 0; font-size: 64px; line-height: 1.03; letter-spacing: -2.35px; font-weight: 690; font-stretch: 102%; }
+      p { position: absolute; left: 64px; top: 304px; margin: 0; font-size: 25px; color: #384b64; }
+      .product { position: absolute; top: 398px; left: 64px; width: 680px; background: #fff; border: 1px solid #d3d9e3; border-radius: 12px; box-shadow: 0 24px 60px -18px #0c1a2b40; overflow: hidden; }
       .product img { display: block; width: 100%; }
     </style></head><body>
+      <img class="lake" src="data:image/svg+xml;base64,${lake.toString('base64')}" alt="">
       <div class="brand">${symbol}<span>Sillage</span></div>
       <h1>${card.title}</h1>
       <p>${card.line}</p>
       <div class="product"><img src="data:image/webp;base64,${screenshot.toString('base64')}" alt=""></div>
     </body></html>`)
     await page.evaluate(() => document.fonts.ready)
-    await page.locator('.product img').evaluate((image) => image.decode())
+    await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode())))
     const image = await page.screenshot()
     await Promise.all(card.files.map(async (path) => {
       await mkdir(dirname(fileURLToPath(new URL(path, root))), { recursive: true })
@@ -50,8 +52,8 @@ export async function renderSiteSocialImage(browser, language = 'en') {
 }
 
 const posterThemes = {
-  light: { paper: '#f0f2f6', ink: '#0c1a2b', line: '#d3d9e3', wake: '#3b4bdb', foam: '#dfe4fb', shadow: '#0c1a2b40' },
-  dark: { paper: '#0a1220', ink: '#e9eef6', line: '#223049', wake: '#98a3ff', foam: '#1a2548', shadow: '#000c' },
+  light: { paper: '#f7f9fd', ink: '#101e38', line: '#d3d9e3', wake: '#354bd4', foam: '#dfe4fb', shadow: '#0c1a2b40' },
+  dark: { paper: '#081327', ink: '#e9eef6', line: '#223049', wake: '#a2baff', foam: '#1a2548', shadow: '#000c' },
 }
 
 // Still rows of water with one V-shaped wake, the site's motif, as SVG paths.
@@ -136,11 +138,12 @@ export async function renderFilmPosters(browser) {
  * share it.
  */
 export async function renderTourStills(browser) {
-  const [symbol, font, portrait] = await Promise.all([
+  const [symbol, font, portrait, lake] = await Promise.all([
     readFile(new URL('docs/brand/symbol.svg', root), 'utf8'),
     readFile(new URL('site/fonts/archivo-latin.woff2', root)),
     // The portrait and the spelling of the film's own opening card.
     readFile(new URL('docs/brand/narrator.jpg', root)),
+    readFile(new URL('site/art/lake.svg', root)),
   ])
   // A voice meter at rest: bars of uneven height, mirrored around the middle one.
   const bars = [14, 26, 40, 22, 48, 30, 18, 30, 48, 22, 40, 26, 14]
@@ -151,7 +154,7 @@ export async function renderTourStills(browser) {
       await page.setContent(`<!doctype html><html lang="en"><head><style>
         @font-face { font-family: Archivo; src: url(data:font/woff2;base64,${font.toString('base64')}); font-weight: 100 900; font-stretch: 62% 125%; }
         body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: radial-gradient(60% 80% at 80% 30%, ${theme.foam}, ${theme.paper} 75%); color: ${theme.ink}; font-family: Archivo, sans-serif; }
-        .water { position: absolute; inset: 0; }
+        .lake { position: absolute; top: -24px; right: 0; width: 1180px; mask-image: linear-gradient(90deg, transparent, #000 24%); }
         .brand { position: absolute; left: 120px; top: 118px; display: flex; align-items: center; gap: 26px; font-size: 124px; font-weight: 640; font-stretch: 114%; letter-spacing: -4px; }
         .brand svg { width: 124px; height: 124px; color: ${theme.wake}; }
         .voice { position: absolute; left: 120px; top: 318px; display: flex; align-items: center; gap: 26px; padding: 16px 40px 16px 16px; border: 1px solid ${theme.line}; border-radius: 99px; background: ${theme.paper}; box-shadow: 0 30px 70px -30px ${theme.shadow}; }
@@ -159,10 +162,10 @@ export async function renderTourStills(browser) {
         .voice strong { font-size: 46px; font-weight: 640; font-stretch: 110%; letter-spacing: -1px; }
         .meter { display: flex; align-items: center; gap: 7px; margin-left: 10px; }
         .meter i { width: 8px; border-radius: 8px; background: ${theme.wake}; }
-        .shot { position: absolute; left: 120px; top: 540px; width: 1680px; border: 1px solid ${theme.line}; border-radius: 14px; overflow: hidden; box-shadow: 0 40px 90px -30px ${theme.shadow}; }
+        .shot { position: absolute; left: 120px; top: 610px; width: 1680px; border: 1px solid ${theme.line}; border-radius: 14px; overflow: hidden; box-shadow: 0 40px 90px -30px ${theme.shadow}; }
         .shot img { display: block; width: 100%; }
       </style></head><body>
-        <svg class="water" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">${posterWater(theme)}</svg>
+        <img class="lake" src="data:image/svg+xml;base64,${lake.toString('base64')}${name === 'dark' ? '#wake-night' : ''}" alt="">
         <div class="brand">${symbol}<span>Sillage</span></div>
         <div class="voice"><img src="data:image/jpeg;base64,${portrait.toString('base64')}" alt=""><strong>MarlburroW</strong><span class="meter">${bars.map((h) => `<i style="height:${h}px"></i>`).join('')}</span></div>
         <div class="shot"><img src="data:image/webp;base64,${wall.toString('base64')}" alt=""></div>
@@ -196,34 +199,50 @@ const pageCards = {
   ],
 }
 
-/** Render a card per page in `site/og/` (`site/og/<lang>/` for a translation): the brand, the page's title and the water with its wake. */
+// Positions on the same sheet of diagrams used by the page introductions.
+const slots = {
+  features: ['left', 0], agents: ['right', 0],
+  docs: ['left', 1], download: ['right', 1],
+  changelog: ['left', 2], security: ['right', 2],
+}
+
 export async function renderPageCards(browser, language = 'en') {
   const folder = language === 'en' ? 'site/og/' : `site/og/${language}/`
   await mkdir(fileURLToPath(new URL(folder, root)), { recursive: true })
-  const [symbol, font] = await Promise.all([
+  const [symbol, font, signs, features] = await Promise.all([
     readFile(new URL('docs/brand/symbol.svg', root), 'utf8'),
     readFile(new URL('site/fonts/archivo-latin.woff2', root)),
+    readFile(new URL('site/art/signs-light.svg', root)),
+    readFile(new URL('site/features.html', root), 'utf8'),
   ])
+  // The live pages put the needle and the selected agent on top of the sheet.
+  // The share card represents all agents, so fly Sillage's own colours.
+  const overlays = {
+    features: features.match(/<svg class="page-trim"[^>]*>[\s\S]*?<\/svg>/)[0],
+    agents: `<svg viewBox="0 0 600 400"><g transform="translate(250 148) rotate(-5 28 28)">${symbol.replace('<svg ', '<svg width="56" height="56" ')}</g></svg>`,
+  }
   const theme = posterThemes.light
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })
   try {
     for (const [name, title, line] of pageCards[language]) {
-      await page.setContent(`<!doctype html><html lang="en"><head><style>
+      const [side, row] = slots[name]
+      await page.setContent(`<!doctype html><html lang="${language}"><head><style>
         @font-face { font-family: Archivo; src: url(data:font/woff2;base64,${font.toString('base64')}); font-weight: 100 900; font-stretch: 62% 125%; }
-        body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: radial-gradient(70% 90% at 85% 25%, ${theme.foam}, ${theme.paper} 72%); color: ${theme.ink}; font-family: Archivo, sans-serif; }
-        .water { position: absolute; inset: 0; width: 100%; height: 100%; }
-        /* Still water under the text, the wake on the right: the same mask as the home page's hero. */
-        .calm { position: absolute; inset: 0; background: linear-gradient(90deg, ${theme.paper} 0 40%, transparent 74%); }
+        body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: ${theme.paper}; color: ${theme.ink}; font-family: Archivo, sans-serif; }
+        .diagram { position: absolute; right: 12px; top: 115px; width: 570px; height: 380px; --art: url(data:image/svg+xml;base64,${signs.toString('base64')});
+          background: var(--art) ${side} ${60 + row * 20}% / 200% 600% no-repeat, var(--art) ${side} ${row * 20}% / 200% 600% no-repeat;
+          mask-image: linear-gradient(90deg, transparent, #000 16% 85%, transparent); }
         .brand { position: absolute; top: 52px; left: 64px; display: flex; align-items: center; gap: 12px; font-size: 30px; font-weight: 680; font-stretch: 112%; letter-spacing: -0.9px; }
+        .diagram { --wake: ${theme.wake}; --surface: white; color: white; }
+        .bearing { transform: rotate(31deg); transform-origin: 410px 263px; }
         .brand svg { width: 42px; height: 42px; color: ${theme.wake}; }
         /* Title and line stack, so a title on two lines pushes the line down instead of covering it. */
-        .copy { position: absolute; left: 64px; top: 0; bottom: 96px; width: 940px; display: flex; flex-direction: column; justify-content: center; gap: 26px; }
-        h1 { margin: 0; font-size: ${title.length > 16 ? 78 : 92}px; line-height: 1; letter-spacing: -2.4px; font-weight: 620; font-stretch: 114%; text-wrap: balance; }
-        p { margin: 0; width: 780px; font-size: 30px; line-height: 1.3; color: #47566b; }
+        .copy { position: absolute; left: 64px; top: 0; bottom: 0; width: 545px; display: flex; flex-direction: column; justify-content: center; gap: 26px; }
+        h1 { margin: 0; font-size: ${title.length > 12 ? 66 : 78}px; line-height: 1; letter-spacing: -2.4px; font-weight: 680; font-stretch: 100%; text-wrap: balance; }
+        p { margin: 0; font-size: 27px; line-height: 1.3; color: #47566b; }
         small { position: absolute; left: 64px; bottom: 52px; font-size: 22px; color: #47566b; }
       </style></head><body>
-        <svg class="water" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">${posterWater(theme)}</svg>
-        <div class="calm"></div>
+        <div class="diagram">${overlays[name] || ''}</div>
         <div class="brand">${symbol}<span>Sillage</span></div>
         <div class="copy"><h1>${title}</h1><p>${line}</p></div>
         <small>usesillage.dev</small>

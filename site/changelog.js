@@ -1,114 +1,150 @@
-// Search the changelog: keep the releases whose notes mention every word typed, open their folded
-// notes and mark the words. Without JavaScript the field stays hidden and every release shows.
+// Releases are already sorted by publication time. A version is an exclusive
+// boundary in that list, including when two releases share the same day.
 (() => {
-  const controls = document.querySelector('[data-changelog-search]')
+  const section = document.getElementById('releases')
   const search = document.getElementById('release-search')
-  const clear = controls?.querySelector('[data-clear-search]')
+  const since = document.getElementById('release-since')
+  const clear = section?.querySelector('[data-clear-search]')
   const status = document.getElementById('release-search-status')
   const empty = document.querySelector('[data-changelog-empty]')
-  if (!controls || !search || !clear || !status || !empty) return
+  if (typeof normalizeSearch !== 'function' || !section || !search || !since || !clear || !status || !empty) return
 
   const french = document.documentElement.lang === 'fr'
-  const normalize = (value) => value.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase()
-  const entries = [...document.querySelectorAll('.release-entry')].map((element) => ({
-    element,
-    folded: element.querySelector('details.release-more'),
-    text: normalize(element.textContent),
-  }))
-  const months = [...document.querySelectorAll('.release-month')]
-  const jumps = [...document.querySelectorAll('.changelog-jump a')]
-  const opened = new Set()
-  // The Custom Highlight API marks words without touching the notes; older browsers just filter.
-  const canMark = typeof Highlight === 'function' && 'highlights' in CSS
-
-  function mark(words, visible) {
-    if (!canMark) return
-    CSS.highlights.delete('release-match')
-    if (!words.length) return
-    const ranges = []
-    for (const { element } of visible) {
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = node.data.toLocaleLowerCase()
-        for (const word of words) {
-          for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + word.length)) {
-            const range = new Range()
-            range.setStart(node, at)
-            range.setEnd(node, at + word.length)
-            ranges.push(range)
-          }
-        }
-      }
+  const entries = [...document.querySelectorAll('.release-entry')].map((element) => {
+    since.add(new Option((french ? 'Depuis ' : 'Since ') + element.id, element.id))
+    return {
+      element,
+      day: Number(element.querySelector('time').dateTime.slice(-2)),
+      folded: element.querySelector('details.release-more'),
+      text: normalizeSearch(element.textContent),
     }
-    CSS.highlights.set('release-match', new Highlight(...ranges))
+  })
+  const opened = new Set()
+
+  function countLabel(count) {
+    return count + (french ? ' version' : ' release') + (count === 1 ? '' : 's')
+  }
+
+  // The text links work on their own. Enhance each with a small chart drawn
+  // from the dates on the page, one slot per day, newest month first.
+  const months = [...section.querySelectorAll('.changelog-jump a')].map((link) => {
+    const group = document.getElementById(link.hash.slice(1))
+    const [year, month] = group.id.slice('month-'.length).split('-').map(Number)
+    const days = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    const label = link.textContent
+    const total = document.createElement('span')
+    const plot = document.createElement('span')
+    plot.setAttribute('aria-hidden', 'true')
+    plot.className = 'release-days'
+    for (let day = 0; day < days; day++) plot.append(document.createElement('i'))
+    link.append(' ', total, plot)
+    return { link, group, label, plot, total, releases: entries.filter((entry) => group.contains(entry.element)) }
+  })
+
+  function drawMonths() {
+    for (const { link, group, label, plot, total, releases } of months) {
+      const shown = releases.filter((entry) => !entry.element.hidden)
+      group.hidden = link.hidden = !shown.length
+      if (!shown.length) continue
+      const count = countLabel(shown.length)
+      group.querySelector('.month-heading span').textContent = count
+      link.setAttribute('aria-label', label + ' ' + count)
+      total.textContent = shown.length
+      const counts = Array(plot.childElementCount).fill(0)
+      for (const entry of shown) counts[entry.day - 1]++
+      counts.forEach((value, i) => {
+        plot.children[i].style.setProperty('--releases', value)
+        plot.children[i].toggleAttribute('data-published', value > 0)
+      })
+    }
   }
 
   function apply() {
-    const typed = search.value.trim()
-    const words = normalize(typed).split(/\s+/).filter(Boolean)
+    const words = searchWords(search.value)
+    const limit = since.value ? since.selectedIndex - 1 : entries.length
     const visible = []
-    for (const entry of entries) {
-      const match = words.every((word) => entry.text.includes(word))
+    entries.forEach((entry, index) => {
+      const match = index < limit && words.every((word) => entry.text.includes(word))
       entry.element.hidden = !match
-      if (match) visible.push(entry)
-      // A match may sit in folded notes: open them while searching, fold them back after.
+      if (match) visible.push(entry.element)
+      // A match may sit in folded notes. Fold back only the notes opened by the search.
       if (entry.folded && match && words.length && !entry.folded.open) {
         entry.folded.open = true
         opened.add(entry.folded)
-      } else if (entry.folded && opened.has(entry.folded) && (!words.length || !match)) {
+      } else if (opened.has(entry.folded) && (!words.length || !match)) {
         entry.folded.open = false
         opened.delete(entry.folded)
       }
-    }
-    months.forEach((month) => { month.hidden = !month.querySelector('.release-entry:not([hidden])') })
-    jumps.forEach((link) => { link.hidden = Boolean(document.getElementById(link.hash.slice(1))?.hidden) })
+    })
+    drawMonths()
     clear.hidden = !search.value
     empty.hidden = visible.length > 0
-    const count = visible.length
-    status.textContent = !words.length ? '' : french
-      ? `${count} ${count === 1 ? 'version correspond' : 'versions correspondent'}`
-      : `${count} ${count === 1 ? 'release matches' : 'releases match'}`
-    // Typed words, lowercased as typed: the marks follow the text, accents included.
-    mark(typed.toLocaleLowerCase().split(/\s+/).filter(Boolean), visible)
+    const [noMatch, latest] = empty.querySelectorAll('h2')
+    noMatch.hidden = !limit
+    latest.hidden = Boolean(limit)
+    status.textContent = countLabel(visible.length)
+    highlightSearch(words, visible)
   }
 
-  function writeUrl() {
+  function syncLinks() {
+    const target = document.getElementById(location.hash.slice(1))
+    const anchor = target?.matches('.release-entry, .release-month') ? location.hash : ''
+    syncLanguageLinks((since.value ? '?since=' + since.value : '') + anchor)
+  }
+
+  function restore() {
     const url = new URL(location.href)
-    if (search.value.trim()) url.searchParams.set('q', search.value.trim())
-    else url.searchParams.delete('q')
-    if (url.href !== location.href) history.replaceState(null, '', url)
+    search.value = url.searchParams.get('q') || ''
+    const version = url.searchParams.get('since')
+    since.value = entries.some(({ element }) => element.id === version) ? version : ''
+    apply()
+    const target = document.getElementById(location.hash.slice(1))
+    if (target?.matches('.release-entry, .release-month') && target.hidden) {
+      // A link to a specific release takes priority over stale filters.
+      since.value = search.value = ''
+      apply()
+    }
+    writeUrl({ keepHash: true })
+    const notes = target?.querySelector(':scope > .release-body .release-more')
+    if (notes) notes.open = true
   }
 
-  function reset() {
-    search.value = ''
-    writeUrl()
+  function writeUrl({ push = false, keepHash = false }) {
+    const url = new URL(location.href)
+    const query = search.value.trim()
+    if (query) url.searchParams.set('q', query)
+    else url.searchParams.delete('q')
+    if (since.value) url.searchParams.set('since', since.value)
+    else url.searchParams.delete('since')
+    if (!keepHash) url.hash = ''
+    if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
+    syncLinks()
+  }
+
+  function update(push) {
+    writeUrl({ push })
     apply()
+    if (section.getBoundingClientRect().top < 0 || matchMedia('(max-width: 760px)').matches) {
+      section.scrollIntoView({ behavior: 'instant', block: 'start' })
+    }
+  }
+
+  function resetSearch() {
+    search.value = ''
+    update()
     search.focus({ preventScroll: true })
   }
 
-  search.addEventListener('input', () => {
-    writeUrl()
-    apply()
+  search.addEventListener('input', () => update())
+  since.addEventListener('change', () => update(true))
+  searchShortcuts(search, resetSearch)
+  clear.addEventListener('click', resetSearch)
+  empty.querySelector('[data-reset-search]').addEventListener('click', () => {
+    since.value = ''
+    resetSearch()
   })
-  search.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && search.value) {
-      event.preventDefault()
-      reset()
-    }
-  })
-  clear.addEventListener('click', reset)
-  empty.querySelector('[data-reset-search]')?.addEventListener('click', reset)
-  // "/" jumps to the search, as on the feature catalog, unless the reader is already typing.
-  addEventListener('keydown', (event) => {
-    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
-    const target = event.target
-    if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return
-    event.preventDefault()
-    search.focus()
-    search.select()
-  })
-
-  search.value = new URL(location.href).searchParams.get('q') || ''
-  controls.hidden = false
-  apply()
+  addEventListener('popstate', restore)
+  addEventListener('hashchange', restore)
+  document.documentElement.setAttribute('data-catalog-ready', '')
+  restore()
 })()

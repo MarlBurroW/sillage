@@ -14,9 +14,9 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=credible-1">
-  <meta name="theme-color" content="#f0f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1220" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sillage">
   <meta property="og:locale" content="fr_FR">
@@ -27,7 +27,16 @@
   <meta property="og:image" content="https://usesillage.dev/og/fr/agents.png">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=credible-1" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../main.js?v=trace-4" defer blocking="render" onerror="document.documentElement.classList.remove('js')"></script>
+  <script>
+    // Wait for the agent tabs to be parsed before a cross-page transition.
+    // Release the first paint at "interactive" even if main.js is still in flight.
+    const agentLayout = document.currentScript.previousElementSibling
+    if (location.hash.startsWith('#agent-')) {
+      document.addEventListener('readystatechange', () => agentLayout.removeAttribute('blocking'), { once: true })
+    } else agentLayout.removeAttribute('blocking')
+  </script>
+  <script src="../pages.js?v=trace-4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -44,122 +53,184 @@
     </div>
   </header>
   <main id="main">
-<section class="page-intro wrap">
-      <h1>Six agents de code, chacun piloté par son propre CLI.</h1>
-      <p class="lede">Sillage installe et lance les outils des éditeurs sur ta machine. Leurs modèles, leurs outils et leurs règles de compte restent les leurs ; les projets, le contexte et l’interface autour d’eux sont partagés.</p>
+    <section class="page-intro wrap">
+      <h1>Six agents, un même projet.</h1>
+      <p class="lede">Utilise le CLI officiel de chaque agent avec tes propres comptes. Tu gardes tes fichiers, tes consignes et la mémoire du projet quand tu changes d’agent.</p>
+      <p class="agent-jumps"><a class="link" href="#compare">Comparer les agents</a><a class="link" href="#handoff">Passer le relais</a></p>
+      <svg class="page-trim" viewBox="0 0 600 400" aria-hidden="true">
+        <use data-emblem href="#mark-claude" x="250" y="148" width="56" height="56" transform="rotate(-5 278 176)"/>
+      </svg>
     </section>
 
     <section class="agent-tabs wrap" data-tabs aria-label="Les six intégrations">
+      <svg class="art-sprite" width="0" height="0" aria-hidden="true">
+        <defs>
+          <symbol id="mark-claude" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" /></symbol>
+          <symbol id="mark-codex" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" /></symbol>
+          <symbol id="mark-opencode" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M4 1h16v22H4V1zm4 4v14h8V5H8z" /><path d="M8 10h8v9H8z" opacity="0.3" /></symbol>
+          <symbol id="mark-grok" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" /></symbol>
+          <symbol id="mark-antigravity" viewBox="0 0 16 16" fill="currentColor"><path d="M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z"/></symbol>
+          <symbol id="mark-copilot" viewBox="0 0 16 16" fill="currentColor"><path d="M7.998 14C4.006 14 1.11 11.457 1 10.728v-1.7c.074-.549.592-1.472 1.39-1.803l.031-.19a4 4 0 0 1 .11-.534c-.176-.444-.222-.946-.222-1.446 0-.759.112-1.544.606-2.168.507-.64 1.308-.98 2.384-1.1 1.055-.117 1.98.03 2.576.667q.066.07.121.144a2 2 0 0 1 .126-.144c.596-.638 1.52-.784 2.576-.667 1.076.12 1.877.46 2.383 1.1.495.624.607 1.41.607 2.168 0 .5-.047 1.002-.223 1.446.058.199.086.374.11.534l.033.19c.808.336 1.332 1.284 1.392 1.829v1.634C15 11.356 12.068 14 7.998 14m0-1.296c1.995 0 4.011-.969 4.377-1.25V7.738l-.02-.1c-.429.182-.94.253-1.511.253-1.003 0-1.802-.285-2.371-.865A2.82 2.812 0 0 1 8 6.38a2.835 2.828 0 0 1-.476.648c-.569.58-1.368.865-2.371.865-.57 0-1.082-.07-1.511-.254l-.02.101v3.714c.366.282 2.381 1.25 4.376 1.25M6.917 3.347c-.17-.18-.558-.36-1.472-.259-.892.099-1.294.353-1.499.611-.216.272-.323.689-.323 1.356 0 .693.113 1.022.27 1.197.142.158.454.33 1.262.33.746 0 1.171-.204 1.433-.47.275-.282.46-.722.54-1.356.102-.816-.033-1.218-.211-1.409m3.635-.259c-.913-.101-1.302.08-1.47.26-.179.19-.315.592-.212 1.408.08.634.265 1.074.54 1.356.262.266.687.47 1.434.47.807 0 1.12-.172 1.262-.33.156-.175.269-.504.269-1.197 0-.667-.108-1.084-.324-1.356-.204-.258-.606-.512-1.499-.61Z"/><path d="M6.469 8.765a.656.655 0 0 1 .656.654v1.31a.656.655 0 0 1-1.313 0V9.42a.656.655 0 0 1 .657-.654Zm3.718.654v1.31a.656.655 0 0 1-1.312 0V9.42a.656.655 0 0 1 1.313 0z"/></symbol>
+        </defs>
+      </svg>
       <div class="tabs" role="tablist" aria-label="Choisir un agent de code">
-        <button id="agent-tab-claude" type="button" role="tab" aria-controls="agent-claude" aria-selected="true" disabled><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" /></svg><span>Claude Code</span></button>
-        <button id="agent-tab-codex" type="button" role="tab" aria-controls="agent-codex" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" /></svg><span>Codex</span></button>
-        <button id="agent-tab-opencode" type="button" role="tab" aria-controls="agent-opencode" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M4 1h16v22H4V1zm4 4v14h8V5H8z" /><path d="M8 10h8v9H8z" opacity="0.3" /></svg><span>OpenCode</span></button>
-        <button id="agent-tab-grok" type="button" role="tab" aria-controls="agent-grok" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" /></svg><span>Grok Build</span></button>
-        <button id="agent-tab-antigravity" type="button" role="tab" aria-controls="agent-antigravity" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z"/></svg><span>Google Antigravity</span></button>
-        <button id="agent-tab-copilot" type="button" role="tab" aria-controls="agent-copilot" aria-selected="false" tabindex="-1" disabled><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.998 14C4.006 14 1.11 11.457 1 10.728v-1.7c.074-.549.592-1.472 1.39-1.803l.031-.19a4 4 0 0 1 .11-.534c-.176-.444-.222-.946-.222-1.446 0-.759.112-1.544.606-2.168.507-.64 1.308-.98 2.384-1.1 1.055-.117 1.98.03 2.576.667q.066.07.121.144a2 2 0 0 1 .126-.144c.596-.638 1.52-.784 2.576-.667 1.076.12 1.877.46 2.383 1.1.495.624.607 1.41.607 2.168 0 .5-.047 1.002-.223 1.446.058.199.086.374.11.534l.033.19c.808.336 1.332 1.284 1.392 1.829v1.634C15 11.356 12.068 14 7.998 14m0-1.296c1.995 0 4.011-.969 4.377-1.25V7.738l-.02-.1c-.429.182-.94.253-1.511.253-1.003 0-1.802-.285-2.371-.865A2.82 2.812 0 0 1 8 6.38a2.835 2.828 0 0 1-.476.648c-.569.58-1.368.865-2.371.865-.57 0-1.082-.07-1.511-.254l-.02.101v3.714c.366.282 2.381 1.25 4.376 1.25M6.917 3.347c-.17-.18-.558-.36-1.472-.259-.892.099-1.294.353-1.499.611-.216.272-.323.689-.323 1.356 0 .693.113 1.022.27 1.197.142.158.454.33 1.262.33.746 0 1.171-.204 1.433-.47.275-.282.46-.722.54-1.356.102-.816-.033-1.218-.211-1.409m3.635-.259c-.913-.101-1.302.08-1.47.26-.179.19-.315.592-.212 1.408.08.634.265 1.074.54 1.356.262.266.687.47 1.434.47.807 0 1.12-.172 1.262-.33.156-.175.269-.504.269-1.197 0-.667-.108-1.084-.324-1.356-.204-.258-.606-.512-1.499-.61Z"/><path d="M6.469 8.765a.656.655 0 0 1 .656.654v1.31a.656.655 0 0 1-1.313 0V9.42a.656.655 0 0 1 .657-.654Zm3.718.654v1.31a.656.655 0 0 1-1.312 0V9.42a.656.655 0 0 1 1.313 0z"/></svg><span>GitHub Copilot</span></button>
+        <button id="agent-tab-claude" type="button" role="tab" aria-controls="agent-claude" aria-selected="true" disabled><svg aria-hidden="true"><use href="#mark-claude"/></svg><span>Claude Code</span></button>
+        <button id="agent-tab-codex" type="button" role="tab" aria-controls="agent-codex" aria-selected="false" tabindex="-1" disabled><svg aria-hidden="true"><use href="#mark-codex"/></svg><span>Codex</span></button>
+        <button id="agent-tab-opencode" type="button" role="tab" aria-controls="agent-opencode" aria-selected="false" tabindex="-1" disabled><svg aria-hidden="true"><use href="#mark-opencode"/></svg><span>OpenCode</span></button>
+        <button id="agent-tab-grok" type="button" role="tab" aria-controls="agent-grok" aria-selected="false" tabindex="-1" disabled><svg aria-hidden="true"><use href="#mark-grok"/></svg><span>Grok Build</span></button>
+        <button id="agent-tab-antigravity" type="button" role="tab" aria-controls="agent-antigravity" aria-selected="false" tabindex="-1" disabled><svg aria-hidden="true"><use href="#mark-antigravity"/></svg><span>Antigravity</span></button>
+        <button id="agent-tab-copilot" type="button" role="tab" aria-controls="agent-copilot" aria-selected="false" tabindex="-1" disabled><svg aria-hidden="true"><use href="#mark-copilot"/></svg><span>GitHub Copilot</span></button>
       </div>
 
       <div class="agent-panel" id="agent-claude" role="tabpanel" aria-labelledby="agent-tab-claude">
         <div class="agent-summary">
-          <p class="agent-maker" id="claude"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" /></svg>Anthropic</p>
-          <h2>Claude Code, avec ses plans, ses sous-agents et ses permissions.</h2>
-          <p>Déroule un plan, suis les appels d’outils et les sous-agents, et relis les fichiers que Claude modifie. Tu gardes l’agent natif, avec tes projets et tes conversations rassemblés autour de lui.</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/accounts.md#claude-code">Guide d’intégration de Claude Code</a>
+          <p class="agent-maker" id="claude"><svg aria-hidden="true"><use href="#mark-claude"/></svg>Anthropic</p>
+          <h2>Du plan au code avec Claude Code.</h2>
+          <p>Valide le plan, suis chaque sous-agent dans son propre fil et lis la sortie de Bash pendant que la commande s’exécute.</p>
+          <div class="agent-guides"><a class="link" href="guide/agent-accounts.html#ajouter-un-compte-claude">Connecter Claude Code</a> <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/accounts.md#claude-code">Référence technique</a></div>
         </div>
-        <div>
-          <div class="facts">
-            <div><h3>Comptes</h3><p>Utilise la connexion du CLI, connecte un autre abonnement Claude ou ajoute une clé API Anthropic. Quand la connexion de l’hôte expire, un administrateur la renouvelle depuis Sillage.</p></div>
-            <div><h3>Pilotage</h3><p>Choisis parmi les modèles, niveaux d’effort et modes de permission disponibles. Réponds dans la conversation aux questions et aux demandes de permission de Claude. Les sous-agents, les agents de workflow et les consultations du conseiller ont chacun leur propre fil ou leur propre ligne. Une conversation peut exécuter les commandes shell de Claude dans le bac à sable du CLI.</p></div>
-            <div><h3>Contexte partagé</h3><p>Sillage fournit les consignes partagées, la mémoire du projet, les skills et les outils MCP, à côté des capacités natives de Claude.</p></div>
-          </div>
-          <p class="facts-note">La disponibilité des modèles et les limites d’abonnement viennent de ton compte Claude. Quand, après une mise à jour du CLI, un alias comme haiku désigne un autre modèle, le fil te le signale.</p>
+        <div class="facts">
+          <div><h3>Comptes</h3><p>Utilise la connexion de la machine, un abonnement Claude ou une clé API Anthropic.</p></div>
+          <div><h3>Pilotage</h3><p>Choisis le modèle, le niveau d’effort et les permissions. Tu peux exécuter les commandes dans le bac à sable de Claude.</p></div>
+          <div><h3>Pendant le tour</h3><p>Réponds aux questions, examine les demandes d’autorisation et lis les recommandations du conseiller dans le fil.</p></div>
         </div>
       </div>
 
       <div class="agent-panel" id="agent-codex" role="tabpanel" aria-labelledby="agent-tab-codex">
         <div class="agent-summary">
-          <p class="agent-maker" id="codex"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" /></svg>OpenAI</p>
-          <h2>Des threads Codex que tu peux reprendre.</h2>
-          <p>Garde dans la même vue la conversation de développement, ses outils et la branche qu’elle modifie. Reprends un thread, choisis son modèle et son effort, et examine le résultat au fur et à mesure.</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/accounts.md#codex">Guide d’intégration de Codex</a>
+          <p class="agent-maker" id="codex"><svg aria-hidden="true"><use href="#mark-codex"/></svg>OpenAI</p>
+          <h2>Reprends le fil avec Codex.</h2>
+          <p>Retrouve ta tâche sur sa branche. Examine le diff, demande une seconde lecture à Codex avec <code>/review</code> et garde ses remarques à côté du code.</p>
+          <div class="agent-guides"><a class="link" href="guide/agent-accounts.html#ajouter-un-compte-codex-grok-ou-copilot">Connecter Codex</a> <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/accounts.md#codex">Référence technique</a></div>
         </div>
-        <div>
-          <div class="facts">
-            <div><h3>Comptes</h3><p>Connecte un abonnement ChatGPT par code d’appareil, ou configure une clé API. Choisis le compte de chaque conversation. Quand la connexion de l’hôte expire, un administrateur la renouvelle depuis Sillage.</p></div>
-            <div><h3>Pilotage</h3><p>Les catalogues de modèles suivent le compte choisi. Les niveaux d’effort et les réglages de permission restent dans le composeur, comme les paliers de vitesse et l’accès réseau du bac à sable. Les résumés de raisonnement apparaissent dans le fil, et les sous-agents avec le modèle et l’effort qu’ils utilisent. /review lance la revue de code native de Codex, et l’objectif du fil tient sur une ligne que tu peux mettre en pause.</p></div>
-            <div><h3>Contexte partagé</h3><p>Utilise les consignes, la mémoire, les skills et les serveurs MCP de ton projet Sillage. Continue une conversation avec un autre agent quand l’étape suivante le demande.</p></div>
-          </div>
-          <p class="facts-note">L’accès aux modèles et les réglages pris en charge dépendent du CLI installé et du compte choisi.</p>
+        <div class="facts">
+          <div><h3>Comptes</h3><p>Connecte ton compte ChatGPT avec un code d’appareil ou utilise une clé API. Tu peux changer de compte d’une conversation à l’autre.</p></div>
+          <div><h3>Pilotage</h3><p>Choisis le modèle, l’effort, la vitesse et les permissions. Règle l’accès réseau du bac à sable depuis le composeur.</p></div>
+          <div><h3>Pendant le tour</h3><p>Suis les résumés de réflexion, vérifie le modèle de chaque sous-agent et mets en pause l’objectif du fil.</p></div>
         </div>
       </div>
 
       <div class="agent-panel" id="agent-opencode" role="tabpanel" aria-labelledby="agent-tab-opencode">
         <div class="agent-summary">
-          <p class="agent-maker" id="opencode"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M4 1h16v22H4V1zm4 4v14h8V5H8z" /><path d="M8 10h8v9H8z" opacity="0.3" /></svg>Open source</p>
-          <h2>OpenCode, avec les fournisseurs de modèles que tu as configurés.</h2>
-          <p>Retrouve le choix de fournisseurs d’OpenCode dans le même espace de travail que tes autres agents. La conversation, les fichiers et les tâches restent ensemble, quel que soit le modèle qui répond.</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/features.md#instructions-and-memory">Comment OpenCode reçoit le contexte partagé</a>
+          <p class="agent-maker" id="opencode"><svg aria-hidden="true"><use href="#mark-opencode"/></svg>Open source</p>
+          <h2>Tes modèles dans OpenCode.</h2>
+          <p>Connecte un fournisseur, ajoute une adresse personnalisée ou utilise un modèle local. Choisis les modèles proposés à tous les utilisateurs de la machine.</p>
+          <div class="agent-guides"><a class="link" href="guide/agent-accounts.html#connecter-un-fournisseur-opencode">Connecter un fournisseur</a> <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/features.md#instructions-and-memory">Référence technique</a></div>
         </div>
-        <div>
-          <div class="facts">
-            <div><h3>Fournisseurs</h3><p>Utilise les fournisseurs configurés dans OpenCode, ou laisse un administrateur en connecter un par clé API depuis les réglages de Sillage. Les modèles locaux fonctionnent quand le fournisseur les prend en charge.</p></div>
-            <div><h3>Pilotage</h3><p>Suis en direct les réponses et l’activité des outils, gère les permissions et garde les fichiers du projet à côté du fil. Les modèles sont classés par fournisseur, et les sous-agents d’OpenCode sont proposés sous @.</p></div>
-            <div><h3>Contexte partagé</h3><p>Les consignes et l’index de la mémoire accompagnent chaque message. Les skills, les outils MCP et les transferts de conversation font le lien avec le reste de ton flux de travail.</p></div>
-          </div>
-          <p class="facts-note">Les modèles disponibles et la prise en charge des médias dépendent de la configuration de tes fournisseurs OpenCode.</p>
+        <div class="facts">
+          <div><h3>Fournisseurs</h3><p>Avec OpenCode 2, l’admin peut utiliser une clé API, se connecter ou reprendre les identifiants de la machine. Un fournisseur peut avoir plusieurs comptes.</p></div>
+          <div><h3>Modèles</h3><p>Cherche un modèle par son nom parmi tous les fournisseurs. La taille de sa fenêtre de contexte apparaît si elle est connue. Les médias acceptés dépendent du modèle.</p></div>
+          <div><h3>Pendant le tour</h3><p>Mentionne un sous-agent avec <code>@</code>, suis ses appels d’outils et réponds aux demandes d’autorisation dans la conversation.</p></div>
         </div>
       </div>
 
       <div class="agent-panel" id="agent-grok" role="tabpanel" aria-labelledby="agent-tab-grok">
         <div class="agent-summary">
-          <p class="agent-maker" id="grok"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" /></svg>xAI</p>
-          <h2>Grok Build, l’agent de code de xAI.</h2>
-          <p>Utilise l’agent de code natif de xAI depuis le même espace de travail. Suis ses modifications, réponds à ses questions et garde la conversation avec le travail dont elle fait partie.</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/accounts.md">Guide des comptes</a>
+          <p class="agent-maker" id="grok"><svg aria-hidden="true"><use href="#mark-grok"/></svg>xAI</p>
+          <h2>Prépare un plan avec Grok Build.</h2>
+          <p>Lis le plan de Grok, demande une modification ou valide-le. Pendant qu’il travaille, garde un œil sur les tâches de fond.</p>
+          <div class="agent-guides"><a class="link" href="guide/agent-accounts.html#ajouter-un-compte-codex-grok-ou-copilot">Connecter Grok Build</a> <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/accounts.md">Référence technique</a></div>
         </div>
-        <div>
-          <div class="facts">
-            <div><h3>Comptes</h3><p>Utilise un abonnement Grok ou une clé API xAI, et choisis le compte de la conversation. Quand la connexion de l’hôte expire, un administrateur la renouvelle depuis Sillage.</p></div>
-            <div><h3>Pilotage</h3><p>Suis les outils et les réponses dans la même vue de conversation, avec les options que propose l’agent natif. Le travail de fond et le fil de chaque sous-agent s’affichent dans l’onglet Sous-agents.</p></div>
-            <div><h3>Contexte partagé</h3><p>Les consignes et la mémoire du projet entrent dans la session à sa création. Le même board, les mêmes worktrees, skills et outils MCP restent à portée de main.</p></div>
-          </div>
-          <p class="facts-note">Grok reçoit les consignes partagées à la création de la session ; une session existante garde le contexte avec lequel elle a démarré.</p>
+        <div class="facts">
+          <div><h3>Comptes</h3><p>Choisis un abonnement Grok ou une clé API xAI pour la conversation.</p></div>
+          <div><h3>Contexte du projet</h3><p>Grok reçoit les consignes et la mémoire du projet au démarrage de la session. Ouvre une nouvelle session pour prendre en compte les modifications suivantes.</p></div>
+          <div><h3>Pendant le tour</h3><p>Précise ta demande pendant que Grok travaille. Ouvre le panneau Agents pour lire le fil d’un sous-agent ou la sortie d’une tâche de fond.</p></div>
         </div>
       </div>
 
       <div class="agent-panel" id="agent-antigravity" role="tabpanel" aria-labelledby="agent-tab-antigravity">
         <div class="agent-summary">
-          <p class="agent-maker" id="antigravity"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z"/></svg>Google</p>
-          <h2>Antigravity, l’agent maison de Google pour Gemini.</h2>
-          <p>Lance Antigravity, l’agent officiel de Google, avec ses outils et ses permissions natifs. Choisis parmi ses modèles et ses niveaux de réflexion, sans changer ta façon de travailler sur tes projets Sillage.</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/antigravity-integration.md">Guide d’intégration d’Antigravity</a>
+          <p class="agent-maker" id="antigravity"><svg aria-hidden="true"><use href="#mark-antigravity"/></svg>Google</p>
+          <h2>Invite Gemini dans ton projet.</h2>
+          <p>Reprends une session Antigravity lancée dans un terminal ou poursuis le travail d’un autre agent. Tu retrouves tes fichiers, tes consignes et tes outils.</p>
+          <div class="agent-guides"><a class="link" href="guide/agent-accounts.html#ajouter-un-compte-antigravity">Connecter Antigravity</a> <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/antigravity-integration.md">Référence technique</a></div>
         </div>
-        <div>
-          <div class="facts">
-            <div><h3>Comptes et modèles</h3><p>Utilise ce que propose Antigravity : choix du compte, commandes, import de l’historique et niveaux de réflexion propres à chaque modèle.</p></div>
-            <div><h3>Contexte partagé</h3><p>Partage les consignes du projet, la mémoire, les skills et les outils MCP. Transfère des conversations dans les deux sens avec les autres agents.</p></div>
-            <div><h3>Limites</h3><p>Un fork crée une nouvelle session avec un contexte portable. La compaction manuelle et l’infléchissement d’un tour en cours ne sont pas disponibles ; les messages peuvent attendre dans la file.</p></div>
-          </div>
-          <p class="facts-note">Le protocole n’expose ni fork natif, ni compaction manuelle, ni infléchissement d’un tour en cours, et Sillage le montre au lieu de le cacher.</p>
+        <div class="facts">
+          <div><h3>Comptes</h3><p>Utilise un compte Google, une clé API Gemini ou des identifiants Google Cloud.</p></div>
+          <div><h3>Modèles</h3><p>Choisis parmi les modèles et les niveaux de réflexion qu’Antigravity propose pour ton compte.</p></div>
+          <div><h3>Pendant le tour</h3><p>Mets ton prochain message en file ou interromps le tour. Un fork ouvre une nouvelle session avec l’historique choisi.</p></div>
         </div>
       </div>
 
       <div class="agent-panel" id="agent-copilot" role="tabpanel" aria-labelledby="agent-tab-copilot">
         <div class="agent-summary">
-          <p class="agent-maker" id="copilot"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.998 14C4.006 14 1.11 11.457 1 10.728v-1.7c.074-.549.592-1.472 1.39-1.803l.031-.19a4 4 0 0 1 .11-.534c-.176-.444-.222-.946-.222-1.446 0-.759.112-1.544.606-2.168.507-.64 1.308-.98 2.384-1.1 1.055-.117 1.98.03 2.576.667q.066.07.121.144a2 2 0 0 1 .126-.144c.596-.638 1.52-.784 2.576-.667 1.076.12 1.877.46 2.383 1.1.495.624.607 1.41.607 2.168 0 .5-.047 1.002-.223 1.446.058.199.086.374.11.534l.033.19c.808.336 1.332 1.284 1.392 1.829v1.634C15 11.356 12.068 14 7.998 14m0-1.296c1.995 0 4.011-.969 4.377-1.25V7.738l-.02-.1c-.429.182-.94.253-1.511.253-1.003 0-1.802-.285-2.371-.865A2.82 2.812 0 0 1 8 6.38a2.835 2.828 0 0 1-.476.648c-.569.58-1.368.865-2.371.865-.57 0-1.082-.07-1.511-.254l-.02.101v3.714c.366.282 2.381 1.25 4.376 1.25M6.917 3.347c-.17-.18-.558-.36-1.472-.259-.892.099-1.294.353-1.499.611-.216.272-.323.689-.323 1.356 0 .693.113 1.022.27 1.197.142.158.454.33 1.262.33.746 0 1.171-.204 1.433-.47.275-.282.46-.722.54-1.356.102-.816-.033-1.218-.211-1.409m3.635-.259c-.913-.101-1.302.08-1.47.26-.179.19-.315.592-.212 1.408.08.634.265 1.074.54 1.356.262.266.687.47 1.434.47.807 0 1.12-.172 1.262-.33.156-.175.269-.504.269-1.197 0-.667-.108-1.084-.324-1.356-.204-.258-.606-.512-1.499-.61Z"/><path d="M6.469 8.765a.656.655 0 0 1 .656.654v1.31a.656.655 0 0 1-1.313 0V9.42a.656.655 0 0 1 .657-.654Zm3.718.654v1.31a.656.655 0 0 1-1.312 0V9.42a.656.655 0 0 1 1.313 0z"/></svg>GitHub</p>
-          <h2>GitHub Copilot CLI, avec Auto et ses modes.</h2>
-          <p>Lance l’agent de code de GitHub sur ton forfait Copilot. Laisse Auto choisir le modèle ou choisis-le toi-même, alterne entre Agent, Plan et Autopilot, et reprends les sessions que tu as lancées dans un terminal.</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/COPILOT.md">Guide d’intégration de GitHub Copilot</a>
+          <p class="agent-maker" id="copilot"><svg aria-hidden="true"><use href="#mark-copilot"/></svg>GitHub</p>
+          <h2>Laisse Copilot choisir le modèle.</h2>
+          <p>Active Auto ou choisis un modèle. Passe d’Agent à Plan ou Autopilot et reprends une session démarrée dans ton terminal.</p>
+          <div class="agent-guides"><a class="link" href="guide/agent-accounts.html#ajouter-un-compte-codex-grok-ou-copilot">Connecter GitHub Copilot</a> <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/COPILOT.md">Référence technique</a></div>
         </div>
-        <div>
-          <div class="facts">
-            <div><h3>Comptes</h3><p>Utilise la connexion Copilot de la machine, ou ajoute depuis Réglages des comptes connectés par code d’appareil. La jauge affiche les crédits IA ou les requêtes premium du forfait. Un administrateur renouvelle depuis Sillage une connexion de l’hôte expirée.</p></div>
-            <div><h3>Pilotage</h3><p>Choisis un modèle, ou Auto avec son profil de routage, ainsi qu’un mode et un niveau de permission. Avec Auto, un avis indique le modèle qui a répondu. Les questions et les demandes de permission arrivent dans la conversation.</p></div>
-            <div><h3>Contexte partagé</h3><p>Les consignes du projet, la mémoire, les skills et les serveurs MCP parviennent à Copilot. Transfère des conversations dans les deux sens avec les autres agents.</p></div>
-          </div>
-          <p class="facts-note">Copilot n’a pas de fork natif : un fork démarre une nouvelle session avec un contexte portable. Un message envoyé pendant un tour attend dans la file.</p>
+        <div class="facts">
+          <div><h3>Comptes</h3><p>Utilise la connexion de la machine ou ajoute un compte GitHub avec un code d’appareil. La jauge affiche les crédits IA ou les requêtes premium.</p></div>
+          <div><h3>Modèles</h3><p>Choisis un profil de routage pour Auto. Un message dans la conversation indique quel modèle a répondu.</p></div>
+          <div><h3>Pendant le tour</h3><p>Avec le CLI 1.0.125 ou plus récent, envoie des consignes pendant que Copilot travaille. Les versions antérieures les mettent en file.</p></div>
         </div>
       </div>
+    </section>
+
+    <section class="agent-comparison wrap" id="compare" aria-labelledby="compare-title">
+      <div class="section-head">
+        <h2 id="compare-title">Comparer les agents</h2>
+        <p>Ces commandes dépendent du CLI. Avec les six agents, tu peux mettre un message en file, relire les changements et passer le relais.</p>
+      </div>
+      <div class="compare-tools" hidden>
+        <div role="group" aria-label="Mode de comparaison">
+          <button type="button" data-mode="all" aria-pressed="true">Tous les agents</button>
+          <button type="button" data-mode="pair" aria-pressed="false">Face à face</button>
+        </div>
+        <label hidden><input type="checkbox" data-different><span>Différences uniquement</span> <span data-total aria-live="polite"></span></label>
+        <button class="copy-link" type="button" title="Copier le lien du comparatif" aria-label="Copier le lien du comparatif"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.5-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.71"/></svg></button>
+        <span class="share-status" role="status"></span>
+      </div>
+      <table class="agent-matrix" aria-labelledby="compare-title">
+        <thead>
+          <tr>
+            <th scope="col">Dans Sillage</th>
+            <th scope="col"><a href="#agent-claude" title="Claude Code"><svg aria-hidden="true"><use href="#mark-claude"/></svg><span>Claude Code</span></a></th>
+            <th scope="col"><a href="#agent-codex" title="Codex"><svg aria-hidden="true"><use href="#mark-codex"/></svg><span>Codex</span></a></th>
+            <th scope="col"><a href="#agent-opencode" title="OpenCode"><svg aria-hidden="true"><use href="#mark-opencode"/></svg><span>OpenCode</span></a></th>
+            <th scope="col"><a href="#agent-grok" title="Grok Build"><svg aria-hidden="true"><use href="#mark-grok"/></svg><span>Grok Build</span></a></th>
+            <th scope="col"><a href="#agent-antigravity" title="Antigravity"><svg aria-hidden="true"><use href="#mark-antigravity"/></svg><span>Antigravity</span></a></th>
+            <th scope="col"><a href="#agent-copilot" title="GitHub Copilot"><svg aria-hidden="true"><use href="#mark-copilot"/></svg><span>GitHub Copilot</span></a></th>
+            <th scope="col" data-choice hidden>
+              <label><svg aria-hidden="true"><use/></svg><select aria-label="Premier agent"></select></label>
+            </th>
+            <th scope="col" data-choice hidden>
+              <label><svg aria-hidden="true"><use/></svg><select aria-label="Deuxième agent"></select></label>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+            <tr data-capability="steer">
+              <th scope="row"><a href="guide/conversations.html#envoyer-mettre-en-file-et-inflechir">Infléchir un tour en cours</a></th>
+              <td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td>
+            </tr>
+            <tr data-capability="cliSessions">
+              <th scope="row"><a href="guide/conversations.html#reprendre-une-session-lancee-dans-un-terminal">Reprendre une session du terminal</a></th>
+              <td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td>
+            </tr>
+            <tr data-capability="planReview">
+              <th scope="row"><a href="guide/conversations.html#repondre-a-l-agent">Valider un plan proposé</a></th>
+              <td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td>
+            </tr>
+            <tr data-capability="nativeFork">
+              <th scope="row"><a href="guide/switch-agents.html#forker-depuis-un-message">Faire un fork natif</a></th>
+              <td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td>
+            </tr>
+            <tr data-capability="compact">
+              <th scope="row">Résumer le contexte à la demande</th>
+              <td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td>
+            </tr>
+            <tr data-capability="readBackgroundOutput">
+              <th scope="row">Lire la sortie d’une tâche de fond</th>
+              <td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td>
+            </tr>
+            <tr data-capability="stopBackgroundTask">
+              <th scope="row">Arrêter une tâche de fond</th>
+              <td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td>
+            </tr>
+        </tbody>
+      </table>
+      <p class="facts-note">Ce tableau correspond aux versions installées par Sillage. L’import de sessions et les tâches de fond demandent OpenCode 2. Tu peux infléchir un tour avec Copilot à partir de la version 1.0.125. Si le fork natif est indisponible, Sillage ouvre une nouvelle session avec l’historique choisi.</p>
     </section>
 
     <section class="section band" aria-labelledby="shared-title">
@@ -187,7 +258,7 @@
         <div class="split-text">
           <h2 id="handoff-title">Confier une conversation à un autre agent</h2>
           <p>Choisis un autre agent et un budget de contexte. Une nouvelle conversation s’ouvre avec l’historique retenu, dans le même worktree et sur la même carte de tâche. L’originale reste disponible, et la nouvelle y renvoie par un lien.</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/cli-handoff.md">Guide du transfert de conversation</a>
+          <a class="link" href="guide/switch-agents.html#continuer-dans-un-autre-cli">Guide du transfert de conversation</a>
         </div>
         <div class="handoff-detail">
           <figure class="split-figure"><button class="shot crop" style="--a:0.6250;--ratio:444/805;--w:0.2775;--x:0.3613;--y:0.098" type="button" data-zoom disabled aria-label="Agrandir : la boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi cinq agents, un modèle et un budget de contexte de 16k tokens"><picture><source srcset="../screenshots/handoff-dark.webp 1600w, ../screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="../screenshots/handoff-light.webp" srcset="../screenshots/handoff-light.webp 1600w, ../screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="La boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi cinq agents, un modèle et un budget de contexte de 16k tokens" loading="lazy" decoding="async"></picture></button><figcaption class="caption">La boîte de dialogue, ouverte depuis une conversation Claude Code.</figcaption></figure>
@@ -217,7 +288,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.55.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.55.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-05">5 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

@@ -9,6 +9,7 @@ One source per page and language, `docs/guide/<lang>/<page>.md`, feeds:
 | Output | Reader |
 | --- | --- |
 | `site/guide/<page>.html`, `site/fr/guide/<page>.html` | people, on usesillage.dev |
+| `site/guide/search.json`, `site/fr/guide/search.json` | the website's search, loaded on demand in the reader's language |
 | `site/guide/<page>.md`, `site/llms.txt`, `site/llms-full.txt` | agents on the web |
 | `site/guide/index.json`, bundled with the server | agents inside Sillage (`search_guide`, `read_guide` on the `sillage` MCP server), for the installed version |
 | the index region of `site/docs.html` and `site/fr/docs.html`, `site/sitemap.xml` | the docs page, search engines |
@@ -81,6 +82,9 @@ plain text. Find keys by searching the catalog for the English label.
 Markdown, with these conventions:
 
 - No `#` heading: the title comes from the front matter. Sections are `##`, subsections `###`.
+- Keep headings in the same order and at the same levels in both languages. The site's
+  language switch pairs their anchors by position and falls back to the article when
+  the two outlines differ.
 - Start with two or three sentences: what it is and when it is useful. Then the tasks, as
   `##` sections named by what the reader does ("Declare a server", "Sign in with OAuth").
 - Procedures are numbered lists, one action per step, naming the exact labels.

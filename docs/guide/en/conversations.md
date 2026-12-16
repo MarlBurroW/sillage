@@ -48,7 +48,7 @@ Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line
 - **Take back or remove**: on a queued message, {{ui:queued.edit}} puts it back in the composer, and {{ui:queued.remove}} drops it.
 - **Interrupt**: click {{ui:composer.interrupt}}. Text you typed stays in the field.
 
-Steering needs the CLI's support: Claude Code, Codex, OpenCode and Grok Build have it. Google Antigravity and GitHub Copilot CLI do not, so their composer offers only queueing and interrupting.
+Claude Code, Codex, OpenCode and Grok Build accept instructions during a turn. GitHub Copilot CLI supports steering from version 1.0.125. Older versions keep the message in the queue. With Google Antigravity, you can queue a message or interrupt the turn.
 
 After a restart, a message whose delivery could not be confirmed shows {{ui:queued.uncertain}} (or {{ui:queued.held}}). Use {{ui:queued.resume}} or {{ui:queued.resend}} to deliver it; resending may make the agent act twice on the same request.
 

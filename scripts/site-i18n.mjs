@@ -36,6 +36,8 @@ const OPAQUE = new Set(['br', 'code', 'img', 'kbd', 'picture', 'svg', 'wbr'])
 const TRANSLATED_ATTRIBUTES = new Set(['alt', 'title', 'aria-label', 'placeholder'])
 const TRANSLATED_META = new Set(['description', 'og:title', 'og:description', 'twitter:title', 'twitter:description'])
 const URL_ATTRIBUTES = new Set(['href', 'src', 'poster', 'data-poster'])
+// Article slugs are shared, but heading ids come from the localized Markdown.
+const guideHeading = (name, value) => name === 'href' && /^guide\/[a-z0-9-]+\.html#.+/.test(value)
 
 /* A small parser for the site's own, well-formed HTML: elements with the offsets of their tags. */
 
@@ -190,7 +192,7 @@ function attributeTexts(element) {
   const texts = []
   for (const { name, value } of element.attrs || []) {
     if (value === null || !value.trim()) continue
-    if (TRANSLATED_ATTRIBUTES.has(name) && /\p{L}/u.test(value)) texts.push(value)
+    if ((TRANSLATED_ATTRIBUTES.has(name) && /\p{L}/u.test(value)) || guideHeading(name, value)) texts.push(value)
   }
   if (element.name === 'meta' && TRANSLATED_META.has(attr(element, 'name') || attr(element, 'property') || '')) {
     const content = attr(element, 'content')
@@ -233,7 +235,8 @@ function typeset(language, text) {
 function rewriteUrl(value) {
   if (!value || /^(?:[a-z][a-z0-9+.-]*:|#|\/)/i.test(value)) return value
   const path = value.split(/[?#]/)[0]
-  return PAGES.includes(path) ? value : `../${value}`
+  // The guide is generated separately, in a sibling folder for each language.
+  return PAGES.includes(path) || /^guide\/[a-z0-9-]+\.html$/.test(path) ? value : `../${value}`
 }
 
 /**
@@ -284,6 +287,7 @@ function rewriteTag(tag, html, context) {
     // A captions track follows its film: the language's own file, named in that language.
     else if (parsed.name === 'track' && name === 'srclang') next = language
     else if (parsed.name === 'track' && name === 'label') next = LANGUAGES[language].name
+    else if (guideHeading(name, value)) next = lookup(value)
     else if (URL_ATTRIBUTES.has(name) && rel !== 'alternate') next = rewriteUrl(localizedMedia(value, language))
     else if (name === 'srcset') next = value.split(',').map((candidate) => candidate.trim().replace(/^\S+/, (url) => rewriteUrl(url))).join(', ')
     if (next !== value) edits.push({ start: valueStart, end: valueEnd, text: next.replace(/"/g, '&quot;') })
