@@ -14,6 +14,9 @@ import { useSessionReferences } from '../../lib/session-references'
 import { MarkdownTable } from './MarkdownTable'
 import { MockupCard } from './MockupCard'
 import { MockupMessageContext } from '../../lib/mockups'
+import { isNativeOpenPath } from '@sillage/protocol'
+import { nativeApps } from '../../lib/native-open'
+import { OpenWithMenu, type OpenWithRequest } from './OpenWithMenu'
 
 /**
  * Markdown rendering split into React code blocks and tables with toolbars; other content remains
@@ -25,6 +28,7 @@ import { MockupMessageContext } from '../../lib/mockups'
  */
 export function Markdown({ text, base, resources }: { text: string; base?: string; resources?: MessageResources }) {
   const [viewer, setViewer] = useState<{ images: ViewerImage[]; index: number } | null>(null)
+  const [openWith, setOpenWith] = useState<OpenWithRequest | null>(null)
   const conversationId = useContext(FileLinkContext)
   const openPanelFile = useOpenPanelFile()
   // Project cards, when the screen has context: turn their card:12 references into links.
@@ -83,7 +87,17 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
 
     event.preventDefault()
     const line = target?.dataset.sgLine
-    openPanelFile(conversationId, path, line ? lineTarget(line) : null)
+    if (!isNativeOpenPath(path)) {
+      openPanelFile(conversationId, path, line ? lineTarget(line) : null)
+      return
+    }
+    // Office documents and PDFs: offer the machine's applications, when the browser runs on it.
+    const scope = conversationId
+    const rect = target!.getBoundingClientRect()
+    void nativeApps(scope, path).then((apps) => {
+      if (apps.available) setOpenWith({ scope, path, rect, apps })
+      else openPanelFile(scope, path, null)
+    })
   }
 
   return (
@@ -91,6 +105,8 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
     // rendered table cells.
     <div ref={root} className="sg-reading flex flex-col gap-3" {...combineHandlers(cardRefs.handlers, fileRefs.handlers)}>
       {viewer && <ImageViewer images={viewer.images} initialIndex={viewer.index} onClose={() => setViewer(null)} />}
+      {openWith && <OpenWithMenu request={openWith} onClose={() => setOpenWith(null)}
+        onOpenInPanel={() => openPanelFile(openWith.scope, openWith.path, null)} />}
       {cardRefs.preview}
       {fileRefs.preview}
       {sessionRefs}
