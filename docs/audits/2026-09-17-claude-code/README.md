@@ -815,3 +815,31 @@ subagents restarting after a stop; `SessionStart` hooks appending to `CLAUDE_ENV
 resume. On Linux, Claude Code no longer crashes at startup where a seccomp profile blocks
 `personality` (Docker's default profile only allows a few values; `deploy/sillage-seccomp.json`
 does the same).
+
+## December 16, 2026 addendum: target 2.1.348
+
+Card #276 bumps the target from 2.1.347 to 2.1.348 and the SDK to `^0.3.348`. The host's native
+binary is still **2.1.334**; the managed prefix is 2.1.341. Probe: downloaded binary 2.1.348 under
+`/var/tmp`, SDK 0.3.347 from the repository, empty `CLAUDE_CONFIG_DIR`, a local fake Messages API.
+The `mcpServersDelivery` and `settingsDelivery` docs are unchanged, so both floors (2.1.326 and
+2.1.327) stay.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| `SDKAPIRetryMessage.usage_limit` (`rate_limit_type`, `resets_at`): the retry waits for the account's usage limit to reset, up to six hours per wait | The `api_retry` notice says "usage limit reached (window): next attempt in 2 h 15" as a warning instead of "the API did not answer", and keeps the window and reset time in its details | Unit test (`claude-signals.test.ts`) |
+| `claude -p` stops before a Claude plan's chat continues on a Console API key; `--fork-session` or `--allow-account-switch` goes on | The runner keeps `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` (2.1.341), not the flag, which the host's 2.1.334 would reject. Whether the variable also lifts this new stop is unverified | Probe: a transcript given a foreign `session-owner` record and resumed on an API key continued with and without the variable, so the stop is not active there (rollout) |
+| `CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP`: restore a damaged `.claude.json` from its newest backup instead of exiting | Not set: it only acts in plain `claude -p`. Through the SDK, a damaged `.claude.json` still ends the session with `error_during_execution` and the reason on stderr, with or without the variable | Probe on 2.1.348: plain `-p` restored the file, an SDK session did not |
+| `systemInit` capability `rewind_replaces_restart_v2` (rewind also ends the background commands of the removed messages) | Not used: Sillage does not send `rewind_conversation` | Type diff |
+| `UserPromptSubmit` hook input `attachments` | Not used: Sillage registers no `UserPromptSubmit` hook | Type diff |
+| `settingSources` doc: `project` and `local` let files in or above `cwd` run hooks without asking | Unchanged choice: Sillage loads the project's own settings on purpose, sessions run in folders the user chose | Type diff |
+| Auto memory: `MEMORY.md` is no longer presented as instructions to follow exactly; strict rules go in `CLAUDE.md` | Applies to Sillage's project memory (`autoMemoryDirectory`): durable rules belong in SILLAGE.md, which Sillage already delivers as instructions | Changelog |
+| Breaking for piped runs: `!` shell lines in skills and commands with piped arguments beyond one plain word are left for Claude to run | Sillage skills run through the SDK: such a line becomes a tool call that follows the permission mode instead of running at expansion | Changelog |
+
+Fixes that explain behaviour seen in Sillage: HTTP MCP servers losing their tools after a short
+network loss (regression in 2.1.347); MCP forms cancelled after a sign-in or reconnect, and HTTP
+tool calls timing out after 60 s while a form is open; a stopped background command, agent or MCP
+call restarting when a session is resumed; the usage-limit message repeating at each wake-up;
+messages sent during a compaction becoming one turn each; Claude waiting forever on a background
+subagent; `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` ignored; on Linux, `pkill -f` ending the Bash
+command that ran it. The auto-mode prompt can now allow commands with pipes or `&&` for the session
+(terminal only, see card #273).
