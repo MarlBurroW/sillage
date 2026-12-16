@@ -10,6 +10,7 @@ import {
   GaugeCircle,
   Info,
   Maximize2,
+  MessageCircleQuestion,
   Search,
   Share2,
   Shrink,
@@ -50,6 +51,7 @@ export function ConversationHeader({
   canCompact,
   compactBusy,
   canMove,
+  canAskAside,
   idle,
   cardShown,
   showCard,
@@ -70,6 +72,8 @@ export function ConversationHeader({
   canCompact: boolean
   compactBusy: boolean
   canMove: boolean
+  /** The CLI answers side questions and the viewer owns the session, whose quota they spend. */
+  canAskAside: boolean
   /** No turn is open: compaction is offered only then. */
   idle: boolean
   cardShown: boolean
@@ -178,6 +182,16 @@ export function ConversationHeader({
           <IconButton label={t('conversation.search')} onClick={() => dialogs.setFindOpen(true)}>
             <Search size={18} />
           </IconButton>
+          {/* Usable mid-turn, unlike compaction: asking without interrupting is the point. */}
+          {canAskAside ? (
+            <IconButton
+              label={t(dialogs.sideQuestionOpen ? 'conversation.aside.close' : 'conversation.aside.open')}
+              aria-pressed={dialogs.sideQuestionOpen}
+              onClick={() => dialogs.setSideQuestionOpen(!dialogs.sideQuestionOpen)}
+            >
+              <MessageCircleQuestion size={18} className={cx(dialogs.sideQuestionOpen && 'text-accent')} />
+            </IconButton>
+          ) : null}
           {isOwner && <IconButton label={t('export.title')} onClick={() => dialogs.setExportOpen(true)}>
             <Share2 size={18} />
           </IconButton>}

@@ -1,6 +1,6 @@
 # Travailler dans une conversation
 
-> Démarre une conversation avec un agent, infléchis son travail en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
+> Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
 
 - Où : **Sessions** (adresse dans Sillage `/p/:project/c/new`)
 - Où : **Discussions** (adresse dans Sillage `/discussions/new`)
@@ -51,7 +51,18 @@ Tu peux infléchir un tour avec Claude Code, Codex, OpenCode et Grok Build. GitH
 
 Après un redémarrage, un message dont la livraison n'a pas pu être confirmée affiche **Réception non confirmée** (ou **Envoi suspendu**). Utilise **Reprendre l’envoi** ou **Renvoyer le message** pour le livrer ; le renvoyer peut faire agir l'agent deux fois sur la même demande.
 
+Il en va de même quand le CLI ne répond plus. S'il n'a pas pris un message au bout de 5 minutes, démarrage compris, Sillage l'arrête, le signale dans le fil et garde le message dans la file ; le message suivant démarre un nouveau CLI. Un message envoyé en cours de tour sans accusé de réception sous 90 secondes reste lui aussi dans la file, et le tour continue.
+
 Appuie sur <kbd>↑</kbd> dans un composeur vide pour rappeler tes messages précédents, <kbd>↓</kbd> pour avancer. Écrire dans une conversation archivée la désarchive.
+
+## Poser une question en aparté
+
+Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre l'agent ni rien ajouter à sa conversation, clique sur **Poser une question en aparté** dans l'en-tête. Un petit panneau s'ouvre au-dessus du composeur : écris la question et appuie sur <kbd>Entrée</kbd>. Le CLI de l'agent répond à partir de ce que la session sait déjà, pendant un tour comme entre deux tours, et la réponse reste dans le panneau : elle n'entre jamais dans le fil, ni dans l'historique du CLI, ni dans le contexte du tour suivant. Pose tes questions de suivi dans le même panneau. **Citer dans le message** place une question et sa réponse dans le composeur, en citation que tu complètes avant d'envoyer. Fermer le panneau efface les échanges.
+
+- La question utilise le modèle et le quota de la session, avec tout le contexte en entrée. Codex et OpenCode comptent ses jetons dans la consommation de la conversation ; Claude Code les compte avec le tour suivant ; Grok Build ne les rapporte pas.
+- Une session dont le CLI est arrêté est relancée pour répondre. Une session qui n'a encore jamais fait de tour n'a rien sur quoi répondre.
+- Claude Code, Codex, OpenCode (2.x) et Grok Build répondent en aparté. Google Antigravity et GitHub Copilot CLI n'offrent aucun moyen de le faire hors du fil : le bouton n'apparaît pas pour eux.
+- Seul le propriétaire de la conversation peut poser la question : elle consomme son quota.
 
 ## Répondre à l'agent
 
@@ -78,6 +89,8 @@ Chaque conversation a un dossier de sorties en dehors de tout dépôt, où l'age
 
 Un chemin de fichier cité par l'agent devient un lien : clique dessus pour ouvrir le fichier dans le panneau, où tu peux le lire, le copier, le modifier ou le télécharger. Quand le chemin porte une ligne (`src/app.ts:42`) ou une plage (`src/app.ts:42-60`), l'éditeur s'ouvre à cet endroit avec ces lignes sélectionnées. Survole un tel lien pour voir ces lignes sans ouvrir le panneau ; au téléphone, un appui affiche l'aperçu et son bouton ouvre l'éditeur. Une plage écrite seule sur sa ligne affiche ces lignes dans le fil, telles qu'à la fin du tour ; **Modifié depuis** signale que le fichier a changé depuis, et **Version actuelle** que le tour n'avait pas de capture (dossier hors Git) : les lignes viennent alors du fichier tel qu'il est maintenant. Les chemins du projet, de ses dossiers et du dossier de sorties s'ouvrent toujours. Les fichiers ailleurs sur la machine s'ouvrent aussi, sauf si un admin a désactivé **Fichiers hors des projets** dans **Réglages** › **Fichiers** ; l'agent connaît ce réglage et te le signale quand un fichier ne peut pas s'ouvrir.
 
+En local, clique sur un lien vers un PDF ou un document Word, PowerPoint ou Excel pour afficher **Ouvrir avec**. Appuie sur Entrée pour l’ouvrir dans **Sillage (panneau latéral)** ou choisis une application. Sur macOS, l’application par défaut arrive en tête de liste et tu peux aussi choisir **Afficher dans le Finder**. Windows propose **Application par défaut** et **Afficher dans le dossier**. Sous Linux, **Application par défaut** est disponible avec une session graphique et `xdg-open`. À distance, le lien ouvre directement le panneau.
+
 ## Garder ses conversations en ordre
 
 Dans la colonne d'un projet, survole une conversation et clique sur le bouton `…` (**Actions de la conversation**), ou fais un clic droit :
@@ -95,7 +108,7 @@ Un administrateur peut aussi faire archiver les conversations inactives selon un
 
 ## Ce que propose l'en-tête
 
-La barre en haut d'une conversation contient **Consommation du compte**, les consignes, **Rechercher dans la conversation**, **Exporter et partager** pour le propriétaire (vois [exporter et partager](export-and-share.md)), **Compacter le contexte** pour les CLI qui le gèrent (seulement entre deux tours), **Détails de la session**, **Continuer dans un autre CLI...** et **Déplacer vers un autre projet** (vois [changer d'agent](switch-agents.md)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose **Créer un projet** à la place des actions du projet. Le bouton du panneau ouvre le panneau latéral à côté du fil.
+La barre en haut d'une conversation contient **Consommation du compte**, les consignes, **Rechercher dans la conversation**, **Poser une question en aparté** (vois [plus haut](#poser-une-question-en-aparte)), **Exporter et partager** pour le propriétaire (vois [exporter et partager](export-and-share.md)), **Compacter le contexte** pour les CLI qui le gèrent (seulement entre deux tours), **Détails de la session**, **Continuer dans un autre CLI...** et **Déplacer vers un autre projet** (vois [changer d'agent](switch-agents.md)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose **Créer un projet** à la place des actions du projet. Le bouton du panneau ouvre le panneau latéral à côté du fil.
 
 > [!NOTE]
 > Un réglage modifié pendant un tour et qui exige un redémarrage s'applique à la fin du tour ; la ligne **Réglage en attente** l'indique.

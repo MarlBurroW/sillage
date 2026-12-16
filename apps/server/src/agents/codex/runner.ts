@@ -50,6 +50,7 @@ import type {
   ThreadResumeResponse,
   ThreadStartResponse,
   ThreadTokenUsageUpdatedNotification,
+  ThreadTurnsListResponse,
   ToolRequestUserInputParams,
   ToolRequestUserInputResponse,
   TurnCompletedNotification,
@@ -84,6 +85,7 @@ import type {
   PlanReview,
   QuestionAnswer,
   RunnerContext,
+  SideQuestionOptions,
 } from '../types.js'
 import { PendingInteractions } from '../interactions.js'
 import { describeOutgoingMessage } from '../outgoing.js'
@@ -101,6 +103,7 @@ import { codexErrorCode, describeTurnError } from './errors.js'
 import { fromCodexMcpStatus, toCodexThreadConfig, type CodexMcpStartup } from './mcp.js'
 import { describeWindow } from './quota.js'
 import { detach } from '../../detach.js'
+import { sideQuestionPrompt } from '../side-question.js'
 
 /**
  * Codex adapter (invariant I3) translates app-server to shared events so frontend need not
@@ -232,6 +235,17 @@ function buildUserInput(
 
   return { blocks, input }
 }
+
+/** `thread/sample`'s response (experimental: generate-ts leaves it out without `--experimental`). */
+interface CodexSample {
+  text: string | null
+  inputTokens: number | bigint | null
+  cachedInputTokens: number | bigint | null
+  outputTokens: number | bigint | null
+}
+
+/** A side question waits on the model with the whole context as input: far beyond a control call's 30 s. */
+const SIDE_QUESTION_TIMEOUT_MS = 5 * 60_000
 
 /**
  * Normalize item/tool/requestUserInput questions. Codex lacks Claude multiSelect: responses are
@@ -1637,6 +1651,61 @@ export class CodexRunner implements AgentRunner {
       blocks,
       parentToolCallId: null,
     })
+  }
+
+  /**
+   * Side question through `thread/sample` (experimental, 0.175). Probed on 0.177.3 against a fake
+   * Responses API: the model gets the thread's context plus the prompt, with the thread's model
+   * and tools; no `item/*` or `turn/*` notification follows, the rollout and `thread/read` keep
+   * nothing, and the next turn's input holds none of it. The thread's token totals leave samples
+   * out, so the response's own counters are journaled apart. The source must be the latest turn:
+   * finished, or in progress with `allowInProgressTurn`; a thread without a turn has no rollout
+   * to sample from. `thread/turns/list` names that turn, also after a resume, which loads no turns.
+   */
+  async askSideQuestion(question: string, options: SideQuestionOptions): Promise<string | null> {
+    const client = this.client
+    const threadId = this.threadId
+    if (!client || !threadId) return null
+    options.signal.throwIfAborted()
+    const latest = await client
+      .call<ThreadTurnsListResponse, 'thread/turns/list'>('thread/turns/list', { threadId, limit: 1, itemsView: 'notLoaded' })
+      // « not materialized yet »: no turn ever ran, so there is no context to answer from.
+      .then((page) => page.data[0] ?? null, () => null)
+    if (!latest) return null
+
+    let requestId: number | null = null
+    // The sample stops where the model is, rather than spending tokens on an answer nobody reads.
+    const cancel = () => {
+      if (requestId !== null) detach(client.callExperimental('thread/sample/cancel', { requestId }), 'side question cancellation')
+    }
+    options.signal.addEventListener('abort', cancel, { once: true })
+    try {
+      const sample = await client.callExperimental<CodexSample>('thread/sample', {
+        threadId,
+        expectedTurnId: latest.id,
+        allowInProgressTurn: latest.status === 'inProgress',
+        prompt: sideQuestionPrompt(question, options.history, true),
+      }, { timeoutMs: SIDE_QUESTION_TIMEOUT_MS, onId: (id) => { requestId = id } })
+      const count = (value: number | bigint | null) => Math.max(0, Number(value ?? 0))
+      const input = count(sample.inputTokens)
+      const cached = Math.min(input, count(sample.cachedInputTokens))
+      const output = count(sample.outputTokens)
+      if (input + output > 0) {
+        this.ctx.emit({
+          type: 'usage.consumed',
+          model: this.config.model || this.threadModel,
+          costUsd: 0,
+          inputTokens: input - cached,
+          cacheReadTokens: cached,
+          cacheCreationTokens: 0,
+          outputTokens: output,
+        }, { method: 'thread/sample', usage: { inputTokens: input, cachedInputTokens: cached, outputTokens: output } })
+      }
+      // Null text: the model tried a tool or wrote nothing; the caller says there is no answer.
+      return sample.text ?? ''
+    } finally {
+      options.signal.removeEventListener('abort', cancel)
+    }
   }
 
   /** Compaction uses a dedicated app-server request unlike Claude, without conversation messages. */

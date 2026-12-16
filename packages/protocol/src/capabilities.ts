@@ -44,6 +44,12 @@ export interface AgentCapabilities {
    * same CLI that receives the conversation up to that turn as portable context (`portable_fork`).
    */
   nativeFork: boolean
+  /**
+   * The CLI answers a side question (its `/btw`) from the session's context without adding it to
+   * the thread, its native history or the next turn's context, idle or during a turn. OpenCode
+   * offers it from 2.x only: the 1.x server refuses it at runtime.
+   */
+  sideQuestion: boolean
 }
 
 export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
@@ -57,6 +63,7 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     readBackgroundOutput: true,
     draftCommands: true,
     nativeFork: true,
+    sideQuestion: true,
   },
   codex: {
     steer: true,
@@ -68,6 +75,7 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     readBackgroundOutput: false,
     draftCommands: true,
     nativeFork: true,
+    sideQuestion: true,
   },
   // `steer` is true, probed on opencode 1.18.25 and 2.4.1: a prompt sent during a turn is consumed
   // at the next step of that turn. opencode's plan mode is a selectable agent; it submits nothing
@@ -84,8 +92,10 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     readBackgroundOutput: true,
     draftCommands: true,
     nativeFork: true,
+    sideQuestion: true,
   },
-  // Google ACP supports native import, but neither live steering nor manual compaction.
+  // Google ACP supports native import, but neither live steering, manual compaction nor side
+  // questions (the 1.5.2 Python server; the Go CLI's `/btw` waits for card 268).
   antigravity: {
     steer: false,
     compact: false,
@@ -96,11 +106,13 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     readBackgroundOutput: false,
     draftCommands: true,
     nativeFork: false,
+    sideQuestion: false,
   },
   // Grok Build speaks ACP plus `_x.ai/…` extensions: `interject` inserts a message
   // into the current turn; `exit_plan_mode` submits the plan (probed on 1.0.62). Its
   // slash commands arrive with `initialize`, without opening a session. Background work
   // writes to a file the runner reads; only the model stops it (`kill_command_or_subagent`).
+  // `_x.ai/btw` answers a side question, idle or mid-turn (probed on 1.0.106).
   grok: {
     steer: true,
     compact: true,
@@ -111,6 +123,7 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     readBackgroundOutput: true,
     draftCommands: true,
     nativeFork: true,
+    sideQuestion: true,
   },
   // GitHub Copilot CLI 1.0.116 over ACP. A prompt sent during a turn cancels it; 1.0.125 steers
   // through `_session/steering` instead, and an older install leaves the message queued.
@@ -119,7 +132,8 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
   // are listed by `session/list` and adopted from the history `session/load` replays; later
   // turns made outside Sillage are not resynced. Background shells can only be stopped by the
   // model (`stop_bash`). Slash commands need a session, which a probe opens without a turn.
-  // No fork RPC (`session/fork`: Method not found).
+  // No fork RPC (`session/fork`: Method not found). Its `/btw` is terminal-only: no ACP method
+  // answers a side question (probed on 1.0.125), and the command sent as a prompt would be a turn.
   copilot: {
     steer: true,
     compact: true,
@@ -130,5 +144,6 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     readBackgroundOutput: false,
     draftCommands: true,
     nativeFork: false,
+    sideQuestion: false,
   },
 }

@@ -14,6 +14,7 @@ import { ConversationStatusBar } from '../components/chat/status-bar/Conversatio
 import { ConversationMinimap } from '../components/chat/ConversationMinimap'
 import { ConversationWorktreeBar } from '../components/chat/ConversationWorktreeBar'
 import { ThreadSearch } from '../components/chat/ThreadSearch'
+import { SideQuestionPanel } from '../components/chat/SideQuestionPanel'
 import { useAgentModels, useMentionableAgents } from '../lib/agents'
 import { syncClaudeConversation } from '../lib/claude-sessions'
 import { cx } from '../components/ui'
@@ -135,7 +136,9 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     conversation, config, catalog, stream, runningSubAgents, background, loops, now,
   })
   const dialogs = useConversationDialogs()
-  const { findOpen, setFindOpen } = dialogs
+  const { findOpen, setFindOpen, setSideQuestionOpen } = dialogs
+  // A side question belongs to one session: the next one opens without the panel.
+  useEffect(() => setSideQuestionOpen(false), [conversationId, setSideQuestionOpen])
   const actions = useConversationActions({ conversationId, projectId: conversation?.projectId, flushConfig })
   const voice = useVoiceTarget(conversationId)
 
@@ -270,6 +273,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   const canCompact = isOwner && AGENT_CAPABILITIES[conversation.agent].compact
   const compactBusy = actions.compacting || stream.state.compacting
   const canMove = isOwner && Boolean(conversation.projectId) && !conversation.scheduleId && !conversation.benchmarkId
+  // Spends the owner's quota and may resume their CLI, like a message.
+  const canAskAside = isOwner && AGENT_CAPABILITIES[conversation.agent].sideQuestion
   const turnOpen = stream.status === 'running' || stream.status === 'awaiting_input'
 
   // Spoken words join the current turn when the CLI can take them. A turn that ended meanwhile
@@ -331,6 +336,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
           canCompact={canCompact}
           compactBusy={compactBusy}
           canMove={canMove}
+          canAskAside={canAskAside}
           turnOpen={turnOpen}
           compact={actions.compact}
           showCard={showCard}
@@ -350,6 +356,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
           canCompact={canCompact}
           compactBusy={compactBusy}
           canMove={canMove}
+          canAskAside={canAskAside}
           idle={stream.status === 'idle'}
           cardShown={cardShown}
           showCard={showCard}
@@ -500,6 +507,13 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
            * width to form one block. `TurnActivity` reports the same activity within the thread
            * but scrolls away; this row stays.
            */}
+          {/* Beside the thread, never in it: the answer must not read as part of the conversation. */}
+          {canAskAside && dialogs.sideQuestionOpen ? (
+            <div className="mx-auto sg-conversation-width px-1.5">
+              <SideQuestionPanel key={conversationId} conversationId={conversationId} onClose={() => dialogs.setSideQuestionOpen(false)} />
+            </div>
+          ) : null}
+
           <SignalRow
             signals={signals}
             onSelect={showAgentList}

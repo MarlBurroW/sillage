@@ -8,14 +8,17 @@ import type { MessageQueue } from './message-queue.js'
 import type { RunnerPool } from './runner-pool.js'
 import { closeOpenTurn } from './session-journal.js'
 import type { TurnCheckpoints } from './turn-checkpoints.js'
+import { Deadline, DeliveryTimeout, type DeliveryDeadlines } from './deadline.js'
 
 /** A message announced by `announce`, until `deliver` has handed it over or given up. */
 export interface Delivery {
   queueId: string
   /** The CLI has been given the message: from then on only the CLI can stop the turn. */
   handing: boolean
-  /** Stop asked before the hand-over. The turn is already closed in the journal; `deliver` drops the message, and with `terminate` stops the CLI it may have started. */
+  /** Stop asked before the hand-over, or a forced stop during it. The turn is already closed in the journal; `deliver` drops the message, and with `terminate` stops the CLI it may have started. */
   cancel: 'interrupt' | 'terminate' | 'shutdown' | null
+  /** Bounds the CLI's part of the delivery once it begins; see `DeliveryDeadlines`. */
+  deadline: Deadline | null
 }
 
 /** Sends slower than this are logged with their phases. */
@@ -43,6 +46,7 @@ export class MessageDelivery {
     private readonly turnCheckpoints: TurnCheckpoints,
     private readonly queue: MessageQueue,
     private readonly hooks: MessageDeliveryHooks,
+    private readonly deadlines: DeliveryDeadlines,
   ) {}
 
   /** Journals the user's message and opens the turn before any CLI work. Starting a CLI takes seconds on Windows, MCP servers included, and users saw nothing until then: the thread shows the message and the activity indicator at Enter, for every CLI alike. Runners therefore no longer echo in `send`. `isBusy` holds until the hand-over so a second message queues instead of racing the start. */
@@ -53,7 +57,7 @@ export class MessageDelivery {
     const { blocks } = describeOutgoingMessage(text, attachments, null, { mentions, skills, commands })
     this.queue.announce(conversation.id, { type: 'message.completed', messageId: queueId, role: 'user', blocks, parentToolCallId: null })
     this.log.append(conversation.id, { type: 'turn.started' })
-    this.pending.set(conversation.id, { queueId, handing: false, cancel: null })
+    this.pending.set(conversation.id, { queueId, handing: false, cancel: null, deadline: null })
     this.hooks.setStatus(conversation.id, 'running')
   }
 
@@ -70,7 +74,10 @@ export class MessageDelivery {
     const conversationId = conversation.id
     const delivery = this.pending.get(conversationId)
     const started = Date.now()
+    let deadline: Deadline | null = null
     try {
+      // Not bounded by the deadline below: a restore is the user's own operation, shown as such,
+      // and each of its git commands has a timeout.
       const restore = this.hooks.waitingForRestore(conversation)
       if (restore) {
         await restore
@@ -79,9 +86,11 @@ export class MessageDelivery {
           return false
         }
       }
+      deadline = new Deadline(this.deadlines, this.deadlines.handOverMs, 'take the message')
+      if (delivery) delivery.deadline = deadline
       // Cold starts and the before snapshot are independent, and both are slow on Windows:
       // overlap them rather than paying for one after the other.
-      const [runner] = await Promise.all([this.pool.ensure(conversation), this.hooks.openCheckpoint(conversation, queueId)])
+      const [runner] = await deadline.race(Promise.all([this.pool.ensure(conversation), this.hooks.openCheckpoint(conversation, queueId)]))
       if (delivery?.cancel) {
         await this.drop(conversationId, delivery.cancel)
         return false
@@ -92,7 +101,7 @@ export class MessageDelivery {
       this.queue.handing(conversationId, queueId)
       if (delivery) delivery.handing = true
       const prepared = Date.now()
-      await runner.send(text, attachments, resolved, skills)
+      await deadline.race(runner.send(text, attachments, resolved, skills))
       if (this.hooks.closing()) return false
       this.queue.finish(conversationId, queueId, 'sent')
       // Only slow hand-overs are worth a log line: the Desktop keeps stderr, and this is what
@@ -104,9 +113,16 @@ export class MessageDelivery {
       return true
     } catch (err) {
       this.turnCheckpoints.abandon(conversationId)
+      const timedOut = err instanceof DeliveryTimeout
+      // Silent past its deadline, the CLI is not trusted with anything else, and a forced stop may
+      // have left a start that never ends: the next message starts a fresh CLI. Its turn, if it
+      // ever had the message, is closed below.
+      if (timedOut || delivery?.cancel === 'terminate') this.pool.abandon(conversationId)
       if (this.hooks.closing() && delivery?.handing) return false
       // Stopped while its CLI was starting: the stop explains the failure and has closed the turn.
       if (delivery?.cancel) {
+        // A forced stop cut the hand-over itself: whether the CLI read the message is unknown.
+        if (delivery.handing) this.queue.fail(conversationId, queueId)
         await this.drop(conversationId, delivery.cancel)
         return false
       }
@@ -117,7 +133,12 @@ export class MessageDelivery {
         // A CLI refusing its sign-in says so with its own code, which the thread turns into the fix.
         this.log.append(conversationId, err instanceof AgentSignInError
           ? { type: 'error', code: err.code, message: err.message, recoverable: true }
-          : {
+          : timedOut ? {
+              type: 'error',
+              code: 'delivery_timeout',
+              message: `${err.message} Sillage stopped it; the message waits in the queue, to send again or remove.`,
+              recoverable: true,
+            } : {
               type: 'error',
               code: 'send_failed',
               message: `The message could not be handed to the CLI: ${err instanceof Error ? err.message : String(err)}`,
@@ -133,10 +154,23 @@ export class MessageDelivery {
       this.hooks.setStatus(conversationId, 'idle')
       return false
     } finally {
+      deadline?.clear()
       // Closing this turn can already have started the next delivery.
       if (this.pending.get(conversationId) === delivery) this.pending.delete(conversationId)
       release()
     }
+  }
+
+  /**
+   * The CLI was stopped for good (`terminate`) with a message still on its way: nothing will
+   * acknowledge it now, and a CLI that never answered would otherwise hold the conversation until
+   * the deadline. `deliver` drops the message at once, as uncertain if the CLI may have read it.
+   */
+  abort(conversationId: string): void {
+    const delivery = this.pending.get(conversationId)
+    if (!delivery) return
+    if (delivery.cancel !== 'shutdown') delivery.cancel = 'terminate'
+    delivery.deadline?.abort()
   }
 
   /**

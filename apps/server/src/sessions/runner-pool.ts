@@ -127,7 +127,8 @@ export class RunnerPool {
     if (inFlight) return inFlight
 
     const starting = this.start(conversation.id).finally(() => {
-      this.starting.delete(conversation.id)
+      // A start given up by `abandon` may end after its successor began.
+      if (this.starting.get(conversation.id) === starting) this.starting.delete(conversation.id)
     })
     this.starting.set(conversation.id, starting)
     return starting
@@ -166,11 +167,13 @@ export class RunnerPool {
     try {
       await runner.start()
     } catch (err) {
-      if (runner.requiresConfirmedExit && this.runners.get(conversationId)?.lease === lease) {
+      const current = this.runners.get(conversationId)?.lease === lease
+      if (runner.requiresConfirmedExit && current) {
         await this.stop(conversationId, { keepQueue: true })
       } else {
-        if (this.runners.get(conversationId)?.lease === lease) this.runners.delete(conversationId)
-        clearActivity(this.db, conversationId)
+        if (current) this.runners.delete(conversationId)
+        // A start given up by `abandon` can fail after its successor began: that one's activity stays.
+        if (current || !this.runners.has(conversationId)) clearActivity(this.db, conversationId)
         await runner.stop().catch(() => undefined)
       }
       throw err
@@ -187,6 +190,17 @@ export class RunnerPool {
       throw new Error('The session was stopped while its CLI was starting.')
     }
     return runner
+  }
+
+  /**
+   * Gives up on a CLI that stopped answering. Its start in progress is forgotten, so the next
+   * message starts a fresh CLI instead of waiting on the same one; if it ends one day, it finds
+   * another lease and stops its runner. The process is stopped without waiting, as it may not
+   * answer that either. Queued messages stay for the fresh one.
+   */
+  abandon(conversationId: string): void {
+    this.starting.delete(conversationId)
+    detach(this.stop(conversationId, { keepQueue: true }), 'stopping a CLI that stopped answering')
   }
 
   touch(conversationId: string): void {

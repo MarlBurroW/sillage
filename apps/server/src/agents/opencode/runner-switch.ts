@@ -8,6 +8,7 @@ import type {
   PlanReview,
   QuestionAnswer,
   RunnerContext,
+  SideQuestionOptions,
 } from '../types.js'
 import { OpencodeRunner } from './runner.js'
 import { Opencode2Runner, OPENCODE2_RAW_FORMAT } from './v2/runner.js'
@@ -119,6 +120,11 @@ export class OpencodeRunnerSwitch implements AgentRunner {
 
   async readBackgroundTaskOutput(taskId: string): Promise<BackgroundTaskOutput | null> {
     return this.inner?.readBackgroundTaskOutput ? this.inner.readBackgroundTaskOutput(taskId) : null
+  }
+
+  /** 2.x only: the 1.x server has no `generate` route, and its runner offers none. */
+  async askSideQuestion(question: string, options: SideQuestionOptions): Promise<string | null> {
+    return this.inner?.askSideQuestion ? this.inner.askSideQuestion(question, options) : null
   }
 
   async stop(): Promise<void> {

@@ -34,6 +34,7 @@ import type {
   PlanReview,
   QuestionAnswer,
   RunnerContext,
+  SideQuestionOptions,
 } from '../../types.js'
 import { TurnLifecycle } from '../../turn-lifecycle.js'
 import { PERMISSION_SUGGESTIONS, PendingInteractions } from '../../interactions.js'
@@ -60,6 +61,7 @@ import {
   type CompletedCall,
 } from './tools.js'
 import { detach } from '../../../detach.js'
+import { sideQuestionPrompt } from '../../side-question.js'
 
 /**
  * OpenCode 2 adapter: translates the 2.x `opencode serve` stream (`/api/...`, `GET /api/event`)
@@ -154,6 +156,9 @@ const USAGE_FIELDS = Object.keys(NO_USAGE) as (keyof Usage)[]
 function usageOf(tokens: TokenUsage, cost: number): Usage {
   return { cost, input: tokens.input, output: tokens.output + tokens.reasoning, cacheRead: tokens.cache.read, cacheWrite: tokens.cache.write }
 }
+
+/** A side question waits on the model with the whole context as input, far beyond a control call. */
+const SIDE_QUESTION_TIMEOUT_MS = 5 * 60_000
 
 /** Cumulative usage opencode last reported for a session, and step usage it did not include yet. */
 interface SessionTotals { reported: Usage; unreported: Usage }
@@ -1037,6 +1042,25 @@ export class Opencode2Runner implements AgentRunner {
     await this.server.post(`/api/session/${this.sessionId}/prompt`, { text: promptText, files: this.files(attachments, mentions), skills: this.skillsOf(skills), ...await this.agentsOf(promptText, mentions), delivery: 'steer' })
     this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'user', blocks, parentToolCallId: null })
     return true
+  }
+
+  /**
+   * `session.generate`: « transient text from the current session context without mutating
+   * session history ». Probed on 2.5.1 against a fake provider: the model gets the session's
+   * context, its tools and the prompt, before any turn too, idle or mid-turn; the bus publishes
+   * only `session.usage.updated`, the messages and the next turn keep nothing. Those totals
+   * include the generation, so `onSessionUsage` already counts it: apart when idle, in the turn
+   * otherwise. One response, no streaming, no cancellation route: giving up drops the request.
+   */
+  async askSideQuestion(question: string, options: SideQuestionOptions): Promise<string | null> {
+    if (!this.server || !this.sessionId) return null
+    const { data } = await this.server.post<{ data: { text: string } }>(
+      `/api/session/${this.sessionId}/generate`,
+      { prompt: sideQuestionPrompt(question, options.history, true) },
+      SIDE_QUESTION_TIMEOUT_MS,
+      options.signal,
+    )
+    return data.text
   }
 
   /** 2.x admits the request durably and answers at once; the stream reports the compaction. */

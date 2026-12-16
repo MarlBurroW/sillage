@@ -311,6 +311,10 @@ const server = createServer((request, response) => {
           : json(response, 200, { data: nativeHistory.slice(0, 5), cursor: { next: 'page2' } })
       }
       if (action === 'fork') return json(response, 200, { data: session('ses_fork') })
+      // Like 2.5.1: one answer, and only the session's totals move on the bus.
+      if (action === 'generate') {
+        return json(response, 200, { data: { text: `answer to ${body.prompt.split('\n').at(-2)}`, tokens: { input: 100, output: 9, reasoning: 0, cache: { read: 0, write: 0 } }, cost: 0 } })
+      }
       if (action === 'interrupt') {
         emit({ type: 'session.execution.interrupted', data: { sessionID: id, reason: 'user' } })
         return json(response, 200, { interrupted: true })

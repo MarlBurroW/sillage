@@ -21,6 +21,10 @@ await writeFile(output, '{\n  "title": "PostgreSQL SLO",\n  "panels": []\n}\n')
 await mkdir(join(fixture.directory, 'etc'))
 const outside = join(fixture.directory, 'etc', 'grafana.ini')
 await writeFile(outside, '[server]\nhttp_port = 3000\n')
+const report = join(fixture.root, 'report.pdf')
+const slides = join(fixture.root, 'slides.pptx')
+await writeFile(report, '%PDF-1.4')
+await writeFile(slides, 'slides')
 const backend = await fixture.app.listen({ port: 0, host: '127.0.0.1' })
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url))
 const socket = createServer().listen(0, '127.0.0.1')
@@ -51,7 +55,7 @@ async function prepare(page) {
 
 async function mountThread(page, paths) {
   await prepare(page)
-  await page.evaluate(async ({ output, outside }) => {
+  await page.evaluate(async ({ output, outside, report, slides }) => {
     const React = (await import('/node_modules/.vite/deps/react.js')).default
     const { createRoot } = (await import('/node_modules/.vite/deps/react-dom_client.js')).default
     const querySource = await (await fetch('/src/lib/files.ts')).text()
@@ -64,7 +68,7 @@ async function mountThread(page, paths) {
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const client = new QueryClient()
     client.setQueryData(['auth', 'me'], { id: 'owner' })
-    const text = `Le dashboard est dans \`${output}\`.\n\nLa conf est dans \`${outside}\`.`
+    const text = `Le dashboard est dans \`${output}\`.\n\nLa conf est dans \`${outside}\`.\n\n[Rapport](${report})\n\n| Documents |\n| --- |\n| [Diaporama](${slides}) |`
     createRoot(document.getElementById('check')).render(
       React.createElement(QueryClientProvider, { client },
         React.createElement(MemoryRouter, null,
@@ -114,6 +118,9 @@ try {
     const errors = []
     let settings = { outsideFiles: true }
     const patches = []
+    const launches = []
+    let local = true
+    const viewer = { path: '/Applications/Preview.app', name: 'Preview', isDefault: true }
     page.on('pageerror', (error) => errors.push(error.message))
     await page.route(`${origin}/`, (route) => route.fulfill({ contentType: 'text/html', body: '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="check"></div></body></html>' }))
     await page.route('**/api/**', async (route) => {
@@ -125,15 +132,26 @@ try {
         }
         return route.fulfill({ json: settings })
       }
+      // Exercise both choices without ever launching a real application on the test host.
+      if (url.pathname.endsWith('/native-apps') && local) {
+        const pdf = url.searchParams.get('path') === report
+        return route.fulfill({ json: { available: true, apps: pdf ? [viewer] : [], canReveal: pdf } })
+      }
+      if (url.pathname.endsWith('/open-native')) {
+        const body = route.request().postDataJSON()
+        launches.push(body)
+        if (body.app) return route.fulfill({ status: 400, json: { error: { code: 'unknown_app', message: 'Unknown app' } } })
+        return route.fulfill({ status: 204 })
+      }
       if (url.pathname.includes('/file')) {
-        const response = await route.fetch({ url: backend + url.pathname + url.search, headers: route.request().headers() })
+        const response = await route.fetch({ url: backend + url.pathname + url.search, headers: { ...route.request().headers(), 'x-forwarded-for': '192.0.2.1' } })
         return route.fulfill({ response })
       }
       return route.fulfill({ json: [] })
     })
 
     // Setting on: both links open, the outputs file in the editor.
-    await mountThread(page, { output, outside })
+    await mountThread(page, { output, outside, report, slides })
     const outputLink = page.locator(`[data-sg-path="${output}"]`)
     const outsideLink = page.locator(`[data-sg-path="${outside}"]`)
     await outputLink.waitFor()
@@ -146,10 +164,48 @@ try {
     else await outsideLink.click()
     await page.locator('.cm-content').filter({ hasText: 'http_port' }).waitFor()
 
+    const reportLink = page.locator(`[data-sg-path="${report}"]`)
+    const slidesLink = page.locator(`[data-sg-path="${slides}"]`)
+    const menu = page.getByRole('menu')
+    await reportLink.press('Enter')
+    await menu.waitFor()
+    await page.waitForFunction(() => document.activeElement?.textContent === 'Sillage (panneau latéral)')
+    await page.keyboard.press('Escape')
+    await menu.waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => document.activeElement?.textContent === 'Rapport')
+    if (width < 700) await slidesLink.tap()
+    else await slidesLink.click()
+    await menu.getByRole('menuitem', { name: 'Application par défaut' }).click()
+    await menu.waitFor({ state: 'hidden' })
+    assert.deepEqual(launches, [{ path: slides }])
+
+    // A failed app choice leaves the menu open for a second choice.
+    await reportLink.click()
+    await menu.getByRole('menuitem', { name: 'Preview (par défaut)' }).click()
+    await menu.getByRole('alert').waitFor()
+    await menu.getByRole('menuitem', { name: /Afficher dans/ }).click()
+    await menu.waitFor({ state: 'hidden' })
+    assert.deepEqual(launches.slice(1), [{ path: report, app: viewer.path }, { path: report, reveal: true }])
+
+    if (width < 700) await reportLink.tap()
+    else await reportLink.click()
+    await menu.getByRole('menuitem', { name: 'Sillage (panneau latéral)' }).waitFor()
+    await page.keyboard.press('Enter')
+    await page.locator(`[data-editor-file="${report}"]`).waitFor()
+
+    // Through a proxy the same link goes straight to the panel.
+    local = false
+    await page.evaluate(() => localStorage.clear())
+    await mountThread(page, { output, outside, report, slides })
+    if (width < 700) await slidesLink.tap()
+    else await slidesLink.click()
+    await page.locator(`[data-editor-file="${slides}"]`).waitFor()
+    assert.equal(await menu.count(), 0)
+
     // Setting off: the outside path stays text, the outputs file still opens.
     writeAppSettings(fixture.db, { outsideFiles: false })
     await page.evaluate(() => localStorage.clear())
-    await mountThread(page, { output, outside })
+    await mountThread(page, { output, outside, report, slides })
     await page.locator(`[data-sg-path="${output}"]`).waitFor()
     await delay(500)
     assert.equal(await page.locator(`[data-sg-path="${outside}"]`).count(), 0)

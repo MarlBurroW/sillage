@@ -95,6 +95,8 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
   private readonly tools = new Map<string, ToolTrack>()
   /** Native names announced by `assistant.message` for calls whose frame has not closed. */
   private readonly natives = new Map<string, NativeToolRequest>()
+  /** Permission prompt still open, by the tool call it asks about. */
+  private readonly prompts = new Map<string, string>()
   /** Sub-agent ID to the `task` call that spawned it. */
   private readonly agents = new Map<string, string>()
   /** Model a sub-agent runs, by the `task` call that spawned it (`subagent.started`). */
@@ -658,6 +660,12 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
 
   private tool(update: Fields, raw: unknown): void {
     const id = String(update.toolCallId)
+    // Since 1.0.127, approving a call "for the session" also settles the other prompts that
+    // approval covers, without answering or cancelling their ACP requests: the call simply runs.
+    // Its prompt would otherwise stay on screen, and the conversation awaiting input, until the
+    // turn ends. Copilot ignores the late `cancelled` answer this sends.
+    const prompt = update.status !== undefined && update.status !== 'pending' ? this.prompts.get(id) : undefined
+    if (prompt && this.interactions.expire(prompt) && this.turn.open) this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'running')
     let track = this.tools.get(id)
     const closing = update.status === 'completed' || update.status === 'failed'
     // A closing frame for a call Sillage never saw open (closed already, or announced before a
@@ -751,15 +759,17 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     const described = describeCopilotTool(track?.update ?? (call as unknown as Fields), native)
     const reason = text(call.title)
     return new Promise((resolve) => {
-      this.interactions.requestPermission({
+      const requestId = this.interactions.requestPermission({
         toolName: described.name, input: described.input, title: described.title ?? (track ? null : reason),
         description: track && reason && reason !== text(track.update.title) && reason !== native?.mcpTool && !PLAIN_REASONS.has(reason) ? reason : null,
         suggestions: permissionSuggestions(request.options),
       }, (decision) => {
+        if (this.prompts.get(call.toolCallId) === requestId) this.prompts.delete(call.toolCallId)
         // Copilot ends the whole turn on a refusal: the turn then closes as denied, not completed.
         if (decision?.decision === 'denied') this.denied = true
         resolve(permissionAnswer(request.options, decision))
       })
+      this.prompts.set(call.toolCallId, requestId)
     })
   }
 
@@ -792,8 +802,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     // A second prompt cancels the one in progress (probed on 1.0.116): let a compaction finish.
     await this.compacting
     if (this.refresh || !this.client) {
-      await this.closeClient()
-      await this.start(); this.refresh = false
+      await this.restartClient(); this.refresh = false
     }
     const { prompt } = this.prompt(message, attachments, mentions, skills)
     const token = this.turn.begin()
@@ -870,6 +879,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
         }
         this.tools.clear()
         this.natives.clear()
+        this.prompts.clear()
       },
     }, token)
     // Also from a response arriving after its turn closed on `assistant.idle`.
@@ -932,6 +942,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
   async reloadSkillLibrary(): Promise<void> { this.refresh = true }
 
   async stop(): Promise<void> {
+    this.stopped = true
     this.turn.dispose()
     this.interactions.expireAll()
     await this.closeClient()

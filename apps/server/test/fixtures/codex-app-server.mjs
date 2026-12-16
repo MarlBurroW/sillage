@@ -5,12 +5,13 @@ import { createInterface } from 'node:readline'
 
 let initialized = false
 let turn = null
+let lastTurnId = null
 let nextTurn = 1
 const goalOf = (threadId, objective, status) =>
   ({ threadId, objective, status, tokenBudget: 50000, tokensUsed: 1200, timeUsedSeconds: 30, createdAt: 1, updatedAt: 2 })
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const notify = (method, params) => {
-  if (method === 'turn/completed' && params.threadId === 'root') turn = null
+  if (method === 'turn/completed' && params.threadId === 'root') { lastTurnId = params.turn.id; turn = null }
   send({ method, params })
 }
 const emit = (scenario) => {
@@ -113,6 +114,23 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       if (turn) notify('turn/completed', { threadId: 'root', turn: { ...turn, status: 'interrupted' } })
       send({ id, result: {} })
       break
+    // Side questions, as probed on 0.177.3: the latest turn, then a sample of it.
+    case 'thread/turns/list': {
+      const latest = turn ? { id: turn.id, status: 'inProgress' } : lastTurnId ? { id: lastTurnId, status: 'completed' } : null
+      if (!latest) send({ id, error: { code: -32600, message: 'thread root is not materialized yet' } })
+      else send({ id, result: { data: [{ ...latest, items: [], itemsView: 'notLoaded', error: null }], nextCursor: null, backwardsCursor: null } })
+      break
+    }
+    case 'thread/sample': {
+      const latest = turn?.id ?? lastTurnId
+      if (params.expectedTurnId !== latest || (turn && !params.allowInProgressTurn)) {
+        send({ id, error: { code: -32600, message: 'sample source turn must be the latest finished turn' } })
+        break
+      }
+      notify('thread/sample/textDelta', { requestId: id, delta: 'provisional' })
+      send({ id, result: { sourceTurnId: latest, responseId: 'r1', text: `answer to ${params.prompt.split('\n').at(-2)}`, inputTokens: 100, cachedInputTokens: 40, outputTokens: 9 } })
+      break
+    }
     case 'fixture/emit': emit(params); send({ id, result: {} }); break
     case 'fixture/error': send({ id, error: { code: -32602, message: 'Invalid fixture input', data: { retry: false } } }); break
     default: send({ id, result: {} })

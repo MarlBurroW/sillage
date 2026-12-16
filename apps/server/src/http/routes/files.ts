@@ -15,13 +15,17 @@ import {
   fileWriteBodySchema,
   filesExistBodySchema,
   isMockupPath,
+  isNativeOpenPath,
   mockupQuerySchema,
+  nativeOpenBodySchema,
   type FileContentDto,
+  type NativeAppsDto,
 } from '@sillage/protocol'
 import { conversationOutputsFile, conversationOutputsRoot, isConversationOutputsPath, outputsConversation } from '../../conversations/outputs.js'
 import { readableConversation } from '../../conversations/access.js'
 import { MISSING_PAGE, MOCKUP_POLICY, mockupPage } from '../../mockups/page.js'
 import { MockupStore } from '../../mockups/store.js'
+import { canOpenNative, canReveal, isLocalRequest, launch, listApps, openCommand } from '../../native-open.js'
 import { outsideFilePath } from '../../outside-files.js'
 import { listProjectFolders } from '../../projects/folders.js'
 import { resolveRealInside, resolveWritableInside } from '../../workspace.js'
@@ -198,6 +202,49 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       )
 
       return { files: checked.filter((path): path is string => path !== null) }
+    })
+
+    // Check the file handed to the OS, too. A link ending in .pdf can point to another file type.
+    const nativeDocument = async (id: string, userId: string, path: string): Promise<string> => {
+      const absolute = await realpath(await locate(id, userId, path, 'read')).catch(() => null)
+      if (!absolute || !(await stat(absolute).catch(() => null))?.isFile()) throw notFound('file_not_found', 'File not found.')
+      if (!isNativeOpenPath(absolute)) throw new HttpError(415, 'not_native_openable', 'This file type does not open in a desktop application.')
+      return absolute
+    }
+
+    /** Applications of this machine able to open an office document or PDF, for the choice offered on its link (see `native-open.ts` for why only local browsers get any). */
+    app.get(`${base}/files/native-apps`, async (request): Promise<NativeAppsDto> => {
+      const user = requireUser(request)
+      const { id } = request.params as { id: string }
+      const { path } = filePathQuerySchema.parse(request.query)
+      if (!isNativeOpenPath(path) || !isLocalRequest(request.raw.socket.remoteAddress, request.headers)) {
+        return { available: false, apps: [], canReveal: false }
+      }
+      const absolute = await nativeDocument(id, user.id, path)
+      if (!canOpenNative()) return { available: false, apps: [], canReveal: false }
+      return { available: true, apps: await listApps(absolute), canReveal: canReveal() }
+    })
+
+    /** Opens a file in a desktop application of this machine, or shows it in the file manager. */
+    app.post(`${base}/files/open-native`, async (request, reply) => {
+      const user = requireUser(request)
+      const { id } = request.params as { id: string }
+      const { path, app: application, reveal } = nativeOpenBodySchema.parse(request.body)
+      if (!isNativeOpenPath(path)) throw new HttpError(415, 'not_native_openable', 'This file type does not open in a desktop application.')
+      if (!isLocalRequest(request.raw.socket.remoteAddress, request.headers)) {
+        throw new HttpError(403, 'not_local', 'Desktop applications only open from a browser on the machine running Sillage.')
+      }
+      const absolute = await nativeDocument(id, user.id, path)
+      // Only an application the system itself offers for this file: `open -a` would launch any program.
+      if (application && !(await listApps(absolute)).some((candidate) => candidate.path === application)) {
+        throw new HttpError(400, 'unknown_app', 'This application cannot open this file.')
+      }
+      const command = openCommand(absolute, { app: application, reveal })
+      if (!command || !canOpenNative()) throw new HttpError(501, 'unsupported_platform', 'This system cannot do that.')
+      await launch(command).catch(() => {
+        throw new HttpError(500, 'native_open_failed', 'The file could not be opened.')
+      })
+      return reply.code(204).send()
     })
 
     /** Raw content for displaying images, documents, media and 3D models in tabs. Restricted to an extension allowlist: serving arbitrary binaries with guessed types would invite browser interpretation. Streams content and supports browser-requested `Range` slices to enable seeking and avoid loading hundred-megabyte files into memory. */

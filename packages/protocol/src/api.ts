@@ -370,6 +370,27 @@ export const sendMessageBodySchema = messagePayloadSchema
  */
 export const steerBodySchema = messagePayloadSchema
 
+/** One earlier exchange of a side-question panel, sent back so a follow-up (« and why? ») has its context. */
+export const sideExchangeSchema = z.object({
+  question: z.string().min(1).max(4000),
+  answer: z.string().max(20000),
+})
+export type SideExchange = z.infer<typeof sideExchangeSchema>
+
+/**
+ * A side question (the CLIs' `/btw`): answered from the session's context without entering its
+ * thread, its native history or the next turn's context. `history` holds the panel's earlier
+ * exchanges, oldest first; the server keeps none of them.
+ */
+export const sideQuestionBodySchema = z.object({
+  question: z.string().trim().min(1).max(4000),
+  history: z.array(sideExchangeSchema).max(20).default([]),
+})
+
+export interface SideQuestionAnswerDto {
+  answer: string
+}
+
 /**
  * Forks a conversation at a point in the thread.
  *
@@ -1440,6 +1461,58 @@ export const mockupQuerySchema = filePathQuerySchema.extend({
  */
 export const filesExistBodySchema = z.object({
   paths: z.array(z.string().min(1).max(1024)).max(50),
+})
+
+/**
+ * Office documents and PDFs the user may rather read in a desktop application than in the panel:
+ * a click on their link offers the choice. Only extensions whose native editors beat the panel's
+ * viewer (or that the panel cannot show at all, like Word or PowerPoint) belong here.
+ */
+export const NATIVE_OPEN_EXTENSIONS: ReadonlySet<string> = new Set([
+  'pdf',
+  'doc', 'docx', 'dot', 'dotx', 'rtf', 'odt', 'pages',
+  'ppt', 'pptx', 'pot', 'potx', 'odp', 'key',
+  'xls', 'xlsx', 'xlsm', 'ods', 'numbers',
+])
+
+export function isNativeOpenPath(path: string): boolean {
+  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
+  const dot = name.lastIndexOf('.')
+  return dot > 0 && NATIVE_OPEN_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())
+}
+
+/** The web client can skip discovery on remote hosts. The server also checks the actual connection. */
+export function isNativeOpenHost(host: string): boolean {
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)
+}
+
+/** One application of the machine running Sillage able to open a file. */
+export interface NativeAppDto {
+  /** Bundle path, sent back unchanged to pick the application. */
+  path: string
+  name: string
+  /** The system's default application for this file type. */
+  isDefault: boolean
+}
+
+/**
+ * Applications for a file. `available` is false when the browser is not on the machine running
+ * Sillage (a server reached from elsewhere): an application would open on a screen nobody sees.
+ * `apps` may be empty while available: the platform cannot list them, the default one still opens.
+ */
+export interface NativeAppsDto {
+  available: boolean
+  apps: NativeAppDto[]
+  /** Whether the platform's file manager can show the file (Finder, Explorer). */
+  canReveal: boolean
+}
+
+export const nativeOpenBodySchema = z.object({
+  path: z.string().min(1).max(1024),
+  /** Bundle path from `NativeAppsDto.apps`; omitted for the default application. */
+  app: z.string().min(1).max(1024).optional(),
+  /** Show the file in the file manager instead of opening it. */
+  reveal: z.boolean().optional(),
 })
 
 export interface FileContentDto {

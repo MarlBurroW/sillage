@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deterministic fake `grok agent stdio`: Grok Build 1.0.106 ACP without models or networking.
+// Deterministic fake `grok agent stdio`: Grok Build 1.0.112 ACP without models or networking.
 //
 // Prompts `fixture:{"steps":[…]}` play scenarios: each step emits
 // an update (`update`, under `session` for a sub-agent's), raw notification (`notify`), client request
@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 if (process.argv.includes('--version')) {
-  console.log('grok 1.0.106 (fixture)')
+  console.log('grok 1.0.112 (fixture)')
   process.exit(0)
 }
 
@@ -169,7 +169,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     case 'session/prompt': {
       const text = message.params.prompt.map((block) => block.text ?? '').join('\n')
       const marker = text.indexOf('fixture:')
-      const scenario = marker >= 0 ? JSON.parse(text.slice(marker + 'fixture:'.length)) : { steps: [] }
+      // JSON on the marker's line: Sillage may add its context after the prompt.
+      const scenario = marker >= 0 ? JSON.parse(text.slice(marker + 'fixture:'.length).split('\n')[0]) : { steps: [] }
       void play(message.id, scenario)
       return
     }
@@ -181,6 +182,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       return reply({})
     case '_x.ai/interject':
       return reply({ result: { status: 'queued' } })
+    // Like 1.0.106: one answer, no notification.
+    case '_x.ai/btw':
+      return reply({ result: { answer: `answer to ${message.params.question}` } })
     case '_x.ai/compact_conversation':
       notify('_x.ai/session_notification', { sessionId, update: { sessionUpdate: 'auto_compact_completed', tokens_before: 900, tokens_after: 300 } })
       return reply({})

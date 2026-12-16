@@ -21,7 +21,7 @@ The user guide below explains what Sillage can do and where each setting lives i
 
 ## Conversations
 
-- [Work in a conversation](https://usesillage.dev/guide/conversations.md): Start a conversation with an agent, steer it while it works, answer its requests, and keep, rename, archive or delete it.
+- [Work in a conversation](https://usesillage.dev/guide/conversations.md): Start a conversation with an agent, steer it or ask it a side question while it works, answer its requests, and keep, rename, archive or delete it.
 - [Set up the composer and the status line](https://usesillage.dev/guide/composer-and-status-line.md): Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.
 - [Talk to an agent in voice mode](https://usesillage.dev/guide/voice.md): Speak to a conversation and hear its replies read aloud, hands-free, on a phone in the street as well as at a desk.
 - [Read what the agent is doing](https://usesillage.dev/guide/tool-activity.md): Choose how tool calls and thinking appear in a conversation, and follow sub-agents, workflows and background shells from the panel.

@@ -21,6 +21,11 @@ const WINDOW_LABELS: Record<string, string> = {
   seven_day_oauth_apps: '7 jours · applications',
 }
 
+/** Label of a usage window as `/usage` and rate-limit types name it; unknown ids stay readable as is. */
+export function usageWindowLabel(id: string): string {
+  return WINDOW_LABELS[id] ?? id
+}
+
 /** Usable windows contain utilization and reset dates. */
 function toWindow(id: string, label: string, value: unknown): UsageWindow | null {
   if (typeof value !== 'object' || value === null) return null

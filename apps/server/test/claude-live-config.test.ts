@@ -132,3 +132,17 @@ test('background shell output is read through get_task_output, and a refusal rea
   const reads = (await f.trace()).filter((message) => message.request?.subtype === 'get_task_output')
   assert.deepEqual(reads.map((message) => message.request.task_id), ['b1', 'not-a-shell'])
 })
+
+test('a side question goes through side_question with its history, and journals nothing', async (t) => {
+  const f = await setup(t)
+  const before = f.events.length
+  const answer = await f.runner.askSideQuestion('Where are you?', {
+    history: [{ question: 'Before?', answer: 'Yes.' }], signal: new AbortController().signal,
+  })
+  assert.equal(answer, 'answer to Where are you? after 1')
+  const asked = (await f.trace()).filter((message) => message.request?.subtype === 'side_question')
+  assert.deepEqual(asked.map((message) => message.request.history), [[{ question: 'Before?', response: 'Yes.' }]])
+  // `control_request_progress` is the CLI's bookkeeping, not thread content.
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.deepEqual(f.events.slice(before).filter((event) => /^(message|turn|thinking|tool|usage|agent)\./.test(event.type)), [])
+})
