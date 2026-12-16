@@ -87,6 +87,8 @@ Each conversation has an outputs folder outside every repository, where its agen
 
 A file path the agent cites becomes a link: click it to open the file in the panel, where you can read, copy, edit or download it. When the path carries a line (`src/app.ts:42`) or a range (`src/app.ts:42-60`), the editor opens there with those lines selected. Hover such a link to preview those lines without opening the panel; on a phone, a tap shows the preview and its button opens the editor. A range written alone on its own line shows those lines in the thread, as they stood at the end of the turn; **Changed since** means the file has changed since, and **Current version** means the turn had no capture (a folder outside Git), so the lines come from the file as it is now. Paths in the project, its folders and the outputs folder always open. Files elsewhere on the machine open too, unless an admin turned off **Files outside projects** in **Settings** › **Files**; the agent knows that setting and tells you about it when a file cannot open.
 
+On a local desktop, click a PDF, Word, PowerPoint or Excel link to see **Open with**. Press Enter to open it in **Sillage (side panel)** or choose an application. On macOS, the default app comes first in the list of applications and you can also choose **Show in Finder**. Windows offers **Default application** and **Show in folder**. Linux offers **Default application** when a graphical session and `xdg-open` are available. When you connect remotely, the link opens directly in the panel.
+
 ## Keep your conversations tidy
 
 In a project's column, point at a conversation and click the `…` button (**Conversation actions**), or right-click it:

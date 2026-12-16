@@ -1,5 +1,5 @@
 import { Sheet } from 'lucide-react'
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type MouseEventHandler, type RefObject } from 'react'
 import { downloadText, toCsv } from '../../lib/download'
 import { ToolbarButton } from './CodeBlock'
 import { useTranslate } from '../../lib/i18n'
@@ -51,7 +51,7 @@ function useContainedCellSelection(ref: RefObject<HTMLElement | null>): void {
  * Full-width Markdown table with CSV export. Wrapper owns horizontal scrolling: display:block on
  * table breaks column layout and cells stop aligning with differently sized rows.
  */
-export function MarkdownTable({ html, rows }: { html: string; rows: string[][] }) {
+export function MarkdownTable({ html, rows, onClick }: { html: string; rows: string[][]; onClick: MouseEventHandler<HTMLDivElement> }) {
   const t = useTranslate()
   const scroll = useRef<HTMLDivElement>(null)
   useContainedCellSelection(scroll)
@@ -71,7 +71,7 @@ export function MarkdownTable({ html, rows }: { html: string; rows: string[][] }
         </ToolbarButton>
       </div>
 
-      <div ref={scroll} className="sg-table-scroll overflow-x-auto" dangerouslySetInnerHTML={markup} />
+      <div ref={scroll} onClick={onClick} className="sg-table-scroll overflow-x-auto" dangerouslySetInnerHTML={markup} />
     </div>
   )
 }

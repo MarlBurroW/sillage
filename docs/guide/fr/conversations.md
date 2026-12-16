@@ -1,5 +1,5 @@
 ---
-source: 5192a5cada36
+source: 35f1f22de888
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -88,6 +88,8 @@ Les images du fil s'ouvrent dans une visionneuse avec zoom, rotation, {{ui:image
 Chaque conversation a un dossier de sorties en dehors de tout dépôt, où l'agent range ce qu'il produit pour toi et qui n'a pas sa place dans le projet : captures, rendus, exports, fichiers générés, rapports. Il vit aussi longtemps que la conversation. Une maquette HTML que l'agent y crée peut s'afficher en direct dans sa réponse : vois [les maquettes dans le fil](previews.md#voir-une-maquette-dans-le-fil).
 
 Un chemin de fichier cité par l'agent devient un lien : clique dessus pour ouvrir le fichier dans le panneau, où tu peux le lire, le copier, le modifier ou le télécharger. Quand le chemin porte une ligne (`src/app.ts:42`) ou une plage (`src/app.ts:42-60`), l'éditeur s'ouvre à cet endroit avec ces lignes sélectionnées. Survole un tel lien pour voir ces lignes sans ouvrir le panneau ; au téléphone, un appui affiche l'aperçu et son bouton ouvre l'éditeur. Une plage écrite seule sur sa ligne affiche ces lignes dans le fil, telles qu'à la fin du tour ; {{ui:code.excerpt.modified}} signale que le fichier a changé depuis, et {{ui:code.excerpt.live}} que le tour n'avait pas de capture (dossier hors Git) : les lignes viennent alors du fichier tel qu'il est maintenant. Les chemins du projet, de ses dossiers et du dossier de sorties s'ouvrent toujours. Les fichiers ailleurs sur la machine s'ouvrent aussi, sauf si un admin a désactivé {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}} ; l'agent connaît ce réglage et te le signale quand un fichier ne peut pas s'ouvrir.
+
+En local, clique sur un lien vers un PDF ou un document Word, PowerPoint ou Excel pour afficher {{ui:openWith.label}}. Appuie sur Entrée pour l’ouvrir dans {{ui:openWith.sillage}} ou choisis une application. Sur macOS, l’application par défaut arrive en tête de liste et tu peux aussi choisir {{ui:openWith.revealFinder}}. Windows propose {{ui:openWith.systemDefault}} et {{ui:openWith.reveal}}. Sous Linux, {{ui:openWith.systemDefault}} est disponible avec une session graphique et `xdg-open`. À distance, le lien ouvre directement le panneau.
 
 ## Garder ses conversations en ordre
 
