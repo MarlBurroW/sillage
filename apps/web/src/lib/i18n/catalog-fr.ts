@@ -5243,6 +5243,7 @@ export const fr: Catalog = {
   'error.api_key_spend_limit_exceeded': "Plafond de dépenses de la clé API atteint",
   'error.project_spend_limit_exceeded': "Plafond de dépenses du projet atteint",
   'error.organization_spend_limit_exceeded': "Plafond de dépenses de l'organisation atteint",
+  'error.gateway_spend_limit_exceeded': "Plafond de dépenses de la passerelle atteint",
   'error.cyber_policy': "Bloqué par la politique de cybersécurité du fournisseur",
   'error.bio_policy': "Bloqué par la politique de biosécurité du fournisseur",
   'error.misalignment_policy_violation': "Bloqué par la politique d'usage du fournisseur",

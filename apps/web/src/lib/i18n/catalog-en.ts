@@ -5252,6 +5252,7 @@ export const en = {
   'error.api_key_spend_limit_exceeded': "API key spending limit reached",
   'error.project_spend_limit_exceeded': "Project spending limit reached",
   'error.organization_spend_limit_exceeded': "Organization spending limit reached",
+  'error.gateway_spend_limit_exceeded': "Gateway spending limit reached",
   'error.cyber_policy': "Blocked by the provider's cybersecurity policy",
   'error.bio_policy': "Blocked by the provider's biosafety policy",
   'error.misalignment_policy_violation': "Blocked by the provider's usage policy",
