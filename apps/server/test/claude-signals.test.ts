@@ -44,6 +44,17 @@ test('les signaux du CLI deviennent des avis valides, à repère stable quand il
   assert.match(retry.message, /2\/10/)
   assert.match(retry.message, /4 s/)
 
+  // 2.1.348: a retry that waits for the usage limit says so, with its window and reset time.
+  const limited = translateSignal(
+    message({ type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 10, retry_delay_ms: 8_100_000, error_status: 429, error: 'rate_limit', usage_limit: { rate_limit_type: 'five_hour', resets_at: 1_800_000_000 } }),
+  )
+  assert.equal(limited?.type, 'agent.notice')
+  if (limited?.type !== 'agent.notice') return
+  assert.equal(limited.id, 'api-retry')
+  assert.equal(limited.level, 'warning')
+  assert.equal(limited.message, "Limite d'usage du compte atteinte (5 heures) : nouvelle tentative 1/10 dans 2 h 15.")
+  assert.deepEqual((limited.details as { usageLimit: unknown }).usageLimit, { type: 'five_hour', resetsAt: 1_800_000_000_000 })
+
   const refusal = translateSignal(
     message({ type: 'system', subtype: 'model_refusal_fallback', trigger: 'refusal', direction: 'retry', original_model: 'claude-fable-5-1', fallback_model: 'claude-opus-5', request_id: null, api_refusal_category: 'cyber', content: 'Falling back' }),
   )

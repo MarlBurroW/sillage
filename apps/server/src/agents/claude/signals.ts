@@ -4,6 +4,7 @@ import type {
   SDKMessage,
 } from '@anthropic-ai/claude-agent-sdk'
 import type { SillageEvent } from '@sillage/protocol'
+import { usageWindowLabel } from './usage.js'
 
 /** CLI signals outside content/turn steps normalized as notices. Previously ignored defaults hid exhausted credits, two-minute API retries, model rejections and automatic permission denials, leaving unexplained silence. Pure functions independent of runners are testable without CLIs and cannot affect turns. Like Codex notices, French sentences are journaled rather than translated codes. */
 
@@ -32,6 +33,16 @@ const RESET_MESSAGES: Record<string, string> = {
   plan_mode_exit: 'Plan validé sur un contexte vidé : la session repart du seul plan.',
   fresh_session: 'Nouvelle session ouverte pour exécuter le plan validé.',
   onboarding: 'Accueil du CLI relancé : la session repart de zéro.',
+}
+
+/** Retry delays: seconds for API hiccups, hours and minutes for usage-limit waits. */
+function waitLabel(ms: number): string {
+  const seconds = Math.max(1, Math.round(ms / 1000))
+  if (seconds < 60) return `${seconds} s`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} min`
+  const rest = minutes % 60
+  return `${Math.floor(minutes / 60)} h${rest ? ` ${String(rest).padStart(2, '0')}` : ''}`
 }
 
 /** Translates signals or returns null for nonsignals. Runner's last-resort handler after its own cases; null therefore means intentional omission. */
@@ -67,6 +78,24 @@ export function translateSignal(message: SDKMessage): SillageEvent | null {
       )
 
     case 'api_retry': {
+      // Since 2.1.348 the CLI says when a retry waits for the account's usage limit to reset
+      // (up to six hours per wait). "The API did not answer" would send the user looking for an
+      // outage; the wait is the quota, and the next attempt can still be refused.
+      if (message.usage_limit) {
+        const limit = message.usage_limit.rate_limit_type
+        const window = limit ? ` (${usageWindowLabel(limit)})` : ''
+        return notice(
+          'api_retry',
+          `Limite d'usage du compte atteinte${window} : nouvelle tentative ${message.attempt}/${message.max_retries} dans ${waitLabel(message.retry_delay_ms)}.`,
+          'warning',
+          {
+            error: message.error,
+            status: message.error_status,
+            usageLimit: { type: limit ?? null, resetsAt: message.usage_limit.resets_at * 1000 },
+          },
+          'api-retry',
+        )
+      }
       const status = message.error_status === null ? message.error : `HTTP ${message.error_status}`
       const delay = Math.max(1, Math.round(message.retry_delay_ms / 1000))
       return notice(

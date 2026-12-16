@@ -64,6 +64,8 @@ try {
   const other = db.prepare('SELECT * FROM users WHERE id != ? LIMIT 1').get(admin.id)
   // The demo's own journals would be read at start and blur the expected totals.
   db.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('turnUsageHistory', '1', 0)").run()
+  // So would the month of illustrative usage the seed writes for the website captures.
+  db.prepare('DELETE FROM turn_usage').run()
   const insert = db.prepare(`INSERT INTO turn_usage (conversation_id, seq, model, ts, user_id, project_id, agent, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cache_write_1h_tokens)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
   // Past days at noon, away from DST shifts. Today halfway between midnight and now: the report
@@ -98,12 +100,25 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
 
-  // The rail entry opens the page full width: no column names another space beside it.
+  // The rail entry opens the page full width: no column names another space beside it. Clicked
+  // before the home page has its lists, on a slow processor: the router renders the lazy page in
+  // a transition, and the home page's redirect to the last session, landing meanwhile, used to
+  // undo the click.
+  let releaseLists
+  const lists = new Promise((resolve) => { releaseLists = resolve })
+  await page.route(/\/api\/conversations$/, async (route) => { await lists; await route.fallback() })
   await page.goto(base)
-  await page.locator('[data-nav-space="consumption"]').click()
+  const rail = page.locator('[data-nav-space="consumption"]')
+  await rail.waitFor()
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 })
+  await rail.click()
   await page.waitForURL(/\/consumption$/)
+  releaseLists()
   const view = page.locator('[data-consumption-page]')
   await view.getByRole('heading', { level: 1, name: 'Consommation' }).waitFor()
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  assert.match(page.url(), /\/consumption$/)
   assert.equal(await page.locator('[data-nav-space="consumption"]').getAttribute('aria-current'), 'page')
   assert.equal(await page.locator('[data-nav-column]').count(), 0)
 
@@ -161,8 +176,10 @@ try {
 
   // Prices: where they come from, and the admin's way to ask for them again.
   await view.locator('[data-consumption-prices]').waitFor()
+  // Listening before the click: a fast answer would otherwise come and go unseen.
+  const refreshed = page.waitForResponse((response) => response.url().endsWith('/api/consumption/prices/refresh'))
   await view.getByRole('button', { name: 'Mettre à jour les prix' }).click()
-  await page.waitForResponse((response) => response.url().endsWith('/api/consumption/prices/refresh'))
+  await refreshed
   if (shots) await page.screenshot({ path: join(shots, 'consumption-desktop.png'), fullPage: true })
 
   // Phone: the period becomes a select, the table keeps a name, the tokens and the cost.

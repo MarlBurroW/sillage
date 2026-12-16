@@ -169,6 +169,8 @@ test('Copilot announces forms and subscribes to the session events it relies on'
   const initialize = (await f.rpc()).find((entry) => entry.method === 'initialize')
   assert.deepEqual(initialize.params.clientCapabilities.elicitation, { form: {} })
   assert.deepEqual(initialize.params.clientCapabilities._meta['github.com/copilot'].events, [...COPILOT_SESSION_EVENTS])
+  // Manual keeps not asking before `ls` or `git status`, as before 1.0.127.
+  assert.equal(initialize.params.clientCapabilities._meta['github.com/copilot'].approveReadOnlyShellCommands, true)
   assert.equal(initialize.params.clientInfo.name.length > 0, true)
   // Copilot repeats the command list at startup: one journal entry.
   await until(() => f.of('commands.updated').length > 0)
@@ -256,6 +258,35 @@ test('Copilot charges a turn to the model Auto routed it to, apart from other mo
   const silent = await f.turn([chunk('Three', 'r3')], { usage: { inputTokens: 100, outputTokens: 2 } })
   assert.deepEqual([silent.model, silent.inputTokens], [undefined, 100])
   assert.equal(f.of('usage.consumed').length, 1)
+})
+
+test('Copilot drops a prompt a session approval already settled (1.0.127)', async (t) => {
+  const f = await fixture(t)
+  const shell = (id: string, command: string) => ({ toolCallId: id, title: command, kind: 'execute', status: 'pending', rawInput: { command, commands: [command.split(' ')[0]] } })
+  // Two parallel calls, both asking. Approving the first for the session covers the second,
+  // which Copilot then runs without answering or cancelling its request.
+  const answered = f.turn([
+    { update: { sessionUpdate: 'tool_call', ...shell('one', 'touch a1') } },
+    { update: { sessionUpdate: 'tool_call', ...shell('two', 'touch a2') } },
+    { prompt: { toolCall: shell('one', 'touch a1'), options: PERMISSION_OPTIONS } },
+    { prompt: { toolCall: shell('two', 'touch a2'), options: PERMISSION_OPTIONS } },
+    { wait: 300 },
+    { update: { sessionUpdate: 'tool_call_update', toolCallId: 'two', status: 'completed', rawOutput: { content: '' } } },
+    { update: { sessionUpdate: 'tool_call_update', toolCallId: 'one', status: 'completed', rawOutput: { content: '' } } },
+    { wait: 300 },
+    chunk('Done', 'reply-1'),
+  ])
+  await until(() => f.of('permission.requested').length === 2)
+  const [first, second] = f.of('permission.requested')
+  f.runner.resolvePermission(first!.requestId, { decision: 'allowed', scope: 'session', decidedBy: null })
+  await until(() => f.of('permission.resolved').length === 2)
+  assert.deepEqual(f.of('permission.resolved').map((event) => [event.requestId, event.decision]), [[first!.requestId, 'allowed'], [second!.requestId, 'expired']])
+  // Back to working while the turn goes on, rather than waiting on a prompt nobody needs to answer.
+  assert.equal(f.statuses.at(-1), 'running')
+  await answered
+  // The late `cancelled` answer neither denies nor cancels the turn.
+  assert.equal(f.of('turn.completed')[0]!.stopReason, 'completed')
+  assert.equal(f.runner.resolvePermission(second!.requestId, { decision: 'allowed', scope: 'once', decidedBy: null }), false)
 })
 
 test('Copilot applies model, effort, permissions and mode as session options, live', async (t) => {
@@ -689,6 +720,17 @@ test('Copilot compacts through its slash command, outside any turn', async (t) =
   // A message sent meanwhile waits for the compaction instead of cancelling it.
   const turn = await f.turn([chunk('After', 'r1')], { usage: { inputTokens: 10, outputTokens: 1 } })
   assert.equal(turn.inputTokens, 10)
+})
+
+test('a Copilot runner stopped while its message waited for a compaction does not start a new CLI', async (t) => {
+  const f = await fixture(t, { processEnv: { COPILOT_FIXTURE_COMPACT_HANG: '1' } })
+  await until(() => f.of('commands.updated').length > 0)
+  assert.equal(await f.runner.compact(), true)
+  const sending = assert.rejects(f.runner.send('after the compaction', [], [], []), /stopped before its CLI could take the message/)
+  // What the session's hand-over deadline does to a send that waits that long (card:250).
+  await f.runner.stop()
+  await sending
+  assert.equal((await f.rpc()).filter((entry) => entry.method === 'initialize').length, 1, 'no second process, which nothing would stop')
 })
 
 test('Copilot says how to sign in when the machine has no Copilot login', async (t) => {

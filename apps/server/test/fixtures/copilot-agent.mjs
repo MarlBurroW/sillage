@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// `copilot --acp` as GitHub Copilot CLI 1.0.125 speaks it: wire shapes captured from the real
+// `copilot --acp` as GitHub Copilot CLI 1.0.127 speaks it: wire shapes captured from the real
 // binary driven by a scripted model provider. No network, no model, no sign-in.
 //
 // A prompt starting with `fixture:{…}` (JSON on its first line) plays its `steps` in order:
 //   {update}            a `session/update`
 //   {event, agentId?}   a `github.com/copilot/sessionEvent` notification: {type, data}
 //   {permission}        a `session/request_permission` request; the answer is recorded
+//   {prompt}            the same request without waiting for its answer, as Copilot sends
+//                       prompts for parallel calls; the answer is recorded when it comes
 //   {elicit}            an `elicitation/create` request (`ask_user`); the answer is recorded
 //   {wait}              milliseconds
 // then answers with `stop` (default `end_turn`) and, as Copilot does, the tokens of the whole
@@ -15,13 +17,14 @@
 // without `detach`; a new prompt meanwhile answers this one `cancelled` and stops them.
 // `_session/steering` during `steps` adds its text to the turn, and the turn then plays its
 // scenario's `steered` steps; `COPILOT_FIXTURE_NO_STEERING` plays a build older than 1.0.125.
-// Any other prompt gets a plain reply; `/compact` compacts.
+// Any other prompt gets a plain reply; `/compact` compacts, or never answers with
+// `COPILOT_FIXTURE_COMPACT_HANG`.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 if (process.argv.includes('--version') || process.argv[2] === 'version') {
-  console.log('GitHub Copilot CLI 1.0.125.')
+  console.log('GitHub Copilot CLI 1.0.127.')
   process.exit(0)
 }
 
@@ -113,6 +116,7 @@ async function play(steps, alive = () => true) {
     if (step.update) update(step.update)
     if (step.event) event(step.event.type, step.event.data, step.agentId)
     if (step.permission) record({ answer: await ask('session/request_permission', step.permission) })
+    if (step.prompt) void ask('session/request_permission', step.prompt).then((answer) => record({ answer }))
     if (step.elicit) record({ elicited: await ask('elicitation/create', { mode: 'form', ...step.elicit }) })
     if (step.wait) await new Promise((resolve) => setTimeout(resolve, step.wait))
   }
@@ -121,6 +125,7 @@ async function play(steps, alive = () => true) {
 async function prompt(id, params) {
   const text = params.prompt.filter((block) => block.type === 'text').map((block) => block.text).join('\n')
   if (text === '/compact') {
+    if (process.env.COPILOT_FIXTURE_COMPACT_HANG) return
     event('session.compaction_start', { trigger: 'manual', currentTokens: 900, tokenLimit: 128000 })
     event('session.compaction_complete', { success: true, outcome: 'applied', preCompactionTokens: 900, postCompactionTokens: 300 })
     update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Compacted conversation history and removed 9 messages and 600 tokens.' } })
@@ -163,7 +168,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   record(message)
   const reply = (result) => write({ id: message.id, result })
   switch (message.method) {
-    case 'initialize': return reply({ protocolVersion: 1, agentInfo: { name: 'Copilot', title: 'Copilot', version: steering ? '1.0.125' : '1.0.124' }, agentCapabilities: { loadSession: true, auth: { logout: {} }, mcpCapabilities: { http: true, sse: true }, promptCapabilities: { image: true, audio: false, embeddedContext: true }, sessionCapabilities: { close: {}, list: {} } }, authMethods: [], ...(steering ? { _meta: { steering: { supported: true } } } : {}) })
+    // 1.0.127 echoes the read-only shell opt-in it applies.
+    case 'initialize': return reply({ protocolVersion: 1, agentInfo: { name: 'Copilot', title: 'Copilot', version: steering ? '1.0.127' : '1.0.124' }, agentCapabilities: { loadSession: true, auth: { logout: {} }, mcpCapabilities: { http: true, sse: true }, promptCapabilities: { image: true, audio: false, embeddedContext: true }, sessionCapabilities: { close: {}, list: {} } }, authMethods: [], ...(steering ? { _meta: { steering: { supported: true }, 'github.com/copilot': { approveReadOnlyShellCommands: message.params.clientCapabilities?._meta?.['github.com/copilot']?.approveReadOnlyShellCommands === true } } } : {}) })
     case 'session/new':
       // What Copilot answers without a sign-in, and all it says.
       if (process.env.COPILOT_FIXTURE_SIGNED_OUT) return write({ id: message.id, error: { code: -32000, message: 'Authentication required' } })

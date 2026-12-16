@@ -55,6 +55,7 @@ import { TurnCheckpoints, type RestoreResult } from './turn-checkpoints.js'
 import { ProjectMoves } from './project-moves.js'
 import { RunnerPool } from './runner-pool.js'
 import { MessageDelivery } from './message-delivery.js'
+import { Deadline, DELIVERY_DEADLINES, DeliveryTimeout, type DeliveryDeadlines } from './deadline.js'
 import { LiveConfig } from './live-config.js'
 import { CliGate } from './cli-gate.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
@@ -97,8 +98,10 @@ export interface StatusBroadcast {
 export class SessionManager {
   private readonly pool: RunnerPool
   private readonly cliGate: CliGate
-  /** A turn can report idle before the CLI answers an outstanding steer. */
-  private readonly steering = new Map<string, number>()
+  /** Steers the CLI has not acknowledged yet, by conversation: a turn can report idle before it does. */
+  private readonly steering = new Map<string, Set<Deadline>>()
+  /** Copied so tests can shorten them for one manager. */
+  private readonly deadlines: DeliveryDeadlines = { ...DELIVERY_DEADLINES }
   private readonly queue: MessageQueue
   private readonly restoring = new Map<string, Promise<RestoreResult>>()
   private readonly compacting = new Set<string>()
@@ -150,7 +153,7 @@ export class SessionManager {
       openCheckpoint: (conversation, messageId) => this.openCheckpoint(conversation, messageId),
       setStatus: (conversationId, status) => this.setStatus(conversationId, status),
       settleIdle: (conversationId) => this.settleIdle(conversationId),
-    })
+    }, this.deadlines)
     this.liveConfig = new LiveConfig(db, log, this.pool, {
       loadConversation: (conversationId) => this.loadConversation(conversationId),
       isBusy: (conversationId) => this.isBusy(conversationId),
@@ -586,9 +589,12 @@ export class SessionManager {
   }
 
   private async deliverSteer(conversationId: string, queueId: string, send: () => Promise<boolean>): Promise<boolean> {
-    this.steering.set(conversationId, (this.steering.get(conversationId) ?? 0) + 1)
+    const deadline = new Deadline(this.deadlines, this.deadlines.steerMs, 'acknowledge the message')
+    const steers = this.steering.get(conversationId) ?? new Set<Deadline>()
+    steers.add(deadline)
+    this.steering.set(conversationId, steers)
     try {
-      const steered = await send()
+      const steered = await deadline.race(send())
       if (this.closing) return steered
       if (steered) {
         this.queue.finish(conversationId, queueId, 'steered')
@@ -597,11 +603,17 @@ export class SessionManager {
       return steered
     } catch (err) {
       if (!this.closing) this.queue.fail(conversationId, queueId)
+      // The turn goes on: unlike a hand-over, a steer left unanswered says nothing of the turn the
+      // CLI may still be running, which Stop can end. The message waits for the user's decision.
+      // A 4xx, final: clients retry a 5xx, and the retry would find the receipt and say accepted.
+      if (err instanceof DeliveryTimeout) {
+        throw new HttpError(409, 'steer_timeout', `${err.message} It waits in the queue, to send again or remove.`, { seconds: err.seconds })
+      }
       throw err
     } finally {
-      const remaining = this.steering.get(conversationId)! - 1
-      if (remaining > 0) this.steering.set(conversationId, remaining)
-      else {
+      deadline.clear()
+      steers.delete(deadline)
+      if (steers.size === 0 && this.steering.get(conversationId) === steers) {
         this.steering.delete(conversationId)
         // Messages sent during the steer were queued behind it. Cold counts too: with the CLI
         // stopped meanwhile, no turn end would ever send them.
@@ -843,6 +855,10 @@ export class SessionManager {
       expireOpenPrompts(this.log, conversationId)
       await this.pool.stop(conversationId)
     }
+    // Stopped, the CLI will never acknowledge a hand-over or a steer still pending: one that never
+    // answered would otherwise hold the conversation until its deadline.
+    this.delivery.abort(conversationId)
+    for (const steer of this.steering.get(conversationId) ?? []) steer.abort()
     // A stopped CLI says nothing more: ACP and Codex runners journal no end for the turn they were
     // stopped in, and the thread kept its activity indicator on a conversation marked interrupted.
     closeOpenTurn(this.log, conversationId, 'interrupted')

@@ -14,6 +14,7 @@ import { TurnLifecycle } from '../src/agents/turn-lifecycle.js'
 import type { AgentRunner, RunnerContext } from '../src/agents/types.js'
 import { loadConfig } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
+import type { DeliveryDeadlines } from '../src/sessions/deadline.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { foldJournal, runs } from './property-support.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
@@ -35,6 +36,9 @@ import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.j
  * - the snapshot taken before a turn is taken for the message then handed over, so the thread can
  *   attach the checkpoint to it (`turn-checkpoints.test.ts` follows it into a real repository);
  * - the daemon reports no failure of its own detached work.
+ *
+ * A held answer may never come: the deadline of a hand-over or a steer then passes on a simulated
+ * clock, and the answer may still arrive afterwards.
  *
  * Not modelled: attachments, several conversations sharing the session limit, project moves and
  * configuration restarts. A CLI that marks its conversation idle before confirming a Stop (Claude)
@@ -68,6 +72,8 @@ type Command =
   | { do: 'cliDies'; silent: boolean }
   /** The grace period after a Stop runs out. */
   | { do: 'watchdog' }
+  /** The oldest pending deadline of this kind passes: the CLI never answered in time. */
+  | { do: 'deadline'; kind: 'hand-over' | 'steer' }
   /** A stopped CLI finishes unwinding, as Claude's stream does: `session.ended`, then idle. */
   | { do: 'unwind' }
   /** `clean`: the daemon shuts down first. Otherwise it is killed. */
@@ -107,6 +113,7 @@ const command: fc.Arbitrary<Command> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: fc.constant('cliWorks' as const), what: fc.constantFrom('text' as const, 'thinking' as const, 'subagent' as const) }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constant('cliDies' as const), silent: fc.boolean() }) },
   { weight: 2, arbitrary: fc.constant({ do: 'watchdog' as const }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('deadline' as const), kind: fc.constantFrom('hand-over' as const, 'steer' as const) }) },
   { weight: 2, arbitrary: fc.constant({ do: 'unwind' as const }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant('restart' as const), clean: fc.boolean() }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('stopThenRestart' as const), clean: fc.boolean() }) },
@@ -140,12 +147,20 @@ interface Held {
   settle(outcome: Outcome): void
 }
 
+/** A deadline armed by the manager on the simulated clock. */
+interface Timer {
+  kind: 'hand-over' | 'steer'
+  armed: boolean
+  expire(): void
+}
+
 /** One daemon process: a restart replaces it, and nothing of the old one acts afterwards. */
 interface Daemon {
   sessions: SessionManager
   log: EventLog
   clis: Cli[]
   held: Held[]
+  timers: Timer[]
   /** The message the last before snapshot was asked for. */
   snapshotFor: string | null
 }
@@ -322,8 +337,15 @@ function harness(t: TestContext) {
       const log = new EventLog(db)
       // Nothing reads the stored projection here; its timer would outlive the run.
       log.thread.stop()
-      const daemon: Daemon = { log, clis: [], held: [], snapshotFor: null, sessions: undefined as unknown as SessionManager }
+      const daemon: Daemon = { log, clis: [], held: [], timers: [], snapshotFor: null, sessions: undefined as unknown as SessionManager }
       daemon.sessions = makeSessionManager({ db, log, config, adapters: [fakeAdapter('codex', config.paths.agents, (ctx) => fakeCli(daemon, ctx))] })
+      // Deadlines pass when a step says so, never on their own.
+      const deadlines = (daemon.sessions as unknown as { deadlines: DeliveryDeadlines }).deadlines
+      deadlines.schedule = (ms, expire) => {
+        const timer: Timer = { kind: ms === deadlines.steerMs ? 'steer' : 'hand-over', armed: true, expire }
+        daemon.timers.push(timer)
+        return () => { timer.armed = false }
+      }
       const manager = daemon.sessions as unknown as { openCheckpoint(conversation: unknown, messageId: string): Promise<void> }
       const open = manager.openCheckpoint.bind(manager)
       manager.openCheckpoint = (conversation, messageId) => { daemon.snapshotFor = messageId; return open(conversation, messageId) }
@@ -440,6 +462,7 @@ function harness(t: TestContext) {
           if (index < 0) return
           const [held] = daemon.held.splice(index, 1)
           trace.push(describe(step))
+          if (!held!.cli.alive) mark(`a ${step.kind} answers after its CLI was let go`)
           held!.settle(step.outcome)
           return
         }
@@ -516,6 +539,17 @@ function harness(t: TestContext) {
           cli.turn.end({ stopReason: 'interrupted' }, token)
           return
         }
+        case 'deadline': {
+          const timer = daemon.timers.find((candidate) => candidate.armed && candidate.kind === step.kind)
+          if (!timer) return
+          timer.armed = false
+          trace.push(describe(step))
+          const answers: Held['kind'][] = step.kind === 'steer' ? ['steer'] : ['start', 'send']
+          const waiting = daemon.held.some((held) => answers.includes(held.kind))
+          mark(`a ${step.kind} passes its deadline${waiting ? ' while the CLI holds its answer' : ''}`)
+          timer.expire()
+          return
+        }
         case 'unwind': {
           const cli = daemon.clis.find((candidate) => candidate.unwinding)
           if (!cli) return
@@ -546,6 +580,7 @@ function harness(t: TestContext) {
           // which would otherwise keep every killed daemon in memory for the idle timeout.
           for (const cli of daemon.clis) { cli.alive = false; cli.working = false; cli.unwinding = false }
           daemon.held = []
+          daemon.timers = []
           const pool = (daemon.sessions as unknown as { pool: { runners: Map<string, { idleTimer: NodeJS.Timeout | null }> } }).pool
           for (const managed of pool.runners.values()) if (managed.idleTimer) clearTimeout(managed.idleTimer)
           daemon = boot()
@@ -705,5 +740,44 @@ test('sequences the search found stay fixed', async (t) => {
     drive([{ do: 'send', mention: false }, { do: 'plan', start: 'ok', send: 'ok', steer: 'hold' }, { do: 'steer' }, { do: 'terminate' }, { do: 'send', mention: false }], (rest) => {
       assert.deepEqual(rest.messages, { m1: 'done', m2: 'uncertain', m3: 'done' })
       assert.deepEqual(rest.given, ['m1', 'm3'])
+    }))
+})
+
+// A CLI that never answers (card:250), one sequence per step it can hang on. The search reaches
+// them too, a steer rarely: here each deadline passes, then the answer comes anyway.
+test('a CLI that never answers is let go at its deadline, and its late answer changes nothing', async (t) => {
+  const { drive } = harness(t)
+  const timeouts = (events: SillageEvent[]) => events.filter((event) => event.type === 'error' && event.code === 'delivery_timeout').length
+
+  await t.test('a start that never ends', () =>
+    drive([
+      { do: 'plan', start: 'hold', send: 'ok', steer: 'accept' }, { do: 'send', mention: false }, { do: 'send', mention: false },
+      { do: 'deadline', kind: 'hand-over' }, { do: 'release', kind: 'start', outcome: 'ok' },
+    ], (rest) => {
+      assert.deepEqual(rest.messages, { m1: 'held', m2: 'done' })
+      assert.deepEqual(rest.given, ['m2'])
+      assert.equal(timeouts(rest.events), 1)
+    }))
+
+  await t.test('a hand-over never acknowledged', () =>
+    drive([
+      { do: 'plan', start: 'ok', send: 'hold', steer: 'accept' }, { do: 'send', mention: false },
+      { do: 'deadline', kind: 'hand-over' }, { do: 'release', kind: 'send', outcome: 'ok' },
+    ], (rest) => {
+      assert.deepEqual(rest.messages, { m1: 'uncertain' })
+      assert.deepEqual(rest.given, [])
+      assert.equal(rest.thread.turnRunning, false)
+    }))
+
+  await t.test('a steer never acknowledged', () =>
+    drive([
+      { do: 'send', mention: false }, { do: 'plan', start: 'ok', send: 'ok', steer: 'hold' }, { do: 'steer' }, { do: 'send', mention: false },
+      { do: 'deadline', kind: 'steer' }, { do: 'release', kind: 'steer', outcome: 'ok' },
+    ], (rest) => {
+      // The CLI did take the steer in the end: the message stays uncertain rather than delivered,
+      // and the one queued behind it left at the end of the turn.
+      assert.deepEqual(rest.messages, { m1: 'done', m2: 'uncertain', m3: 'done' })
+      assert.deepEqual(rest.given, ['m1', 'm2', 'm3'])
+      assert.equal(timeouts(rest.events), 0, 'a steer does not end the turn')
     }))
 })
