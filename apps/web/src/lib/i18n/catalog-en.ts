@@ -4020,7 +4020,7 @@ export const en = {
   'openWith.systemDefault': 'Default application',
   'openWith.revealFinder': 'Show in Finder',
   'openWith.reveal': 'Show in folder',
-  'openWith.failed': 'The file could not be opened.',
+  'error.native_open_failed': 'The file could not be opened.',
   'error.not_local': 'Desktop applications only open from a browser on the machine running Sillage.',
   'error.unknown_app': 'This application cannot open this file.',
   'error.not_native_openable': 'This file type does not open in a desktop application.',

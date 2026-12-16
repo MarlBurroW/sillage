@@ -1476,9 +1476,14 @@ export const NATIVE_OPEN_EXTENSIONS: ReadonlySet<string> = new Set([
 ])
 
 export function isNativeOpenPath(path: string): boolean {
-  const name = path.slice(path.lastIndexOf('/') + 1)
+  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
   const dot = name.lastIndexOf('.')
   return dot > 0 && NATIVE_OPEN_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())
+}
+
+/** The web client can skip discovery on remote hosts. The server also checks the actual connection. */
+export function isNativeOpenHost(host: string): boolean {
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)
 }
 
 /** One application of the machine running Sillage able to open a file. */

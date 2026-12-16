@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process'
 import type { IncomingHttpHeaders } from 'node:http'
-import type { NativeAppDto } from '@sillage/protocol'
+import { isNativeOpenHost, type NativeAppDto } from '@sillage/protocol'
+import { resolveBinary } from './agents/cli-binary.js'
 
 /**
  * Opening workspace files in the desktop applications of the machine running Sillage.
@@ -10,8 +11,6 @@ import type { NativeAppDto } from '@sillage/protocol'
  * on the host. `isLocalRequest` is therefore checked on every call rather than read from the
  * instance profile, since a development checkout (profile `server`) is often used locally too.
  */
-
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
 
 function isLoopbackAddress(address: string | undefined): boolean {
   if (!address) return false
@@ -26,12 +25,15 @@ function isLoopbackAddress(address: string | undefined): boolean {
  * from loopback on behalf of remote browsers: they forward headers or a public `Host`, both refused.
  */
 export function isLocalRequest(remoteAddress: string | undefined, headers: IncomingHttpHeaders): boolean {
-  if (!isLoopbackAddress(remoteAddress)) return false
-  if (headers['x-forwarded-for'] || headers['forwarded'] || headers['x-real-ip']) return false
-  const host = headers.host
-  if (!host) return false
-  const hostname = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0]!
-  return LOOPBACK_HOSTS.has(hostname.toLowerCase())
+  if (!isLoopbackAddress(remoteAddress) || !isNativeOpenHost(headers.host ?? '')) return false
+  return !Object.keys(headers).some((key) =>
+    key === 'forwarded' || key.startsWith('x-forwarded-') || key === 'x-real-ip' || key === 'tailscale-user-login')
+}
+
+/** A local connection to a headless Linux server still has no desktop to open a document on. */
+export function canOpenNative(): boolean {
+  if (process.platform === 'darwin' || process.platform === 'win32') return true
+  return Boolean((process.env.DISPLAY || process.env.WAYLAND_DISPLAY) && resolveBinary('xdg-open'))
 }
 
 /** Whether the platform's file manager can select a file. */
@@ -115,14 +117,21 @@ export function openCommand(absolute: string, options: { app?: string; reveal?: 
   return { command: 'xdg-open', args: [absolute] }
 }
 
-/** Starts the command without waiting: the application lives on after the request. */
+/** Catch immediate launcher errors without waiting for a viewer that stays open under xdg-open. */
 export function launch({ command, args }: OpenCommand): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true })
     child.once('error', reject)
     child.once('spawn', () => {
       child.unref()
-      resolve()
+      // Explorer can report a non-zero status even after handing the file to the shell.
+      if (command === 'explorer.exe') return resolve()
+      const timer = setTimeout(resolve, 1000)
+      child.once('exit', (code) => {
+        clearTimeout(timer)
+        if (code === 0) resolve()
+        else reject(new Error('The system could not open the file.'))
+      })
     })
   })
 }

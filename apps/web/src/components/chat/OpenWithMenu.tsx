@@ -1,7 +1,9 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { AppWindow, FolderSearch, PanelRight } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { NativeAppsDto } from '@sillage/protocol'
+import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { openNative } from '../../lib/native-open'
 import type { WorkspaceScope } from '../../lib/workspace-scope'
@@ -10,8 +12,7 @@ import { MenuItem, MenuLabel, MenuSeparator, cx } from '../ui'
 export interface OpenWithRequest {
   scope: WorkspaceScope
   path: string
-  /** Link position, in viewport coordinates, the menu opens under. */
-  rect: DOMRect
+  anchor: HTMLElement
   apps: NativeAppsDto
 }
 
@@ -27,9 +28,11 @@ export function OpenWithMenu({ request, onClose, onOpenInPanel }: {
   onOpenInPanel: () => void
 }) {
   const t = useTranslate()
+  const firstFocus = useRef(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const { scope, path, rect, apps } = request
+  const { scope, path, anchor, apps } = request
+  const rect = anchor.getBoundingClientRect()
 
   /** Keeps the menu open until the system answers, so a failure shows where the user is looking. */
   const run = (event: Event, options: { app?: string; reveal?: boolean }) => {
@@ -39,19 +42,32 @@ export function OpenWithMenu({ request, onClose, onOpenInPanel }: {
     setError(null)
     openNative(scope, path, options).then(onClose, (err: unknown) => {
       setBusy(false)
-      setError(err instanceof Error ? err.message : t('openWith.failed'))
+      setError(err instanceof ApiRequestError ? err.message : t('error.native_open_failed'))
     })
   }
 
   return (
     <DropdownMenu.Root open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DropdownMenu.Trigger asChild>
+      {/* Thread rows can be transformed. Keep the viewport anchor outside their containing block. */}
+      {createPortal(<DropdownMenu.Trigger asChild>
         {/* Invisible anchor over the clicked link: the link is markdown HTML, not a React element. */}
         <span aria-hidden className="pointer-events-none fixed"
           style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />
-      </DropdownMenu.Trigger>
+      </DropdownMenu.Trigger>, document.body)}
       <DropdownMenu.Portal>
         <DropdownMenu.Content
+          aria-labelledby={undefined}
+          aria-label={t('openWith.label')}
+          onFocus={(event) => {
+            // The menu mounts after the opening keystroke, so Radix missed it.
+            if (!firstFocus.current) return
+            firstFocus.current = false
+            event.currentTarget.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            anchor.focus({ preventScroll: true })
+          }}
           align="start"
           sideOffset={4}
           collisionPadding={8}

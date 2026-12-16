@@ -1,3 +1,4 @@
+import { isNativeOpenHost, isNativeOpenPath } from '@sillage/protocol'
 import { useContext, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useCardRefs } from '../../lib/card-refs'
 import { useOpenPanelFile } from '../../lib/editor-focus'
@@ -14,7 +15,6 @@ import { useSessionReferences } from '../../lib/session-references'
 import { MarkdownTable } from './MarkdownTable'
 import { MockupCard } from './MockupCard'
 import { MockupMessageContext } from '../../lib/mockups'
-import { isNativeOpenPath } from '@sillage/protocol'
 import { nativeApps } from '../../lib/native-open'
 import { OpenWithMenu, type OpenWithRequest } from './OpenWithMenu'
 
@@ -83,19 +83,21 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
     }
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-sg-path]')
     const path = target?.dataset.sgPath
-    if (!path || !conversationId) return
+    if (!target || !path || !conversationId) return
 
     event.preventDefault()
-    const line = target?.dataset.sgLine
-    if (!isNativeOpenPath(path)) {
+    const line = target.dataset.sgLine
+    if (line || !isNativeOpenPath(path) || !isNativeOpenHost(window.location.host)) {
       openPanelFile(conversationId, path, line ? lineTarget(line) : null)
       return
     }
     // Office documents and PDFs: offer the machine's applications, when the browser runs on it.
     const scope = conversationId
-    const rect = target!.getBoundingClientRect()
+    target.focus({ preventScroll: true })
     void nativeApps(scope, path).then((apps) => {
-      if (apps.available) setOpenWith({ scope, path, rect, apps })
+      // A slow system lookup must not steal focus after the reader has moved on.
+      if (document.activeElement !== target) return
+      if (apps.available) setOpenWith({ scope, path, anchor: target, apps })
       else openPanelFile(scope, path, null)
     })
   }
@@ -139,7 +141,7 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
           )
         }
         if (segment.kind === 'table') {
-          return <MarkdownTable key={key} html={segment.html} rows={segment.rows} />
+          return <MarkdownTable key={key} html={segment.html} rows={segment.rows} onClick={onClick} />
         }
         return (
           <MarkdownHtml key={key} html={segment.html} onClick={onClick} />

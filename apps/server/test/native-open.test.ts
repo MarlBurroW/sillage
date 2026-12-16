@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { isNativeOpenPath } from '@sillage/protocol'
 import { canReveal, isLocalRequest, openCommand, parseAppList } from '../src/native-open.js'
+import { localImages } from './fixtures/local-images.js'
 
 test('isLocalRequest accepts a browser on this machine', () => {
   assert.equal(isLocalRequest('127.0.0.1', { host: 'localhost:5173' }), true)
@@ -48,4 +51,61 @@ test('openCommand builds the platform command', () => {
 test('isNativeOpenPath covers office documents and PDFs only', () => {
   for (const path of ['report.pdf', 'out/Deck.PPTX', 'a/b/letter.docx', 'sheet.xlsx', 'old.doc']) assert.equal(isNativeOpenPath(path), true, path)
   for (const path of ['src/app.ts', 'README.md', 'pdf', '.docx', 'image.png']) assert.equal(isNativeOpenPath(path), false, path)
+})
+
+test('both native routes require a local signed-in reader and check the actual document', async (t) => {
+  const fixture = await localImages()
+  t.after(fixture.close)
+  const { app, root } = fixture
+  const base = '/api/conversations/session/files'
+  const headers = { host: 'localhost:5173' }
+  const proxy = { ...headers, 'x-forwarded-host': 'remote.example' }
+  const list = (path: string, extra = {}) => app.inject({
+    method: 'GET', url: base + '/native-apps', query: { path }, headers: { ...headers, ...extra }, remoteAddress: '127.0.0.1',
+  })
+  const open = (path: string, extra = {}, application?: string) => app.inject({
+    method: 'POST', url: base + '/open-native', payload: { path, app: application }, headers: { ...headers, ...extra }, remoteAddress: '127.0.0.1',
+  })
+  await writeFile(join(root, 'report.pdf'), 'report')
+  await mkdir(join(root, 'folder.pdf'))
+  assert.equal((await list('report.pdf', { 'x-test-user': 'stranger' })).statusCode, 401)
+  assert.equal((await open('report.pdf', { 'x-test-user': 'stranger' })).statusCode, 401)
+  assert.equal((await list('report.pdf', proxy)).json().available, false)
+  assert.equal((await open('report.pdf', proxy)).statusCode, 403)
+  assert.equal((await open('report.pdf', {}, '/unknown.app')).statusCode, 400)
+  for (const path of ['missing.pdf', 'folder.pdf']) {
+    assert.equal((await list(path)).statusCode, 404)
+    assert.equal((await open(path)).statusCode, 404)
+  }
+  if (process.platform !== 'win32') {
+    await writeFile(join(root, 'notes.txt'), 'notes')
+    await symlink('notes.txt', join(root, 'notes.pdf'))
+    assert.equal((await list('notes.pdf')).statusCode, 415)
+    assert.equal((await open('notes.pdf')).statusCode, 415)
+  }
+})
+
+test('Linux opens a document as one argument and reports launcher failures', { skip: process.platform !== 'linux' }, async (t) => {
+  const fixture = await localImages()
+  t.after(fixture.close)
+  const { app, directory, root } = fixture
+  const env = process.env
+  process.env = { ...env, PATH: directory, DISPLAY: ':0' }
+  t.after(() => { process.env = env })
+  const path = 'Q1 & Q2.pdf'
+  await writeFile(join(root, path), 'report')
+  const base = '/api/projects/project/files'
+  const local = { headers: { host: 'localhost' }, remoteAddress: '127.0.0.1' }
+  const list = () => app.inject({ ...local, method: 'GET', url: base + '/native-apps', query: { path } })
+  const open = () => app.inject({ ...local, method: 'POST', url: base + '/open-native', payload: { path } })
+  assert.equal((await list()).json().available, false)
+  const launcher = join(directory, 'xdg-open')
+  await writeFile(launcher, `#!${process.execPath}
+require('node:fs').writeFileSync(__dirname + '/args', JSON.stringify(process.argv.slice(2)))
+`, { mode: 0o755 })
+  assert.deepEqual((await list()).json(), { available: true, apps: [], canReveal: false })
+  assert.equal((await open()).statusCode, 204)
+  assert.deepEqual(JSON.parse(await readFile(join(directory, 'args'), 'utf8')), [join(root, path)])
+  await writeFile(launcher, `#!${process.execPath}\nprocess.exit(1)\n`)
+  assert.equal((await open()).json().error.code, 'native_open_failed')
 })

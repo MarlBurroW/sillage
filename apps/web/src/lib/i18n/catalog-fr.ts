@@ -4011,7 +4011,7 @@ export const fr: Catalog = {
   'openWith.systemDefault': 'Application par défaut',
   'openWith.revealFinder': 'Afficher dans le Finder',
   'openWith.reveal': 'Afficher dans le dossier',
-  'openWith.failed': 'Impossible d’ouvrir le fichier.',
+  'error.native_open_failed': 'Impossible d’ouvrir le fichier.',
   'error.not_local': 'Les applications de bureau ne s’ouvrent que depuis un navigateur sur la machine qui exécute Sillage.',
   'error.unknown_app': 'Cette application ne peut pas ouvrir ce fichier.',
   'error.not_native_openable': 'Ce type de fichier ne s’ouvre pas dans une application de bureau.',
