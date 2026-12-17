@@ -947,7 +947,7 @@ Click the sliders button on the right of the composer, before the send button: *
 
 - **Permissions** or approvals: how often the agent asks before acting. The levels differ by CLI, from asking for every tool to allowing everything. Values that remove a safeguard are marked with a caution colour.
 - **Account**: which of your accounts the session bills to.
-- **CLI-specific settings**: speed, sandbox and network for Codex, bash confinement, budget, reply style or advisor for Claude Code, web search for Grok Build, and so on.
+- **CLI-specific settings**: speed, sandbox and network for Codex, bash confinement, budget, reply style, advisor or the model that runs web searches for Claude Code, web search for Grok Build, and so on. The web search model (Claude Code 2.1.349 or later, ignored by older versions) can be **Session model**, so the conversation's own model reads the results, or a cheaper one for long sessions; changing it restarts the session.
 - **MCP servers and skills**: which of the instance's servers and the skill library the session receives. See [MCP servers](mcp-servers.md) and [skills](skills.md).
 
 On a phone, the model chip opens the whole panel. Where an option list depends on a login you just changed, a reload button asks the CLI again.

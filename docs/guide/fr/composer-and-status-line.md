@@ -1,5 +1,5 @@
 ---
-source: ce3a6a2210fb
+source: b34b1edcd2e3
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -31,7 +31,7 @@ Clique sur le bouton à curseurs à droite du composeur, avant le bouton d'envoi
 
 - **Permissions** ou approbations : à quelle fréquence l'agent demande avant d'agir. Les niveaux varient selon le CLI, de la demande pour chaque outil à l'autorisation de tout. Les valeurs qui retirent une protection sont marquées d'une couleur d'avertissement.
 - **Compte** : le compte sur lequel la session est facturée.
-- **Réglages propres à un CLI** : vitesse, sandbox et réseau pour Codex, confinement de bash, budget, style de réponse ou conseiller pour Claude Code, recherche web pour Grok Build, etc.
+- **Réglages propres à un CLI** : vitesse, sandbox et réseau pour Codex, confinement de bash, budget, style de réponse, conseiller ou modèle qui lance les recherches web pour Claude Code, recherche web pour Grok Build, etc. Le modèle des recherches web (Claude Code 2.1.349 ou plus, ignoré par les versions plus anciennes) peut être **Modèle de la session**, pour que le modèle de la conversation lise lui-même les résultats, ou un modèle moins cher pour les longues sessions ; le changer redémarre la session.
 - **Serveurs MCP et skills** : les serveurs de l'instance et la bibliothèque de skills que la session reçoit. Vois les [serveurs MCP](mcp-servers.md) et les [skills](skills.md).
 
 Sur téléphone, la pastille du modèle ouvre tout le panneau. Quand une liste d'options dépend d'une connexion que tu viens de changer, un bouton de rechargement interroge de nouveau le CLI.

@@ -94,7 +94,7 @@
 <ul>
 <li><strong>Permissions</strong> or approvals: how often the agent asks before acting. The levels differ by CLI, from asking for every tool to allowing everything. Values that remove a safeguard are marked with a caution colour.</li>
 <li><strong>Account</strong>: which of your accounts the session bills to.</li>
-<li><strong>CLI-specific settings</strong>: speed, sandbox and network for Codex, bash confinement, budget, reply style or advisor for Claude Code, web search for Grok Build, and so on.</li>
+<li><strong>CLI-specific settings</strong>: speed, sandbox and network for Codex, bash confinement, budget, reply style, advisor or the model that runs web searches for Claude Code, web search for Grok Build, and so on. The web search model (Claude Code 2.1.349 or later, ignored by older versions) can be <strong>Session model</strong>, so the conversation's own model reads the results, or a cheaper one for long sessions; changing it restarts the session.</li>
 <li><strong>MCP servers and skills</strong>: which of the instance's servers and the skill library the session receives. See <a href="mcp-servers.html">MCP servers</a> and <a href="skills.html">skills</a>.</li>
 </ul>
 <p>On a phone, the model chip opens the whole panel. Where an option list depends on a login you just changed, a reload button asks the CLI again.</p>

@@ -358,7 +358,13 @@ export class ClaudeRunner implements AgentRunner {
         // Changing a conversation's account is a Sillage setting, but since 2.1.341 the CLI can stop
         // before resuming a session another account or API key started (rolling out). The variable
         // rather than `--allow-account-switch`, which older CLIs reject as an unknown option.
-        env: { CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: '1', ...agentProcessEnv(this.ctx.processEnv) },
+        env: {
+          CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: '1',
+          ...agentProcessEnv(this.ctx.processEnv),
+          // After the host environment, so the conversation's choice wins over a variable the daemon
+          // inherited. Read once at launch (2.1.349): a change restarts the session, see `applyConfig`.
+          ...(config.webSearchModel ? { CLAUDE_CODE_WEB_SEARCH_MODEL: config.webSearchModel } : {}),
+        },
         model: this.cliModel(config.model),
         effort: config.effort,
         permissionMode: toPermissionMode(config.permissionMode),
@@ -1602,6 +1608,8 @@ export class ClaudeRunner implements AgentRunner {
 
     // Account too: token comes through process environment read at launch.
     if (config.account !== this.config.account) return false
+    // Web search model is an environment variable as well.
+    if (config.webSearchModel !== this.config.webSearchModel) return false
 
     // Library plugins too. Compare actual received roots, not just toggle.
     if (JSON.stringify(this.ctx.skillRoots(config)) !== JSON.stringify(this.skillRoots)) return false

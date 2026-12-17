@@ -1,6 +1,6 @@
 import { useAntigravityAccounts } from '../../lib/antigravity-accounts'
 import { useCliSignInLabel } from '../../lib/account-name'
-import { BookOpen, Box, Brain, Compass, FilePen, Globe, IdCard, Lightbulb, MessageSquareText, ShieldCheck, Sparkles, SquareTerminal, UserRoundSearch, UsersRound, Wallet, Zap } from 'lucide-react'
+import { BookOpen, Box, Brain, Compass, FilePen, Globe, IdCard, Lightbulb, MessageSquareText, Search, ShieldCheck, Sparkles, SquareTerminal, UserRoundSearch, UsersRound, Wallet, Zap } from 'lucide-react'
 import { cloneElement, useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import {
   CLI_DEFAULT,
@@ -601,6 +601,28 @@ export function useAgentSettings({
     return known
   }, [catalog, claude, t])
 
+  // The advisor's model list plus the session's own model. Offered where the advisor is, from the
+  // same catalog; the floor (CLI 2.1.349) rides in the hint, since the composer knows no CLI version.
+  const webSearchModelOptions = useMemo((): SettingChoice<string>[] => {
+    const models = catalog?.models ?? []
+    if (!claude || models.length === 0) return []
+    const known: SettingChoice<string>[] = [
+      { value: CLI_DEFAULT_CHOICE, label: t('composer.webSearchModel.default'), hint: t('composer.webSearchModel.default.hint') },
+      { value: 'inherit', label: t('composer.webSearchModel.inherit'), hint: t('composer.webSearchModel.inherit.hint') },
+      ...models
+        .filter((model) => !model.isDefault)
+        .map((model) => ({
+          value: model.value,
+          label: model.displayName,
+          hint: [model.hint, t('composer.webSearchModel.model.hint')].filter(Boolean).join(' · '),
+        })),
+    ]
+    if (claude.webSearchModel && !known.some((option) => option.value === claude.webSearchModel)) {
+      known.push({ value: claude.webSearchModel, label: claude.webSearchModel, hint: t('composer.select.saved') })
+    }
+    return known
+  }, [catalog, claude, t])
+
   /** Same effort sentinel, which only Codex leaves empty: display the selected model's advertised default. */
   const effortSetting = codex ?? grok ?? antigravity ?? copilot
   const resolvedEffort = effortSetting
@@ -951,6 +973,28 @@ export function useAgentSettings({
               value: claude.advisorModel || CLI_DEFAULT_CHOICE,
               onChange: (model) =>
                 onConfigChange({ ...claude, advisorModel: model === CLI_DEFAULT_CHOICE ? CLI_DEFAULT : model }),
+            }),
+          ]
+        : []),
+      ...(webSearchModelOptions.length > 0
+        ? [
+            setting({
+              key: 'webSearchModel',
+              label: t('composer.setting.webSearchModel'),
+              icon: <Search size={15} />,
+              options: webSearchModelOptions,
+              value: claude.webSearchModel || CLI_DEFAULT_CHOICE,
+              onChange: (model) =>
+                onConfigChange({ ...claude, webSearchModel: model === CLI_DEFAULT_CHOICE ? CLI_DEFAULT : model }),
+              // An environment variable the CLI reads at launch: the change waits for a restart.
+              notice: notice(
+                appliedLabel(
+                  appliedConfig?.agent === 'claude' ? appliedConfig.webSearchModel || CLI_DEFAULT_CHOICE : undefined,
+                  claude.webSearchModel || CLI_DEFAULT_CHOICE,
+                  webSearchModelOptions,
+                ),
+                t,
+              ),
             }),
           ]
         : []),

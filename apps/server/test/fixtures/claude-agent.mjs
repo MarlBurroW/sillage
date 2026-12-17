@@ -6,7 +6,7 @@ const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const trace = (message) => appendFileSync(process.env.CLAUDE_FIXTURE_TRACE, `${JSON.stringify(message)}\n`)
 // Chunks the real CLI writes to stderr before its result (card 277), cut as the test chooses.
 for (const chunk of JSON.parse(process.env.CLAUDE_FIXTURE_STDERR ?? '[]')) process.stderr.write(chunk)
-trace({ type: 'launch', args: process.argv.slice(2), accountDialogDisabled: process.env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG })
+trace({ type: 'launch', args: process.argv.slice(2), accountDialogDisabled: process.env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG, webSearchModel: process.env.CLAUDE_CODE_WEB_SEARCH_MODEL })
 let startupSent = false
 for await (const line of createInterface({ input: process.stdin })) {
   const message = JSON.parse(line)

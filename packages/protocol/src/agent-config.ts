@@ -104,6 +104,13 @@ export const claudeConfigSchema = z.object({
    */
   advisorModel: z.string().default(''),
   /**
+   * Model that runs WebSearch and summarizes its results (`CLAUDE_CODE_WEB_SEARCH_MODEL`, CLI 2.1.349
+   * and later; earlier CLIs ignore it silently): an alias, a full model ID, or `inherit` for the
+   * model that asked for the search. Empty leaves the CLI default. An environment variable, read
+   * once at launch: changing it restarts the session, like `account`.
+   */
+  webSearchModel: z.string().default(''),
+  /**
    * Safeguards for unattended sessions, designed for the task API: cumulative dollar cost and
    * model-call count beyond which the CLI closes the turn with an error
    * (`error_max_budget_usd`, `error_max_turns`). Counted per process: restarting a session for
@@ -407,6 +414,7 @@ export const DEFAULT_CLAUDE_CONFIG: ClaudeConfig = {
   bashSandbox: false,
   outputStyle: CLI_DEFAULT,
   advisorModel: CLI_DEFAULT,
+  webSearchModel: CLI_DEFAULT,
   maxBudgetUsd: null,
   maxTurns: null,
   account: null,
