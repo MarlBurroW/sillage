@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Devblog: Sillage</title>
+  <meta name="description" content="Read about new features and the design choices behind each Sillage release, illustrated for Desktop and Server.">
+  <link rel="canonical" href="https://usesillage.dev/devblog.html">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/devblog.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/devblog.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/devblog.html">
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=trace-5">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Devblog">
+  <meta property="og:description" content="Read about new features and the design choices behind each Sillage release, illustrated for Desktop and Server.">
+  <meta property="og:url" content="https://usesillage.dev/devblog.html">
+  <meta property="og:image" content="https://usesillage.dev/og/devblog.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <link rel="alternate" type="application/atom+xml" title="Sillage devblog" href="devblog.atom">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="features.html">Features</a>
+        <a href="agents.html">Agents</a>
+        <a href="docs.html">Docs</a>
+        <a href="devblog.html" aria-current="page">Devblog</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="fr/devblog.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="devblog-masthead wrap">
+      <h1>Devblog</h1>
+      <div class="page-intro-meta">
+        <a class="link" href="changelog.html">Full changelog</a>
+        <a class="link" href="devblog.atom" type="application/atom+xml"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="19" r="1.5" fill="currentColor"/><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/></svg>Atom feed</a>
+      </div>
+    </header>
+    <div class="devblog-list wrap">
+      <!-- devblog:posts -->
+      <article class="devblog-feature">
+        <div>
+          <div class="devblog-meta"><span>v0.61.0</span><time datetime="2026-12-17">17 December 2026</time></div>
+          <h2><a href="devblog-v0-61-0.html">Talking to your agents</a></h2>
+          <p class="lede">A conversation can start at your desk, carry on out loud on a walk and end with a code review back at your keyboard.</p>
+          <span class="devblog-read" aria-hidden="true">Read the article<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></span>
+        </div>
+        <picture class="devblog-cover">
+          <source media="(prefers-color-scheme: dark)" srcset="art/devblog-voice-dark.svg">
+          <img src="art/devblog-voice-light.svg" width="1000" height="600" alt="An orange microphone on a buoy sends ripples across the lake beside a small sailboat.">
+        </picture>
+      </article>
+      <!-- /devblog:posts -->
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="features.html">Features</a></li>
+            <li><a href="agents.html">Agents</a></li>
+            <li><a href="download.html">Download</a></li>
+            <li><a href="devblog.html">Devblog</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="docs.html">Documentation</a></li>
+            <li><a href="docs.html#start">Getting started</a></li>
+            <li><a href="security.html">Security and privacy</a></li>
+            <li><a href="download.html#compare">Desktop or Server</a></li>
+            <li><a href="index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="fr/devblog.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

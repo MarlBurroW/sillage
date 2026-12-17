@@ -1,7 +1,7 @@
 {
   "Skip to content": "Aller au contenu",
   "<0/><1>Sillage</1>": "<0/><1>Sillage</1>",
-  "<0>Features</0> <1>Agents</1> <2>Docs</2> <3>Changelog</3> <4>Download</4> <5>GitHub</5>": "<0>Fonctionnalités</0> <1>Agents</1> <2>Docs</2> <3>Nouveautés</3> <4>Télécharger</4> <5>GitHub</5>",
+  "<0>Features</0> <1>Agents</1> <2>Docs</2> <3>Devblog</3> <4>Changelog</4> <5>Download</5> <6>GitHub</6>": "<0>Fonctionnalités</0> <1>Agents</1> <2>Docs</2> <3>Devblog</3> <4>Nouveautés</4> <5>Télécharger</5> <6>GitHub</6>",
   "Get Sillage": "Installer Sillage",
   "<0><1/><2>Claude Code</2></0>": "<0><1/><2>Claude Code</2></0>",
   "<0><1/><2>Codex</2></0>": "<0><1/><2>Codex</2></0>",
@@ -20,6 +20,7 @@
   "<0>Features</0>": "<0>Fonctionnalités</0>",
   "<0>Agents</0>": "<0>Agents</0>",
   "<0>Download</0>": "<0>Télécharger</0>",
+  "<0>Devblog</0>": "<0>Devblog</0>",
   "<0>Changelog</0>": "<0>Nouveautés</0>",
   "Resources": "Ressources",
   "<0>Documentation</0>": "<0>Documentation</0>",
@@ -46,6 +47,8 @@
   "Grok Build": "Grok Build",
   "Antigravity": "Antigravity",
   "GitHub Copilot": "GitHub Copilot",
+  "Enlarge the activity capture": "Agrandir la capture de l’activité",
+  "Activity showing an agent waiting for permission and another editing a file": "Activité avec un agent en attente d’autorisation et un autre qui modifie un fichier",
   "Footer": "Pied de page",
   "Product screenshot": "Capture d’écran du produit",
   "Close screenshot": "Fermer la capture",
@@ -55,5 +58,6 @@
   "guide/conversations.html#send-queue-and-steer": "guide/conversations.html#envoyer-mettre-en-file-et-inflechir",
   "guide/switch-agents.html#continue-in-another-cli": "guide/switch-agents.html#continuer-dans-un-autre-cli",
   "Changelog": "Nouveautés",
-  "On this page": "Sur cette page"
+  "On this page": "Sur cette page",
+  "Sillage devblog": "Devblog de Sillage"
 }

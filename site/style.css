@@ -484,10 +484,11 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.875em; }
   @keyframes nav-arrive { from { opacity: 0; transform: translateY(-.6rem); } }
 }
 
-/* Six links still fit beside the brand down to the menu breakpoint once the spacing tightens. */
+/* Tighten spacing before the navigation folds into the phone menu. */
 @media (min-width: 851px) and (max-width: 1080px) {
-  .nav-inner { gap: 1.25rem; }
-  #site-nav a { --pad: 0.5rem; }
+  .nav-inner { gap: 1rem; }
+  #site-nav a { --pad: 0.4rem; }
+  html[lang="en"] #site-nav a[href$="download.html"] { display: none; }
   /* French labels run longer: the header button gives way to the navigation's own download link. */
   html[lang="fr"] .nav-actions .button { display: none; }
 }
@@ -1923,7 +1924,7 @@ dialog::backdrop { background: #050a14b8; -webkit-backdrop-filter: blur(3px); ba
 .page-intro:has(#docs-title), #site-nav a[href$="docs.html"] { --row: 1; }
 .page-intro:has(+ .editions), #site-nav a[href$="download.html"] { --side: right; --row: 1; }
 .page-intro:has(#changelog-title), #site-nav a[href$="changelog.html"] { --row: 2; }
-.page-intro:has(#security-title, #privacy-title) { --side: right; --row: 2; }
+.page-intro:has(#security-title, #privacy-title), #site-nav a[href$="devblog.html"] { --side: right; --row: 2; }
 
 @media (prefers-reduced-motion: no-preference) {
   .page-intro {
@@ -4670,4 +4671,95 @@ html:not(.js) .guide-search-slot { display: none; }
   .guide-heading h1 { font-size: clamp(1.7rem, 7.8vw, 2.2rem); }
   .guide-heading .lede { font-size: 1rem; }
   .guide-card-toggle span + span { font-size: .79rem; }
+}
+
+/* Devblog. The latest story and its article share the same landscape. */
+.devblog-masthead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem 3rem;
+  padding-block: clamp(2.5rem, 5vw, 4.5rem) 2rem;
+  border-bottom: 1px solid var(--line);
+}
+.devblog-masthead h1 { font-size: clamp(2.25rem, 1.2rem + 3.6vw, 3.9rem); }
+.devblog-masthead a { display: inline-flex; gap: .45rem; align-items: center; }
+.devblog-list { padding-bottom: 2rem; }
+.devblog-feature {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 4rem;
+  position: relative;
+  align-items: center;
+  padding-block: clamp(2rem, 5vw, 4.5rem);
+}
+.devblog-cover {
+  mask-image: linear-gradient(90deg, transparent, #000 8% 92%, transparent),
+    linear-gradient(0deg, transparent, #000 13% 88%, transparent);
+  mask-composite: intersect;
+}
+.devblog-cover img { width: 100%; }
+.devblog-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  font-size: .97rem;
+  color: var(--muted);
+}
+.devblog-meta span { font: 550 .9rem var(--mono); color: var(--wake); }
+.devblog-meta time { display: inline-flex; align-items: center; gap: .75rem; }
+.devblog-meta time::before { content: ""; width: 2rem; height: 1px; background: var(--line-strong); }
+.devblog-feature :is(h1, h2) { font-size: clamp(2.4rem, 4.4vw, 3.9rem); line-height: 1.03; }
+.devblog-feature .lede { margin-top: 1.35rem; }
+.devblog-feature h2 a { text-decoration: none; }
+.devblog-feature h2 a::after { content: ""; position: absolute; inset: .5rem 0; z-index: 1; }
+.devblog-read { display: inline-flex; align-items: center; gap: .6rem; color: var(--wake); margin-top: 1.75rem; font-weight: 580; }
+.devblog-feature:has(h2 a:is(:hover, :focus-visible)) .devblog-read { text-decoration: underline; text-underline-offset: .22em; }
+.devblog-list .devblog-feature + .devblog-feature { border-top: 1px solid var(--line); }
+.devblog-list .devblog-feature:not(:first-child) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); padding-block: 2rem; }
+.devblog-feature:not(:first-child) h2 { font-size: clamp(1.7rem, 3vw, 2.5rem); }
+.devblog-article .devblog-meta { margin-top: 2.25rem; }
+.devblog-reading {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 44rem);
+  gap: 4rem;
+  padding-block: clamp(2rem, 4vw, 3.5rem) var(--section);
+  border-top: 1px solid var(--line);
+}
+.devblog-reading aside { position: sticky; top: calc(var(--topbar) + 2rem); align-self: start; font-size: .97rem; }
+.devblog-reading nav { margin-bottom: 1.5rem; border-left: 1px solid var(--line); }
+.devblog-reading nav a {
+  display: block;
+  padding: .5rem 1rem;
+  margin-left: -1px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.devblog-reading nav a:hover { color: var(--ink); }
+.devblog-reading nav a[aria-current] { color: var(--wake); box-shadow: inset 2px 0; }
+.devblog-prose { font-size: 1.125rem; line-height: 1.72; }
+.devblog-prose > p:first-child { font-size: 1.23rem; line-height: 1.62; }
+.devblog-prose p + p { margin-top: 1rem; }
+.devblog-prose p a { color: var(--wake); }
+.devblog-prose h2 { font-size: clamp(1.6rem, 1.3rem + 1vw, 2.2rem); margin-block: 2.5rem 1rem; }
+.devblog-prose video { width: 100%; border-radius: .75rem; }
+.devblog-end { display: flex; flex-wrap: wrap; gap: 1rem 2rem; padding-top: 1.75rem; margin-top: 3rem; border-top: 1px solid var(--line); }
+@media (max-width: 860px) {
+  .devblog-reading { display: block; max-width: 44rem; margin-inline: auto; }
+  .devblog-reading aside { display: none; }
+  .devblog-feature { gap: 1.75rem; }
+}
+@media (max-width: 760px) {
+  .devblog-masthead { padding-block: 2rem 1.5rem; }
+  .devblog-masthead .page-intro-meta { font-size: .96rem; }
+  .devblog-feature, .devblog-list .devblog-feature:not(:first-child) { grid-template-columns: 1fr; }
+  .devblog-list .devblog-cover { grid-row: 1; }
+  .devblog-meta { margin-bottom: .85rem; }
+  .devblog-feature .lede { margin-top: 1rem; }
+  .devblog-article .devblog-meta, .devblog-read { margin-top: 1.25rem; }
+  .devblog-prose { font-size: 1.0625rem; }
+  .devblog-prose > p:first-child { font-size: 1.125rem; }
 }

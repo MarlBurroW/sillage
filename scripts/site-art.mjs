@@ -1,6 +1,7 @@
 // Tracé artwork for the static site. Both themes share the same geometry.
 // Run with --check to verify the committed sheets without rewriting them.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { voiceCover } from './site-art-devblog.mjs'
 import { pageDrawings } from './site-art-pages.mjs'
 import { routeDrawing } from './site-art-route.mjs'
 import { machines } from './site-art-systems.mjs'
@@ -680,7 +681,12 @@ for (const mode of ['lake', 'light', 'dark']) {
     box(16, 22, 68, 60, 6, bg, blue, 3) +
     line('M16 40H84M33 15V29M67 15V29M28 52H54M28 65H41', blue, 3.5) +
     dot(67, 66, 6, warm)
-  const marks = [catalog, items[6], doc, download, news, items[7]]
+  const journal =
+    box(18, 12, 57, 76, 5, metal, blue, 3) +
+    line('M30 12V88M41 29H62M41 40H55M14 28H22M14 50H22M14 72H22', blue, 3) +
+    shape('M48 73L52 59L80 31L90 41L62 69Z', warm, blue, 2.8) +
+    line('M52 59L62 69M75 36L85 46', blue, 2.8)
+  const marks = [catalog, items[6], doc, download, news, journal]
   sheet('nav', 2, 100, 100, marks)
   // The closing view looks back across the same lake from the other shore.
   // Three equal frames share one sheet. Only the light and boat move.
@@ -834,4 +840,11 @@ for (const mode of ['lake', 'light', 'dark']) {
     agents,
   )
   emit('route-' + mode + '.svg', svg(1440, 600, route.body, defs + tree + route.defs))
+
+  const voice = voiceCover(
+    { dark, paper, blue, indigo, warm, edge, bright, border },
+    { many, round, group, line, seg, shape, box, dot, symbol, cross },
+    { sun, constellation, ranges, lake, forest, markers, boat },
+  )
+  emit('devblog-voice-' + mode + '.svg', svg(1000, 600, voice, defs + tree))
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="fr">
+  <id>https://usesillage.dev/fr/devblog.html</id>
+  <title>Sillage · Devblog</title>
+  <author><name>MarlBurroW</name></author>
+  <link href="https://usesillage.dev/fr/devblog.html"/>
+  <link rel="self" href="https://usesillage.dev/fr/devblog.atom"/>
+  <updated>2026-12-17T00:00:00Z</updated>
+  <entry>
+    <id>https://usesillage.dev/fr/devblog-v0-61-0.html</id>
+    <title>Parler à tes agents · Sillage v0.61.0</title>
+    <link href="https://usesillage.dev/fr/devblog-v0-61-0.html"/>
+    <updated>2026-12-17T00:00:00Z</updated>
+    <summary>Tu commences une conversation au bureau, tu la poursuis à voix haute en marchant et tu retrouves le fil à ton retour pour relire le code.</summary>
+  </entry>
+</feed>

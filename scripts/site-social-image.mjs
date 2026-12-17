@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { articleFiles, readStory } from './site-devblog.mjs'
 
 const root = new URL('../', import.meta.url)
 
@@ -206,7 +207,22 @@ const slots = {
   changelog: ['left', 2], security: ['right', 2],
 }
 
-export async function renderPageCards(browser, language = 'en') {
+async function devblogCards(language) {
+  const dir = language === 'en' ? '' : `${language}/`
+  const index = await readFile(new URL(`site/${dir}devblog.html`, root), 'utf8')
+  const latest = index.match(/<h2><a href="(devblog-[\w-]+\.html)"/)[1]
+  const cards = []
+  for (const { page } of await articleFiles()) {
+    const { title, summary, cover } = await readStory(dir + page)
+    const image = cover.match(/<img [^>]*src="([^"]+)"/)[1]
+    const art = await readFile(new URL(`site/${dir}${image}`, root))
+    cards.push([page.slice(0, -5), title, summary, art])
+    if (page === latest) cards.push(['devblog', 'Devblog', index.match(/<meta name="description" content="([^"]+)"/)[1], art])
+  }
+  return cards
+}
+
+export async function renderPageCards(browser, language = 'en', devblogOnly = false) {
   const folder = language === 'en' ? 'site/og/' : `site/og/${language}/`
   await mkdir(fileURLToPath(new URL(folder, root)), { recursive: true })
   const [symbol, font, signs, features] = await Promise.all([
@@ -224,8 +240,9 @@ export async function renderPageCards(browser, language = 'en') {
   const theme = posterThemes.light
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })
   try {
-    for (const [name, title, line] of pageCards[language]) {
-      const [side, row] = slots[name]
+    const articles = await devblogCards(language)
+    for (const [name, title, line, cover] of devblogOnly ? articles : [...pageCards[language], ...articles]) {
+      const [side, row] = slots[name] ?? ['left', 0]
       await page.setContent(`<!doctype html><html lang="${language}"><head><style>
         @font-face { font-family: Archivo; src: url(data:font/woff2;base64,${font.toString('base64')}); font-weight: 100 900; font-stretch: 62% 125%; }
         body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: ${theme.paper}; color: ${theme.ink}; font-family: Archivo, sans-serif; }
@@ -234,11 +251,12 @@ export async function renderPageCards(browser, language = 'en') {
           mask-image: linear-gradient(90deg, transparent, #000 16% 85%, transparent); }
         .brand { position: absolute; top: 52px; left: 64px; display: flex; align-items: center; gap: 12px; font-size: 30px; font-weight: 680; font-stretch: 112%; letter-spacing: -0.9px; }
         .diagram { --wake: ${theme.wake}; --surface: white; color: white; }
+        ${cover ? `.diagram { background: url(data:image/svg+xml;base64,${cover.toString('base64')}) center / contain no-repeat; }` : ''}
         .bearing { transform: rotate(31deg); transform-origin: 410px 263px; }
         .brand svg { width: 42px; height: 42px; color: ${theme.wake}; }
         /* Title and line stack, so a title on two lines pushes the line down instead of covering it. */
         .copy { position: absolute; left: 64px; top: 0; bottom: 0; width: 545px; display: flex; flex-direction: column; justify-content: center; gap: 26px; }
-        h1 { margin: 0; font-size: ${title.length > 12 ? 66 : 78}px; line-height: 1; letter-spacing: -2.4px; font-weight: 680; font-stretch: 100%; text-wrap: balance; }
+        h1 { margin: 0; font-size: ${title.length > 30 ? 55 : title.length > 12 ? 66 : 78}px; line-height: 1; letter-spacing: -2.4px; font-weight: 680; font-stretch: 100%; text-wrap: balance; }
         p { margin: 0; font-size: 27px; line-height: 1.3; color: #47566b; }
         small { position: absolute; left: 64px; bottom: 52px; font-size: 22px; color: #47566b; }
       </style></head><body>
@@ -256,14 +274,17 @@ export async function renderPageCards(browser, language = 'en') {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const devblogOnly = process.argv.includes('--devblog')
   const browser = await chromium.launch({ chromiumSandbox: true })
   try {
     for (const language of ['en', 'fr']) {
-      await renderSiteSocialImage(browser, language)
-      await renderPageCards(browser, language)
+      if (!devblogOnly) await renderSiteSocialImage(browser, language)
+      await renderPageCards(browser, language, devblogOnly)
     }
-    await renderFilmPosters(browser)
-    await renderTourStills(browser)
+    if (!devblogOnly) {
+      await renderFilmPosters(browser)
+      await renderTourStills(browser)
+    }
   } finally {
     await browser.close()
   }

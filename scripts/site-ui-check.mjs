@@ -8,6 +8,7 @@ import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { AGENT_CAPABILITIES } from '../packages/protocol/src/capabilities.ts'
+import { articleFiles } from './site-devblog.mjs'
 
 // Serve the site at the root of an address, as usesillage.dev does, without touching the running application.
 const site = fileURLToPath(new URL('../site/', import.meta.url))
@@ -44,7 +45,8 @@ const api = 'https://api.github.com/repos/MarlBurroW/sillage/releases/latest'
 const releases = 'https://github.com/MarlBurroW/sillage/releases/'
 const packages = ['win-x64.exe', 'mac-arm64.dmg', 'linux-amd64.deb', 'linux-arm64.deb', 'linux-x86_64.AppImage', 'linux-arm64.AppImage']
 const release = { tag_name: 'v99.1.0', html_url: `${releases}tag/v99.1.0`, assets: packages.map((suffix) => ({ name: `Sillage-v99.1.0-${suffix}`, size: 99 * 1048576, browser_download_url: `${releases}download/v99.1.0/Sillage-v99.1.0-${suffix}` })) }
-const pages = ['index.html', 'features.html', 'agents.html', 'download.html', 'docs.html', 'changelog.html', 'security.html', 'extension-privacy.html']
+const posts = await articleFiles()
+const pages = ['index.html', 'features.html', 'agents.html', 'download.html', 'docs.html', 'changelog.html', 'security.html', 'extension-privacy.html', 'devblog.html', ...posts.map(({ page }) => page)]
 const diagnostics = []
 const assets = new Set()
 const internalLinks = new Set()
@@ -146,6 +148,11 @@ async function checkTheme(page, file, theme) {
   }
   assert.equal(await page.locator('[data-demo], [data-demo-task], [data-demo-step], [data-demo-next], [data-handoff-demo], [data-handoff-play]').count(), 0, `${file}: reconstructed product simulations have been removed`)
   await checkCaptureTheme(page, theme)
+  if (file.includes('devblog')) {
+    const cover = page.locator('.devblog-cover img').first()
+    await cover.evaluate((image) => image.decode())
+    assert.ok((await cover.evaluate((image) => image.currentSrc)).endsWith(`-${theme}.svg`), `${file}: cover follows the theme`)
+  }
   const intro = page.locator('.page-intro')
   if (await intro.count()) {
     const [scene, subject] = await intro.evaluate((el) => ['::before', '::after'].map((part) => {
@@ -885,6 +892,34 @@ async function checkGuideChapters() {
   await page.context().close()
 }
 
+async function checkDevblog(folder) {
+  const page = await openPage(folder + 'devblog.html')
+  const stories = page.locator('.devblog-list h2 a')
+  const paths = await stories.evaluateAll((links) => links.map((link) => link.pathname))
+  assert.deepEqual(new Set(paths), new Set(posts.map((post) => `/${folder}${post.page}`)))
+  const feed = await page.locator('.devblog-masthead a[type="application/atom+xml"]').evaluate(async (link) => {
+    const response = await fetch(link)
+    const doc = new DOMParser().parseFromString(await response.text(), 'application/xml')
+    return [...doc.querySelectorAll('entry link')].map((item) => new URL(item.getAttribute('href')).pathname)
+  })
+  assert.deepEqual(feed, paths, 'The localized Atom feed follows the index')
+  for (const file of ['devblog.html', ...posts.map(({ page }) => page)]) {
+    const html = await readFile(resolve(site, folder, file), 'utf8')
+    const card = html.match(/property="og:image" content="https:\/\/usesillage.dev\/([^"]+)"/)[1]
+    assert.ok(existsSync(resolve(site, card)), `Missing devblog social card: ${card}`)
+  }
+  await stories.first().click()
+  await page.waitForURL(base + paths[0].slice(1))
+  const firstChapter = page.locator('[data-devblog-toc] a').first()
+  const hash = await firstChapter.getAttribute('href')
+  await firstChapter.click()
+  await page.waitForURL(`**/${paths[0].slice(1)}${hash}`)
+  await page.locator('[data-lang-switch]').click()
+  await page.waitForURL(`**/${folder ? '' : 'fr/'}${paths[0].split('/').pop()}${hash}`)
+  assert.equal(await page.locator('html').getAttribute('lang'), folder ? 'en' : 'fr')
+  await page.context().close()
+}
+
 async function checkChapters(page, file) {
   const security = file === 'security.html'
   const ids = security ? ['stays', 'leaves', 'access', 'agents', 'sharing', 'updates', 'report']
@@ -924,7 +959,7 @@ async function checkLanguage(page, file, french) {
   if (file === '404.html') return
   const name = file === 'index.html' ? '' : file
   const toggle = page.locator('[data-lang-switch]')
-  const anchor = ['index.html', 'download.html', 'features.html', 'agents.html', 'changelog.html', 'security.html', 'extension-privacy.html'].includes(file) ? new URL(page.url()).hash : ''
+  const anchor = file !== 'docs.html' && pages.includes(file) ? new URL(page.url()).hash : ''
   assert.equal(await toggle.getAttribute('href'), (french ? `../${file}` : `fr/${file}`) + anchor, `${file}: language switch`)
   assert.equal(await toggle.getAttribute('hreflang'), french ? 'en' : 'fr')
   assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `https://usesillage.dev/${french ? 'fr/' : ''}${name}`)
@@ -950,6 +985,8 @@ try {
   }
   console.log('PASS user guide built from its sources, translations current')
   browser = await chromium.launch({ chromiumSandbox: true })
+  for (const folder of ['', 'fr/']) await checkDevblog(folder)
+  console.log('PASS devblog index, feeds, social cards and links to the same section in both languages')
   for (const file of pages) {
     for (const width of [1440, 390, 320]) for (const colorScheme of ['light', 'dark']) {
       const page = await openPage(file, { viewport: { width, height: 1000 }, colorScheme })
@@ -1046,7 +1083,7 @@ try {
   assert.ok(await navigation.evaluate(() => performance.getEntriesByType('resource').every(({ name }) => !/\/art\/(route|flow|kit)-(light|dark)\.svg$/.test(name))),
     'The offscreen sheets wait for the reader to approach them')
   await navigation.locator('[data-theme-toggle]').click()
-  for (const file of ['features.html', 'agents.html', 'docs.html', 'changelog.html', 'download.html']) {
+  for (const file of ['features.html', 'agents.html', 'docs.html', 'devblog.html', 'changelog.html', 'download.html']) {
     await navigation.locator('[data-menu-toggle]').click()
     const icon = await navigation.locator('#site-nav a').first().evaluate((el) => getComputedStyle(el, '::before').backgroundImage)
     assert.ok(icon.includes('art/nav-dark.svg'), 'Mobile navigation follows the selected theme')
