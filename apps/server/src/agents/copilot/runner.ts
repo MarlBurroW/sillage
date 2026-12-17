@@ -97,6 +97,8 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
   private readonly natives = new Map<string, NativeToolRequest>()
   /** Permission prompt still open, by the tool call it asks about. */
   private readonly prompts = new Map<string, string>()
+  /** What a shell command does, in Copilot's words, by the call its coming prompt asks about. */
+  private readonly summaries = new Map<string, string>()
   /** Sub-agent ID to the `task` call that spawned it. */
   private readonly agents = new Map<string, string>()
   /** Model a sub-agent runs, by the `task` call that spawned it (`subagent.started`). */
@@ -409,6 +411,14 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
       case 'assistant.usage':
         this.modelCall(data, agentId)
         return
+      case 'permission.requested': {
+        // Since 1.0.128, Assisted permissions summarize a long or compound shell command before
+        // asking. Only this event carries the summary; it comes just before the ACP request.
+        const call = text(fields(data.permissionRequest).toolCallId)
+        const summary = text(data.commandSummary)
+        if (call && summary) this.summaries.set(call, summary)
+        return
+      }
       case 'assistant.turn_retry':
         if (!agentId) this.ctx.emit({ type: 'agent.notice', id: 'api-retry', code: 'copilot_retry', message: 'GitHub Copilot is retrying the request after a transient error.', level: 'info', details: { reason: data.reason ?? null, model: data.model ?? null } }, event)
         return
@@ -758,10 +768,12 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     // replaces its arguments by a diff. The row's own description stays, the request's title says why.
     const described = describeCopilotTool(track?.update ?? (call as unknown as Fields), native)
     const reason = text(call.title)
+    const summary = this.summaries.get(call.toolCallId) ?? null
+    this.summaries.delete(call.toolCallId)
     return new Promise((resolve) => {
       const requestId = this.interactions.requestPermission({
         toolName: described.name, input: described.input, title: described.title ?? (track ? null : reason),
-        description: track && reason && reason !== text(track.update.title) && reason !== native?.mcpTool && !PLAIN_REASONS.has(reason) ? reason : null,
+        description: summary ?? (track && reason && reason !== text(track.update.title) && reason !== native?.mcpTool && !PLAIN_REASONS.has(reason) ? reason : null),
         suggestions: permissionSuggestions(request.options),
       }, (decision) => {
         if (this.prompts.get(call.toolCallId) === requestId) this.prompts.delete(call.toolCallId)
@@ -880,6 +892,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
         this.tools.clear()
         this.natives.clear()
         this.prompts.clear()
+        this.summaries.clear()
       },
     }, token)
     // Also from a response arriving after its turn closed on `assistant.idle`.

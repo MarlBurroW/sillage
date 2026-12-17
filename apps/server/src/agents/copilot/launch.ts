@@ -79,7 +79,9 @@ export const COPILOT_EVENT_METHOD = `${COPILOT_META}/sessionEvent`
  * (`session.schedule_*`) and the message a schedule sends when it fires (`user.message`), the
  * skills Copilot actually loaded (`session.skills_loaded`), and the user's own hooks, which run
  * under ACP without asking (`hook.end`). All relayed on 1.0.116 and 1.0.117; `tool.execution_*`
- * is too, but `assistant.message` already names every call.
+ * is too, but `assistant.message` already names every call. `permission.requested` (1.0.128)
+ * carries the plain-language summary of a shell command that Assisted permissions ask about,
+ * which the ACP request itself lacks.
  */
 export const COPILOT_SESSION_EVENTS = [
   'assistant.turn_start', 'assistant.message', 'assistant.usage', 'assistant.turn_retry',
@@ -87,7 +89,7 @@ export const COPILOT_SESSION_EVENTS = [
   'session.compaction_start', 'session.compaction_complete',
   'session.mcp_server_status_changed', 'session.mcp_servers_loaded', 'session.mcp_server_tools_loaded',
   'session.schedule_created', 'session.schedule_cancelled', 'session.schedule_rearmed', 'user.message',
-  'subagent.started', 'session.skills_loaded', 'hook.end',
+  'subagent.started', 'session.skills_loaded', 'hook.end', 'permission.requested',
 ] as const
 
 /** Cadence of a schedule as `/every` writes it (`90s`, `1h30m`): Copilot gives milliseconds, not a cron expression. */
