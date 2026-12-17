@@ -591,6 +591,8 @@ export function Composer({
   const { connect: connectDictation, dialog: dictationSetup } = useConnect(['listening'], { label: t('voice.connect.dictate'), run: () => dictation.start() })
   // The draft's key doubles as voice mode's: both name what this composer writes to.
   const { talk, talking, dialog: voiceSetup } = useTalk(draftKey)
+  // Both buttons need the same instance settings to decide whether to open setup or the microphone.
+  const loadingVoice = dictation.ready === undefined
 
   // Drops target the thread rather than the field: files land here with the same limits and errors
   // as paste or file selection.
@@ -1090,7 +1092,7 @@ export function Composer({
       title={dictateLabel}
       // Never disabled while it works: a keyboard would lose its place, and stop with the key it started with.
       aria-busy={dictation.state !== 'idle' && !recording}
-      disabled={disabled || talking || dictation.ready === undefined}
+      disabled={disabled || talking || loadingVoice}
       onClick={(event) => {
         if (recording) dictation.finish()
         // A key press counts no click.
@@ -1107,7 +1109,7 @@ export function Composer({
       type="button"
       aria-label={t('voice.open')}
       title={t('voice.open')}
-      disabled={disabled || talking || dictation.state !== 'idle'}
+      disabled={disabled || talking || loadingVoice || dictation.state !== 'idle'}
       onClick={talk}
       className={toolButtonClass(narrow)}
     >
@@ -1280,8 +1282,8 @@ export function Composer({
                   commands={offered.length > 0} skills={skills.length > 0}
                   combinedCommands={combinedCommands} onInsert={insertPrefix}
                   onAttach={attachments.length < MAX_ATTACHMENTS_PER_MESSAGE ? () => filePicker.current?.click() : undefined}
-                  onDictate={dictation.state === 'idle' && !talking ? () => startDictation() : undefined}
-                  onTalk={dictation.state === 'idle' && !talking ? talk : undefined} />
+                  onDictate={dictation.state === 'idle' && !talking && !loadingVoice ? () => startDictation() : undefined}
+                  onTalk={dictation.state === 'idle' && !talking && !loadingVoice ? talk : undefined} />
                 <ComposerSettingsButton {...settingsProps} concentration onPinnedChange={undefined} feedback={<>{configFeedback}{context ? <ContextMeter context={context} /> : null}</>} />
               </> : <>
 

@@ -1,4 +1,4 @@
-import { AudioLines, Check, KeyRound, Pencil, Plug, Plus, Server, Sparkles, Trash2, Unplug } from 'lucide-react'
+import { AudioLines, Check, KeyRound, Mic, Pencil, Plug, Plus, Server, Sparkles, Trash2, Unplug } from 'lucide-react'
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -17,7 +17,7 @@ import {
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { Banner, Button, ConfirmDialog, cx, EmptyState, IconButton, Switch, Tabs } from '../components/ui'
 import type { ConnectDialogProps } from '../components/voice/ConnectDialog'
-import { CuesRow, JobRow, ListeningModelRow, SpeechModelRow, SpokenLanguageRow, TurnRows, VoiceRows } from '../components/voice/VoiceControls'
+import { CuesRow, DictationStatusRow, JobRow, ListeningModelRow, SpeechModelRow, SpokenLanguageRow, TurnRows, VoiceRows } from '../components/voice/VoiceControls'
 import { useAppSettings } from '../lib/app-settings'
 import { useTranslate } from '../lib/i18n'
 import { lazyWithReload } from '../lib/lazy-reload'
@@ -45,12 +45,13 @@ export function VoiceSettingsPage() {
   if (!settings || !me) return null
 
   const { voice } = settings
-  const hears = resolveVoiceJob(voice, 'listening') !== null
+  const listening = resolveVoiceJob(voice, 'listening')
+  const hears = listening !== null
   const speaks = resolveVoiceJob(voice, 'speaking') !== null
   const open = (options: Connect) => setConnect({ ...options, open: true })
 
   const section = SECTIONS.find((value) => value === params.get('section')) ?? 'mode'
-  const mode = <Mode isAdmin={isAdmin} ready={hears && speaks} onConnect={open} />
+  const mode = <Mode isAdmin={isAdmin} hears={hears} speaks={speaks} onConnect={open} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -59,13 +60,21 @@ export function VoiceSettingsPage() {
       {!hears && !speaks ? (
         <EmptyState
           icon={<AudioLines size={22} />}
-          title={t('voice.empty.title')}
+          title={t(isAdmin ? 'voice.empty.title' : 'voice.unconfigured.title')}
           description={t(isAdmin ? 'voice.empty.body' : 'voice.unconfigured.body')}
-          action={isAdmin ? <Button size="sm" icon={<Plug size={15} />} onClick={() => open({ needs: [], jobs: VOICE_JOBS })}>{t('voice.connect.open')}</Button> : undefined}
+          action={isAdmin ? (
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button size="sm" variant="secondary" icon={<Mic size={15} />} onClick={() => open({ needs: ['listening'] })}>{t('voice.connect.title.dictation')}</Button>
+              <Button size="sm" icon={<AudioLines size={15} />} onClick={() => open({ needs: VOICE_JOBS })}>{t('voice.connect.title.mode')}</Button>
+            </div>
+          ) : undefined}
         />
       ) : (
         <>
-          <SettingsGroup><SpokenLanguageRow /></SettingsGroup>
+          <SettingsGroup>
+            <SpokenLanguageRow />
+            {listening && speaks && (!isAdmin || section === 'mode') ? <DictationStatusRow listening={listening} /> : null}
+          </SettingsGroup>
           {isAdmin ? (
             <Tabs<Section>
               label={t('settings.section.voice')}
@@ -89,34 +98,37 @@ export function VoiceSettingsPage() {
   )
 }
 
-function Mode({ isAdmin, ready, onConnect }: {
+function Mode({ isAdmin, hears, speaks, onConnect }: {
   isAdmin: boolean
-  /** Somebody listens, and somebody speaks. */
-  ready: boolean
+  hears: boolean
+  speaks: boolean
   onConnect: (options: Connect) => void
 }) {
   const t = useTranslate()
-  if (!ready) {
-    return (
-      <EmptyState
-        icon={<AudioLines size={22} />}
-        title={t('voice.unconfigured.title')}
-        description={t(isAdmin ? 'voice.missing.body' : 'voice.unconfigured.body')}
-        action={isAdmin ? <Button size="sm" icon={<Plug size={15} />} onClick={() => onConnect({ needs: VOICE_JOBS })}>{t('voice.connect.open')}</Button> : undefined}
-      />
-    )
-  }
+  const missing = !hears ? 'listening' : !speaks ? 'speaking' : null
   return (
     <div className="flex flex-col gap-4">
-      <SettingsGroup title={t('voice.group.voice')}>
-        <VoiceRows />
-        <SpeechModelRow />
-      </SettingsGroup>
-      <SettingsGroup title={t('voice.group.conversation')}>
-        <TurnRows />
-        <CuesRow />
-        <ListeningModelRow />
-      </SettingsGroup>
+      {missing ? (
+        <EmptyState
+          icon={hears ? <Mic size={22} /> : <AudioLines size={22} />}
+          title={t(`voice.missing.${missing}`)}
+          description={t(isAdmin ? `voice.missing.${missing}.hint` : 'voice.missing.ask')}
+          action={isAdmin ? <Button size="sm" icon={<Plug size={15} />} onClick={() => onConnect({ needs: VOICE_JOBS })}>{t(`voice.connect.${missing}`)}</Button> : undefined}
+        />
+      ) : null}
+      {speaks ? (
+        <SettingsGroup title={t('voice.group.voice')}>
+          <VoiceRows />
+          <SpeechModelRow />
+        </SettingsGroup>
+      ) : null}
+      {hears && speaks ? (
+        <SettingsGroup title={t('voice.group.conversation')}>
+          <TurnRows />
+          <CuesRow />
+          <ListeningModelRow />
+        </SettingsGroup>
+      ) : null}
     </div>
   )
 }
@@ -132,7 +144,7 @@ function Providers({ voice, onConnect }: { voice: VoiceSettings; onConnect: (opt
         <CorrectionRow voice={voice} />
       </SettingsGroup>
       <SettingsGroup title={t('voice.keys.title')}>
-        {VOICE_PROVIDER_IDS.map((id) => <KeyRow key={id} id={id} voice={voice} onConnect={() => onConnect({ needs: [], provider: id })} />)}
+        {VOICE_PROVIDER_IDS.map((id) => <ProviderRow key={id} id={id} voice={voice} onConnect={() => onConnect({ needs: [], provider: id })} />)}
       </SettingsGroup>
       {servers.length > 0 ? (
         <SettingsGroup
@@ -166,18 +178,18 @@ function CorrectionRow({ voice }: { voice: VoiceSettings }) {
   )
 }
 
-function KeyRow({ id, voice, onConnect }: { id: VoiceProviderId; voice: VoiceSettings; onConnect: () => void }) {
+function ProviderRow({ id, voice, onConnect }: { id: VoiceProviderId; voice: VoiceSettings; onConnect: () => void }) {
   const t = useTranslate()
   const update = useUpdateVoice()
   const [confirming, setConfirming] = useState(false)
-  const { name } = VOICE_PROVIDERS[id]
+  const { name, keyUrl, local } = VOICE_PROVIDERS[id]
   const connection = voice.providers[id]
   const lacks = connection?.lacks ?? []
   const used = [...VOICE_JOBS.map((job) => resolveVoiceJob(voice, job)), resolveCleanup(voice)].some((target) => target?.provider === id)
   return (
     <>
       <SettingsRow
-        icon={<KeyRound size={16} />}
+        icon={keyUrl ? <KeyRound size={16} /> : local ? <Server size={16} /> : <AudioLines size={16} />}
         title={name}
         // On two lines on a phone rather than cut: its end says as much as its beginning.
         detail={<span className={cx('block whitespace-normal', lacks.length > 0 && 'text-caution')}>
@@ -187,7 +199,7 @@ function KeyRow({ id, voice, onConnect }: { id: VoiceProviderId; voice: VoiceSet
         </span>}
       >
         {connection ? <>
-          <IconButton label={t('voice.provider.changeKey')} onClick={onConnect}><Pencil size={15} /></IconButton>
+          {keyUrl || local ? <IconButton label={t(local ? 'voice.servers.change' : 'voice.provider.changeKey')} onClick={onConnect}><Pencil size={15} /></IconButton> : null}
           <IconButton label={t('voice.provider.disconnect')} className="hover:text-critical" onClick={() => setConfirming(true)}><Unplug size={15} /></IconButton>
         </> : <Button size="sm" variant={connectedProviders(voice).length > 0 ? 'ghost' : 'primary'} onClick={onConnect}>{t('voice.connect.submit')}</Button>}
       </SettingsRow>
@@ -200,7 +212,7 @@ function KeyRow({ id, voice, onConnect }: { id: VoiceProviderId; voice: VoiceSet
         busy={update.isPending}
         onConfirm={() => update.mutate({ kind: 'disconnect', provider: id }, { onSuccess: () => setConfirming(false) })}
       >
-        <p>{t('voice.provider.disconnect.body')}</p>
+        <p>{t(keyUrl ? 'voice.provider.disconnect.body' : 'voice.provider.disconnect.keyless')}</p>
         {update.error instanceof Error ? <Banner>{update.error.message}</Banner> : null}
       </ConfirmDialog>
     </>

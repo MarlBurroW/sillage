@@ -50,10 +50,19 @@ async function requestTranscription(client: VoiceClient, audio: AudioPayload, hi
       },
     }, TRANSCRIPTION_TIMEOUT_MS)
   }
+  const file = new Blob([audio.content], { type: audio.mimeType })
+  if (client.provider === 'deepgram') {
+    const query = new URLSearchParams({ model: client.model, smart_format: 'true', language: hints.language ?? 'en' })
+    const payload = await requestJson(client, `${client.baseUrl}/listen?${query}`, { body: file, timeoutMs: TRANSCRIPTION_TIMEOUT_MS }) as {
+      results?: { channels?: { alternatives?: { transcript?: string }[] }[] }
+    }
+    const text = payload.results?.channels?.[0]?.alternatives?.[0]?.transcript
+    if (typeof text !== 'string') throw providerError('no transcript in the response')
+    return text
+  }
   const elevenLabs = client.provider === 'elevenlabs'
   const body = new FormData()
-  body.append(elevenLabs ? 'model_id' : 'model', client.model)
-  body.append('file', new Blob([audio.content], { type: audio.mimeType }), audio.filename)
+  if (client.provider !== 'whisper') body.append(elevenLabs ? 'model_id' : 'model', client.model)
 
   if (elevenLabs) {
     // A prompt wants neither « (laughter) » nor hesitations, and no cleanup model follows to drop them.
@@ -62,6 +71,9 @@ async function requestTranscription(client: VoiceClient, audio: AudioPayload, hi
     if (!client.model.startsWith('scribe_v1')) body.append('no_verbatim', 'true')
     // No vocabulary bias: `keyterms` costs extra.
     if (hints.language) body.append('language_code', hints.language)
+  } else if (client.provider === 'xai' || client.provider === 'cartesia') {
+    if (hints.language) body.append('language', hints.language)
+    if (client.provider === 'xai') for (const term of hints.terms ?? []) body.append('keyterm', term)
   } else {
     if (client.provider === 'mistral') for (const entry of contextBias(hints)) body.append('context_bias', entry)
     else if (hints.prompt) body.append('prompt', hints.prompt)
@@ -69,7 +81,12 @@ async function requestTranscription(client: VoiceClient, audio: AudioPayload, hi
     if (hints.language) body.append(client.model.startsWith('gpt-transcribe') ? 'languages[]' : 'language', hints.language)
   }
 
-  const path = elevenLabs ? '/speech-to-text' : '/audio/transcriptions'
+  // xAI requires the file to come last.
+  body.append('file', file, audio.filename)
+  const path = elevenLabs ? '/speech-to-text'
+    : client.provider === 'whisper' ? '/inference'
+    : client.provider === 'xai' || client.provider === 'cartesia' ? '/stt'
+    : '/audio/transcriptions'
   const { text } = await requestJson(client, `${client.baseUrl}${path}`, { body, timeoutMs: TRANSCRIPTION_TIMEOUT_MS }) as { text?: unknown }
   if (typeof text !== 'string') throw providerError('no transcript in the response')
   return text

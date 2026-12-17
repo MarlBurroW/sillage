@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
-import { foldForMatch, type InstanceCapabilities } from '@sillage/protocol'
+import { foldForMatch, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type InstanceCapabilities } from '@sillage/protocol'
 import { useInstance } from '../lib/instance'
 import { useCurrentUser } from '../lib/session'
 import { useCliUpdateNotice } from '../lib/agents'
@@ -33,6 +33,7 @@ interface Section {
   group: 'personal' | 'agents' | 'workspace' | 'administration' | 'about'
   labelKey: MessageKey
   descriptionKey: MessageKey
+  keywords?: (t: ReturnType<typeof useTranslate>) => string
   icon: ReactNode
   adminOnly?: boolean
   /** Instance capability required for this category to make sense. */
@@ -86,6 +87,7 @@ const SECTIONS: Section[] = [
     group: 'personal',
     labelKey: 'settings.section.voice',
     descriptionKey: 'settings.section.voice.description',
+    keywords: (t) => [t('settings.section.voice.keywords'), ...VOICE_PROVIDER_IDS.map((id) => VOICE_PROVIDERS[id].name)].join(' '),
     icon: <AudioLines size={16} />,
   },
   {
@@ -330,7 +332,7 @@ export function SettingsLayout() {
   const [query, setQuery] = useState('')
   const terms = foldForMatch(query).trim().split(/\s+/).filter(Boolean)
   const filtered = sections.filter((entry) => {
-    const text = foldForMatch(`${t(entry.labelKey)} ${t(entry.descriptionKey)} ${entry.group === 'about' ? '' : t(`settings.group.${entry.group}`)}`)
+    const text = foldForMatch([t(entry.labelKey), t(entry.descriptionKey), entry.keywords?.(t), entry.group === 'about' ? '' : t(`settings.group.${entry.group}`)].join(' '))
     return terms.every((term) => text.includes(term))
   })
   const onIndex = pathname === '/settings' || pathname === '/settings/'

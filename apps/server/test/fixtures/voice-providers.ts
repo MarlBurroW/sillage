@@ -80,6 +80,7 @@ export async function startVoiceProviders(): Promise<VoiceProviders> {
   const app = Fastify({ bodyLimit: 1e8, forceCloseConnections: true })
   await app.register(multipart, { attachFieldsToBody: 'keyValues' })
   await app.register(websocket)
+  app.addContentTypeParser('audio/wav', { parseAs: 'buffer' }, (_request, body, done) => done(null, body))
   const live = new Set<{ terminate(): void }>()
 
   const fake: VoiceProviders = {
@@ -94,7 +95,7 @@ export async function startVoiceProviders(): Promise<VoiceProviders> {
     close: () => app.close(),
   }
 
-  const keyOf = ({ headers }: FastifyRequest) => String(headers['xi-api-key'] ?? headers['x-goog-api-key'] ?? headers.authorization ?? '').replace(/^Bearer /, '')
+  const keyOf = ({ headers }: FastifyRequest) => String(headers['xi-api-key'] ?? headers['x-goog-api-key'] ?? headers.authorization ?? '').replace(/^(Bearer|Token) /, '')
   const record = (request: FastifyRequest, body: unknown = request.body): VoiceCall => {
     const [path] = request.url.slice(1).split('?')
     const call = { path: path!, query: { ...request.query as Record<string, string> }, key: keyOf(request), body: (body ?? {}) as Record<string, unknown> }
@@ -105,7 +106,7 @@ export async function startVoiceProviders(): Promise<VoiceProviders> {
   app.addHook('preHandler', async (request, reply) => {
     if (request.ws) return
     const call = record(request)
-    if (request.url.startsWith('/samples/')) return
+    if (/^\/(samples|piper|whisper|kokoro)\//.test(request.url)) return
     const key = keyOf(request)
     const elevenLabs = request.url.startsWith('/elevenlabs/')
     if (request.url.startsWith('/google/') && key !== GOOD_KEY) {
@@ -283,6 +284,62 @@ export async function startVoiceProviders(): Promise<VoiceProviders> {
     })
   })
 
+  app.post('/groq/openai/v1/audio/transcriptions', heard)
+  app.post('/whisper/inference', heard)
+  app.get('/piper/voices', async () => ({ 'en_US-lessac-medium': {}, 'fr_FR-siwis-medium': {} }))
+  app.post('/piper/synthesize', (request, reply) => reply.type('audio/wav').send(Buffer.from((request.body as { text: string }).text)))
+  app.get('/kokoro/v1/audio/voices', async () => ({ voices: ['af_heart', 'ff_siwis'] }))
+  app.post('/kokoro/v1/audio/speech', (request, reply) => sound((request.body as { input: string }).input, reply))
+
+  app.post('/deepgram/v1/listen', async () => ({ results: { channels: [{ alternatives: [{ transcript: fake.words.shift() ?? '' }] }] } }))
+  app.get('/deepgram/v1/models', async () => ({ tts: [{ canonical_name: 'aura-2-agathe-fr', languages: ['fr'], architecture: 'aura-2' }] }))
+  app.post('/deepgram/v1/speak', (request, reply) => sound((request.body as { text: string }).text, reply))
+  app.post('/cartesia/stt', heard)
+  app.get('/cartesia/voices', async () => ({ data: [{ id: 'fr', language: 'fr', name: 'Lou', is_owner: false }], has_more: false }))
+  app.post('/cartesia/tts/bytes', (request, reply) => sound((request.body as { transcript: string }).transcript, reply))
+  app.post('/xai/v1/stt', heard)
+  app.get('/xai/v1/tts/voices', async () => ({ voices: [{ voice_id: 'eve', name: 'Eve' }] }))
+  app.post('/xai/v1/tts', (request, reply) => sound((request.body as { text: string }).text, reply))
+
+  for (const path of ['/deepgram/v1/listen', '/cartesia/stt/websocket', '/xai/v1/stt', '/openai/v1/realtime']) {
+    app.get(path, { websocket: true }, (socket, request) => {
+      record(request, {})
+      live.add(socket)
+      socket.on('close', () => live.delete(socket))
+      const send = (message: object) => socket.send(JSON.stringify(message))
+      const turn = new Sentence(fake)
+      const openai = path.startsWith('/openai')
+      if (path.startsWith('/xai')) send({ type: 'transcript.created' })
+      let written = ''
+      socket.on('message', (data, binary) => {
+        if (binary || openai) {
+          let audio = Buffer.from(data as Buffer)
+          if (openai) {
+            const message = JSON.parse(String(data)) as { type: string; audio: string }
+            if (message.type === 'session.update') return send({ type: 'session.updated' })
+            if (message.type === 'input_audio_buffer.commit') return send({ type: 'conversation.item.input_audio_transcription.completed', transcript: turn.end() })
+            audio = Buffer.from(message.audio, 'base64')
+            audio = audio.subarray(0, audio.length * 2 / 3)
+          }
+          const said = turn.hear(audio.toString('base64'))
+          if (!said) return
+          const delta = said.text.slice(written.length)
+          written = said.text
+          if (openai) send({ type: 'conversation.item.input_audio_transcription.delta', delta })
+          else if (path.startsWith('/deepgram')) send({ type: 'Results', channel: { alternatives: [{ transcript: delta.trim() }] }, is_final: true })
+          else if (path.startsWith('/cartesia')) send({ type: 'transcript', text: delta, is_final: true })
+          else send({ type: 'transcript.partial', text: said.text, is_final: said.over })
+        } else {
+          const text = turn.end()
+          if (String(data) === 'close') send({ type: 'done' })
+          else if (String(data).includes('CloseStream')) send({ type: 'Metadata' })
+          else if (String(data).includes('audio.done')) send({ type: 'transcript.done', text })
+          socket.close()
+        }
+      })
+    })
+  }
+
   // --- A server of one's own, in OpenAI's format ----------------------------------------
 
   app.get('/openai/v1/audio/voices', async () => ({ voices: ['ff_siwis', 'am_michael'] }))
@@ -356,6 +413,9 @@ export function redirectVoiceProviders(url: string): () => void {
   const { fetch, WebSocket } = globalThis
   const here = (address: string) => {
     const local = address
+      .replace(/^(https|wss):\/\/api\.(groq|deepgram|openai)\.com/, `${url}/$2`)
+      .replace(/^(https|wss):\/\/api\.x\.ai/, `${url}/xai`)
+      .replace(/^(https|wss):\/\/api\.cartesia\.ai/, `${url}/cartesia`)
       .replace(/^(https|wss):\/\/[a-z.]*elevenlabs\.io/, `${url}/elevenlabs`)
       .replace(/^(https|wss):\/\/[a-z.]*mistral\.ai/, `${url}/mistral`)
       .replace(/^(https|wss):\/\/generativelanguage\.googleapis\.com/, `${url}/google`)

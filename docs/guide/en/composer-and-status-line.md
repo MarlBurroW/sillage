@@ -86,7 +86,7 @@ Click {{ui:composer.dictate.start}} (the microphone) and speak. Your words are w
 - The bar under the field shows the time and the sound level. If no sound arrives, it tells you to check the microphone.
 - If the connection drops, keep talking: Sillage keeps the sound, and writes what is missing once it is back.
 
-ElevenLabs, Mistral and Google write as you speak; another server writes everything once you stop.
+Providers marked {{ui:voice.provider.live}} write as you speak. The others transcribe the whole dictation when you stop.
 
 The sound waves next to the microphone, {{ui:voice.open}}, start a spoken conversation instead: see [voice mode](voice.md).
 
@@ -96,7 +96,13 @@ Your voice goes from the browser to the Sillage server, which passes it on to th
 
 ### Set up dictation
 
-Dictation needs a provider, which an administrator connects once for the whole instance. Until then, the microphone opens {{ui:voice.connect.title.dictation}}; other accounts are told to ask an administrator. An ElevenLabs, Mistral or Google key gives dictation and voice mode together: the steps are in [voice mode](voice.md#set-it-up). Once the key works, {{ui:voice.connect.dictate}} opens the microphone.
+Dictation only needs a {{ui:voice.connect.provider.listening}}. An administrator sets it up for the whole instance. Other accounts see whom to ask.
+
+1. Click the microphone in the composer. If no provider is connected yet, you can also open {{ui:settings.title > settings.section.voice}} and choose {{ui:voice.connect.title.dictation}}.
+2. Sillage suggests Groq, which offers a free quota and shows the text when you stop dictating. To see the words as you speak, pick a provider marked {{ui:voice.provider.live}}.
+3. Enter the key or address and click {{ui:voice.connect.submit}}. If you started from the microphone, click {{ui:voice.connect.dictate}} to begin.
+
+You can dictate as soon as transcription is ready. Add spoken replies later to use [voice mode](voice.md#set-it-up).
 
 {{ui:settings.title > settings.section.voice}} holds the rest:
 

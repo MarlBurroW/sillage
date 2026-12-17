@@ -1,5 +1,5 @@
 ---
-source: 2928c3f25217
+source: 57f35765aaba
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -87,7 +87,7 @@ Clique sur {{ui:composer.dictate.start}} (le micro) et parle. Tes mots s'écrive
 - La barre sous le champ montre la durée et le niveau sonore. Si aucun son n'arrive, elle te dit de vérifier le micro.
 - Si la connexion tombe, continue à parler : Sillage garde le son, et écrit ce qui manque dès qu'elle revient.
 
-ElevenLabs, Mistral et Google écrivent pendant que tu parles ; un autre serveur écrit tout quand tu arrêtes.
+Les fournisseurs marqués {{ui:voice.provider.live}} écrivent pendant que tu parles. Les autres écrivent tout quand tu arrêtes.
 
 Les ondes à côté du micro, {{ui:voice.open}}, lancent à la place une conversation parlée : vois [mode vocal](voice.md).
 
@@ -97,7 +97,13 @@ Ta voix va du navigateur au serveur Sillage, qui la transmet au fournisseur qui 
 
 ### Configurer la dictée
 
-La dictée a besoin d'un fournisseur, qu'un administrateur connecte une fois pour toute l'instance. D'ici là, le micro ouvre {{ui:voice.connect.title.dictation}} ; les autres comptes sont invités à demander à un administrateur. Une clé ElevenLabs, Mistral ou Google donne à la fois la dictée et le mode vocal : les étapes sont dans [mode vocal](voice.md#le-configurer). Dès que la clé fonctionne, {{ui:voice.connect.dictate}} ouvre le micro.
+Pour dicter, seul un {{ui:voice.connect.provider.listening}} est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation.
+
+1. Clique sur le micro du composeur. Sur une instance vierge, tu peux aussi ouvrir {{ui:settings.title > settings.section.voice}} et choisir {{ui:voice.connect.title.dictation}}.
+2. Sillage propose Groq, qui offre un quota gratuit et affiche le texte quand tu arrêtes le micro. Pour voir tes mots pendant que tu parles, choisis un service marqué {{ui:voice.provider.live}}.
+3. Renseigne la clé ou l’adresse demandée et clique sur {{ui:voice.connect.submit}}. Si tu es passé par le micro, clique sur {{ui:voice.connect.dictate}} pour commencer.
+
+La dictée fonctionne dès que la transcription est prête. Tu peux ajouter la lecture des réponses plus tard pour utiliser le [mode vocal](voice.md#le-configurer).
 
 {{ui:settings.title > settings.section.voice}} contient le reste :
 

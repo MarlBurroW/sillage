@@ -7,12 +7,12 @@
 - Qui : Tout le monde, dans ses propres conversations. Chaque compte règle la langue qu'il parle, la voix qu'il entend et sa façon de parler. Les fournisseurs, leurs clés et les modèles sont globaux, donc choisis par un administrateur.
 - Éditions : Desktop et Server
 
-En mode vocal, le micro reste ouvert : tu parles, Sillage écrit tes mots au fur et à mesure et les envoie quand tu as fini, puis la réponse de l'agent est lue à voix haute au fil de son arrivée. L'agent sait que tu écoutes au lieu de lire, et répond donc en quelques phrases parlées. Tout arrive aussi dans le fil, où tu peux le relire plus tard.
+En mode vocal, le micro reste ouvert. Sillage transcrit tes paroles et envoie le message quand tu as fini de parler. Tu entends la réponse de l’agent au fil de son arrivée. L’agent sait que tu écoutes et répond en quelques phrases. Tout arrive aussi dans le fil, où tu peux le relire plus tard.
 
 ## Commencer à parler
 
 1. Ouvre une conversation, ou une nouvelle, et clique sur **Passer en mode vocal** (les ondes à côté du micro). Sur téléphone, le bouton est là tant que le champ est vide.
-2. Attends **À toi** et parle. Tes mots s'affichent sous le logo.
+2. Attends **À toi** et parle. Selon le fournisseur, le texte apparaît pendant que tu parles ou à la fin de ta phrase.
 3. Fais une pause. Le message part et l'agent se met au travail ; un petit son de temps en temps te dit qu'il y est encore.
 4. Écoute la réponse, puis reprends la parole quand **À toi** revient.
 
@@ -54,9 +54,9 @@ Sur haut-parleur, si l'agent se coupe lui-même la parole, désactive **Couper e
 - **Modèle de voix**, pour les administrateurs.
 - **Langue parlée**, **Pause avant la réponse** et **Couper en parlant**. **Longue** laisse le temps de réfléchir à voix haute.
 
-**Écouter avec ces réglages** lit une phrase avec tout ce qui est réglé à cet instant.
+**Écouter avec ces réglages** lit une phrase avec tes réglages actuels. Tu peux aussi essayer les voix dans **Réglages › Voix** dès qu’un service de synthèse vocale est connecté, même si tu n’as pas encore configuré la transcription.
 
-**Tous les réglages de la voix** mène à **Réglages › Voix**, qui ajoute les **Signaux sonores**, le modèle d'écoute et les fournisseurs. Tes choix suivent ton compte sur tous tes appareils.
+**Tous les réglages de la voix** mène à **Réglages › Voix**, qui ajoute les **Signaux sonores**, le modèle de transcription et les fournisseurs. Tes choix suivent ton compte sur tous tes appareils.
 
 ## Parler une autre langue que celle de l'interface
 
@@ -66,27 +66,27 @@ Elle décide aussi de la voix prise quand tu n'en as choisi aucune : une voix fa
 
 ## Le configurer
 
-Le mode vocal a besoin de quelqu'un pour écouter et de quelqu'un pour parler. ElevenLabs, Mistral et Google font chacun les deux, ainsi que la [dictée](composer-and-status-line.md#dicter-un-prompt), avec une seule clé. Celle de Google lit peu de réponses par jour tant que tu ne la paies pas : vois [ses limites](#ce-que-permet-une-cle-google).
+Le mode vocal a besoin de quelqu'un pour écouter et de quelqu'un pour parler. ElevenLabs, Mistral, Google, Deepgram, Cartesia et xAI font chacun les deux, ainsi que la [dictée](composer-and-status-line.md#dicter-un-prompt), avec une seule clé. Celle de Google lit peu de réponses par jour tant que tu ne la paies pas : vois [ses limites](#ce-que-permet-une-cle-google).
 
 1. Clique sur **Passer en mode vocal**. Tant que rien n'est connecté, il ouvre **Configurer le mode vocal** pour un administrateur ; les autres comptes sont invités à lui demander.
-2. Choisis un fournisseur, suis le lien vers sa page de clés, crée une clé d'API et colle-la sous **Clé d'API**. Si tu restreins une clé ElevenLabs, donne-lui l'accès à Text to Speech, à Voices et à Speech to Text.
-3. Clique sur **Connecter**. Sillage essaie d'abord la clé et ne la garde, chiffrée, que si elle fonctionne.
+2. Choisis un fournisseur. S’il demande une clé, suis le lien pour la créer et colle-la sous **Clé d'API**. Si tu restreins une clé ElevenLabs, donne-lui l'accès à Text to Speech, à Voices et à Speech to Text.
+3. Clique sur **Connecter**. Sillage essaie la connexion avant de la garder et chiffre la clé éventuelle. Si le fournisseur ne fait qu’une des deux tâches, complète l’autre dans la même fenêtre.
 
 Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples. Vois [l'accès à distance](remote-access.md).
 
 ### Choisir qui fait quoi
 
-Ouvre **Réglages › Voix**, puis **Fournisseurs**. **Qui fait quoi** montre le fournisseur chargé de chaque tâche : **Écoute**, qui écrit ce que tu dis en mode vocal et ce que tu dictes, et **Voix**, qui lit les réponses. L'un peut écouter pendant que l'autre parle. Choisis un fournisseur pas encore connecté : Sillage demande sa clé, puis lui confie cette tâche et aucune autre.
+Ouvre **Réglages › Voix**, puis **Fournisseurs**. **Qui fait quoi** montre le fournisseur chargé de chaque tâche : **Transcription**, qui écrit ce que tu dis en mode vocal et ce que tu dictes, et **Synthèse vocale**, qui lit les réponses. L'un peut écouter pendant que l'autre parle. Choisis un fournisseur pas encore connecté : Sillage vérifie la connexion avant de lui confier cette tâche.
 
-La liste marque **En direct** ceux qui écrivent tes mots pendant que tu parles : ElevenLabs, Mistral et Google.
+La mention **En direct** indique que le texte s’écrit pendant que tu parles. C’est le cas des six fournisseurs qui font les deux tâches et d’OpenAI, qui écoute seulement. Groq et whisper.cpp transcrivent chaque prise de parole une fois terminée, ou toute la dictée quand tu arrêtes.
 
 **Correction** fait corriger par un modèle de chat les termes techniques et la ponctuation d'un texte dicté, une fois que tu as fini. Elle s'affiche quand Mistral ou Google est connecté, ou quand le serveur qui écoute a un modèle de chat.
 
-**Clés API** sert à changer une clé ou à déconnecter un fournisseur. Ce que faisait un fournisseur déconnecté passe à un autre, s'il y en a un de connecté.
+**Connexions** sert à changer une clé, modifier une adresse ou déconnecter un fournisseur. Ce que faisait un fournisseur déconnecté passe à un autre, s'il y en a un de connecté.
 
 ### Choisir le modèle de voix
 
-Chaque fournisseur parle avec le modèle que Sillage recommande, un compromis entre prix, délai et qualité ; tant que tu le gardes, les mises à jour de Sillage suivent ses successeurs. ElevenLabs et Google en ont plusieurs : prends-en un autre avec **Modèle de voix** dans **Mode vocal**. Chaque fournisseur n'a qu'un modèle qui écrit pendant que tu parles, il n'y a donc rien à choisir : son nom s'affiche au même endroit.
+Chaque fournisseur parle avec le modèle que Sillage recommande, un compromis entre prix, délai et qualité ; tant que tu le gardes, les mises à jour de Sillage suivent ses successeurs. ElevenLabs et Google en ont plusieurs : prends-en un autre avec **Modèle de voix** dans **Mode vocal**. Le modèle d’écoute s’affiche au même endroit.
 
 ### Ce que permet une clé Google
 
@@ -96,10 +96,16 @@ Sillage économise ces requêtes en lisant plusieurs phrases dans chacune. Essay
 
 Avec une clé gratuite, Google peut se servir de ce qui est dit et lu pour améliorer ses produits, et des personnes peuvent le consulter. Cela ne vaut pas dans l'Espace économique européen, en Suisse et au Royaume-Uni, où ses conditions demandent une clé payante quand tu ouvres Sillage à d'autres personnes.
 
+### Parler sans abonnement
+
+À la première configuration, Sillage propose **Groq** pour **Transcription**, puis **Edge TTS** pour **Synthèse vocale**. La clé Groq donne accès à un [quota gratuit](https://console.groq.com/docs/rate-limits). Tu peux fermer la fenêtre après avoir connecté Groq et reprendre plus tard. Edge TTS transmet le texte à Microsoft sans clé personnelle. Ce service non officiel peut changer ou s’arrêter. Tu peux choisir un autre fournisseur à chaque étape.
+
+Pour garder le son et les réponses chez toi, démarre **whisper.cpp** (whisper-server avec un modèle multilingue) pour écouter et **Piper** (serveur HTTP avec une voix française) ou **Kokoro** (Kokoro FastAPI) pour parler. Choisis-les dans **Qui fait quoi** et vérifie chaque **Adresse de l'API**. Sillage ne les installe pas. L’adresse proposée vise la machine qui exécute Sillage, donc le serveur en édition Server ou ton ordinateur en édition Desktop. Si tu veux garder aussi la dictée en local, désactive **Correction**.
+
 ### Utiliser un autre serveur
 
-Dans **Qui fait quoi**, choisis **Autre serveur** pour confier une tâche à tout serveur qui parle le format audio d'OpenAI : Groq, ou Whisper et Kokoro sur ta propre machine. Donne l'**Adresse de l'API**, le modèle et, pour la voix, son nom. Un tel serveur n'écrit tes mots qu'une fois que tu as fini, chaque phrase en mode vocal et tout le texte en dictée, et ses voix ne se règlent pas.
+Dans **Qui fait quoi**, choisis **Autre serveur** pour confier une tâche à tout serveur qui parle le format audio d'OpenAI. Donne l'**Adresse de l'API**, le modèle et, pour la voix, son nom. Un tel serveur n'écrit tes mots qu'une fois que tu as fini, chaque phrase en mode vocal et tout le texte en dictée, et ses voix ne se règlent pas.
 
 ## Ce qui sort de ton serveur
 
-Ta voix part chez le fournisseur qui écoute et les réponses de l'agent chez celui qui parle, toutes deux par le serveur Sillage, qui détient les clés. Dans un projet, Mistral et Google reçoivent aussi quelques dizaines de ses noms et termes techniques, pour bien les écrire. Sillage n'enregistre aucun son. Un petit détecteur dans ton navigateur décide quand quelqu'un parle : le silence y reste, comme la plupart des bruits de la rue.
+Ta voix part chez le fournisseur qui écoute et les réponses de l'agent chez celui qui parle, toutes deux par le serveur Sillage, qui détient les clés. Le fournisseur d’écoute peut aussi recevoir le nom de la branche et des termes du projet. Si la correction est activée, son modèle reçoit le texte et du contexte tiré des fichiers du projet. Sillage n'enregistre aucun son. Un petit détecteur dans ton navigateur décide quand quelqu'un parle : le silence y reste, comme la plupart des bruits de la rue.

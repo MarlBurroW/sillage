@@ -1,16 +1,20 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { resolveVoiceJob, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type VoiceJob, type VoiceProviderId, type VoiceSettings } from '@sillage/protocol'
+import { liveModel, offersVoiceJob, resolveVoiceJob, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type VoiceJob, type VoiceProviderId, type VoiceSettings } from '@sillage/protocol'
 import { ApiRequestError } from '../../lib/api'
 import { useAppSettings } from '../../lib/app-settings'
 import { useTranslate } from '../../lib/i18n'
+import { useCapability } from '../../lib/instance'
 import { useCurrentUser } from '../../lib/session'
 import { jobNames, useUpdateVoice, type VoiceChange } from '../../lib/voice/api'
 import { FormDialog } from '../settings/SettingsKit'
-import { Banner, Button, ChoiceList, ConfirmDialog, Field, PasswordField, Segmented } from '../ui'
+import { Banner, Button, ConfirmDialog, Field, PasswordField, Segmented, Select } from '../ui'
 
 const CUSTOM = 'custom'
 type Choice = VoiceProviderId | typeof CUSTOM
+
+// Suggest the same next step whether setup continues here or resumes from Settings.
+const SUGGESTED: Record<VoiceJob, VoiceProviderId> = { listening: 'groq', speaking: 'edge' }
 
 /** Examples of servers for each job, as placeholders: the smallest set-up known to work. */
 const EXAMPLES: Record<VoiceJob, { baseUrl: string; model: string }> = {
@@ -58,20 +62,28 @@ export default function ConnectDialog(props: ConnectDialogProps) {
   return open ? <Form {...props} /> : null
 }
 
-function Form({ onOpenChange, needs, jobs = needs, provider: imposed, action }: ConnectDialogProps) {
+function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action }: ConnectDialogProps) {
   const t = useTranslate()
+  const shared = useCapability('passwordAuth')
   const { data: settings } = useAppSettings()
   const change = useUpdateVoice()
   const missing = (voice: VoiceSettings | undefined) => needs.filter((job) => {
     const target = voice && resolveVoiceJob(voice, job)
     return !target || (imposed !== undefined && target.provider !== imposed)
   })
-  const [choice, setChoice] = useState<Choice>(imposed ?? VOICE_PROVIDER_IDS[0])
-  const [job, setJob] = useState<VoiceJob>(() => missing(settings?.voice)[0] ?? jobs[0] ?? 'listening')
+  const remaining = missing(settings?.voice)
+  const jobs = offered ?? (remaining.length ? remaining : needs)
+  const role = jobs.length === 1 ? jobs[0] : undefined
+  const [choice, setChoice] = useState<Choice>(imposed ?? SUGGESTED[jobs[0] ?? 'listening'])
+  const [job, setJob] = useState<VoiceJob>(jobs[0] ?? 'listening')
   const [apiKey, setApiKey] = useState('')
   const [server, setServer] = useState({ baseUrl: '', model: '', cleanupModel: '', voice: '' })
   const [step, setStep] = useState<'form' | 'done'>('form')
   const custom = choice === CUSTOM
+  const info = custom ? undefined : VOICE_PROVIDERS[choice]
+  const [address, setAddress] = useState<string>()
+  const localUrl = address ?? (custom ? '' : settings?.voice.providers[choice]?.baseUrl ?? info!.baseUrl)
+  const choices = VOICE_PROVIDER_IDS.filter((id) => !role || offersVoiceJob(id, role))
   const current = settings?.voice[job]
   const stored = current?.provider === CUSTOM ? current : null
 
@@ -83,12 +95,14 @@ function Form({ onOpenChange, needs, jobs = needs, provider: imposed, action }: 
   const { reset } = change
   const select = (next: Choice) => {
     setChoice(next)
+    setAddress(undefined)
     // A refusal, like the key it was about, belongs to the other provider.
     setApiKey('')
     reset()
   }
 
-  const urlValid = server.baseUrl === '' || /^https?:\/\//.test(server.baseUrl.trim())
+  const url = info?.local ? localUrl : server.baseUrl
+  const urlValid = url === '' || /^https?:\/\//.test(url.trim())
   const rejected = change.error instanceof ApiRequestError && change.error.code === 'stt_key_rejected'
   const submit = () => {
     const key = apiKey.trim()
@@ -101,13 +115,18 @@ function Form({ onOpenChange, needs, jobs = needs, provider: imposed, action }: 
           // Left empty, the stored one stays.
           ...(key || !stored?.secret ? { apiKey: key } : {}),
         } }
-      : { kind: 'connect', provider: choice, apiKey: key, takes: imposed ? needs : [] }
+      : { kind: 'connect', provider: choice, apiKey: key, takes: imposed ? needs : [], ...(info?.local ? { baseUrl: localUrl.trim() } : {}) }
     change.mutate(request, {
       onSuccess: (voice) => {
         setApiKey('')
         const left = missing(voice)
-        if (left[0]) setJob(left[0])
-        else if (action) setStep('done')
+        if (left[0]) {
+          setJob(left[0])
+          if (!imposed && !custom && !offersVoiceJob(choice, left[0])) {
+            setChoice(SUGGESTED[left[0]])
+            setAddress(undefined)
+          }
+        } else if (action) setStep('done')
         else onOpenChange(false)
       },
     })
@@ -128,40 +147,70 @@ function Form({ onOpenChange, needs, jobs = needs, provider: imposed, action }: 
           </div>
         }
       >
-        <Banner tone="positive">{t('voice.connect.done')}</Banner>
+        <Banner tone="positive">{t(needs.includes('speaking') ? 'voice.connect.done' : 'voice.missing.speaking')}</Banner>
       </FormDialog>
     )
   }
 
   const left = change.isSuccess ? missing(change.data) : []
+  const denied = change.isSuccess && change.variables.kind === 'connect' && change.data.providers[change.variables.provider]?.lacks.some((job) => left.includes(job))
+  // From the microphone, compare how the text arrives, even for providers that can also speak.
+  const providerHint = (id: VoiceProviderId) => {
+    const info = VOICE_PROVIDERS[id]
+    if (role === 'listening') {
+      const live = liveModel(id)
+      const method = live ? t('voice.provider.live') : t(needs.includes('speaking') ? 'voice.provider.recorded' : 'voice.provider.afterDictation')
+      const detail = id === 'groq' ? t('voice.provider.freeQuota') : info.local ? t('voice.provider.local') : live?.name
+      return [method, detail].filter(Boolean).join(' · ')
+    }
+    if (role === 'speaking' && info.listening) return info.speaking[0]?.name
+    return t(`voice.provider.${id}`)
+  }
+  const selectedHint = custom || imposed || !info?.keyUrl ? null
+    : choice === 'groq' && !role ? t('voice.connect.groq.mode') : providerHint(choice)
   return (
     <FormDialog
       open
       onOpenChange={onOpenChange}
       title={title}
-      hint={t(custom ? 'voice.servers.hint' : 'voice.connect.hint')}
+      hint={t(custom ? 'voice.servers.hint' : info?.local ? 'voice.connect.local' : role ? `voice.connect.hint.${role}` : 'voice.connect.hint')}
       submitLabel={t('voice.connect.submit')}
       busy={change.isPending}
-      submitDisabled={custom ? !server.baseUrl.trim() || !urlValid || !server.model.trim() : !apiKey.trim()}
+      submitDisabled={custom ? !url.trim() || !urlValid || !server.model.trim()
+        : info?.local ? !url.trim() || !urlValid : Boolean(info?.keyUrl && !apiKey.trim())}
       onSubmit={submit}
     >
-      {left.length > 0 ? (
-        <Banner tone="caution">{t(custom ? 'voice.connect.left' : 'voice.connect.lacks', { jobs: jobNames(left) })}</Banner>
-      ) : null}
+      {denied ? <Banner tone="caution">{t('voice.connect.lacks', { jobs: jobNames(left) })}</Banner>
+        : needs.length > 1 && role ? <Banner tone="positive">{t(role === 'speaking' ? 'voice.connect.transcriptionReady' : 'voice.missing.listening')}</Banner> : null}
 
       {imposed ? null : (
-        <ChoiceList<Choice>
-          label={t('voice.connect.provider')}
-          wrapHints
-          value={choice}
-          onChange={select}
-          options={[
-            ...VOICE_PROVIDER_IDS.map((id) => ({ value: id, label: VOICE_PROVIDERS[id].name, hint: t(`voice.provider.${id}`) })),
-            { value: CUSTOM, label: t('voice.provider.custom.title'), hint: t('voice.provider.custom') },
-          ]}
-        />
+        <div className="flex flex-col gap-1.5">
+          <Select<Choice>
+            label={t(role ? `voice.connect.provider.${role}` : 'voice.connect.provider')}
+            disabled={change.isPending}
+            value={choice}
+            onChange={select}
+            options={[
+              ...choices.map((id) => ({ value: id, label: VOICE_PROVIDERS[id].name, hint: providerHint(id) })),
+              { value: CUSTOM, label: t('voice.provider.custom.title'), hint: t(role ? `voice.provider.custom.${role}` : 'voice.provider.custom') },
+            ]}
+          />
+          {selectedHint ? <span className="text-xs text-ink-soft">{selectedHint}</span> : null}
+        </div>
       )}
 
+      {choice === 'edge' ? <Banner tone="caution">{t('voice.connect.edge')}</Banner> : null}
+      {info?.local ? (
+        <Field
+          label={t('voice.server.baseUrl')}
+          hint={t('voice.connect.local')}
+          error={urlValid ? undefined : t('voice.server.baseUrl.invalid')}
+          value={localUrl}
+          spellCheck={false}
+          autoCapitalize="none"
+          onChange={(event) => setAddress(event.target.value)}
+        />
+      ) : null}
       {custom ? <>
         {jobs.length > 1 ? (
           <Segmented fill label={t('voice.connect.job')} value={job} onChange={(next) => { setJob(next); reset() }} options={jobs.map((each) => ({ value: each, label: t(`voice.job.${each}`), text: t(`voice.job.${each}`) }))} />
@@ -206,25 +255,25 @@ function Form({ onOpenChange, needs, jobs = needs, provider: imposed, action }: 
         ) : null}
       </> : null}
 
-      <div className="flex flex-col gap-2">
+      {custom || info?.keyUrl ? <div className="flex flex-col gap-2">
         <PasswordField
           label={t('voice.connect.key')}
-          hint={t(!custom ? 'voice.connect.key.hint' : stored?.secret ? 'voice.connect.key.kept' : 'voice.connect.key.optional')}
+          hint={t(!custom ? (shared ? 'voice.connect.key.shared' : 'voice.connect.key.hint') : stored?.secret ? 'voice.connect.key.kept' : 'voice.connect.key.optional')}
           error={rejected ? change.error?.message : undefined}
           value={apiKey}
           // The browser password manager has nothing to save here.
           autoComplete="off"
           onChange={(event) => setApiKey(event.target.value)}
         />
-        {custom ? null : (
-          <a href={VOICE_PROVIDERS[choice].keyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-sm text-accent hover:underline">
-            {t('voice.connect.getKey', { provider: VOICE_PROVIDERS[choice].name })}
+        {!info?.keyUrl ? null : (
+          <a href={info.keyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-sm text-accent hover:underline">
+            {t('voice.connect.getKey', { provider: info.name })}
             <ExternalLink size={13} aria-hidden />
           </a>
         )}
-      </div>
+      </div> : null}
 
-      {change.error && !rejected ? <Banner>{change.error.message}</Banner> : null}
+      {change.error && (!rejected || !info?.keyUrl && !custom) ? <Banner>{change.error.message}</Banner> : null}
     </FormDialog>
   )
 }

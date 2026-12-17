@@ -84,7 +84,7 @@ Clique sur **Dicter un message** (le micro) et parle. Tes mots s'écrivent au cu
 - La barre sous le champ montre la durée et le niveau sonore. Si aucun son n'arrive, elle te dit de vérifier le micro.
 - Si la connexion tombe, continue à parler : Sillage garde le son, et écrit ce qui manque dès qu'elle revient.
 
-ElevenLabs, Mistral et Google écrivent pendant que tu parles ; un autre serveur écrit tout quand tu arrêtes.
+Les fournisseurs marqués **En direct** écrivent pendant que tu parles. Les autres écrivent tout quand tu arrêtes.
 
 Les ondes à côté du micro, **Passer en mode vocal**, lancent à la place une conversation parlée : vois [mode vocal](voice.md).
 
@@ -94,12 +94,18 @@ Ta voix va du navigateur au serveur Sillage, qui la transmet au fournisseur qui 
 
 ### Configurer la dictée
 
-La dictée a besoin d'un fournisseur, qu'un administrateur connecte une fois pour toute l'instance. D'ici là, le micro ouvre **Configurer la dictée** ; les autres comptes sont invités à demander à un administrateur. Une clé ElevenLabs, Mistral ou Google donne à la fois la dictée et le mode vocal : les étapes sont dans [mode vocal](voice.md#le-configurer). Dès que la clé fonctionne, **Dicter maintenant** ouvre le micro.
+Pour dicter, seul un **Service de transcription** est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation.
+
+1. Clique sur le micro du composeur. Sur une instance vierge, tu peux aussi ouvrir **Réglages › Voix** et choisir **Configurer la dictée**.
+2. Sillage propose Groq, qui offre un quota gratuit et affiche le texte quand tu arrêtes le micro. Pour voir tes mots pendant que tu parles, choisis un service marqué **En direct**.
+3. Renseigne la clé ou l’adresse demandée et clique sur **Connecter**. Si tu es passé par le micro, clique sur **Dicter maintenant** pour commencer.
+
+La dictée fonctionne dès que la transcription est prête. Tu peux ajouter la lecture des réponses plus tard pour utiliser le [mode vocal](voice.md#le-configurer).
 
 **Réglages › Voix** contient le reste :
 
 - **Langue parlée** : celle dans laquelle tu dictes, qui peut différer de celle de l'interface. Chaque compte règle la sienne.
-- **Écoute**, sous **Fournisseurs** : le fournisseur qui écrit ce que tu dis, le même pour la dictée et le mode vocal. Les administrateurs le choisissent.
+- **Transcription**, sous **Fournisseurs** : le fournisseur qui écrit ce que tu dis, le même pour la dictée et le mode vocal. Les administrateurs le choisissent.
 - **Correction**, au même endroit. Il faut Mistral, Google, ou un serveur à toi doté d'un modèle de chat, et la fin de chaque dictée prend un instant de plus.
 
 Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples.

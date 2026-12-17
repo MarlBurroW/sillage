@@ -58,8 +58,10 @@ for await (const line of createInterface({ input: process.stdin })) {
   trace(message)
   if (message.type === 'control_request') {
     if (message.request.subtype === 'interrupt') interrupted = true
+    // Like 2.1.327+: settings sent at initialize are confirmed, or the server ends the session.
+    const settings = message.request.subtype === 'initialize' && message.request.settings ? { settings_applied: true } : {}
     send({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id,
-      response: { commands: [], models: [], agents: [], mcpServers: [], added: [], removed: [], errors: {}, mcp_servers_applied: true } } })
+      response: { commands: [], models: [], agents: [], mcpServers: [], added: [], removed: [], errors: {}, mcp_servers_applied: true, ...settings } } })
   } else if (message.type === 'control_response') {
     decided?.(message.response?.response?.behavior === 'allow')
   } else if (message.type === 'user') {

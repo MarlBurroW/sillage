@@ -195,16 +195,22 @@
 <li>The bar under the field shows the time and the sound level. If no sound arrives, it tells you to check the microphone.</li>
 <li>If the connection drops, keep talking: Sillage keeps the sound, and writes what is missing once it is back.</li>
 </ul>
-<p>ElevenLabs, Mistral and Google write as you speak; another server writes everything once you stop.</p>
+<p>Providers marked <span class="ui-path"><span class="ui">Live</span></span> write as you speak. The others transcribe the whole dictation when you stop.</p>
 <p>The sound waves next to the microphone, <span class="ui-path"><span class="ui">Start voice mode</span></span>, start a spoken conversation instead: see <a href="voice.html">voice mode</a>.</p>
 <p>Your browser asks for microphone access the first time; if you refuse, dictation reports it.</p>
 <p>Your voice goes from the browser to the Sillage server, which passes it on to the provider that listens. When <span class="ui-path"><span class="ui">Correction</span></span> is on, a chat model then sets technical terms and punctuation right, once you are done. In a project, it is given the current branch and a short glossary (names and technical terms read from files such as <code>README.md</code>, <code>CLAUDE.md</code> or <code>package.json</code>), so that your code's vocabulary comes out right. Press <kbd>Enter</kbd> a second time to send without waiting for it.</p>
 <h3 id="set-up-dictation" data-alternate="configurer-la-dictee">Set up dictation<a class="anchor" href="#set-up-dictation" aria-label="Link to this section">#</a></h3>
-<p>Dictation needs a provider, which an administrator connects once for the whole instance. Until then, the microphone opens <span class="ui-path"><span class="ui">Set up dictation</span></span>; other accounts are told to ask an administrator. An ElevenLabs, Mistral or Google key gives dictation and voice mode together: the steps are in <a href="voice.html#set-it-up">voice mode</a>. Once the key works, <span class="ui-path"><span class="ui">Start dictating</span></span> opens the microphone.</p>
+<p>Dictation only needs a <span class="ui-path"><span class="ui">Speech-to-text provider</span></span>. An administrator sets it up for the whole instance. Other accounts see whom to ask.</p>
+<ol>
+<li>Click the microphone in the composer. If no provider is connected yet, you can also open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voice</span></span> and choose <span class="ui-path"><span class="ui">Set up dictation</span></span>.</li>
+<li>Sillage suggests Groq, which offers a free quota and shows the text when you stop dictating. To see the words as you speak, pick a provider marked <span class="ui-path"><span class="ui">Live</span></span>.</li>
+<li>Enter the key or address and click <span class="ui-path"><span class="ui">Connect</span></span>. If you started from the microphone, click <span class="ui-path"><span class="ui">Start dictating</span></span> to begin.</li>
+</ol>
+<p>You can dictate as soon as transcription is ready. Add spoken replies later to use <a href="voice.html#set-it-up">voice mode</a>.</p>
 <p><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voice</span></span> holds the rest:</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Spoken language</span></span>: the one you dictate in, which may differ from the interface's. Each account sets its own.</li>
-<li><span class="ui-path"><span class="ui">Listening</span></span>, under <span class="ui-path"><span class="ui">Providers</span></span>: the provider that writes what you say, the same for dictation and voice mode. Administrators choose it.</li>
+<li><span class="ui-path"><span class="ui">Speech to text</span></span>, under <span class="ui-path"><span class="ui">Providers</span></span>: the provider that writes what you say, the same for dictation and voice mode. Administrators choose it.</li>
 <li><span class="ui-path"><span class="ui">Correction</span></span>, in the same place. It needs Mistral, Google, or a server of yours with a chat model, and adds a moment at the end of each dictation.</li>
 </ul>
 <p>On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses.</p>

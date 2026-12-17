@@ -84,7 +84,7 @@ Click **Dictate a message** (the microphone) and speak. Your words are written a
 - The bar under the field shows the time and the sound level. If no sound arrives, it tells you to check the microphone.
 - If the connection drops, keep talking: Sillage keeps the sound, and writes what is missing once it is back.
 
-ElevenLabs, Mistral and Google write as you speak; another server writes everything once you stop.
+Providers marked **Live** write as you speak. The others transcribe the whole dictation when you stop.
 
 The sound waves next to the microphone, **Start voice mode**, start a spoken conversation instead: see [voice mode](voice.md).
 
@@ -94,12 +94,18 @@ Your voice goes from the browser to the Sillage server, which passes it on to th
 
 ### Set up dictation
 
-Dictation needs a provider, which an administrator connects once for the whole instance. Until then, the microphone opens **Set up dictation**; other accounts are told to ask an administrator. An ElevenLabs, Mistral or Google key gives dictation and voice mode together: the steps are in [voice mode](voice.md#set-it-up). Once the key works, **Start dictating** opens the microphone.
+Dictation only needs a **Speech-to-text provider**. An administrator sets it up for the whole instance. Other accounts see whom to ask.
+
+1. Click the microphone in the composer. If no provider is connected yet, you can also open **Settings › Voice** and choose **Set up dictation**.
+2. Sillage suggests Groq, which offers a free quota and shows the text when you stop dictating. To see the words as you speak, pick a provider marked **Live**.
+3. Enter the key or address and click **Connect**. If you started from the microphone, click **Start dictating** to begin.
+
+You can dictate as soon as transcription is ready. Add spoken replies later to use [voice mode](voice.md#set-it-up).
 
 **Settings › Voice** holds the rest:
 
 - **Spoken language**: the one you dictate in, which may differ from the interface's. Each account sets its own.
-- **Listening**, under **Providers**: the provider that writes what you say, the same for dictation and voice mode. Administrators choose it.
+- **Speech to text**, under **Providers**: the provider that writes what you say, the same for dictation and voice mode. Administrators choose it.
 - **Correction**, in the same place. It needs Mistral, Google, or a server of yours with a chat model, and adds a moment at the end of each dictation.
 
 On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses.

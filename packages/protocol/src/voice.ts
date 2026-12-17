@@ -4,14 +4,15 @@ import { z } from 'zod'
  * Talking to Sillage: dictation in the composer, and voice mode, where sessions answer aloud.
  *
  * Two jobs: listening, which writes down what one says in either, and speaking, which reads
- * replies. Few providers, each through its own API: live transcription, streamed speech and voice
+ * replies. Providers can offer either or both. Live transcription, streamed speech and voice
  * parameters have no common format worth having. Any other server may still take a job if it speaks
  * OpenAI's format (`custom`), without what a provider adds.
  *
  * Providers retire models: check the ids against their deprecation pages when touching this list.
- * Last checked 10 Dec 2026.
  */
-export const VOICE_PROVIDER_IDS = ['elevenlabs', 'mistral', 'google'] as const
+export const VOICE_PROVIDER_IDS = [
+  'elevenlabs', 'mistral', 'google', 'groq', 'edge', 'deepgram', 'cartesia', 'xai', 'openai', 'whisper', 'piper', 'kokoro',
+] as const
 export type VoiceProviderId = (typeof VOICE_PROVIDER_IDS)[number]
 
 export const VOICE_JOBS = ['listening', 'speaking'] as const
@@ -45,18 +46,20 @@ export interface SpeechModel extends VoiceModel {
 export interface VoiceProvider {
   name: string
   baseUrl: string
-  /** Any of its regional hosts. */
-  host: string
+  /** Recognise only the original providers when importing old dictation settings. */
+  host?: string
   /** Page where an API key is created. */
-  keyUrl: string
+  keyUrl: string | null
+  /** Self-hosted service, with an editable address. */
+  local?: true
   /** Chat model correcting a dictated text; null where the provider has none. */
   cleanupModel: string | null
   listening: {
     /** Writes words as they are said. */
-    live: VoiceModel
+    live?: VoiceModel
     /** Takes a whole recording: it catches up on what the live connection lost. */
     recorded: VoiceModel
-  }
+  } | null
   /** Models that speak, the recommended one first. */
   speaking: SpeechModel[]
 }
@@ -107,13 +110,100 @@ export const VOICE_PROVIDERS: Record<VoiceProviderId, VoiceProvider> = {
       { id: 'gemini-3.8-flash-tts', name: 'Gemini 3.8 Flash TTS', tuning: [], tone: true, rationed: true },
     ],
   },
+  groq: {
+    name: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    keyUrl: 'https://console.groq.com/keys',
+    cleanupModel: null,
+    listening: { recorded: { id: 'whisper-large-v3-turbo', name: 'Whisper Large v3 Turbo' } },
+    speaking: [],
+  },
+  edge: {
+    name: 'Edge TTS',
+    baseUrl: 'https://speech.platform.bing.com',
+    keyUrl: null,
+    cleanupModel: null,
+    listening: null,
+    speaking: [{ id: 'edge-neural', name: 'Microsoft Neural', tuning: [] }],
+  },
+  deepgram: {
+    name: 'Deepgram',
+    baseUrl: 'https://api.deepgram.com/v1',
+    keyUrl: 'https://console.deepgram.com/',
+    cleanupModel: null,
+    listening: { live: { id: 'nova-3', name: 'Nova-3' }, recorded: { id: 'nova-3', name: 'Nova-3' } },
+    speaking: [{ id: 'aura-2', name: 'Aura-2', tuning: [] }],
+  },
+  cartesia: {
+    name: 'Cartesia',
+    baseUrl: 'https://api.cartesia.ai',
+    keyUrl: 'https://play.cartesia.ai/keys',
+    cleanupModel: null,
+    listening: { live: { id: 'ink-preview', name: 'Ink Preview' }, recorded: { id: 'ink-whisper', name: 'Ink Whisper' } },
+    speaking: [{ id: 'sonic-3.6', name: 'Sonic 3.6', tuning: [] }],
+  },
+  xai: {
+    name: 'xAI',
+    baseUrl: 'https://api.x.ai/v1',
+    keyUrl: 'https://console.x.ai/team/default/api-keys',
+    cleanupModel: null,
+    listening: {
+      live: { id: 'grok-voice-transcribe-2.0', name: 'Grok Voice Transcribe 2.0' },
+      recorded: { id: 'grok-voice-transcribe-2.0', name: 'Grok Voice Transcribe 2.0' },
+    },
+    speaking: [{ id: 'grok-voice', name: 'Grok Voice', tuning: [] }],
+  },
+  openai: {
+    name: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    cleanupModel: null,
+    listening: { live: { id: 'gpt-live-transcribe', name: 'GPT Live Transcribe' }, recorded: { id: 'gpt-transcribe', name: 'GPT Transcribe' } },
+    speaking: [],
+  },
+  whisper: {
+    name: 'whisper.cpp',
+    baseUrl: 'http://127.0.0.1:8080',
+    keyUrl: null,
+    local: true,
+    cleanupModel: null,
+    listening: { recorded: { id: 'whisper', name: 'Whisper' } },
+    speaking: [],
+  },
+  piper: {
+    name: 'Piper',
+    baseUrl: 'http://127.0.0.1:5000',
+    keyUrl: null,
+    local: true,
+    cleanupModel: null,
+    listening: null,
+    speaking: [{ id: 'piper', name: 'Piper', tuning: [] }],
+  },
+  kokoro: {
+    name: 'Kokoro',
+    baseUrl: 'http://127.0.0.1:8880/v1',
+    keyUrl: null,
+    local: true,
+    cleanupModel: null,
+    listening: null,
+    speaking: [{ id: 'kokoro', name: 'Kokoro', tuning: [] }],
+  },
 }
 
-/** The known provider behind an address; none for a server speaking OpenAI's format, as Google also does at `/v1beta/openai`. */
+/** A missing feature is different from one the connected key was refused. */
+export function offersVoiceJob(id: VoiceProviderId, job: VoiceJob): boolean {
+  const provider = VOICE_PROVIDERS[id]
+  return job === 'listening' ? provider.listening !== null : provider.speaking.length > 0
+}
+
+/** Only legacy dictation addresses qualify. Other configurations keep their own model and API format. */
 export function voiceProviderOf(baseUrl: string): VoiceProviderId | undefined {
   // No `URL` in this package: it is typed for neither the browser nor Node.
   const [, hostname, path] = /^https?:\/\/([^/:?#]+)(.*)$/.exec(baseUrl.trim().toLowerCase()) ?? []
-  return hostname && !/\/openai\/*$/.test(path!) ? VOICE_PROVIDER_IDS.find((id) => hostname.endsWith(VOICE_PROVIDERS[id].host)) : undefined
+  return hostname && !/\/openai\/*$/.test(path!) ? VOICE_PROVIDER_IDS.find((id) => {
+    const host = VOICE_PROVIDERS[id].host
+    return host && (host.startsWith('.') ? hostname.endsWith(host) : hostname === host)
+  }) : undefined
 }
 
 // --- Instance settings ------------------------------------------------------------------
@@ -152,19 +242,17 @@ export type CustomVoiceJob = z.infer<typeof customJobSchema>
 
 const connectionSchema = z.object({
   baseUrl: baseUrlSchema,
-  /** Name of the stored secret holding the key, never the key. */
-  secret: z.string().trim().min(1).max(200),
+  /** Empty for keyless providers. */
+  secret: z.string().trim().max(200),
   /** Jobs the key was refused for when it was tried: one may be limited to a part of its provider. */
   lacks: z.array(z.enum(VOICE_JOBS)).default([]).catch([]),
 })
 
+const connection = connectionSchema.nullable().default(null).catch(null)
+const connections = Object.fromEntries(VOICE_PROVIDER_IDS.map((id) => [id, connection])) as Record<VoiceProviderId, typeof connection>
+
 export const voiceSettingsSchema = z.object({
-  /** Connected once, by their key; every job may then use them. */
-  providers: z.object({
-    elevenlabs: connectionSchema.nullable().default(null).catch(null),
-    mistral: connectionSchema.nullable().default(null).catch(null),
-    google: connectionSchema.nullable().default(null).catch(null),
-  }),
+  providers: z.object(connections),
   /** Null lets Sillage pick among what is connected; see `resolveVoiceJob`. */
   listening: voiceJobSchema.nullable().default(null).catch(null),
   speaking: voiceJobSchema.nullable().default(null).catch(null),
@@ -175,7 +263,7 @@ export const voiceSettingsSchema = z.object({
 export type VoiceSettings = z.infer<typeof voiceSettingsSchema>
 
 export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
-  providers: { elevenlabs: null, mistral: null, google: null },
+  providers: voiceSettingsSchema.shape.providers.parse({}),
   listening: null,
   speaking: null,
   cleanup: null,
@@ -212,12 +300,14 @@ export function resolveVoiceJob(voice: VoiceSettings, job: VoiceJob): VoiceTarge
 /** Listening has but one of its own for recordings, as for live words: there is nothing to choose. */
 export function recommendedModel(provider: VoiceProviderId, job: VoiceJob): string {
   const { listening, speaking } = VOICE_PROVIDERS[provider]
-  return job === 'listening' ? listening.recorded.id : speaking[0]!.id
+  const model = job === 'listening' ? listening?.recorded : speaking[0]
+  if (!model) throw new Error(`${provider} does not offer ${job}`)
+  return model.id
 }
 
-/** Providers with a key, or those whose key is good for a job. */
+/** Connected providers, optionally limited to a job they can do with the current credentials. */
 export function connectedProviders(voice: VoiceSettings, job?: VoiceJob): VoiceProviderId[] {
-  return VOICE_PROVIDER_IDS.filter((id) => voice.providers[id] && !(job && voice.providers[id].lacks.includes(job)))
+  return VOICE_PROVIDER_IDS.filter((id) => voice.providers[id] && (!job || (offersVoiceJob(id, job) && !voice.providers[id].lacks.includes(job))))
 }
 
 /**
@@ -244,7 +334,7 @@ export function cleanupProvider(voice: VoiceSettings): VoiceProviderId | undefin
 
 /** The model writing words as they are said; null on a server that only takes recordings. */
 export function liveModel(provider: VoiceTarget['provider']): VoiceModel | null {
-  return provider === 'custom' ? null : VOICE_PROVIDERS[provider].listening.live
+  return provider === 'custom' ? null : VOICE_PROVIDERS[provider].listening?.live ?? null
 }
 
 /** What is known of the model reading replies; nothing for a server of one's own. */
@@ -275,7 +365,8 @@ export function voiceSettingsFromDictation(legacy: { baseUrl: string; model: str
 
 /** Connects a provider: its key is tried before it is stored. */
 export const connectVoiceProviderBodySchema = z.object({
-  apiKey: z.string().trim().min(1).max(1000),
+  apiKey: z.string().trim().max(1000).default(''),
+  baseUrl: baseUrlSchema.optional(),
   /** Jobs it takes from whoever does them. Those nobody does come to it anyway. */
   takes: z.array(z.enum(VOICE_JOBS)).default([]),
 })

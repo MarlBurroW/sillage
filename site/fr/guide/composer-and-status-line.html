@@ -188,16 +188,22 @@
 <li>La barre sous le champ montre la durée et le niveau sonore. Si aucun son n'arrive, elle te dit de vérifier le micro.</li>
 <li>Si la connexion tombe, continue à parler : Sillage garde le son, et écrit ce qui manque dès qu'elle revient.</li>
 </ul>
-<p>ElevenLabs, Mistral et Google écrivent pendant que tu parles ; un autre serveur écrit tout quand tu arrêtes.</p>
+<p>Les fournisseurs marqués <span class="ui-path"><span class="ui">En direct</span></span> écrivent pendant que tu parles. Les autres écrivent tout quand tu arrêtes.</p>
 <p>Les ondes à côté du micro, <span class="ui-path"><span class="ui">Passer en mode vocal</span></span>, lancent à la place une conversation parlée : vois <a href="voice.html">mode vocal</a>.</p>
 <p>Ton navigateur demande l'accès au micro la première fois ; si tu refuses, la dictée le signale.</p>
 <p>Ta voix va du navigateur au serveur Sillage, qui la transmet au fournisseur qui écoute. Quand <span class="ui-path"><span class="ui">Correction</span></span> est activée, un modèle de chat corrige ensuite les termes techniques et la ponctuation, une fois que tu as fini. Dans un projet, il reçoit la branche courante et un court glossaire (noms et termes techniques lus dans des fichiers comme <code>README.md</code>, <code>CLAUDE.md</code> ou <code>package.json</code>), pour que le vocabulaire de ton code soit bien écrit. Appuie une seconde fois sur <kbd>Entrée</kbd> pour envoyer sans l'attendre.</p>
 <h3 id="configurer-la-dictee" data-alternate="set-up-dictation">Configurer la dictée<a class="anchor" href="#configurer-la-dictee" aria-label="Lien vers cette section">#</a></h3>
-<p>La dictée a besoin d'un fournisseur, qu'un administrateur connecte une fois pour toute l'instance. D'ici là, le micro ouvre <span class="ui-path"><span class="ui">Configurer la dictée</span></span> ; les autres comptes sont invités à demander à un administrateur. Une clé ElevenLabs, Mistral ou Google donne à la fois la dictée et le mode vocal : les étapes sont dans <a href="voice.html#le-configurer">mode vocal</a>. Dès que la clé fonctionne, <span class="ui-path"><span class="ui">Dicter maintenant</span></span> ouvre le micro.</p>
+<p>Pour dicter, seul un <span class="ui-path"><span class="ui">Service de transcription</span></span> est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation.</p>
+<ol>
+<li>Clique sur le micro du composeur. Sur une instance vierge, tu peux aussi ouvrir <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voix</span></span> et choisir <span class="ui-path"><span class="ui">Configurer la dictée</span></span>.</li>
+<li>Sillage propose Groq, qui offre un quota gratuit et affiche le texte quand tu arrêtes le micro. Pour voir tes mots pendant que tu parles, choisis un service marqué <span class="ui-path"><span class="ui">En direct</span></span>.</li>
+<li>Renseigne la clé ou l’adresse demandée et clique sur <span class="ui-path"><span class="ui">Connecter</span></span>. Si tu es passé par le micro, clique sur <span class="ui-path"><span class="ui">Dicter maintenant</span></span> pour commencer.</li>
+</ol>
+<p>La dictée fonctionne dès que la transcription est prête. Tu peux ajouter la lecture des réponses plus tard pour utiliser le <a href="voice.html#le-configurer">mode vocal</a>.</p>
 <p><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voix</span></span> contient le reste :</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Langue parlée</span></span> : celle dans laquelle tu dictes, qui peut différer de celle de l'interface. Chaque compte règle la sienne.</li>
-<li><span class="ui-path"><span class="ui">Écoute</span></span>, sous <span class="ui-path"><span class="ui">Fournisseurs</span></span> : le fournisseur qui écrit ce que tu dis, le même pour la dictée et le mode vocal. Les administrateurs le choisissent.</li>
+<li><span class="ui-path"><span class="ui">Transcription</span></span>, sous <span class="ui-path"><span class="ui">Fournisseurs</span></span> : le fournisseur qui écrit ce que tu dis, le même pour la dictée et le mode vocal. Les administrateurs le choisissent.</li>
 <li><span class="ui-path"><span class="ui">Correction</span></span>, au même endroit. Il faut Mistral, Google, ou un serveur à toi doté d'un modèle de chat, et la fin de chaque dictée prend un instant de plus.</li>
 </ul>
 <p>Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples.</p>

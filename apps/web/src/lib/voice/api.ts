@@ -126,7 +126,7 @@ export function useUpdateVoice() {
     mutationFn: (change: VoiceChange) => {
       switch (change.kind) {
         case 'settings': return api.patch<VoiceSettings>('/api/voice/settings', change.settings)
-        case 'connect': return api.put<VoiceSettings>(`/api/voice/providers/${change.provider}`, { apiKey: change.apiKey, takes: change.takes })
+        case 'connect': return api.put<VoiceSettings>(`/api/voice/providers/${change.provider}`, { apiKey: change.apiKey, takes: change.takes, baseUrl: change.baseUrl })
         case 'disconnect': return api.delete<VoiceSettings>(`/api/voice/providers/${change.provider}`)
         case 'server': return api.put<VoiceSettings>(`/api/voice/servers/${change.job}`, change.server)
       }
@@ -141,6 +141,6 @@ export function useUpdateVoice() {
 export type VoiceChange =
   | { kind: 'settings'; settings: UpdateVoiceSettings }
   /** The server tries the key and stores nothing that does not work. `takes`: jobs to take from whoever does them. */
-  | { kind: 'connect'; provider: VoiceProviderId; apiKey: string; takes: readonly VoiceJob[] }
+  | { kind: 'connect'; provider: VoiceProviderId; apiKey: string; baseUrl?: string; takes: readonly VoiceJob[] }
   | { kind: 'disconnect'; provider: VoiceProviderId }
   | { kind: 'server'; job: VoiceJob; server: VoiceServerBody }

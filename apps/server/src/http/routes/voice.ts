@@ -2,6 +2,7 @@ import { Readable } from 'node:stream'
 import type { FastifyInstance } from 'fastify'
 import {
   connectVoiceProviderBodySchema,
+  offersVoiceJob,
   resolveVoiceJob,
   speechBodySchema,
   spokenLanguageSchema,
@@ -19,6 +20,7 @@ import {
 import type { SecretStore } from '../../secrets/store.js'
 import { readVoiceSettings, writeAppSettings } from '../../settings/app-settings.js'
 import { clientFor } from '../../voice/clients.js'
+import { keyRejected } from '../../voice/client.js'
 import { checkedKey, tryCorrecting, tryHearing, tryProvider, trySpeaking } from '../../voice/connect.js'
 import { defaultVoice, listVoices, speak, voiceSample } from '../../voice/speech.js'
 import type { AppContext } from '../context.js'
@@ -69,21 +71,29 @@ export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secre
 
   app.patch('/api/voice/settings', async (request): Promise<VoiceSettings> => {
     requireAdmin(request)
-    return save({ ...readVoiceSettings(ctx.db), ...updateVoiceSettingsSchema.parse(request.body) })
+    const patch = updateVoiceSettingsSchema.parse(request.body)
+    for (const job of VOICE_JOBS) {
+      const choice = patch[job]
+      if (choice && !offersVoiceJob(choice.provider, job)) throw badRequest('voice_provider_unknown', 'No such voice provider.')
+    }
+    return save({ ...readVoiceSettings(ctx.db), ...patch })
   })
 
   /** The key is tried first, and stored only once it works: a wrong one never replaces a working one. */
   app.put<{ Params: { id: string } }>('/api/voice/providers/:id', async (request): Promise<VoiceSettings> => {
     requireAdmin(request)
     const id = oneOf(VOICE_PROVIDER_IDS, request.params.id)
-    const { apiKey, takes } = connectVoiceProviderBodySchema.parse(request.body)
+    const { apiKey, takes, baseUrl: address } = connectVoiceProviderBodySchema.parse(request.body)
     const before = readVoiceSettings(ctx.db)
+    const info = VOICE_PROVIDERS[id]
+    if (Boolean(info.keyUrl) !== Boolean(apiKey)) throw keyRejected()
+    if (takes.some((job) => !offersVoiceJob(id, job))) throw badRequest('voice_provider_unknown', 'No such voice provider.')
     // A regional address already in use is kept: the key belongs to it.
-    const baseUrl = before.providers[id]?.baseUrl ?? VOICE_PROVIDERS[id].baseUrl
+    const baseUrl = (info.local ? address : undefined) ?? before.providers[id]?.baseUrl ?? info.baseUrl
     const { lacks, corrects } = await tryProvider(id, baseUrl, apiKey)
 
-    const secret = providerSecret(id)
-    secrets.put(secret, apiKey)
+    const secret = apiKey ? providerSecret(id) : ''
+    if (secret) secrets.put(secret, apiKey)
     const after: VoiceSettings = { ...before, providers: { ...before.providers, [id]: { baseUrl, secret, lacks } } }
     for (const job of VOICE_JOBS) {
       // A second provider takes nothing from the first: what that one did unasked becomes a choice.

@@ -1,4 +1,4 @@
-import { LISTEN_RATE, VOICE_PROVIDERS, type ListenServerMessage, type SpokenLanguage } from '@sillage/protocol'
+import { LISTEN_RATE, liveModel, type ListenServerMessage, type SpokenLanguage } from '@sillage/protocol'
 import { authHeaders, type VoiceClient } from './client.js'
 import { googleLocale } from './google.js'
 
@@ -30,7 +30,11 @@ export function transcribeLive(client: VoiceClient, options: LiveOptions): LiveT
     case 'elevenlabs': return elevenLabs(client, options)
     case 'mistral': return mistral(client, options)
     case 'google': return google(client, options)
-    case 'custom': throw new Error('OpenAI-compatible servers take whole recordings only.')
+    case 'openai': return openai(client, options)
+    case 'cartesia':
+    case 'deepgram':
+    case 'xai': return streamPcm(client, options)
+    default: throw new Error('This provider takes whole recordings only.')
   }
 }
 
@@ -39,11 +43,11 @@ type ProviderEvent = Record<string, unknown>
 /** A provider's socket: what is sent before it is ready waits, and its end is told once. */
 class ProviderSocket {
   private readonly socket: WebSocket
-  private waiting: string[] | null = []
+  private waiting: (string | Buffer)[] | null = []
 
   constructor(client: VoiceClient, url: string, on: {
     /** What a provider wants to be told before it says anything. */
-    opened?: () => object
+    opened?: () => object | void
     event: (event: ProviderEvent) => void
     gone: (code: string) => void
   }) {
@@ -57,7 +61,10 @@ class ProviderSocket {
       left = true
       on.gone(code)
     }
-    this.socket.onopen = () => { if (on.opened) this.socket.send(JSON.stringify(on.opened())) }
+    this.socket.onopen = () => {
+      const opening = on.opened?.()
+      if (opening) this.socket.send(JSON.stringify(opening))
+    }
     this.socket.onmessage = ({ data }) => {
       if (left) return
       try {
@@ -81,10 +88,10 @@ class ProviderSocket {
     for (const message of [...opening.map((entry) => JSON.stringify(entry)), ...waiting]) this.socket.send(message)
   }
 
-  send(message: object): void {
-    const text = JSON.stringify(message)
-    if (this.waiting) this.waiting.push(text)
-    else if (this.socket.readyState === WebSocket.OPEN) this.socket.send(text)
+  send(message: object | string): void {
+    const data = typeof message === 'string' || Buffer.isBuffer(message) ? message : JSON.stringify(message)
+    if (this.waiting) this.waiting.push(data)
+    else if (this.socket.readyState === WebSocket.OPEN) this.socket.send(data)
   }
 
   /** On our side: nothing is reported any more. */
@@ -113,7 +120,7 @@ function elevenLabs(client: VoiceClient, { language, report }: LiveOptions): Liv
   }
 
   const open = () => new ProviderSocket(client, `${client.baseUrl}/speech-to-text/realtime?${new URLSearchParams({
-    model_id: VOICE_PROVIDERS.elevenlabs.listening.live.id,
+    model_id: liveModel('elevenlabs')!.id,
     audio_format: `pcm_${LISTEN_RATE}`,
     commit_strategy: 'manual',
     language_code: language,
@@ -165,29 +172,44 @@ function elevenLabs(client: VoiceClient, { language, report }: LiveOptions): Liv
   }
 }
 
-/** One session per turn: only the end of a session brings its last words without waiting for more sound. */
-function mistral(client: VoiceClient, { language, terms, report }: LiveOptions): LiveTranscription {
+/** These services send the last words only when the stream ends. Keep overlapping turns
+ * separate: a user can already be speaking again while the previous turn is settling. */
+function turnSockets(
+  open: (turn: number, forget: () => void) => ProviderSocket,
+  audioMessage: (audio: Buffer) => object,
+  commit: object | string,
+): LiveTranscription {
   const sessions = new Map<number, ProviderSocket>()
-
   const forget = (id: number) => {
     sessions.get(id)?.close()
     sessions.delete(id)
   }
+  return {
+    append(id, audio) {
+      if (!sessions.has(id)) sessions.set(id, open(id, () => forget(id)))
+      sessions.get(id)!.send(audioMessage(audio))
+    },
+    commit: (id) => sessions.get(id)?.send(commit),
+    drop: forget,
+    close: () => { for (const id of sessions.keys()) forget(id) },
+  }
+}
 
-  const open = (id: number): ProviderSocket => {
+function mistral(client: VoiceClient, { language, terms, report }: LiveOptions): LiveTranscription {
+  const open = (id: number, forget: () => void) => {
     let text = ''
     let finished = 0
     const partial = () => report({ t: 'partial', turn: id, text: text.trim(), finished })
     const fail = (code: string) => {
-      forget(id)
+      forget()
       report({ t: 'failed', turn: id, code })
     }
-    return new ProviderSocket(client, `${client.baseUrl}/audio/transcriptions/realtime?model=${VOICE_PROVIDERS.mistral.listening.live.id}`, {
+    const socket = new ProviderSocket(client, `${client.baseUrl}/audio/transcriptions/realtime?model=${liveModel('mistral')!.id}`, {
       event: (event) => {
         switch (event['type']) {
           case 'session.created': {
             const bias = terms()
-            sessions.get(id)?.ready({
+            socket.ready({
               type: 'session.update',
               session: {
                 audio_format: { encoding: 'pcm_s16le', sample_rate: LISTEN_RATE },
@@ -217,7 +239,7 @@ function mistral(client: VoiceClient, { language, terms, report }: LiveOptions):
             partial()
             break
           case 'transcription.done':
-            forget(id)
+            forget()
             report({ t: 'final', turn: id, text: String(event['text'] ?? text).trim() })
             break
           case 'error':
@@ -226,17 +248,106 @@ function mistral(client: VoiceClient, { language, terms, report }: LiveOptions):
       },
       gone: fail,
     })
+    return socket
   }
+  return turnSockets(open, (audio) => ({ type: 'input_audio.append', audio: audio.toString('base64') }), { type: 'input_audio.end' })
+}
 
-  return {
-    append(id, audio) {
-      if (!sessions.has(id)) sessions.set(id, open(id))
-      sessions.get(id)!.send({ type: 'input_audio.append', audio: audio.toString('base64') })
-    },
-    commit: (id) => sessions.get(id)?.send({ type: 'input_audio.end' }),
-    drop: forget,
-    close: () => { for (const id of [...sessions.keys()]) forget(id) },
+/** A raw PCM stream per turn. The services finalize segments mid-turn, then acknowledge the
+ * end of the stream separately. A natural pause must not submit the turn to the agent. */
+function streamPcm(client: VoiceClient, { language, report }: LiveOptions): LiveTranscription {
+  const deepgram = client.provider === 'deepgram'
+  const cartesia = client.provider === 'cartesia'
+  const params = new URLSearchParams({ model: liveModel(client.provider)!.id, sample_rate: String(LISTEN_RATE) })
+  if (cartesia) {
+    params.set('encoding', 'pcm_s16le')
+    params.set('language_hint', language)
+  } else {
+    params.set('language', language)
+    params.set('interim_results', 'true')
+    params.set('encoding', deepgram ? 'linear16' : 'pcm')
+    params.set(deepgram ? 'smart_format' : 'format', 'true')
   }
+  const path = cartesia ? 'stt/websocket' : deepgram ? 'listen' : 'stt'
+  const url = `${client.baseUrl}/${path}?${params}`
+  const open = (turn: number, forget: () => void) => {
+    let written = ''
+    const fail = (code: string) => {
+      forget()
+      report({ t: 'failed', turn, code })
+    }
+    const socket = new ProviderSocket(client, url, {
+      opened: () => { if (deepgram || cartesia) socket.ready() },
+      event: (event) => {
+        const type = event['type']
+        if (type === 'transcript.created') return socket.ready()
+        if (type === 'error' || type === 'Error') return fail('error')
+        if (type === 'Metadata' || type === 'transcript.done' || type === 'done') {
+          forget()
+          report({ t: 'final', turn, text: String(type === 'transcript.done' ? event['text'] ?? written : written).trim() })
+          return
+        }
+        if (type !== 'Results' && type !== 'transcript.partial' && type !== 'transcript') return
+        const channel = event['channel'] as { alternatives?: { transcript?: string }[] } | undefined
+        const words = deepgram ? channel?.alternatives?.[0]?.transcript : event['text']
+        if (typeof words !== 'string') return
+        // Ink emits deltas with their own spacing, including punctuation.
+        const text = cartesia ? written + words : join(written, words.trim())
+        if (event['is_final']) written = text
+        report({ t: 'partial', turn, text: text.trim(), finished: null })
+      },
+      gone: fail,
+    })
+    return socket
+  }
+  return turnSockets(open, (audio) => audio, cartesia ? 'close' : { type: deepgram ? 'CloseStream' : 'audio.done' })
+}
+
+/** Realtime accepts PCM at 24 kHz. Interpolate each pair at 16 kHz into three samples. */
+function pcm24(audio: Buffer): Buffer {
+  const result = Buffer.alloc(Math.floor(audio.length / 4) * 6)
+  for (let i = 0, j = 0; i + 3 < audio.length; i += 4, j += 6) {
+    const a = audio.readInt16LE(i)
+    const b = audio.readInt16LE(i + 2)
+    const c = i + 5 < audio.length ? audio.readInt16LE(i + 4) : b
+    result.writeInt16LE(a, j)
+    result.writeInt16LE(Math.round((a + 2 * b) / 3), j + 2)
+    result.writeInt16LE(Math.round((2 * b + c) / 3), j + 4)
+  }
+  return result
+}
+
+function openai(client: VoiceClient, { language, report }: LiveOptions): LiveTranscription {
+  const open = (turn: number, forget: () => void) => {
+    let written = ''
+    const fail = (code: string) => {
+      forget()
+      report({ t: 'failed', turn, code })
+    }
+    const socket = new ProviderSocket(client, `${client.baseUrl}/realtime?intent=transcription`, {
+      opened: () => ({ type: 'session.update', session: { type: 'transcription', audio: { input: {
+        format: { type: 'audio/pcm', rate: 24_000 },
+        transcription: { model: liveModel('openai')!.id, languages: [language] },
+        turn_detection: null,
+      } } } }),
+      event: (event) => {
+        switch (event['type']) {
+          case 'session.updated': return socket.ready()
+          case 'conversation.item.input_audio_transcription.delta':
+            written += String(event['delta'] ?? '')
+            return report({ t: 'partial', turn, text: written.trim(), finished: null })
+          case 'conversation.item.input_audio_transcription.completed':
+            forget()
+            return report({ t: 'final', turn, text: String(event['transcript'] ?? written).trim() })
+          case 'conversation.item.input_audio_transcription.failed':
+          case 'error': return fail('error')
+        }
+      },
+      gone: fail,
+    })
+    return socket
+  }
+  return turnSockets(open, (audio) => ({ type: 'input_audio_buffer.append', audio: pcm24(audio).toString('base64') }), { type: 'input_audio_buffer.commit' })
 }
 
 /** What Google's answers hold, every field optional. */
@@ -293,7 +404,7 @@ function google(client: VoiceClient, { language, terms, report }: LiveOptions): 
         const vocabulary = terms()
         return {
           setup: {
-            model: `models/${VOICE_PROVIDERS.google.listening.live.id}`,
+            model: `models/${liveModel('google')!.id}`,
             generationConfig: { responseModalities: ['TEXT'] },
             realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
             inputAudioTranscription: { languageCodes: [googleLocale(language)], ...(vocabulary.length > 0 ? { customVocabulary: vocabulary } : {}) },
