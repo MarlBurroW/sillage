@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.127**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.128**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,10 +8,11 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** to **1.0.127** were then compared with it on the
+cover the same ground; **1.0.117** to **1.0.128** were then compared with it on the
 scripted provider only (see [1.0.117](#10117), [1.0.118](#10118), [1.0.119](#10119),
 [1.0.120](#10120), [1.0.121](#10121), [1.0.122](#10122), [1.0.123](#10123),
-[1.0.124](#10124), [1.0.125](#10125), [1.0.126](#10126) and [1.0.127](#10127)):
+[1.0.124](#10124), [1.0.125](#10125), [1.0.126](#10126), [1.0.127](#10127) and
+[1.0.128](#10128)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -122,6 +123,7 @@ say what plain ACP leaves out:
 | `session.info`, `session.warning`, `session.error` | Notices and errors as data. |
 | `session.compaction_start`, `session.compaction_complete` | Compaction, with tokens before and after. |
 | `session.mcp_server_status_changed`, `session.mcp_servers_loaded` | MCP server health. |
+| `permission.requested` | `commandSummary` (1.0.128, Assisted): what a long or compound shell command does, shown on its permission card. The ACP request lacks it. |
 
 `tool.execution_*`, `subagent.*`, `session.skills_loaded` and `hook.*` are relayed
 when asked for (1.0.116 and 1.0.117; an earlier note here said otherwise). Sillage uses
@@ -585,6 +587,40 @@ user messages, which ACP does not expose. Two permission changes needed adapter 
   loads MCP tools (the context gauge), keep the cached context when the reasoning effort of
   newer GPT models changes (Sillage changes it live), and make Autopilot stop stalling on
   plugin launch prompts with Assisted permissions.
+
+## 1.0.128
+
+Compared with 1.0.127 on the scripted provider (17 Dec 2026), with fresh `COPILOT_HOME`
+and `COPILOT_CACHE_HOME` folders; no signed-in turn. `initialize`, the `session/new`
+answer, the frames of a turn with a shell call, and launches with every flag Sillage passes
+(`--auto-tier balance|intelligence`, `--add-dir`, `--plugin-dir`, `--additional-mcp-config`)
+are identical; a skill passed by `--plugin-dir` still loads under its own name. What
+differs:
+
+- **Assisted permissions summarize shell commands.** Before asking about a long or compound
+  shell command, Copilot asks the model what it does and puts the answer in the
+  `commandSummary` of the `permission.requested` session event (experimental, "display-only
+  and heuristic"). The ACP `session/request_permission` that follows carries only the
+  command. Sillage now subscribes to `permission.requested` and shows the summary as the
+  permission card's description; the event came right before the request in every capture.
+  Checked through the real `CopilotRunner`. Manual permissions send no summary.
+- `session-events.schema.json` also adds `predicted` to `human_response.recorded`: Next
+  Action Prediction answered a question for the user in Autopilot. Sillage does not
+  subscribe to it; nothing on the scripted provider produces it.
+- Audio: the release notes accept WAV, MP3, M4A, WebM and Ogg recordings with GPT-6.3 Astra,
+  and `--attach` now takes audio in non-interactive mode. Over ACP, `initialize` still
+  announces `promptCapabilities.audio: false`, and an inline `audio` block reaches gpt-4.1
+  (BYOK) as text only, without its audio. Sillage keeps sending audio files as links, which
+  Astra was not available to check.
+- `api.schema.json` adds SDK-only authority grants for the Assisted judge and a flex
+  `fallbackTier`; `runtime-contracts.schema.json` adds `maxImagesRetained`. ACP exposes
+  neither.
+- The release notes also add Agent Plugins 1.1 (portable hooks and skills, MCP profiles;
+  hooks get `PLUGIN_ROOT` and `PLUGIN_DATA`), switch to an available model when the
+  current one is retired or disabled (Sillage follows `config_option_update`), stop a
+  recurring `/every` schedule after eight consecutive access denials with a warning
+  (`session.schedule_cancelled` and `session.warning`, both shown), and stop repeated
+  automatic compaction that frees nothing.
 
 ## Sources
 

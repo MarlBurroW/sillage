@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `copilot --acp` as GitHub Copilot CLI 1.0.127 speaks it: wire shapes captured from the real
+// `copilot --acp` as GitHub Copilot CLI 1.0.128 speaks it: wire shapes captured from the real
 // binary driven by a scripted model provider. No network, no model, no sign-in.
 //
 // A prompt starting with `fixture:{…}` (JSON on its first line) plays its `steps` in order:
@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 if (process.argv.includes('--version') || process.argv[2] === 'version') {
-  console.log('GitHub Copilot CLI 1.0.127.')
+  console.log('GitHub Copilot CLI 1.0.128.')
   process.exit(0)
 }
 
@@ -169,7 +169,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   const reply = (result) => write({ id: message.id, result })
   switch (message.method) {
     // 1.0.127 echoes the read-only shell opt-in it applies.
-    case 'initialize': return reply({ protocolVersion: 1, agentInfo: { name: 'Copilot', title: 'Copilot', version: steering ? '1.0.127' : '1.0.124' }, agentCapabilities: { loadSession: true, auth: { logout: {} }, mcpCapabilities: { http: true, sse: true }, promptCapabilities: { image: true, audio: false, embeddedContext: true }, sessionCapabilities: { close: {}, list: {} } }, authMethods: [], ...(steering ? { _meta: { steering: { supported: true }, 'github.com/copilot': { approveReadOnlyShellCommands: message.params.clientCapabilities?._meta?.['github.com/copilot']?.approveReadOnlyShellCommands === true } } } : {}) })
+    case 'initialize': return reply({ protocolVersion: 1, agentInfo: { name: 'Copilot', title: 'Copilot', version: steering ? '1.0.128' : '1.0.124' }, agentCapabilities: { loadSession: true, auth: { logout: {} }, mcpCapabilities: { http: true, sse: true }, promptCapabilities: { image: true, audio: false, embeddedContext: true }, sessionCapabilities: { close: {}, list: {} } }, authMethods: [], ...(steering ? { _meta: { steering: { supported: true }, 'github.com/copilot': { approveReadOnlyShellCommands: message.params.clientCapabilities?._meta?.['github.com/copilot']?.approveReadOnlyShellCommands === true } } } : {}) })
     case 'session/new':
       // What Copilot answers without a sign-in, and all it says.
       if (process.env.COPILOT_FIXTURE_SIGNED_OUT) return write({ id: message.id, error: { code: -32000, message: 'Authentication required' } })
