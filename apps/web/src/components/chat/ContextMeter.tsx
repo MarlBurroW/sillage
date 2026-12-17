@@ -29,12 +29,13 @@ export function contextDetail(reading: ContextReading, t: (key: MessageKey, para
 
 /**
  * Track, fill and threshold tick of a gauge ring centred on `center`. Shared by the composer's
- * ring and the status line's, so the threshold reads the same in both.
+ * ring, the status line's and the session preview's, so the threshold reads the same everywhere;
+ * `stroke` scales the ring and its tick together for the preview's larger one.
  *
  * The track stops at the threshold: past it lies room the CLI never lets the conversation reach,
  * drawn fainter, and a tick across the stroke marks where compaction starts.
  */
-export function GaugeRingArcs({ center, radius, fill, mark }: { center: number; radius: number; fill: number; mark: number | null }) {
+export function GaugeRingArcs({ center, radius, fill, mark, stroke = 2 }: { center: number; radius: number; fill: number; mark: number | null; stroke?: number }) {
   const circumference = 2 * Math.PI * radius
   // Rotate to start at noon and proceed clockwise.
   const rotate = `rotate(-90 ${center} ${center})`
@@ -44,19 +45,19 @@ export function GaugeRingArcs({ center, radius, fill, mark }: { center: number; 
   return (
     <>
       {mark === null ? (
-        <circle cx={center} cy={center} r={radius} fill="none" stroke="currentColor" strokeWidth="2" opacity="0.22" />
+        <circle cx={center} cy={center} r={radius} fill="none" stroke="currentColor" strokeWidth={stroke} opacity="0.22" />
       ) : (
         <>
-          <circle cx={center} cy={center} r={radius} fill="none" stroke="currentColor" strokeWidth="2" opacity="0.22"
+          <circle cx={center} cy={center} r={radius} fill="none" stroke="currentColor" strokeWidth={stroke} opacity="0.22"
             strokeDasharray={`${circumference * mark} ${circumference}`} transform={rotate} />
-          <circle cx={center} cy={center} r={radius} fill="none" stroke="currentColor" strokeWidth="2" opacity="0.07"
+          <circle cx={center} cy={center} r={radius} fill="none" stroke="currentColor" strokeWidth={stroke} opacity="0.07"
             strokeDasharray={`${circumference * (1 - mark)} ${circumference}`} strokeDashoffset={-circumference * mark} transform={rotate} />
         </>
       )}
-      <circle cx={center} cy={center} r={radius} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+      <circle cx={center} cy={center} r={radius} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round"
         strokeDasharray={circumference} strokeDashoffset={circumference * (1 - fill)} transform={rotate} />
       {mark === null ? null : (
-        <line x1={tick(-2.2)} y1={tickY(-2.2)} x2={tick(2.2)} y2={tickY(2.2)} stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <line x1={tick(-stroke * 1.1)} y1={tickY(-stroke * 1.1)} x2={tick(stroke * 1.1)} y2={tickY(stroke * 1.1)} stroke="currentColor" strokeWidth={stroke * 0.7} strokeLinecap="round" />
       )}
     </>
   )
