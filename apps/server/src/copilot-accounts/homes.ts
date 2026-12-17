@@ -23,11 +23,19 @@ export function userCopilotHome(): string {
  */
 const PRIVATE = new Set(['config.json', 'settings.json', 'settings.json.lock', 'logs'])
 
-/** `config.json` and `settings.json` may open with `//` comment lines. */
+/** `config.json` and `settings.json` may open with `//` comment lines. Null when the text is not a JSON object. */
+export function parseJsonc(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''))
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+  } catch {
+    return null
+  }
+}
+
 function readJsonc(path: string): Record<string, unknown> | null {
   try {
-    const value: unknown = JSON.parse(readFileSync(path, 'utf8').replace(/^\s*\/\/.*$/gm, ''))
-    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+    return parseJsonc(readFileSync(path, 'utf8'))
   } catch {
     return null
   }

@@ -17,6 +17,8 @@ import { TextLanes } from '../acp/text-lanes.js'
 import { configOption, copilotCommands, effortOption } from './catalog.js'
 import { COPILOT_CLIENT_CAPABILITIES, COPILOT_EVENT_METHOD, COPILOT_META, copilotLaunch, copilotMcpConfig, copilotProcessEnv, explainSignIn, instructionsFile, modeOf, modeValue, sameLaunch, scheduleInterval, skillDirs, type CopilotLaunch } from './launch.js'
 import { askUserQuestions } from './questions.js'
+import { ensureReasoningSummary } from './reasoning-summary.js'
+import { userCopilotHome } from '../../copilot-accounts/homes.js'
 import { backgroundAgent, backgroundShell, describeCopilotTool, nativeToolRequest, outputOf, shellExit, type NativeToolRequest } from './tools.js'
 import { quotaLimit, refusedLimit, type CopilotLimit, type CopilotQuota } from './usage.js'
 
@@ -226,6 +228,8 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     this.launchedMcp = JSON.stringify(resolved.servers)
     const launch = this.launchFor(this.config, this.writeInstructions(this.config), this.writeMcpConfig(resolved.servers))
     this.launched = launch
+    // The account's home was prepared by SessionAccounts just before; the machine's is the user's own.
+    ensureReasoningSummary(this.ctx.processEnv?.COPILOT_HOME || userCopilotHome())
     this.skills = new Map(skillDirs(this.ctx.skillRoots(this.config)).flatMap((dir) => {
       try {
         const { data } = parseSkillMarkdown(readFileSync(join(dir, 'SKILL.md'), 'utf8'))
