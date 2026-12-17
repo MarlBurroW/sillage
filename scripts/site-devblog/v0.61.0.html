@@ -1,0 +1,37 @@
+<header>
+  <time datetime="2026-12-17">17 December 2026</time>
+  <h1>Talking to your agents</h1>
+  <p class="lede">A conversation can start at your desk, carry on out loud on a walk and end with a code review back at your keyboard.</p>
+  <picture class="devblog-cover">
+    <source media="(prefers-color-scheme: dark)" srcset="art/devblog-voice-dark.svg">
+    <img src="art/devblog-voice-light.svg" width="1000" height="600" alt="An orange microphone on a buoy sends ripples across the lake beside a small sailboat.">
+  </picture>
+</header>
+<p>“Which test failed?” is an easy question to ask on your way out the door. Reading through a long terminal log on your phone to find the answer is another matter. With Sillage 0.61.0, released on 12 December, you can ask out loud and hear the answer in a few sentences.</p>
+
+<section id="voice">
+  <h2>“Quiet” and “stop”</h2>
+  <p>Tap the sound waves beside the microphone. In <a href="guide/voice.html">voice mode</a>, a pause sends what you just said. Sillage starts reading the reply as it comes in. You can interrupt to ask about a particular file, and the whole exchange stays in the same thread.</p>
+  <p>One small distinction matters here. Sometimes you’ve heard enough, but you still want the tests to finish. Say “quiet” and the voice falls silent while the agent keeps working. Say “stop” to stop the work itself.</p>
+  <p>Permissions need a little more care. If an agent asks to run a command and you start with “yes, but…”, Sillage asks again. It waits for a clear answer before letting the command run.</p>
+  <p>For a request with a tricky filename, use the microphone to dictate instead. You see the text appear and can correct it before sending. In this release, one API key from ElevenLabs, Mistral or Google covers both voice and dictation.</p>
+</section>
+
+<section id="activity">
+  <h2>Answer from the wall</h2>
+  <p>Back at your desk, one agent is still running tests. Another needs permission to edit a file. Click its tile in <a href="guide/session-wall.html">Activity</a> to read the conversation and reply. Close it and the same tiles are waiting for you, right where you left them.</p>
+  <figure class="guide-shot">
+    <button class="shot" type="button" data-zoom disabled aria-label="Enlarge the activity capture"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/wall-dark.webp 1600w, screenshots/wall-2x-dark.webp 3200w" sizes="(max-width: 760px) 100vw, 46rem">
+      <img src="screenshots/wall-light.webp" srcset="screenshots/wall-light.webp 1600w, screenshots/wall-2x-light.webp 3200w" sizes="(max-width: 760px) 100vw, 46rem" width="1600" height="1000" alt="Activity showing an agent waiting for permission and another editing a file" loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The session on the left needs permission to run a command. The one on the right is still writing code.</figcaption>
+  </figure>
+  <p>The strip above the tiles can show your subscription quotas. Hover over a gauge to see when the limit resets.</p>
+  <p>Scroll up to read the first failure and the page holds your place, even as the agent writes below. With Claude Code you can now follow the output of a Bash command while it runs.</p>
+</section>
+
+<section id="models">
+  <h2>A shorter list of models</h2>
+  <p>Connecting a provider can add dozens of models to a list you use to pick the same two every day. In <a href="guide/agent-accounts.html#choose-which-models-of-an-opencode-provider-are-offered">OpenCode’s provider settings</a>, administrators can now choose which ones appear. Every agent’s model picker also has search and shows the context window when it’s known.</p>
+</section>

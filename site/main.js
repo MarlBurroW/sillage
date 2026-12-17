@@ -413,8 +413,8 @@ if (guideCard) {
   translateHeading()
 }
 
-// The guide and policy pages mark the last heading above a third of the screen.
-const contents = document.querySelector('[data-guide-toc], .chapter-nav')
+// Long articles mark the last heading above a third of the screen.
+const contents = document.querySelector('[data-guide-toc], [data-devblog-toc], .chapter-nav')
 if (contents) {
   const entries = [...contents.querySelectorAll('a[href^="#"]')]
     .map((link) => ({
@@ -433,6 +433,8 @@ if (contents) {
     for (const { link } of entries) picker.add(new Option(link.textContent, link.hash))
     picker.addEventListener('change', () => { location.hash = picker.value })
     contents.querySelector('.wrap').append(picker)
+  }
+  if (!guideCard) {
     const sync = () => syncLanguageLinks(entries.some(({ link }) => link.hash === location.hash) ? location.hash : '')
     addEventListener('hashchange', sync)
     sync()

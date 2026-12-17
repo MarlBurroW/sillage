@@ -121,7 +121,7 @@ The README reuses the site's 2x captures through `<picture>`. Keep a themed
 breaks both the theme switch and the outer link.
 
 The public site consists of static pages, `index.html`, `features.html`,
-`agents.html`, `download.html`, `docs.html`, `changelog.html` and `security.html`,
+`agents.html`, `download.html`, `docs.html`, `devblog.html`, `changelog.html` and `security.html`,
 plus `404.html`, which GitHub Pages serves at any missing address (its `<base>` keeps
 relative links working at any depth). All pages use `style.css`. When the shared
 header, footer or cache tags change, update all English pages, build the translations
@@ -277,6 +277,45 @@ the committed pages are the fallback. Releases whose notes were first written in
 French, or without notes, take their English notes from `scripts/site-changelog/<tag>.md`.
 Run it locally with `--releases <file>` to work from a saved `/releases` response.
 
+### A devblog article for each release
+
+Prepare the story alongside the release notes. Start with something a person can
+now do, tell the story of one or two design choices, and leave the full list of
+changes in the changelog. The two pages link to each other by release tag. Publish
+the site changes once the release is available, since a push to main deploys them.
+
+1. Copy `scripts/site-devblog/v0.61.0.html` to `scripts/site-devblog/<tag>.html`.
+   Keep the header's publication date, title, lead and picture together. Use plain
+   text for the title and lead. A `section` with a stable `id` and an `h2` adds a
+   chapter. The article inherits the navigation and footer of `site/devblog.html`.
+2. Draw the cover for both themes with `scripts/site-art-devblog.mjs` and register
+   it in `scripts/site-art.mjs`. Run `node scripts/site-art.mjs`. The 1000 × 600
+   picture doubles as the index illustration and supplies the artwork for sharing.
+3. If a recording helps, put it in `site/film/`. Use a native player in the
+   article body with controls, a poster, and a short description of the action.
+   For narration, supply captions and place the French files with the same names
+   under `site/film/fr/`. The translation build selects them automatically.
+
+   ```html
+   <figure class="guide-shot">
+     <video controls playsinline preload="none" width="1280" height="720"
+       poster="film/example.webp" src="film/example.mp4">
+       <track kind="captions" src="film/example.vtt" srclang="en" label="English">
+     </video>
+     <figcaption>Opening a conversation over the Activity wall.</figcaption>
+   </figure>
+   ```
+
+4. Run `node scripts/site-i18n.mjs --extract` and translate the new entries as
+   described below. Run `node scripts/site-i18n.mjs` to build the articles, lists,
+   Atom feeds and sitemap. Commit the generated pages, including `site/devblog-v*.html`,
+   with the sources. The Pages workflow runs the same build.
+5. Run `node scripts/site-guide.mjs`, `node scripts/site-changelog.mjs` and
+   `node scripts/site-social-image.mjs --devblog` to refresh the guide index,
+   localized release links and share cards. Check with `node scripts/site-ui-check.mjs`.
+
+### Translations
+
 The site is in English and French. The English pages in `site/` are the source; the
 French ones in `site/fr/` are built by `node scripts/site-i18n.mjs` and must never be
 edited by hand. The build reads `scripts/site-i18n/fr/<page>.json` (and `_shared.json`):
@@ -305,9 +344,9 @@ with captures made by `node scripts/whats-new-shots.mjs`.
 
 French runs longer than English: check new copy at phone widths in both languages. On
 phones (≤480px) the header's call to action gives way so the bar keeps one row, and between
-851 and 1080px the French bar drops it too. Above 1080px the install button replaces
-the duplicate download link in the navigation. The mobile menu uses the first
-five icons from the nav sheet and the app's GitHub mark. It scrolls on its
+851 and 1080px the French bar drops it too. Above the menu breakpoint, a visible
+install button replaces the duplicate download link. The mobile menu uses the six
+icons from the nav sheet and the app's GitHub mark. It scrolls on its
 own in short windows. The French social cards
 are in `site/og/fr/`, rendered with the English ones by `scripts/site-social-image.mjs`.
 
