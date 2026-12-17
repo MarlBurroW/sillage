@@ -103,6 +103,17 @@ export function writeHiddenAgents(db: Db, userId: string, agents: AgentKind[]): 
     .run()
 }
 
+/** Replaces the set of CLIs whose composer already offered to save its settings as defaults. */
+export function writeAgentDefaultsOffered(db: Db, userId: string, agents: AgentKind[]): void {
+  const current = readUserSettings(db, userId)
+  const data = JSON.stringify({ ...current, agentDefaultsOffered: [...new Set(agents)] })
+
+  db.insert(userSettings)
+    .values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } })
+    .run()
+}
+
 /** Replaces the whole tour state. Also called during account creation to make the tour due: this is the only way to schedule it, so accounts predating the tour never see it. */
 export function writeOnboarding(db: Db, userId: string, onboarding: OnboardingState): void {
   const current = readUserSettings(db, userId)

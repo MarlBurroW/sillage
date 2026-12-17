@@ -33,6 +33,12 @@ Clique sur le bouton à curseurs à droite du composeur, avant le bouton d'envoi
 
 Sur téléphone, la pastille du modèle ouvre tout le panneau. Quand une liste d'options dépend d'une connexion que tu viens de changer, un bouton de rechargement interroge de nouveau le CLI.
 
+## Garder ces réglages pour les prochaines sessions
+
+Le pied de **Réglages de la conversation** enregistre ce que montre le composeur comme tes défauts pour cet agent : clique sur le bouton qui le nomme (pour Claude Code, « Définir par défaut pour Claude Code »). Les nouvelles sessions avec cet agent démarrent alors avec ces réglages ; les autres agents gardent les leurs. Quand les réglages sont déjà tes défauts, le pied l'indique à la place. Les dossiers supplémentaires et les serveurs MCP propres au projet sont laissés de côté, car ils appartiennent à un seul projet. Si le projet a ses propres défauts pour cet agent (**Réglages du projet › Agents**), ce sont eux qui s'appliquent dans ce projet.
+
+La première fois que tu envoies un message avec un agent après avoir changé ses réglages, la nouvelle conversation demande au-dessus du composeur s'il faut les garder : **Définir par défaut** les enregistre, la croix écarte la question. Elle n'est posée qu'une fois par agent. Tes défauts restent modifiables dans **Réglages › Défauts des CLI**.
+
 ## Épingler les contrôles les plus utiles
 
 Quand le composeur est assez large (pas sur téléphone), tout réglage sauf le modèle, l'effort et les serveurs MCP peut se placer directement sous le texte.

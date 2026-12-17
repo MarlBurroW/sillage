@@ -28,6 +28,8 @@ interface SettingsPanelProps {
   /** MCP is multi-select and renders its own view. */
   extra?: ReactNode
   feedback?: ReactNode
+  /** Footer control saving these settings as the CLI's defaults; the immediacy note otherwise. */
+  defaults?: ReactNode
   onDone: () => void
   onClose: () => void
 }
@@ -40,7 +42,7 @@ const MCP_VIEW = '__mcp'
  * expanded panels required scrolling ten lists to change one; this overview fits a screen. Toggle
  * binary settings directly on rows and apply choices without closing.
  */
-export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, extra, feedback, onDone, onClose }: SettingsPanelProps) {
+export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, extra, feedback, defaults, onDone, onClose }: SettingsPanelProps) {
   const t = useTranslate()
   const [view, setView] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -88,7 +90,7 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
     <>
       {feedback ? <div className="shrink-0 border-t border-line px-3 pt-2">{feedback}</div> : null}
       <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-4 pt-3 pb-[max(0.75rem,var(--sg-safe-bottom))]">
-        <p className="text-xs text-ink-faint">{t('composer.settings.immediate')}</p>
+        {defaults ?? <p className="text-xs text-ink-faint">{t('composer.settings.immediate')}</p>}
         <button type="button" onClick={onDone} className="min-h-11 shrink-0 rounded-md px-4 text-sm font-medium sg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           {t('composer.settings.done')}
         </button>

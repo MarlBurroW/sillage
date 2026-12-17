@@ -35,6 +35,12 @@ Click the sliders button on the right of the composer, before the send button: {
 
 On a phone, the model chip opens the whole panel. Where an option list depends on a login you just changed, a reload button asks the CLI again.
 
+## Keep these settings for the next sessions
+
+The footer of {{ui:composer.settings.title}} saves what the composer shows as your defaults for this agent: click the button that names it (for Claude Code, "Set as Claude Code default"). New sessions with that agent then start with these settings; the other agents keep theirs. When the settings already are your defaults, the footer says so instead. Extra folders and the project's own MCP servers are left out, since they belong to one project. If the project has its own defaults for that agent ({{ui:project.settings.title > project.section.agents}}), they still apply in that project.
+
+The first time you send a message with an agent after changing its settings, the new conversation asks above the composer whether to keep them: {{ui:composer.defaults.offer.accept}} saves them, the cross dismisses the question. It is asked once per agent. Your defaults stay editable in {{ui:settings.title > settings.section.cli}}.
+
 ## Pin the controls you use most
 
 When the composer is wide enough (not on a phone), any setting except model, effort and MCP servers can sit directly under the text.

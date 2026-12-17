@@ -74,6 +74,13 @@ export interface UserSettingsDto {
    */
   hiddenAgents: AgentKind[]
   /**
+   * CLIs whose composer already offered to keep a session's settings as defaults, accepted or
+   * declined. Asked once per CLI and account: the offer exists for the first session, when a user
+   * tunes permissions and model and would otherwise redo it in the next one. Later changes go
+   * through the composer's settings panel, which saves defaults at any time.
+   */
+  agentDefaultsOffered: AgentKind[]
+  /**
    * Per-project board-column ordering: manual (drag and drop), latest arrival first or earliest
    * arrival first. Absent defaults to manual. Account-level rather than project-level: it is a
    * way to read the board, not a rule one member imposes on others.
@@ -445,6 +452,7 @@ export const storedUserSettingsSchema = z
     collapsedProjects: z.array(z.string()).default([]).catch([]),
     collapsedTopics: z.array(z.string()).default([]).catch([]),
     hiddenAgents: z.array(agentKindSchema).default([]).catch([]),
+    agentDefaultsOffered: z.array(agentKindSchema).default([]).catch([]),
     boardOrder: z.record(z.string(), boardOrderSchema).default({}).catch({}),
     projectsDir: z.string().nullable().default(null).catch(null),
     appearance: appearancePrefsSchema.nullable().default(null).catch(null),
@@ -471,6 +479,7 @@ export const storedUserSettingsSchema = z
     collapsedProjects: [],
     collapsedTopics: [],
     hiddenAgents: [],
+    agentDefaultsOffered: [],
     boardOrder: {},
     projectsDir: null,
     appearance: null,
@@ -505,6 +514,8 @@ export const updateUserSettingsBodySchema = z.object({
   collapsedTopics: z.array(z.string().uuid()).optional(),
   /** Whole list, for the same reason. */
   hiddenAgents: z.array(agentKindSchema).optional(),
+  /** Whole list, like hidden CLIs. */
+  agentDefaultsOffered: z.array(agentKindSchema).optional(),
   /** Order for one board; other projects keep theirs. */
   boardOrder: z.object({ projectId: z.string().uuid(), order: boardOrderSchema }).optional(),
   /** `null` clears the remembered directory; absent leaves it unchanged. */

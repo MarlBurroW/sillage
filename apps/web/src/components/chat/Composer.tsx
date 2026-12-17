@@ -55,6 +55,7 @@ import { useAgentSettings } from './agent-settings'
 import { useComposerDictation } from './use-composer-dictation'
 import { TokenPicker } from './TokenPicker'
 import { ComposerQuickSettings, ComposerSettingsButton } from './ComposerSettings'
+import { SaveAgentDefault } from './AgentDefaultControls'
 import { toolButtonClass } from './composer-buttons'
 import { SkillsControl } from './SkillsControl'
 import { CardPicker } from './CardPicker'
@@ -1075,6 +1076,7 @@ export function Composer({
     narrow,
     mcp: mcpPanel,
     feedback: configFeedback,
+    defaults: <SaveAgentDefault config={config} projectId={projectId} disabled={disabled} />,
     disabled,
     inputRef: textarea,
   }

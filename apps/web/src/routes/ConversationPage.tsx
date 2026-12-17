@@ -10,6 +10,7 @@ import { AGENT_LABELS } from '../components/AgentIcon'
 import { ApiRequestError } from '../lib/api'
 import { refreshFileLinks } from '../lib/file-links'
 import { Composer } from '../components/chat/Composer'
+import { AgentDefaultOfferBar } from '../components/chat/AgentDefaultControls'
 import { ConversationStatusBar } from '../components/chat/status-bar/ConversationStatusBar'
 import { ConversationMinimap } from '../components/chat/ConversationMinimap'
 import { ConversationWorktreeBar } from '../components/chat/ConversationWorktreeBar'
@@ -511,6 +512,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
           {canAskAside && dialogs.sideQuestionOpen ? (
             <div className="mx-auto sg-conversation-width px-1.5">
               <SideQuestionPanel key={conversationId} conversationId={conversationId} onClose={() => dialogs.setSideQuestionOpen(false)} />
+            </div>
+          ) : null}
+
+          {isOwner ? (
+            <div className="mx-auto sg-conversation-width px-1.5">
+              <AgentDefaultOfferBar conversationId={conversationId} />
             </div>
           ) : null}
 

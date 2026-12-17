@@ -1,5 +1,5 @@
 ---
-source: 57f35765aaba
+source: ce3a6a2210fb
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -35,6 +35,12 @@ Clique sur le bouton à curseurs à droite du composeur, avant le bouton d'envoi
 - **Serveurs MCP et skills** : les serveurs de l'instance et la bibliothèque de skills que la session reçoit. Vois les [serveurs MCP](mcp-servers.md) et les [skills](skills.md).
 
 Sur téléphone, la pastille du modèle ouvre tout le panneau. Quand une liste d'options dépend d'une connexion que tu viens de changer, un bouton de rechargement interroge de nouveau le CLI.
+
+## Garder ces réglages pour les prochaines sessions
+
+Le pied de {{ui:composer.settings.title}} enregistre ce que montre le composeur comme tes défauts pour cet agent : clique sur le bouton qui le nomme (pour Claude Code, « Définir par défaut pour Claude Code »). Les nouvelles sessions avec cet agent démarrent alors avec ces réglages ; les autres agents gardent les leurs. Quand les réglages sont déjà tes défauts, le pied l'indique à la place. Les dossiers supplémentaires et les serveurs MCP propres au projet sont laissés de côté, car ils appartiennent à un seul projet. Si le projet a ses propres défauts pour cet agent ({{ui:project.settings.title > project.section.agents}}), ce sont eux qui s'appliquent dans ce projet.
+
+La première fois que tu envoies un message avec un agent après avoir changé ses réglages, la nouvelle conversation demande au-dessus du composeur s'il faut les garder : {{ui:composer.defaults.offer.accept}} les enregistre, la croix écarte la question. Elle n'est posée qu'une fois par agent. Tes défauts restent modifiables dans {{ui:settings.title > settings.section.cli}}.
 
 ## Épingler les contrôles les plus utiles
 

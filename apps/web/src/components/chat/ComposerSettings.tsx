@@ -106,6 +106,8 @@ export interface ComposerSettingsProps {
   narrow: boolean
   mcp?: ReactNode
   feedback?: ReactNode
+  /** Full panel footer: saves the shown settings as the CLI's defaults. */
+  defaults?: ReactNode
   disabled?: boolean
   inputRef: RefObject<HTMLTextAreaElement | null>
 }
@@ -136,10 +138,10 @@ function useStatus({ groups, summary, pinned, narrow, concentration }: Pick<Comp
 }
 
 /** Full panel behind its desktop button or phone chip. */
-function FullPanel({ groups, pinned, onPinnedChange, narrow, mcp, feedback, disabled, close }: ComposerSettingsProps & { close: (resumeTyping?: boolean) => void }) {
+function FullPanel({ groups, pinned, onPinnedChange, narrow, mcp, feedback, defaults, disabled, close }: ComposerSettingsProps & { close: (resumeTyping?: boolean) => void }) {
   return (
     <SettingsPanel groups={groups} pinned={pinned} onPinnedChange={narrow ? undefined : onPinnedChange} disabled={disabled}
-      extra={mcp} feedback={feedback} onDone={() => close(true)} onClose={() => close()} />
+      extra={mcp} feedback={feedback} defaults={defaults} onDone={() => close(true)} onClose={() => close()} />
   )
 }
 

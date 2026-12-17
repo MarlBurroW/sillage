@@ -40,3 +40,32 @@ test('the status line belongs to the account, and null brings back the default l
   assert.equal((await write(null)).statusCode, 200)
   assert.equal((await read('owner')).statusBar, null)
 })
+
+test('the defaults offer is remembered per CLI, apart from the defaults themselves', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-defaults-offer-'))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', isAdmin: false, createdAt: 0 }).run()
+  const app = Fastify()
+  registerErrorHandler(app)
+  app.addHook('preHandler', async (request) => {
+    request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user']))).get()
+  })
+  registerUserSettingsRoutes(app, { db } as AppContext)
+  t.after(async () => { await app.close(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
+
+  const patch = (payload: Record<string, unknown>) => app.inject({ method: 'PATCH', url: '/api/me/settings', headers: { 'x-user': 'owner' }, payload })
+  const initial = (await app.inject({ url: '/api/me/settings', headers: { 'x-user': 'owner' } })).json()
+  assert.deepEqual(initial.agentDefaultsOffered, [])
+
+  // Accepting writes both in one request.
+  const accepted = await patch({ agentDefaultsOffered: ['claude'], agentDefault: { ...initial.agentDefaults.claude, permissionMode: 'acceptEdits' } })
+  assert.equal(accepted.statusCode, 200, accepted.body)
+  assert.deepEqual(accepted.json().agentDefaultsOffered, ['claude'])
+  assert.equal(accepted.json().agentDefaults.claude.permissionMode, 'acceptEdits')
+
+  // Saving defaults elsewhere (settings page, onboarding) does not count as the offer.
+  const saved = await patch({ agentDefault: initial.agentDefaults.codex })
+  assert.deepEqual(saved.json().agentDefaultsOffered, ['claude'])
+  assert.equal((await patch({ agentDefaultsOffered: ['nope'] })).statusCode, 400)
+})
