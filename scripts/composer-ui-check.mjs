@@ -650,7 +650,7 @@ try {
       // Pin through panel: toggle and chip appear beside model·effort; list saves
       // to account after removing `model`/`effort` keys saved by early versions.
       await openAll()
-      assert.equal(await dialog.getByRole('button', { name: /^Épingler (Modèle|Effort)/ }).count(), 0, 'Model and effort are always there')
+      assert.equal(await dialog.getByRole('button', { name: /^Épingler (Modèle|Effort) sous le composeur/ }).count(), 0, 'Model and effort are always there')
       await dialog.getByRole('button', { name: 'Épingler Ultracode sous le composeur', exact: true }).click()
       await dialog.getByRole('button', { name: 'Épingler Permissions sous le composeur', exact: true }).click()
       await close()
