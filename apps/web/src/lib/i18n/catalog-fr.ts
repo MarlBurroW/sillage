@@ -1478,7 +1478,7 @@ export const fr: Catalog = {
   "shell.preview.tokens.output": "{count} en sortie",
   "shell.preview.tokens.cache": "{count} en cache",
   "shell.preview.context": "Contexte",
-  "shell.preview.context.compactAt": "compaction auto à {threshold}",
+  "shell.preview.context.untilCompact": "avant compaction",
   "shell.preview.git.merged": "Les commits de ce worktree sont déjà intégrés à la branche par défaut.",
   "shell.preview.git.unpushed": "Ces commits sont dans la branche par défaut locale, qui n’a pas encore été poussée.",
   "shell.preview.git.untouched": "Rien n’a été commité ni modifié dans cet arbre depuis sa création : pas encore de travail à fusionner.",

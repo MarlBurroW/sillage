@@ -1488,7 +1488,7 @@ export const en = {
   "shell.preview.tokens.output": "{count} output",
   "shell.preview.tokens.cache": "{count} cached",
   "shell.preview.context": "Context",
-  "shell.preview.context.compactAt": "auto-compact at {threshold}",
+  "shell.preview.context.untilCompact": "before compaction",
   "shell.preview.git.merged": "This worktree’s commits are already integrated into the default branch.",
   "shell.preview.git.unpushed": "These commits are in the local default branch, which has not been pushed yet.",
   "shell.preview.git.untouched": "Nothing has been committed or changed in this tree since it was created: no work to merge yet.",

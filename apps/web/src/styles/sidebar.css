@@ -305,15 +305,6 @@ button.sidebar-session-link { text-align: left; }
 .session-preview-bar > i { flex-shrink: 0; width: 5px; height: 1px; background: color-mix(in oklch, var(--sg-ink) 28%, transparent); }
 .session-preview-bar > .is-major { width: 9px; }
 .session-preview-bar > .is-used { background: color-mix(in oklch, var(--sg-ink) 34%, var(--session-preview-tone)); }
-/* Where auto-compaction starts: a full-width tick in the ink, distinct from the tone-coloured level. */
-.session-preview-bar > .session-preview-ruler-threshold {
-  position: absolute;
-  inset: auto 0 var(--compact) -1px;
-  width: auto;
-  height: 1.5px;
-  background: var(--sg-ink-soft);
-  transform: translateY(50%);
-}
 .session-preview-bar > .session-preview-ruler-marker {
   position: absolute;
   inset: auto -3px var(--level) -5px;
