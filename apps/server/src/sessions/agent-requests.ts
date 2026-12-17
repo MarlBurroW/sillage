@@ -318,6 +318,53 @@ export class AgentRequests {
         this.settle(request.id, await this.configs.listModels(conversation, null, payload), false)
         return
       }
+      // A session's own browser and Git access: they need no project, so a personal discussion
+      // reaches them too (its MCP server lists them). Handled before the project gate below.
+      if (request.kind === 'list_browser_profiles' || request.kind === 'use_browser_profile') {
+        // A session's own browser: its owner's profiles and its project's, nobody else's.
+        if (!conversation || !this.browsers) throw new Refusal('This tool is only available from a Sillage session with the browser tools.')
+        // Without the `sillage-browser` server, a profile changes nothing the agent can reach:
+        // answering "your tools now act in it" sent an agent to other browser tools (card #234).
+        if (this.browsers.agentToolsGiven(conversation.id) === false) {
+          const availability = browserToolsAvailability(this.ctx.db, this.ctx.config, this.browsers, conversation)
+          throw new Refusal(availability.available ? browserMissingNote('stale') : browserMissingNote(availability.reason, availability.error))
+        }
+        const session = { id: conversation.id, userId: conversation.userId, projectId: conversation.projectId }
+        try {
+          this.settle(request.id, request.kind === 'list_browser_profiles'
+            ? listBrowserProfiles(this.ctx.db, session)
+            : useBrowserProfile(this.ctx.db, this.browsers, session, payload, publicUrlOf(this.ctx.db, this.ctx.config)), false)
+        } catch (err) {
+          if (err instanceof BrowserProfileRefusal) throw new Refusal(err.message)
+          throw err
+        }
+        return
+      }
+      if (request.kind === 'request_browser_signin') {
+        if (!conversation || !this.browsers?.signins) throw new Refusal('This tool is only available from a Sillage session with the browser tools.')
+        if (this.browsers.agentToolsGiven(conversation.id) === false) {
+          const availability = browserToolsAvailability(this.ctx.db, this.ctx.config, this.browsers, conversation)
+          throw new Refusal(availability.available ? browserMissingNote('stale') : browserMissingNote(availability.reason, availability.error))
+        }
+        try {
+          this.settle(request.id, await this.browsers.signins.request(conversation, payload), false)
+        } catch (err) {
+          if (err instanceof BrowserSigninRefusal) throw new Refusal(err.message)
+          throw err
+        }
+        return
+      }
+      if (request.kind === 'request_git_access') {
+        // The card is posted in the requesting conversation; the token goes to its owner's Git access.
+        if (!conversation || !this.gitAccess) throw new Refusal('This tool is only available from a Sillage session.')
+        try {
+          this.settle(request.id, this.gitAccess.request(conversation, payload), false)
+        } catch (err) {
+          if (err instanceof GitAccessRefusal) throw new Refusal(err.message)
+          throw err
+        }
+        return
+      }
       if (!request.projectId) throw new Refusal('Select a target project for this action.')
       const project = this.ctx.db.select().from(projects).where(eq(projects.id, request.projectId)).get()
       if (!project || (project.ownerId !== userId && project.visibility !== 'shared')) throw new Refusal('The target project is unavailable to this account.')
@@ -385,45 +432,6 @@ export class AgentRequests {
           this.sessions.notifyRequest(conversation.id, proposal.event)
         } catch (err) {
           if (err instanceof McpInstallRefusal) throw new Refusal(err.message)
-          throw err
-        }
-      } else if (request.kind === 'list_browser_profiles' || request.kind === 'use_browser_profile') {
-        // A session's own browser: its owner's profiles and its project's, nobody else's.
-        if (!conversation || !this.browsers) throw new Refusal('This tool is only available from a Sillage session with the browser tools.')
-        // Without the `sillage-browser` server, a profile changes nothing the agent can reach:
-        // answering "your tools now act in it" sent an agent to other browser tools (card #234).
-        if (this.browsers.agentToolsGiven(conversation.id) === false) {
-          const availability = browserToolsAvailability(this.ctx.db, this.ctx.config, this.browsers, conversation)
-          throw new Refusal(availability.available ? browserMissingNote('stale') : browserMissingNote(availability.reason, availability.error))
-        }
-        const session = { id: conversation.id, userId: conversation.userId, projectId: conversation.projectId }
-        try {
-          this.settle(request.id, request.kind === 'list_browser_profiles'
-            ? listBrowserProfiles(this.ctx.db, session)
-            : useBrowserProfile(this.ctx.db, this.browsers, session, payload, publicUrlOf(this.ctx.db, this.ctx.config)), false)
-        } catch (err) {
-          if (err instanceof BrowserProfileRefusal) throw new Refusal(err.message)
-          throw err
-        }
-      } else if (request.kind === 'request_browser_signin') {
-        if (!conversation || !this.browsers?.signins) throw new Refusal('This tool is only available from a Sillage session with the browser tools.')
-        if (this.browsers.agentToolsGiven(conversation.id) === false) {
-          const availability = browserToolsAvailability(this.ctx.db, this.ctx.config, this.browsers, conversation)
-          throw new Refusal(availability.available ? browserMissingNote('stale') : browserMissingNote(availability.reason, availability.error))
-        }
-        try {
-          this.settle(request.id, await this.browsers.signins.request(conversation, payload), false)
-        } catch (err) {
-          if (err instanceof BrowserSigninRefusal) throw new Refusal(err.message)
-          throw err
-        }
-      } else if (request.kind === 'request_git_access') {
-        // The card is posted in the requesting conversation; the token goes to its owner's Git access.
-        if (!conversation || !this.gitAccess) throw new Refusal('This tool is only available from a Sillage session.')
-        try {
-          this.settle(request.id, this.gitAccess.request(conversation, payload), false)
-        } catch (err) {
-          if (err instanceof GitAccessRefusal) throw new Refusal(err.message)
           throw err
         }
       } else if (request.kind === 'offer_user_browser') {
