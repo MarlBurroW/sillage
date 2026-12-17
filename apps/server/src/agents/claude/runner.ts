@@ -1098,8 +1098,14 @@ export class ClaudeRunner implements AgentRunner {
         context: {
           usedTokens: usage.totalTokens,
           maxTokens: usage.maxTokens,
-          // CLI provides percentage; schema stores 0–1 ratio.
+          // CLI provides percentage; schema stores 0–1 ratio. Probed on 2.1.341 and 2.1.351: it is
+          // `totalTokens / maxTokens`, not relative to the threshold. Under the ~400K rollout
+          // `maxTokens` is already that auto window (400000 for a 1M model, raised when a resumed
+          // conversation is larger), and the threshold sits 33K below it.
           ratio: usage.percentage / 100,
+          // Without a threshold the CLI returns none and `isAutoCompactEnabled` is false; a known
+          // threshold with compaction off would point at a compaction that never comes.
+          ...(usage.isAutoCompactEnabled && usage.autoCompactThreshold ? { autoCompactTokens: usage.autoCompactThreshold } : {}),
         },
       })
     } catch {

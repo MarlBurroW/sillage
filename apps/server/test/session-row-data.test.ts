@@ -99,8 +99,11 @@ test('the status time moves when the status changes, not when it is written agai
 })
 
 test('metrics carry usage only when it was priced', () => {
-  const row = { turnCount: 2, journalBytes: 10, contextUsedTokens: null, contextMaxTokens: null, model: 'm', statusChangedAt: 5, lastExcerpt: 'hi', lastExcerptRole: 'assistant' as const }
+  const row = { turnCount: 2, journalBytes: 10, contextUsedTokens: null, contextMaxTokens: null, contextCompactTokens: null, model: 'm', statusChangedAt: 5, lastExcerpt: 'hi', lastExcerptRole: 'assistant' as const }
   assert.deepEqual(conversationMetrics(row), { turnCount: 2, journalBytes: 10, context: null, model: 'm', costUsd: null, tokens: null, statusChangedAt: 5, lastMessage: { role: 'assistant', text: 'hi' } })
   assert.deepEqual(conversationMetrics(row, { costUsd: 1.5, tokens: 30 }).costUsd, 1.5)
   assert.equal(conversationMetrics({ ...row, lastExcerptRole: null }).lastMessage, null)
+  // The compaction threshold travels with the context only when the CLI gave one.
+  assert.deepEqual(conversationMetrics({ ...row, contextUsedTokens: 100, contextMaxTokens: 400 }).context, { usedTokens: 100, maxTokens: 400 })
+  assert.deepEqual(conversationMetrics({ ...row, contextUsedTokens: 100, contextMaxTokens: 400, contextCompactTokens: 367 }).context, { usedTokens: 100, maxTokens: 400, autoCompactTokens: 367 })
 })

@@ -380,6 +380,8 @@ export interface ContextState {
   usedTokens: number
   maxTokens: number
   ratio: number
+  /** Where auto-compaction starts, when the CLI says and it is on. */
+  autoCompactTokens?: number
 }
 
 export interface ChatState {

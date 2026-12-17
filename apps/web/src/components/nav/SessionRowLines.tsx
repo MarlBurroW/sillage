@@ -13,6 +13,7 @@ import { useSessionAccountName } from '../../lib/account-name'
 import { AGENT_LABELS } from '../AgentIcon'
 import { SignalChip } from '../chat/Signals'
 import { CRITICAL_RATIO, WARN_RATIO } from '../chat/ContextMeter'
+import { readContext } from '../../lib/context-usage'
 import { cx } from '../ui'
 import { WorktreeStateIcon } from '../WorktreeTag'
 
@@ -106,13 +107,18 @@ export function SessionRowLines({ conversation, fields, signals, metrics, unread
   // and the long model name, after the cost, the context and the turns.
   const lineC: ReactNode[] = []
   if (has('cost') && metrics.costUsd !== null) lineC.push(<span key="cost" className="sidebar-session-item" aria-label={t('sessionRows.cost', { cost: formatUsd(metrics.costUsd, locale) })}>{formatUsd(metrics.costUsd, locale)}</span>)
-  if (has('context') && metrics.context && metrics.context.maxTokens > 0) {
-    const ratio = Math.min(1, metrics.context.usedTokens / metrics.context.maxTokens)
+  const context = has('context') ? readContext(metrics.context) : null
+  if (context) {
+    // Same reading as the composer's gauge: the percentage counts up to compaction when known.
+    const { ratio, fill, mark } = context
     const tone = ratio >= CRITICAL_RATIO ? 'critical' : ratio >= WARN_RATIO ? 'caution' : undefined
     const percent = Math.round(ratio * 100)
     lineC.push(
-      <span key="context" className="sidebar-session-item" data-tone={tone} aria-label={t('sessionRows.context', { percent })}>
-        <span className="sidebar-session-gauge" data-tone={tone} aria-hidden><span style={{ width: `${percent}%` }} /></span>{percent} %
+      <span key="context" className="sidebar-session-item" data-tone={tone} aria-label={t(mark === null ? 'sessionRows.context' : 'sessionRows.context.compact', { percent })}>
+        <span className="sidebar-session-gauge" data-tone={tone} aria-hidden>
+          <span style={{ width: `${Math.round(fill * 100)}%` }} />
+          {mark === null ? null : <i style={{ left: `${mark * 100}%` }} />}
+        </span>{percent} %
       </span>,
     )
   }

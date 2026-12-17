@@ -12,6 +12,7 @@ import { formatDateTime, relativeDate } from '../lib/dates'
 import { translate, useLocale, useTranslate, type Locale } from '../lib/i18n'
 import { toolLabel } from '../lib/tool-presentation'
 import { CRITICAL_RATIO, WARN_RATIO } from './chat/ContextMeter'
+import { readContext, type ContextReading } from '../lib/context-usage'
 import { useProjects } from '../lib/projects'
 import type { Signal } from '../lib/signals'
 import { formatTokens } from '../lib/tokens'
@@ -89,6 +90,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
   const { data: stats } = useConversationStats(conversation.id)
   const project = projects?.find(item => item.id === conversation.projectId)
   const timestamp = formatDateTime(conversation.updatedAt, { dateStyle: 'medium', timeStyle: 'short' })
+  const context = readContext(metrics.context)
   const card = conversation.card
   const account = useSessionAccountName(conversation)
   return <div className="session-preview-content">
@@ -106,7 +108,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
           <time dateTime={new Date(conversation.updatedAt).toISOString()} title={`${t('shell.preview.updated')} · ${timestamp}`}>{relativeDate(conversation.updatedAt)}</time>
         </div>
       </header>
-      {metrics.context && metrics.context.maxTokens > 0 && <ContextGauge used={metrics.context.usedTokens} max={metrics.context.maxTokens} />}
+      {context && <ContextGauge reading={context} />}
     </div>
 
     <dl className="session-preview-tiles">
@@ -179,23 +181,30 @@ const CONTEXT_INTERVALS = 12
 const CONTEXT_TICKS = Array.from({ length: CONTEXT_INTERVALS + 1 }, (_, index) => CONTEXT_INTERVALS - index)
 
 /** Same thresholds as the composer ring, so a session reads the same in both places. */
-function ContextGauge({ used, max }: { used: number; max: number }) {
+/**
+ * The ruler keeps the window and marks where auto-compaction starts; the big figure counts up to
+ * it, like the composer's gauge, so both screens give the same percentage.
+ */
+function ContextGauge({ reading }: { reading: ContextReading }) {
   const t = useTranslate()
-  const value = Math.min(Math.max(used, 0), max)
-  const ratio = value / max
+  const { ratio, fill, mark, maxTokens, thresholdTokens } = reading
   const tone = ratio >= CRITICAL_RATIO ? 'critical' : ratio >= WARN_RATIO ? 'caution' : 'accent'
   const label = t('shell.preview.context')
+  const ceiling = thresholdTokens ?? maxTokens
   return <div className="session-preview-gauge" data-tone={tone}>
     <div>
       <span className="session-preview-label">{label}</span>
       <div className="tabular-nums">
         <strong className="session-preview-percentage">{Math.round(ratio * 100)}<span>%</span></strong>
-        <span>{formatTokens(used)} / {formatTokens(max)}</span>
+        <span>{formatTokens(reading.usedTokens)} / {formatTokens(maxTokens)}</span>
+        {thresholdTokens === null ? null : <span>{t('shell.preview.context.compactAt', { threshold: formatTokens(thresholdTokens) })}</span>}
       </div>
     </div>
-    <div className="session-preview-bar" role="meter" aria-valuemin={0} aria-valuemax={max}
-      aria-valuenow={value} aria-label={label} style={{ '--level': `${ratio * 100}%` } as CSSProperties}>
-      {CONTEXT_TICKS.map(tick => <i key={tick} aria-hidden className={cx(tick % 3 === 0 && 'is-major', tick / CONTEXT_INTERVALS <= ratio && 'is-used')} />)}
+    <div className="session-preview-bar" role="meter" aria-valuemin={0} aria-valuemax={ceiling}
+      aria-valuenow={Math.min(reading.usedTokens, ceiling)} aria-label={label}
+      style={{ '--level': `${fill * 100}%`, ...(mark === null ? {} : { '--compact': `${mark * 100}%` }) } as CSSProperties}>
+      {CONTEXT_TICKS.map(tick => <i key={tick} aria-hidden className={cx(tick % 3 === 0 && 'is-major', tick / CONTEXT_INTERVALS <= fill && 'is-used')} />)}
+      {mark === null ? null : <i aria-hidden className="session-preview-ruler-threshold" />}
       <i aria-hidden className="session-preview-ruler-marker" />
     </div>
   </div>

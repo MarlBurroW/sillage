@@ -943,6 +943,13 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
         maxTokens: z.number(),
         /** From 0 to 1, as calculated by the CLI when provided. */
         ratio: z.number(),
+        /**
+         * Token count at which the CLI compacts on its own, below `maxTokens`: Claude's
+         * `autoCompactThreshold`, and later OpenCode's `window.compactionTrigger` (card 230).
+         * Absent when the CLI does not say or auto-compaction is off: the gauge then reads against
+         * the window, as before.
+         */
+        autoCompactTokens: z.number().optional(),
       })
       .nullable()
       .optional(),

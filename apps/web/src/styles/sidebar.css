@@ -207,10 +207,12 @@ button.sidebar-session-link { text-align: left; }
 /* Another member's session in a shared project: their initials. */
 .sidebar-session-owner { display: inline-grid; place-items: center; flex-shrink: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--sg-surface-high); color: var(--sg-ink-soft); font-size: 7.5px; font-weight: 700; }
 /* The context meter in miniature, with its thresholds. */
-.sidebar-session-gauge { display: inline-block; flex-shrink: 0; width: 26px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in oklch, var(--sg-ink) 12%, transparent); }
+.sidebar-session-gauge { position: relative; display: inline-block; flex-shrink: 0; width: 26px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in oklch, var(--sg-ink) 12%, transparent); }
 .sidebar-session-gauge > span { display: block; height: 100%; border-radius: inherit; background: var(--sg-accent); }
 .sidebar-session-gauge[data-tone='caution'] > span { background: var(--sg-caution); }
 .sidebar-session-gauge[data-tone='critical'] > span { background: var(--sg-critical); }
+/* Where auto-compaction starts, when the CLI says: the bar keeps the window. */
+.sidebar-session-gauge > i { position: absolute; top: 0; bottom: 0; width: 1.5px; transform: translateX(-50%); background: var(--sg-ink-soft); }
 .sidebar-session-excerpt { display: -webkit-box; overflow: hidden; color: var(--sg-ink-faint); font-size: 11px; font-weight: 400; line-height: 1.42; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .sidebar-session.sidebar-unread .sidebar-session-excerpt { color: var(--sg-ink-soft); }
 .sidebar-session-excerpt-lead > span { display: inline-flex; margin-right: 5px; vertical-align: -2px; }
@@ -303,6 +305,15 @@ button.sidebar-session-link { text-align: left; }
 .session-preview-bar > i { flex-shrink: 0; width: 5px; height: 1px; background: color-mix(in oklch, var(--sg-ink) 28%, transparent); }
 .session-preview-bar > .is-major { width: 9px; }
 .session-preview-bar > .is-used { background: color-mix(in oklch, var(--sg-ink) 34%, var(--session-preview-tone)); }
+/* Where auto-compaction starts: a full-width tick in the ink, distinct from the tone-coloured level. */
+.session-preview-bar > .session-preview-ruler-threshold {
+  position: absolute;
+  inset: auto 0 var(--compact) -1px;
+  width: auto;
+  height: 1.5px;
+  background: var(--sg-ink-soft);
+  transform: translateY(50%);
+}
 .session-preview-bar > .session-preview-ruler-marker {
   position: absolute;
   inset: auto -3px var(--level) -5px;

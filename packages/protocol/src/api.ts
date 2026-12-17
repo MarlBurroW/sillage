@@ -489,7 +489,7 @@ export interface ConversationMetrics {
    * Context-window usage last reported by the CLI; null before any report. Separate from
    * cumulative tokens: it resets at every compaction.
    */
-  context: { usedTokens: number; maxTokens: number } | null
+  context: { usedTokens: number; maxTokens: number; autoCompactTokens?: number } | null
   /** Model of the latest opened session; null before the first launch. */
   model: string | null
   /**

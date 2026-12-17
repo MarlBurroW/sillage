@@ -79,6 +79,8 @@ Changes apply at once, to your account and all your sessions. The items:
 | **Active previews** | Dev servers started by the session |
 | **Shortcut reminder** | On computers only; first to go when space runs out |
 
+When the CLI says where it compacts on its own (Claude Code does), the context gauge marks that point with a tick and its percentage counts up to it: 100 % means auto-compaction. Hover the gauge for the tokens used, the threshold and the window. The ring beside the composer, session rows and session previews give the same percentage.
+
 By default the line shows the CLI, quota, tokens, running agents and the shortcut reminder. For quotas and limits, see [usage limits](usage-limits.md) and [consumption](consumption.md).
 
 ## Dictate a prompt

@@ -4,7 +4,7 @@ import type { ConversationMetrics } from '@sillage/protocol'
 /** Usage columns selected separately so status broadcasting avoids reading entire rows several times per turn. */
 export type MetricColumns = Pick<
   ConversationRow,
-  'turnCount' | 'journalBytes' | 'contextUsedTokens' | 'contextMaxTokens' | 'model' | 'statusChangedAt' | 'lastExcerpt' | 'lastExcerptRole'
+  'turnCount' | 'journalBytes' | 'contextUsedTokens' | 'contextMaxTokens' | 'contextCompactTokens' | 'model' | 'statusChangedAt' | 'lastExcerpt' | 'lastExcerptRole'
 >
 
 /** A conversation's recorded turns priced on read (`conversationUsage`), reduced to what rows show. */
@@ -21,7 +21,11 @@ export function conversationMetrics(row: MetricColumns, usage: UsageSummary | nu
     context:
       row.contextUsedTokens === null || row.contextMaxTokens === null
         ? null
-        : { usedTokens: row.contextUsedTokens, maxTokens: row.contextMaxTokens },
+        : {
+            usedTokens: row.contextUsedTokens,
+            maxTokens: row.contextMaxTokens,
+            ...(row.contextCompactTokens === null ? {} : { autoCompactTokens: row.contextCompactTokens }),
+          },
     model: row.model,
     costUsd: usage?.costUsd ?? null,
     tokens: usage ? usage.tokens : null,

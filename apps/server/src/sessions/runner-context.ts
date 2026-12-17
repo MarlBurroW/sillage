@@ -399,6 +399,7 @@ export class RunnerContextFactory {
             .set({
               contextUsedTokens: event.context.usedTokens,
               contextMaxTokens: event.context.maxTokens,
+              contextCompactTokens: event.context.autoCompactTokens ?? null,
             })
             .where(eq(conversations.id, conversationId))
             .run()
