@@ -843,3 +843,35 @@ messages sent during a compaction becoming one turn each; Claude waiting forever
 subagent; `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` ignored; on Linux, `pkill -f` ending the Bash
 command that ran it. The auto-mode prompt can now allow commands with pipes or `&&` for the session
 (terminal only, see card #273).
+
+## December 17, 2026 addendum: target 2.1.351
+
+Card #280 bumps the target from 2.1.348 to 2.1.351 and the SDK to `^0.3.351`. 2.1.350 and 2.1.351
+only list "bug fixes and reliability improvements"; the changes below come from 2.1.349. The
+host's native binary is still **2.1.334**; the managed prefix is 2.1.341. Probe: downloaded
+binaries 2.1.348 and 2.1.351 under `/var/tmp`, SDK 0.3.351, empty `CLAUDE_CONFIG_DIR`, a local fake
+Messages API, `canUseTool` in Default mode. The `mcpServersDelivery` and `settingsDelivery` docs
+keep their floors (2.1.326 and 2.1.327); they only add that a `spawnClaudeCodeProcess` wrapper does
+not see servers delivered over `initialize` (Sillage has none) and that the server list is copied
+when `query()` is called.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| "Claude's `git status`, `diff` and `log` ask first, except in auto mode" | Nothing to change: in Default mode, at the repository root and from a subfolder, all three still run without reaching `canUseTool` on 2.1.351, as on 2.1.348. The prompt likely needs an untrusted folder or `blockReadsOutsideWorkingDirectories`, which Sillage does not set | Probe (`git status`, `git log`) |
+| MCP events (`CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`): Claude subscribes to a server's events and starts working when one arrives | Not offered: the docs limit it to interactive terminal sessions on a claude.ai plan, with servers on protocol revision 2026-07-28. Card #282 keeps it in view for when SDK sessions get it | Docs (code.claude.com/docs/en/mcp) |
+| `CLAUDE_CODE_WEB_SEARCH_MODEL`: the model that runs WebSearch and summarizes its results (alias, model ID or `inherit`) | Not exposed yet: it needs a picker, a user decision (card #281) | Docs |
+| Sign-in prompt when an MCP server or claude.ai connector asks for authentication during a tool call | No new SDK type: Sillage's own OAuth relay signs in Sillage's servers, and URL elicitations already reach the thread | Type diff |
+| `Options.managedSettingsOverride` (alpha), `liveReply` on permission-rule replies, `closeNow()` | Not used: Sillage writes no managed settings and does not edit permission rules live | Type diff |
+| Peer messages: an SDK session with `CLAUDE_CONFIG_DIR` set and no user settings now refuses messages from another config directory | No effect: Sillage sessions load user settings, and accounts use `CLAUDE_CODE_OAUTH_TOKEN`, not a config directory | Type diff |
+| Sandbox: a network request to a site not allowed fails at once and a card asks after the turn; startup files run in an empty folder; a Bash command that sets a variable is refused in `-p` when the shell reads a file like `.zshenv` for every command | Applies to the optional Bash sandbox (`bashSandbox`). Not probed: marldev has no `socat`, so the sandbox cannot start here | Changelog |
+| Auto mode asks about a command it blocked in a subagent once the subagent has finished (Anthropic API only) | Relevant to card #273; how it reaches an SDK host is not probed | Changelog |
+
+Fixes that explain behaviour seen in Sillage: a resumed session re-running a command or edit after
+the CLI was killed mid-reply (a deploy restart), which Claude is now told may already have run;
+idle compaction happening on return although it was turned off (card #188); `forkSession()` copies
+losing earlier messages after a very long message (Sillage forks through it); skills with
+`context: fork` returning "Skill execution completed" instead of their text in SDK sessions; a
+`PreToolUse` hook deferring several tool calls losing all but one in SDK sessions; written unicode
+escapes such as `é` turned into characters in files and commands; on Linux, the CLI using up
+the system's file watches and stopping dev servers with "No space left on device". Background
+commands that hit the two-hour limit in SDK sessions can now be waited on again or resumed.
