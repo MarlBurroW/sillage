@@ -162,6 +162,21 @@ async function checkTheme(page, file, theme) {
   }
 }
 
+async function checkSkyTransition(page) {
+  const reveal = await page.waitForFunction(() => document.getAnimations().find(
+    (animation) => animation.effect?.pseudoElement === '::view-transition-new(root)' && animation.playState === 'running',
+  ))
+  // Sample the handoff itself. Waiting for the snapshot to disappear would miss a single frame of the old theme.
+  const [target, radius] = await reveal.evaluate(async (animation) => {
+    const last = animation.effect.getKeyframes().at(-1)
+    await animation.finished
+    const snapshot = getComputedStyle(document.documentElement, animation.effect.pseudoElement)
+    return [parseFloat(last['--echo-radius']), parseFloat(snapshot.getPropertyValue('--echo-radius'))]
+  })
+  assert.ok(radius >= target - 1, `The sky mask must stay open after the ripple ends (${radius}px vs ${target}px)`)
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-theme-switching'))
+}
+
 async function checkCaptureTheme(page, theme) {
   const images = page.locator('picture img[src*="screenshots/"]:visible')
   for (const image of await images.all()) {
@@ -1347,8 +1362,8 @@ try {
   assert.equal(await animated.locator('html[data-theme-switching]').count(), 0, 'No animated theme switch with reduced motion')
   await animated.emulateMedia({ reducedMotion: 'no-preference' })
   await sky.click()
+  await checkSkyTransition(animated)
   await animated.locator('.lake svg[data-theme="light"]').waitFor()
-  await animated.waitForFunction(() => !document.documentElement.hasAttribute('data-theme-switching'))
   await checkHome(animated)
   await animated.locator('[data-chapter="parallel"]').hover()
   await animated.locator('.chapter-preview').waitFor()
@@ -1382,8 +1397,8 @@ try {
   const touch = await openPage('fr/index.html', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' })
   await touch.locator('.lake [data-boat]').waitFor({ state: 'attached' })
   await touch.locator('[data-daylight]').tap()
+  await checkSkyTransition(touch)
   await touch.locator('.lake svg[data-theme="dark"]').waitFor()
-  await touch.waitForFunction(() => !document.documentElement.hasAttribute('data-theme-switching'))
   assert.ok(await touch.evaluate(() => localStorage.getItem('sillage-site-theme') === 'dark'))
   const boat = await touch.locator('.lake').boundingBox()
   await touch.touchscreen.tap(boat.x + boat.width / 2, boat.y + boat.height / 2)

@@ -137,6 +137,9 @@ html[data-theme-switching]::view-transition-new(root) { animation: none; mix-ble
 }
 html[data-theme-switching="sky"]::view-transition-new(root) {
   --gap: clamp(5px, .8vw, 11px);
+  /* The mask can outlive its animation by one frame. Keep the innermost
+     ring beyond every corner until the browser removes the snapshot. */
+  --echo-radius: calc(100vw + 100vh + 5 * var(--gap));
   mask-image: radial-gradient(circle at var(--echo-center),
     #000 calc(var(--echo-radius) - 5 * var(--gap)),
     transparent calc(var(--echo-radius) - 4.7 * var(--gap)) calc(var(--echo-radius) - 4.3 * var(--gap)),
