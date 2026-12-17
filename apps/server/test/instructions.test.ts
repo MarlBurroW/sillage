@@ -15,7 +15,7 @@ import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerInstructionRoutes } from '../src/http/routes/instructions.js'
 import { registerProjectRoutes } from '../src/http/routes/projects.js'
-import { claudeMdExcludes, instructionsAppendix } from '../src/instructions/store.js'
+import { claudeMdExcludes, instructionsAppendix, readPersonalInstructions, writePersonalInstructions } from '../src/instructions/store.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
 
 async function harness(t: TestContext, { admin = true } = {}) {
@@ -35,6 +35,9 @@ async function harness(t: TestContext, { admin = true } = {}) {
     id: 'c', projectId: 'project', userId: 'owner', agent: 'claude', title: 'Session qui retient',
     status: 'idle', config: '{}', createdAt: 1, updatedAt: 1,
   } as typeof conversations.$inferInsert).run()
+  db.insert(conversations).values({
+    id: 'd', projectId: null, userId: 'owner', agent: 'claude', title: 'Discussion', status: 'idle', config: '{}', createdAt: 1, updatedAt: 1,
+  } as typeof conversations.$inferInsert).run()
 
   const app = Fastify()
   app.addHook('preHandler', async (request) => {
@@ -46,9 +49,13 @@ async function harness(t: TestContext, { admin = true } = {}) {
   registerInstructionRoutes(app, ctx)
   t.after(() => app.close())
 
-  const mcp = (name: string, args: object = {}) => {
+  // `personal` runs the server as a personal discussion does: no project, the account from the conversation.
+  const mcp = (name: string, args: object = {}, { personal = false } = {}) => {
+    const scope = personal
+      ? { SILLAGE_MCP_PROJECT: '', SILLAGE_MCP_PERSONAL: '1', SILLAGE_MCP_CONVERSATION: 'd', SILLAGE_MCP_MEMORY_ROOT: join(dir, 'memory') }
+      : { SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: 'c' }
     const run = spawnSync(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
-      env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: 'c' },
+      env: { ...process.env, SILLAGE_MCP_DB: dbPath, ...scope },
       encoding: 'utf8', timeout: 10000,
       input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) + '\n',
     })
@@ -58,9 +65,9 @@ async function harness(t: TestContext, { admin = true } = {}) {
   const project = async () =>
     (await app.inject({ url: '/api/projects/project/instructions' })).json<ProjectInstructionsDto>()
   const appendix = (mode: 'sillage' | 'repo', sillageMcp = true) =>
-    instructionsAppendix(db, { projectId: 'project', mode, sillageMcp })
+    instructionsAppendix(db, { projectId: 'project', userId: 'owner', mode, sillageMcp })
 
-  return { db, app, workspace, mcp, project, appendix }
+  return { db, dir, app, workspace, mcp, project, appendix }
 }
 
 test('global et projet : écrits par une personne, injectés ensemble', async (t) => {
@@ -230,4 +237,49 @@ test('response language follows the user even without MCP or stored project inst
   for (const mode of ['repo', 'sillage'] as const) {
     assert.ok(appendix(mode, false)?.includes(content), 'User preferences are preserved verbatim')
   }
+})
+
+test('personal instructions follow their account, between the global and project sections', async (t) => {
+  const { db, app, mcp, appendix } = await harness(t)
+  const out = (result: { content: { text: string }[] }) => result.content[0]!.text
+  const personal = async () => (await app.inject({ url: '/api/instructions/personal' })).json<InstructionsDto>()
+
+  assert.equal((await personal()).content, '')
+  assert.equal((await personal()).canEdit, true)
+  const saved = await app.inject({ method: 'PUT', url: '/api/instructions/personal', payload: { content: '- Talk to me simply.' } })
+  assert.equal(saved.statusCode, 200, saved.body)
+  assert.equal(saved.json<InstructionsDto>().author?.kind, 'user')
+  await app.inject({ method: 'PUT', url: '/api/instructions', payload: { content: '- Global rule.' } })
+  await app.inject({ method: 'PATCH', url: '/api/projects/project/instructions', payload: { content: '- Project rule.' } })
+
+  // Broadest first, the account's own next, the project last; named after its account.
+  const text = appendix('sillage') ?? ''
+  assert.match(text, /## For Owner, in all their conversations\n\n- Talk to me simply\./)
+  assert.ok(text.indexOf('Global rule') < text.indexOf('Talk to me simply'))
+  assert.ok(text.indexOf('Talk to me simply') < text.indexOf('Project rule'))
+  // A repository-mode project still receives them, like the global section.
+  assert.match(appendix('repo') ?? '', /Talk to me simply/)
+
+  // Agents read and edit them by scope, from a project session too, and the interface names the session.
+  assert.match(out(mcp('read_instructions', { scope: 'personal' })), /personal section .*\n\n- Talk to me simply\./)
+  assert.equal(mcp('edit_instructions', { scope: 'personal', old_text: '', new_text: '- Explain the jargon.' }).isError, undefined)
+  const after = await personal()
+  assert.equal(after.content, '- Talk to me simply.\n- Explain the jargon.')
+  assert.equal(after.author?.kind, 'session')
+
+  // A personal discussion has no project section: its default scope is the account's own.
+  assert.equal(mcp('write_instructions', { content: '- Rewritten.' }, { personal: true }).isError, undefined)
+  assert.equal((await personal()).content, '- Rewritten.')
+  assert.match(out(mcp('read_instructions', { scope: 'global' }, { personal: true })), /Global rule/)
+
+  // A repository-mode project points agents to the sections they can still reach.
+  await app.inject({ method: 'PATCH', url: '/api/projects/project/instructions', payload: { mode: 'repo' } })
+  assert.match(out(mcp('read_instructions')), /scope: personal/)
+  assert.equal(mcp('read_instructions', { scope: 'personal' }).isError, undefined)
+
+  // They leave with their account.
+  db.insert(users).values({ id: 'gone', username: 'gone', displayName: 'Gone', passwordHash: '', isAdmin: false, createdAt: 1 }).run()
+  writePersonalInstructions(db, 'gone', '- Bye.')
+  db.delete(users).where(eq(users.id, 'gone')).run()
+  assert.equal(readPersonalInstructions(db, 'gone'), undefined)
 })

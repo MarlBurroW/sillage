@@ -1,12 +1,12 @@
 ---
-source: edaec7bcb28d
+source: 63ea6cd6da72
 title: Donner aux agents des consignes partagées et une mémoire de projet
 nav: Consignes et mémoire
-summary: Écris les règles que suivent tous les agents, globales et par projet, et relis ce que les agents ont appris sur un projet.
-who: Consignes globales, un administrateur. Consignes et mémoire d’un projet, son propriétaire ; les membres les lisent. Mémoire personnelle, chaque compte.
+summary: Écris les règles que suivent tous les agents, pour toi, pour tout le monde et par projet, et relis ce que les agents ont appris sur un projet.
+who: Consignes globales, un administrateur. Consignes et mémoire d’un projet, son propriétaire ; les membres les lisent. Consignes et mémoire personnelles, chaque compte.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.instructions}} | /settings/consignes", "{{ui:project.settings.title > project.section.instructions}} | /p/:project?section=instructions", "{{ui:project.settings.title > project.section.memory}} | /p/:project?section=memory", "{{ui:conversation.instructions}}", "{{ui:discussions.memory}} | /discussions/memory"]
-keywords: [règles, conventions, SILLAGE.md, AGENTS.md, CLAUDE.md, prompt système, notes, MEMORY.md, retenir, contexte]
+keywords: [règles, conventions, SILLAGE.md, AGENTS.md, CLAUDE.md, prompt système, notes, MEMORY.md, retenir, contexte, préférences, profil]
 features: [instructions, memory]
 related: [agent-tools, skills, projects, personal-discussions, mcp-servers]
 ---
@@ -21,13 +21,31 @@ Les agents voient les consignes comme un fichier nommé SILLAGE.md, ce qui leur 
 CLAUDE.md ou d’un AGENTS.md. Ce fichier n’existe ni dans ton dépôt ni ailleurs sur le disque : le texte
 vit dans la base de données de Sillage, et rien n’est ajouté à ton dépôt.
 
-## Écrire les consignes globales
+Il existe trois sortes de consignes, chacune présentée par une carte avec son icône partout où tu les
+modifies, dans l’ordre où les agents les reçoivent : {{ui:instructions.tab.global}} (un globe),
+{{ui:instructions.tab.personal}} (une silhouette) et celles du projet (un dossier). Chaque carte donne
+la longueur de son texte, ou {{ui:instructions.layer.empty}}.
 
-Les consignes globales atteignent toutes les sessions de tous les projets de l’instance.
+## Écrire tes consignes personnelles
 
-1. Ouvre {{ui:settings.title > settings.section.instructions}}.
+Tes consignes personnelles suivent ton compte dans toutes les conversations que tu ouvres, sur tous
+les projets et avec tous les CLI : comment les agents doivent te parler, comment tu aimes travailler.
+Chaque compte a les siennes, et personne d’autre ne modifie les tiennes.
+
+1. Ouvre {{ui:settings.title > settings.section.instructions}} : la carte {{ui:instructions.tab.personal}} est sélectionnée.
 2. Écris dans l’éditeur (Markdown, jusqu’à 40 000 caractères), avec l’aperçu pour vérifier le résultat.
 3. Clique sur {{ui:instructions.save}}.
+
+Les agents les reçoivent après les consignes globales et avant celles du projet. Dans un projet
+partagé, les sessions de chaque membre reçoivent les siennes.
+
+## Écrire les consignes globales
+
+Les consignes globales atteignent toutes les sessions de tous les projets de l’instance, quel que soit
+le compte qui les ouvre.
+
+1. Ouvre {{ui:settings.title > settings.section.instructions}} et choisis la carte {{ui:instructions.tab.global}}.
+2. Écris dans l’éditeur et clique sur {{ui:instructions.save}}.
 
 Seuls les administrateurs peuvent les modifier ; tous les autres les lisent
 ({{ui:instructions.global.readonly}}). Sous l’éditeur, Sillage indique qui a modifié en dernier, une
@@ -39,7 +57,9 @@ Les consignes d’un projet s’ajoutent aux globales, pour ce projet seulement.
 
 1. Ouvre {{ui:project.settings.title > project.section.instructions}}, ou clique sur le bouton
    {{ui:conversation.instructions}} de l’en-tête d’une conversation, qui ouvre le même texte dans une
-   boîte de dialogue avec les onglets {{ui:instructions.tab.project}} et {{ui:instructions.tab.global}}.
+   boîte de dialogue avec les trois cartes : {{ui:instructions.tab.global}},
+   {{ui:instructions.tab.personal}} et {{ui:instructions.tab.project}}. Dans les réglages, la troisième
+   carte, {{ui:instructions.tab.projects}}, ne fait que renvoyer ici.
 2. Écris les consignes et clique sur {{ui:instructions.save}}.
 
 Seul le propriétaire du projet peut les modifier. Les membres les lisent.
@@ -54,11 +74,11 @@ Chaque projet choisit où vivent ses consignes ({{ui:instructions.mode}}) :
 - {{ui:instructions.mode.repo}} : la partie du projet est l’`AGENTS.md` (ou le `CLAUDE.md`) du dépôt,
   que tu versionnes avec le code et que les CLI lisent eux-mêmes. L’éditeur modifie ce fichier
   directement, et le crée au premier enregistrement. Sillage n’ajoute alors que les consignes
-  globales.
+  globales et personnelles.
 
 À la création d’un projet, le choix par défaut {{ui:instructions.mode.auto}} prend le dépôt s’il a
 déjà un de ces fichiers, Sillage sinon. Pour changer ensuite, le propriétaire clique sur
-{{ui:instructions.place.change}} sur la ligne {{ui:instructions.tab.project}} en haut de la section,
+{{ui:instructions.place.change}} sur la carte {{ui:instructions.tab.project}} en haut de la section,
 choisit l’emplacement et clique sur {{ui:instructions.place.apply}}.
 
 Pour faire passer dans Sillage un projet qui lit les fichiers de son dépôt, utilise
@@ -76,7 +96,9 @@ revenir au mode dépôt à tout moment.
 
 Demande à un agent de revoir les consignes (« ajoute qu’on utilise pnpm ») : il les lit et les réécrit
 avec ses outils de consignes. La partie d’un projet peut être écrite ainsi quand le projet garde ses
-consignes dans Sillage ; la partie globale seulement depuis la conversation d’un administrateur. En
+consignes dans Sillage ; ta partie personnelle depuis n’importe laquelle de tes conversations
+(« dans toutes mes conversations, explique le jargon ») ; la partie globale seulement depuis la
+conversation d’un administrateur. En
 mode dépôt, l’agent modifie le fichier du dépôt avec ses propres outils. Ces outils se coupent avec la
 famille {{ui:agentTools.family.instructions}}, voir [outils des agents](agent-tools.md).
 
@@ -128,6 +150,9 @@ Les conversations hors projet ([discussions personnelles](personal-discussions.m
 elles, partagée entre elles et privée à ton compte. Ouvre {{ui:discussions.memory}} dans l’espace
 Discussions, relis ou modifie les notes, crées-en une avec {{ui:discussions.memory.add}}, et consulte les
 {{ui:discussions.memory.history}}, celles des agents comprises.
+
+La mémoire personnelle n’atteint que les discussions personnelles. Une règle que tu veux dans toutes
+tes conversations, projets compris, va dans tes consignes personnelles.
 
 > [!TIP]
 > Consignes ou mémoire ? Les consignes sont des règles que tu fixes et veux voir suivies. La mémoire,

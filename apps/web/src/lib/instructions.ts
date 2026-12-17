@@ -20,10 +20,11 @@ export function placeOf(data: ProjectInstructionsDto): InstructionsPlace {
 }
 
 /**
- * SILLAGE.md global and project sections. Reread on every opening instead of long caching because
- * agents may have added instructions through MCP since the last visit.
+ * SILLAGE.md global, personal and project sections. Reread on every opening instead of long caching
+ * because agents may have added instructions through MCP since the last visit.
  */
 const GLOBAL_KEY = ['instructions', 'global']
+const PERSONAL_KEY = ['instructions', 'personal']
 const projectKey = (projectId: string) => ['instructions', 'project', projectId]
 
 export function useGlobalInstructions() {
@@ -38,6 +39,22 @@ export function useSaveGlobalInstructions() {
   return useMutation({
     mutationFn: (content: string) => api.put<InstructionsDto>('/api/instructions', { content }),
     onSuccess: (data) => queryClient.setQueryData(GLOBAL_KEY, data),
+  })
+}
+
+/** The signed-in account's own section, which follows it into all its conversations. */
+export function usePersonalInstructions() {
+  return useQuery({
+    queryKey: PERSONAL_KEY,
+    queryFn: () => api.get<InstructionsDto>('/api/instructions/personal'),
+  })
+}
+
+export function useSavePersonalInstructions() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (content: string) => api.put<InstructionsDto>('/api/instructions/personal', { content }),
+    onSuccess: (data) => queryClient.setQueryData(PERSONAL_KEY, data),
   })
 }
 

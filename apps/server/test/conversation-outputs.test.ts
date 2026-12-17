@@ -206,18 +206,18 @@ test('files outside projects open while the admin setting is on, and refusals na
 test('agents are told where to put the files they make, and how far links reach', async (t) => {
   const h = await harness(t)
   const dir = ensureConversationOutputsDir(h.root, 'private-session')
-  const appendix = instructionsAppendix(h.db, { projectId: 'private', mode: 'repo', sillageMcp: false, outputsDir: dir }) ?? ''
+  const appendix = instructionsAppendix(h.db, { projectId: 'private', userId: null, mode: 'repo', sillageMcp: false, outputsDir: dir }) ?? ''
   assert.ok(appendix.includes(`\`${dir}\``), appendix)
   assert.match(appendix, /\$SILLAGE_OUTPUT_DIR/)
   assert.match(appendix, /cite its path instead of pasting its content/)
   assert.match(appendix, /anywhere else|wherever the file is/)
   writeAppSettings(h.db, { outsideFiles: false })
-  const closed = instructionsAppendix(h.db, { projectId: 'private', mode: 'repo', sillageMcp: false, outputsDir: dir }) ?? ''
+  const closed = instructionsAppendix(h.db, { projectId: 'private', userId: null, mode: 'repo', sillageMcp: false, outputsDir: dir }) ?? ''
   assert.match(closed, /"Files outside projects" \(Settings › Files\)/)
   assert.match(closed, /copy it to the outputs folder/)
   // Angle brackets every time, on the real folder: a bare path ends at its first space.
   assert.ok(appendix.includes(`![description](<${join(dir, 'screenshot.png')}>)`), appendix)
   assert.doesNotMatch(closed, /copy it into your working directory/)
   // Without a folder (probes), copies go to the working directory.
-  assert.match(instructionsAppendix(h.db, { projectId: 'private', mode: 'repo', sillageMcp: false }) ?? '', /copy it into your working directory/)
+  assert.match(instructionsAppendix(h.db, { projectId: 'private', userId: null, mode: 'repo', sillageMcp: false }) ?? '', /copy it into your working directory/)
 })

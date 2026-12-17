@@ -22,6 +22,7 @@ import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerInstructionRoutes } from '../src/http/routes/instructions.js'
+import { instructionsAppendix } from '../src/instructions/store.js'
 import { registerMcpRoutes } from '../src/http/routes/mcp.js'
 import { registerMemoryRoutes } from '../src/http/routes/memory.js'
 import { registerFileRoutes } from '../src/http/routes/files.js'
@@ -424,6 +425,12 @@ test('instructions and memory follow the same rule through the interface', async
   assert.equal((await call('owner', 'PATCH', '/api/projects/shared/instructions', { content: 'x' })).status, 200)
   assert.equal((await call('owner', 'PUT', '/api/projects/shared/memory/note.md', { content: 'x' })).status, 204)
   assert.equal((await call('admin', 'PATCH', '/api/projects/private/instructions', { content: 'x' })).code, 'project_not_found')
+
+  // Personal instructions are the account's own: every account writes its section, and reads no other's.
+  assert.equal((await call('member', 'PUT', '/api/instructions/personal', { content: '- Member rule.' })).status, 200)
+  const personal = async (user: string) => ((await call(user, 'GET', '/api/instructions/personal')).body as { content: string }).content
+  assert.equal(await personal('member'), '- Member rule.')
+  for (const user of ['admin', 'owner']) assert.equal(await personal(user), '', user)
 })
 
 test('agent tools answer like the interface for the account their session runs for', async (t) => {
@@ -439,6 +446,12 @@ test('agent tools answer like the interface for the account their session runs f
   assert.equal(tool('c-member', 'write_instructions', { content: 'Replaced.' }).isError, true)
   // Global instructions: neither is an administrator.
   assert.match(out(tool('c-owner', 'edit_instructions', { scope: 'global', old_text: '', new_text: 'x' })), /Only administrators/)
+  // Personal instructions: each session reaches its own account's section, which only that account's sessions receive.
+  assert.equal(tool('c-member', 'edit_instructions', { scope: 'personal', old_text: '', new_text: '- Member rule.' }).isError, undefined)
+  assert.match(out(tool('c-owner', 'read_instructions', { scope: 'personal' })), /empty/)
+  const prompt = (userId: string) => instructionsAppendix(db, { projectId: 'shared', userId, mode: 'sillage', sillageMcp: true }) ?? ''
+  assert.match(prompt('member'), /Member rule/)
+  assert.doesNotMatch(prompt('owner'), /Member rule/)
 
   // Project image: same owner, and a member's session is not even asked to set one.
   const logo = join(dir, 'logo.svg')

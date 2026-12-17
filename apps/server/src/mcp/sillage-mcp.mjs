@@ -256,6 +256,8 @@ const MAX_MEMORY_FILE_CHARS = 100000
 
 /** Must match protocol `REPO_INSTRUCTION_FILES`. */
 const REPO_INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md']
+/** Must match protocol `PERSONAL_INSTRUCTIONS_PREFIX`: an account's personal SILLAGE.md row is `user:<id>`. */
+const PERSONAL_INSTRUCTIONS_PREFIX = 'user:'
 
 const log = (msg) => process.stderr.write(`[sillage-mcp] ${msg}\n`)
 const send = (payload) => process.stdout.write(`${JSON.stringify(payload)}\n`)
@@ -1184,15 +1186,15 @@ const TOOLS = [
   {
     name: 'read_instructions',
     description:
-      "Read SILLAGE.md, the project or global user instructions injected into each session across CLIs. Your prompt contains the version from session startup; read the current version before editing.",
+      "Read SILLAGE.md, the project, personal or global user instructions injected into each session across CLIs. Your prompt contains the version from session startup; read the current version before editing.",
     inputSchema: {
       type: 'object',
       properties: {
         scope: {
           type: 'string',
-          enum: ['project', 'global'],
+          enum: ['project', 'personal', 'global'],
           description:
-            "`project` (default) for this project; `global` for all projects. Global writes require an administrator account, project writes the project owner's.",
+            "`project` for this project (default in a project); `personal` for every conversation of the account this session runs for, in any project (default in a personal discussion); `global` for every account's sessions. Personal writes are the account's own, project writes the project owner's, global writes require an administrator account.",
         },
       },
     },
@@ -1212,9 +1214,9 @@ const TOOLS = [
         replace_all: { type: 'boolean', description: 'Replace every occurrence. Defaults to false.' },
         scope: {
           type: 'string',
-          enum: ['project', 'global'],
+          enum: ['project', 'personal', 'global'],
           description:
-            "`project` (default) for this project; `global` for all projects. Global writes require an administrator account, project writes the project owner's.",
+            "`project` for this project (default in a project); `personal` for every conversation of the account this session runs for, in any project (default in a personal discussion); `global` for every account's sessions. Personal writes are the account's own, project writes the project owner's, global writes require an administrator account.",
         },
       },
       required: ['old_text', 'new_text'],
@@ -1230,9 +1232,9 @@ const TOOLS = [
         content: { type: 'string', description: 'Full new content in Markdown. Empty to clear it.' },
         scope: {
           type: 'string',
-          enum: ['project', 'global'],
+          enum: ['project', 'personal', 'global'],
           description:
-            "`project` (default) for this project; `global` for all projects. Global writes require an administrator account, project writes the project owner's.",
+            "`project` for this project (default in a project); `personal` for every conversation of the account this session runs for, in any project (default in a personal discussion); `global` for every account's sessions. Personal writes are the account's own, project writes the project owner's, global writes require an administrator account.",
         },
       },
       required: ['content'],
@@ -2811,6 +2813,11 @@ function projectInstructionsMode() {
   return { mode: hasFile ? 'repo' : 'sillage', chosen: false }
 }
 
+/** Account this session acts for: the global mode's account, else the one that opened the conversation. */
+function actingAccountId() {
+  return USER?.id ?? (CURRENT_CONVERSATION ? db.prepare('SELECT user_id AS userId FROM conversations WHERE id = ?').get(CURRENT_CONVERSATION)?.userId : null) ?? null
+}
+
 /**
  * Whether the acting account owns the served project. Project configuration (instructions, image)
  * belongs to its owner; members of a shared project work in it without changing it. Agent-side
@@ -2818,7 +2825,7 @@ function projectInstructionsMode() {
  */
 function actingAccountOwnsProject() {
   if (!callScope().projectId) return false
-  const actor = USER?.id ?? (CURRENT_CONVERSATION ? db.prepare('SELECT user_id AS userId FROM conversations WHERE id = ?').get(CURRENT_CONVERSATION)?.userId : null)
+  const actor = actingAccountId()
   const owner = db.prepare('SELECT owner_id AS ownerId FROM projects WHERE id = ?').get(callScope().projectId)?.ownerId
   return Boolean(actor) && actor === owner
 }
@@ -2836,17 +2843,17 @@ function conversationOwnerIsAdmin() {
 }
 
 /** Target SILLAGE.md section as stored in the database. */
-function readInstructionsRow(projectId) {
+function readInstructionsRow(target) {
   return db
     .prepare('SELECT content, updated_at AS updatedAt FROM instructions WHERE id = ?')
-    .get(projectId ?? 'global')
+    .get(target.id)
 }
 
 /** Rewrites SILLAGE.md sections from their current version inside a transaction: edits computed before another session's change must not erase it. `transform` returns new content or an error string inside `{ error }`. */
-function saveInstructions(projectId, transform, fixMode) {
+function saveInstructions(target, transform) {
+  const { id, projectId, userId, fixMode } = target
   const write = writeDb()
   return write.transaction(() => {
-    const id = projectId ?? 'global'
     const current = write.prepare('SELECT content FROM instructions WHERE id = ?').get(id)
     const result = transform(current?.content ?? '')
     if (typeof result !== 'string') return result
@@ -2859,14 +2866,14 @@ function saveInstructions(projectId, transform, fixMode) {
     write
       .prepare(
         `INSERT INTO instructions
-           (id, project_id, content, updated_at, updated_by_user_id, updated_by_conversation_id)
-         VALUES (?, ?, ?, ?, ?, ?)
+           (id, project_id, user_id, content, updated_at, updated_by_user_id, updated_by_conversation_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET
            content = excluded.content, updated_at = excluded.updated_at,
            updated_by_user_id = excluded.updated_by_user_id,
            updated_by_conversation_id = excluded.updated_by_conversation_id`,
       )
-      .run(id, projectId, result, Date.now(), USER?.id ?? null, CURRENT_CONVERSATION || null)
+      .run(id, projectId, userId, result, Date.now(), USER?.id ?? null, CURRENT_CONVERSATION || null)
     if (fixMode) {
       write
         .prepare(`UPDATE projects SET instructions_mode = 'sillage' WHERE id = ? AND instructions_mode IS NULL`)
@@ -2881,7 +2888,15 @@ function saveInstructions(projectId, transform, fixMode) {
 
 /** Requested scope or rejection returned unchanged. `writing` distinguishes globally readable sections, matching the interface. */
 function instructionsTarget(args, writing) {
-  const scope = args?.scope === 'global' || (PERSONAL && !callScope().projectId) ? 'global' : 'project'
+  const requested = args?.scope === 'global' || args?.scope === 'personal' ? args.scope : 'project'
+  // A personal discussion has no project section: its default is the account's own.
+  const scope = requested === 'project' && PERSONAL && !callScope().projectId ? 'personal' : requested
+  if (scope === 'personal') {
+    const userId = actingAccountId()
+    if (!userId) return { refusal: 'No account is attached to this session: personal SILLAGE.md instructions have no owner here.' }
+    // Its own account's only: the section is read and written for the account the session runs for.
+    return { scope, id: `${PERSONAL_INSTRUCTIONS_PREFIX}${userId}`, projectId: null, userId, fixMode: false }
+  }
   if (scope === 'global') {
     if (writing && !(USER ? Boolean(USER.admin) : conversationOwnerIsAdmin())) {
       return {
@@ -2889,14 +2904,14 @@ function instructionsTarget(args, writing) {
           "Global SILLAGE.md instructions enter every session on this instance. Only administrators can edit them, and this conversation does not belong to one. Use project scope (`scope: project`), or ask the user to make the change themselves.",
       }
     }
-    return { scope, projectId: null, fixMode: false }
+    return { scope, id: 'global', projectId: null, userId: null, fixMode: false }
   }
 
   const { mode, chosen } = projectInstructionsMode()
   if (mode === 'repo') {
     return {
       refusal:
-        "This project keeps instructions in its repository's `AGENTS.md` or `CLAUDE.md`: read and edit them with your file tools. SILLAGE.md tools apply only to global instructions (`scope: global`).",
+        "This project keeps instructions in its repository's `AGENTS.md` or `CLAUDE.md`: read and edit them with your file tools. SILLAGE.md tools apply only to the user's personal instructions (`scope: personal`) and to global ones (`scope: global`).",
     }
   }
   if (writing && !actingAccountOwnsProject()) {
@@ -2905,10 +2920,10 @@ function instructionsTarget(args, writing) {
         "This project's SILLAGE.md section belongs to the project owner, and this session runs for another account. Tell the user: the owner can record the instruction, here or in the project page.",
     }
   }
-  return { scope, projectId: callScope().projectId, fixMode: !chosen }
+  return { scope, id: callScope().projectId, projectId: callScope().projectId, userId: null, fixMode: !chosen }
 }
 
-const scopeLabel = (scope) => (scope === 'global' ? 'global section' : 'project section')
+const scopeLabel = (scope) => `${scope} section`
 
 /** Memory notes, index first. */
 function memoryFiles() {
@@ -4039,7 +4054,7 @@ async function callTool(name, args) {
   if (name === 'read_instructions') {
     const target = instructionsTarget(args, false)
     if (target.refusal) return { ...text(target.refusal), isError: true }
-    const row = readInstructionsRow(target.projectId)
+    const row = readInstructionsRow(target)
     if (!row?.content.trim()) return text(`SILLAGE.md, ${scopeLabel(target.scope)}: empty.`)
     return text(`SILLAGE.md, ${scopeLabel(target.scope)} (${row.content.length} characters):\n\n${row.content}`)
   }
@@ -4074,7 +4089,7 @@ async function callTool(name, args) {
       }
     }
 
-    const result = saveInstructions(target.projectId, transform, target.fixMode)
+    const result = saveInstructions(target, transform)
     if (result.error) return { ...text(result.error), isError: true }
     return text(
       `SILLAGE.md updated (${scopeLabel(target.scope)}, ${result.content.length} characters). Applies to sessions starting afterward across CLIs (OpenCode from its next message); the user sees the change in Sillage.`,

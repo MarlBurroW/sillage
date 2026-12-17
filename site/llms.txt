@@ -46,7 +46,7 @@ The user guide below explains what Sillage can do and where each setting lives i
 
 ## Context and tools for agents
 
-- [Give agents shared instructions and a project memory](https://usesillage.dev/guide/instructions-and-memory.md): Write the rules every agent follows, global and per project, and review what agents have learned about a project.
+- [Give agents shared instructions and a project memory](https://usesillage.dev/guide/instructions-and-memory.md): Write the rules every agent follows, for you, for everyone and per project, and review what agents have learned about a project.
 - [Manage the skill library](https://usesillage.dev/guide/skills.md): Keep skills for your agents, global or per project, install and update them from git sources and skills.sh, and let agents propose the ones they need.
 - [Connect MCP servers](https://usesillage.dev/guide/mcp-servers.md): Declare an integration once, for the whole instance or one project, and every agent that should use it gets it.
 - [Store secrets and give agents Git access](https://usesillage.dev/guide/secrets-and-git.md): Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.

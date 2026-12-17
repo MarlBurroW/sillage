@@ -1,13 +1,13 @@
 # Give agents shared instructions and a project memory
 
-> Write the rules every agent follows, global and per project, and review what agents have learned about a project.
+> Write the rules every agent follows, for you, for everyone and per project, and review what agents have learned about a project.
 
 - Where: **Settings › Instructions** (address in Sillage `/settings/consignes`)
 - Where: **Project settings › Instructions** (address in Sillage `/p/:project?section=instructions`)
 - Where: **Project settings › Memory** (address in Sillage `/p/:project?section=memory`)
 - Where: **Instructions**
 - Where: **Personal memory** (address in Sillage `/discussions/memory`)
-- Who: Global instructions, an administrator. A project's instructions and memory, its owner; members read them. Personal memory, each account.
+- Who: Global instructions, an administrator. A project's instructions and memory, its owner; members read them. Personal instructions and memory, each account.
 - Editions: Desktop and Server
 
 Two things shape what every agent knows before it starts working. **Instructions** are the rules you
@@ -20,13 +20,30 @@ Agents see the instructions as a file named SILLAGE.md, which gives them the wei
 AGENTS.md. No such file exists in your repository or anywhere on disk: the text lives in Sillage's
 database, and nothing is added to your repository.
 
-## Write the global instructions
+Instructions come in three kinds, each shown as a card with its own icon wherever you edit them, in
+the order agents receive them: **All projects** (a globe), **For you**
+(a person) and the project's (a folder). Each card gives the length of its text, or
+**Empty**.
 
-Global instructions reach every session of every project on the instance.
+## Write your personal instructions
 
-1. Open **Settings › Instructions**.
+Personal instructions follow your account into every conversation you open, on every project and
+with every CLI: how agents should talk to you, how you like to work. Each account has its own, and
+nobody else edits yours.
+
+1. Open **Settings › Instructions**: the **For you** card is selected.
 2. Write in the editor (Markdown, up to 40,000 characters), with the preview to check the result.
 3. Click **Save**.
+
+Agents receive them after the global instructions and before the project's. In a shared project, the
+sessions of each member receive that member's own.
+
+## Write the global instructions
+
+Global instructions reach every session of every project on the instance, whoever opens it.
+
+1. Open **Settings › Instructions** and select the **All projects** card.
+2. Write in the editor and click **Save**.
 
 Only administrators can edit them; everyone else reads them
 (**Only administrators can edit the global instructions.**). Under the editor, Sillage shows who edited last, a person or
@@ -38,7 +55,9 @@ A project's instructions come on top of the global ones, for that project only.
 
 1. Open **Project settings › Instructions**, or click the
    **Instructions** button in a conversation's header, which opens the same text in a
-   dialog with the tabs **This project** and **All projects**.
+   dialog with the three cards: **All projects**, **For you** and
+   **This project**. In settings, the third card, **Each project**,
+   only points here.
 2. Write the instructions and click **Save**.
 
 Only the project's owner can edit them. Members read them.
@@ -52,11 +71,12 @@ Each project chooses where its instructions live (**Project instructions**):
   arrives twice.
 - **In the repository**: the project's part is the repository's `AGENTS.md` (or `CLAUDE.md`),
   which you version with the code and which the CLIs read themselves. The editor edits that file
-  directly, and creates it on the first save. Sillage then adds only the global instructions.
+  directly, and creates it on the first save. Sillage then adds only the global and personal
+  instructions.
 
 When you create a project, the default **Based on the folder** picks the repository if it
 already has one of these files, Sillage otherwise. To switch later, the owner clicks
-**Change** on the **This project** row at the top of the
+**Change** on the **This project** card at the top of the
 section, picks the place and clicks **Apply**.
 
 To move a project that reads its repository files into Sillage, use
@@ -73,7 +93,8 @@ repository mode at any time.
 
 Ask an agent to revise the instructions ("add that we use pnpm") and it reads and rewrites them with
 its instruction tools. A project's part can be written this way when the project keeps its
-instructions in Sillage; the global part only from an administrator's conversation. In repository
+instructions in Sillage; your personal part from any of your conversations ("in all my
+conversations, explain the jargon"); the global part only from an administrator's conversation. In repository
 mode the agent edits the repository file with its own tools. These tools can be switched off with the
 **Instructions** family, see [agent tools](agent-tools.md).
 
@@ -123,6 +144,9 @@ Conversations outside any project ([personal discussions](personal-discussions.m
 their own, shared across them and private to your account. Open **Personal memory** in the
 Discussions space, review or edit notes, create one with **Add a memory**, and read the
 **Recent changes** of recent changes, agents' included.
+
+Personal memory only reaches personal discussions. A rule you want in all your conversations,
+projects included, belongs in your personal instructions.
 
 > [!TIP]
 > Instructions or memory? Instructions are rules you set and want followed. Memory is what agents

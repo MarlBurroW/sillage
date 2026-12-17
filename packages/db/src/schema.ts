@@ -127,9 +127,10 @@ export const projects = sqliteTable(
 )
 
 /**
- * SILLAGE.md: instructions maintained by Sillage, shared by Claude and Codex, injected into
- * each session's system prompt. One global row (`id` = `global`, no project) and one per
- * project (`id` = project ID).
+ * SILLAGE.md: instructions maintained by Sillage, shared by every CLI, injected into each
+ * session's system prompt. One global row (`id` = `global`), one per project (`id` = project ID)
+ * and one per account for its personal instructions (`id` = `user:<account ID>`, see
+ * `personalInstructionsId` in the protocol).
  *
  * Stored in the database rather than a file for the same reason as project images: the MCP
  * server, which rewrites it at an agent's request, only has database access.
@@ -137,6 +138,8 @@ export const projects = sqliteTable(
 export const instructions = sqliteTable('instructions', {
   id: text('id').primaryKey(),
   projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  /** Owner of a personal section: it leaves with the account. */
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
   content: text('content').notNull(),
   updatedAt: timestamp('updated_at').notNull(),
   /** Last editor: a person, or an agent session using the MCP tools. */

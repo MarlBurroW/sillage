@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Give agents shared instructions and a project memory: Sillage guide</title>
-  <meta name="description" content="Write the rules every agent follows, global and per project, and review what agents have learned about a project.">
+  <meta name="description" content="Write the rules every agent follows, for you, for everyone and per project, and review what agents have learned about a project.">
   <link rel="canonical" href="https://usesillage.dev/guide/instructions-and-memory.html">
   <link rel="alternate" type="text/markdown" href="instructions-and-memory.md">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/instructions-and-memory.html">
@@ -23,7 +23,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="fr_FR">
   <meta property="og:title" content="Give agents shared instructions and a project memory">
-  <meta property="og:description" content="Write the rules every agent follows, global and per project, and review what agents have learned about a project.">
+  <meta property="og:description" content="Write the rules every agent follows, for you, for everyone and per project, and review what agents have learned about a project.">
   <meta property="og:url" content="https://usesillage.dev/guide/instructions-and-memory.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -58,14 +58,14 @@
         <div class="guide-heading">
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-context">Context and tools for agents</a></p>
           <h1>Give agents shared instructions and a project memory</h1>
-          <p class="lede">Write the rules every agent follows, global and per project, and review what agents have learned about a project.</p>
+          <p class="lede">Write the rules every agent follows, for you, for everyone and per project, and review what agents have learned about a project.</p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
           <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Where to find it</span><span>Desktop and Server</span></button>
           <div id="guide-facts">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Instructions</span></span></li><li><span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Instructions</span></span></li><li><span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Memory</span></span></li><li><span class="ui-path"><span class="ui">Instructions</span></span></li><li><span class="ui-path"><span class="ui">Personal memory</span></span></li></ul></div>
-          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Global instructions, an administrator. A project's instructions and memory, its owner; members read them. Personal memory, each account.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Global instructions, an administrator. A project's instructions and memory, its owner; members read them. Personal instructions and memory, each account.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
           </div>
         </aside>
       </div>
@@ -74,7 +74,7 @@
       <nav class="guide-nav" aria-label="Guide pages">
         <div class="guide-search-slot"></div>
         <details class="guide-nav-fold" name="guide-menu"><summary>Guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group" open><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html" aria-current="page">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details>
-        <details class="guide-section-fold" name="guide-menu"><summary>On this page</summary><ol><li><a href="#write-the-global-instructions">Write the global instructions</a></li><li><a href="#write-a-project-s-instructions">Write a project's instructions</a></li><li><a href="#let-an-agent-edit-the-instructions">Let an agent edit the instructions</a></li><li><a href="#when-a-change-reaches-agents">When a change reaches agents</a></li><li><a href="#review-and-correct-a-project-s-memory">Review and correct a project's memory</a></li><li><a href="#personal-memory">Personal memory</a></li></ol></details>
+        <details class="guide-section-fold" name="guide-menu"><summary>On this page</summary><ol><li><a href="#write-your-personal-instructions">Write your personal instructions</a></li><li><a href="#write-the-global-instructions">Write the global instructions</a></li><li><a href="#write-a-project-s-instructions">Write a project's instructions</a></li><li><a href="#let-an-agent-edit-the-instructions">Let an agent edit the instructions</a></li><li><a href="#when-a-change-reaches-agents">When a change reaches agents</a></li><li><a href="#review-and-correct-a-project-s-memory">Review and correct a project's memory</a></li><li><a href="#personal-memory">Personal memory</a></li></ol></details>
         <div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group" open><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html" aria-current="page">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group"><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div>
       </nav>
       <article class="guide-article">
@@ -87,12 +87,26 @@ Antigravity and Copilot all receive the same text.</p>
 <p>Agents see the instructions as a file named SILLAGE.md, which gives them the weight of a CLAUDE.md or
 AGENTS.md. No such file exists in your repository or anywhere on disk: the text lives in Sillage's
 database, and nothing is added to your repository.</p>
-<h2 id="write-the-global-instructions" data-alternate="ecrire-les-consignes-globales">Write the global instructions<a class="anchor" href="#write-the-global-instructions" aria-label="Link to this section">#</a></h2>
-<p>Global instructions reach every session of every project on the instance.</p>
+<p>Instructions come in three kinds, each shown as a card with its own icon wherever you edit them, in
+the order agents receive them: <span class="ui-path"><span class="ui">All projects</span></span> (a globe), <span class="ui-path"><span class="ui">For you</span></span>
+(a person) and the project's (a folder). Each card gives the length of its text, or
+<span class="ui-path"><span class="ui">Empty</span></span>.</p>
+<h2 id="write-your-personal-instructions" data-alternate="ecrire-tes-consignes-personnelles">Write your personal instructions<a class="anchor" href="#write-your-personal-instructions" aria-label="Link to this section">#</a></h2>
+<p>Personal instructions follow your account into every conversation you open, on every project and
+with every CLI: how agents should talk to you, how you like to work. Each account has its own, and
+nobody else edits yours.</p>
 <ol>
-<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Instructions</span></span>.</li>
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Instructions</span></span>: the <span class="ui-path"><span class="ui">For you</span></span> card is selected.</li>
 <li>Write in the editor (Markdown, up to 40,000 characters), with the preview to check the result.</li>
 <li>Click <span class="ui-path"><span class="ui">Save</span></span>.</li>
+</ol>
+<p>Agents receive them after the global instructions and before the project's. In a shared project, the
+sessions of each member receive that member's own.</p>
+<h2 id="write-the-global-instructions" data-alternate="ecrire-les-consignes-globales">Write the global instructions<a class="anchor" href="#write-the-global-instructions" aria-label="Link to this section">#</a></h2>
+<p>Global instructions reach every session of every project on the instance, whoever opens it.</p>
+<ol>
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Instructions</span></span> and select the <span class="ui-path"><span class="ui">All projects</span></span> card.</li>
+<li>Write in the editor and click <span class="ui-path"><span class="ui">Save</span></span>.</li>
 </ol>
 <p>Only administrators can edit them; everyone else reads them
 (<span class="ui-path"><span class="ui ui-long">Only administrators can edit the global instructions.</span></span>). Under the editor, Sillage shows who edited last, a person or
@@ -102,7 +116,9 @@ a session.</p>
 <ol>
 <li>Open <span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Instructions</span></span>, or click the
 <span class="ui-path"><span class="ui">Instructions</span></span> button in a conversation's header, which opens the same text in a
-dialog with the tabs <span class="ui-path"><span class="ui">This project</span></span> and <span class="ui-path"><span class="ui">All projects</span></span>.</li>
+dialog with the three cards: <span class="ui-path"><span class="ui">All projects</span></span>, <span class="ui-path"><span class="ui">For you</span></span> and
+<span class="ui-path"><span class="ui">This project</span></span>. In settings, the third card, <span class="ui-path"><span class="ui">Each project</span></span>,
+only points here.</li>
 <li>Write the instructions and click <span class="ui-path"><span class="ui">Save</span></span>.</li>
 </ol>
 <p>Only the project's owner can edit them. Members read them.</p>
@@ -114,11 +130,12 @@ repository's <code>CLAUDE.md</code> and <code>AGENTS.md</code> are ignored by ag
 arrives twice.</li>
 <li><span class="ui-path"><span class="ui">In the repository</span></span>: the project's part is the repository's <code>AGENTS.md</code> (or <code>CLAUDE.md</code>),
 which you version with the code and which the CLIs read themselves. The editor edits that file
-directly, and creates it on the first save. Sillage then adds only the global instructions.</li>
+directly, and creates it on the first save. Sillage then adds only the global and personal
+instructions.</li>
 </ul>
 <p>When you create a project, the default <span class="ui-path"><span class="ui">Based on the folder</span></span> picks the repository if it
 already has one of these files, Sillage otherwise. To switch later, the owner clicks
-<span class="ui-path"><span class="ui">Change</span></span> on the <span class="ui-path"><span class="ui">This project</span></span> row at the top of the
+<span class="ui-path"><span class="ui">Change</span></span> on the <span class="ui-path"><span class="ui">This project</span></span> card at the top of the
 section, picks the place and clicks <span class="ui-path"><span class="ui">Apply</span></span>.</p>
 <p>To move a project that reads its repository files into Sillage, use
 <span class="ui-path"><span class="ui ui-long">Move these instructions into Sillage</span></span>: Sillage copies the files' text into the project's instructions and
@@ -132,7 +149,8 @@ them: if you keep instructions in Sillage and the repository holds such a file, 
 <h2 id="let-an-agent-edit-the-instructions" data-alternate="laisser-un-agent-modifier-les-consignes">Let an agent edit the instructions<a class="anchor" href="#let-an-agent-edit-the-instructions" aria-label="Link to this section">#</a></h2>
 <p>Ask an agent to revise the instructions (&quot;add that we use pnpm&quot;) and it reads and rewrites them with
 its instruction tools. A project's part can be written this way when the project keeps its
-instructions in Sillage; the global part only from an administrator's conversation. In repository
+instructions in Sillage; your personal part from any of your conversations (&quot;in all my
+conversations, explain the jargon&quot;); the global part only from an administrator's conversation. In repository
 mode the agent edits the repository file with its own tools. These tools can be switched off with the
 <span class="ui-path"><span class="ui">Instructions</span></span> family, see <a href="agent-tools.html">agent tools</a>.</p>
 <h2 id="when-a-change-reaches-agents" data-alternate="quand-un-changement-atteint-les-agents">When a change reaches agents<a class="anchor" href="#when-a-change-reaches-agents" aria-label="Link to this section">#</a></h2>
@@ -173,6 +191,8 @@ through Sillage's memory tools. Memory tools stay available whatever your
 their own, shared across them and private to your account. Open <span class="ui-path"><span class="ui">Personal memory</span></span> in the
 Discussions space, review or edit notes, create one with <span class="ui-path"><span class="ui">Add a memory</span></span>, and read the
 <span class="ui-path"><span class="ui">Recent changes</span></span> of recent changes, agents' included.</p>
+<p>Personal memory only reaches personal discussions. A rule you want in all your conversations,
+projects included, belongs in your personal instructions.</p>
 <aside class="callout callout-tip" data-label="Tip">
 <p>Instructions or memory? Instructions are rules you set and want followed. Memory is what agents
 learn on the way. A rule you want every agent to follow belongs in the instructions, not in memory.</p>
@@ -184,7 +204,7 @@ learn on the way. A rule you want every agent to follow belongs in the instructi
           <p class="guide-tools"><a href="instructions-and-memory.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/instructions-and-memory.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
         </footer>
       </article>
-      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#write-the-global-instructions">Write the global instructions</a></li><li><a href="#write-a-project-s-instructions">Write a project's instructions</a></li><li><a href="#let-an-agent-edit-the-instructions">Let an agent edit the instructions</a></li><li><a href="#when-a-change-reaches-agents">When a change reaches agents</a></li><li><a href="#review-and-correct-a-project-s-memory">Review and correct a project's memory</a></li><li><a href="#personal-memory">Personal memory</a></li></ol></div></aside>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#write-your-personal-instructions">Write your personal instructions</a></li><li><a href="#write-the-global-instructions">Write the global instructions</a></li><li><a href="#write-a-project-s-instructions">Write a project's instructions</a></li><li><a href="#let-an-agent-edit-the-instructions">Let an agent edit the instructions</a></li><li><a href="#when-a-change-reaches-agents">When a change reaches agents</a></li><li><a href="#review-and-correct-a-project-s-memory">Review and correct a project's memory</a></li><li><a href="#personal-memory">Personal memory</a></li></ol></div></aside>
     </div>
   </main>
   <button type="button" class="guide-search-open" aria-haspopup="dialog" hidden>

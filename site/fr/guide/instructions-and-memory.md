@@ -1,13 +1,13 @@
 # Donner aux agents des consignes partagées et une mémoire de projet
 
-> Écris les règles que suivent tous les agents, globales et par projet, et relis ce que les agents ont appris sur un projet.
+> Écris les règles que suivent tous les agents, pour toi, pour tout le monde et par projet, et relis ce que les agents ont appris sur un projet.
 
 - Où : **Réglages › Consignes** (adresse dans Sillage `/settings/consignes`)
 - Où : **Réglages du projet › Consignes** (adresse dans Sillage `/p/:project?section=instructions`)
 - Où : **Réglages du projet › Mémoire** (adresse dans Sillage `/p/:project?section=memory`)
 - Où : **Consignes**
 - Où : **Mémoire personnelle** (adresse dans Sillage `/discussions/memory`)
-- Qui : Consignes globales, un administrateur. Consignes et mémoire d’un projet, son propriétaire ; les membres les lisent. Mémoire personnelle, chaque compte.
+- Qui : Consignes globales, un administrateur. Consignes et mémoire d’un projet, son propriétaire ; les membres les lisent. Consignes et mémoire personnelles, chaque compte.
 - Éditions : Desktop et Server
 
 Deux choses déterminent ce que chaque agent sait avant de se mettre au travail. Les **consignes** sont
@@ -20,13 +20,31 @@ Les agents voient les consignes comme un fichier nommé SILLAGE.md, ce qui leur 
 CLAUDE.md ou d’un AGENTS.md. Ce fichier n’existe ni dans ton dépôt ni ailleurs sur le disque : le texte
 vit dans la base de données de Sillage, et rien n’est ajouté à ton dépôt.
 
-## Écrire les consignes globales
+Il existe trois sortes de consignes, chacune présentée par une carte avec son icône partout où tu les
+modifies, dans l’ordre où les agents les reçoivent : **Tous les projets** (un globe),
+**Pour toi** (une silhouette) et celles du projet (un dossier). Chaque carte donne
+la longueur de son texte, ou **Vide**.
 
-Les consignes globales atteignent toutes les sessions de tous les projets de l’instance.
+## Écrire tes consignes personnelles
 
-1. Ouvre **Réglages › Consignes**.
+Tes consignes personnelles suivent ton compte dans toutes les conversations que tu ouvres, sur tous
+les projets et avec tous les CLI : comment les agents doivent te parler, comment tu aimes travailler.
+Chaque compte a les siennes, et personne d’autre ne modifie les tiennes.
+
+1. Ouvre **Réglages › Consignes** : la carte **Pour toi** est sélectionnée.
 2. Écris dans l’éditeur (Markdown, jusqu’à 40 000 caractères), avec l’aperçu pour vérifier le résultat.
 3. Clique sur **Enregistrer**.
+
+Les agents les reçoivent après les consignes globales et avant celles du projet. Dans un projet
+partagé, les sessions de chaque membre reçoivent les siennes.
+
+## Écrire les consignes globales
+
+Les consignes globales atteignent toutes les sessions de tous les projets de l’instance, quel que soit
+le compte qui les ouvre.
+
+1. Ouvre **Réglages › Consignes** et choisis la carte **Tous les projets**.
+2. Écris dans l’éditeur et clique sur **Enregistrer**.
 
 Seuls les administrateurs peuvent les modifier ; tous les autres les lisent
 (**Seuls les administrateurs modifient les consignes globales.**). Sous l’éditeur, Sillage indique qui a modifié en dernier, une
@@ -38,7 +56,9 @@ Les consignes d’un projet s’ajoutent aux globales, pour ce projet seulement.
 
 1. Ouvre **Réglages du projet › Consignes**, ou clique sur le bouton
    **Consignes** de l’en-tête d’une conversation, qui ouvre le même texte dans une
-   boîte de dialogue avec les onglets **Ce projet** et **Tous les projets**.
+   boîte de dialogue avec les trois cartes : **Tous les projets**,
+   **Pour toi** et **Ce projet**. Dans les réglages, la troisième
+   carte, **Chaque projet**, ne fait que renvoyer ici.
 2. Écris les consignes et clique sur **Enregistrer**.
 
 Seul le propriétaire du projet peut les modifier. Les membres les lisent.
@@ -53,11 +73,11 @@ Chaque projet choisit où vivent ses consignes (**Consignes du projet**) :
 - **Dans le dépôt** : la partie du projet est l’`AGENTS.md` (ou le `CLAUDE.md`) du dépôt,
   que tu versionnes avec le code et que les CLI lisent eux-mêmes. L’éditeur modifie ce fichier
   directement, et le crée au premier enregistrement. Sillage n’ajoute alors que les consignes
-  globales.
+  globales et personnelles.
 
 À la création d’un projet, le choix par défaut **Selon le dossier** prend le dépôt s’il a
 déjà un de ces fichiers, Sillage sinon. Pour changer ensuite, le propriétaire clique sur
-**Changer** sur la ligne **Ce projet** en haut de la section,
+**Changer** sur la carte **Ce projet** en haut de la section,
 choisit l’emplacement et clique sur **Appliquer**.
 
 Pour faire passer dans Sillage un projet qui lit les fichiers de son dépôt, utilise
@@ -75,7 +95,9 @@ revenir au mode dépôt à tout moment.
 
 Demande à un agent de revoir les consignes (« ajoute qu’on utilise pnpm ») : il les lit et les réécrit
 avec ses outils de consignes. La partie d’un projet peut être écrite ainsi quand le projet garde ses
-consignes dans Sillage ; la partie globale seulement depuis la conversation d’un administrateur. En
+consignes dans Sillage ; ta partie personnelle depuis n’importe laquelle de tes conversations
+(« dans toutes mes conversations, explique le jargon ») ; la partie globale seulement depuis la
+conversation d’un administrateur. En
 mode dépôt, l’agent modifie le fichier du dépôt avec ses propres outils. Ces outils se coupent avec la
 famille **Consignes**, voir [outils des agents](agent-tools.md).
 
@@ -127,6 +149,9 @@ Les conversations hors projet ([discussions personnelles](personal-discussions.m
 elles, partagée entre elles et privée à ton compte. Ouvre **Mémoire personnelle** dans l’espace
 Discussions, relis ou modifie les notes, crées-en une avec **Ajouter un souvenir**, et consulte les
 **Modifications récentes**, celles des agents comprises.
+
+La mémoire personnelle n’atteint que les discussions personnelles. Une règle que tu veux dans toutes
+tes conversations, projets compris, va dans tes consignes personnelles.
 
 > [!TIP]
 > Consignes ou mémoire ? Les consignes sont des règles que tu fixes et veux voir suivies. La mémoire,

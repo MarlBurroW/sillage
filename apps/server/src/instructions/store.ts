@@ -6,6 +6,7 @@ import { conversations, instructions, users, type Db, type InstructionsRow } fro
 import {
   MOCKUP_CDN_HOSTS,
   REPO_INSTRUCTION_FILES,
+  personalInstructionsId,
   type InstructionsAuthorDto,
   type InstructionsMode,
   type RepoInstructionFile,
@@ -13,7 +14,7 @@ import {
 } from '@sillage/protocol'
 import { outsideFilesAllowed } from '../settings/app-settings.js'
 
-/** SILLAGE.md reads, writes and CLI injection. Contents live in database rows, one `global` and one per project. MCP also writes independently (`edit_instructions` and `write_instructions` in `mcp/sillage-mcp.mjs`); both implementations must agree on row shape and mode resolution. */
+/** SILLAGE.md reads, writes and CLI injection. Contents live in database rows: one `global`, one per project and one per account (personal). MCP also writes independently (`edit_instructions` and `write_instructions` in `mcp/sillage-mcp.mjs`); both implementations must agree on row shape and mode resolution. */
 
 export const GLOBAL_INSTRUCTIONS_ID = 'global'
 
@@ -51,20 +52,26 @@ export function readInstructions(db: Db, projectId: string | null): Instructions
     .get()
 }
 
+/** An account's personal section, which follows it into every conversation it opens. */
+export function readPersonalInstructions(db: Db, userId: string): InstructionsRow | undefined {
+  return db.select().from(instructions).where(eq(instructions.id, personalInstructionsId(userId))).get()
+}
+
 export function writeInstructions(
   db: Db,
   projectId: string | null,
   content: string,
   userId: string,
 ): InstructionsRow {
-  const row: InstructionsRow = {
-    id: projectId ?? GLOBAL_INSTRUCTIONS_ID,
-    projectId,
-    content,
-    updatedAt: Date.now(),
-    updatedByUserId: userId,
-    updatedByConversationId: null,
-  }
+  return upsertInstructions(db, { id: projectId ?? GLOBAL_INSTRUCTIONS_ID, projectId, userId: null, content, updatedAt: Date.now(), updatedByUserId: userId, updatedByConversationId: null })
+}
+
+/** Only the account itself writes its personal section, through the interface or its sessions. */
+export function writePersonalInstructions(db: Db, userId: string, content: string): InstructionsRow {
+  return upsertInstructions(db, { id: personalInstructionsId(userId), projectId: null, userId, content, updatedAt: Date.now(), updatedByUserId: userId, updatedByConversationId: null })
+}
+
+function upsertInstructions(db: Db, row: InstructionsRow): InstructionsRow {
   db.insert(instructions)
     .values(row)
     .onConflictDoUpdate({
@@ -146,6 +153,8 @@ function mockupsForUser(outputsDir: string): string {
 
 interface AppendixInput {
   projectId: string | null
+  /** Account that opened the conversation: its personal section is injected. */
+  userId: string | null
   mode: InstructionsMode
   /** Whether agents have the MCP server's SILLAGE.md tools available. */
   sillageMcp: boolean
@@ -155,9 +164,10 @@ interface AppendixInput {
   outputsDir?: string
 }
 
-/** User instructions and response-language guidance added to system prompts. Include tool reminders even when both instruction sections are empty: agents need to learn they can maintain instructions, and MCP tools may not load immediately. */
+/** User instructions and response-language guidance added to system prompts. Include tool reminders even when every instruction section is empty: agents need to learn they can maintain instructions, and MCP tools may not load immediately. */
 export function instructionsAppendix(db: Db, input: AppendixInput): string | null {
   const global = readInstructions(db, null)?.content.trim() ?? ''
+  const personal = input.userId ? (readPersonalInstructions(db, input.userId)?.content.trim() ?? '') : ''
   const project =
     input.projectId && input.mode === 'sillage' ? (readInstructions(db, input.projectId)?.content.trim() ?? '') : ''
 
@@ -170,11 +180,17 @@ export function instructionsAppendix(db: Db, input: AppendixInput): string | nul
     // files whole unless told otherwise.
     filesForUser(input.outputsDir, outsideFilesAllowed(db)),
   ]
-  if (global || project) {
+  if (global || personal || project) {
     parts.push(
       "# SILLAGE.md\n\nUser instructions maintained in Sillage, shared by Claude, Codex, OpenCode, Grok, Antigravity and GitHub Copilot. They have the same authority as a CLAUDE.md or AGENTS.md file.",
     )
     if (global) parts.push(`## For all projects\n\n${global}`)
+    // Named after its account: in a shared project, the reader must not take one member's
+    // preferences for the project's rules.
+    if (personal) {
+      const name = db.select({ name: users.displayName }).from(users).where(eq(users.id, input.userId!)).get()?.name
+      parts.push(`## For ${name ?? 'this user'}, in all their conversations\n\n${personal}`)
+    }
     if (project) parts.push(`## For this project\n\n${project}`)
   }
 
@@ -184,10 +200,10 @@ export function instructionsAppendix(db: Db, input: AppendixInput): string | nul
   } else if (input.sillageMcp) {
     parts.push(
       input.projectId === null
-        ? "Use personal memory for durable preferences, ideas and decisions across independent discussions. Global SILLAGE.md instructions apply instance-wide: edit them only for an explicit request about global rules, using scope global and the account's permissions."
+        ? "Use personal memory for durable preferences, ideas and decisions across independent discussions. When the user sets a rule for all their conversations, projects included (how to address them, how agents should work with them), write it to their personal SILLAGE.md section with the `sillage` server's `edit_instructions` (scope personal, the default here). Global SILLAGE.md instructions apply instance-wide: edit them only for an explicit request about global rules, using scope global and the account's permissions."
         : input.mode === 'sillage'
-        ? "Read and edit SILLAGE.md as an instruction file using the `sillage` server's `read_instructions`, `edit_instructions` and `write_instructions` tools. When the user gives a durable instruction (a preference, convention or pitfall to avoid), or asks you to review these instructions, write it there so it applies to future sessions across CLIs. Do not store task-specific details there; facts learned during work belong in project memory."
-        : "This project's instructions live in its repository's `AGENTS.md` or `CLAUDE.md`: use your file tools to store project-specific instructions there. The `sillage` server's SILLAGE.md tools (`read_instructions`, `edit_instructions`, `write_instructions`) apply only to instructions shared by all projects.",
+        ? "Read and edit SILLAGE.md as an instruction file using the `sillage` server's `read_instructions`, `edit_instructions` and `write_instructions` tools. When the user gives a durable instruction (a preference, convention or pitfall to avoid), or asks you to review these instructions, write it there so it applies to future sessions across CLIs: in this project's section by default, or with scope personal when they want it in all their conversations, whatever the project. Do not store task-specific details there; facts learned during work belong in project memory."
+        : "This project's instructions live in its repository's `AGENTS.md` or `CLAUDE.md`: use your file tools to store project-specific instructions there. The `sillage` server's SILLAGE.md tools (`read_instructions`, `edit_instructions`, `write_instructions`) apply only to the user's personal section (scope personal, for all their conversations) and to instructions shared by all projects (scope global).",
     )
   }
 
