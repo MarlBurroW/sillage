@@ -963,6 +963,20 @@ export function registerConversationRoutes(
     return reply.status(202).send({ accepted: true })
   })
 
+  /**
+   * Allows once an action the automatic review denied (Codex `auto_review`), named by its review.
+   * Owner only, like sending a message: it ends in one. The new state arrives
+   * through the journal (`codex_auto_review_allowed`, then the message asking the agent to retry).
+   */
+  app.post('/api/conversations/:id/auto-review/:reviewId/allow', async (request, reply) => {
+    const user = requireUser(request)
+    const { id, reviewId } = request.params as { id: string; reviewId: string }
+    await loadWritable(id, user.id)
+
+    await sessions.allowDeniedAction(id, reviewId)
+    return reply.status(202).send({ accepted: true })
+  })
+
   /** Tail of a background shell's output, polled by the panel while a row is open. Reading only: project members may follow it. */
   app.get('/api/conversations/:id/background/:taskId/output', async (request) => {
     const user = requireUser(request)

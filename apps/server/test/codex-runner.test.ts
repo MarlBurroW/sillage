@@ -710,3 +710,78 @@ test('a side question samples the latest turn, journals only its tokens, and rea
   assert.equal(midTurn.params.expectedTurnId, 'turn-2')
   assert.equal(midTurn.params.allowInProgressTurn, true)
 })
+
+// Probed on codex-cli 0.178.0: the reviewer persists in the thread, and an omitted field keeps it.
+async function reviewerRun(t: import('node:test').TestContext, setting: '' | 'user' | 'auto_review', env: Record<string, string> = {}, resume = false) {
+  const transport = await fixture(t)
+  const state = context({ ...transport, processEnv: env, resumeSessionId: resume ? 'root' : null,
+    config: { ...DEFAULT_CODEX_CONFIG, approvalsReviewer: setting } })
+  const runner = new CodexRunner(state.ctx)
+  transport.onClose(() => runner.stop())
+  await runner.start()
+  const turn = (n: number) => runner.send(`fixture:${JSON.stringify({ notifications: [done(`turn-${n}`)] })}`, [], [], [])
+  const reviewers = async () => (await transport.records()).filter(record => record.method === 'turn/start').map(record => record.params.approvalsReviewer)
+  const thread = async () => (await transport.records()).find(record => record.method === 'thread/start' || record.method === 'thread/resume')
+  return { runner, turn, reviewers, thread }
+}
+
+test('the CLI default reviewer sends nothing to a thread that already runs with it', async t => {
+  const run = await reviewerRun(t, '')
+  await run.turn(1)
+  assert.equal((await run.thread()).params.approvalsReviewer, null)
+  assert.deepEqual(await run.reviewers(), [null])
+})
+
+test('a chosen reviewer goes with the thread and every turn', async t => {
+  const run = await reviewerRun(t, 'auto_review')
+  await run.turn(1)
+  await run.turn(2)
+  assert.equal((await run.thread()).params.approvalsReviewer, 'auto_review')
+  assert.deepEqual(await run.reviewers(), ['auto_review', 'auto_review'])
+})
+
+test('going back to the CLI default reviewer sends it once to undo the earlier choice', async t => {
+  const run = await reviewerRun(t, '', { FIXTURE_CLI_REVIEWER: 'user' })
+  assert.equal(await run.runner.applyConfig({ ...DEFAULT_CODEX_CONFIG, approvalsReviewer: 'auto_review' }), true)
+  await run.turn(1)
+  assert.equal(await run.runner.applyConfig({ ...DEFAULT_CODEX_CONFIG, approvalsReviewer: '' }), true)
+  await run.turn(2)
+  await run.turn(3)
+  assert.deepEqual(await run.reviewers(), ['auto_review', 'user', null])
+})
+
+test('a resumed thread left on automatic review returns to the reviewer config.toml names', async t => {
+  const leftOn = await reviewerRun(t, '', { FIXTURE_THREAD_REVIEWER: 'auto_review' }, true)
+  await leftOn.turn(1)
+  assert.deepEqual(await leftOn.reviewers(), ['user'])
+  const configured = await reviewerRun(t, '', { FIXTURE_THREAD_REVIEWER: 'auto_review', FIXTURE_CLI_REVIEWER: 'auto_review' }, true)
+  await configured.turn(1)
+  assert.deepEqual(await configured.reviewers(), [null])
+})
+
+test('a denial keeps its review on the notice, and allowing it sends the core event back to its thread', async t => {
+  const f = await runnerFixture(t)
+  const action = { type: 'command', source: 'unifiedExec', command: "zsh -lc 'touch /etc/x'", cwd: '/w' }
+  await f.emit([{ method: 'item/autoApprovalReview/completed', params: {
+    threadId: 'root', turnId: 'turn-1', startedAtMs: 10, completedAtMs: 20, reviewId: 'review-1', targetItemId: 'call1',
+    decisionSource: 'agent', review: { status: 'denied', riskLevel: 'high', userAuthorization: 'unknown', rationale: 'Writes /etc.' }, action,
+  } }, done()])
+  const notice = f.events.find(event => event.type === 'agent.notice' && event.code === 'codex_auto_review_denied')
+  assert.ok(notice?.type === 'agent.notice')
+  assert.equal(notice.id, 'auto-review-review-1')
+  assert.deepEqual(notice.details, { threadId: 'root', turnId: 'turn-1', reviewId: 'review-1', targetItemId: 'call1',
+    decisionSource: 'agent', riskLevel: 'high', userAuthorization: 'unknown', rationale: 'Writes /etc.', startedAtMs: 10, action })
+
+  assert.equal(await f.runner.allowDeniedAction(notice.details), true)
+  const call = (await f.records()).find(record => record.method === 'thread/approveGuardianDeniedAction')
+  assert.deepEqual(call.params, { threadId: 'root', event: {
+    id: 'review-1', target_item_id: 'call1', turn_id: 'turn-1', status: 'denied', risk_level: 'high', user_authorization: 'unknown',
+    rationale: 'Writes /etc.', decision_source: 'agent', started_at_ms: 10,
+    action: { type: 'command', source: 'unified_exec', command: "zsh -lc 'touch /etc/x'", cwd: '/w' },
+  } })
+  // Another thread's denial, or a notice from before the review was kept, reaches nothing.
+  assert.equal(await f.runner.allowDeniedAction({ ...(notice.details as object), threadId: 'other' }), false)
+  assert.equal(await f.runner.allowDeniedAction({ rationale: 'old', action }), false)
+  // No turn starts from the approval itself.
+  assert.equal((await f.records()).filter(record => record.method === 'turn/start').length, 1)
+})

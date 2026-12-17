@@ -1,4 +1,4 @@
-import { DETACHED_WORK_EVICTED_NOTICE } from './events.js'
+import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, DETACHED_WORK_EVICTED_NOTICE } from './events.js'
 import { USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE } from './usage-limit-resume.js'
 import type {
   AgentQuestion,
@@ -855,8 +855,23 @@ const THINKING_ENDED_BY = new Set<SillageEvent['type']>([
 ])
 
 /** Notice codes rendered inline rather than grouped under a collapsed “warnings” row. */
-// A Codex goal says what the agent pursues on its own across turns, and why it stopped.
-const PROMINENT_NOTICES = new Set<string>([USAGE_LIMIT_STOP_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, 'codex_goal'])
+// A Codex goal says what the agent pursues on its own across turns, and why it stopped. A denial
+// by the automatic review carries the button that allows the action anyway.
+const PROMINENT_NOTICES = new Set<string>([USAGE_LIMIT_STOP_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, 'codex_goal', AUTO_REVIEW_DENIED_NOTICE])
+
+/** The notice item of a review's denial: the runner names it after the review. */
+export const autoReviewNoticeId = (reviewId: string) => `auto-review-${reviewId}`
+
+/**
+ * State the thread adds to a denial's journaled details: `allowed` once the user allowed it,
+ * `stale` once the session runs another Codex thread, where the approval would mean nothing.
+ */
+export interface AutoReviewDenialState {
+  reviewId?: string
+  threadId?: string
+  allowed?: boolean
+  stale?: boolean
+}
 
 /**
  * Apply an event. Mutate state, then return it in a new object: deep-copying on every event is too
@@ -891,6 +906,13 @@ export function applyEvent(
 
   switch (event.type) {
     case 'session.started': {
+      // Another thread (a fork, a lost one started anew): its earlier denials can no longer be allowed.
+      state.items.forEach((item, index) => {
+        if (item.kind !== 'notice' || item.code !== AUTO_REVIEW_DENIED_NOTICE) return
+        const details = item.details as AutoReviewDenialState | undefined
+        if (!details?.threadId || details.threadId === event.agentSessionId || details.stale || details.allowed) return
+        replaceItem(state, index, { ...item, details: { ...details, stale: true } })
+      })
       // The CLI re-emits initialization when the model changes during a session: the only reliable
       // signal for marking the switch in the thread.
       const requested = event.requestedModel
@@ -1439,6 +1461,14 @@ export function applyEvent(
     }
 
     case 'agent.notice': {
+      // Not a line of its own: the denial it settles shows the new state.
+      if (event.code === AUTO_REVIEW_ALLOWED_NOTICE) {
+        const reviewId = (event.details as AutoReviewDenialState | undefined)?.reviewId
+        const index = reviewId ? findLastIndex(state.items, (item) => item.kind === 'notice' && item.id === autoReviewNoticeId(reviewId)) : -1
+        const denial = state.items[index]
+        if (denial?.kind === 'notice') replaceItem(state, index, { ...denial, details: { ...(denial.details as object), allowed: true } })
+        break
+      }
       const id = event.id ?? `notice-${seq}`
       const index = findLastIndex(state.items, (item) => item.kind === 'notice' && item.id === id)
       const item: NoticeItem = {

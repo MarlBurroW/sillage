@@ -213,6 +213,18 @@ export type CodexMode = z.infer<typeof codexModeSchema>
 export const codexNetworkAccessSchema = z.enum(['', 'on', 'off'])
 export type CodexNetworkAccess = z.infer<typeof codexNetworkAccessSchema>
 
+/**
+ * Who reviews the approval requests Codex raises (sandbox escapes, network access, MCP calls):
+ * `user` brings them to Sillage's permission cards, `auto_review` hands them to a reviewer
+ * sub-agent that allows or denies by risk, using quota of its own. The empty string
+ * (`CLI_DEFAULT`) sends nothing, so `approvals_reviewer` in config.toml or a managed requirement
+ * decides; Codex 0.176 made that `user` again after 0.175 had defaulted to `auto_review`. The
+ * protocol's third value, `guardian_subagent`, is the legacy name of `auto_review` and is not
+ * offered.
+ */
+export const codexApprovalsReviewerSchema = z.enum(['', 'user', 'auto_review'])
+export type CodexApprovalsReviewer = z.infer<typeof codexApprovalsReviewerSchema>
+
 export const codexConfigSchema = z.object({
   agent: z.literal('codex'),
   /** Empty means “CLI default model”, resolved at creation. */
@@ -220,6 +232,7 @@ export const codexConfigSchema = z.object({
   reasoningEffort: codexEffortSchema,
   collaborationMode: codexModeSchema.default('default'),
   askForApproval: codexApprovalConfigSchema,
+  approvalsReviewer: codexApprovalsReviewerSchema.default(''),
   sandbox: codexSandboxSchema,
   networkAccess: codexNetworkAccessSchema.default(''),
   /**
@@ -425,6 +438,7 @@ export const DEFAULT_CODEX_CONFIG: CodexConfig = {
   model: CLI_DEFAULT,
   reasoningEffort: CLI_DEFAULT,
   askForApproval: 'on-request',
+  approvalsReviewer: CLI_DEFAULT,
   collaborationMode: 'default',
   sandbox: 'workspace-write',
   networkAccess: CLI_DEFAULT,

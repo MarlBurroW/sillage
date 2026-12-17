@@ -1,6 +1,8 @@
 import { useConcentration } from '../../lib/concentration'
 import { compactNoticeRows, type NoticeRow } from '../../lib/notice-rows'
 import { NoticeGroup } from './NoticeGroup'
+import { AutoReviewDenialNotice } from './AutoReviewDenialNotice'
+import { AUTO_REVIEW_DENIED_NOTICE } from '@sillage/protocol'
 import { DiffCard } from './DiffCard'
 import { Fragment, type RefObject } from 'react'
 import { noticeText, type MessageItem, type TurnCheckpoint } from '../../lib/chat-fold'
@@ -277,6 +279,9 @@ export function ChatThread({
           case 'diff':
             return <DiffCard key={item.id} item={item} conversationId={conversationId} />
           case 'notice':
+            if (item.code === AUTO_REVIEW_DENIED_NOTICE) {
+              return <AutoReviewDenialNotice key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
+            }
             return (
               <div key={item.id} className="flex items-center gap-3 py-1">
                 <span className="h-px flex-1 bg-line" />

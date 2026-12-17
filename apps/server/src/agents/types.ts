@@ -196,5 +196,11 @@ export interface AgentRunner {
    * context to answer from yet.
    */
   askSideQuestion?(question: string, options: SideQuestionOptions): Promise<string | null>
+  /**
+   * Allows once an action the CLI's automatic review denied, from the denial notice's journaled
+   * details. Optional: only Codex has the call (`thread/approveGuardianDeniedAction`). False when
+   * the details are unreadable or belong to another thread than the session's. Starts no turn.
+   */
+  allowDeniedAction?(details: unknown): Promise<boolean>
   stop(): Promise<void>
 }

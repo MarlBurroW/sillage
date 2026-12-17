@@ -76,3 +76,22 @@ test('des sous-agents qui survivent à un tour échoué ne le rouvrent pas', () 
   // Le fil principal, lui, prouve toujours un tour repris sans `turn.started`.
   assert.equal(fold([...events, { type: 'message.delta', messageId: 'main', text: 'Je reprends.', parentToolCallId: null }]).turnRunning, true)
 })
+
+test('an allowed denial shows its new state in place, and a denial from another thread can no longer be allowed', () => {
+  const denial = (reviewId: string, threadId: string): SillageEvent => ({ type: 'agent.notice', id: `auto-review-${reviewId}`,
+    code: 'codex_auto_review_denied', level: 'warning', message: 'Denied', details: { reviewId, threadId, action: { type: 'command', command: 'rm' } } })
+  const state = fold([
+    denial('r1', 'thread-a'),
+    denial('r2', 'thread-a'),
+    { type: 'agent.notice', code: 'codex_auto_review_allowed', level: 'info', message: 'Allowed', details: { reviewId: 'r1' } },
+    { type: 'session.started', agent: 'codex', agentSessionId: 'thread-b', model: 'm', cwd: '/', tools: [] },
+  ])
+  const notices = state.items.filter((item) => item.kind === 'notice')
+  // Shown on its own line rather than folded among warnings; the approval adds no line.
+  assert.equal(notices.length, 2)
+  assert.equal(notices[0]!.kind === 'notice' && notices[0]!.level, undefined)
+  assert.deepEqual(notices.map((item) => item.kind === 'notice' && item.details), [
+    { reviewId: 'r1', threadId: 'thread-a', action: { type: 'command', command: 'rm' }, allowed: true },
+    { reviewId: 'r2', threadId: 'thread-a', action: { type: 'command', command: 'rm' }, stale: true },
+  ])
+})

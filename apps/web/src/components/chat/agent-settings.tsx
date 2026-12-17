@@ -1,6 +1,6 @@
 import { useAntigravityAccounts } from '../../lib/antigravity-accounts'
 import { useCliSignInLabel } from '../../lib/account-name'
-import { BookOpen, Box, Brain, Compass, FilePen, Globe, IdCard, Lightbulb, MessageSquareText, Search, ShieldCheck, Sparkles, SquareTerminal, UserRoundSearch, UsersRound, Wallet, Zap } from 'lucide-react'
+import { BookOpen, Box, Brain, Compass, FilePen, Globe, IdCard, Lightbulb, MessageSquareText, Search, ShieldCheck, ShieldUser, Sparkles, SquareTerminal, UserRoundSearch, UsersRound, Wallet, Zap } from 'lucide-react'
 import { cloneElement, useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import {
   CLI_DEFAULT,
@@ -13,6 +13,7 @@ import {
   type ClaudeConfig,
   type ClaudeSandboxSupportDto,
   type CodexApprovalName,
+  type CodexApprovalsReviewer,
   type CodexConfig,
   type CodexMode,
   type GrokConfig,
@@ -186,6 +187,21 @@ function codexApprovalOptions(t: Translate): SettingChoice<ApprovalChoice>[] {
       hint: t('composer.approval.never.hint'),
       tone: 'caution',
     },
+  ]
+}
+
+type ReviewerChoice = Exclude<CodexApprovalsReviewer, ''> | typeof CLI_DEFAULT_CHOICE
+
+/**
+ * Who answers Codex's approval requests. Automatic review is Codex's counterpart of Claude's auto
+ * mode, and like it carries no caution tone: a reviewer still decides. It joins the summary the
+ * settings button reads out, since it changes who is asked.
+ */
+function codexReviewerOptions(t: Translate): SettingChoice<ReviewerChoice>[] {
+  return [
+    { value: CLI_DEFAULT_CHOICE, label: t('composer.reviewer.cliDefault'), hint: t('composer.reviewer.cliDefault.hint') },
+    { value: 'user', label: t('composer.reviewer.user'), hint: t('composer.reviewer.user.hint') },
+    { value: 'auto_review', label: t('composer.reviewer.autoReview'), hint: t('composer.reviewer.autoReview.hint') },
   ]
 }
 
@@ -785,6 +801,8 @@ export function useAgentSettings({
   const permissionOptionList = permissionOptions(t)
   const sandboxOptionList = codexSandboxOptions(t)
   const networkOptionList = codexNetworkOptions(t)
+  const reviewerOptionList = codexReviewerOptions(t)
+  const reviewerValue: ReviewerChoice = (config.agent === 'codex' && config.approvalsReviewer) || CLI_DEFAULT_CHOICE
   const speedOptionList = speedOptions(t)
   const ultracodeOptionList = ultracodeOptions(t)
   const suggestionOptionList = suggestionOptions(t)
@@ -1127,6 +1145,20 @@ export function useAgentSettings({
           })
         },
       }),
+      // Without approvals there is nothing to review. Sent on every turn: applied live.
+      ...(approvalValue !== 'never'
+        ? [
+            setting({
+              key: 'reviewer',
+              label: t('composer.setting.reviewer'),
+              icon: <ShieldUser size={15} />,
+              options: reviewerOptionList,
+              value: reviewerValue,
+              onChange: (choice) =>
+                onConfigChange({ ...codex, approvalsReviewer: choice === CLI_DEFAULT_CHOICE ? CLI_DEFAULT : choice }),
+            }),
+          ]
+        : []),
       setting({
         key: 'sandbox',
         label: t('composer.setting.sandbox'),
@@ -1187,6 +1219,7 @@ export function useAgentSettings({
       // A faster tier spends more quota: keep it in sight, like Claude's fast mode.
       ...(tiers.some((tier) => tier.id === codex.serviceTier) ? [segment('speed', codexSpeedList, codexSpeed)] : []),
       ...(approvalOff ? [segment('approval', approvalOptions, approvalValue)] : []),
+      ...(!approvalOff && reviewerValue === 'auto_review' ? [segment('reviewer', reviewerOptionList, reviewerValue)] : []),
       ...(approvalOff && codex.sandbox !== 'danger-full-access'
         ? []
         : [segment('sandbox', sandboxOptionList, codex.sandbox)]),

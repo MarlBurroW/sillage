@@ -40,6 +40,11 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       }
       send({ id, result: {
         thread: { id: 'root' }, model: 'fixture', cwd: process.cwd(),
+        // A resumed thread keeps the reviewer it last ran with (`FIXTURE_THREAD_REVIEWER`); a new
+        // one gets the requested reviewer, else config.toml's (`FIXTURE_CLI_REVIEWER`), else `user`.
+        approvalsReviewer: params.approvalsReviewer
+          ?? (method === 'thread/resume' ? process.env.FIXTURE_THREAD_REVIEWER : undefined)
+          ?? process.env.FIXTURE_CLI_REVIEWER ?? 'user',
         // What 0.156.0+ restores from the thread's last turn on resume.
         ...(method === 'thread/resume' && process.env.FIXTURE_RESTORED_MODE ? { collaborationMode: {
           mode: process.env.FIXTURE_RESTORED_MODE, settings: { model: 'fixture', reasoning_effort: null, developer_instructions: '# Restored mode' },
@@ -51,7 +56,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     // without it the table is null, as on a fresh install (probed on codex-cli 0.172.0).
     case 'config/read': send({ id, result: { config: { sandbox_workspace_write: process.env.FIXTURE_CLI_NETWORK ? {
       writable_roots: [], network_access: process.env.FIXTURE_CLI_NETWORK === 'true', exclude_tmpdir_env_var: false, exclude_slash_tmp: false,
-    } : null, service_tier: process.env.FIXTURE_CLI_TIER ?? null }, origins: {}, layers: null } }); break
+    } : null, service_tier: process.env.FIXTURE_CLI_TIER ?? null,
+      approvals_reviewer: process.env.FIXTURE_CLI_REVIEWER ?? null }, origins: {}, layers: null } }); break
     // Quota resets: two credits, the second expiring first. Nothing here reaches a real account.
     case 'account/rateLimits/read': send({ id, result: {
       rateLimits: { limitId: 'codex', limitName: null, primary: { usedPercent: 100, windowDurationMins: 10080, resetsAt: 1796000000 }, secondary: null, credits: null, planType: 'pro' },

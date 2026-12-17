@@ -129,6 +129,8 @@ export class CodexAdapter implements AgentAdapter {
         ...(lastTurnId === null ? {} : { lastTurnId }),
         // Only the ID is needed; full history may weigh tens of megabytes.
         excludeTurns: true,
+        // No approvalsReviewer: this process only cuts the thread, and the conversation's runner
+        // resumes it at once with the reviewer its settings name.
       })
       return forked.thread.id
     } catch (err) {

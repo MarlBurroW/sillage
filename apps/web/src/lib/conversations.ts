@@ -322,6 +322,11 @@ export function reconnectMcpServer(conversationId: string, name: string): Promis
   return api.post(`/api/conversations/${conversationId}/mcp/${encodeURIComponent(name)}/reconnect`)
 }
 
+/** Allow once an action Codex's automatic review denied; the new state arrives through the journal. */
+export function allowDeniedAction(conversationId: string, reviewId: string): Promise<unknown> {
+  return api.post(`/api/conversations/${conversationId}/auto-review/${encodeURIComponent(reviewId)}/allow`)
+}
+
 export function interruptConversation(conversationId: string): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/interrupt`)
 }

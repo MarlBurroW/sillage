@@ -876,6 +876,8 @@ When the agent needs you, the conversation shows **Waiting for you** and the sam
 - **Plan**: for CLIs that submit plans (Claude Code and Grok Build), read the plan, then approve it, choosing how freely the agent may act (**Approve and let it write** or **Approve and ask**), or **Keep planning**.
 - **Service input**: an MCP server may ask for information; answer or **Decline**.
 
+With Codex's **Automatic review** (see [the composer](composer-and-status-line.md)), its reviewer decides instead of you. An action it denies shows in the thread with the command and the reviewer's reason. **Allow once** allows that exact action, once: Codex records your approval and the agent retries it, right away if the turn has ended. It is not a request, so the turn does not wait for it; once used, the button gives way to **Allowed**; it is disabled when the session has moved to another Codex thread.
+
 Every request is a card built the same way: what is asked and why, the main answer first, the way out last, explanations behind the info icon. A coloured rim around a card means your answer is expected; it goes once you have answered, and the card shrinks to what was decided.
 
 Only the owner of a conversation can decide. Other members see the request without the rim, and **Only the conversation owner can answer.**.
@@ -947,7 +949,8 @@ Click the sliders button on the right of the composer, before the send button: *
 
 - **Permissions** or approvals: how often the agent asks before acting. The levels differ by CLI, from asking for every tool to allowing everything. Values that remove a safeguard are marked with a caution colour.
 - **Account**: which of your accounts the session bills to.
-- **CLI-specific settings**: speed, sandbox and network for Codex, bash confinement, budget, reply style, advisor or the model that runs web searches for Claude Code, web search for Grok Build, and so on. The web search model (Claude Code 2.1.349 or later, ignored by older versions) can be **Session model**, so the conversation's own model reads the results, or a cheaper one for long sessions; changing it restarts the session.
+- **CLI-specific settings**: speed, sandbox, network and approval reviewer for Codex, bash confinement, budget, reply style, advisor or the model that runs web searches for Claude Code, web search for Grok Build, and so on. The web search model (Claude Code 2.1.349 or later, ignored by older versions) can be **Session model**, so the conversation's own model reads the results, or a cheaper one for long sessions; changing it restarts the session.
+- ****Reviewer**** (Codex): who answers its approval requests. **You** get them as permission cards; **Automatic review** lets a Codex reviewer model allow or deny each one by risk, on your quota. See [denied actions](conversations.md#answer-the-agent).
 - **MCP servers and skills**: which of the instance's servers and the skill library the session receives. See [MCP servers](mcp-servers.md) and [skills](skills.md).
 
 On a phone, the model chip opens the whole panel. Where an option list depends on a login you just changed, a reload button asks the CLI again.

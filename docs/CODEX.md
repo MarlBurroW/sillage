@@ -57,6 +57,47 @@ that turn and the following ones, an omitted field keeps the thread's tier, and
 `service_tier` from `config.toml` (read with `config/read`), else `"default"`:
 omitting it would leave a tier chosen earlier in the session in force.
 
+## Approvals reviewer and denied actions
+
+The composer's **Reviewer** setting (hidden when approvals are `never`) picks who
+answers Codex's approval requests: **CLI default** (the default), **You** (`user`) or
+**Automatic review** (`auto_review`, a reviewer sub-agent that decides by risk and
+spends quota). The protocol's third value, `guardian_subagent`, is the legacy name of
+`auto_review` and is not offered. `thread/start` and `thread/resume` carry the chosen
+value (null for the CLI default); `thread/fork` does not, since the forked thread is
+resumed with its conversation's settings right after.
+
+Probed on 0.178.0 against a fake model: `approvalsReviewer` on `turn/start` applies
+from then on and persists in the rollout (a resume in a new process reports it), and an
+omitted or null field keeps it. Every turn therefore sends a chosen reviewer, and the
+CLI default sends nothing unless the thread still runs with another reviewer, in which
+case it sends the CLI's own: what a fresh `thread/start` reported, else
+`approvals_reviewer` from `config/read`, else `user`.
+
+A denial (`item/autoApprovalReview/completed`, status `denied`) becomes a
+`codex_auto_review_denied` notice whose details keep the review, and the thread shows
+it on its own line with **Allow once**. The button calls
+`thread/approveGuardianDeniedAction` (`POST /api/conversations/:id/auto-review/:reviewId/allow`,
+owner only). Probed on 0.178.0:
+
+- `event` is the core `GuardianAssessmentEvent` in snake_case, not the v2 notification
+  (refused: « unknown variant `unifiedExec` »). Only `id` and `status` are required.
+  Stdin actions need `cwd` as a `file://` URI, and file permissions take either the
+  legacy `read`/`write` roots or `entries`, never both. Every action variant was sent.
+- Codex does not check the event against a review it remembers (an invented id is
+  accepted). The call only appends a developer message to the thread (« The user has
+  manually approved a specific action that was previously `Rejected` … », with the
+  action). The agent and the reviewer read it at their next sampling, within the running
+  turn or the next one. No turn starts and nothing is retried; a second call adds a
+  second message.
+- There is no "always": the approval covers that exact action.
+
+So Sillage allows a denial once (`codex_auto_review_allowed` journals it, and the
+thread draws it as the denial's new state), resumes a cold session, then sends the
+message « I allowed the action the automatic review denied. Go ahead with it. »,
+queued behind the turn when one runs. A denial from another thread than the
+session's (`session.started` with another id) can no longer be allowed.
+
 ## Free quota resets
 
 `account/rateLimits/read` also lists the free resets the account was granted

@@ -4,12 +4,15 @@ import type { BrowserManager } from '../browser/manager.js'
 import { canonicalMainFolder } from '../projects/folder-path.js'
 import { isUnder } from '../agents/paths.js'
 import { detach } from '../detach.js'
+import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { and, eq } from 'drizzle-orm'
 import { statusPatch } from '../conversations/status-change.js'
 import { conversations, permissionRequests, type ConversationRow, type Db } from '@sillage/db'
 import {
   AGENT_CAPABILITIES,
+  AUTO_REVIEW_ALLOWED_NOTICE,
+  AUTO_REVIEW_DENIED_NOTICE,
   type AgentConfig,
   type AgentKind,
   type BackgroundTaskOutput,
@@ -43,7 +46,7 @@ import type {
 import type { Config } from '../config.js'
 import type { EventLog } from '../events/event-log.js'
 import { resolveConversationCwd, resolveMention } from '../workspace.js'
-import { HttpError, notFound } from '../http/errors.js'
+import { badRequest, conflict, HttpError, notFound } from '../http/errors.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import { notifyIfAway, type ConversationNotifier } from './session-notifications.js'
 import { closeInterruptedTurn, closeOpenTurn, expireOpenPrompts, recoverInterrupted, statusSnapshot } from './session-journal.js'
@@ -105,6 +108,8 @@ export class SessionManager {
   private readonly queue: MessageQueue
   private readonly restoring = new Map<string, Promise<RestoreResult>>()
   private readonly compacting = new Set<string>()
+  /** `conversation:reviewId` of approvals in flight: a double click would add the approval twice. */
+  private readonly allowing = new Set<string>()
   private readonly turnCheckpoints: TurnCheckpoints
   private readonly moves: ProjectMoves
   private readonly delivery: MessageDelivery
@@ -809,6 +814,54 @@ export class SessionManager {
     return managed.runner.stopBackgroundTask(taskId)
   }
 
+  /**
+   * Allows once an action the automatic review denied, then has the agent retry it. The CLI call
+   * only adds the approval to the thread's history (see the runner), so a message follows: sent
+   * now when the session is idle, queued behind the turn otherwise, where the agent may already
+   * have read the approval and acted on it. A cold session is resumed: the denial stays allowable
+   * while the conversation keeps the thread it came from, and only once.
+   */
+  async allowDeniedAction(conversationId: string, reviewId: string): Promise<void> {
+    this.assertOpen()
+    const key = `${conversationId}:${reviewId}`
+    if (this.allowing.has(key)) throw conflict('auto_review_already_allowed', 'This action is already allowed.')
+    this.allowing.add(key)
+    try {
+      const conversation = this.loadConversation(conversationId)
+      const notices = this.log.latest(conversationId, ['agent.notice'], 5000)
+      const ofReview = (code: string) => notices.find(({ event }) => event.type === 'agent.notice' && event.code === code
+        && (event.details as { reviewId?: unknown } | undefined)?.reviewId === reviewId)?.event
+      if (ofReview(AUTO_REVIEW_ALLOWED_NOTICE)) throw conflict('auto_review_already_allowed', 'This action is already allowed.')
+      const denial = ofReview(AUTO_REVIEW_DENIED_NOTICE)
+      if (denial?.type !== 'agent.notice') throw notFound('auto_review_denial_not_found', 'No denied action with this review in the conversation.')
+      if ((denial.details as { threadId?: unknown }).threadId !== conversation.agentSessionId) {
+        throw conflict('auto_review_thread_changed', 'The session no longer runs the thread where this action was denied.')
+      }
+      const release = this.useCli(conversation.agent)
+      try {
+        const restore = this.waitingForRestore(conversation)
+        if (restore) await restore
+        const runner = await this.pool.ensure(conversation)
+        this.pool.touch(conversationId)
+        if (!(await runner.allowDeniedAction?.(denial.details))) {
+          throw badRequest('auto_review_allow_unsupported', 'This session cannot allow the denied action.')
+        }
+      } finally {
+        release()
+      }
+      this.log.append(conversationId, {
+        type: 'agent.notice',
+        code: AUTO_REVIEW_ALLOWED_NOTICE,
+        message: 'The user allowed an action the automatic review denied.',
+        level: 'info',
+        details: { reviewId },
+      })
+      await this.sendMessage(conversationId, randomUUID(), ALLOWED_ACTION_MESSAGE)
+    } finally {
+      this.allowing.delete(key)
+    }
+  }
+
   /** Reads a background shell's tail without waking anything: a cold runner has no task left. */
   async readBackgroundTaskOutput(conversationId: string, taskId: string): Promise<BackgroundTaskOutput | null> {
     const managed = this.runners.get(conversationId)
@@ -1001,6 +1054,12 @@ export class SessionManager {
     return this.runners.size
   }
 }
+
+/**
+ * The user's message after an approval. The approval Codex adds names the exact action; this only
+ * asks the agent to act on it, in the user's voice, which the reviewer also weighs.
+ */
+const ALLOWED_ACTION_MESSAGE = 'I allowed the action the automatic review denied. Go ahead with it.'
 
 /** No native session yet (no turn ever ran), or a CLI version without the call (OpenCode 1.x). */
 function noSideContext(): HttpError {

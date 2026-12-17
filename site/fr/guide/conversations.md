@@ -73,6 +73,8 @@ Quand l'agent a besoin de toi, la conversation affiche **Attente de réponse** e
 - **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), lis le plan, puis valide-le en choisissant la liberté laissée à l'agent (**Valider et laisser écrire** ou **Valider et demander**), ou **Continuer à planifier**.
 - **Saisie d'un service** : un serveur MCP peut demander une information ; réponds ou **Refuser**.
 
+Avec la **Vérification automatique** de Codex (voir [le composeur](composer-and-status-line.md)), son vérificateur décide à ta place. Une action qu'il refuse apparaît dans le fil avec la commande et la raison donnée. **Autoriser une fois** autorise cette action précise, une fois : Codex enregistre ton autorisation et l'agent la retente, tout de suite si le tour est fini. Ce n'est pas une demande, le tour ne l'attend pas ; une fois utilisé, le bouton laisse place à **Autorisée** ; il est désactivé quand la session est passée sur un autre fil Codex.
+
 Chaque demande est une carte construite de la même façon : ce qui est demandé et pourquoi, la réponse principale en premier, la sortie en dernier, les explications derrière l'icône d'information. Un liseré coloré autour d'une carte veut dire que ta réponse est attendue ; il disparaît dès que tu as répondu, et la carte se réduit à ce qui a été décidé.
 
 Seul le propriétaire d'une conversation peut décider. Les autres membres voient la demande sans le liseré, et **Seul le propriétaire de la conversation peut répondre.**.

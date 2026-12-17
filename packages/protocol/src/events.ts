@@ -1057,5 +1057,16 @@ export interface JournalEntry {
   event: SillageEvent
 }
 
+/**
+ * Notice of an action Codex's automatic review denied. Its details keep the review (`reviewId`,
+ * `threadId`, the action, the rationale) so the user can allow the action from the thread.
+ */
+export const AUTO_REVIEW_DENIED_NOTICE = 'codex_auto_review_denied'
+/**
+ * Journaled once the user allowed a denied action, with `details.reviewId`: the thread draws it as
+ * the denial's new state, not as a line of its own, and the server refuses a second approval.
+ */
+export const AUTO_REVIEW_ALLOWED_NOTICE = 'codex_auto_review_allowed'
+
 /** Notice journaled when the session limit stops a CLI that still hosted background tasks or loops. */
 export const DETACHED_WORK_EVICTED_NOTICE = 'detached_work_evicted'
