@@ -7025,6 +7025,8 @@ export const en = {
   'benchmark.share.links.stale': 'The benchmark changed since this page was written.',
   'benchmark.share.links.notRefreshable': 'Published before links could be updated: publish a new one to show today’s results.',
   'claude.notice.sessionWritesLost': 'Claude Code could not save session data. Resuming may miss part of the conversation; free disk space before continuing.',
+  'claude.notice.configCorrupted': 'Claude Code cannot read its configuration file {file}, so its sessions fail. A backup exists: the details give the command to restore it.',
+  'claude.notice.configCorruptedNoBackup': 'Claude Code cannot read its configuration file {file}, so its sessions fail. No backup was found: fix the file or move it aside.',
   'error.model_not_found': 'The selected model is unavailable. Choose another model.',
   'error.policy_capacity_unavailable': 'The policy review service is temporarily unavailable.',
   'error.inference_hook_denied': 'A configured hook refused the model request.',

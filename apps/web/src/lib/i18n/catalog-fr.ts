@@ -7015,6 +7015,8 @@ export const fr: Catalog = {
   'benchmark.share.links.stale': 'Le benchmark a changé depuis l’écriture de cette page.',
   'benchmark.share.links.notRefreshable': 'Publié avant que les liens puissent être mis à jour : publie un nouveau lien pour montrer les résultats d’aujourd’hui.',
   'claude.notice.sessionWritesLost': 'Claude Code n’a pas pu enregistrer les données de session. La reprise risque de perdre une partie de la conversation ; libère de l’espace disque avant de continuer.',
+  'claude.notice.configCorrupted': 'Claude Code ne peut pas lire son fichier de configuration {file} : ses sessions échouent. Une sauvegarde existe, la commande pour la restaurer est dans les détails.',
+  'claude.notice.configCorruptedNoBackup': 'Claude Code ne peut pas lire son fichier de configuration {file} : ses sessions échouent. Aucune sauvegarde trouvée : corrige le fichier ou déplace-le.',
   'error.model_not_found': 'Le modèle choisi est indisponible. Choisis un autre modèle.',
   'error.policy_capacity_unavailable': 'Le service de vérification des règles est temporairement indisponible.',
   'error.inference_hook_denied': 'Un hook configuré a refusé la requête au modèle.',

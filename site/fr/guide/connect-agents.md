@@ -82,6 +82,10 @@ Quand la connexion de l’hôte de Claude Code, Codex, Grok Build ou Copilot exp
 
 Pour Claude, la ligne **Connexion du CLI hôte** montre aussi la date d’expiration estimée et te prévient avant : la date peut être une estimation, et la connexion peut cesser de fonctionner jusqu’à trois jours plus tôt. Les anciennes versions du CLI, les clés d’API et les jetons d’environnement ne donnent aucune date.
 
+## Quand Claude Code ne peut pas lire sa configuration
+
+Si le `.claude.json` du CLI est abîmé, toutes les conversations Claude échouent d’un coup. Au lieu d’une erreur vide, le fil affiche un avis qui nomme le fichier ; ses détails donnent le chemin de la sauvegarde la plus récente du CLI et la commande qui la restaure (un `cp -f` de la sauvegarde sur le fichier, à lancer sur la machine qui héberge le CLI). Sans sauvegarde, corrige le JSON ou déplace le fichier : le CLI repart alors des réglages par défaut. Sillage ne le restaure pas à ta place. Les comptes Claude partagent ce fichier : seule leur connexion diffère. Il se trouve sur la machine de Sillage, donc sur le serveur en édition Server, pas sur ton ordinateur.
+
 ## Activer ou désactiver un CLI
 
 Activer ou désactiver un CLI relève de la configuration du serveur, pas d’un interrupteur de l’interface. Chaque CLI a un réglage `enabled` (actif par défaut) et l’exécutable à lancer, dans les tables `[agents.<nom>]` du fichier de configuration : `~/.config/sillage/config.toml` sur Server (ou le chemin donné par `SILLAGE_CONFIG`), `config.toml` dans le dossier de données de l’app sur Desktop (voir [install-desktop](install-desktop.md)). Par exemple, `enabled = false` sous `[agents.copilot]`. Un CLI désactivé n’est pas sondé, n’est pas proposé à l’installation, affiche **Désactivé** dans **Versions des CLI** et refuse de démarrer une conversation. Redémarre Sillage après avoir modifié le fichier.

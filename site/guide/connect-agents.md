@@ -82,6 +82,10 @@ When the host sign-in of Claude Code, Codex, Grok Build or Copilot expires, turn
 
 For Claude, the **Host CLI sign-in** row also shows the estimated expiry date, and warns before it: the date can be an estimate, and the sign-in may stop working up to three days earlier. Older CLI versions, API keys and environment tokens report no date.
 
+## When Claude Code cannot read its configuration
+
+If the CLI's `.claude.json` is damaged, every Claude conversation fails at once. Instead of an empty error, the thread shows a notice naming the file; open its details for the path of the CLI's newest backup and the command that restores it (`cp -f` of the backup over the file, run on the machine that hosts the CLI). When no backup exists, fix the JSON or move the file aside and the CLI starts over with defaults. Sillage does not restore it for you. Claude accounts share this file: only their sign-in differs. It lives on the Sillage machine, so on Server it is on the server, not on your computer.
+
 ## Enable or disable a CLI
 
 Enabling or disabling a CLI is part of the server configuration, not a switch in the interface. Each CLI has an `enabled` setting (on by default) and the executable to run, in the `[agents.<name>]` tables of the configuration file: `~/.config/sillage/config.toml` on Server (or the path in `SILLAGE_CONFIG`), `config.toml` in the app's data folder on Desktop (see [install-desktop](install-desktop.md)). For example, `enabled = false` under `[agents.copilot]`. A disabled CLI is not probed, not offered for install, shows **Disabled** in **CLI versions**, and refuses to start a conversation. Restart Sillage after editing the file.

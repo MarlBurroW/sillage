@@ -73,7 +73,8 @@ import {
   toUpdatedInput,
   UNANSWERED_CAPABILITY,
 } from './prompts.js'
-import { describeFastMode, describePluginErrors, translateSignal } from './signals.js'
+import { describeConfigDamage, describeFastMode, describePluginErrors, translateSignal } from './signals.js'
+import { ConfigDamageWatch } from './config-damage.js'
 import { claudeTurnCost, claudeTurnTokens } from '../../consumption/turn-usage.js'
 import { sandboxFailureReason } from './sandbox-support.js'
 import { detach } from '../../detach.js'
@@ -280,6 +281,8 @@ export class ClaudeRunner implements AgentRunner {
   private interruptRequested = false
   /** `error` of the turn's last assistant message, which names an authentication failure; cleared at `result`. */
   private assistantError: string | null = null
+  /** What stderr says about a damaged `.claude.json`: the result that follows carries no text. */
+  private readonly configDamage = new ConfigDamageWatch()
   /** Last `total_cost_usd` the CLI process reported. */
   private processCostUsd = 0
   /** Forced-closure deadline armed when no `result` is expected. */
@@ -447,6 +450,7 @@ export class ClaudeRunner implements AgentRunner {
         stderr: (data) => {
           // CLI stderr is not conversation content, but losing it makes diagnosis impossible.
           process.stderr.write(`[claude ${this.conversationId}] ${data}`)
+          this.configDamage.feed(data)
         },
       },
     })
@@ -468,6 +472,9 @@ export class ClaudeRunner implements AgentRunner {
 
     try {
       for await (const message of this.session) {
+        // An interrupt also ends empty, and must not be delayed.
+        if (message.type === 'result' && message.subtype !== 'success' && !message.errors.join('').trim()
+          && !this.interruptRequested && !isAbortReason(message.terminal_reason)) await this.configDamage.settle()
         this.translate(message)
       }
       this.ctx.emit({ type: 'session.ended', reason: this.stopped ? 'interrupted' : 'completed' })
@@ -476,6 +483,8 @@ export class ClaudeRunner implements AgentRunner {
       // Read once, before `setStatus`: `error` makes the manager stop this runner synchronously,
       // which sets `stopped`, and the failure was then journaled as a plain stop.
       const stopped = this.stopped
+      // A process that exits on a damaged config surfaces here too, with only its exit code.
+      if (!stopped) this.reportConfigDamage()
       // Status before journal unlike normal path: journal writes may have killed runner; `running`
       // without runner would display in progress forever.
       this.ctx.setStatus(stopped ? 'idle' : 'error')
@@ -916,6 +925,8 @@ export class ClaudeRunner implements AgentRunner {
             },
             message,
           )
+        } else if (message.subtype !== 'success' && !message.errors.join('').trim() && this.reportConfigDamage(message)) {
+          // Said in a notice with the files named: the result itself has nothing to show.
         } else if (message.subtype !== 'success') {
           const text = message.errors.join('\n')
           this.ctx.emit(
@@ -1289,6 +1300,15 @@ export class ClaudeRunner implements AgentRunner {
    *
    * CLI pushes list changes itself; explicitly request only at startup before any push.
    */
+  /** Explains an empty failure by the damaged config stderr named; true when it did. */
+  private reportConfigDamage(raw?: unknown): boolean {
+    const damage = this.configDamage.current()
+    if (!damage) return false
+    this.configDamage.reset()
+    this.ctx.emit(describeConfigDamage(damage), raw)
+    return true
+  }
+
   /** Warns, in the log and the conversation, when the CLI runs another permission mode than asked. */
   private reportPermissionMode(requested: PermissionMode, actual: PermissionMode, version?: string): void {
     if (actual === requested) return
