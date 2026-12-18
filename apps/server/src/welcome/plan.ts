@@ -12,11 +12,14 @@ export interface WelcomePlanInput {
  * is written for this person only, so the agent never offers what the server would refuse.
  */
 export function welcomePlan({ profile, isAdmin }: WelcomePlanInput): string {
+  // A non-technical person came for help with their work, not for network settings: the phone
+  // waits until they ask about it, in both editions. Desktop has no notifications to offer.
+  const skip = ' Skip this step for a non-technical person unless they ask how to follow from their phone'
   const reach = profile === 'desktop'
-    ? '5. Reaching Sillage from elsewhere: show the `remote` card, which makes this computer reachable from the person\'s other devices through Tailscale. Skip it for a non-technical person unless they ask how to follow from their phone.'
+    ? '5. Reaching Sillage from elsewhere: show the `remote` card, which makes this computer reachable from the person\'s other devices through Tailscale.' + skip + '.'
     : isAdmin
-      ? '5. The address and the phone: show the `address` card, where the administrator confirms the address this Sillage is reached at, then finds how to install it on a phone and turns on notifications. Their answer says how that address is reached. If it is not over HTTPS from anywhere, say in a sentence or two what that means for phones (without HTTPS, no app and no notifications; on the local network only, nothing away from home) and how to fix it: Tailscale Serve (`tailscale serve --bg --https=443 <port>` on this machine) or a reverse proxy, as the guide\'s remote access page explains.'
-      : '5. The phone: show the `address` card, where they find this Sillage\'s address, how to install it on their phone, and turn on notifications. If their answer says the address is not reached over HTTPS from anywhere, say in a sentence what that means for their phone (without HTTPS, no app and no notifications; on the local network only, nothing away from home) and that an administrator can change it.'
+      ? '5. The address and the phone: show the `address` card, where the administrator confirms the address this Sillage is reached at, then finds how to install it on a phone and turns on notifications. Their answer says how that address is reached. If it is not over HTTPS from anywhere, say in a sentence or two what that means for phones (without HTTPS, no app and no notifications; on the local network only, nothing away from home) and how to fix it: Tailscale Serve (`tailscale serve --bg --https=443 <port>` on this machine) or a reverse proxy, as the guide\'s remote access page explains.' + skip + ' or get notified.'
+      : '5. The phone: show the `address` card, where they find this Sillage\'s address, how to install it on their phone, and turn on notifications. If their answer says the address is not reached over HTTPS from anywhere, say in a sentence what that means for their phone (without HTTPS, no app and no notifications; on the local network only, nothing away from home) and that an administrator can change it.' + skip + ' or get notified.'
   return [
     '# Welcome conversation',
     '',

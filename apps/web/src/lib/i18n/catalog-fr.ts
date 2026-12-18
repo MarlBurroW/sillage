@@ -902,6 +902,9 @@ export const fr: Catalog = {
   'draft.title': 'Nouvelle conversation',
   'draft.subtitle':
     "Décris ce que tu veux faire. Ton agent travaillera dans le répertoire choisi.",
+  'draft.subtitle.simple': 'Décris ce que tu veux faire.',
+  'draft.simple.agent': 'Avec {agent}',
+  'draft.more': 'Plus d’options',
   'draft.cli.legend': 'Agent',
   'draft.agent.version': 'Version {version}',
   'draft.agent.lastUsed': 'Utilisé ici {age}',
@@ -6488,7 +6491,7 @@ export const fr: Catalog = {
   'onboarding.welcome.title.anonymous': "Bienvenue dans Sillage.",
   'onboarding.welcome.lead': "Sillage pilote les CLI de code officiels installés sur {host}. Il remplace le terminal, pas l’agent.",
   'onboarding.agents.title': "Tes agents",
-  'onboarding.agents.lead': "Un agent est un CLI que Sillage lance sur {host}, dans le dossier de ton projet. Il reprend la connexion que le CLI garde déjà sur la machine : s’il est connecté, il n’y a rien à faire ici.",
+  'onboarding.agents.lead': "Un agent est une IA qui fait ce que tu lui demandes dans ton projet : écrire, chercher, modifier des fichiers. Sillage le lance sur {host} comme un programme en ligne de commande (un CLI) et reprend sa connexion : s’il est connecté, il n’y a rien à faire ici.",
   'onboarding.agents.installed': "Installé {version}",
   'onboarding.agents.missing': "Pas installé",
   'onboarding.agents.cli.title': "Connexion du CLI",

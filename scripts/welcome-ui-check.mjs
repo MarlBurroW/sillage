@@ -199,6 +199,20 @@ try {
   assert.equal(await page.locator('[data-status-bar]:visible').count(), 0, 'no status line')
   assert.equal(await page.getByRole('button', { name: /^Réglages de la conversation/ }).count(), 0, 'no model or effort')
   assert.equal(await page.locator('[data-tour="composer"]').getByText(/^\d+\s?%$/).count(), 0, 'no context gauge')
+  // The header keeps to the path too (third audit): nothing to share, hand over or summarize, and a
+  // project starts from the recap's short form rather than from this discussion.
+  const toolbar = page.locator('[data-conversation-toolbar]')
+  await toolbar.getByRole('button', { name: 'Créer un projet' }).waitFor()
+  for (const label of ['Exporter et partager', 'Continuer dans un autre CLI...', 'Compacter le contexte']) {
+    assert.equal(await toolbar.getByRole('button', { name: label }).count(), 0, label)
+  }
+  const headerPage = await context.newPage()
+  headerPage.on('pageerror', (error) => errors.push(error.message))
+  await headerPage.goto(`${base}/discussions/${conversationId}`)
+  await headerPage.locator('[data-conversation-toolbar]').getByRole('button', { name: 'Créer un projet' }).click()
+  await headerPage.waitForURL(/\/projects\/new$/)
+  await headerPage.getByLabel('Nom', { exact: true }).waitFor()
+  await headerPage.close()
 
   // An event as the daemon would have journaled it; the page reads it on its next load.
   const appendEvent = (event) => db.transaction(() => {
@@ -323,6 +337,15 @@ try {
   const voiceCard = page.locator('[data-feature-proposal="voice"]')
   await voiceCard.getByText('Activée à ta demande : Voix').waitFor()
   assert.equal(await voiceCard.locator('[data-feature-proposal-accept]').count(), 0, 'nothing left to answer')
+  // It ends its turn, as the welcome cards do: the agent's next words, which point to the card
+  // "below", stay above it (third audit).
+  appendEvent({ type: 'message.completed', messageId: 'after-voice', role: 'assistant', blocks: [{ type: 'text', text: 'Le bouton de la carte ci-dessous ouvre ses réglages.' }], parentToolCallId: null })
+  await page.reload()
+  const afterVoice = page.locator('[data-seq]').filter({ hasText: 'Le bouton de la carte ci-dessous ouvre ses réglages.' })
+  await afterVoice.waitFor()
+  await voiceCard.waitFor()
+  assert.ok(await afterVoice.evaluate((text, card) => Boolean(text.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING), await voiceCard.elementHandle()),
+    'the proposal under what the agent wrote after it')
   await until('the overview to follow', async () => (await shownOn('voice')) === 'true')
   await featuresCard.getByText('16 sur 24 activées pour ton profil.', { exact: false }).waitFor()
   await voiceCard.scrollIntoViewIfNeeded()
@@ -598,6 +621,10 @@ try {
   // it, one level deep (never in the real home: the remembered folder points into this check's data).
   const parentDir = join(data, 'mes-projets')
   assert.ok((await context.request.patch(`${base}/api/me/settings`, { data: { projectsDir: parentDir } })).ok())
+  // Their first conversation goes on with the agent they last talked to: made Codex here, a seeded
+  // conversation of theirs, so that the default (Claude Code) cannot pass for it.
+  const lastTalked = db.prepare("UPDATE conversations SET updated_at = ? WHERE id = (SELECT id FROM conversations WHERE agent = 'codex' AND user_id = ? AND welcome = 0 LIMIT 1)").run(Date.now() + 60_000, userId)
+  assert.equal(lastTalked.changes, 1, 'a Codex conversation of theirs')
   const pocketFirst = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
   await pocketFirst.addInitScript(() => { localStorage.setItem('sillage.locale', 'fr') })
   assert.ok((await pocketFirst.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
@@ -610,12 +637,59 @@ try {
   assert.ok(await phoneFirst.evaluate(() => document.documentElement.scrollWidth) <= 390, 'the form fits the phone')
   await delay(300)
   await phoneFirst.screenshot({ path: join(shots, 'phone-7-first-project.png') })
+  // The fake Codex lists no model: the draft's composer reads that answer.
+  const noModels = phoneFirst.waitForResponse((response) => response.url().includes('/api/agents/codex/models'))
   await phoneFirst.getByRole('button', { name: 'Créer le projet' }).tap()
   await phoneFirst.waitForURL(/\/p\/[^/]+\/c\/new/)
   const created = (await (await context.request.get(`${base}/api/projects`)).json()).find((project) => project.name === 'Carnet de recettes')
   assert.equal(created?.workspacePath, join(parentDir, 'carnet-de-recettes'))
   assert.ok(existsSync(created.workspacePath), 'its folder exists')
+  // The agent and the field, the rest behind « More options »: the third audit found the field at
+  // y = 785 on this phone, under six agents, a version notice, an install, the account and a topic.
+  await phoneFirst.locator('[data-draft-simple]').getByText('Avec Codex', { exact: true }).waitFor()
+  assert.equal(await phoneFirst.locator('input[name="draft-agent"]').count(), 0, 'no agent tiles')
+  assert.equal(await phoneFirst.getByText('Topic', { exact: true }).count(), 0, 'no topic')
+  // A composer without a model picker says nothing of a model list it could not read.
+  assert.ok(!(await noModels).ok(), 'the model list failed')
+  await delay(300)
+  assert.equal(await phoneFirst.getByText('Liste des modèles indisponible', { exact: false }).count(), 0, 'no model list notice')
+  const draftField = await phoneFirst.getByPlaceholder('Écris ton message…').boundingBox()
+  assert.ok(draftField && draftField.y < 400, `the field in reach: ${JSON.stringify(draftField)}`)
+  await delay(300)
+  await phoneFirst.screenshot({ path: join(shots, 'phone-8-first-conversation.png') })
+  await phoneFirst.locator('[data-draft-more]').tap()
+  await phoneFirst.locator('input[name="draft-agent"]').first().waitFor({ state: 'attached' })
+  assert.equal(await phoneFirst.locator('input[name="draft-agent"]:checked').inputValue(), 'codex', 'the same agent, now among the others')
+  await phoneFirst.getByText('Topic', { exact: true }).waitFor()
+  await phoneFirst.getByText('Liste des modèles indisponible', { exact: false }).waitFor()
   await pocketFirst.close()
+
+  // Their threads say what agents did, not how: no reasoning and one line per sequence of calls,
+  // nor model or effort under the field, until they choose otherwise in Appearance.
+  const worked = db.prepare("SELECT id, project_id AS projectId FROM conversations c WHERE user_id = ? AND welcome = 0 AND project_id IS NOT NULL AND EXISTS (SELECT 1 FROM events e WHERE e.conversation_id = c.id AND e.type = 'tool.started') LIMIT 1").get(userId)
+  const appendTo = (id, event) => db.transaction(() => {
+    const { lastSeq } = db.prepare('SELECT last_seq AS lastSeq FROM conversations WHERE id = ?').get(id)
+    db.prepare('INSERT INTO events (conversation_id, seq, ts, type, payload) VALUES (?, ?, ?, ?, ?)').run(id, lastSeq + 1, Date.now(), event.type, JSON.stringify(event))
+    db.prepare('UPDATE conversations SET last_seq = ? WHERE id = ?').run(lastSeq + 1, id)
+  })()
+  appendTo(worked.id, { type: 'message.completed', messageId: 'novice-thought', role: 'assistant', blocks: [{ type: 'thinking', text: 'Je relis les fichiers touchés.' }, { type: 'text', text: 'C’est en place.' }], parentToolCallId: null })
+  await page.goto(`${base}/p/${worked.projectId}/c/${worked.id}`)
+  await page.getByText('C’est en place.').waitFor()
+  await page.locator('[data-tool-sequence]').first().waitFor()
+  assert.equal(await page.locator('[data-tool-sequence]:not(.sg-tools-sober)').count(), 0, 'minimal tool lines')
+  assert.equal(await page.locator('.sg-thinking').count(), 0, 'no reasoning')
+  assert.equal(await page.getByRole('button', { name: /^Réglages de la conversation/ }).count(), 0, 'no model or effort')
+  // Not the welcome conversation's header: sharing is theirs here.
+  await page.locator('[data-conversation-toolbar]').getByRole('button', { name: 'Exporter et partager' }).waitFor()
+  await delay(300)
+  await page.screenshot({ path: join(shots, 'desktop-14-novice-thread.png') })
+  // A choice made in Appearance wins, even one matching everyone else's default.
+  const kept = (await (await context.request.get(`${base}/api/me/settings`)).json()).appearance
+  assert.equal(kept?.toolStyle ?? null, null, 'the profile default is not stored as a choice')
+  assert.ok((await context.request.patch(`${base}/api/me/settings`, { data: { appearance: { ...kept, toolStyle: 'inline', thinkingDisplay: 'folded' } } })).ok())
+  await page.reload()
+  await page.locator('.sg-tools-inline').first().waitFor()
+  await page.locator('.sg-thinking').first().waitFor()
 
   assert.deepEqual(errors, [])
   db.close()

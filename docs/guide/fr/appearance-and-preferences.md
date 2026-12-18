@@ -1,5 +1,5 @@
 ---
-source: 9e715b2819fa
+source: 9b7ff4559126
 title: Régler ton apparence et tes préférences personnelles
 nav: Apparence et préférences
 summary: Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.
@@ -58,6 +58,8 @@ Choisis la {{ui:fonts.sans.title}} (menus, boutons et messages) et la {{ui:fonts
 
 - {{ui:toolStyle.title}} choisit comment les outils apparaissent : {{ui:toolStyle.inline}} (par défaut), {{ui:toolStyle.timeline}}, {{ui:toolStyle.intent}}, {{ui:toolStyle.cards}}, {{ui:toolStyle.console}}, {{ui:toolStyle.classic}} ou {{ui:toolStyle.sober}}. Les séquences terminées se replient quand l’agent reprend la parole, sans interrompre ta lecture. Voir [tool-activity](tool-activity.md).
 - {{ui:thinkingDisplay.title}} choisit comment la réflexion de l’agent apparaît : {{ui:thinkingDisplay.folded}} garde une ligne par pensée avec sa durée, sur laquelle tu cliques pour lire ; {{ui:thinkingDisplay.live}} l’ouvre pendant que l’agent l’écrit et la replie quand la réponse commence ; {{ui:thinkingDisplay.hidden}} la retire du fil. Seul l’affichage change : la réflexion passée revient quand tu rebascules.
+
+Si tu as dit à la discussion de bienvenue que tu n’es pas technique, tu pars de {{ui:toolStyle.sober}} et {{ui:thinkingDisplay.hidden}} tant que tu n’as pas choisi ; un choix fait ici reste, même s’il correspond au réglage par défaut.
 
 ## Sons
 

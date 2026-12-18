@@ -96,6 +96,16 @@ export function usageAccountOf(config: { agent: AgentKind; account?: string | nu
 }
 
 /**
+ * The CLI login's usage for several CLIs at once, read as `useAgentUsage` reads each, with the same
+ * keys and cache: the first run puts the CLIs whose plan answers first.
+ */
+export function useAgentsUsage(agents: AgentKind[]) {
+  return useQueries({
+    queries: agents.map((agent) => ({ ...usageQuery(agent, null), staleTime: 0, retry: false })),
+  })
+}
+
+/**
  * Usage for several accounts of one CLI at once for comparison before selection. Shares keys and
  * cache with `useAgentUsage`: detailed usage for the selected account does not repeat the read, and
  * server limits still bound probes.

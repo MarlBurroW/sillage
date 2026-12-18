@@ -1,8 +1,8 @@
-import { applyToolStyle, currentToolStyle, resolveToolStyle, subscribeToolStyle } from './tool-style'
-import { applyThinkingDisplay, currentThinkingDisplay, resolveThinkingDisplay, subscribeThinkingDisplay } from './thinking-display'
+import { DEFAULT_TOOL_STYLE, applyToolStyle, chosenToolStyle, knownToolStyle, setToolStyleFallback, subscribeToolStyle } from './tool-style'
+import { DEFAULT_THINKING_DISPLAY, applyThinkingDisplay, chosenThinkingDisplay, knownThinkingDisplay, setThinkingDisplayFallback, subscribeThinkingDisplay } from './thinking-display'
 import { applySessionRows, currentSessionRows, resolveSessionRows, subscribeSessionRows } from './session-rows'
-import { useEffect } from 'react'
-import type { AppearancePrefs } from '@sillage/protocol'
+import { useEffect, useLayoutEffect } from 'react'
+import type { AppearancePrefs, WelcomeProfile } from '@sillage/protocol'
 import {
   APPEARANCE_SETTINGS,
   applyAppearance,
@@ -36,8 +36,9 @@ function snapshot(): AppearancePrefs {
     theme: currentTheme(),
     syntax: currentSyntaxTheme(),
     typingIndicator: currentTypingIndicator(),
-    toolStyle: currentToolStyle(),
-    thinkingDisplay: currentThinkingDisplay(),
+    // Null until chosen, so the profile's default keeps applying on every device.
+    toolStyle: chosenToolStyle(),
+    thinkingDisplay: chosenThinkingDisplay(),
     sessionRows: currentSessionRows(),
     fonts: { ...currentFonts() },
     values: { ...currentAppearance() },
@@ -70,10 +71,10 @@ function push(): void {
 function adopt(prefs: AppearancePrefs): void {
   adopting = true
   try {
-    const toolStyle = resolveToolStyle(prefs.toolStyle)
-    if (toolStyle !== currentToolStyle()) applyToolStyle(toolStyle)
-    const thinkingDisplay = resolveThinkingDisplay(prefs.thinkingDisplay)
-    if (thinkingDisplay !== currentThinkingDisplay()) applyThinkingDisplay(thinkingDisplay)
+    const toolStyle = knownToolStyle(prefs.toolStyle)
+    if (toolStyle !== chosenToolStyle()) applyToolStyle(toolStyle)
+    const thinkingDisplay = knownThinkingDisplay(prefs.thinkingDisplay)
+    if (thinkingDisplay !== chosenThinkingDisplay()) applyThinkingDisplay(thinkingDisplay)
     const sessionRows = resolveSessionRows(prefs.sessionRows)
     if (sessionRows !== currentSessionRows()) applySessionRows(sessionRows)
     const typingIndicator = resolveTypingIndicator(prefs.typingIndicator)
@@ -111,9 +112,28 @@ function adopt(prefs: AppearancePrefs): void {
   }
 }
 
+/**
+ * Someone who said they are not technical reads what agents say and do, not how (card 285): no
+ * reasoning and one line per sequence of calls, until they choose otherwise in Appearance.
+ */
+function adoptProfile(profile: WelcomeProfile | null): void {
+  const novice = profile === 'nonTechnical'
+  adopting = true
+  try {
+    setToolStyleFallback(novice ? 'sober' : DEFAULT_TOOL_STYLE)
+    setThinkingDisplayFallback(novice ? 'hidden' : DEFAULT_THINKING_DISPLAY)
+  } finally {
+    adopting = false
+  }
+}
+
 /** Mount once in the authenticated shell. */
 export function useAppearanceSync(): void {
   const { data: settings } = useUserSettings()
+
+  // Before the first paint of a thread, which would otherwise show the reasoning for a moment.
+  const profile = settings?.onboarding?.answers.profile ?? null
+  useLayoutEffect(() => adoptProfile(profile), [profile])
 
   useEffect(() => {
     const unsubscribe = [

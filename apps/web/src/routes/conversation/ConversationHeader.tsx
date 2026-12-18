@@ -1,5 +1,5 @@
 import { Skeleton } from '../../components/ui/Loading'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRightLeft,
@@ -88,6 +88,10 @@ export function ConversationHeader({
 }) {
   const t = useTranslate()
   const features = useFeatures()
+  const navigate = useNavigate()
+  // The welcome conversation keeps to its path (card 285): nothing to share, summarize or hand
+  // over, and its first project starts from the recap's short form, not from this discussion.
+  const welcome = conversation.welcome
 
   return (
     <header
@@ -194,12 +198,12 @@ export function ConversationHeader({
               <MessageCircleQuestion size={18} className={cx(dialogs.sideQuestionOpen && 'text-accent')} />
             </IconButton>
           ) : null}
-          {isOwner && features('sharing') ? (
+          {isOwner && features('sharing') && !welcome ? (
             <IconButton label={t('export.title')} onClick={() => dialogs.setExportOpen(true)}>
               <Share2 size={18} />
             </IconButton>
           ) : null}
-          {canCompact ? (
+          {canCompact && !welcome ? (
             <IconButton
               label={compactBusy
                 ? t('conversation.compact.running')
@@ -215,11 +219,11 @@ export function ConversationHeader({
             <Info size={18} />
           </IconButton>
           {!conversation.projectId ? (
-            <IconButton label={t('discussions.project.create')} onClick={() => dialogs.setCreateProjectOpen(true)}>
+            <IconButton label={t('discussions.project.create')} onClick={() => welcome ? navigate('/projects/new') : dialogs.setCreateProjectOpen(true)}>
               <FolderPlus size={18} />
             </IconButton>
           ) : null}
-          {features('handoff') ? (
+          {features('handoff') && !welcome ? (
             <IconButton label={t('conversation.handoff.menu')} onClick={() => dialogs.setHandoffOpen(true)}>
               <ArrowRightLeft size={18} />
             </IconButton>

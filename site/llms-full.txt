@@ -47,15 +47,15 @@ Sillage first asks what kind of user you are, on a card or in your own words, an
 - how much agents ask before acting;
 - what Sillage can do: the [features](features.md) your answer turned on, the others folded below. Nothing to decide, but you can ask the agent to turn any of them on;
 - a draft of your [personal instructions](instructions-and-memory.md), from what you told it, which you edit and save;
-- on Server, the address Sillage is reached at, with how to install it on a phone and turn on notifications; an administrator confirms the address there. On Desktop, access from your other devices.
+- on Server, the address Sillage is reached at, with how to install it on a phone and turn on notifications; an administrator confirms the address there. On Desktop, access from your other devices. If you say you are not technical, this step waits until you ask about your phone.
 
-If you say you are not technical, the agent chooses the technical settings for you and tells you what it chose; it never turns off the safeguards, which only you can do. It can also point at a part of the screen, which then stands out with a short caption. A summary ends the conversation and leads to your first project; under **To set up**, it lists what you turned on that still needs something, and each name opens what it needs. Ask it where new projects keep their instructions and memory, and it shows that setting too.
+If you say you are not technical, the agent chooses the technical settings for you and tells you what it chose; it never turns off the safeguards, which only you can do. It can also point at a part of the screen, which then stands out with a short caption. A summary ends the conversation and leads to your first project; under **To set up**, it lists what you turned on that still needs something, and each name opens what it needs. Ask it where new projects keep their instructions and memory, and it shows that setting too. Your later conversations keep the same simple composer, and their threads start without reasoning and with one line per run of tool calls, which **Settings › Appearance** changes.
 
-The agent uses Sillage's tools only: no shell, no file reads or edits, and no permission to grant. The conversation shows what it says, not how it works: no reasoning, tool calls, usage, model or effort, which every other conversation keeps. **Settings › About › Open the welcome conversation** opens a new welcome conversation, with the CLI you used last or another one picked beside the button; nothing you set is undone. Every setting stays in **Settings**.
+The agent uses Sillage's tools only: no shell, no file reads or edits, and no permission to grant. The conversation shows what it says, not how it works: no reasoning, tool calls, usage, model or effort, which every other conversation keeps. Its header keeps to the path too: no sharing, handoff or compaction, and **Create a project** opens the same short form as the summary. **Settings › About › Open the welcome conversation** opens a new welcome conversation, with the CLI you used last or another one picked beside the button; nothing you set is undone. Every setting stays in **Settings**.
 
 ### 4. Install and sign in an agent
 
-One signed-in agent is enough to begin. At the first run's **Your agents** step, each CLI shows whether it is installed and signed in. A missing CLI has an install button on its line, for administrators. If none is installed, the step suggests starting with Claude Code; other accounts are asked to turn to an administrator.
+One signed-in agent is enough to begin. At the first run's **Your agents** step, each CLI shows whether it is installed and signed in. Signed-in CLIs come first and the others stay folded, unless none is signed in: each then opens onto how to sign it in. A missing CLI has an install button on its line, for administrators. If none is installed, the step suggests starting with Claude Code; other accounts are asked to turn to an administrator.
 
 Sillage reuses the sign-in a CLI already keeps on the machine. To use another subscription or an API key, add an account from the same step or from **Settings**. On Server, installing a CLI is the administrator's job.
 
@@ -77,7 +77,7 @@ Give it a **Name** and click **Create project**. Later, the **Add to the rail** 
 ### 6. Start a first conversation
 
 1. Open the project in the rail, then click the **New session** button in its column.
-2. Under **Agent**, pick the agent that will work.
+2. Under **Agent**, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; **More options** shows the other agents and settings.
 3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.
 
 The agent works in the project folder, and the conversation shows what it does. A turn keeps running with the browser closed. See [conversations](conversations.md) and [composer-and-status-line](composer-and-status-line.md). To look around the screen first, see [interface-tour](interface-tour.md).
@@ -940,6 +940,8 @@ The bar at the top of a conversation holds **Account usage**, instructions, **Se
 
 The composer is the field where you write to the agent. Under the text it carries the settings of this conversation; under it, a status line shows quota, context and what the agent is doing. Each agent keeps its own settings, because each CLI exposes different ones.
 
+If you told the welcome conversation you are not technical, the composer keeps the field, attachments and voice only: conversations start from your defaults in **Settings › CLI defaults**.
+
 ### Choose the model and effort
 
 The chip after the paperclip and the microphone shows the model and, when the CLI has one, the thinking effort (for example "Sonnet 5 · Medium").
@@ -1187,7 +1189,7 @@ The styles:
 - **Useful previews**: previews of what each call returned.
 - **Compact console**: a compact terminal-like list.
 - **Classic**: one card per call.
-- **Minimal**: one line per run of calls, saying what kind of work it is. It changes what is shown, not only how, for readers who do not follow the details.
+- **Minimal**: one line per run of calls, saying what kind of work it is. It changes what is shown, not only how, for readers who do not follow the details. It is the default for someone who told the welcome conversation they are not technical.
 
 Completed sequences fold when the agent speaks again, and failures stay visible. Click a call to open its details: the **Input** and **Output**, a **Readable** or **Raw** view, and for edits a diff with the number of lines added and removed. Long outputs load in full when you open them. While a command runs, its output fills in as it arrives (with Claude Code, from a few seconds in). A call made by an MCP server shows an MCP mark, and one made by Sillage's own tools the Sillage logo, in place of the tool icon; a folded sequence counts them in its heading. A browser call offers **Watch the browser**; a sub-agent call offers **View the sub-agent's thread**.
 
@@ -4165,6 +4167,8 @@ Pick the **Interface font** (menus, buttons and messages) and the **Code font** 
 
 - **Tools in conversations** chooses how tools appear: **Discreet lines** (the default), **Timeline**, **By purpose**, **Useful previews**, **Compact console**, **Classic** or **Minimal**. Completed sequences fold when the agent speaks again, without interrupting your reading. See [tool-activity](tool-activity.md).
 - **Thinking** chooses how the agent's thinking appears: **Folded** keeps one line per thought with its duration, which you click to read; **Live** opens it while the agent writes it and folds it once the answer starts; **Hidden** removes it from the thread. Only the display changes, so past reasoning returns when you switch back.
+
+If you told the welcome conversation you are not technical, you start from **Minimal** and **Hidden** until you choose; a choice made here stays, even one matching the default.
 
 ### Sounds
 

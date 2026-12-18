@@ -10,6 +10,8 @@
 
 Le composeur est le champ où tu écris à l'agent. Sous le texte, il porte les réglages de cette conversation ; en dessous, une barre d'état montre le quota, le contexte et ce que fait l'agent. Chaque agent garde ses propres réglages, car chaque CLI en expose de différents.
 
+Si tu as dit à la discussion de bienvenue que tu n'es pas technique, le composeur ne garde que le champ, les pièces jointes et la voix : les conversations partent de tes réglages par défaut dans **Réglages › Défauts des CLI**.
+
 ## Choisir le modèle et l'effort
 
 La pastille qui suit le trombone et le micro affiche le modèle et, quand le CLI en a un, l'effort de réflexion (par exemple « Sonnet 5 · Medium »).

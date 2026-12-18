@@ -1,5 +1,5 @@
 ---
-source: 20124f59a293
+source: 2d487f4b726c
 title: Démarrer avec Sillage
 nav: Premiers pas avec Sillage
 summary: De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.
@@ -47,15 +47,15 @@ Sillage te demande d’abord où tu en es avec la technique, sur une carte ou av
 - combien les agents demandent avant d’agir ;
 - ce que Sillage sait faire : les [fonctionnalités](features.md) que ta réponse a allumées, les autres repliées en dessous. Rien à décider, mais tu peux demander à l’agent d’en allumer ;
 - un brouillon de tes [consignes personnelles](instructions-and-memory.md), tiré de ce que tu lui as dit, que tu modifies et enregistres ;
-- sur Server, l’adresse où l’on joint Sillage, avec comment l’installer sur un téléphone et activer les notifications ; un administrateur y confirme l’adresse. Sur Desktop, l’accès depuis tes autres appareils.
+- sur Server, l’adresse où l’on joint Sillage, avec comment l’installer sur un téléphone et activer les notifications ; un administrateur y confirme l’adresse. Sur Desktop, l’accès depuis tes autres appareils. Si tu dis ne pas être technique, cette étape attend que tu parles de ton téléphone.
 
-Si tu dis ne pas être technique, l’agent choisit les réglages techniques pour toi et te dit ce qu’il a choisi ; il ne retire jamais les garde-fous : cette décision te revient. Il peut aussi te montrer une partie de l’écran, qui ressort alors avec une courte légende. Un récapitulatif termine la conversation et mène à ton premier projet ; sous {{ui:features.setup.todo}}, il liste ce que tu as allumé et qui a encore besoin de quelque chose, et chaque nom ouvre ce qu’il lui faut. Demande-lui où les nouveaux projets gardent leurs consignes et leur mémoire, et il te montre aussi ce réglage.
+Si tu dis ne pas être technique, l’agent choisit les réglages techniques pour toi et te dit ce qu’il a choisi ; il ne retire jamais les garde-fous : cette décision te revient. Il peut aussi te montrer une partie de l’écran, qui ressort alors avec une courte légende. Un récapitulatif termine la conversation et mène à ton premier projet ; sous {{ui:features.setup.todo}}, il liste ce que tu as allumé et qui a encore besoin de quelque chose, et chaque nom ouvre ce qu’il lui faut. Demande-lui où les nouveaux projets gardent leurs consignes et leur mémoire, et il te montre aussi ce réglage. Tes conversations suivantes gardent le même composeur simple, et leurs fils commencent sans réflexion, avec une ligne par série d’appels d’outils, ce que {{ui:settings.title > settings.section.appearance}} permet de changer.
 
-L’agent n’utilise que les outils de Sillage : pas de terminal, ni lecture ni modification de fichiers, et aucune autorisation à donner. La conversation montre ce qu’il dit, pas comment il travaille : ni réflexion, ni appels d’outils, ni consommation, ni modèle ou effort, que toutes les autres conversations gardent. {{ui:settings.title > settings.section.about > about.tour.welcome}} ouvre une nouvelle discussion de bienvenue, avec le CLI que tu as utilisé en dernier ou un autre choisi à côté du bouton ; rien de ce que tu as réglé n’est défait. Tous les réglages restent dans {{ui:settings.title}}.
+L’agent n’utilise que les outils de Sillage : pas de terminal, ni lecture ni modification de fichiers, et aucune autorisation à donner. La conversation montre ce qu’il dit, pas comment il travaille : ni réflexion, ni appels d’outils, ni consommation, ni modèle ou effort, que toutes les autres conversations gardent. Son en-tête s’en tient aussi au parcours : ni partage, ni passage à un autre CLI, ni compaction, et {{ui:discussions.project.create}} ouvre le même formulaire court que le récapitulatif. {{ui:settings.title > settings.section.about > about.tour.welcome}} ouvre une nouvelle discussion de bienvenue, avec le CLI que tu as utilisé en dernier ou un autre choisi à côté du bouton ; rien de ce que tu as réglé n’est défait. Tous les réglages restent dans {{ui:settings.title}}.
 
 ## 4. Installer et connecter un agent
 
-Un seul agent connecté suffit pour commencer. À l’étape {{ui:onboarding.step.agents}} du premier lancement, chaque CLI indique s’il est installé et connecté. Un CLI absent a un bouton d’installation sur sa ligne, pour les administrateurs. Si aucun n’est installé, l’étape propose de commencer par Claude Code ; les autres comptes sont invités à s’adresser à un administrateur.
+Un seul agent connecté suffit pour commencer. À l’étape {{ui:onboarding.step.agents}} du premier lancement, chaque CLI indique s’il est installé et connecté. Les CLI connectés passent en premier et les autres restent repliés, sauf si aucun n’est connecté : chacun s’ouvre alors sur la façon de le connecter. Un CLI absent a un bouton d’installation sur sa ligne, pour les administrateurs. Si aucun n’est installé, l’étape propose de commencer par Claude Code ; les autres comptes sont invités à s’adresser à un administrateur.
 
 Sillage réutilise la connexion qu’un CLI garde déjà sur la machine. Pour utiliser un autre abonnement ou une clé d’API, ajoute un compte depuis la même étape ou depuis {{ui:settings.title}}. Sur Server, installer un CLI est le travail de l’administrateur.
 
@@ -77,7 +77,7 @@ Donne-lui un {{ui:projects.create.name}} et clique sur {{ui:projects.create.subm
 ## 6. Lancer une première conversation
 
 1. Ouvre le projet dans le rail, puis clique sur le bouton {{ui:shell.project.newSession}} de sa colonne.
-2. Sous {{ui:draft.cli.legend}}, choisis l’agent qui va travailler.
+2. Sous {{ui:draft.cli.legend}}, choisis l’agent qui va travailler. Si tu as dit à la discussion de bienvenue que tu n’es pas technique, la page montre seulement l’agent à qui tu as parlé en dernier et le composeur ; {{ui:draft.more}} montre les autres agents et réglages.
 3. Écris dans le composeur et envoie. <kbd>Entrée</kbd> envoie, <kbd>Maj</kbd> <kbd>Entrée</kbd> ajoute une ligne.
 
 L’agent travaille dans le dossier du projet, et la conversation montre ce qu’il fait. Un tour continue de tourner navigateur fermé. Voir [conversations](conversations.md) et [composer-and-status-line](composer-and-status-line.md). Pour d’abord faire le tour de l’écran, vois [interface-tour](interface-tour.md).

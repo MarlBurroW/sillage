@@ -244,8 +244,9 @@ interface ComposerProps {
   /** What the user wrote here before, oldest first: ↑ in an empty field recalls it. */
   history?: string[]
   /**
-   * The welcome conversation (`usePlainThread`): the field, attachments and voice only. Model,
-   * effort, context, tools and shortcuts stay out of the way of someone discovering Sillage.
+   * The field, attachments and voice only: model, effort, context, tools and shortcuts stay out of
+   * the way of someone discovering Sillage. The welcome conversation's (`usePlainThread`), and
+   * every one of someone who is not technical.
    */
   plain?: boolean
 }
@@ -1156,7 +1157,8 @@ export function Composer({
           </p>
         ) : null}
 
-        {catalogError ? (
+        {/* A plain composer offers no model to pick: the list it could not read concerns nobody here. */}
+        {catalogError && !plain ? (
           <p className="mb-1.5 flex flex-wrap items-center gap-x-3 px-1 text-xs sg-notice sg-notice-caution sg-notice-message">
             <span>{t('composer.catalog.unavailable')}</span>
             <button type="button" onClick={refreshCatalog} className="min-h-11 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent">{t('composer.settings.retry')}</button>

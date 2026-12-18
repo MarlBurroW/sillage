@@ -45,6 +45,7 @@ import { useVoiceTarget } from '../lib/voice/target'
 import { useWorktrees } from '../lib/worktrees'
 import { useStatusBar } from '../lib/status-bar'
 import { useFeatures } from '../lib/features'
+import { useWelcomeProfile } from '../lib/welcome'
 import { ConversationCommands } from './conversation/ConversationCommands'
 import { ConversationDialogs } from './conversation/ConversationDialogs'
 import { ConversationHeader } from './conversation/ConversationHeader'
@@ -132,6 +133,9 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
 
   // The welcome conversation shows what the agent says, not how it works (`usePlainThread`).
   const plain = conversation?.welcome === true
+  // Someone who is not technical keeps the simple composer everywhere; their threads follow the
+  // display defaults of their profile instead (`appearance-sync`), which they can change.
+  const novice = useWelcomeProfile() === 'nonTechnical'
   const { turns, rows, subAgents, workflowTasks, runningSubAgents, background, loops, now } = useThreadModel(stream, plain)
   // Read through the schema rather than casting: configurations saved before new
   // fields gain defaults rather than arriving with holes.
@@ -541,7 +545,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             status={stream.status}
             disabled={!isOwner}
             context={contextInBar ? null : stream.state.context}
-            plain={plain}
+            plain={plain || novice}
             onSteer={canSteer ? actions.steer : undefined}
             onSend={actions.send}
             agents={mentionable}

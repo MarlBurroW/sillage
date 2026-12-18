@@ -910,6 +910,9 @@ export const en = {
   'draft.title': 'New conversation',
   'draft.subtitle':
     'Describe what you want to do. Your agent will work in the selected directory.',
+  'draft.subtitle.simple': 'Describe what you want to do.',
+  'draft.simple.agent': 'With {agent}',
+  'draft.more': 'More options',
   'draft.cli.legend': 'Agent',
   'draft.agent.version': 'Version {version}',
   'draft.agent.lastUsed': 'Last used here {age}',
@@ -6498,7 +6501,7 @@ export const en = {
   'onboarding.welcome.title.anonymous': "Welcome to Sillage.",
   'onboarding.welcome.lead': "Sillage drives the official coding CLIs installed on {host}. It replaces the terminal, not the agent.",
   'onboarding.agents.title': "Your agents",
-  'onboarding.agents.lead': "An agent is a CLI that Sillage runs on {host}, in your project folder. It reuses the sign-in the CLI already keeps on the machine: when it is signed in, there is nothing to do here.",
+  'onboarding.agents.lead': "An agent is an AI that does what you ask in your project: writing, searching, editing files. Sillage runs it on {host} as a command-line program (a CLI) and reuses its sign-in: when it is signed in, there is nothing to do here.",
   'onboarding.agents.installed': "Installed {version}",
   'onboarding.agents.missing': "Not installed",
   'onboarding.agents.cli.title': "The CLI's own sign-in",

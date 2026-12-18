@@ -47,6 +47,7 @@ import { formatDateTime } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
 import { showTerminal, usePanelPresence } from '../lib/panel'
 import { useUserSettings } from '../lib/user-settings'
+import { useWelcomeAgents, useWelcomeProfile } from '../lib/welcome'
 import { useTopics } from '../lib/topics'
 import { emptyChatState } from '../lib/chat-fold'
 import { moveVoice, useVoiceTarget } from '../lib/voice/target'
@@ -119,13 +120,20 @@ export function DraftConversationPage() {
   const createConversation = useCreateConversation(projectId ?? null)
   const concentration = useConcentration()
   const panel = usePanelPresence()
+  // Someone who is not technical sees the agent and the field; the rest waits behind « More
+  // options » (card 285). A project new to them goes on with the agent they last talked to: on
+  // their first project, the welcome conversation's.
+  const novice = useWelcomeProfile() === 'nonTechnical'
+  const [moreOptions, setMoreOptions] = useState(false)
+  const simple = novice && !moreOptions
+  const lastAgent = useWelcomeAgents()[0]
 
   // Initial value only: the CLI remains editable until sending.
   // Otherwise sidebar “+” would lock the draft to the last thread's CLI.
   const requested = agentKindSchema.safeParse(params.get('agent'))
   const suggested: AgentKind = requested.success
     ? requested.data
-    : (conversations?.find((c) => c.projectId === (projectId ?? null))?.agent ?? 'claude')
+    : (conversations?.find((c) => c.projectId === (projectId ?? null))?.agent ?? (novice ? lastAgent : undefined) ?? 'claude')
 
   const [chosenAgent, setChosenAgent] = useState<AgentKind | null>(null)
   const { data: availability } = useAgentAvailability()
@@ -236,7 +244,7 @@ export function DraftConversationPage() {
   // A worktree hides the list: these sessions live in the project root.
   const { data: cliSessions, error: cliSessionsError } = useCliSessions(
     projectId,
-    AGENT_CAPABILITIES[agent].cliSessions && !effectiveWorktreeId && Boolean(project && userSettings) && availability !== undefined && blocked === null,
+    AGENT_CAPABILITIES[agent].cliSessions && !effectiveWorktreeId && Boolean(project && userSettings) && availability !== undefined && blocked === null && !simple,
     agent,
     configAccount(effective),
   )
@@ -363,7 +371,7 @@ export function DraftConversationPage() {
          * The panel uses the project workspace: open terminals, files or diffs before any
          * session exists.
          */}
-        {projectId ? <ActionsLauncher projectId={projectId} size="sm" /> : null}
+        {projectId && features('terminals') ? <ActionsLauncher projectId={projectId} size="sm" /> : null}
         <ConcentrationButton />
         {/* Last, 4px from the edge: where the open panel puts its own toggle. */}
         {projectId ? <PanelToggle page className="-mr-1" /> : null}
@@ -373,11 +381,23 @@ export function DraftConversationPage() {
         <div className="mx-auto flex sg-conversation-width flex-col gap-4 px-4 py-6 md:py-10">
           <div className="mb-2 flex flex-col gap-1">
             <h1 className="text-xl font-semibold tracking-tight">{t(projectId ? 'draft.title' : 'discussions.new')}</h1>
-            <p className="text-sm text-ink-faint">{t(projectId ? 'draft.subtitle' : 'discussions.description')}</p>
+            <p className="text-sm text-ink-faint">{t(simple ? 'draft.subtitle.simple' : projectId ? 'draft.subtitle' : 'discussions.description')}</p>
           </div>
 
+          {simple ? (
+            <div className="flex items-center gap-2" data-draft-simple>
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ink-soft">
+                <AgentIcon agent={agent} size={16} />
+                <span className="truncate">{t('draft.simple.agent', { agent: AGENT_LABELS[agent] })}</span>
+              </span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setMoreOptions(true)} data-draft-more>{t('draft.more')}</Button>
+            </div>
+          ) : null}
+          {/* The reason the field refuses input, whatever is folded. */}
+          {simple && blocked ? <Banner>{blocked}</Banner> : null}
+
           {/* Native radio buttons inside the tiles: arrow keys move between agents. */}
-          <fieldset className="flex flex-col gap-1.5">
+          {simple ? null : <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 text-xs font-medium text-ink-soft">{t('draft.cli.legend')}</legend>
             <AgentTiles
               name="draft-agent"
@@ -417,16 +437,16 @@ export function DraftConversationPage() {
                 </button>
               </p>
             ) : null}
-          </fieldset>
+          </fieldset>}
 
           {/* Directly below the CLI: the same question, what the session starts with. */}
-          <AccountChoice config={effective} onChange={setConfig} enabled={blocked === null} />
+          {simple ? null : <AccountChoice config={effective} onChange={setConfig} enabled={blocked === null} />}
 
           {/*
            * A probe 502 means the CLI did not answer; hiding it would imply this directory
            * simply has no commands.
            */}
-          {commandsError ? (
+          {commandsError && !simple ? (
             <p className="text-xs text-ink-faint">{t('draft.commands.unavailable')}</p>
           ) : null}
 
@@ -440,7 +460,7 @@ export function DraftConversationPage() {
             </div>
           ) : null}
 
-          {projectId && features('worktrees') ? (
+          {projectId && features('worktrees') && !simple ? (
             <WorktreeSelect
               projectId={projectId}
               value={effectiveWorktreeId}
@@ -453,7 +473,7 @@ export function DraftConversationPage() {
             />
           ) : null}
 
-          {projectId ? (
+          {projectId && !simple ? (
             <TopicSelect projectId={projectId} topics={topics ?? []} value={effectiveTopicId}
               onChange={(next) => { setTopicTouched(true); setTopicId(next) }} />
           ) : null}
@@ -488,6 +508,7 @@ export function DraftConversationPage() {
               onConfigChange={setConfig}
               projectId={projectId ?? null}
               worktreeId={effectiveWorktreeId}
+              plain={simple}
             />
           )}
 
@@ -500,14 +521,14 @@ export function DraftConversationPage() {
            * Report a failed list load: otherwise the error looks indistinguishable from “no
            * sessions”.
            */}
-          {AGENT_CAPABILITIES[agent].cliSessions && !effectiveWorktreeId && cliSessionsError ? (
+          {AGENT_CAPABILITIES[agent].cliSessions && !effectiveWorktreeId && cliSessionsError && !simple ? (
             <Banner>
               {cliSessionsError instanceof Error
                 ? cliSessionsError.message
                 : t('draft.cliSessions.error')}
             </Banner>
           ) : null}
-          {AGENT_CAPABILITIES[agent].cliSessions && cliSessionList.length > 0 ? (
+          {AGENT_CAPABILITIES[agent].cliSessions && cliSessionList.length > 0 && !simple ? (
             <details className="rounded-lg border border-line px-3 pb-2">
               <summary className="cursor-pointer py-3 text-xs font-medium text-ink-soft">
                 {t('draft.cliSessions.title', { label: AGENT_LABELS[agent] })}

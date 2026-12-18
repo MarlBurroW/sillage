@@ -58,6 +58,8 @@ Pick the {{ui:fonts.sans.title}} (menus, buttons and messages) and the {{ui:font
 - {{ui:toolStyle.title}} chooses how tools appear: {{ui:toolStyle.inline}} (the default), {{ui:toolStyle.timeline}}, {{ui:toolStyle.intent}}, {{ui:toolStyle.cards}}, {{ui:toolStyle.console}}, {{ui:toolStyle.classic}} or {{ui:toolStyle.sober}}. Completed sequences fold when the agent speaks again, without interrupting your reading. See [tool-activity](tool-activity.md).
 - {{ui:thinkingDisplay.title}} chooses how the agent's thinking appears: {{ui:thinkingDisplay.folded}} keeps one line per thought with its duration, which you click to read; {{ui:thinkingDisplay.live}} opens it while the agent writes it and folds it once the answer starts; {{ui:thinkingDisplay.hidden}} removes it from the thread. Only the display changes, so past reasoning returns when you switch back.
 
+If you told the welcome conversation you are not technical, you start from {{ui:toolStyle.sober}} and {{ui:thinkingDisplay.hidden}} until you choose; a choice made here stays, even one matching the default.
+
 ## Sounds
 
 Open {{ui:settings.title > sounds.title}} and switch on {{ui:sounds.enabled}}. They are off by default and set for this device only. Choose the {{ui:sounds.volume}}, then a sound for each event: {{ui:sounds.event.done}}, {{ui:sounds.event.attention}} and {{ui:sounds.event.problem}}. Each choice is a built-in sound ({{ui:sounds.preset.chime}}, {{ui:sounds.preset.bell}}, {{ui:sounds.preset.pop}}, {{ui:sounds.preset.twoTone}}, {{ui:sounds.preset.descend}}), {{ui:sounds.choice.off}}, or {{ui:sounds.choice.custom}}, a short audio file of up to 512 KB. Play any choice with {{ui:sounds.test}}.

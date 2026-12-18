@@ -17,18 +17,33 @@ export const THINKING_DISPLAY_LABELS: Record<ThinkingDisplay, MessageKey> = {
 
 const STORAGE_KEY = 'sillage.thinkingDisplay'
 
-/** Accounts that never chose, and values from a newer client, get the default. */
-export function resolveThinkingDisplay(value: unknown): ThinkingDisplay {
-  return THINKING_DISPLAYS.includes(value as ThinkingDisplay)
-    ? value as ThinkingDisplay
-    : DEFAULT_THINKING_DISPLAY
+/** A display this client knows, else null: never chosen, or chosen on a newer client. */
+export function knownThinkingDisplay(value: unknown): ThinkingDisplay | null {
+  return THINKING_DISPLAYS.includes(value as ThinkingDisplay) ? value as ThinkingDisplay : null
 }
 
-let current = resolveThinkingDisplay(localStorage.getItem(STORAGE_KEY))
+/** Accounts that never chose, and values from a newer client, get the default. */
+export function resolveThinkingDisplay(value: unknown): ThinkingDisplay {
+  return knownThinkingDisplay(value) ?? DEFAULT_THINKING_DISPLAY
+}
+
+// Null until the person chooses: their profile's default stands in meanwhile (`appearance-sync`).
+let chosen = knownThinkingDisplay(localStorage.getItem(STORAGE_KEY))
+let fallback: ThinkingDisplay = DEFAULT_THINKING_DISPLAY
 const listeners = new Set<() => void>()
 
+function notify(): void {
+  for (const listener of listeners) listener()
+}
+
+/** The display in effect: the one chosen, else the default for this person's profile. */
 export function currentThinkingDisplay(): ThinkingDisplay {
-  return current
+  return chosen ?? fallback
+}
+
+/** What the account keeps: null until the person chooses. */
+export function chosenThinkingDisplay(): ThinkingDisplay | null {
+  return chosen
 }
 
 export function subscribeThinkingDisplay(listener: () => void): () => void {
@@ -36,11 +51,22 @@ export function subscribeThinkingDisplay(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-export function applyThinkingDisplay(next: ThinkingDisplay): void {
-  if (next === DEFAULT_THINKING_DISPLAY) localStorage.removeItem(STORAGE_KEY)
+/**
+ * Kept even when it matches the default, which depends on the profile: someone who picked Folded
+ * keeps it whatever their profile says. Null forgets the choice.
+ */
+export function applyThinkingDisplay(next: ThinkingDisplay | null): void {
+  if (next === null) localStorage.removeItem(STORAGE_KEY)
   else localStorage.setItem(STORAGE_KEY, next)
-  current = next
-  for (const listener of listeners) listener()
+  chosen = next
+  notify()
+}
+
+/** The default for someone who has not chosen, from their profile. */
+export function setThinkingDisplayFallback(next: ThinkingDisplay): void {
+  if (next === fallback) return
+  fallback = next
+  notify()
 }
 
 export function useThinkingDisplay(): [ThinkingDisplay, (next: ThinkingDisplay) => void] {

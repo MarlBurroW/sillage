@@ -112,17 +112,47 @@ try {
   assert.equal(steps.length, 3, steps.join(' | '))
   assert.equal(await page.getByRole('button', { name: /^Passer/ }).count(), 0, 'plus rien à passer')
   await page.screenshot({ path: '/tmp/sillage-onboarding-welcome.png' })
+  // Which CLIs answer with a plan is this machine's business: the check decides it. The last
+  // installed one is signed in, so that sorting has something to move.
+  const availability = await (await context.request.get(`${base}/api/agents`)).json()
+  const installed = availability.agents.filter((entry) => entry.enabled && entry.installed).map((entry) => entry.agent)
+  let signedIn = installed.slice(-1)
+  const usageRoute = '**/api/agents/*/usage*'
+  await page.route(usageRoute, (route) => {
+    const agent = new URL(route.request().url()).pathname.split('/')[3]
+    return signedIn.includes(agent)
+      ? route.fulfill({ json: { agent, plan: 'pro', limitsAvailable: true, windows: [], credits: null, fetchedAt: Date.now() } })
+      : route.fulfill({ status: 502, json: { error: 'usage_unavailable', message: 'Unreadable here.' } })
+  })
   await next('Commencer')
 
-  // Agents: one row per offered CLI, probed on the machine. An installed row opens onto its
-  // sign-in details; a disabled CLI has no row.
+  // Agents: one row per offered CLI, probed on the machine; a disabled CLI has no row. What an
+  // agent does comes before the word CLI.
   await heading().filter({ hasText: 'Tes agents' }).waitFor()
+  await page.getByText(/^Un agent est une IA qui fait ce que tu lui demandes/).waitFor()
   // The row, not the step's button, which names the CLI the welcome conversation runs on.
   const claudeRow = page.getByRole('button', { name: /^Claude Code/ })
   await claudeRow.waitFor({ timeout: 30000 })
   assert.equal(await page.getByText('OpenCode', { exact: true }).count(), 0, 'un CLI coupé n’a pas de ligne')
-  const availability = await (await context.request.get(`${base}/api/agents`)).json()
-  const installed = availability.agents.filter((entry) => entry.enabled && entry.installed).map((entry) => entry.agent)
+  // One signed-in CLI is enough to begin: it comes first, and the others stay folded with their
+  // badge in view rather than open onto sign-in commands (third audit).
+  const rowOf = (agent) => page.locator(`[data-onboarding-agent="${agent}"]`)
+  const order = async () => page.locator('[data-onboarding-agent]').evaluateAll((rows) => rows.map((row) => row.dataset.onboardingAgent))
+  if (installed.length > 1) {
+    await rowOf(signedIn[0]).getByText('Connecté · pro').waitFor()
+    for (const agent of installed.slice(0, -1)) await rowOf(agent).getByText('Connexion à vérifier').waitFor()
+    assert.equal((await order())[0], signedIn[0], 'the signed-in CLI first')
+    for (const agent of installed) assert.equal(await rowOf(agent).getAttribute('aria-expanded'), 'false', agent)
+    await delay(600) // the step fades in
+    await page.screenshot({ path: '/tmp/sillage-onboarding-agents-folded.png' })
+  }
+  // With none signed in, the rows open by themselves onto how to sign in.
+  signedIn = []
+  await page.reload()
+  await heading().filter({ hasText: 'Tes agents' }).waitFor()
+  for (const agent of installed) await page.locator(`[data-onboarding-agent="${agent}"][aria-expanded="true"]`).waitFor({ timeout: 30000 })
+  assert.deepEqual(await order(), availability.agents.filter((entry) => entry.enabled).sort((a, b) => Number(b.installed) - Number(a.installed)).map((entry) => entry.agent))
+  await page.unroute(usageRoute)
   if (installed.includes('claude')) {
     if ((await claudeRow.getAttribute('aria-expanded')) !== 'true') await claudeRow.click()
     await page.getByText('Connexion du CLI').first().waitFor()

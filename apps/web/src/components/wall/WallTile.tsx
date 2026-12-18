@@ -111,12 +111,13 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
 
   const { items, turnRunning, checkpoints, tasks } = stream.state
   const thinkingShown = useThinkingShown()
+  const welcome = conversation.welcome
   // The card is the turn under way: what was asked stays in view, above the end of the answer.
   const { at, ask, request, rows, cut } = useMemo(() => {
     const at = items.findLastIndex((item) => item.kind === 'message' && item.role === 'user' && !item.parentToolCallId)
     const since = items.slice(at + 1)
     const waiting = since.findLast(isAwaitingUser)
-    const rows = buildRows(waiting ? since.filter((item) => item !== waiting) : since, null, turnRunning, thinkingShown)
+    const rows = buildRows(waiting ? since.filter((item) => item !== waiting) : since, null, turnRunning, thinkingShown, welcome)
     return {
       at,
       ask: at < 0 ? null : buildRows([items[at]!], null, turnRunning, thinkingShown),
@@ -124,15 +125,15 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
       rows: rows.slice(-TAIL_ROWS),
       cut: rows.length > TAIL_ROWS,
     }
-  }, [items, turnRunning, thinkingShown])
+  }, [items, turnRunning, thinkingShown, welcome])
   const turn = at < 0 ? null : checkpoints.find((checkpoint) => checkpoint.openerId === items[at]!.id) ?? null
   const workflowTasks = useMemo(() => workflowTasksByToolCall(tasks, stream.warm === false), [tasks, stream.warm])
   // What its window shows besides, for the picture that goes between the two (card-picture.ts).
   const { earlier, whole } = useMemo(() => {
     if (!opened) return { earlier: null, whole: false }
-    const before = windowRows(buildRows(items.slice(0, Math.max(0, at)), null, false, thinkingShown), Math.max(0, WINDOW_ROWS - rows.length))
+    const before = windowRows(buildRows(items.slice(0, Math.max(0, at)), null, false, thinkingShown, welcome), Math.max(0, WINDOW_ROWS - rows.length))
     return { earlier: before.rows, whole: !stream.hasMore && !cut && before.hidden === 0 }
-  }, [opened, items, at, rows, cut, thinkingShown, stream.hasMore])
+  }, [opened, items, at, rows, cut, thinkingShown, welcome, stream.hasMore])
   // Answers and actions, on rows drawn alike in the card, in the picture that leaves it and in the conversation.
   const thread = {
     conversationId: conversation.id,

@@ -238,6 +238,11 @@ test('the address card is for hosted instances, remote access for Desktop', asyn
   const plan = welcomePlan({ profile: 'server', isAdmin: false })
   assert.match(plan, /`address` card, where they find/)
   assert.doesNotMatch(plan, /`remote` card|administrator confirms/)
+
+  // Third audit: a newcomer asking for help with a newsletter met network settings on Server.
+  for (const [profile, isAdmin] of [['desktop', true], ['server', true], ['server', false]] as const) {
+    assert.match(welcomePlan({ profile, isAdmin }), /Skip this step for a non-technical person unless they ask how to follow from their phone/, `${profile} ${isAdmin}`)
+  }
 })
 
 test('the agent sets a person\'s own settings, as the screens would, but never the mode without safeguards', async (t) => {

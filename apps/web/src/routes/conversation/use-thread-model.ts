@@ -43,7 +43,8 @@ export function useThreadModel(stream: ChatStream, plain = false) {
   const turns = useMemo(() => buildTurns(stream.state.items), [stream.state.items])
   const thinkingShown = useThinkingShown() && !plain
   const rows = useMemo(() => {
-    const all = buildRows(stream.state.items, null, stream.state.turnRunning, thinkingShown)
+    // The plain thread is the welcome conversation's, whose feature proposals end their turn.
+    const all = buildRows(stream.state.items, null, stream.state.turnRunning, thinkingShown, plain)
     return plain ? all.filter((row) => row.kind !== 'tool' && row.kind !== 'tool-group') : all
   }, [stream.state.items, stream.state.turnRunning, thinkingShown, plain])
   const runningTool = useRunningToolLabel()
