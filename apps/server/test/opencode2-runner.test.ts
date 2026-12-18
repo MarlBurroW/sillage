@@ -492,6 +492,29 @@ test('OpenCode 2 : sortie shell en direct, commande de fond suivie, lue et arrê
   assert.deepEqual(f.of('task.completed')[0], { type: 'task.completed', taskId: 'sh_bg', status: 'completed', summary: 'all green', durationMs: 1500, ambient: false })
 })
 
+test('OpenCode 2: a render job reports its progress as the task activity, once per change', async (t) => {
+  const f = await runner2Fixture(t)
+  const render = (status: string, progress?: Record<string, unknown>) => ({ type: 'experimental.job.updated', data: { info: {
+    kind: 'video', id: 'job_vid', sessionID: ROOT, status, title: 'Teaser', path: '/tmp/teaser.mp4',
+    time: { started: Date.now() - 2000, ...(status === 'running' ? {} : { completed: Date.now() }) },
+    ...(progress ? { progress } : {}),
+  } } })
+  await f.turn([
+    started(),
+    render('running'),
+    render('running', { message: 'Rendering', progress: 0.25 }),
+    render('running', { message: 'Rendering', progress: 0.25 }),
+    render('running', { phase: 'refining', progress: 3, total: 4 }),
+    render('running', { progress: 0.9 }),
+    render('completed'),
+    succeeded(),
+  ])
+  assert.deepEqual(f.of('task.started').map((event) => [event.taskId, event.kind, event.description]), [['job_vid', 'video', 'Teaser']])
+  assert.deepEqual(f.of('task.progress').map((event) => event.activity), ['Rendering · 25%', 'refining · 75%', '90%'])
+  assert.ok(f.of('task.progress').every((event) => event.durationMs >= 2000))
+  assert.equal(f.of('task.completed')[0]?.status, 'completed')
+})
+
 test('a side question goes to session.generate framed, and adds nothing to the thread', async (t) => {
   const f = await runner2Fixture(t)
   const before = f.events.length

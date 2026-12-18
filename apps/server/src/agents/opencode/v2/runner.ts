@@ -116,6 +116,9 @@ const NOISE = [
   'session.tool.durable',
   // Write-only environment secrets (2.5.1), behind a flag Sillage leaves off.
   'env_secret.',
+  // Index of a session's images, videos and documents (2.6.0), behind the session_asset flag
+  // Sillage leaves off; the files themselves still arrive with their tool results.
+  'session.asset.',
   'session.status', 'session.idle', 'V2Event.',
 ]
 
@@ -204,6 +207,8 @@ export class Opencode2Runner implements AgentRunner {
   private readonly children = new Map<string, string | null>()
   /** Background jobs still running, in launch order. */
   private readonly jobs = new Map<string, BackgroundTask>()
+  /** Last progress line reported per running job, so repeated job updates stay silent. */
+  private readonly jobProgress = new Map<string, string>()
   /** Subagent reports delivered to the parent's inbox, by child session, until the job closes. */
   private readonly reports = new Map<string, string>()
   /** Model of each assistant message, for the context gauge. */
@@ -914,7 +919,10 @@ export class Opencode2Runner implements AgentRunner {
     if (!this.inTree(job.sessionID)) return
     const known = this.jobs.has(job.id)
     if (job.status === 'running') {
-      if (known) return
+      if (known) {
+        this.onJobProgress(job)
+        return
+      }
       const task = { id: job.id, kind: jobKind(job), description: jobDescription(job) }
       this.jobs.set(job.id, task)
       this.ctx.emit({
@@ -926,9 +934,13 @@ export class Opencode2Runner implements AgentRunner {
         description: task.description,
         workflowName: null,
       }, job)
+      this.ctx.emit({ type: 'background.updated', tasks: [...this.jobs.values()] })
+      this.onJobProgress(job)
+      return
     } else {
       if (!known) return
       this.jobs.delete(job.id)
+      this.jobProgress.delete(job.id)
       const summary = this.reports.get(job.id) ?? ''
       this.reports.delete(job.id)
       this.ctx.emit({
@@ -941,6 +953,27 @@ export class Opencode2Runner implements AgentRunner {
       }, job)
     }
     this.ctx.emit({ type: 'background.updated', tasks: [...this.jobs.values()] })
+  }
+
+  /**
+   * A running job's own progress (2.6.0: image and video renders, which report a step and a
+   * fraction) becomes the task's current activity. Jobs without it keep the bare running state.
+   */
+  private onJobProgress(job: JobInfo): void {
+    const activity = jobActivity(job)
+    if (!activity || this.jobProgress.get(job.id) === activity) return
+    this.jobProgress.set(job.id, activity)
+    this.ctx.emit({
+      type: 'task.progress',
+      taskId: job.id,
+      activity,
+      lastTool: null,
+      toolUses: 0,
+      totalTokens: 0,
+      durationMs: Math.max(0, Date.now() - job.time.started),
+      summary: null,
+      workflow: null,
+    }, job)
   }
 
   /** Bring the session's durable model, agent and instructions to the conversation's. */
@@ -1245,6 +1278,22 @@ function jobKind(job: JobInfo): string {
   if (job.kind === 'subagent') return 'local_agent'
   if (job.kind === 'shell') return 'local_bash'
   return job.kind
+}
+
+/**
+ * One line for a job's progress: its step label and a percentage. `progress` is a 0..1 fraction
+ * unless `total` is set, as in MCP progress notifications. Empty when the job reports neither.
+ */
+export function jobActivity(job: JobInfo): string {
+  const progress = job.progress
+  if (!progress) return ''
+  const label = progress.message?.trim() || progress.phase?.trim() || ''
+  const value = progress.progress
+  const fraction = typeof value === 'number' && Number.isFinite(value)
+    ? (typeof progress.total === 'number' && progress.total > 0 ? value / progress.total : value)
+    : null
+  const percent = fraction === null ? '' : `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`
+  return label && percent ? `${label} · ${percent}` : label || percent
 }
 
 function jobDescription(job: JobInfo): string {

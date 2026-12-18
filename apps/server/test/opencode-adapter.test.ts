@@ -95,6 +95,8 @@ test('modèle, codes d\'erreur et configuration', () => {
   assert.equal(opencodeErrorCode('provider.quota'), 'usage_limit_exceeded')
   assert.equal(opencodeErrorCode('provider.content-filter'), 'misalignment_policy_violation')
   assert.equal(opencodeErrorCode('provider.no-route'), 'turn_failed')
+  // 2.6.0: a free model refused because Go is active asks for another model, not for a wait.
+  assert.equal(opencodeErrorCode('provider.go-active'), 'turn_failed')
   assert.equal(opencodeErrorCode('unknown'), 'turn_failed')
 
   // Configurations predating settings load with defaults.
