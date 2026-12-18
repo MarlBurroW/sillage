@@ -875,3 +875,32 @@ losing earlier messages after a very long message (Sillage forks through it); sk
 escapes such as `é` turned into characters in files and commands; on Linux, the CLI using up
 the system's file watches and stopping dev servers with "No space left on device". Background
 commands that hit the two-hour limit in SDK sessions can now be waited on again or resumed.
+
+## December 18, 2026 addendum: target 2.1.352
+
+Card #289 bumps the target from 2.1.351 to 2.1.352 and the SDK to `^0.3.352`. The host's native
+binary is still **2.1.334**; the managed prefix is 2.1.341. Probe: downloaded binary 2.1.352 under
+`/var/tmp`, SDK 0.3.352, empty `CLAUDE_CONFIG_DIR`, a local fake Messages API: a full turn with a
+Bash tool call (`X=1; echo probe-$X`) completes with the expected output. The `mcpServersDelivery`
+and `settingsDelivery` floors are unchanged (2.1.326 and 2.1.327).
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| Context usage rows gain a stable `id` (`system_prompt`, `messages`, `free_space`…) | Nothing to change: Sillage asks for `detail: 'summary'` and reads totals only | Type diff |
+| Sandbox settings: path rules (`allowRead`, `askWrite`, `denyRead`… with `unless`, `reason`, `yesLasts`), `trustGitOverSsh`, network `allowLocalPorts` (macOS), request rules, a `default` per section | Not exposed: `bashSandbox` stays a single switch. Fine-grained rules would need an editor; nobody asked for one | Type diff |
+| Deny and ask rules on one parameter of an MCP tool (`mcp__github__create_pull_request(repo:acme*)`) in settings files | Works through the user's own settings files, which Sillage sessions load; Sillage writes no permission rules | Changelog |
+| `/code-review --stack`, `/diff` tabs | Slash commands pass through unchanged; `/diff` is terminal-only | Changelog |
+| Removed `CLAUDE_CODE_ENABLE_XAA` MCP sign-in | No effect: Sillage never used it | `grep` |
+| Auto mode blocks a flagged recursive delete even when an ask rule covers it | Behaviour change inside the CLI; the refusal reaches the thread as before (card #273 for "allow anyway") | Changelog |
+| MCP event subscriptions no longer end after 30 min in Remote Control, VS Code and Desktop | Still no SDK option or type for them; card #282 updated | Type diff |
+
+Fixes that explain behaviour seen in Sillage: SDK sessions losing their earlier conversation on
+resume after an empty message or a background job's report; background subagents in SDK sessions
+not resuming after their command or Monitor finished until the main turn ended; a stopped subagent
+refusing to continue because it was told the user rejected its command; Claude told a command was
+rejected when it was interrupted after it started (it could redo the work); being signed out when
+another program starts the CLI and stops it right after its first answer during a login renewal;
+`--input-format stream-json` failing with "does not support assistant message prefill" after a user
+message with empty `content`; very long transcripts growing by gigabytes at each compaction; Bash
+commands that set a variable (`X=1; ls`) briefly asking for permission early in a session
+(regression in 2.1.333); removing a worktree deleting files of a mount inside it.
