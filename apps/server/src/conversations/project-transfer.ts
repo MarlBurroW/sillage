@@ -81,7 +81,7 @@ export function commitProjectMove(db: Db, prepared: NonNullable<ReturnType<typeo
     } }).run()
     tx.update(conversations).set({
       projectId: project.id, worktreeId: null, cardId: null, topicId: null, agentSessionId: null,
-      position: (lowest?.position ?? 0) - 1, contextUsedTokens: null, contextMaxTokens: null, model: null,
+      position: (lowest?.position ?? 0) - 1, contextUsedTokens: null, contextMaxTokens: null, contextCompactTokens: null, model: null,
       status: 'idle', updatedAt: now,
     }).where(eq(conversations.id, source.id)).run()
     tx.update(conversationProjectMoves).set({ completedAt: now, throughSeq: source.lastSeq })

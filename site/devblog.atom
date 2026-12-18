@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
+  <id>https://usesillage.dev/devblog.html</id>
+  <title>Sillage · Devblog</title>
+  <author><name>MarlBurroW</name></author>
+  <link href="https://usesillage.dev/devblog.html"/>
+  <link rel="self" href="https://usesillage.dev/devblog.atom"/>
+  <updated>2026-12-17T00:00:00Z</updated>
+  <entry>
+    <id>https://usesillage.dev/devblog-v0-61-0.html</id>
+    <title>Talking to your agents · Sillage v0.61.0</title>
+    <link href="https://usesillage.dev/devblog-v0-61-0.html"/>
+    <updated>2026-12-17T00:00:00Z</updated>
+    <summary>A conversation can start at your desk, carry on out loud on a walk and end with a code review back at your keyboard.</summary>
+  </entry>
+</feed>

@@ -1,5 +1,5 @@
 import { Info, KeyRound, Star, X } from 'lucide-react'
-import { useRef, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
+import { useRef, useState, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { worktreeDisplayState, type CardLinkDto, type ConversationDto, type ConversationMetrics, type ConversationStatsDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { useSessionAccountName } from '../lib/account-name'
@@ -11,7 +11,8 @@ import { COLUMN_DOTS, columnLabel } from './board/columns'
 import { formatDateTime, relativeDate } from '../lib/dates'
 import { translate, useLocale, useTranslate, type Locale } from '../lib/i18n'
 import { toolLabel } from '../lib/tool-presentation'
-import { CRITICAL_RATIO, WARN_RATIO } from './chat/ContextMeter'
+import { CRITICAL_RATIO, GaugeRingArcs, WARN_RATIO, contextDetail } from './chat/ContextMeter'
+import { readContext, type ContextReading } from '../lib/context-usage'
 import { useProjects } from '../lib/projects'
 import type { Signal } from '../lib/signals'
 import { formatTokens } from '../lib/tokens'
@@ -89,6 +90,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
   const { data: stats } = useConversationStats(conversation.id)
   const project = projects?.find(item => item.id === conversation.projectId)
   const timestamp = formatDateTime(conversation.updatedAt, { dateStyle: 'medium', timeStyle: 'short' })
+  const context = readContext(metrics.context)
   const card = conversation.card
   const account = useSessionAccountName(conversation)
   return <div className="session-preview-content">
@@ -106,7 +108,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
           <time dateTime={new Date(conversation.updatedAt).toISOString()} title={`${t('shell.preview.updated')} · ${timestamp}`}>{relativeDate(conversation.updatedAt)}</time>
         </div>
       </header>
-      {metrics.context && metrics.context.maxTokens > 0 && <ContextGauge used={metrics.context.usedTokens} max={metrics.context.maxTokens} />}
+      {context && <ContextGauge reading={context} />}
     </div>
 
     <dl className="session-preview-tiles">
@@ -175,28 +177,28 @@ function CardChip({ card, projectId }: { card: CardLinkDto; projectId: string | 
     : <div className="session-preview-card" title={card.title}>{body}</div>
 }
 
-const CONTEXT_INTERVALS = 12
-const CONTEXT_TICKS = Array.from({ length: CONTEXT_INTERVALS + 1 }, (_, index) => CONTEXT_INTERVALS - index)
-
-/** Same thresholds as the composer ring, so a session reads the same in both places. */
-function ContextGauge({ used, max }: { used: number; max: number }) {
+/**
+ * Same ring, thresholds and percentage as the composer's gauge, larger: a vertical ruler here made
+ * users wonder whether it measured the same thing. The window stays in the hover title.
+ */
+function ContextGauge({ reading }: { reading: ContextReading }) {
   const t = useTranslate()
-  const value = Math.min(Math.max(used, 0), max)
-  const ratio = value / max
+  const { ratio, fill, mark, maxTokens, thresholdTokens } = reading
   const tone = ratio >= CRITICAL_RATIO ? 'critical' : ratio >= WARN_RATIO ? 'caution' : 'accent'
   const label = t('shell.preview.context')
-  return <div className="session-preview-gauge" data-tone={tone}>
-    <div>
-      <span className="session-preview-label">{label}</span>
-      <div className="tabular-nums">
-        <strong className="session-preview-percentage">{Math.round(ratio * 100)}<span>%</span></strong>
-        <span>{formatTokens(used)} / {formatTokens(max)}</span>
-      </div>
+  const ceiling = thresholdTokens ?? maxTokens
+  return <div className="session-preview-gauge" data-tone={tone} title={contextDetail(reading, t, formatTokens)}>
+    <span className="session-preview-label">{label}</span>
+    <div className="session-preview-ring" role="meter" aria-valuemin={0} aria-valuemax={ceiling}
+      aria-valuenow={Math.min(reading.usedTokens, ceiling)} aria-label={label}>
+      <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden>
+        <GaugeRingArcs center={36} radius={30} fill={fill} mark={mark} stroke={5} />
+      </svg>
+      <strong className="session-preview-percentage">{Math.round(ratio * 100)}<span>%</span></strong>
     </div>
-    <div className="session-preview-bar" role="meter" aria-valuemin={0} aria-valuemax={max}
-      aria-valuenow={value} aria-label={label} style={{ '--level': `${ratio * 100}%` } as CSSProperties}>
-      {CONTEXT_TICKS.map(tick => <i key={tick} aria-hidden className={cx(tick % 3 === 0 && 'is-major', tick / CONTEXT_INTERVALS <= ratio && 'is-used')} />)}
-      <i aria-hidden className="session-preview-ruler-marker" />
+    <div className="tabular-nums">
+      <span>{formatTokens(reading.usedTokens)} / {formatTokens(ceiling)}</span>
+      {thresholdTokens === null ? null : <span>{t('shell.preview.context.untilCompact')}</span>}
     </div>
   </div>
 }

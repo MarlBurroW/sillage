@@ -104,6 +104,7 @@ export interface SettingsEntry {
   to: string
   labelKey: MessageKey
   descriptionKey: MessageKey
+  keywords?: (t: Translate) => string
   icon: ReactNode
 }
 
@@ -326,7 +327,7 @@ function generalItems(sources: PaletteSources): PaletteItem[] {
       detail,
       icon: section.icon,
       aside: t('settings.title'),
-      fields: [sentence(title), prose(detail), ...settingsContext],
+      fields: [sentence(title), prose(detail), ...(section.keywords ? [kindField(section.keywords(t))] : []), ...settingsContext],
       target: { type: 'navigate', to: `/settings/${section.to}` },
     }
   })

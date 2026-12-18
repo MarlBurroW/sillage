@@ -174,6 +174,7 @@ export function registerClaudeSessionRoutes(
       journalLightenedAt: null,
       contextUsedTokens: null,
       contextMaxTokens: null,
+      contextCompactTokens: null,
       model: null,
       pinned: false,
       position: (lowest?.min ?? 0) - 1,

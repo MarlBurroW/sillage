@@ -11,7 +11,8 @@ import type { StatusData } from '../../../lib/status-data'
 import type { StatusItem } from '../../../lib/status-bar'
 import { formatTokens } from '../../../lib/tokens'
 import { shortWindowLabel } from '../../../lib/usage'
-import { CRITICAL_RATIO, WARN_RATIO } from '../ContextMeter'
+import { readContext } from '../../../lib/context-usage'
+import { CRITICAL_RATIO, GaugeRingArcs, WARN_RATIO, contextDetail } from '../ContextMeter'
 import { untilReset } from '../UsageBar'
 
 /** Where a piece leads when chosen: a dialog of the conversation, or a panel tab. */
@@ -52,44 +53,48 @@ export function toneOf(ratio: number): Tone {
   return ratio >= CRITICAL_RATIO ? 'critical' : ratio >= WARN_RATIO ? 'caution' : 'accent'
 }
 
-export function StatusBarGauge({ ratio, width = 'w-12' }: { ratio: number; width?: string }) {
+/**
+ * `fill` defaults to `ratio`; they differ only on a context gauge with a compaction threshold,
+ * where the bar keeps the window and `mark` places the threshold on it.
+ */
+export function StatusBarGauge({ ratio, fill = ratio, mark = null, width = 'w-12' }: { ratio: number; fill?: number; mark?: number | null; width?: string }) {
   return (
-    <span aria-hidden className={cx('inline-block h-1.5 shrink-0 overflow-hidden rounded-full bg-surface-high', width)}>
-      <span className={cx('block h-full rounded-full', TONE_BG[toneOf(ratio)])} style={{ width: `${Math.round(Math.min(Math.max(ratio, 0), 1) * 100)}%` }} />
+    <span aria-hidden className={cx('relative inline-block h-1.5 shrink-0', width)}>
+      <span className="absolute inset-0 overflow-hidden rounded-full bg-surface-high">
+        {/* Room past the threshold is never reached: drawn fainter than the rest of the track. */}
+        {mark === null ? null : <span className="absolute inset-y-0 right-0 bg-canvas/60" style={{ left: `${mark * 100}%` }} />}
+        <span className={cx('relative block h-full rounded-full', TONE_BG[toneOf(ratio)])} style={{ width: `${Math.round(Math.min(Math.max(fill, 0), 1) * 100)}%` }} />
+      </span>
+      {mark === null ? null : <span className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-ink-soft" style={{ left: `${mark * 100}%` }} />}
     </span>
   )
 }
 
-export function StatusBarRing({ ratio }: { ratio: number }) {
-  const radius = 5
-  const circumference = 2 * Math.PI * radius
+export function StatusBarRing({ ratio, fill = ratio, mark = null }: { ratio: number; fill?: number; mark?: number | null }) {
   return (
     <svg aria-hidden width={13} height={13} viewBox="0 0 14 14" className={cx('shrink-0', TONE_RING[toneOf(ratio)])}>
-      <circle cx="7" cy="7" r={radius} fill="none" stroke="currentColor" strokeWidth="2" opacity="0.22" />
-      {/* Rotated to start at noon and fill clockwise, like the composer's gauge. */}
-      <circle cx="7" cy="7" r={radius} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-        strokeDasharray={circumference} strokeDashoffset={circumference * (1 - Math.min(Math.max(ratio, 0), 1))} transform="rotate(-90 7 7)" />
+      <GaugeRingArcs center={7} radius={5} fill={Math.min(Math.max(fill, 0), 1)} mark={mark} />
     </svg>
   )
 }
 
 /** A proportion in the chosen format; phones fold bars into rings. */
-export function Proportion({ ratio, label, text, format, compact }: { ratio: number; label?: string; text?: string; format: StatusBarFormat; compact: boolean }) {
+export function Proportion({ ratio, fill, mark, label, text, format, compact }: { ratio: number; fill?: number; mark?: number | null; label?: string; text?: string; format: StatusBarFormat; compact: boolean }) {
   const shown = compact && format === 'bar' ? 'ring' : format
   return (
     <span className="flex items-center gap-1.5">
       {label ? <span>{label}</span> : null}
-      {shown === 'bar' ? <StatusBarGauge ratio={ratio} /> : null}
-      {shown === 'ring' ? <StatusBarRing ratio={ratio} /> : null}
+      {shown === 'bar' ? <StatusBarGauge ratio={ratio} fill={fill} mark={mark} /> : null}
+      {shown === 'ring' ? <StatusBarRing ratio={ratio} fill={fill} mark={mark} /> : null}
       <span className={cx('tabular-nums', TONE_TEXT[toneOf(ratio)])}>{shown === 'text' && text ? text : `${Math.round(ratio * 100)} %`}</span>
     </span>
   )
 }
 
-export function ListGauge({ ratio }: { ratio: number }) {
+export function ListGauge({ ratio, fill, mark }: { ratio: number; fill?: number; mark?: number | null }) {
   return (
     <span className="flex items-center gap-2">
-      <StatusBarGauge ratio={ratio} width="w-20" />
+      <StatusBarGauge ratio={ratio} fill={fill} mark={mark} width="w-20" />
       <span className={cx('tabular-nums', TONE_TEXT[toneOf(ratio)])}>{Math.round(ratio * 100)} %</span>
     </span>
   )
@@ -156,17 +161,18 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
       return shown.map((window) => quotaPiece(window, item, context))
     }
     case 'context': {
-      if (!data.context || data.context.maxTokens <= 0) return []
-      const ratio = Math.min(Math.max(data.context.ratio, 0), 1)
-      const used = formatTokens(data.context.usedTokens)
-      const max = formatTokens(data.context.maxTokens)
+      const reading = readContext(data.context)
+      if (!reading) return []
+      const { ratio, fill, mark } = reading
+      const used = formatTokens(reading.usedTokens)
+      const max = formatTokens(reading.maxTokens)
       const name = t('statusBar.item.context.name')
       return [{
         id: 'context',
-        node: <Proportion ratio={ratio} label={compact ? undefined : name} text={`${used} / ${max}`} format={item.format ?? 'ring'} compact={compact} />,
+        node: <Proportion ratio={ratio} fill={fill} mark={mark} label={compact ? undefined : name} text={`${used} / ${max}`} format={item.format ?? 'ring'} compact={compact} />,
         name,
-        value: <span className="flex items-center gap-2"><ListGauge ratio={ratio} /><span className="text-ink-faint">{used} / {max}</span></span>,
-        detail: t('statusBar.context.detail', { used, max }),
+        value: <span className="flex items-center gap-2"><ListGauge ratio={ratio} fill={fill} mark={mark} /><span className="text-ink-faint">{used} / {max}</span></span>,
+        detail: contextDetail(reading, t, formatTokens),
       }]
     }
     case 'tokens': {

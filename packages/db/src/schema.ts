@@ -1139,6 +1139,8 @@ export const conversations = sqliteTable(
      */
     contextUsedTokens: integer('context_used_tokens'),
     contextMaxTokens: integer('context_max_tokens'),
+    /** Where the CLI compacts on its own (`usage.updated` `autoCompactTokens`); NULL when unknown or off. */
+    contextCompactTokens: integer('context_compact_tokens'),
     model: text('model'),
     costUsd: real('cost_usd').notNull().default(0),
     inputTokens: integer('input_tokens').notNull().default(0),

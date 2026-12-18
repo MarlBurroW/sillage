@@ -74,6 +74,8 @@ When the agent needs you, the conversation shows {{ui:signal.awaiting}} and the 
 - **Plan**: for CLIs that submit plans (Claude Code and Grok Build), read the plan, then approve it, choosing how freely the agent may act ({{ui:plan.followUp.acceptEdits}} or {{ui:plan.followUp.ask}}), or {{ui:plan.review.continuePlanning}}.
 - **Service input**: an MCP server may ask for information; answer or {{ui:request.decline}}.
 
+With Codex's {{ui:composer.reviewer.autoReview}} (see [the composer](composer-and-status-line.md)), its reviewer decides instead of you. An action it denies shows in the thread with the command and the reviewer's reason. {{ui:codex.autoReview.allowOnce}} allows that exact action, once: Codex records your approval and the agent retries it, right away if the turn has ended. It is not a request, so the turn does not wait for it; once used, the button gives way to {{ui:codex.autoReview.allowed}}; it is disabled when the session has moved to another Codex thread.
+
 Every request is a card built the same way: what is asked and why, the main answer first, the way out last, explanations behind the info icon. A coloured rim around a card means your answer is expected; it goes once you have answered, and the card shrinks to what was decided.
 
 Only the owner of a conversation can decide. Other members see the request without the rim, and {{ui:request.ownerOnly}}.

@@ -19,6 +19,8 @@ export function authHeaders({ provider, apiKey }: VoiceClient): Record<string, s
   if (!apiKey) return {}
   switch (provider) {
     case 'elevenlabs': return { 'xi-api-key': apiKey }
+    case 'deepgram': return { authorization: `Token ${apiKey}` }
+    case 'cartesia': return { authorization: `Bearer ${apiKey}`, 'cartesia-version': '2026-08-14' }
     case 'google': return { 'x-goog-api-key': apiKey }
     default: return { authorization: `Bearer ${apiKey}` }
   }
@@ -32,11 +34,11 @@ export async function requestProvider(
 ): Promise<Response> {
   const { body, timeoutMs, signal } = options
   const timeout = AbortSignal.timeout(timeoutMs)
-  const json = body !== undefined && !(body instanceof FormData)
+  const json = body !== undefined && !(body instanceof FormData || body instanceof Blob)
   const response = await fetch(url, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { ...authHeaders(client), ...(json ? { 'content-type': 'application/json' } : {}) },
-    body: json ? JSON.stringify(body) : body as FormData | undefined,
+    body: json ? JSON.stringify(body) : body as FormData | Blob | undefined,
     signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
   }).catch((err: unknown) => {
     throw new HttpError(502, 'stt_provider_unreachable', 'Could not reach {baseUrl}: {reason}.', {
@@ -90,9 +92,9 @@ function reasonIn(text: string): string {
   try {
     const body = JSON.parse(text) as unknown
     // Google wraps some of its errors in a list.
-    const { error, detail, message } = (Array.isArray(body) ? body[0] : body) as Record<string, unknown>
+    const { error, detail, message, err_msg: reason } = (Array.isArray(body) ? body[0] : body) as Record<string, unknown>
     const inner = (value: unknown) => (value as { message?: unknown } | null | undefined)?.message
-    return [inner(error), inner(detail), message, detail, error].find((value): value is string => typeof value === 'string' && value !== '') ?? text
+    return [inner(error), inner(detail), message, reason, detail, error].find((value): value is string => typeof value === 'string' && value !== '') ?? text
   } catch {
     return text
   }

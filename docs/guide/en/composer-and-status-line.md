@@ -30,10 +30,17 @@ Click the sliders button on the right of the composer, before the send button: {
 
 - **Permissions** or approvals: how often the agent asks before acting. The levels differ by CLI, from asking for every tool to allowing everything. Values that remove a safeguard are marked with a caution colour.
 - **Account**: which of your accounts the session bills to.
-- **CLI-specific settings**: speed, sandbox and network for Codex, bash confinement, budget, reply style or advisor for Claude Code, web search for Grok Build, and so on.
+- **CLI-specific settings**: speed, sandbox, network and approval reviewer for Codex, bash confinement, budget, reply style, advisor or the model that runs web searches for Claude Code, web search for Grok Build, and so on. The web search model (Claude Code 2.1.349 or later, ignored by older versions) can be **Session model**, so the conversation's own model reads the results, or a cheaper one for long sessions; changing it restarts the session.
+- **{{ui:composer.setting.reviewer}}** (Codex): who answers its approval requests. {{ui:composer.reviewer.user}} get them as permission cards; {{ui:composer.reviewer.autoReview}} lets a Codex reviewer model allow or deny each one by risk, on your quota. See [denied actions](conversations.md#answer-the-agent).
 - **MCP servers and skills**: which of the instance's servers and the skill library the session receives. See [MCP servers](mcp-servers.md) and [skills](skills.md).
 
 On a phone, the model chip opens the whole panel. Where an option list depends on a login you just changed, a reload button asks the CLI again.
+
+## Keep these settings for the next sessions
+
+The footer of {{ui:composer.settings.title}} saves what the composer shows as your defaults for this agent: click the button that names it (for Claude Code, "Set as Claude Code default"). New sessions with that agent then start with these settings; the other agents keep theirs. When the settings already are your defaults, the footer says so instead. Extra folders and the project's own MCP servers are left out, since they belong to one project. If the project has its own defaults for that agent ({{ui:project.settings.title > project.section.agents}}), they still apply in that project.
+
+The first time you send a message with an agent after changing its settings, the new conversation asks above the composer whether to keep them: {{ui:composer.defaults.offer.accept}} saves them, the cross dismisses the question. It is asked once per agent. Your defaults stay editable in {{ui:settings.title > settings.section.cli}}.
 
 ## Pin the controls you use most
 
@@ -75,6 +82,8 @@ Changes apply at once, to your account and all your sessions. The items:
 | {{ui:statusBar.item.previews.name}} | Dev servers started by the session |
 | {{ui:statusBar.item.shortcuts.name}} | On computers only; first to go when space runs out |
 
+When the CLI says where it compacts on its own (Claude Code and OpenCode 2 do; OpenCode from its first answer on a model), the context gauge marks that point with a tick and its percentage counts up to it: 100 % means auto-compaction. Hover the gauge for the tokens used, the threshold and the window. The ring beside the composer, session rows and session previews give the same percentage.
+
 By default the line shows the CLI, quota, tokens, running agents and the shortcut reminder. For quotas and limits, see [usage limits](usage-limits.md) and [consumption](consumption.md).
 
 ## Dictate a prompt
@@ -86,7 +95,7 @@ Click {{ui:composer.dictate.start}} (the microphone) and speak. Your words are w
 - The bar under the field shows the time and the sound level. If no sound arrives, it tells you to check the microphone.
 - If the connection drops, keep talking: Sillage keeps the sound, and writes what is missing once it is back.
 
-ElevenLabs, Mistral and Google write as you speak; another server writes everything once you stop.
+Providers marked {{ui:voice.provider.live}} write as you speak. The others transcribe the whole dictation when you stop.
 
 The sound waves next to the microphone, {{ui:voice.open}}, start a spoken conversation instead: see [voice mode](voice.md).
 
@@ -96,7 +105,13 @@ Your voice goes from the browser to the Sillage server, which passes it on to th
 
 ### Set up dictation
 
-Dictation needs a provider, which an administrator connects once for the whole instance. Until then, the microphone opens {{ui:voice.connect.title.dictation}}; other accounts are told to ask an administrator. An ElevenLabs, Mistral or Google key gives dictation and voice mode together: the steps are in [voice mode](voice.md#set-it-up). Once the key works, {{ui:voice.connect.dictate}} opens the microphone.
+Dictation only needs a {{ui:voice.connect.provider.listening}}. An administrator sets it up for the whole instance. Other accounts see whom to ask.
+
+1. Click the microphone in the composer. If no provider is connected yet, you can also open {{ui:settings.title > settings.section.voice}} and choose {{ui:voice.connect.title.dictation}}.
+2. Sillage suggests Groq, which offers a free quota and shows the text when you stop dictating. To see the words as you speak, pick a provider marked {{ui:voice.provider.live}}.
+3. Enter the key or address and click {{ui:voice.connect.submit}}. If you started from the microphone, click {{ui:voice.connect.dictate}} to begin.
+
+You can dictate as soon as transcription is ready. Add spoken replies later to use [voice mode](voice.md#set-it-up).
 
 {{ui:settings.title > settings.section.voice}} holds the rest:
 

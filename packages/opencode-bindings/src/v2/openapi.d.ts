@@ -172,8 +172,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read plugin GUI bundle
-         * @description Read an active plugin's prebuilt CommonJS `./gui-experimental` bundle. Desktop app windows run its default export; the desktop app's main process runs its `main` export. Fails with not found when no active plugin has the id or the plugin exports no `./gui-experimental`.
+         * Read plugin GUI manifest
+         * @description Read an active plugin's Psychoscript `./gui-experimental` manifest descriptor (`directory`, `manifest`, `revision`, and `options`). Fails with not found when no active plugin has the id or the plugin exports no supported `./gui-experimental` manifest.
          */
         get: operations["plugin.gui"];
         put?: never;
@@ -670,6 +670,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experimental/session/{sessionID}/asset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List session assets
+         * @description Experimental: may change without compatibility guarantees. Behind the session_asset flag; 503 while it is off. List the images, videos, audio files and documents a session's transcript shows, oldest first: user attachments, tool files, documents the read tool read, generated media, files finished replies name that exist, and media files and documents the write tool wrote. Text files, as Markdown, plain text and code, are not listed. Leaves out messages at or after a staged revert. session.asset.added, session.asset.updated and session.asset.removed events keep a listed session current; staging or clearing a revert changes what this returns without them, so list again on session.revert.staged and session.revert.cleared.
+         */
+        get: operations["experimental.session.asset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session/{sessionID}/context": {
         parameters: {
             query?: never;
@@ -1121,6 +1141,46 @@ export interface paths {
          * @description Generate or edit images with an image model using the server's base configuration and return them as base64. Stateless: nothing is stored.
          */
         post: operations["experimental.generate.image"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/generate/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate speech
+         * @description Speak text with a speech model using the server's base configuration and stream the audio back as the provider makes it, with the format's media type, such as audio/mpeg for mp3. Stateless: nothing is stored.
+         */
+        post: operations["experimental.generate.speech"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/generate/transcription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe audio
+         * @description Transcribe base64 audio, such as audio/wav, audio/mpeg or audio/webm, with a transcription model using the server's base configuration and return the text. Stateless: nothing is stored. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.generate.transcription"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2408,7 +2468,7 @@ export interface paths {
         post?: never;
         /**
          * Delete blob
-         * @description Delete a blob and its bytes. Experimental: may change without compatibility guarantees.
+         * @description Delete a blob and its bytes. Returns 409 if it is still referenced by a session. Experimental: may change without compatibility guarantees.
          */
         delete: operations["experimental.blob.remove"];
         options?: never;
@@ -2505,7 +2565,11 @@ export interface paths {
         delete: operations["experimental.automation.delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update automation
+         * @description Update an automation in place, keeping its id, session, run count, and omitted fields. A new trigger or expires reactivates a done automation (a paused one stays paused), and runs in progress finish with the old settings. Updating an MCP event watch requires the automation_update tool in a local session. Experimental: may change without compatibility guarantees. Set automations to false in the directory's config to disable access.
+         */
+        patch: operations["experimental.automation.update"];
         trace?: never;
     };
     "/api/experimental/automation/{automationID}/pause": {
@@ -3082,6 +3146,26 @@ export interface paths {
          * @description Replace the epoch, so every client's saved cursor becomes unusable and its next sync starts from a snapshot. A restored backup brings back its old epoch, and cursors issued after the backup would then get wrong deltas: after restoring one, call this before clients reconnect, and do not serve writes or subscribers until it has run. To follow a space, a client opens /api/event and reads its stream ID from server.connected, syncs with experimental.space.sync until no space has a `next` or is left without a page, then subscribes the stream with the saved cursor through experimental.space.subscribe and applies the stream's events in order. On experimental.space.resync it syncs and subscribes that space again; after a reconnect it subscribes again with its latest cursor. Experimental: may change without compatibility guarantees.
          */
         post: operations["experimental.space.reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/location/scratch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a scratch location
+         * @description Experimental: may change without compatibility guarantees. Create a persistent working directory for a session without a project.
+         */
+        post: operations["experimental.location.scratch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3698,28 +3782,36 @@ export interface components {
             experimental?: {
                 portable_shell_scanner?: boolean;
                 codemode_vm?: boolean;
+                session_tools?: boolean;
                 all_flags?: boolean;
                 todo?: boolean;
                 media_blob?: boolean;
+                session_asset?: boolean;
                 artifacts?: boolean;
                 console_watches?: boolean;
                 model_promotions?: boolean;
                 model_speeds?: boolean;
                 full_codemode?: boolean;
+                codemode_wait?: boolean;
+                subagent_join?: boolean;
                 codemode_repl?: boolean;
+                codemode_shell_timeout?: boolean;
                 codemode_agents?: boolean;
                 machines?: boolean;
                 home_memory?: boolean;
                 project_overlay?: boolean;
                 opencode_api?: boolean;
-                mcp_skills?: boolean;
+                idle_compaction?: boolean;
                 compaction_jobs?: boolean;
                 sqlite_fts?: boolean;
-                litellm?: boolean;
+                portkey?: boolean;
+                bifrost?: boolean;
+                identity_status?: boolean;
                 browser_stream_tunnel?: boolean;
-                identities?: boolean;
                 rich_media?: boolean;
                 mcp_apps?: boolean;
+                no_project?: boolean;
+                sidebar_multi_select?: boolean;
                 env_secrets?: boolean;
                 video_generate?: boolean | {
                     model?: components["schemas"]["Config.ModelShort"] | {
@@ -3727,6 +3819,7 @@ export interface components {
                         model: string;
                         variant?: string;
                     };
+                    duration?: number;
                 };
                 part_rows?: boolean;
                 image_generate?: boolean | {
@@ -3788,6 +3881,11 @@ export interface components {
             };
             body?: Record<string, unknown>;
             identity?: string;
+            discovery?: {
+                format: components["schemas"]["Config.Provider.DiscoveryFormat"];
+                /** @description The model list's URL path on the host of `settings.baseURL`, such as `/v1/models`. It isn't appended to the base URL's path. Defaults to the base URL's path plus `/models`, or for `litellm` that path without a trailing `/v1` plus `/v1/model/info`. */
+                path?: string;
+            };
             models?: {
                 [key: string]: components["schemas"]["Config.ModelEncoded"];
             };
@@ -3801,6 +3899,7 @@ export interface components {
             releaseDate?: string;
             compatibility?: components["schemas"]["Model.Compatibility"];
             package?: string;
+            realtime?: components["schemas"]["Model.Realtime"];
             settings?: components["schemas"]["Config.Model.Settings"];
             headers?: {
                 [key: string]: string;
@@ -3891,6 +3990,13 @@ export interface components {
             duration?: string;
         };
         "Provider.CacheTTL": string;
+        "Model.Realtime": {
+            protocol: string;
+            transports?: ("webrtc" | "websocket")[];
+            auth?: components["schemas"]["Model.RealtimeAuth"];
+        };
+        /** @enum {string} */
+        "Model.RealtimeAuth": "ephemeral" | "none" | "direct";
         "Model.Compatibility": {
             reasoningField?: components["schemas"]["Model.ReasoningField"];
             requireReasoning?: boolean;
@@ -3913,7 +4019,12 @@ export interface components {
         /** @enum {string} */
         "Model.MaxTokensField": "max_completion_tokens" | "max_tokens";
         "Model.ReasoningField": ("reasoning" | "reasoning_content" | "reasoning_text") | string;
-        "Model.Type": ("chat" | "decision" | "image" | "video" | "realtime" | "embedding" | "transcription") | string;
+        "Model.Type": ("chat" | "decision" | "image" | "video" | "realtime" | "embedding" | "transcription" | "speech") | string;
+        /**
+         * @description How to read the gateway's model list: `openai` reads model IDs, `openrouter` also limits, modalities, tool and reasoning support and prices, `litellm` reads LiteLLM's `/v1/model/info`.
+         * @enum {string}
+         */
+        "Config.Provider.DiscoveryFormat": "openai" | "openrouter" | "litellm";
         "Config.Provider.Settings": {
             timeout?: number | false;
             headerTimeout?: number | false;
@@ -4288,6 +4399,11 @@ export interface components {
                 completed?: number;
             };
         };
+        ForbiddenErrorEncoded: {
+            /** @enum {string} */
+            _tag: "ForbiddenError";
+            message: string;
+        };
         /** @description Client-chosen namespace: 1-128 letters, digits, '.', '_' or '-'. */
         "Space.Name": string;
         "Space.Cursor_1": string;
@@ -4409,11 +4525,6 @@ export interface components {
             machine: string;
             message: string;
         };
-        ForbiddenErrorEncoded: {
-            /** @enum {string} */
-            _tag: "ForbiddenError";
-            message: string;
-        };
         "Machine.FileEntry": {
             /** @description The entry's machine path; Windows drive paths use forward slashes. */
             path: string;
@@ -4520,6 +4631,21 @@ export interface components {
             status: components["schemas"]["Job.Status"];
             title?: string;
             time: components["schemas"]["Job.Time"];
+            progress?: components["schemas"]["Job.Progress"];
+        };
+        "Job.Progress": {
+            /** @description Completed units of work (0..1 fraction when total is omitted, or progress/total when total is set) */
+            progress?: number;
+            /** @description Total units of work, matching MCP progress notifications when known */
+            total?: number;
+            /** @description Human-readable status label for the current step */
+            message?: string;
+            /** @description Coarse phase identifier such as rendering, refining, or finalizing */
+            phase?: string;
+            /** @description Estimated seconds remaining until completion */
+            etaSeconds?: number;
+            /** @description Preview URLs or URIs produced while the job is running */
+            previews?: string[];
         };
         "Job.Time": {
             /** @description Start time in milliseconds since the Unix epoch */
@@ -4536,6 +4662,7 @@ export interface components {
             status: components["schemas"]["Job.Status"];
             title?: string;
             time: components["schemas"]["Job.Time"];
+            progress?: components["schemas"]["Job.Progress"];
             path: string;
         };
         "Job.Image": {
@@ -4546,6 +4673,7 @@ export interface components {
             status: components["schemas"]["Job.Status"];
             title?: string;
             time: components["schemas"]["Job.Time"];
+            progress?: components["schemas"]["Job.Progress"];
             path: string;
             model: string;
         };
@@ -4557,6 +4685,7 @@ export interface components {
             status: components["schemas"]["Job.Status"];
             title?: string;
             time: components["schemas"]["Job.Time"];
+            progress?: components["schemas"]["Job.Progress"];
             childSessionID: components["schemas"]["Session.ID"];
             agent: string;
             description: string;
@@ -4569,8 +4698,10 @@ export interface components {
             status: components["schemas"]["Job.Status"];
             title?: string;
             time: components["schemas"]["Job.Time"];
+            progress?: components["schemas"]["Job.Progress"];
             shellID: string;
             command: string;
+            persistent?: boolean;
         };
         /** @enum {string} */
         "Job.Kind": "shell" | "subagent" | "image" | "video" | "codemode";
@@ -4685,6 +4816,7 @@ export interface components {
             lastRunAt?: number;
             lastOutcome?: components["schemas"]["Automation.Outcome"];
             lastOutput?: string;
+            timeout?: components["schemas"]["Automation.Duration"];
             running?: boolean;
             state?: unknown;
             time: {
@@ -4692,6 +4824,8 @@ export interface components {
                 updated: number;
             };
         };
+        /** @description A duration such as "90 seconds", "5 minutes" or "2 hours". */
+        "Automation.Duration": string;
         /** @enum {string} */
         "Automation.Outcome": "fired" | "late" | "skipped" | "disabled" | "failed" | "expired";
         /** @enum {string} */
@@ -4737,32 +4871,34 @@ export interface components {
             /** @enum {string} */
             type: "cron";
             cron: string;
+            /** @description IANA time zone. Defaults to the configured timezone, then the server's local zone. */
             tz?: string;
         };
         "Automation.Trigger.Every": {
             /** @enum {string} */
             type: "every";
             every: components["schemas"]["Automation.Duration"];
+            /** @description IANA time zone. Defaults to the configured timezone, then the server's local zone. */
             tz?: string;
         };
-        /** @description A duration such as "90 seconds", "5 minutes" or "2 hours". */
-        "Automation.Duration": string;
         "Automation.Trigger.At": {
             /** @enum {string} */
             type: "at";
             /** @description An instant with an offset, a wall-clock time in tz such as "2026-10-27T09:00", or "in 10 minutes". */
             at: string;
+            /** @description IANA time zone. Defaults to the configured timezone, then the server's local zone. */
             tz?: string;
         };
-        "Automation.CreatePayload": {
-            sessionID?: components["schemas"]["Session.ID"];
-            /** @description Where it runs when there is no Session. Defaults to the server user's home folder. */
-            directory?: string;
+        "Automation.UpdatePayload": {
             /** @description A short label shown in lists. */
-            name: string;
-            trigger: components["schemas"]["Automation.Trigger"];
-            action: components["schemas"]["Automation.ActionInput"];
-            expires?: string;
+            name?: string;
+            trigger?: components["schemas"]["Automation.Trigger"];
+            action?: components["schemas"]["Automation.ActionInput"];
+            /** @description When it stops for good: an instant, a wall-clock time in tz, "in 8 hours", or false to remove. */
+            expires?: string | false;
+            /** @description Max run duration for code and shell only, like "10 minutes", or false to remove. */
+            timeout?: string | false;
+            state?: unknown;
         };
         /** @description What it does: { type: "prompt", prompt, to? } sends a prompt; { type: "code", code, args? } runs Code Mode; { type: "shell", command } runs a fixed shell command. */
         "Automation.ActionInput": components["schemas"]["Automation.PromptActionInput"] | components["schemas"]["Automation.CodeActionInput"] | components["schemas"]["Automation.ShellActionInput"];
@@ -4777,6 +4913,7 @@ export interface components {
             type: "code";
             /** @description Code Mode JavaScript run on each trigger with no model (32 KB output cap). Call tools statically as tools.<ns>.<tool>(...) or tools["ns-name"].tool(...); each is authorized once at creation to run unattended. A shell command still running at its timeout is stopped and the call throws; it never moves to the background. Receives input = { state, now, runs, args } (also globals): state starts null, now is epoch ms, runs counts earlier runs. Event triggers also receive input.event = { id, timestamp, data }; data follows the event type's payloadSchema. Return nothing, or { state?, done?, send? }. JSON state is kept for the next run; done: true stops. lastOutput shows the delivery target and any logs. Return at most one send per run. { send: { prompt } } steers the creating session; { send: { prompt, to: { subagent, model? } } } starts a permitted child that does not report back, where model "providerID/modelID" (or "providerID/modelID#variant") picks the child's model. No session IDs. Omit send to stay quiet. A rejected send commits neither state nor done. Example code string: if (runs < 2) return; return { done: true, send: { prompt: "Three checks elapsed. Review the build." } } */
             code: string;
+            /** @description JSON passed to every run as input.args. */
             args?: unknown;
         };
         "Automation.PromptActionInput": {
@@ -4784,10 +4921,25 @@ export interface components {
             type: "prompt";
             /** @description The message the target Session receives, with enough context to act on it without this conversation. */
             prompt: string;
-            to?: components["schemas"]["Automation.Target"];
+            to?: components["schemas"]["Automation.Target"] & unknown;
         };
         /** @description When it runs: { type: "at", at: "in 20 minutes" | "2026-10-27T09:00" }, { type: "every", every: "1 hour" } or { type: "cron", cron: "0 9 * * 1-5" }, each with an optional tz. Or { type: "event", server, event, args? } for a connected MCP server advertising push delivery. */
         "Automation.Trigger": components["schemas"]["Automation.Trigger.At"] | components["schemas"]["Automation.Trigger.Every"] | components["schemas"]["Automation.Trigger.Cron"] | components["schemas"]["Automation.Trigger.Event"];
+        "Automation.CreatePayload": {
+            sessionID?: components["schemas"]["Session.ID"];
+            /** @description Where it runs when there is no Session. Defaults to the server user's home folder. */
+            directory?: string;
+            /** @description A short label shown in lists. */
+            name: string;
+            trigger: components["schemas"]["Automation.Trigger"];
+            action: components["schemas"]["Automation.ActionInput"];
+            /** @description When it stops for good: an instant, a wall-clock time in tz, or "in 8 hours". */
+            expires?: string;
+            /** @description Max run duration for code and shell only, like "10 minutes" (no limit if unset). */
+            timeout?: string;
+            /** @description Initial JSON state (`input.state` for code actions). Defaults to `null`. */
+            state?: unknown;
+        };
         BlobNotFoundErrorEncoded: {
             /** @enum {string} */
             _tag: "BlobNotFoundError";
@@ -4994,7 +5146,7 @@ export interface components {
             exitCode?: number;
         };
         V2EventEncoded: string;
-        V2Event: components["schemas"]["location.shutdown"] | components["schemas"]["models-dev.refreshed"] | components["schemas"]["credential.updated"] | components["schemas"]["credential.switched"] | components["schemas"]["integration.updated"] | components["schemas"]["provider.updated"] | components["schemas"]["model.updated"] | components["schemas"]["agent.updated"] | components["schemas"]["session.created"] | components["schemas"]["session.agent.selected"] | components["schemas"]["session.model.selected"] | components["schemas"]["session.moved"] | components["schemas"]["session.renamed"] | components["schemas"]["session.metadata.updated"] | components["schemas"]["session.permissions"] | components["schemas"]["session.viewed"] | components["schemas"]["session.archived"] | components["schemas"]["session.unarchived"] | components["schemas"]["session.usage.updated"] | components["schemas"]["session.deleted"] | components["schemas"]["session.forked"] | components["schemas"]["session.inbox.delivered"] | components["schemas"]["session.inbox.enqueued"] | components["schemas"]["session.inbox.cancelled"] | components["schemas"]["session.inbox.delivery.changed"] | components["schemas"]["session.execution.started"] | components["schemas"]["session.execution.succeeded"] | components["schemas"]["session.execution.failed"] | components["schemas"]["session.execution.interrupted"] | components["schemas"]["session.instructions.updated"] | components["schemas"]["session.synthetic"] | components["schemas"]["session.skill.activated"] | components["schemas"]["session.shell.started"] | components["schemas"]["session.shell.ended"] | components["schemas"]["session.step.started"] | components["schemas"]["session.step.first-token"] | components["schemas"]["session.step.streamed"] | components["schemas"]["session.step.ended"] | components["schemas"]["session.step.failed"] | components["schemas"]["session.text.started"] | components["schemas"]["session.text.delta"] | components["schemas"]["session.text.ended"] | components["schemas"]["session.reasoning.started"] | components["schemas"]["session.reasoning.delta"] | components["schemas"]["session.reasoning.ended"] | components["schemas"]["session.tool.input.started"] | components["schemas"]["session.tool.input.delta"] | components["schemas"]["session.tool.input.ended"] | components["schemas"]["session.tool.called"] | components["schemas"]["session.tool.durable"] | components["schemas"]["session.tool.progress"] | components["schemas"]["session.tool.success"] | components["schemas"]["session.tool.failed"] | components["schemas"]["session.retry.scheduled"] | components["schemas"]["session.compaction.started"] | components["schemas"]["session.compaction.delta"] | components["schemas"]["session.compaction.ended"] | components["schemas"]["session.compaction.failed"] | components["schemas"]["session.revert.staged"] | components["schemas"]["session.revert.cleared"] | components["schemas"]["session.revert.committed"] | components["schemas"]["filesystem.changed"] | components["schemas"]["reference.updated"] | components["schemas"]["permission.asked"] | components["schemas"]["permission.replied"] | components["schemas"]["plugin.updated"] | components["schemas"]["project.updated"] | components["schemas"]["worktree.updated"] | components["schemas"]["worktree.resolved"] | components["schemas"]["command.updated"] | components["schemas"]["config.updated"] | components["schemas"]["skill.updated"] | components["schemas"]["pty.created"] | components["schemas"]["pty.updated"] | components["schemas"]["pty.exited"] | components["schemas"]["pty.deleted"] | components["schemas"]["persistent-pty.added"] | components["schemas"]["persistent-pty.removed"] | components["schemas"]["persistent-pty.updated"] | components["schemas"]["shell.created"] | components["schemas"]["shell.exited"] | components["schemas"]["shell.deleted"] | components["schemas"]["experimental.job.updated"] | components["schemas"]["form.created"] | components["schemas"]["form.replied"] | components["schemas"]["form.cancelled"] | components["schemas"]["websearch.updated"] | components["schemas"]["experimental.push.updated"] | components["schemas"]["artifact.updated"] | components["schemas"]["env_secret.updated"] | components["schemas"]["SessionStatusUpdated"] | components["schemas"]["session.idle"] | components["schemas"]["tui.prompt.append"] | components["schemas"]["tui.command.execute"] | components["schemas"]["tui.toast.show"] | components["schemas"]["tui.session.select"] | components["schemas"]["installation.updated"] | components["schemas"]["installation.update-available"] | components["schemas"]["vcs.branch.updated"] | components["schemas"]["mcp.status.changed"] | components["schemas"]["mcp.resources.changed"] | components["schemas"]["experimental.mcp.event"] | components["schemas"]["experimental.space.resync"] | components["schemas"]["experimental.space.updated"] | components["schemas"]["experimental.space.deleted"] | components["schemas"]["V2Event.rpc"] | components["schemas"]["V2Event.server.connected"];
+        V2Event: components["schemas"]["location.shutdown"] | components["schemas"]["models-dev.refreshed"] | components["schemas"]["credential.updated"] | components["schemas"]["credential.switched"] | components["schemas"]["integration.updated"] | components["schemas"]["provider.updated"] | components["schemas"]["model.updated"] | components["schemas"]["agent.updated"] | components["schemas"]["session.created"] | components["schemas"]["session.agent.selected"] | components["schemas"]["session.model.selected"] | components["schemas"]["session.moved"] | components["schemas"]["session.renamed"] | components["schemas"]["session.metadata.updated"] | components["schemas"]["session.permissions"] | components["schemas"]["session.viewed"] | components["schemas"]["session.archived"] | components["schemas"]["session.unarchived"] | components["schemas"]["session.usage.updated"] | components["schemas"]["session.deleted"] | components["schemas"]["session.forked"] | components["schemas"]["session.inbox.delivered"] | components["schemas"]["session.inbox.enqueued"] | components["schemas"]["session.inbox.cancelled"] | components["schemas"]["session.inbox.delivery.changed"] | components["schemas"]["session.execution.started"] | components["schemas"]["session.execution.succeeded"] | components["schemas"]["session.execution.failed"] | components["schemas"]["session.execution.interrupted"] | components["schemas"]["session.instructions.updated"] | components["schemas"]["session.synthetic"] | components["schemas"]["session.skill.activated"] | components["schemas"]["session.shell.started"] | components["schemas"]["session.shell.ended"] | components["schemas"]["session.step.started"] | components["schemas"]["session.step.first-token"] | components["schemas"]["session.step.streamed"] | components["schemas"]["session.step.ended"] | components["schemas"]["session.step.failed"] | components["schemas"]["session.text.started"] | components["schemas"]["session.text.delta"] | components["schemas"]["session.text.ended"] | components["schemas"]["session.reasoning.started"] | components["schemas"]["session.reasoning.delta"] | components["schemas"]["session.reasoning.ended"] | components["schemas"]["session.tool.input.started"] | components["schemas"]["session.tool.input.delta"] | components["schemas"]["session.tool.input.ended"] | components["schemas"]["session.tool.called"] | components["schemas"]["session.tool.durable"] | components["schemas"]["session.tool.progress"] | components["schemas"]["session.tool.success"] | components["schemas"]["session.tool.failed"] | components["schemas"]["session.retry.scheduled"] | components["schemas"]["session.compaction.started"] | components["schemas"]["session.compaction.delta"] | components["schemas"]["session.compaction.ended"] | components["schemas"]["session.compaction.failed"] | components["schemas"]["session.revert.staged"] | components["schemas"]["session.revert.cleared"] | components["schemas"]["session.revert.committed"] | components["schemas"]["filesystem.changed"] | components["schemas"]["reference.updated"] | components["schemas"]["permission.asked"] | components["schemas"]["permission.replied"] | components["schemas"]["plugin.updated"] | components["schemas"]["project.updated"] | components["schemas"]["worktree.updated"] | components["schemas"]["worktree.resolved"] | components["schemas"]["command.updated"] | components["schemas"]["config.updated"] | components["schemas"]["skill.updated"] | components["schemas"]["pty.created"] | components["schemas"]["pty.updated"] | components["schemas"]["pty.exited"] | components["schemas"]["pty.deleted"] | components["schemas"]["persistent-pty.added"] | components["schemas"]["persistent-pty.removed"] | components["schemas"]["persistent-pty.updated"] | components["schemas"]["shell.created"] | components["schemas"]["shell.exited"] | components["schemas"]["shell.deleted"] | components["schemas"]["experimental.job.updated"] | components["schemas"]["form.created"] | components["schemas"]["form.replied"] | components["schemas"]["form.cancelled"] | components["schemas"]["websearch.updated"] | components["schemas"]["experimental.push.updated"] | components["schemas"]["artifact.updated"] | components["schemas"]["session.asset.added"] | components["schemas"]["session.asset.updated"] | components["schemas"]["session.asset.removed"] | components["schemas"]["env_secret.updated"] | components["schemas"]["SessionStatusUpdated"] | components["schemas"]["session.idle"] | components["schemas"]["tui.prompt.append"] | components["schemas"]["tui.command.execute"] | components["schemas"]["tui.toast.show"] | components["schemas"]["tui.session.select"] | components["schemas"]["installation.updated"] | components["schemas"]["installation.update-available"] | components["schemas"]["vcs.branch.updated"] | components["schemas"]["mcp.status.changed"] | components["schemas"]["mcp.resources.changed"] | components["schemas"]["experimental.mcp.event"] | components["schemas"]["experimental.space.resync"] | components["schemas"]["experimental.space.updated"] | components["schemas"]["experimental.space.deleted"] | components["schemas"]["V2Event.rpc"] | components["schemas"]["V2Event.server.connected"];
         "V2Event.server.connected": {
             id: components["schemas"]["Event.ID"];
             metadata?: Record<string, unknown> | null;
@@ -5234,6 +5386,84 @@ export interface components {
                 name: components["schemas"]["EnvSecret.Name"];
                 scope: components["schemas"]["EnvSecret.Scope"];
                 projectID?: components["schemas"]["Project.ID"];
+            };
+        };
+        "session.asset.removed": {
+            id: components["schemas"]["Event.ID"];
+            created: number;
+            metadata?: Record<string, unknown>;
+            /** @enum {string} */
+            type: "session.asset.removed";
+            location?: components["schemas"]["Location.Ref"];
+            data: {
+                sessionID: components["schemas"]["Session.ID"];
+                assetID: string;
+            };
+        };
+        "session.asset.updated": {
+            id: components["schemas"]["Event.ID"];
+            created: number;
+            metadata?: Record<string, unknown>;
+            /** @enum {string} */
+            type: "session.asset.updated";
+            location?: components["schemas"]["Location.Ref"];
+            data: {
+                sessionID: components["schemas"]["Session.ID"];
+                asset: components["schemas"]["SessionAsset.Info"];
+            };
+        };
+        "SessionAsset.Info": {
+            /** @description Stable for the same message and slot: <messageID>:file:<index>, <messageID>:attachment:<index>, <messageID>:tool:<callID>:<index>, <messageID>:read:<callID>, <messageID>:generated:<index>, <messageID>:text:<part>:<index> (counted from 0 among the reply's text parts and the files each names) or <messageID>:written:<callID>. Nested read and written slots append :<index> for the call within execute. */
+            id: string;
+            sessionID: components["schemas"]["Session.ID"];
+            messageID: components["schemas"]["Session.Message.ID"];
+            /** @description The tool call that produced it. */
+            callID?: string;
+            source: components["schemas"]["SessionAsset.Source"];
+            type: components["schemas"]["SessionAsset.Type"];
+            mime: string;
+            name?: string;
+            /** @description The same for every appearance of one file: file:<environmentID>:<path> for a file on disk, sha256:<hex> for bytes with no file behind them. */
+            key: string;
+            blobID?: components["schemas"]["Blob.ID"] & unknown;
+            /** @description The file's absolute path in its environment. When both are set, the file is current and blobID holds the bytes as they were shown. */
+            path?: string;
+            /** @description Where path is: local for the server's own disk, or a workspace or paired machine ID. */
+            environmentID?: string;
+            bytes?: number;
+            size?: components["schemas"]["Blob.Size"];
+            durationMs?: number;
+            /** @description How a reply named the file, as written, so a client can place it under the text that names it. */
+            text?: string;
+            time: components["schemas"]["SessionAsset.Time"];
+        };
+        "SessionAsset.Time": {
+            /** @description When the message that shows it was created. */
+            created: number;
+            /** @description When the index last changed this row. */
+            updated: number;
+        };
+        /**
+         * @description document is a PDF, office, iWork, OpenDocument, EPUB, RTF or ZIP file. Text files, as Markdown, plain text and code, are not assets.
+         * @enum {string}
+         */
+        "SessionAsset.Type": "image" | "video" | "audio" | "document";
+        /**
+         * @description Where it came from: a user attachment (inline, or sent as a path), a tool's output (a file it returned, or a document the read tool read), an image or video generation, a file a finished reply names, or a file the write tool wrote.
+         * @enum {string}
+         */
+        "SessionAsset.Source": "user" | "tool" | "generated" | "reply" | "written";
+        "Session.Message.ID": string;
+        "session.asset.added": {
+            id: components["schemas"]["Event.ID"];
+            created: number;
+            metadata?: Record<string, unknown>;
+            /** @enum {string} */
+            type: "session.asset.added";
+            location?: components["schemas"]["Location.Ref"];
+            data: {
+                sessionID: components["schemas"]["Session.ID"];
+                asset: components["schemas"]["SessionAsset.Info"];
             };
         };
         "artifact.updated": {
@@ -5734,7 +5964,6 @@ export interface components {
                 to: components["schemas"]["Session.Message.ID"];
             };
         };
-        "Session.Message.ID": string;
         "session.revert.cleared": {
             id: components["schemas"]["Event.ID"];
             created: number;
@@ -5832,6 +6061,7 @@ export interface components {
                 /** @enum {string} */
                 reason: "auto" | "manual";
                 model?: components["schemas"]["Model.Ref"];
+                credentialID?: components["schemas"]["Credential.ID"];
                 native?: components["schemas"]["Session.Message.Native_1"];
                 text: string;
                 cost?: components["schemas"]["Money.USD"];
@@ -5839,6 +6069,7 @@ export interface components {
             };
         };
         "Session.Message.Native_1": Record<string, unknown>;
+        "Credential.ID": string;
         "Model.Ref": {
             id: string;
             providerID: components["schemas"]["Provider.ID"];
@@ -6272,6 +6503,7 @@ export interface components {
                 assistantMessageID: components["schemas"]["Session.Message.ID"];
                 agent: components["schemas"]["Agent.ID"];
                 model: components["schemas"]["Model.Ref"];
+                credentialID?: components["schemas"]["Credential.ID"];
                 snapshot?: components["schemas"]["Snapshot.ID"];
                 started: number;
             };
@@ -6891,7 +7123,6 @@ export interface components {
                 credentialID: components["schemas"]["Credential.ID"] | null;
             };
         };
-        "Credential.ID": string;
         "Integration.ID": string;
         "credential.updated": {
             id: components["schemas"]["Event.ID"];
@@ -7321,6 +7552,7 @@ export interface components {
             mode: "auto" | "code";
             /** @enum {boolean} */
             paste?: true;
+            notice?: string;
             time: {
                 created: number | ("Infinity" | "-Infinity" | "NaN");
                 expires: number | ("Infinity" | "-Infinity" | "NaN");
@@ -7336,6 +7568,14 @@ export interface components {
             metadata?: Record<string, unknown>;
             methods: components["schemas"]["Integration.Method"][];
             connections: components["schemas"]["Connection.Info"][];
+            experimental?: {
+                status?: components["schemas"]["Connection.Status"];
+            };
+        };
+        "Connection.Status": {
+            status: "needs_auth";
+            message: string;
+            url?: string;
         };
         "Connection.Info": components["schemas"]["Connection.CredentialInfo"] | components["schemas"]["Connection.EnvInfo"];
         "Connection.EnvInfo": {
@@ -7343,11 +7583,6 @@ export interface components {
             type: "env";
             name: string;
             status?: components["schemas"]["Connection.Status"];
-        };
-        "Connection.Status": {
-            status: "needs_auth";
-            message: string;
-            url?: string;
         };
         "Connection.CredentialInfo": {
             /** @enum {string} */
@@ -7679,6 +7914,42 @@ export interface components {
             mime: string;
             name?: string;
         };
+        GenerateTranscriptionResponse: {
+            data: components["schemas"]["Generate.TranscriptionResult"];
+        };
+        "Generate.TranscriptionResult": {
+            text: string;
+            language?: string;
+            duration?: number;
+            segments?: components["schemas"]["Generate.TranscriptionTiming"][];
+            words?: components["schemas"]["Generate.TranscriptionTiming"][];
+            cost?: components["schemas"]["Money.USD"];
+            tokens?: components["schemas"]["Generate.Usage"];
+            native?: components["schemas"]["Generate.Native"];
+        };
+        "Generate.TranscriptionTiming": {
+            text: string;
+            startSeconds: number;
+            endSeconds: number;
+        };
+        "Generate.TranscriptionRequest": {
+            model: components["schemas"]["Model.Ref"];
+            audio: components["schemas"]["Generate.File"];
+            language?: string;
+            prompt?: string;
+            /** @enum {string} */
+            timestamps?: "segment" | "word";
+        };
+        "Generate.SpeechRequest": {
+            model: components["schemas"]["Model.Ref"];
+            /** @description Text to speak; expressive models read inline tags such as [laughs] */
+            text: string;
+            voice?: string;
+            format?: string;
+            speed?: number;
+            language?: string;
+            instructions?: string;
+        };
         GenerateImageResponse: {
             data: components["schemas"]["Generate.ImageResult"];
         };
@@ -7687,6 +7958,7 @@ export interface components {
             cost?: components["schemas"]["Money.USD"];
             tokens?: components["schemas"]["Generate.Usage"];
             native?: components["schemas"]["Generate.Native"];
+            warnings?: string[];
         };
         "Generate.ImageOutput": {
             /** @enum {string} */
@@ -7720,6 +7992,7 @@ export interface components {
             name: string;
             compatibility?: components["schemas"]["Model.Compatibility"];
             package?: string;
+            realtime?: components["schemas"]["Model.Realtime"];
             settings?: components["schemas"]["Model.Settings"];
             headers?: {
                 [key: string]: string;
@@ -7730,6 +8003,7 @@ export interface components {
             experimental?: {
                 speed?: components["schemas"]["Model.Speed"];
                 promotion?: components["schemas"]["Model.Promotion"];
+                defaultVariant?: string;
             };
             time: {
                 released: number;
@@ -7844,6 +8118,7 @@ export interface components {
             /** @enum {string} */
             reason: "auto" | "manual";
             model?: components["schemas"]["Model.Ref"];
+            credentialID?: components["schemas"]["Credential.ID"];
             native?: components["schemas"]["Session.Message.Native"];
             summary: string;
             cost?: components["schemas"]["Money.USD"];
@@ -7877,6 +8152,7 @@ export interface components {
             type: "assistant";
             agent: components["schemas"]["Agent.ID"];
             model: components["schemas"]["Model.Ref"];
+            credentialID?: components["schemas"]["Credential.ID"];
             content: (components["schemas"]["Session.Message.Assistant.Text"] | components["schemas"]["Session.Message.Assistant.Reasoning"] | components["schemas"]["Session.Message.Assistant.Tool"])[];
             snapshot?: {
                 start?: components["schemas"]["Snapshot.ID"];
@@ -8252,6 +8528,18 @@ export interface components {
                 cost: components["schemas"]["Money.USD"];
             };
         };
+        "PromptInput.SkillAttachment": {
+            id: components["schemas"]["Skill.ID"];
+            mention?: components["schemas"]["Prompt.Mention"];
+        };
+        "PromptInput.FileAttachment": {
+            /** @description A file: URL on the server (a file, a directory, or ?start=N&end=M for lines of a text file), a data: URL, or a media: ref from a message. Up to 20 MB. */
+            uri: string;
+            source?: components["schemas"]["Prompt.FileSource"];
+            name?: string;
+            description?: string;
+            mention?: components["schemas"]["Prompt.Mention"];
+        };
         InstructionEntryValueTooLargeErrorEncoded: {
             /** @enum {string} */
             _tag: "InstructionEntryValueTooLargeError";
@@ -8326,6 +8614,23 @@ export interface components {
             skills?: components["schemas"]["Prompt.SkillAttachment"][];
             metadata?: Record<string, unknown>;
         };
+        "SessionAsset.ListResponse": {
+            data: components["schemas"]["SessionAsset.Info"][];
+            cursor: {
+                next?: components["schemas"]["SessionAsset.ListCursor"] | null;
+            };
+            counts?: components["schemas"]["SessionAsset.Counts"] | null;
+        };
+        "SessionAsset.Counts": {
+            image: number;
+            video: number;
+            audio: number;
+            document: number;
+        };
+        /** @description Opaque pagination cursor returned as cursor.next in the previous response. */
+        "SessionAsset.ListCursor": string;
+        /** @enum {string} */
+        "SessionAsset.Order": "asc" | "desc";
         "SessionContextUsage.RawInfo": {
             sessionID: components["schemas"]["Session.ID"];
             throughSeq: number;
@@ -8468,18 +8773,6 @@ export interface components {
             _tag: "CommandNotFoundError";
             command: string;
             message: string;
-        };
-        "PromptInput.SkillAttachment": {
-            id: components["schemas"]["Skill.ID"];
-            mention?: components["schemas"]["Prompt.Mention"];
-        };
-        "PromptInput.FileAttachment": {
-            /** @description A file: URL on the server (a file, a directory, or ?start=N&end=M for lines of a text file), a data: URL, or a media: ref from a message. Up to 20 MB. */
-            uri: string;
-            source?: components["schemas"]["Prompt.FileSource"];
-            name?: string;
-            description?: string;
-            mention?: components["schemas"]["Prompt.Mention"];
         };
         "Session.Info": {
             id: components["schemas"]["Session.ID"];
@@ -8634,7 +8927,8 @@ export interface components {
             message: string;
         };
         "Plugin.GuiBundle": {
-            code: string;
+            directory: string;
+            manifest: string;
             revision: string;
             options: Record<string, unknown>;
         };
@@ -10806,6 +11100,82 @@ export interface operations {
             };
         };
     };
+    "experimental.session.asset": {
+        parameters: {
+            query?: {
+                type?: unknown | components["schemas"]["SessionAsset.Type"] | components["schemas"]["SessionAsset.Type"][];
+                order?: components["schemas"]["SessionAsset.Order"] & unknown;
+                counts?: "true" | "false";
+                source?: components["schemas"]["SessionAsset.Source"];
+                messageID?: components["schemas"]["Session.Message.ID"] & unknown;
+                distinct?: "true" | "false";
+                limit?: string & unknown;
+                cursor?: components["schemas"]["SessionAsset.ListCursor"] & unknown;
+            };
+            header?: never;
+            path: {
+                sessionID: components["schemas"]["Session.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SessionAsset.ListResponse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAsset.ListResponse"];
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description SessionNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotFoundErrorEncoded"];
+                };
+            };
+            /** @description UnknownError */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnknownErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
+        };
+    };
     "session.context": {
         parameters: {
             query?: never;
@@ -11267,6 +11637,8 @@ export interface operations {
             content: {
                 "application/json": {
                     prompt: string;
+                    files?: components["schemas"]["PromptInput.FileAttachment"][];
+                    skills?: components["schemas"]["PromptInput.SkillAttachment"][];
                 };
             };
         };
@@ -11305,6 +11677,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+            /** @description SkillLoadError */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillLoadErrorEncoded"];
                 };
             };
             /** @description ServiceUnavailableError */
@@ -12293,6 +12674,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenerateImageResponse"];
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ProviderNotFoundError | ModelNotFoundError | LocationNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderNotFoundErrorEncoded"] | components["schemas"]["ModelNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+            /** @description UnsupportedModelError */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsupportedModelErrorEncoded"];
+                };
+            };
+            /** @description ProviderRequestError */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderRequestErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.generate.speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Generate.SpeechRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ProviderNotFoundError | ModelNotFoundError | LocationNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderNotFoundErrorEncoded"] | components["schemas"]["ModelNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+            /** @description UnsupportedModelError */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsupportedModelErrorEncoded"];
+                };
+            };
+            /** @description ProviderRequestError */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderRequestErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.generate.transcription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Generate.TranscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description GenerateTranscriptionResponse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateTranscriptionResponse"];
                 };
             };
             /** @description InvalidRequestError */
@@ -15544,7 +16081,7 @@ export interface operations {
     "event.subscribe": {
         parameters: {
             query?: {
-                types?: ("location.shutdown" | "models-dev.refreshed" | "credential.updated" | "credential.switched" | "integration.updated" | "provider.updated" | "model.updated" | "agent.updated" | "session.created" | "session.agent.selected" | "session.model.selected" | "session.moved" | "session.renamed" | "session.metadata.updated" | "session.permissions" | "session.viewed" | "session.archived" | "session.unarchived" | "session.usage.updated" | "session.deleted" | "session.forked" | "session.inbox.delivered" | "session.inbox.enqueued" | "session.inbox.cancelled" | "session.inbox.delivery.changed" | "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.instructions.updated" | "session.synthetic" | "session.skill.activated" | "session.shell.started" | "session.shell.ended" | "session.step.started" | "session.step.first-token" | "session.step.streamed" | "session.step.ended" | "session.step.failed" | "session.text.started" | "session.text.delta" | "session.text.ended" | "session.reasoning.started" | "session.reasoning.delta" | "session.reasoning.ended" | "session.tool.input.started" | "session.tool.input.delta" | "session.tool.input.ended" | "session.tool.called" | "session.tool.durable" | "session.tool.progress" | "session.tool.success" | "session.tool.failed" | "session.retry.scheduled" | "session.compaction.started" | "session.compaction.delta" | "session.compaction.ended" | "session.compaction.failed" | "session.revert.staged" | "session.revert.cleared" | "session.revert.committed" | "filesystem.changed" | "reference.updated" | "permission.asked" | "permission.replied" | "plugin.updated" | "project.updated" | "worktree.updated" | "worktree.resolved" | "command.updated" | "config.updated" | "skill.updated" | "pty.created" | "pty.updated" | "pty.exited" | "pty.deleted" | "persistent-pty.added" | "persistent-pty.removed" | "persistent-pty.updated" | "shell.created" | "shell.exited" | "shell.deleted" | "experimental.job.updated" | "form.created" | "form.replied" | "form.cancelled" | "websearch.updated" | "experimental.push.updated" | "artifact.updated" | "env_secret.updated" | "session.status" | "session.idle" | "tui.prompt.append" | "tui.command.execute" | "tui.toast.show" | "tui.session.select" | "installation.updated" | "installation.update-available" | "vcs.branch.updated" | "mcp.status.changed" | "mcp.resources.changed" | "experimental.mcp.event") | string | (("location.shutdown" | "models-dev.refreshed" | "credential.updated" | "credential.switched" | "integration.updated" | "provider.updated" | "model.updated" | "agent.updated" | "session.created" | "session.agent.selected" | "session.model.selected" | "session.moved" | "session.renamed" | "session.metadata.updated" | "session.permissions" | "session.viewed" | "session.archived" | "session.unarchived" | "session.usage.updated" | "session.deleted" | "session.forked" | "session.inbox.delivered" | "session.inbox.enqueued" | "session.inbox.cancelled" | "session.inbox.delivery.changed" | "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.instructions.updated" | "session.synthetic" | "session.skill.activated" | "session.shell.started" | "session.shell.ended" | "session.step.started" | "session.step.first-token" | "session.step.streamed" | "session.step.ended" | "session.step.failed" | "session.text.started" | "session.text.delta" | "session.text.ended" | "session.reasoning.started" | "session.reasoning.delta" | "session.reasoning.ended" | "session.tool.input.started" | "session.tool.input.delta" | "session.tool.input.ended" | "session.tool.called" | "session.tool.durable" | "session.tool.progress" | "session.tool.success" | "session.tool.failed" | "session.retry.scheduled" | "session.compaction.started" | "session.compaction.delta" | "session.compaction.ended" | "session.compaction.failed" | "session.revert.staged" | "session.revert.cleared" | "session.revert.committed" | "filesystem.changed" | "reference.updated" | "permission.asked" | "permission.replied" | "plugin.updated" | "project.updated" | "worktree.updated" | "worktree.resolved" | "command.updated" | "config.updated" | "skill.updated" | "pty.created" | "pty.updated" | "pty.exited" | "pty.deleted" | "persistent-pty.added" | "persistent-pty.removed" | "persistent-pty.updated" | "shell.created" | "shell.exited" | "shell.deleted" | "experimental.job.updated" | "form.created" | "form.replied" | "form.cancelled" | "websearch.updated" | "experimental.push.updated" | "artifact.updated" | "env_secret.updated" | "session.status" | "session.idle" | "tui.prompt.append" | "tui.command.execute" | "tui.toast.show" | "tui.session.select" | "installation.updated" | "installation.update-available" | "vcs.branch.updated" | "mcp.status.changed" | "mcp.resources.changed" | "experimental.mcp.event") | string)[];
+                types?: ("location.shutdown" | "models-dev.refreshed" | "credential.updated" | "credential.switched" | "integration.updated" | "provider.updated" | "model.updated" | "agent.updated" | "session.created" | "session.agent.selected" | "session.model.selected" | "session.moved" | "session.renamed" | "session.metadata.updated" | "session.permissions" | "session.viewed" | "session.archived" | "session.unarchived" | "session.usage.updated" | "session.deleted" | "session.forked" | "session.inbox.delivered" | "session.inbox.enqueued" | "session.inbox.cancelled" | "session.inbox.delivery.changed" | "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.instructions.updated" | "session.synthetic" | "session.skill.activated" | "session.shell.started" | "session.shell.ended" | "session.step.started" | "session.step.first-token" | "session.step.streamed" | "session.step.ended" | "session.step.failed" | "session.text.started" | "session.text.delta" | "session.text.ended" | "session.reasoning.started" | "session.reasoning.delta" | "session.reasoning.ended" | "session.tool.input.started" | "session.tool.input.delta" | "session.tool.input.ended" | "session.tool.called" | "session.tool.durable" | "session.tool.progress" | "session.tool.success" | "session.tool.failed" | "session.retry.scheduled" | "session.compaction.started" | "session.compaction.delta" | "session.compaction.ended" | "session.compaction.failed" | "session.revert.staged" | "session.revert.cleared" | "session.revert.committed" | "filesystem.changed" | "reference.updated" | "permission.asked" | "permission.replied" | "plugin.updated" | "project.updated" | "worktree.updated" | "worktree.resolved" | "command.updated" | "config.updated" | "skill.updated" | "pty.created" | "pty.updated" | "pty.exited" | "pty.deleted" | "persistent-pty.added" | "persistent-pty.removed" | "persistent-pty.updated" | "shell.created" | "shell.exited" | "shell.deleted" | "experimental.job.updated" | "form.created" | "form.replied" | "form.cancelled" | "websearch.updated" | "experimental.push.updated" | "artifact.updated" | "session.asset.added" | "session.asset.updated" | "session.asset.removed" | "env_secret.updated" | "session.status" | "session.idle" | "tui.prompt.append" | "tui.command.execute" | "tui.toast.show" | "tui.session.select" | "installation.updated" | "installation.update-available" | "vcs.branch.updated" | "mcp.status.changed" | "mcp.resources.changed" | "experimental.mcp.event") | string | (("location.shutdown" | "models-dev.refreshed" | "credential.updated" | "credential.switched" | "integration.updated" | "provider.updated" | "model.updated" | "agent.updated" | "session.created" | "session.agent.selected" | "session.model.selected" | "session.moved" | "session.renamed" | "session.metadata.updated" | "session.permissions" | "session.viewed" | "session.archived" | "session.unarchived" | "session.usage.updated" | "session.deleted" | "session.forked" | "session.inbox.delivered" | "session.inbox.enqueued" | "session.inbox.cancelled" | "session.inbox.delivery.changed" | "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.instructions.updated" | "session.synthetic" | "session.skill.activated" | "session.shell.started" | "session.shell.ended" | "session.step.started" | "session.step.first-token" | "session.step.streamed" | "session.step.ended" | "session.step.failed" | "session.text.started" | "session.text.delta" | "session.text.ended" | "session.reasoning.started" | "session.reasoning.delta" | "session.reasoning.ended" | "session.tool.input.started" | "session.tool.input.delta" | "session.tool.input.ended" | "session.tool.called" | "session.tool.durable" | "session.tool.progress" | "session.tool.success" | "session.tool.failed" | "session.retry.scheduled" | "session.compaction.started" | "session.compaction.delta" | "session.compaction.ended" | "session.compaction.failed" | "session.revert.staged" | "session.revert.cleared" | "session.revert.committed" | "filesystem.changed" | "reference.updated" | "permission.asked" | "permission.replied" | "plugin.updated" | "project.updated" | "worktree.updated" | "worktree.resolved" | "command.updated" | "config.updated" | "skill.updated" | "pty.created" | "pty.updated" | "pty.exited" | "pty.deleted" | "persistent-pty.added" | "persistent-pty.removed" | "persistent-pty.updated" | "shell.created" | "shell.exited" | "shell.deleted" | "experimental.job.updated" | "form.created" | "form.replied" | "form.cancelled" | "websearch.updated" | "experimental.push.updated" | "artifact.updated" | "session.asset.added" | "session.asset.updated" | "session.asset.removed" | "env_secret.updated" | "session.status" | "session.idle" | "tui.prompt.append" | "tui.command.execute" | "tui.toast.show" | "tui.session.select" | "installation.updated" | "installation.update-available" | "vcs.branch.updated" | "mcp.status.changed" | "mcp.resources.changed" | "experimental.mcp.event") | string)[];
             };
             header?: never;
             path?: never;
@@ -16930,6 +17467,15 @@ export interface operations {
                     "application/json": components["schemas"]["BlobNotFoundErrorEncoded"];
                 };
             };
+            /** @description ConflictError */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictErrorEncoded"];
+                };
+            };
         };
     };
     "experimental.blob.update": {
@@ -17318,6 +17864,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutomationNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.automation.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationID: components["schemas"]["Automation.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Automation.UpdatePayload"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Automation.Info"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
+                };
+            };
+            /** @description AutomationNotFoundError | SessionNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationNotFoundErrorEncoded"] | components["schemas"]["SessionNotFoundErrorEncoded"];
                 };
             };
         };
@@ -19404,6 +20014,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.location.scratch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Location.PublicRef */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Location.PublicRef"];
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description ForbiddenError */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
+                };
+            };
+            /** @description LocationNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+            /** @description ServiceUnavailableError */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
                 };
             };
         };

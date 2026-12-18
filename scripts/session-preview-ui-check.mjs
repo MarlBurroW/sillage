@@ -62,7 +62,7 @@ try {
     const add = db.prepare('insert into turn_usage (conversation_id, seq, model, ts, user_id, project_id, agent, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     add.run(c.id, 1, 'claude-opus-5-5', Date.now(), c.user_id, c.project_id, 'claude', 42000, 18500, 2400000, 160000);
     add.run(c.id, 2, 'claude-opus-5-5', Date.now(), c.user_id, c.project_id, 'claude', 12000, 9400, 1100000, 40000);
-    db.prepare('update conversations set context_used_tokens = 433300, context_max_tokens = 1000000, model = ? where id = ?').run('claude-opus-5-5', c.id);
+    db.prepare('update conversations set context_used_tokens = 433300, context_max_tokens = 1000000, context_compact_tokens = 967000, model = ? where id = ?').run('claude-opus-5-5', c.id);
     db.close();`
   const fill = run(['--input-type=module', '-e', `import Database from 'better-sqlite3'; ${sql}`, join(data, 'data/sillage.db')], serverDir, env)
   assert.equal((await once(fill, 'exit'))[0], 0, fill.diagnostics)
@@ -104,6 +104,9 @@ try {
     assert.ok(tiles[0].includes('$'), `cost tile shows an amount: ${tiles}`)
     assert.match(tiles[1], /^\d+/, 'tool count')
     await tooltip.locator('.session-preview-gauge').waitFor()
+    // The composer's ring at card size, its threshold tick included, counting up to compaction.
+    await tooltip.locator('.session-preview-ring line').waitFor()
+    assert.match(await tooltip.locator('.session-preview-gauge').innerText(), /45\s*%[\s\S]*433\.3 k \/ 967\.0 k/)
     await page.screenshot({ path: join(shots, `desktop-${theme}.png`) })
     await tooltip.screenshot({ path: join(shots, `popover-${theme}.png`) })
     await page.context().close()

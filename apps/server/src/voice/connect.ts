@@ -1,4 +1,4 @@
-import { recommendedModel, VOICE_PROVIDERS, type VoiceJob, type VoiceProviderId } from '@sillage/protocol'
+import { offersVoiceJob, recommendedModel, VOICE_JOBS, VOICE_PROVIDERS, type VoiceJob, type VoiceProviderId } from '@sillage/protocol'
 import { HttpError } from '../http/errors.js'
 import { complete, transcribe } from '../stt/provider.js'
 import { keyRejected, type VoiceClient } from './client.js'
@@ -13,16 +13,14 @@ import { wavHeader } from './wav.js'
 export async function tryProvider(provider: VoiceProviderId, baseUrl: string, apiKey: string): Promise<{ lacks: VoiceJob[]; corrects: boolean }> {
   const client = (model: string): VoiceClient => ({ provider, baseUrl, model, apiKey: checkedKey(apiKey) })
   const { cleanupModel } = VOICE_PROVIDERS[provider]
-  const [hears, speaks, corrects] = await Promise.allSettled([
-    tryHearing(client(recommendedModel(provider, 'listening'))),
-    trySpeaking(client(recommendedModel(provider, 'speaking'))),
+  const jobs = VOICE_JOBS.filter((job) => offersVoiceJob(provider, job))
+  const probes = jobs.map((job) => (job === 'listening' ? tryHearing : trySpeaking)(client(recommendedModel(provider, job))))
+  const [correction, ...results] = await Promise.allSettled([
     cleanupModel ? tryCorrecting(client(cleanupModel)) : Promise.resolve(),
+    ...probes,
   ])
-  if (hears.status === 'rejected' && speaks.status === 'rejected') throw hears.reason
-  return {
-    lacks: [...(refused(hears) ? ['listening'] as const : []), ...(refused(speaks) ? ['speaking'] as const : [])],
-    corrects: !refused(corrects),
-  }
+  if (results.every((result) => result.status === 'rejected')) throw results[0]!.reason
+  return { lacks: jobs.filter((_, index) => refused(results[index]!)), corrects: !refused(correction) }
 }
 
 /** A limit reached today is no refusal: the key may do it, and will again. */

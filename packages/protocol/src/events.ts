@@ -998,6 +998,13 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
         maxTokens: z.number(),
         /** From 0 to 1, as calculated by the CLI when provided. */
         ratio: z.number(),
+        /**
+         * Token count at which the CLI compacts on its own, below `maxTokens`: Claude's
+         * `autoCompactThreshold`, and later OpenCode's `window.compactionTrigger` (card 230).
+         * Absent when the CLI does not say or auto-compaction is off: the gauge then reads against
+         * the window, as before.
+         */
+        autoCompactTokens: z.number().optional(),
       })
       .nullable()
       .optional(),
@@ -1104,6 +1111,17 @@ export interface JournalEntry {
   ts: number
   event: SillageEvent
 }
+
+/**
+ * Notice of an action Codex's automatic review denied. Its details keep the review (`reviewId`,
+ * `threadId`, the action, the rationale) so the user can allow the action from the thread.
+ */
+export const AUTO_REVIEW_DENIED_NOTICE = 'codex_auto_review_denied'
+/**
+ * Journaled once the user allowed a denied action, with `details.reviewId`: the thread draws it as
+ * the denial's new state, not as a line of its own, and the server refuses a second approval.
+ */
+export const AUTO_REVIEW_ALLOWED_NOTICE = 'codex_auto_review_allowed'
 
 /** Notice journaled when the session limit stops a CLI that still hosted background tasks or loops. */
 export const DETACHED_WORK_EVICTED_NOTICE = 'detached_work_evicted'

@@ -548,8 +548,13 @@ differs:
   internal pull-request target binding and MCP registry filtering that ACP does not expose.
 - A `reasoningSummary` setting in Copilot's `settings.json` (`auto`, `none`, `concise`,
   `detailed`; read at launch). `auto` keeps Copilot's own experiments, which may hide
-  reasoning summaries; an explicit value opts out of them. Sillage does not set it, so Copilot
-  thinking in the thread follows Copilot's default. It already appeared in 1.0.125's schemas.
+  reasoning summaries; an explicit value opts out of them. Neither ACP call takes it, so
+  before each launch Sillage adds `"reasoningSummary": "concise"` to the `settings.json` of the
+  process's `COPILOT_HOME` (an extra account's, or the machine's own) when the key is absent,
+  and never changes a value that is there; a file it cannot parse is left alone and
+  reported in the journal. It already appeared in 1.0.125's schemas. Not probed against a
+  model that reasons: the host's CLI is 1.0.123, which predates the setting, and the
+  scripted provider does not reason.
 - The first command announcement still lists `rubber-duck` (an independent critique by a
   second agent), dropped from the next one, as on 1.0.124.
 - The release notes also reuse MCP OAuth sign-ins across processes that share a

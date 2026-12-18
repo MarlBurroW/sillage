@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "609e8e6a-1d1f-468c-af8c-665d48630b39",
+  "id": "9a6c8f21-96a9-4e54-be9a-120df3dc15ec",
   "prevId": "9a0b9f75-7b5c-4958-8d01-bd3307f32071",
   "tables": {
     "agent_requests": {
@@ -4099,6 +4099,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "context_compact_tokens": {
+          "name": "context_compact_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "model": {
           "name": "model",
           "type": "text",
@@ -4908,13 +4915,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "content": {
           "name": "content",
           "type": "text",
@@ -4952,19 +4952,6 @@
           "tableTo": "projects",
           "columnsFrom": [
             "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "instructions_user_id_users_id_fk": {
-          "name": "instructions_user_id_users_id_fk",
-          "tableFrom": "instructions",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
           ],
           "columnsTo": [
             "id"

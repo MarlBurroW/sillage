@@ -1,5 +1,5 @@
 ---
-source: 5d5f31af1408
+source: 9588559ed398
 title: Installer et connecter tes agents
 nav: Les CLI des agents
 summary: Installe les six CLI d’agents depuis les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.
@@ -83,6 +83,10 @@ Antigravity et OpenCode n’ont pas de connexion d’hôte à renouveler ici. An
 Quand la connexion de l’hôte de Claude Code, Codex, Grok Build ou Copilot expire, les tours échouent et le tour en échec affiche un bouton de connexion pour les administrateurs ; les autres comptes sont invités à demander à un administrateur. Le même bouton se trouve dans la section de réglages de l’agent. Utilise-le comme décrit plus haut : les conversations au repos reprennent la nouvelle connexion à leur prochain tour.
 
 Pour Claude, la ligne {{ui:claudeAccounts.host.title}} montre aussi la date d’expiration estimée et te prévient avant : la date peut être une estimation, et la connexion peut cesser de fonctionner jusqu’à trois jours plus tôt. Les anciennes versions du CLI, les clés d’API et les jetons d’environnement ne donnent aucune date.
+
+## Quand Claude Code ne peut pas lire sa configuration
+
+Si le `.claude.json` du CLI est abîmé, toutes les conversations Claude échouent d’un coup. Au lieu d’une erreur vide, le fil affiche un avis qui nomme le fichier ; ses détails donnent le chemin de la sauvegarde la plus récente du CLI et la commande qui la restaure (un `cp -f` de la sauvegarde sur le fichier, à lancer sur la machine qui héberge le CLI). Sans sauvegarde, corrige le JSON ou déplace le fichier : le CLI repart alors des réglages par défaut. Sillage ne le restaure pas à ta place. Les comptes Claude partagent ce fichier : seule leur connexion diffère. Il se trouve sur la machine de Sillage, donc sur le serveur en édition Server, pas sur ton ordinateur.
 
 ## Activer ou désactiver un CLI
 

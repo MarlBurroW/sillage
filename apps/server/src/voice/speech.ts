@@ -1,6 +1,7 @@
 import { VOICE_PROVIDERS, type SpokenLanguage, type VoiceDto } from '@sillage/protocol'
 import { HttpError } from '../http/errors.js'
 import { limitReached, parseJson, providerError, requestJson, requestProvider, type VoiceClient } from './client.js'
+import { edgeAudio, edgeVoices } from './edge.js'
 import { geminiRequest, googleLocale } from './google.js'
 import { wavHeader } from './wav.js'
 
@@ -54,6 +55,22 @@ export async function speak(client: VoiceClient, passage: Passage): Promise<Spee
   const mp3 = async (audio: AsyncGenerator<Uint8Array>): Promise<Speech> => ({ type: 'audio/mpeg', sound: await started(audio) })
 
   switch (client.provider) {
+    case 'edge':
+      return mp3(edgeAudio(voice, text, signal))
+    case 'piper': {
+      // Piper turns voice names into paths. Accept only the names it advertises.
+      if (!(await catalog(client)).some(({ id }) => id === voice)) throw providerError('Piper: unknown voice')
+      return { type: 'audio/wav', sound: await started(bytesOf(await post('/synthesize', { text, voice }))) }
+    }
+    case 'deepgram':
+      return mp3(bytesOf(await post(`/speak?model=${encodeURIComponent(voice)}&encoding=mp3`, { text })))
+    case 'cartesia':
+      return mp3(bytesOf(await post('/tts/bytes', {
+        model_id: client.model, transcript: text, language, voice: { mode: 'id', id: voice },
+        output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 },
+      })))
+    case 'xai':
+      return mp3(bytesOf(await post('/tts', { text, voice_id: voice, language: language === 'nl' ? 'auto' : language })))
     case 'elevenlabs': {
       const settings = Object.entries(tuning).flatMap(([name, value]) => ELEVENLABS_SETTINGS[name] ? [[ELEVENLABS_SETTINGS[name], value]] : [])
       const response = await post(`/text-to-speech/${encodeURIComponent(voice)}/stream?output_format=mp3_44100_64`, {
@@ -142,8 +159,13 @@ async function started(audio: AsyncGenerator<Uint8Array>): Promise<AsyncIterable
   const first = await audio.next()
   if (first.done) throw providerError('no audio in the response')
   return (async function* () {
-    yield first.value
-    yield* audio
+    try {
+      yield first.value
+      yield* audio
+    } finally {
+      // A connection check stops after the first chunk, before yield* can take ownership.
+      await audio.return(undefined)
+    }
   })()
 }
 
@@ -200,7 +222,7 @@ export async function voiceSample(client: VoiceClient, id: string, language: str
 
 /** An older list will do, renewed meanwhile, rather than keep a sentence waiting. `fresh` for someone choosing. */
 async function catalog(client: VoiceClient, fresh = false): Promise<CatalogVoice[]> {
-  const key = `${client.baseUrl} ${client.apiKey}`
+  const key = `${client.provider} ${client.baseUrl} ${client.apiKey}`
   const renew = async () => {
     const voices = await requestVoices(client)
     cache = { key, at: Date.now(), voices }
@@ -217,6 +239,36 @@ async function catalog(client: VoiceClient, fresh = false): Promise<CatalogVoice
 async function requestVoices(client: VoiceClient): Promise<CatalogVoice[]> {
   const root = new URL(client.baseUrl).origin
   switch (client.provider) {
+    case 'edge':
+      return (await edgeVoices()).map(({ ShortName: id, Locale: locale, Gender: gender }) => {
+        const language = languageCode(locale)
+        return {
+          ...basicVoice(id, language), name: id.slice(locale.length + 1).replace(/Neural$/, ''),
+          gender: genderOf(gender.toLowerCase()), accent: locale,
+          standing: Number(language && locale === googleLocale(language)),
+        }
+      })
+    case 'piper': {
+      const voices = await requestJson(client, `${client.baseUrl}/voices`, { timeoutMs: 10_000 }) as Record<string, unknown>
+      return Object.keys(voices).map((id) => basicVoice(id, languageCode(id)))
+    }
+    case 'deepgram': {
+      const { tts } = await requestJson(client, `${client.baseUrl}/models`, { timeoutMs: 10_000 }) as { tts: DeepgramVoice[] }
+      return tts.filter((voice) => voice.architecture === 'aura-2').map(({ canonical_name: id, metadata, languages }) => {
+        const sample = metadata?.sample
+        return {
+          ...basicVoice(id, languageCode(languages[0])), name: metadata?.display_name || id,
+          gender: genderOf(metadata?.tags?.includes('feminine') ? 'female' : metadata?.tags?.includes('masculine') ? 'male' : null),
+          ...(sample ? { sample: true, samples: { '': sample } } : {}),
+        }
+      })
+    }
+    case 'xai': {
+      const { voices } = await requestJson(client, `${client.baseUrl}/tts/voices`, { timeoutMs: 10_000 }) as { voices: { voice_id: string; name: string }[] }
+      return voices.map(({ voice_id: id, name }) => ({ ...basicVoice(id), name, standing: Number(id === 'eve') }))
+    }
+    case 'cartesia':
+      return cartesiaVoices(client)
     case 'elevenlabs':
       return (await pages<ElevenLabsVoice>(client, `${root}/v2/voices?page_size=100`, 'next_page_token')).map(fromElevenLabs)
     case 'mistral': {
@@ -242,10 +294,53 @@ async function requestVoices(client: VoiceClient): Promise<CatalogVoice[]> {
       return voices.flatMap((voice) => {
         const id = typeof voice === 'string' ? voice : (voice as { id?: unknown } | null)?.id
         if (typeof id !== 'string') return []
-        return [{ id, name: id, description: null, language: null, languages: [], accent: null, gender: null, own: false, standing: 0, fineTuned: [], sample: false, samples: {} }]
+        if (client.provider === 'kokoro') {
+          // Kokoro names voices by language, gender and first name, e.g. ff_siwis.
+          const languages: Record<string, string> = { a: 'en', b: 'en', e: 'es', f: 'fr', i: 'it', p: 'pt', j: 'ja', z: 'zh', h: 'hi' }
+          const voice = basicVoice(id, languages[id.charAt(0)])
+          voice.gender = genderOf(id[1] === 'f' ? 'female' : id[1] === 'm' ? 'male' : null)
+          return [voice]
+        }
+        return [basicVoice(id)]
       })
     }
   }
+}
+
+function basicVoice(id: string, language: string | null = null): CatalogVoice {
+  return { id, name: id, description: null, language, languages: language ? [language] : [], accent: null, gender: null, own: false, standing: 0, fineTuned: [], sample: false, samples: {} }
+}
+
+interface DeepgramVoice {
+  canonical_name: string
+  architecture: string
+  languages: string[]
+  metadata?: { display_name?: string; tags?: string[]; sample?: string }
+}
+
+interface CartesiaVoice {
+  id: string
+  name: string
+  language: string
+  is_owner: boolean
+  gender?: string
+  tagline?: string
+}
+
+async function cartesiaVoices(client: VoiceClient): Promise<CatalogVoice[]> {
+  const voices: CatalogVoice[] = []
+  let after = ''
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const url = `${client.baseUrl}/voices?limit=100${after ? `&starting_after=${encodeURIComponent(after)}` : ''}`
+    const { data, has_more } = await requestJson(client, url, { timeoutMs: 10_000 }) as { data: CartesiaVoice[]; has_more: boolean }
+    for (const voice of data) voices.push({
+      ...basicVoice(voice.id, languageCode(voice.language)), name: voice.name, description: voice.tagline || null,
+      gender: genderOf(voice.gender), own: voice.is_owner,
+    })
+    if (!has_more || !data.length) break
+    after = data.at(-1)!.id
+  }
+  return voices
 }
 
 /** Every provider pages with an opaque `next_page_token`, sent back under their own name. */

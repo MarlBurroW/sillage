@@ -441,6 +441,8 @@ try {
   await open('/settings')
   await palette.getByRole('option').first().waitFor()
   assert.equal(await token.count() + await offer.count(), 0)
+  await search('transcription')
+  assert.ok((await titles()).includes('Voix'))
   await page.keyboard.press('Control+k')
   await palette.waitFor({ state: 'detached' })
 

@@ -4,12 +4,14 @@ import { once } from 'node:events'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import multipart from '@fastify/multipart'
 import websocket from '@fastify/websocket'
 import { eq } from 'drizzle-orm'
 import Fastify from 'fastify'
+import { MsEdgeTTS } from 'msedge-tts'
 import { openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { resolveVoiceJob, VOICE_JOBS, type ListenServerMessage, type VoiceJob, type VoicesDto } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
@@ -84,6 +86,49 @@ async function harness(t: TestContext) {
 
 // --- Who does what ----------------------------------------------------------------------
 
+test('local speech and transcription work without secrets, alone or with a cloud provider', async (t) => {
+  const { admin, providers, request, doing, secrets, connect } = await harness(t)
+  const put = (id: string, suffix = id) => admin('PUT', `/api/voice/providers/${id}`, { baseUrl: `${providers.url}/${suffix}` })
+  assert.equal((await put('piper')).status, 200)
+  assert.deepEqual(doing(), [undefined, 'piper'])
+  assert.equal((await put('whisper')).status, 200)
+  assert.deepEqual(doing(), ['whisper', 'piper'])
+  assert.equal((await request('POST', '/api/voice/speech', { text: 'Bonjour', language: 'fr' })).headers.get('content-type'), 'audio/wav')
+  assert.equal(providers.calls.at(-1)?.body['voice'], 'fr_FR-siwis-medium')
+  assert.equal((await request('POST', '/api/voice/speech', { text: 'Bonjour', voice: '../other' })).status, 502)
+  assert.equal((await put('kokoro', 'kokoro/v1')).status, 200)
+  await admin('PATCH', '/api/voice/settings', { speaking: { provider: 'kokoro', model: null } })
+  const voices = await (await request('GET', '/api/voice/voices?language=fr')).json() as VoicesDto
+  assert.equal(voices.defaultId, 'ff_siwis')
+  assert.deepEqual(secrets.list(), [])
+  assert.equal((await connect('groq', '', ['listening'])).code, 'stt_key_rejected')
+  assert.equal((await connect('groq', GOOD_KEY, ['speaking'])).status, 400)
+  assert.equal((await connect('groq', GOOD_KEY, ['listening'])).status, 200)
+  assert.deepEqual(doing(), ['groq', 'kokoro'])
+  assert.equal(providers.calls.at(-1)?.body['model'], 'whisper-large-v3-turbo')
+  assert.equal(secrets.list().length, 1)
+  await admin('DELETE', '/api/voice/providers/groq')
+  assert.deepEqual(doing(), ['whisper', 'kokoro'])
+  assert.deepEqual(secrets.list(), [])
+})
+
+test('cloud providers use their own transcription and speech formats, including French defaults', async (t) => {
+  const { connect, request, providers, admin } = await harness(t)
+  for (const [id, voice] of [['deepgram', 'aura-2-agathe-fr'], ['cartesia', 'fr'], ['xai', 'eve'], ['openai', null]] as const) {
+    assert.equal((await connect(id)).status, 200)
+    providers.words = ['Bonjour Lou']
+    assert.deepEqual(await (await request('POST', '/api/stt/transcribe', recording({ language: 'fr' }))).json(), { text: 'Bonjour Lou' })
+    const last = providers.calls.at(-1)!
+    assert.equal(last.query['language'] ?? last.body['language'] ?? last.body['languages[]'], 'fr')
+    if (voice) {
+      assert.equal(await (await request('POST', '/api/voice/speech', { language: 'fr', text: 'Bonjour' })).text(), 'start Bonjour')
+      const { query, body } = providers.calls.at(-1)!
+      assert.equal(query['model'] ?? body['voice_id'] ?? (body['voice'] as { id: string }).id, voice)
+    }
+    await admin('DELETE', `/api/voice/providers/${id}`)
+  }
+})
+
 test('a key is tried on everything before it is stored, and one that fails changes nothing', async (t) => {
   const { connect, request, secrets, voice, doing, providers } = await harness(t)
   assert.equal((await request('PUT', '/api/voice/providers/elevenlabs', { apiKey: GOOD_KEY })).status, 403, 'for administrators')
@@ -98,7 +143,7 @@ test('a key is tried on everything before it is stored, and one that fails chang
   assert.ok(providers.calls.some(({ path }) => path === 'elevenlabs/v1/text-to-speech/sarah/stream'), 'a voice really spoke')
   assert.equal((await connect('elevenlabs', 'bad-key')).code, 'stt_key_rejected')
   assert.equal(secrets.resolve(voice().providers.elevenlabs!.secret), GOOD_KEY, 'the working one stays')
-  assert.equal((await connect('openai')).code, 'voice_provider_unknown')
+  assert.equal((await connect('unknown')).code, 'voice_provider_unknown')
 })
 
 test('a key limited to transcription is kept for that, and what it cannot do is known', async (t) => {
@@ -174,6 +219,28 @@ test('a server of one\'s own takes one job, once it has answered', async (t) => 
 })
 
 // --- Speaking ---------------------------------------------------------------------------
+
+test('Edge TTS needs no secret, escapes SSML and closes even a one-chunk connection check', async (t) => {
+  const { connect, request, doing, secrets } = await harness(t)
+  const close = t.mock.method(MsEdgeTTS.prototype, 'close', () => {})
+  const metadata = t.mock.method(MsEdgeTTS.prototype, 'setMetadata', async () => {})
+  t.mock.method(MsEdgeTTS.prototype, 'getVoices', async () => [
+    { ShortName: 'fr-CA-SylvieNeural', Locale: 'fr-CA', Gender: 'Female' },
+    { ShortName: 'fr-FR-YvetteNeural', Locale: 'fr-FR', Gender: 'Female' },
+  ])
+  t.mock.method(MsEdgeTTS.prototype, 'toStream', (input: string) => ({ audioStream: Readable.from([Buffer.from(input)]) }))
+  assert.equal((await connect('edge', '')).status, 200)
+  assert.deepEqual(doing(), [undefined, 'edge'])
+  assert.deepEqual(secrets.list(), [])
+  assert.equal(close.mock.callCount(), 1)
+  await connect('groq')
+  assert.deepEqual(doing(), ['groq', 'edge'])
+  const response = await request('POST', '/api/voice/speech', { language: 'fr', text: 'a < b & c' })
+  assert.equal(await response.text(), 'a &lt; b &amp; c')
+  assert.equal(metadata.mock.calls.at(-1)?.arguments[0], 'fr-FR-YvetteNeural')
+  assert.equal(close.mock.callCount(), 2)
+  assert.equal((await request('POST', '/api/voice/speech', { voice: '"><x/>', text: 'test' })).status, 502)
+})
 
 test('speech is passed on as the provider makes it', async (t) => {
   const { connect, request, providers } = await harness(t)
@@ -406,9 +473,8 @@ async function listener(t: TestContext, address: string, query = 'user=member&la
   }
 }
 
-for (const provider of ['elevenlabs', 'mistral', 'google']) {
-  /** Google writes the words as they come, but not how finished they sound. */
-  const tells = provider !== 'google'
+for (const provider of ['elevenlabs', 'mistral', 'google', 'deepgram', 'cartesia', 'openai', 'xai']) {
+  const tells = provider === 'elevenlabs' || provider === 'mistral'
 
   test(`${provider}: words come back while they are spoken, and the last ones once the person is done`, { timeout: 10_000 }, async (t) => {
     const { address, connect, providers } = await harness(t)

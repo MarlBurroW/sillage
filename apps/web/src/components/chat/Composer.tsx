@@ -56,6 +56,7 @@ import { useAgentSettings } from './agent-settings'
 import { useComposerDictation } from './use-composer-dictation'
 import { TokenPicker } from './TokenPicker'
 import { ComposerQuickSettings, ComposerSettingsButton } from './ComposerSettings'
+import { SaveAgentDefault } from './AgentDefaultControls'
 import { toolButtonClass } from './composer-buttons'
 import { SkillsControl } from './SkillsControl'
 import { CardPicker } from './CardPicker'
@@ -602,6 +603,8 @@ export function Composer({
   const { talk, talking, dialog: voiceSetup } = useTalk(draftKey)
   const features = useFeatures()
   const voiceOn = features('voice')
+  // Both buttons need the same instance settings to decide whether to open setup or the microphone.
+  const loadingVoice = dictation.ready === undefined
 
   // Drops target the thread rather than the field: files land here with the same limits and errors
   // as paste or file selection.
@@ -1084,6 +1087,7 @@ export function Composer({
     narrow,
     mcp: features('mcp') ? mcpPanel : undefined,
     feedback: configFeedback,
+    defaults: <SaveAgentDefault config={config} projectId={projectId} disabled={disabled} />,
     disabled,
     inputRef: textarea,
   }
@@ -1102,7 +1106,7 @@ export function Composer({
       title={dictateLabel}
       // Never disabled while it works: a keyboard would lose its place, and stop with the key it started with.
       aria-busy={dictation.state !== 'idle' && !recording}
-      disabled={disabled || talking || dictation.ready === undefined}
+      disabled={disabled || talking || loadingVoice}
       onClick={(event) => {
         if (recording) dictation.finish()
         // A key press counts no click.
@@ -1119,7 +1123,7 @@ export function Composer({
       type="button"
       aria-label={t('voice.open')}
       title={t('voice.open')}
-      disabled={disabled || talking || dictation.state !== 'idle'}
+      disabled={disabled || talking || loadingVoice || dictation.state !== 'idle'}
       onClick={talk}
       className={toolButtonClass(narrow)}
     >
@@ -1292,8 +1296,8 @@ export function Composer({
                   commands={offered.length > 0} skills={skills.length > 0 && features('skills')}
                   combinedCommands={combinedCommands} onInsert={insertPrefix}
                   onAttach={attachments.length < MAX_ATTACHMENTS_PER_MESSAGE ? () => filePicker.current?.click() : undefined}
-                  onDictate={voiceOn && dictation.state === 'idle' && !talking ? () => startDictation() : undefined}
-                  onTalk={voiceOn && dictation.state === 'idle' && !talking ? talk : undefined} />
+                  onDictate={voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? () => startDictation() : undefined}
+                  onTalk={voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? talk : undefined} />
                 <ComposerSettingsButton {...settingsProps} concentration onPinnedChange={undefined} feedback={<>{configFeedback}{context ? <ContextMeter context={context} /> : null}</>} />
               </> : <>
 

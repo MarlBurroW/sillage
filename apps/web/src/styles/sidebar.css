@@ -207,10 +207,12 @@ button.sidebar-session-link { text-align: left; }
 /* Another member's session in a shared project: their initials. */
 .sidebar-session-owner { display: inline-grid; place-items: center; flex-shrink: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--sg-surface-high); color: var(--sg-ink-soft); font-size: 7.5px; font-weight: 700; }
 /* The context meter in miniature, with its thresholds. */
-.sidebar-session-gauge { display: inline-block; flex-shrink: 0; width: 26px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in oklch, var(--sg-ink) 12%, transparent); }
+.sidebar-session-gauge { position: relative; display: inline-block; flex-shrink: 0; width: 26px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in oklch, var(--sg-ink) 12%, transparent); }
 .sidebar-session-gauge > span { display: block; height: 100%; border-radius: inherit; background: var(--sg-accent); }
 .sidebar-session-gauge[data-tone='caution'] > span { background: var(--sg-caution); }
 .sidebar-session-gauge[data-tone='critical'] > span { background: var(--sg-critical); }
+/* Where auto-compaction starts, when the CLI says: the bar keeps the window. */
+.sidebar-session-gauge > i { position: absolute; top: 0; bottom: 0; width: 1.5px; transform: translateX(-50%); background: var(--sg-ink-soft); }
 .sidebar-session-excerpt { display: -webkit-box; overflow: hidden; color: var(--sg-ink-faint); font-size: 11px; font-weight: 400; line-height: 1.42; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .sidebar-session.sidebar-unread .sidebar-session-excerpt { color: var(--sg-ink-soft); }
 .sidebar-session-excerpt-lead > span { display: inline-flex; margin-right: 5px; vertical-align: -2px; }
@@ -236,7 +238,7 @@ button.sidebar-session-link { text-align: left; }
 .session-preview-tooltip { max-height: var(--radix-tooltip-content-available-height); }
 .session-preview-content { overflow-wrap: anywhere; }
 
-/* The context ruler shares the header's surface and the composer's threshold colors. */
+/* The context ring shares the header's surface and the composer's threshold colors. */
 .session-preview-hero {
   --session-preview-tone: var(--sg-accent);
   display: grid;
@@ -276,43 +278,25 @@ button.sidebar-session-link { text-align: left; }
 .session-preview-account svg { flex-shrink: 0; }
 .session-preview-status { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; width: 100%; color: var(--sg-ink-soft); font-size: 11px; }
 .session-preview-status time { flex-shrink: 0; margin-inline-start: auto; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; }
-.session-preview-gauge { position: relative; display: flex; align-items: center; min-width: 0; min-height: 132px; padding: 17px 28px 17px 8px; }
-.session-preview-gauge > div:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.session-preview-gauge { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 132px; padding: 14px 10px 14px 0; text-align: center; }
 .session-preview-gauge .session-preview-label { color: var(--sg-ink-soft); }
-.session-preview-gauge .tabular-nums { display: flex; flex-direction: column; gap: 7px; color: var(--sg-ink-soft); font-size: 10px; line-height: 1.2; overflow-wrap: normal; }
+.session-preview-gauge .tabular-nums { display: flex; flex-direction: column; gap: 2px; color: var(--sg-ink-soft); font-size: 10px; line-height: 1.25; }
+/* The composer's ring at card size: tone from the hero, percentage in its middle. */
+.session-preview-ring { position: relative; width: 72px; height: 72px; flex-shrink: 0; color: var(--session-preview-tone); }
+.session-preview-ring > svg { display: block; }
 .session-preview-percentage {
-  display: block;
-  width: max-content;
-  white-space: nowrap;
-  color: var(--sg-ink);
-  font-size: 38px;
-  font-weight: 650;
-  letter-spacing: -.079em;
-  line-height: .96;
-}
-.session-preview-percentage span { margin-inline-start: 4px; color: var(--sg-ink-soft); font-weight: 600; font-size: .4em; letter-spacing: -.03em; }
-.session-preview-bar {
   position: absolute;
-  inset: 20px 15px 20px auto;
+  inset: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-end;
-  width: 14px;
+  align-items: center;
+  justify-content: center;
+  color: var(--sg-ink);
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -.05em;
+  line-height: 1;
 }
-.session-preview-bar > i { flex-shrink: 0; width: 5px; height: 1px; background: color-mix(in oklch, var(--sg-ink) 28%, transparent); }
-.session-preview-bar > .is-major { width: 9px; }
-.session-preview-bar > .is-used { background: color-mix(in oklch, var(--sg-ink) 34%, var(--session-preview-tone)); }
-.session-preview-bar > .session-preview-ruler-marker {
-  position: absolute;
-  inset: auto -3px var(--level) -5px;
-  width: auto;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--session-preview-tone);
-  box-shadow: 0 0 0 2px color-mix(in oklch, var(--session-preview-tone) 17%, var(--sg-surface));
-  transform: translateY(50%);
-}
+.session-preview-percentage span { margin-inline-start: 1px; color: var(--sg-ink-soft); font-weight: 600; font-size: .55em; letter-spacing: 0; }
 
 .session-preview-tiles, .session-preview-tools ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; }
 .session-preview-tiles { padding: 13px var(--session-preview-inset) 10px; }
@@ -343,12 +327,10 @@ a.session-preview-card:hover .session-preview-card-number { text-decoration: und
 .session-preview-close > button { position: relative; right: 4px; }
 .session-preview-popover .session-preview-hero:not(:has(.session-preview-gauge)) .session-preview-cli { padding-right: 30px; }
 .session-preview-popover .session-preview-gauge { padding-top: 29px; }
-.session-preview-popover .session-preview-bar { top: 40px; }
 
 @media (max-width: 480px) {
   .session-preview-tooltip, .session-preview-popover { --session-preview-inset: 13px; }
   .session-preview-head h3 { font-size: clamp(18px, 5.2vw, 23px); }
-  .session-preview-percentage { font-size: 36px; }
 }
 
 @container (max-width: 240px) {

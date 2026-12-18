@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "01f9fece-e40e-4feb-afa6-db2f3edff7fc",
-  "prevId": "609e8e6a-1d1f-468c-af8c-665d48630b39",
+  "id": "42554377-c04b-4947-b49d-b7e5c123de30",
+  "prevId": "9a6c8f21-96a9-4e54-be9a-120df3dc15ec",
   "tables": {
     "agent_requests": {
       "name": "agent_requests",
@@ -4102,6 +4102,13 @@
         },
         "context_max_tokens": {
           "name": "context_max_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "context_compact_tokens": {
+          "name": "context_compact_tokens",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

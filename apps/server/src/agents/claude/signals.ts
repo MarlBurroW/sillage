@@ -4,6 +4,7 @@ import type {
   SDKMessage,
 } from '@anthropic-ai/claude-agent-sdk'
 import type { SillageEvent } from '@sillage/protocol'
+import type { ConfigDamage } from './config-damage.js'
 import { usageWindowLabel } from './usage.js'
 
 /** CLI signals outside content/turn steps normalized as notices. Previously ignored defaults hid exhausted credits, two-minute API retries, model rejections and automatic permission denials, leaving unexplained silence. Pure functions independent of runners are testable without CLIs and cannot affect turns. Like Codex notices, French sentences are journaled rather than translated codes. */
@@ -239,4 +240,16 @@ export function describePluginErrors(errors: PluginLoadError[] | undefined): Not
       ? `Plugin non chargé par Claude Code, ${lines[0]}`
       : `${errors.length} plugins non chargés par Claude Code :\n${lines.map((line) => `- ${line}`).join('\n')}`
   return notice('plugin_errors', message, 'warning', errors, 'plugin-errors')
+}
+
+/**
+ * The reason behind sessions that all end with an empty error (see `config-damage.ts`). The line
+ * is short and translated by code in the web app; paths and the restore command stay in the
+ * details, one unfolding away. One notice ID shows the latest state.
+ */
+export function describeConfigDamage(damage: ConfigDamage): Notice {
+  const message = damage.backup
+    ? `Claude Code could not read its configuration file ${damage.file}. A backup exists.`
+    : `Claude Code could not read its configuration file ${damage.file}. No backup was found.`
+  return notice('claude_config_corrupted', message, 'warning', damage, 'claude-config-corrupted')
 }

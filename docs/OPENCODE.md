@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.5.1**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.3**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.5.1). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.6.3). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › CLI versions offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -164,7 +164,16 @@ Probed on 2.4.1, data directories isolated.
   parent execution without any message from Sillage. Sillage maps jobs to
   `background.updated` / `task.*` (like Claude's background tasks), opens a turn on
   that unprompted execution, counts a child's tokens in the next parent turn, and
-  keeps a child's pending permission open when a parent turn ends.
+  keeps a child's pending permission open when a parent turn ends. Since 2.6.0 a
+  subagent can start its own (nesting depth 2): the runner follows the whole session
+  tree. A job's `progress` (2.6.0, image and video renders: a step label and a
+  fraction) becomes the task's activity (`task.progress`), such as `Rendering · 25%`.
+- **Context gauge**: the window comes from the model catalog (`limit.context`; since
+  2.6.0 Claude models above 432k are capped there). The auto-compaction point is read
+  once per model from the experimental `GET /api/experimental/session/{id}/context/usage`
+  (`window.compactionTrigger`, the window minus the output reserve) and marked on the
+  gauge like Claude's; a refused route leaves the gauge as before. 2.6.0 compacts 1M
+  Claude models near 367k instead of 850k.
 - **Sessions begun outside Sillage**: `GET /api/session?directory=&parentID=null`
   lists them (untitled until their first answer; Sillage names those by their
   first prompt). `GET /api/session/{id}/message` keeps the history: the first
@@ -281,7 +290,9 @@ kinds that last until a quota resets (`provider.quota`, the ChatGPT, Go, free an
 limits) are also journaled as a rejected rate limit, reset time included when OpenCode
 gives `retryAfterMs` (since 2.5.1 for a Claude plan used through the Claude Agent
 provider): the usage-limit notice, notification and automatic resume then work as with
-the other CLIs. The next answered step clears the limit. Checked with the fixture only:
+the other CLIs. The next answered step clears the limit. `provider.go-active` (2.6.0, a
+free model refused because the workspace has OpenCode Go) is not one of them: waiting
+changes nothing, OpenCode's message asks for a Go model. Checked with the fixture only:
 no account was run out of quota.
 
 ## Outside the scope so far
@@ -292,6 +303,18 @@ panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown
 one call.
 
 ## Verification
+
+On December 18, 2026, OpenCode **2.6.3** (Linux x64, data directories isolated)
+passed `opencode:types:check`. Its only new events are `session.asset.*` (an index of a
+session's media, behind the `session_asset` flag), which the runner ignores. Other API
+additions are experimental: speech and transcription (`/api/experimental/generate/*`),
+scratch locations, `PATCH` on automations, job `progress`. `opencode serve` now enforces
+the Basic username (`opencode`, which Sillage sends) and still announces
+`listening on http://…`; a second server on a taken port fails with `ServeError`. The
+LiteLLM and Kong gateways and company sign-in (`identities`) are on by default and appear
+through the integration list like any provider (341 entries). A real turn on the free
+`opencode/big-pickle` (read, edit) emitted no event the runner does not know, and the
+context route answered with `compactionTrigger` (136,000 of a 160,000 window).
 
 On December 10, 2026, OpenCode **2.5.1** (Linux x64, data directories isolated)
 passed `opencode:types:check`. Its API additions all sit behind flags that releases

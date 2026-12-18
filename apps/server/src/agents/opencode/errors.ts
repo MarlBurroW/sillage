@@ -21,7 +21,7 @@ const RENAMED: Record<string, string> = {
 }
 
 /**
- * OpenCode 2 names failures `provider.<kind>` (`to-session-error.ts`, read at 2.5.1). Kinds
+ * OpenCode 2 names failures `provider.<kind>` (`to-session-error.ts`, read at 2.6.3). Kinds
  * without a counterpart keep the generic title: the banner shows OpenCode's own message anyway.
  */
 const PROVIDER_CODES: Record<string, string> = {
@@ -36,6 +36,8 @@ const PROVIDER_CODES: Record<string, string> = {
 /**
  * Refusals that last until a quota resets, unlike `provider.rate-limit` which OpenCode retries.
  * 2.5.1 reports the Claude plan limit this way, with the time left in `retryAfterMs`.
+ * `go-active` (2.6.0) is not one of them: Go's free limit refuses a free model while the workspace
+ * already pays for Go, so waiting changes nothing and the fix is picking a Go model.
  */
 const USAGE_LIMITS = new Set([
   'quota', 'free-limit', 'go-limit', 'budget-limit', 'model-budget-limit', 'chatgpt-limit', 'chatgpt-workspace-limit',

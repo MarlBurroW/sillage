@@ -153,6 +153,10 @@ function codexNoticeText(item: NoticeItem): string | null {
 
 export function noticeText(item: NoticeItem): string {
   if (item.code === 'claude_session_writes_lost') return translate('claude.notice.sessionWritesLost')
+  if (item.code === 'claude_config_corrupted') {
+    const details = item.details as { file?: string; backup?: string | null } | null
+    if (details?.file) return translate(details.backup ? 'claude.notice.configCorrupted' : 'claude.notice.configCorruptedNoBackup', { file: details.file })
+  }
   if (item.code === 'claude_permission_mode_adjusted') {
     const details = item.details as { requested?: string; actual?: string } | null
     return translate('claude.notice.permissionModeAdjusted', { requested: details?.requested ?? '', actual: details?.actual ?? '' })

@@ -12,7 +12,7 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
   assert.equal(await menu.getByRole('link').count(), profile === 'desktop' ? 0 : 1)
   if (profile === 'desktop') await menu.getByText('Aucune catégorie ne correspond.', { exact: true }).waitFor()
   // Found by what they hold, and by the words people have for it.
-  for (const [words, name] of [['dictee', 'Voix'], ['mains libres', 'Voix'], ['langue', 'Général'], ['fuseau', 'Général']]) {
+  for (const [words, name] of [['dictee', 'Voix'], ['mains libres', 'Voix'], ['micro', 'Voix'], ['transcription', 'Voix'], ['Groq', 'Voix'], ['langue', 'Général'], ['fuseau', 'Général']]) {
     await search.fill(words)
     assert.equal(await menu.getByRole('link').count(), 1, words)
     await menu.getByRole('link', { name: new RegExp(`^${name}`) }).waitFor()

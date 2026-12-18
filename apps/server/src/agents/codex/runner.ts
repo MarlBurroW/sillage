@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { agentProcessEnv } from '../process-env.js'
+import { denialOf, guardianAssessmentEvent, readDenial } from './guardian-denial.js'
 import {
+  AUTO_REVIEW_DENIED_NOTICE,
   CLI_DEFAULT,
   parseElicitationFields,
   type AgentConfig,
@@ -14,9 +16,11 @@ import {
   type McpServerStatus,
   type SlashCommandDto,
 } from '@sillage/protocol'
+import { autoReviewNoticeId } from '@sillage/protocol/chat-state'
 import type { CollaborationMode, RequestId } from '@sillage/codex-bindings'
 import type {
   AccountRateLimitsUpdatedNotification,
+  ApprovalsReviewer,
   AskForApproval,
   AgentMessageDeltaNotification,
   AccountUpdatedNotification,
@@ -136,9 +140,11 @@ interface SubAgentInput {
 interface CliDefaults {
   networkAccess: boolean
   serviceTier: string | null
+  /** config.toml's `approvals_reviewer`; null without one, where Codex reviews with the user. */
+  approvalsReviewer: ApprovalsReviewer | null
 }
 
-const NO_CLI_DEFAULTS: CliDefaults = { networkAccess: false, serviceTier: null }
+const NO_CLI_DEFAULTS: CliDefaults = { networkAccess: false, serviceTier: null, approvalsReviewer: null }
 
 /**
  * Codex's native code review (`/review` in its TUI), offered as a slash command: the message goes
@@ -337,6 +343,13 @@ export class CodexRunner implements AgentRunner {
    * startup instead of delaying it; settled long before the first turn/start needs it.
    */
   private cliDefaults: Promise<CliDefaults> = Promise.resolve(NO_CLI_DEFAULTS)
+  /** The reviewer the thread runs with, as thread/start, thread/resume and settings updates report it. */
+  private threadReviewer: ApprovalsReviewer | null = null
+  /**
+   * The reviewer Codex picks when told nothing: a fresh thread started without one reports it
+   * (managed requirements included); otherwise config.toml's, else `user`.
+   */
+  private cliReviewer: ApprovalsReviewer | null = null
 
   /** See AgentRunner: update this.config only after successful application. */
   get appliedConfig(): AgentConfig {
@@ -353,6 +366,18 @@ export class CodexRunner implements AgentRunner {
   /** CLI_DEFAULT maps to null, meaning apply CLI-configured policy, exactly the sentinel's intent. */
   private approvalPolicy(): AskForApproval | null {
     return this.config.askForApproval === CLI_DEFAULT ? null : this.config.askForApproval
+  }
+
+  /**
+   * Reviewer sent on turn/start. Probed on codex-cli 0.178.0: the value applies to the thread from
+   * then on, persists in its rollout (a resume in a new process reports it), and an omitted or null
+   * field keeps it. So `CLI_DEFAULT` sends nothing while the thread already runs with the CLI's
+   * reviewer, and sends that reviewer explicitly to undo an earlier choice.
+   */
+  private async approvalsReviewer(): Promise<ApprovalsReviewer | null> {
+    if (this.config.approvalsReviewer) return this.config.approvalsReviewer
+    const cli = this.cliReviewer ?? (await this.cliDefaults).approvalsReviewer ?? 'user'
+    return this.threadReviewer !== null && this.threadReviewer !== cli ? cli : null
   }
 
   /**
@@ -399,6 +424,7 @@ export class CodexRunner implements AgentRunner {
       return {
         networkAccess: config?.sandbox_workspace_write?.network_access === true,
         serviceTier: config?.service_tier || null,
+        approvalsReviewer: config?.approvals_reviewer ?? null,
       }
     } catch {
       return NO_CLI_DEFAULTS
@@ -496,6 +522,7 @@ export class CodexRunner implements AgentRunner {
           threadId: this.ctx.resumeSessionId,
           cwd: this.ctx.cwd,
           approvalPolicy: this.approvalPolicy(),
+          approvalsReviewer: this.config.approvalsReviewer || null,
           sandbox: this.config.sandbox,
           model: this.config.model,
           config: threadConfig,
@@ -508,6 +535,7 @@ export class CodexRunner implements AgentRunner {
       : await this.client.call<ThreadStartResponse, 'thread/start'>('thread/start', {
           cwd: this.ctx.cwd,
           approvalPolicy: this.approvalPolicy(),
+          approvalsReviewer: this.config.approvalsReviewer || null,
           sandbox: this.config.sandbox,
           model: this.config.model,
           config: threadConfig,
@@ -516,6 +544,9 @@ export class CodexRunner implements AgentRunner {
 
     this.threadId = started.thread.id
     this.threadModel = started.model
+    this.threadReviewer = started.approvalsReviewer ?? null
+    // A resumed thread reports its own reviewer, which may be an earlier choice, not the CLI's.
+    if (!this.ctx.resumeSessionId && !this.config.approvalsReviewer) this.cliReviewer = started.approvalsReviewer ?? null
     this.ctx.setAgentSessionId(started.thread.id)
     this.ctx.emit(
       {
@@ -796,6 +827,7 @@ export class CodexRunner implements AgentRunner {
         const model = p.threadSettings.model
         if (this.threadModel && model !== this.threadModel) this.notice('codex_model_changed', `Codex model: ${model}`, 'info', { model })
         this.threadModel = model
+        this.threadReviewer = p.threadSettings.approvalsReviewer
         return
       }
 
@@ -881,9 +913,10 @@ export class CodexRunner implements AgentRunner {
         const p = params as ItemGuardianApprovalReviewCompletedNotification
         this.ctx.emit({ type: 'tool.completed', toolCallId: `review-${p.reviewId}`, output: p.review,
           isError: p.review.status === 'denied', durationMs: p.completedAtMs - p.startedAtMs }, p)
+        // The notice keeps what `thread/approveGuardianDeniedAction` needs, so it can be allowed later.
         if (p.review.status === 'denied') {
-          this.notice('codex_auto_review_denied', p.review.rationale ?? 'Automatic review denied this action.', 'warning',
-            { rationale: p.review.rationale ?? null, action: p.action })
+          this.notice(AUTO_REVIEW_DENIED_NOTICE, p.review.rationale ?? 'Automatic review denied this action.', 'warning',
+            denialOf(p), autoReviewNoticeId(p.reviewId))
         }
         return
       }
@@ -1352,9 +1385,13 @@ export class CodexRunner implements AgentRunner {
     switch (method) {
       case 'item/commandExecution/requestApproval': {
         const p = params as CommandExecutionRequestApprovalParams
+        // The reason is the card's only clue when Codex asks twice for one command: since 0.179.0
+        // a command the sandbox blocked needs a fresh approval to rerun outside it, with the same
+        // itemId, an `approvalId` of its own and the reason "command failed; retry without sandbox?".
         return this.askPermission(
           rpcId, 'Bash',
           { command: p.command, cwd: p.cwd, reason: p.reason, kind: p.kind, network: p.networkApprovalContext },
+          p.reason,
           (allowed, scope): CommandExecutionRequestApprovalResponse => ({
             decision: allowed ? (scope === 'session' ? 'acceptForSession' : 'accept') : 'decline',
           }),
@@ -1366,6 +1403,7 @@ export class CodexRunner implements AgentRunner {
         return this.askPermission(
           rpcId, 'Edit',
           { reason: p.reason, grantRoot: p.grantRoot },
+          p.reason,
           (allowed, scope): FileChangeRequestApprovalResponse => ({
             decision: allowed ? (scope === 'session' ? 'acceptForSession' : 'accept') : 'decline',
           }),
@@ -1377,6 +1415,7 @@ export class CodexRunner implements AgentRunner {
         return this.askPermission(
           rpcId, 'Permissions',
           { reason: p.reason, cwd: p.cwd, permissions: p.permissions },
+          p.reason,
           (allowed, scope): PermissionsRequestApprovalResponse => ({
             // Denying grants no permissions: the protocol has no denial variant,
             // only the actually granted profile.
@@ -1498,10 +1537,11 @@ export class CodexRunner implements AgentRunner {
     rpcId: RequestId,
     toolName: string,
     input: unknown,
+    reason: string | null | undefined,
     buildResponse: (allowed: boolean, scope: PermissionDecision['scope']) => T,
   ): Promise<T> {
     return new Promise<T>((resolve) => {
-      const requestId = this.interactions.requestPermission({ toolName, input }, (decision) => {
+      const requestId = this.interactions.requestPermission({ toolName, input, description: reason || null }, (decision) => {
         this.serverRequests.delete(rpcId)
         // Expiry means one-time refusal: send the same response as no because
         // the CLI has no unanswered variant.
@@ -1565,12 +1605,14 @@ export class CodexRunner implements AgentRunner {
     if (!this.client || !this.threadId) throw new Error('The Codex session is closed.')
     // Configuration travels per turn as defined by the protocol,
     // making setting changes immediate.
+    const approvalsReviewer = await this.approvalsReviewer()
     const turn = await this.client.callExperimental<TurnStartResponse>('turn/start', {
       threadId: this.threadId,
       clientUserMessageId,
       input,
       cwd: this.ctx.cwd,
       approvalPolicy: this.approvalPolicy(),
+      approvalsReviewer,
       sandboxPolicy: await this.sandboxPolicy(),
       model: this.config.model,
       serviceTier: await this.serviceTier(),
@@ -1580,6 +1622,7 @@ export class CodexRunner implements AgentRunner {
       summary: 'auto',
       collaborationMode: this.collaborationMode(),
     } satisfies ExperimentalTurnStartParams)
+    if (approvalsReviewer) this.threadReviewer = approvalsReviewer
     // Notifications can precede RPC responses, including completion.
     if (turn.turn.status === 'inProgress' && !this.completedTurns.has(turn.turn.id)) {
       // Some versions respond without turn/started notifications.
@@ -1706,6 +1749,21 @@ export class CodexRunner implements AgentRunner {
     } finally {
       options.signal.removeEventListener('abort', cancel)
     }
+  }
+
+  /**
+   * Allows an action the automatic review denied. Probed on codex-cli 0.178.0 against a fake model:
+   * the request adds a developer message to the thread's history (« The user has manually approved
+   * a specific action that was previously `Rejected` », with the action) and nothing else. It
+   * starts no turn and retries nothing; the agent and the reviewer read the message at their next
+   * sampling, within the running turn or the next one. Each call adds another message, so callers
+   * allow a denial once.
+   */
+  async allowDeniedAction(details: unknown): Promise<boolean> {
+    const denial = readDenial(details)
+    if (!denial || !this.client || !this.threadId || denial.threadId !== this.threadId) return false
+    await this.client.call('thread/approveGuardianDeniedAction', { threadId: this.threadId, event: guardianAssessmentEvent(denial) })
+    return true
   }
 
   /** Compaction uses a dedicated app-server request unlike Claude, without conversation messages. */

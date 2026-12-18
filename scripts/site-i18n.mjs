@@ -18,12 +18,14 @@
  */
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { buildArticles, buildDevblog } from './site-devblog.mjs'
 import { fillCurrents } from './site-currents.mjs'
 
 const site = new URL('../site/', import.meta.url)
 const catalogs = new URL('./site-i18n/', import.meta.url)
 const origin = 'https://usesillage.dev/'
-const PAGES = ['index.html', 'features.html', 'agents.html', 'download.html', 'docs.html', 'changelog.html', 'security.html', 'extension-privacy.html', '404.html']
+const posts = await buildArticles()
+const PAGES = ['index.html', 'features.html', 'agents.html', 'download.html', 'docs.html', 'changelog.html', 'security.html', 'extension-privacy.html', '404.html', 'devblog.html', ...posts.map(({ page }) => page)]
 const LANGUAGES = {
   fr: { locale: 'fr_FR', switchLabel: 'English version', name: 'Français' },
 }
@@ -236,7 +238,7 @@ function rewriteUrl(value) {
   if (!value || /^(?:[a-z][a-z0-9+.-]*:|#|\/)/i.test(value)) return value
   const path = value.split(/[?#]/)[0]
   // The guide is generated separately, in a sibling folder for each language.
-  return PAGES.includes(path) || /^guide\/[a-z0-9-]+\.html$/.test(path) ? value : `../${value}`
+  return PAGES.includes(path) || path === 'devblog.atom' || /^guide\/[a-z0-9-]+\.html$/.test(path) ? value : `../${value}`
 }
 
 /**
@@ -433,3 +435,4 @@ for (const language of Object.keys(LANGUAGES)) {
   }
 }
 if (failed) process.exit(1)
+if (mode !== 'extract') await buildDevblog(posts)

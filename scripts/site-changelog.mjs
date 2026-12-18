@@ -12,6 +12,7 @@
  * release on GitHub when it is written in that language. French pages fall back to the English
  * notes, marked as such, until a translation exists. No dependencies: the workflow runs it as is.
  */
+import { existsSync } from 'node:fs'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 
 const repo = 'MarlBurroW/sillage'
@@ -27,6 +28,7 @@ const LANGUAGES = {
     latest: 'Latest',
     allNotes: (tag) => `All notes for ${tag}`,
     onGitHub: 'Release on GitHub',
+    devblog: 'Read the devblog',
     since: (tag) => `Changes since ${tag}`,
     count: (n) => `${n} ${n === 1 ? 'release' : 'releases'}`,
     badge: 'Latest release',
@@ -39,6 +41,7 @@ const LANGUAGES = {
     latest: 'Dernière',
     allNotes: (tag) => `Toutes les notes de la ${tag}`,
     onGitHub: 'Publication sur GitHub',
+    devblog: 'Lire le billet',
     since: (tag) => `Changements depuis la ${tag}`,
     count: (n) => `${n} ${n === 1 ? 'version' : 'versions'}`,
     badge: 'Dernière version',
@@ -304,6 +307,10 @@ function renderRelease(release, previous, position, language, written) {
   const foreign = notes.language !== language
   const langAttribute = foreign ? ` lang="${notes.language}"` : ''
   const links = [`<a href="${escapeHtml(releaseUrl(release))}">${labels.onGitHub}</a>`]
+  const article = `devblog-${tag.replaceAll('.', '-')}.html`
+  if (/^v\d+\.\d+\.\d+$/.test(tag) && existsSync(new URL(labels.dir + article, site))) {
+    links.unshift(`<a href="${article}">${labels.devblog}</a>`)
+  }
   if (previous) links.push(`<a href="https://github.com/${repo}/compare/${encodeURIComponent(previous.tag_name)}...${encodeURIComponent(tag)}">${escapeHtml(labels.since(previous.tag_name))}</a>`)
   const badges = [
     position === 0 ? `<span class="release-latest">${labels.latest}</span>` : '',

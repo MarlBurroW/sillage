@@ -1,5 +1,5 @@
 ---
-source: 2928c3f25217
+source: d9b05f998d87
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -31,10 +31,17 @@ Clique sur le bouton à curseurs à droite du composeur, avant le bouton d'envoi
 
 - **Permissions** ou approbations : à quelle fréquence l'agent demande avant d'agir. Les niveaux varient selon le CLI, de la demande pour chaque outil à l'autorisation de tout. Les valeurs qui retirent une protection sont marquées d'une couleur d'avertissement.
 - **Compte** : le compte sur lequel la session est facturée.
-- **Réglages propres à un CLI** : vitesse, sandbox et réseau pour Codex, confinement de bash, budget, style de réponse ou conseiller pour Claude Code, recherche web pour Grok Build, etc.
+- **Réglages propres à un CLI** : vitesse, sandbox, réseau et vérification des approbations pour Codex, confinement de bash, budget, style de réponse, conseiller ou modèle qui lance les recherches web pour Claude Code, recherche web pour Grok Build, etc. Le modèle des recherches web (Claude Code 2.1.349 ou plus, ignoré par les versions plus anciennes) peut être **Modèle de la session**, pour que le modèle de la conversation lise lui-même les résultats, ou un modèle moins cher pour les longues sessions ; le changer redémarre la session.
+- **{{ui:composer.setting.reviewer}}** (Codex) : qui répond à ses demandes d'approbation. {{ui:composer.reviewer.user}}, en cartes d'autorisation ; ou {{ui:composer.reviewer.autoReview}}, un modèle vérificateur de Codex qui autorise ou refuse chacune selon le risque, sur ton quota. Voir [les actions refusées](conversations.md#repondre-a-l-agent).
 - **Serveurs MCP et skills** : les serveurs de l'instance et la bibliothèque de skills que la session reçoit. Vois les [serveurs MCP](mcp-servers.md) et les [skills](skills.md).
 
 Sur téléphone, la pastille du modèle ouvre tout le panneau. Quand une liste d'options dépend d'une connexion que tu viens de changer, un bouton de rechargement interroge de nouveau le CLI.
+
+## Garder ces réglages pour les prochaines sessions
+
+Le pied de {{ui:composer.settings.title}} enregistre ce que montre le composeur comme tes défauts pour cet agent : clique sur le bouton qui le nomme (pour Claude Code, « Définir par défaut pour Claude Code »). Les nouvelles sessions avec cet agent démarrent alors avec ces réglages ; les autres agents gardent les leurs. Quand les réglages sont déjà tes défauts, le pied l'indique à la place. Les dossiers supplémentaires et les serveurs MCP propres au projet sont laissés de côté, car ils appartiennent à un seul projet. Si le projet a ses propres défauts pour cet agent ({{ui:project.settings.title > project.section.agents}}), ce sont eux qui s'appliquent dans ce projet.
+
+La première fois que tu envoies un message avec un agent après avoir changé ses réglages, la nouvelle conversation demande au-dessus du composeur s'il faut les garder : {{ui:composer.defaults.offer.accept}} les enregistre, la croix écarte la question. Elle n'est posée qu'une fois par agent. Tes défauts restent modifiables dans {{ui:settings.title > settings.section.cli}}.
 
 ## Épingler les contrôles les plus utiles
 
@@ -76,6 +83,8 @@ Les changements s'appliquent aussitôt, à ton compte et à toutes tes sessions.
 | {{ui:statusBar.item.previews.name}} | Serveurs de dev lancés par la session |
 | {{ui:statusBar.item.shortcuts.name}} | Sur ordinateur seulement ; le premier à disparaître quand la place manque |
 
+Quand le CLI dit où il compacte de lui-même (c'est le cas de Claude Code et d'OpenCode 2 ; pour OpenCode, dès sa première réponse sur un modèle), la jauge de contexte marque ce point d'un trait et son pourcentage compte jusqu'à lui : 100 % veut dire compaction auto. Survole la jauge pour voir les tokens utilisés, le seuil et la fenêtre. L'anneau à côté du composeur, les lignes de session et les aperçus de session donnent le même pourcentage.
+
 Par défaut, la barre montre le CLI, le quota, les tokens, les agents en cours et le rappel des raccourcis. Pour les quotas et les limites, vois les [limites d'usage](usage-limits.md) et la [consommation](consumption.md).
 
 ## Dicter un prompt
@@ -87,7 +96,7 @@ Clique sur {{ui:composer.dictate.start}} (le micro) et parle. Tes mots s'écrive
 - La barre sous le champ montre la durée et le niveau sonore. Si aucun son n'arrive, elle te dit de vérifier le micro.
 - Si la connexion tombe, continue à parler : Sillage garde le son, et écrit ce qui manque dès qu'elle revient.
 
-ElevenLabs, Mistral et Google écrivent pendant que tu parles ; un autre serveur écrit tout quand tu arrêtes.
+Les fournisseurs marqués {{ui:voice.provider.live}} écrivent pendant que tu parles. Les autres écrivent tout quand tu arrêtes.
 
 Les ondes à côté du micro, {{ui:voice.open}}, lancent à la place une conversation parlée : vois [mode vocal](voice.md).
 
@@ -97,7 +106,13 @@ Ta voix va du navigateur au serveur Sillage, qui la transmet au fournisseur qui 
 
 ### Configurer la dictée
 
-La dictée a besoin d'un fournisseur, qu'un administrateur connecte une fois pour toute l'instance. D'ici là, le micro ouvre {{ui:voice.connect.title.dictation}} ; les autres comptes sont invités à demander à un administrateur. Une clé ElevenLabs, Mistral ou Google donne à la fois la dictée et le mode vocal : les étapes sont dans [mode vocal](voice.md#le-configurer). Dès que la clé fonctionne, {{ui:voice.connect.dictate}} ouvre le micro.
+Pour dicter, seul un {{ui:voice.connect.provider.listening}} est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation.
+
+1. Clique sur le micro du composeur. Sur une instance vierge, tu peux aussi ouvrir {{ui:settings.title > settings.section.voice}} et choisir {{ui:voice.connect.title.dictation}}.
+2. Sillage propose Groq, qui offre un quota gratuit et affiche le texte quand tu arrêtes le micro. Pour voir tes mots pendant que tu parles, choisis un service marqué {{ui:voice.provider.live}}.
+3. Renseigne la clé ou l’adresse demandée et clique sur {{ui:voice.connect.submit}}. Si tu es passé par le micro, clique sur {{ui:voice.connect.dictate}} pour commencer.
+
+La dictée fonctionne dès que la transcription est prête. Tu peux ajouter la lecture des réponses plus tard pour utiliser le [mode vocal](voice.md#le-configurer).
 
 {{ui:settings.title > settings.section.voice}} contient le reste :
 

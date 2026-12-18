@@ -26,6 +26,8 @@ import { WorktreeSelect } from '../components/WorktreeSelect'
 import { useFeatures } from '../lib/features'
 import { useCards } from '../lib/cards'
 import { startingConfig } from '../lib/card-launch'
+import { offerAgentDefault } from '../lib/agent-defaults'
+import { useMcpServers } from '../lib/mcp'
 import {
   hiddenAgent,
   useAgentAvailability,
@@ -220,6 +222,7 @@ export function DraftConversationPage() {
   // Nothing is sent before the first message, so the protocol defaults `startingConfig` falls
   // back on during loading are only a temporary starting point.
   const { data: userSettings } = useUserSettings()
+  const { data: mcpRegistry } = useMcpServers()
   const defaults = startingConfig(project, userSettings, agent)
   // Claude configuration is meaningless for Codex: discard it when the CLI changes
   // rather than retaining it for server rejection.
@@ -294,6 +297,8 @@ export function DraftConversationPage() {
       firstMessage: { clientMessageId, text, attachmentIds, mentions, skills, voice },
     })
 
+    // Before navigating, so the conversation opens with the question already above its composer.
+    offerAgentDefault(created.id, effective, userSettings, Boolean(project?.defaultConfig[agent]), mcpRegistry?.servers)
     // The microphone stays open across the two pages: the conversation takes it over.
     if (voice) moveVoice(draftKey, created.id)
     // `replace`: going back must not return to a draft that no longer

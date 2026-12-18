@@ -25,16 +25,23 @@ const server: McpServer = {
   createdAt: 0, updatedAt: 0,
 }
 
-async function setup(t: TestContext, initial: McpServer[] = [], resumeSessionId: string | null = null, idleEvents: unknown[] = []) {
+async function setup(
+  t: TestContext,
+  initial: McpServer[] = [],
+  resumeSessionId: string | null = null,
+  idleEvents: unknown[] = [],
+  overrides: Partial<ClaudeConfig> = {},
+  hostEnv: Record<string, string> = {},
+) {
   const cwd = await mkdtemp(join(tmpdir(), 'sillage-claude-live-'))
   const traceFile = join(cwd, 'trace.jsonl')
   const events: SillageEvent[] = []
   let servers = initial
-  const config: ClaudeConfig = { ...DEFAULT_CLAUDE_CONFIG, permissionMode: 'manual' }
+  const config: ClaudeConfig = { ...DEFAULT_CLAUDE_CONFIG, permissionMode: 'manual', ...overrides }
   const ctx: RunnerContext = {
     conversationId: 'test', cwd, config, resumeSessionId, attachmentsRoot: cwd,
     binary: fileURLToPath(new URL('./fixtures/claude-agent.mjs', import.meta.url)),
-    processEnv: { CLAUDE_FIXTURE_TRACE: traceFile, CLAUDE_FIXTURE_IDLE_EVENTS: JSON.stringify(idleEvents) },
+    processEnv: { ...hostEnv, CLAUDE_FIXTURE_TRACE: traceFile, CLAUDE_FIXTURE_IDLE_EVENTS: JSON.stringify(idleEvents) },
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
     resolveMcpServers: () => ({ servers, failures: [] }), skillRoots: () => [],
     emit: (event) => events.push(event), setStatus: () => {}, setAgentSessionId: () => {},
@@ -77,6 +84,25 @@ test('toggling prompt suggestions waits for a restart: the SDK reads them only a
   assert.equal(f.config.promptSuggestions, false)
   assert.equal(await f.runner.applyConfig({ ...f.config, promptSuggestions: true }), false)
   assert.deepEqual(f.runner.appliedConfig, f.config)
+})
+
+test('the web search model reaches the CLI as an environment variable, only when set', async (t) => {
+  const unset = await setup(t)
+  assert.equal((await unset.trace()).find((message) => message.type === 'launch')?.webSearchModel, undefined)
+  const set = await setup(t, [], null, [], { webSearchModel: 'haiku' })
+  assert.equal((await set.trace()).find((message) => message.type === 'launch')?.webSearchModel, 'haiku')
+  // The conversation's choice wins over a variable the daemon inherited.
+  const hosted = await setup(t, [], null, [], { webSearchModel: 'inherit' }, { CLAUDE_CODE_WEB_SEARCH_MODEL: 'opus' })
+  assert.equal((await hosted.trace()).find((message) => message.type === 'launch')?.webSearchModel, 'inherit')
+})
+
+test('changing the web search model waits for a restart: the CLI reads the variable only at launch', async (t) => {
+  const f = await setup(t)
+  assert.equal(await f.runner.applyConfig({ ...f.config, webSearchModel: 'haiku' }), false)
+  assert.deepEqual(f.runner.appliedConfig, f.config)
+  const set = await setup(t, [], null, [], { webSearchModel: 'haiku' })
+  assert.equal(await set.runner.applyConfig({ ...set.config, webSearchModel: '' }), false)
+  assert.equal(await set.runner.applyConfig({ ...set.config, model: 'sonnet' }), true)
 })
 
 test('a rejected flag update propagates and does not claim the config was applied', async (t) => {

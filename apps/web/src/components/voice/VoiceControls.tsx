@@ -1,8 +1,9 @@
-import { AudioLines, Drama, Ear, Fingerprint, Flame, Gauge, Hand, Hourglass, Languages, Loader, Music2, Play, RotateCcw, ScanFace, SlidersHorizontal, Sparkles, Square, Volume2, type LucideIcon } from 'lucide-react'
+import { AudioLines, Check, Drama, Ear, Fingerprint, Flame, Gauge, Hand, Hourglass, Languages, Loader, Mic, Music2, Play, RotateCcw, ScanFace, SlidersHorizontal, Sparkles, Square, Volume2, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   liveModel,
   MAX_VOICE_TONE,
+  offersVoiceJob,
   recommendedModel,
   resolveVoiceJob,
   speechModel,
@@ -333,9 +334,12 @@ export function JobRow({ job, voice, onConnect }: { job: VoiceJob; voice: VoiceS
           }}
           options={[
             ...(target ? [] : [{ value: NOBODY, label: t('voice.job.nobody'), disabled: true } as const]),
-            ...VOICE_PROVIDER_IDS.map((id) => {
+            ...VOICE_PROVIDER_IDS.filter((id) => offersVoiceJob(id, job)).map((id) => {
               const denied = voice.providers[id]?.lacks.includes(job) === true
-              const hints = [job === 'listening' && t('voice.provider.live'), !voice.providers[id] && t('voice.provider.toConnect')]
+              const method = job === 'listening' && t(liveModel(id) ? 'voice.provider.live' : 'voice.provider.recorded')
+              const access = VOICE_PROVIDERS[id].keyUrl ? !voice.providers[id] && t('voice.provider.toConnect')
+                : t(VOICE_PROVIDERS[id].local ? 'voice.provider.local' : 'voice.provider.keyless')
+              const hints = [method, access]
               return { value: id, label: VOICE_PROVIDERS[id].name, disabled: denied, hint: denied ? t('voice.provider.denied') : hints.filter(Boolean).join(' · ') || undefined }
             }),
             { value: CUSTOM, label: t('voice.provider.custom.title'), hint: t(`voice.provider.custom.${job}`) },
@@ -350,6 +354,20 @@ export function JobRow({ job, voice, onConnect }: { job: VoiceJob; voice: VoiceS
 /** Whose model it is: a provider, or a server of one's own by its address. */
 function ownerOf({ provider, baseUrl }: VoiceTarget): string {
   return provider === CUSTOM ? baseUrl.replace(/^https?:\/\//, '') : VOICE_PROVIDERS[provider].name
+}
+
+/** A single key can enable spoken replies too. Keep the microphone visible above their settings. */
+export function DictationStatusRow({ listening }: { listening: VoiceTarget }) {
+  const t = useTranslate()
+  return (
+    <SettingsRow
+      icon={<Mic size={16} />}
+      title={t('voice.dictation.title')}
+      hint={t('voice.dictation.hint')}
+      detail={[ownerOf(listening), t(liveModel(listening.provider) ? 'voice.provider.live' : 'voice.provider.afterDictation')].join(' · ')}
+      status={<span className="flex items-center gap-1 text-positive"><Check size={14} aria-hidden />{t('voice.dictation.ready')}</span>}
+    />
+  )
 }
 
 function ModelName({ children }: { children: string }) {
@@ -411,7 +429,7 @@ export function ListeningModelRow() {
   if (!listening) return null
   return (
     <SettingsRow fit icon={<Ear size={16} />} title={t('voice.option.model.listening')} detail={ownerOf(listening)}>
-      <ModelName>{liveModel(listening.provider)?.name ?? listening.model}</ModelName>
+      <ModelName>{liveModel(listening.provider)?.name ?? (listening.provider !== CUSTOM && VOICE_PROVIDERS[listening.provider].listening?.recorded.name || listening.model)}</ModelName>
     </SettingsRow>
   )
 }

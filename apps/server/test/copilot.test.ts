@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -18,6 +18,10 @@ import { describeCopilotTool, outputOf, shellExit } from '../src/agents/copilot/
 import { copilotUsage, quotaLimit, readObservedQuotas, refusedLimit, saveObservedQuotas, type CopilotQuota } from '../src/agents/copilot/usage.js'
 import type { RunnerContext } from '../src/agents/types.js'
 import type { Config } from '../src/config.js'
+
+// A runner prepares the settings of its process's home before launching; without this it would
+// write into the real ~/.copilot of whoever runs the tests.
+process.env.COPILOT_HOME = mkdtempSync(join(tmpdir(), 'sillage-copilot-home-'))
 
 type Of<T extends SillageEvent['type']> = Extract<SillageEvent, { type: T }>
 
@@ -868,4 +872,15 @@ test('Copilot quota comes from what each model call reports', async (t) => {
   assert.deepEqual(f.of('usage.updated').filter((event) => event.rateLimit).map((event) => [event.rateLimit!.type, event.rateLimit!.status, event.rateLimit!.utilization]), [['premium_interactions', 'allowed_warning', 0.95]])
   // Auto routes each request: the model that answered is named once.
   assert.deepEqual(f.of('agent.notice').map((event) => [event.id, event.code, event.details]), [['copilot-auto-model', 'copilot_auto_model', { model: 'GPT Test' }]])
+})
+
+test('a launch asks Copilot for reasoning summaries in the settings of its home', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'sillage-copilot-account-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  await writeFile(join(home, 'settings.json'), '{"model":"auto"}')
+  await fixture(t, { processEnv: { COPILOT_HOME: home } })
+  assert.deepEqual(JSON.parse(await readFile(join(home, 'settings.json'), 'utf8')), { reasoningSummary: 'concise', model: 'auto' })
+  // The machine's home is the one named by the environment, here the test's own.
+  await fixture(t)
+  assert.equal(JSON.parse(await readFile(join(process.env.COPILOT_HOME!, 'settings.json'), 'utf8')).reasoningSummary, 'concise')
 })

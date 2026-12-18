@@ -10,12 +10,12 @@ features: [dictation]
 related: [composer-and-status-line, conversations, remote-access, secrets-and-git]
 ---
 
-In voice mode the microphone stays open: you speak, Sillage writes your words down as they come and sends them once you are done, and the agent's reply is read aloud as it arrives. The agent is told that you are listening rather than reading, so it answers in a few spoken sentences. Everything also lands in the thread, where you can read it later.
+In voice mode the microphone stays open. Sillage transcribes your words and sends the message when you finish speaking. You hear the agent’s reply as it arrives. The agent knows you are listening and keeps replies to a few sentences. Everything also lands in the thread, where you can read it later.
 
 ## Start talking
 
 1. Open a conversation, or a new one, and click {{ui:voice.open}} (the sound waves next to the microphone). On a phone, the button is there while the field is empty.
-2. Wait for {{ui:voice.state.listening}} and speak. Your words appear under the logo.
+2. Wait for {{ui:voice.state.listening}} and speak. Depending on the provider, your words appear as you speak or when you finish your sentence.
 3. Pause. The message goes out and the agent starts working; a soft sound now and then tells you it still is.
 4. Listen to the reply, then speak again when {{ui:voice.state.listening}} comes back.
 
@@ -57,9 +57,9 @@ Over a loudspeaker, if the agent interrupts itself, turn off {{ui:voice.option.i
 - {{ui:voice.option.model.speaking}}, for administrators.
 - {{ui:voice.option.language}}, {{ui:voice.option.pause}} and {{ui:voice.option.interrupt}}. {{ui:voice.option.pause.long}} leaves time to think aloud.
 
-{{ui:voice.option.listen}} reads one sentence with everything as it stands.
+{{ui:voice.option.listen}} reads a sentence with your current settings. You can also try voices in {{ui:settings.title > settings.section.voice}} as soon as a text-to-speech provider is connected, even before setting up transcription.
 
-{{ui:voice.options.all}} leads to {{ui:settings.title > settings.section.voice}}, which adds the {{ui:voice.option.cues}}, the listening model and the providers. Your choices follow your account on every device.
+{{ui:voice.options.all}} leads to {{ui:settings.title > settings.section.voice}}, which adds the {{ui:voice.option.cues}}, the transcription model and the providers. Your choices follow your account on every device.
 
 ## Speak another language than the interface
 
@@ -69,27 +69,27 @@ It also decides which voice is picked when you chose none: one made in that lang
 
 ## Set it up
 
-Voice mode needs someone to listen and someone to speak. ElevenLabs, Mistral and Google each do both, and [dictation](composer-and-status-line.md#dictate-a-prompt), with a single key. Google's reads few replies a day until you pay for it: see [its limits](#what-a-google-key-allows).
+Voice mode needs someone to listen and someone to speak. ElevenLabs, Mistral, Google, Deepgram, Cartesia and xAI each do both, and [dictation](composer-and-status-line.md#dictate-a-prompt), with a single key. Google's reads few replies a day until you pay for it: see [its limits](#what-a-google-key-allows).
 
 1. Click {{ui:voice.open}}. While nothing is connected, it opens {{ui:voice.connect.title.mode}} for an administrator; other accounts are told to ask one.
-2. Pick a provider, follow the link to its key page, create an API key and paste it under {{ui:voice.connect.key}}. If you restrict an ElevenLabs key, give it access to Text to Speech, Voices and Speech to Text.
-3. Click {{ui:voice.connect.submit}}. Sillage tries the key first and keeps it, encrypted, only if it works.
+2. Pick a provider. If it needs a key, follow the link to create one and paste it under {{ui:voice.connect.key}}. If you restrict an ElevenLabs key, give it access to Text to Speech, Voices and Speech to Text.
+3. Click {{ui:voice.connect.submit}}. Sillage tests the connection before saving it and encrypts any key. If the provider only does one job, set up the other in the same window.
 
 On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses. See [remote access](remote-access.md).
 
 ### Choose who does what
 
-Open {{ui:settings.title > settings.section.voice}}, then {{ui:voice.tab.providers}}. {{ui:voice.jobs.title}} shows the provider in charge of each job: {{ui:voice.job.listening}}, which writes down what you say in voice mode and when you dictate, and {{ui:voice.job.speaking}}, which reads the replies. One can listen while the other speaks. Pick a provider that is not connected yet and Sillage asks for its key, then gives it that job and no other.
+Open {{ui:settings.title > settings.section.voice}}, then {{ui:voice.tab.providers}}. {{ui:voice.jobs.title}} shows the provider in charge of each job: {{ui:voice.job.listening}}, which writes down what you say in voice mode and when you dictate, and {{ui:voice.job.speaking}}, which reads the replies. One can listen while the other speaks. Pick a provider that is not connected yet and Sillage checks the connection before assigning the job.
 
-The list marks {{ui:voice.provider.live}} those that write your words as you speak: ElevenLabs, Mistral and Google.
+The {{ui:voice.provider.live}} label means the text appears as you speak. All six providers that do both jobs offer this, as does OpenAI, which only listens. Groq and whisper.cpp transcribe each turn when you finish speaking, or the whole dictation when you stop.
 
 {{ui:voice.option.cleanup}} has a chat model set technical terms and punctuation right in a dictated text, once you are done. It shows when Mistral or Google is connected, or when the server that listens has a chat model.
 
-{{ui:voice.keys.title}} is where you change a key or disconnect a provider. What a disconnected provider did goes to another one, if one is connected.
+{{ui:voice.keys.title}} is where you change a key, edit an address or disconnect a provider. What a disconnected provider did goes to another one, if one is connected.
 
 ### Choose the voice model
 
-Each provider speaks with the model Sillage recommends, a compromise between price, delay and quality; as long as you keep it, Sillage's updates follow its successors. ElevenLabs and Google have several: pick another with {{ui:voice.option.model.speaking}} in {{ui:voice.tab.mode}}. Each provider has one model that writes as you speak, so there is nothing to choose: its name shows there too.
+Each provider speaks with the model Sillage recommends, a compromise between price, delay and quality; as long as you keep it, Sillage's updates follow its successors. ElevenLabs and Google have several: pick another with {{ui:voice.option.model.speaking}} in {{ui:voice.tab.mode}}. The listening model appears there too.
 
 ### What a Google key allows
 
@@ -99,10 +99,16 @@ Sillage saves these requests by reading several sentences in each. Trying a key 
 
 With a free key, Google may use what is said and read to improve its products, and people may look at it. That does not apply in the European Economic Area, Switzerland and the United Kingdom, where its terms ask for a paid key when you open Sillage to other people.
 
+### Talk without a subscription
+
+On first setup, Sillage suggests **Groq** for {{ui:voice.job.listening}}, then **Edge TTS** for {{ui:voice.job.speaking}}. A Groq key includes a [free quota](https://console.groq.com/docs/rate-limits). You can close the window after connecting Groq and resume later. Edge TTS sends the text to Microsoft without a personal key. This unofficial service may change or stop working. You can pick a different provider at either step.
+
+To keep audio and replies on your machine, start **whisper.cpp** (whisper-server with a multilingual model) to listen and **Piper** (HTTP server with a voice in your language) or **Kokoro** (Kokoro FastAPI) to speak. Pick them in {{ui:voice.jobs.title}} and check each {{ui:voice.server.baseUrl}}. Sillage does not install these services. The suggested address points to the machine running Sillage, which is the server on Server or your computer on Desktop. To keep dictation local too, turn off {{ui:voice.option.cleanup}}.
+
 ### Use another server
 
-In {{ui:voice.jobs.title}}, pick {{ui:voice.provider.custom.title}} to give a job to any server that speaks OpenAI's audio format: Groq, or Whisper and Kokoro on your own machine. Give the {{ui:voice.server.baseUrl}}, the model and, for the voice, its name. Such a server writes your words only once you are done, each sentence in voice mode and the whole text when you dictate, and its voices cannot be tuned.
+In {{ui:voice.jobs.title}}, pick {{ui:voice.provider.custom.title}} to give a job to any server that speaks OpenAI's audio format. Give the {{ui:voice.server.baseUrl}}, the model and, for the voice, its name. Such a server writes your words only once you are done, each sentence in voice mode and the whole text when you dictate, and its voices cannot be tuned.
 
 ## What leaves your server
 
-Your voice goes to the provider that listens and the agent's replies to the one that speaks, both through the Sillage server, which holds the keys. In a project, Mistral and Google also receive a few dozen of its names and technical terms, to spell them right. Sillage records no sound. A small detector in your browser decides when someone speaks, so silence stays there, and most street noise with it.
+Your voice goes to the provider that listens and the agent's replies to the one that speaks, both through the Sillage server, which holds the keys. The listening provider may also receive the branch name and project terms. When correction is on, its model receives the transcript and context from project files. Sillage records no sound. A small detector in your browser decides when someone speaks, so silence stays there, and most street noise with it.

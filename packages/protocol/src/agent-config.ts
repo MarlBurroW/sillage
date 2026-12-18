@@ -104,6 +104,13 @@ export const claudeConfigSchema = z.object({
    */
   advisorModel: z.string().default(''),
   /**
+   * Model that runs WebSearch and summarizes its results (`CLAUDE_CODE_WEB_SEARCH_MODEL`, CLI 2.1.349
+   * and later; earlier CLIs ignore it silently): an alias, a full model ID, or `inherit` for the
+   * model that asked for the search. Empty leaves the CLI default. An environment variable, read
+   * once at launch: changing it restarts the session, like `account`.
+   */
+  webSearchModel: z.string().default(''),
+  /**
    * Safeguards for unattended sessions, designed for the task API: cumulative dollar cost and
    * model-call count beyond which the CLI closes the turn with an error
    * (`error_max_budget_usd`, `error_max_turns`). Counted per process: restarting a session for
@@ -206,6 +213,18 @@ export type CodexMode = z.infer<typeof codexModeSchema>
 export const codexNetworkAccessSchema = z.enum(['', 'on', 'off'])
 export type CodexNetworkAccess = z.infer<typeof codexNetworkAccessSchema>
 
+/**
+ * Who reviews the approval requests Codex raises (sandbox escapes, network access, MCP calls):
+ * `user` brings them to Sillage's permission cards, `auto_review` hands them to a reviewer
+ * sub-agent that allows or denies by risk, using quota of its own. The empty string
+ * (`CLI_DEFAULT`) sends nothing, so `approvals_reviewer` in config.toml or a managed requirement
+ * decides; Codex 0.176 made that `user` again after 0.175 had defaulted to `auto_review`. The
+ * protocol's third value, `guardian_subagent`, is the legacy name of `auto_review` and is not
+ * offered.
+ */
+export const codexApprovalsReviewerSchema = z.enum(['', 'user', 'auto_review'])
+export type CodexApprovalsReviewer = z.infer<typeof codexApprovalsReviewerSchema>
+
 export const codexConfigSchema = z.object({
   agent: z.literal('codex'),
   /** Empty means “CLI default model”, resolved at creation. */
@@ -213,6 +232,7 @@ export const codexConfigSchema = z.object({
   reasoningEffort: codexEffortSchema,
   collaborationMode: codexModeSchema.default('default'),
   askForApproval: codexApprovalConfigSchema,
+  approvalsReviewer: codexApprovalsReviewerSchema.default(''),
   sandbox: codexSandboxSchema,
   networkAccess: codexNetworkAccessSchema.default(''),
   /**
@@ -407,6 +427,7 @@ export const DEFAULT_CLAUDE_CONFIG: ClaudeConfig = {
   bashSandbox: false,
   outputStyle: CLI_DEFAULT,
   advisorModel: CLI_DEFAULT,
+  webSearchModel: CLI_DEFAULT,
   maxBudgetUsd: null,
   maxTurns: null,
   account: null,
@@ -417,6 +438,7 @@ export const DEFAULT_CODEX_CONFIG: CodexConfig = {
   model: CLI_DEFAULT,
   reasoningEffort: CLI_DEFAULT,
   askForApproval: 'on-request',
+  approvalsReviewer: CLI_DEFAULT,
   collaborationMode: 'default',
   sandbox: 'workspace-write',
   networkAccess: CLI_DEFAULT,

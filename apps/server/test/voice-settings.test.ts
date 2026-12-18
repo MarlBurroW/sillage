@@ -10,6 +10,7 @@ import {
   VOICE_JOBS,
   VOICE_PAUSES,
   VOICE_PROVIDER_IDS,
+  voiceSettingsSchema,
   VOICE_PROVIDERS,
   voiceProviderOf,
   voiceSecrets,
@@ -59,7 +60,7 @@ test('a server of one\'s own does the job it was given, whoever else could, and 
   assert.deepEqual(summary({ ...connected('mistral'), listening: groq }), ['custom whisper-large-v3', 'mistral voxtral-mini-tts-3-0'])
   // Word by word only comes with a provider's own API.
   assert.equal(liveModel('custom'), null)
-  for (const id of VOICE_PROVIDER_IDS) assert.ok(liveModel(id), id)
+  assert.deepEqual(VOICE_PROVIDER_IDS.filter((id) => liveModel(id)), ['elevenlabs', 'mistral', 'google', 'deepgram', 'cartesia', 'xai', 'openai'])
   assert.deepEqual(
     resolveVoiceJob({ ...alone, speaking: { ...groq, baseUrl: 'http://127.0.0.1:8880/v1', model: 'kokoro', secret: '', voice: 'ff_siwis' } }, 'speaking'),
     { provider: 'custom', baseUrl: 'http://127.0.0.1:8880/v1', model: 'kokoro', secret: '', voice: 'ff_siwis' },
@@ -113,4 +114,12 @@ test('silence is waited for less after a finished sentence, more in the middle o
     assert.ok(livePause(pause, 0.5) < livePause(pause, 0.4))
   }
   assert.ok(livePause('short', 1) < livePause('normal', 1) && livePause('normal', 1) < livePause('long', 1))
+})
+
+test('single-purpose providers fill only their own job, even when a saved selection is stale', () => {
+  assert.deepEqual(summary(connected('groq')), ['groq whisper-large-v3-turbo', null])
+  assert.deepEqual(summary(connected('edge')), [null, 'edge edge-neural'])
+  const pair = connected('edge', 'groq')
+  assert.deepEqual(summary({ ...pair, speaking: { provider: 'groq', model: null } }), ['groq whisper-large-v3-turbo', 'edge edge-neural'])
+  assert.deepEqual(summary(voiceSettingsSchema.parse({ providers: { groq: pair.providers.groq } })), ['groq whisper-large-v3-turbo', null])
 })

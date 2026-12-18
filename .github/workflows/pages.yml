@@ -6,7 +6,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'install.sh', 'scripts/site-changelog.mjs', 'scripts/site-changelog/**', 'scripts/site-i18n.mjs', 'scripts/site-i18n/**', 'scripts/site-currents.mjs', 'scripts/site-guide.mjs', '.github/workflows/pages.yml']
+    paths: ['site/**', 'install.sh', 'scripts/site-devblog.mjs', 'scripts/site-devblog/**', 'scripts/site-changelog.mjs', 'scripts/site-changelog/**', 'scripts/site-i18n.mjs', 'scripts/site-i18n/**', 'scripts/site-currents.mjs', 'scripts/site-guide.mjs', '.github/workflows/pages.yml']
   # Release notes are written once the release exists, with `gh release edit`: that edit
   # refreshes the changelog and the latest version shown on the site.
   release:
