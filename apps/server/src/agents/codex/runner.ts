@@ -1385,9 +1385,13 @@ export class CodexRunner implements AgentRunner {
     switch (method) {
       case 'item/commandExecution/requestApproval': {
         const p = params as CommandExecutionRequestApprovalParams
+        // The reason is the card's only clue when Codex asks twice for one command: since 0.179.0
+        // a command the sandbox blocked needs a fresh approval to rerun outside it, with the same
+        // itemId, an `approvalId` of its own and the reason "command failed; retry without sandbox?".
         return this.askPermission(
           rpcId, 'Bash',
           { command: p.command, cwd: p.cwd, reason: p.reason, kind: p.kind, network: p.networkApprovalContext },
+          p.reason,
           (allowed, scope): CommandExecutionRequestApprovalResponse => ({
             decision: allowed ? (scope === 'session' ? 'acceptForSession' : 'accept') : 'decline',
           }),
@@ -1399,6 +1403,7 @@ export class CodexRunner implements AgentRunner {
         return this.askPermission(
           rpcId, 'Edit',
           { reason: p.reason, grantRoot: p.grantRoot },
+          p.reason,
           (allowed, scope): FileChangeRequestApprovalResponse => ({
             decision: allowed ? (scope === 'session' ? 'acceptForSession' : 'accept') : 'decline',
           }),
@@ -1410,6 +1415,7 @@ export class CodexRunner implements AgentRunner {
         return this.askPermission(
           rpcId, 'Permissions',
           { reason: p.reason, cwd: p.cwd, permissions: p.permissions },
+          p.reason,
           (allowed, scope): PermissionsRequestApprovalResponse => ({
             // Denying grants no permissions: the protocol has no denial variant,
             // only the actually granted profile.
@@ -1531,10 +1537,11 @@ export class CodexRunner implements AgentRunner {
     rpcId: RequestId,
     toolName: string,
     input: unknown,
+    reason: string | null | undefined,
     buildResponse: (allowed: boolean, scope: PermissionDecision['scope']) => T,
   ): Promise<T> {
     return new Promise<T>((resolve) => {
-      const requestId = this.interactions.requestPermission({ toolName, input }, (decision) => {
+      const requestId = this.interactions.requestPermission({ toolName, input, description: reason || null }, (decision) => {
         this.serverRequests.delete(rpcId)
         // Expiry means one-time refusal: send the same response as no because
         // the CLI has no unanswered variant.

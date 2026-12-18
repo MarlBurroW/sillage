@@ -166,6 +166,33 @@ notifications stay out of the thread: the under-development warning about
 `default_mode_request_user_input` (silenced by `suppress_unstable_features_warning`),
 `account/updated` unless the plan or sign-in changes, and `thread/goal/cleared`.
 
+## 0.179.0 compatibility
+
+The protocol adds no notification and no client or server request, and the request the
+model receives only gains `originator` in its client metadata (#68053). Changes Sillage
+handles:
+
+- **Sandbox retries need their own approval** (#67933). When an approved command fails
+  inside the sandbox, Codex used to rerun it outside without asking again; it now sends a
+  second `item/commandExecution/requestApproval` with the same `itemId`, an `approvalId`
+  starting with `sandbox-retry:` and the reason `command failed; retry without sandbox?`.
+  Sillage answers each request by its JSON-RPC id, so the retry gets its own card; the
+  card now shows the request's `reason` as its description, which is what tells the two
+  cards apart. "Allow for the session" on the first card does not skip the retry's card.
+
+Additions Sillage reads nothing from: `workspaceAnnouncements` in `configRequirements/read`
+(messages a managed ChatGPT workspace admin shows its users, #68066, #68311, #68341) and,
+in the experimental API, `isolatedDynamicTools` on `thread/start` (a thread with only the
+host's dynamic tools, no inherited instructions, MCP or built-in tools, #67966, #67973).
+`codex features list` promotes `external_agent_memory_import` to stable and on (#68286),
+which only lets the client-driven `externalAgentConfig/import` include memories; Sillage
+never calls it. `defer_environment_context` is removed (#68048).
+
+Probed on December 18, 2026 with the downloaded 0.178.0 and 0.179.0 binaries: protocol
+diff (stable and experimental), features diff, captured model request through a local
+fake Responses endpoint, and a scripted `touch` outside the workspace under the
+`untrusted` policy (0.178.0 asks once, 0.179.0 asks twice).
+
 ## 0.178.0 compatibility
 
 The protocol adds no notification and no client or server request, and `model/list` is

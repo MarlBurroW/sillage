@@ -74,6 +74,28 @@ test('questions concurrentes et serverRequest/resolved ciblé avec ids natifs di
   assert.ok(!replies.some((record) => record.id === 'second'))
 })
 
+test('a sandbox retry asks again with its own card and shows why', async (t) => {
+  const f = await runnerFixture(t)
+  // Shapes probed on codex-cli 0.179.0 (untrusted policy, a write outside the workspace): the
+  // retry keeps the itemId, carries a `sandbox-retry:` approvalId and a fixed English reason.
+  const approval = (id: number, extra: Record<string, unknown>) => ({ id, method: 'item/commandExecution/requestApproval', params: {
+    kind: 'command', threadId: 'root', turnId: 'turn-1', itemId: 'exec-1', startedAtMs: 1, environmentId: 'local',
+    command: "/usr/bin/zsh -lc 'touch /var/tmp/outside'", cwd: '/work', ...extra,
+  } })
+  await f.emit([], [approval(7, {}), approval(8, { approvalId: 'sandbox-retry:1', reason: 'command failed; retry without sandbox?' })])
+  const cards = f.events.filter((event) => event.type === 'permission.requested')
+  assert.equal(cards.length, 2)
+  assert.equal(cards[0]!.description, null)
+  assert.equal(cards[1]!.description, 'command failed; retry without sandbox?')
+  assert.equal(f.runner.resolvePermission(cards[0]!.requestId, { decision: 'allowed', scope: 'once', decidedBy: 'test' }), true)
+  assert.equal(f.runner.resolvePermission(cards[1]!.requestId, { decision: 'denied', scope: 'once', decidedBy: 'test' }), true)
+  await f.emit() // Transport barrier.
+  const replies = (await f.records()).filter((record) => record.result)
+  assert.equal(replies.find((record) => record.id === 7)?.result.decision, 'accept')
+  assert.equal(replies.find((record) => record.id === 8)?.result.decision, 'decline')
+  for (const event of f.events) sillageEventSchema.parse(event)
+})
+
 test('sauter une question asynchrone ne choisit ni ne relance de tour', async (t) => {
   const f = await runnerFixture(t)
   await f.emit([itemEvent(asyncMessage), done()])
