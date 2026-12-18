@@ -168,6 +168,12 @@ Probed on 2.4.1, data directories isolated.
   subagent can start its own (nesting depth 2): the runner follows the whole session
   tree. A job's `progress` (2.6.0, image and video renders: a step label and a
   fraction) becomes the task's activity (`task.progress`), such as `Rendering · 25%`.
+- **Context gauge**: the window comes from the model catalog (`limit.context`; since
+  2.6.0 Claude models above 432k are capped there). The auto-compaction point is read
+  once per model from the experimental `GET /api/experimental/session/{id}/context/usage`
+  (`window.compactionTrigger`, the window minus the output reserve) and marked on the
+  gauge like Claude's; a refused route leaves the gauge as before. 2.6.0 compacts 1M
+  Claude models near 367k instead of 850k.
 - **Sessions begun outside Sillage**: `GET /api/session?directory=&parentID=null`
   lists them (untitled until their first answer; Sillage names those by their
   first prompt). `GET /api/session/{id}/message` keeps the history: the first

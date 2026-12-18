@@ -228,6 +228,12 @@ export class Opencode2Runner implements AgentRunner {
   private lastAssistantMessageId: string | null = null
 
   private readonly contextLimits = new Map<string, number>()
+  /**
+   * Token count at which OpenCode compacts on its own, by model: null while it is being read or
+   * when the session cannot say. It is the window minus the model's output reserve, so one read
+   * per model is enough.
+   */
+  private readonly compactionTriggers = new Map<string, number | null>()
   private defaultModel: string | null = null
   private commandNames = new Set<string>()
   /** Session state last set, null when unknown (fresh runner on a resumed session). */
@@ -713,6 +719,8 @@ export class Opencode2Runner implements AgentRunner {
     const used = tokens.input + tokens.cache.read + tokens.cache.write
     const model = this.isRoot(sessionId) ? this.assistantModels.get(messageId) : undefined
     const limit = model ? this.contextLimits.get(model) : undefined
+    if (model && !this.compactionTriggers.has(model)) detach(this.readCompactionTrigger(model), 'opencode compaction trigger')
+    const trigger = model ? this.compactionTriggers.get(model) : null
     const lifted = this.limitReached && answered && this.isRoot(sessionId)
     if (lifted) this.limitReached = false
     this.ctx.emit({
@@ -720,9 +728,38 @@ export class Opencode2Runner implements AgentRunner {
       costUsd: cost,
       inputTokens: tokens.input,
       outputTokens: tokens.output + tokens.reasoning,
-      context: limit && used > 0 ? { usedTokens: used, maxTokens: limit, ratio: used / limit } : null,
+      context: limit && used > 0
+        ? { usedTokens: used, maxTokens: limit, ratio: used / limit, ...(trigger && trigger < limit ? { autoCompactTokens: trigger } : {}) }
+        : null,
       rateLimit: lifted ? { type: 'quota', status: 'allowed', utilization: null, resetsAt: null } : null,
     })
+  }
+
+  /**
+   * Where the session's model auto-compacts, from the experimental context route (2.4.6, probed
+   * 2.6.3: `window.compactionTrigger`, absent when compaction is off). It moved in 2.6.0 (Claude
+   * models compact near 367k instead of 850k), so it is read rather than guessed. Best effort:
+   * a refused or reshaped route leaves the gauge reading against the window, as before. The first
+   * step of a model has no marker yet; the next ones do.
+   */
+  private async readCompactionTrigger(model: string): Promise<void> {
+    this.compactionTriggers.set(model, null)
+    if (!this.server || !this.sessionId) return
+    try {
+      const { data } = await this.server.get<{ data?: { window?: { compactionTrigger?: unknown; model?: { providerID?: unknown; id?: unknown } } } }>(
+        `/api/experimental/session/${this.sessionId}/context/usage`,
+      )
+      const window = data?.window
+      // The route measures the session's current model, which may have changed since the step.
+      if (`${window?.model?.providerID}/${window?.model?.id}` !== model) {
+        this.compactionTriggers.delete(model)
+        return
+      }
+      const trigger = window?.compactionTrigger
+      if (typeof trigger === 'number' && trigger > 0) this.compactionTriggers.set(model, trigger)
+    } catch {
+      // Experimental route: stays off the gauge.
+    }
   }
 
   /**

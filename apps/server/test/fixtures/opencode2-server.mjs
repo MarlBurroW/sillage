@@ -82,6 +82,9 @@ const attempts = new Map()
 /** Captured shell output, set by scenarios: `{ "sh_1": "…" }`. */
 let shells = {}
 
+/** `window` of the experimental context route, set by scenarios; the route is refused until then. */
+let contextWindow = null
+
 /** Messages returned by `GET /api/session/:id/message`, newest first like the real server. */
 let messages = ['msg_4', 'msg_3', 'msg_2', 'msg_1'].map((id) => ({ id, type: 'assistant', time: { created: 1 } }))
 
@@ -281,6 +284,10 @@ const server = createServer((request, response) => {
     if (route === 'GET /api/skill') {
       return json(response, 200, located([{ id: 'lib-skill', name: 'Library skill', description: 'From the library', path: '/lib/skills/lib-skill/SKILL.md', content: '' }]))
     }
+    // Like 2.6.3 (route added in 2.4.6), reduced to the window the gauge reads.
+    if (/^\/api\/experimental\/session\/[^/]+\/context\/usage$/.test(pathname) && request.method === 'GET') {
+      return contextWindow ? json(response, 200, { data: { window: contextWindow } }) : json(response, 503, { _tag: 'ServiceUnavailable', message: 'off' })
+    }
     const shell = /^\/api\/shell\/([^/]+)\/output$/.exec(pathname)
     if (shell && request.method === 'GET') {
       const all = shells[shell[1]]
@@ -326,6 +333,7 @@ const server = createServer((request, response) => {
         const scenario = text.startsWith('fixture:') ? JSON.parse(text.slice(8).split('\n')[0]) : {}
         if (scenario.messages) messages = scenario.messages
         if (scenario.shells) shells = { ...shells, ...scenario.shells }
+        if (scenario.context) contextWindow = scenario.context
         if (scenario.fail) return json(response, 400, { _tag: 'InvalidRequestError', message: scenario.fail })
         json(response, 200, { data: { id: 'msg_user', sessionID: id, type: 'user' } })
         for (const event of scenario.events ?? []) emit(event)

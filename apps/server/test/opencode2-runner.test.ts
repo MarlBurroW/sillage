@@ -492,6 +492,24 @@ test('OpenCode 2 : sortie shell en direct, commande de fond suivie, lue et arrê
   assert.deepEqual(f.of('task.completed')[0], { type: 'task.completed', taskId: 'sh_bg', status: 'completed', summary: 'all green', durationMs: 1500, ambient: false })
 })
 
+test('OpenCode 2: the context gauge marks where the model auto-compacts, read once per model', async (t) => {
+  const f = await runner2Fixture(t)
+  // Without the experimental route, the gauge reads against the window alone.
+  await f.turn([started(), step('msg_a'), stepEnded('msg_a', { input: 500, output: 1 }), succeeded()])
+  assert.deepEqual(f.of('usage.updated').at(-1)?.context, { usedTokens: 500, maxTokens: 1000, ratio: 0.5 })
+
+  const g = await runner2Fixture(t)
+  await g.play([started(), step('msg_a'), stepEnded('msg_a', { input: 500, output: 1 })],
+    { context: { measured: 500, limit: 1000, compactionTrigger: 850, reserve: 150, model: { providerID: 'fixture', id: 'small' } } })
+  await until(() => g.count('usage.updated') > 0)
+  assert.equal(g.of('usage.updated').at(-1)?.context?.autoCompactTokens, undefined, 'the first step precedes the read')
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  await g.turn([step('msg_b'), stepEnded('msg_b', { input: 600, output: 1 }), succeeded()])
+  assert.deepEqual(g.of('usage.updated').at(-1)?.context, { usedTokens: 600, maxTokens: 1000, ratio: 0.6, autoCompactTokens: 850 })
+  const reads = (await g.records()).filter((record) => record.path.endsWith('/context/usage'))
+  assert.equal(reads.length, 1)
+})
+
 test('OpenCode 2: a render job reports its progress as the task activity, once per change', async (t) => {
   const f = await runner2Fixture(t)
   const render = (status: string, progress?: Record<string, unknown>) => ({ type: 'experimental.job.updated', data: { info: {

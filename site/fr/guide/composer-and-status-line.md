@@ -80,7 +80,7 @@ Les changements s'appliquent aussitôt, à ton compte et à toutes tes sessions.
 | **Aperçus actifs** | Serveurs de dev lancés par la session |
 | **Rappel des raccourcis** | Sur ordinateur seulement ; le premier à disparaître quand la place manque |
 
-Quand le CLI dit où il compacte de lui-même (c'est le cas de Claude Code), la jauge de contexte marque ce point d'un trait et son pourcentage compte jusqu'à lui : 100 % veut dire compaction auto. Survole la jauge pour voir les tokens utilisés, le seuil et la fenêtre. L'anneau à côté du composeur, les lignes de session et les aperçus de session donnent le même pourcentage.
+Quand le CLI dit où il compacte de lui-même (c'est le cas de Claude Code et d'OpenCode 2 ; pour OpenCode, dès sa première réponse sur un modèle), la jauge de contexte marque ce point d'un trait et son pourcentage compte jusqu'à lui : 100 % veut dire compaction auto. Survole la jauge pour voir les tokens utilisés, le seuil et la fenêtre. L'anneau à côté du composeur, les lignes de session et les aperçus de session donnent le même pourcentage.
 
 Par défaut, la barre montre le CLI, le quota, les tokens, les agents en cours et le rappel des raccourcis. Pour les quotas et les limites, vois les [limites d'usage](usage-limits.md) et la [consommation](consumption.md).
 
