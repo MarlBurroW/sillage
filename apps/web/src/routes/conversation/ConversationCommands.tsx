@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import type { ConversationDto, ConversationStatus } from '@sillage/protocol'
 import { interruptConversation } from '../../lib/conversations'
+import { useFeatures } from '../../lib/features'
 import { useTranslate } from '../../lib/i18n'
 import { usePublishSessionCommands } from '../../lib/session-commands'
 import type { ConversationDialogState } from './use-conversation-dialogs'
@@ -53,12 +54,13 @@ export function ConversationCommands({
   dialogs: ConversationDialogState
 }) {
   const t = useTranslate()
+  const features = useFeatures()
   usePublishSessionCommands([
     { key: 'find', label: t('conversation.search'), icon: <Search size={15} />, run: () => dialogs.setFindOpen(true) },
     ...(canAskAside
       ? [{ key: 'side-question', label: t('conversation.aside.open'), icon: <MessageCircleQuestion size={15} />, run: () => dialogs.setSideQuestionOpen(true) }]
       : []),
-    ...(isOwner ? [{ key: 'export', label: t('export.title'), icon: <Share2 size={15} />, run: () => dialogs.setExportOpen(true) }] : []),
+    ...(isOwner && features('sharing') ? [{ key: 'export', label: t('export.title'), icon: <Share2 size={15} />, run: () => dialogs.setExportOpen(true) }] : []),
     // Summarizing during a turn would discard context still being changed.
     ...(canCompact && !compactBusy && status === 'idle'
       ? [{ key: 'compact', label: t('conversation.compact.action'), icon: <Shrink size={15} />, run: () => void compact() }]
@@ -66,12 +68,12 @@ export function ConversationCommands({
     ...(isOwner && turnOpen
       ? [{ key: 'interrupt', label: t('composer.interrupt'), icon: <Square size={13} />, run: () => void interruptConversation(conversationId) }]
       : []),
-    { key: 'handoff', label: t('conversation.handoff.menu'), icon: <ArrowRightLeft size={15} />, run: () => dialogs.setHandoffOpen(true) },
+    ...(features('handoff') ? [{ key: 'handoff', label: t('conversation.handoff.menu'), icon: <ArrowRightLeft size={15} />, run: () => dialogs.setHandoffOpen(true) }] : []),
     ...(canMove ? [{ key: 'move', label: t('conversation.move.title'), icon: <FolderInput size={15} />, run: () => dialogs.setMoveProjectOpen(true) }] : []),
     ...(!conversation.projectId
       ? [{ key: 'create-project', label: t('discussions.project.create'), icon: <FolderPlus size={15} />, run: () => dialogs.setCreateProjectOpen(true) }]
       : []),
-    ...(conversation.card
+    ...(conversation.card && features('board')
       ? [{ key: 'card-show', label: t('conversation.card.show', { number: conversation.card.number }), icon: <SquareKanban size={15} />, run: showCard }]
       : []),
     { key: 'details', label: t('conversation.meta.details'), icon: <Info size={15} />, run: () => dialogs.setMetaOpen(true) },

@@ -1,0 +1,1 @@
+ALTER TABLE `conversations` ADD `welcome` integer DEFAULT false NOT NULL;

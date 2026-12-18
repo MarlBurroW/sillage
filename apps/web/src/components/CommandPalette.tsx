@@ -1,5 +1,6 @@
 import { toggleConcentration, useConcentration } from '../lib/concentration'
 import { toggleRadio, useRadio, useRadioStation } from '../lib/radio'
+import { useFeatures } from '../lib/features'
 import { toggleSounds, useSoundPrefs } from '../lib/sounds'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Loader, Maximize2, Radio, Search, Ticket, Volume2, VolumeX, X } from 'lucide-react'
@@ -176,6 +177,7 @@ export function CommandPalette({
   const conversationRoute = useMatch('/p/:projectId/c/:conversationId')
   const discussionRoute = useMatch('/discussions/:conversationId')
   const concentration = useConcentration()
+  const features = useFeatures()
   const radioPlaying = useRadio() !== 'off'
   const radioName = useRadioStation().data?.title ?? ''
   const soundsOn = useSoundPrefs().enabled
@@ -352,7 +354,8 @@ export function CommandPalette({
       fields: [field(t(concentration ? 'concentration.exit' : 'concentration.enter'), 'title', WEIGHT.title)],
       target: { type: 'run', run: toggleConcentration },
     }] : []
-    if (!currentConversation) return [...focus, radio, sounds]
+    const general = features('radio') ? [radio, sounds] : [sounds]
+    if (!currentConversation) return [...focus, ...general]
     const { id, favorite, archivedAt } = currentConversation
     return [...focus, ...buildSessionItems({
       t,
@@ -365,6 +368,7 @@ export function CommandPalette({
       setCard: (cardId) => linkCard({ id, cardId }),
       topics: topics ?? NO_TOPICS,
       setTopic: (topicId) => fileConversation({ id, topicId }),
+      features,
       copyReference: async () => {
         const copied = await copyText(sessionReference(id))
         return { text: t(copied ? 'sessionRef.copied' : 'sessionRef.copyFailed'), error: !copied, close: copied }
@@ -373,8 +377,8 @@ export function CommandPalette({
         setPanelTab(tab)
         setPanelOpen(true)
       },
-    }), radio, sounds]
-  }, [open, canConcentrate, concentration, radioPlaying, radioName, soundsOn, t, currentConversation, sessionCommands, catalog, renameConversation, favoriteConversation, archiveConversation, linkCard, topics, fileConversation])
+    }), ...general]
+  }, [open, canConcentrate, concentration, radioPlaying, radioName, soundsOn, t, currentConversation, sessionCommands, catalog, renameConversation, favoriteConversation, archiveConversation, linkCard, topics, fileConversation, features])
   const items = useMemo(
     () =>
       !open ? [] : [...sessionItems, ...buildPaletteItems({
@@ -391,8 +395,9 @@ export function CommandPalette({
         theme,
         applyTheme,
         wallViews,
+        features,
       })],
-    [open, sessionItems, t, visibleProjects, focusId, conversations, catalog, schedules, actions, runAction, mcp, settings, theme, applyTheme, wallViews],
+    [open, sessionItems, t, visibleProjects, focusId, conversations, catalog, schedules, actions, runAction, mcp, settings, theme, applyTheme, wallViews, features],
   )
   const fileItems = useMemo(
     () => buildFileItems(t, files.data, visibleProjects),

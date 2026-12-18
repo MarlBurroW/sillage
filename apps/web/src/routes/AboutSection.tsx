@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Calendar, ChevronRight, Compass, ExternalLink, Code2, Globe, Gauge, MousePointerClick, Package, Play, RefreshCw, ScrollText, Sparkles } from 'lucide-react'
+import { Calendar, ChevronRight, ExternalLink, Code2, Globe, Gauge, MessageCircleHeart, Package, Play, RefreshCw, ScrollText, Sparkles } from 'lucide-react'
+import { useStartWelcome, useWelcomeAgents } from '../lib/welcome'
+import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { DEFAULT_ONBOARDING, compareVersions, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
+import { compareVersions, type AgentKind, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
-import { TOUR_REPLAY_PATH } from '../components/tour/steps'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
-import { Badge, Banner, Button, ConfirmDialog, IconButton } from '../components/ui'
+import { Badge, Banner, Button, ConfirmDialog, IconButton, Select } from '../components/ui'
 import { api } from '../lib/api'
 import { useDesktopUpdate, type DesktopUpdates } from '../lib/desktop-updates'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { RELEASE_NOTES_PATH } from '../lib/release-notes'
 import { useCurrentUser } from '../lib/session'
-import { useUpdateOnboarding, useUserSettings } from '../lib/user-settings'
 import {
   useProjectContributors,
   useRefreshVersionInfo,
@@ -57,9 +57,11 @@ export function AboutSection() {
   // Polled while confirming too: the dialog counts the sessions an update would interrupt, live.
   const { data: status } = useUpdateStatus(tracking || confirming)
 
-  const { data: settings } = useUserSettings()
-  const replay = useUpdateOnboarding()
   const navigate = useNavigate()
+  const welcomeAgents = useWelcomeAgents()
+  const [chosenWelcomeAgent, setWelcomeAgent] = useState<AgentKind | null>(null)
+  const welcomeAgent = chosenWelcomeAgent && welcomeAgents.includes(chosenWelcomeAgent) ? chosenWelcomeAgent : (welcomeAgents[0] ?? null)
+  const startWelcome = useStartWelcome()
   const isAdmin = user?.isAdmin ?? false
   const updating = tracking && status !== undefined && status.phase !== 'failed'
   const desktop = useDesktopUpdate()
@@ -217,31 +219,30 @@ export function AboutSection() {
         </SettingsGroup>
       ) : null}
 
-      {/* Replay onboarding here: reopen at the first step without undoing anything. */}
+      {/* The welcome conversation again: an agent goes over the setup with the person, undoing nothing. */}
       <SettingsGroup title={t('about.tour.title')} hint={t('about.tour.description')}>
-        <SettingsRow icon={<Compass size={16} />} title={t('about.tour.replay')}>
-          <IconButton
-            size="sm"
-            label={t('about.tour.replay')}
-            disabled={replay.isPending}
-            onClick={() => replay.mutate({ ...DEFAULT_ONBOARDING, pending: true, answers: settings?.onboarding.answers ?? DEFAULT_ONBOARDING.answers })}
-          >
-            <Play size={15} />
-          </IconButton>
-        </SettingsRow>
-        {/* The bubbles need a conversation to point at: a personal one can always be started. */}
-        <SettingsRow icon={<MousePointerClick size={16} />} title={t('about.tour.interface')}>
-          <IconButton
-            size="sm"
-            label={t('about.tour.interface')}
-            disabled={replay.isPending}
-            onClick={() => {
-              replay.mutate({ ...(settings?.onboarding ?? DEFAULT_ONBOARDING), interfaceTourPending: true })
-              navigate(TOUR_REPLAY_PATH)
-            }}
-          >
-            <Play size={15} />
-          </IconButton>
+        {/* An agent sets Sillage up in a conversation; it needs a CLI ready to work, chosen when there are several. */}
+        <SettingsRow icon={<MessageCircleHeart size={16} />} title={t('about.tour.welcome')}>
+          <div className="flex items-center gap-2">
+            {welcomeAgent && welcomeAgents.length > 1 ? (
+              <Select<AgentKind>
+                placeholder={t('about.tour.welcomeAgent')}
+                value={welcomeAgent}
+                onChange={setWelcomeAgent}
+                options={welcomeAgents.map((agent) => ({ value: agent, label: AGENT_LABELS[agent], icon: <AgentIcon agent={agent} size={14} /> }))}
+                className="w-44"
+              />
+            ) : null}
+            <IconButton
+              size="sm"
+              label={welcomeAgent ? t('about.tour.welcomeWith', { agent: AGENT_LABELS[welcomeAgent] }) : t('about.tour.welcome')}
+              disabled={!welcomeAgent || startWelcome.isPending}
+              onClick={() => welcomeAgent && startWelcome.mutate(welcomeAgent)}
+              data-start-welcome
+            >
+              <Play size={15} />
+            </IconButton>
+          </div>
         </SettingsRow>
       </SettingsGroup>
 

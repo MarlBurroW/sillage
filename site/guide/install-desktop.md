@@ -44,7 +44,7 @@ It installs Git and the AppArmor profile that Ubuntu 24.04 and later require bef
 
 ## First launch
 
-The window opens at once on a startup page while the server boots, then the first-run tour starts: Welcome, appearance, agents, permissions and instructions, an optional remote access step, then your first project. Replay it from **Settings › About › First-run tour**. See [getting-started](getting-started.md).
+The window opens at once on a startup page while the server boots, then the first run starts: what Sillage is and your agents, then a conversation with one of them that sets up the rest (appearance, permissions, your instructions, access from your other devices) and leads to your first project. Open a new one from **Settings › About › Open the welcome conversation**. See [getting-started](getting-started.md).
 
 Install the agent CLIs you want from the app; it brings its own npm. It reads your login shell's environment at launch (your user environment on Windows), so CLIs installed with Homebrew, npm or nvm are found as in your terminal. See [connect-agents](connect-agents.md).
 

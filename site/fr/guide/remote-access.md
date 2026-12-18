@@ -4,7 +4,7 @@
 
 - Où : **Réglages › Accès distant** (adresse dans Sillage `/settings/acces-distant`)
 - Où : **Réglages › Notifications** (adresse dans Sillage `/settings/notifications`)
-- Où : **Réglages › À propos › Première visite** (adresse dans Sillage `/settings/a-propos`)
+- Où : **Réglages › À propos › Ouvrir la discussion de bienvenue** (adresse dans Sillage `/settings/a-propos`)
 - Qui : Régler l’adresse et, sur Desktop, l’accès à distance, revient aux administrateurs. Chaque compte active les notifications pour ses propres appareils.
 - Éditions : Desktop et Server
 
@@ -48,13 +48,13 @@ Ouvre l’adresse exacte `https://<hôte>.<tailnet>.ts.net` affichée par Serve,
 
 ### Régler l’adresse publique
 
-Sillage met son adresse dans les notifications, les URL de webhooks et les liens qu’il donne aux agents. Un administrateur la confirme dans la visite de démarrage, à l’étape **Adresse et téléphone**, sous **Adresse publique**. Elle part de l’adresse qu’utilise ton navigateur.
+Sillage met son adresse dans les notifications, les URL de webhooks et les liens qu’il donne aux agents. Un administrateur la confirme dans la discussion de bienvenue, sur sa carte **Adresse et téléphone**, sous **Adresse publique**. Elle part de l’adresse qu’utilise ton navigateur.
 
-Une fois une adresse enregistrée, Sillage ne répond plus que sur cet hôte, en plus de sa propre adresse locale sur l’hôte lui-même. La visite vérifie que la nouvelle adresse répond, puis t’y emmène pour te reconnecter. Une adresse locale laissée telle quelle n’est pas enregistrée. Pour la régler plus tard, rejoue la visite depuis **Réglages › À propos › Revoir la visite**. L’adresse peut aussi se régler avec `public_url` dans la table `[server]` du fichier de configuration ; celle enregistrée depuis la visite l’emporte.
+Une fois une adresse enregistrée, Sillage ne répond plus que sur cet hôte, en plus de sa propre adresse locale sur l’hôte lui-même. Sillage vérifie que la nouvelle adresse répond, puis t’y emmène pour te reconnecter. Une adresse locale laissée telle quelle n’est pas enregistrée. Pour la régler plus tard, ouvre une discussion de bienvenue depuis **Réglages › À propos › Ouvrir la discussion de bienvenue** et demande l’adresse à l’agent. L’adresse peut aussi se régler avec `public_url` dans la table `[server]` du fichier de configuration ; celle enregistrée depuis la discussion l’emporte.
 
 ## Installer Sillage comme une app (Server)
 
-Une app web installable demande du HTTPS. L’étape **Adresse et téléphone** de la visite montre un QR code de l’adresse et la marche à suivre :
+Une app web installable demande du HTTPS. Dans la discussion de bienvenue, la carte **Adresse et téléphone** (**Depuis ton téléphone** pour les autres comptes) montre un QR code de l’adresse et la marche à suivre :
 
 - iPhone et iPad : Safari, Partager, Sur l’écran d’accueil.
 - Android : Chrome, menu, Installer l’application.

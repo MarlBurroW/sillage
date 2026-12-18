@@ -49,7 +49,15 @@ export interface BrowserView {
 export interface HubOptions {
   /** The account's look in Sillage, which the extension follows. */
   themeOf?: (userId: string) => UserBrowserTheme
+  /**
+   * Whether the account lets agents into its browsers (feature `userBrowser`, card 285). Read on
+   * every call: a session started before the switch went off keeps its tools, not the access.
+   */
+  allowed?: (userId: string) => boolean
 }
+
+/** Told to an agent whose owner switched their browser off in Sillage. */
+const SWITCHED_OFF_IN_SILLAGE = 'The person turned off "Your browser" in Sillage, so you cannot reach their browser. Do not try again unless they turn it back on, or ask you to.'
 
 /** Who a conversation belongs to, and what its tab group shows. */
 export interface ConversationInfo {
@@ -246,6 +254,20 @@ export class UserBrowserHub implements RelayHost {
     }
   }
 
+  /**
+   * The account switched "Your browser" off in Sillage: every tab its agents hold goes back to it,
+   * open as it is, and their next call is refused (`allowed`).
+   */
+  switchedOff(userId: string): void {
+    for (const link of this.links.values()) {
+      if (link.userId !== userId) continue
+      for (const lease of this.leasesOf(link.deviceId)) {
+        link.send('tabs.release', { tabId: lease.tabId }).catch(() => {})
+        this.dropLease(lease)
+      }
+    }
+  }
+
   /** Unlinks a browser: its credentials stop working and its live connection is cut. */
   revoke(userId: string, deviceId: string): boolean {
     if (!this.devices.remove(deviceId, userId)) return false
@@ -262,8 +284,7 @@ export class UserBrowserHub implements RelayHost {
 
   /** The owner's browser an agent acts in: the one it names, else the default one. */
   browserFor(conversationId: string, name?: string): ExtensionLink {
-    const info = this.conversations(conversationId)
-    if (!info) throw new UserBrowserError('no_conversation', 'Unknown conversation.')
+    const info = this.ownerOf(conversationId)
     if (name !== undefined) return this.namedBrowser(info.userId, name)
     const link = this.defaultBrowser(info.userId)
     if (!link) throw new UserBrowserError('offline', 'The user\'s browser is not connected to Sillage: the extension is missing, signed out or the browser is closed.')
@@ -275,8 +296,7 @@ export class UserBrowserHub implements RelayHost {
    * rings: a browser whose switch is off is only named, so the agent can ask for the one it needs.
    */
   async browserViews(conversationId: string): Promise<BrowserView[]> {
-    const info = this.conversations(conversationId)
-    if (!info) throw new UserBrowserError('no_conversation', 'Unknown conversation.')
+    const info = this.ownerOf(conversationId)
     const fallback = this.defaultBrowser(info.userId)
     return Promise.all(this.devices.list(info.userId).map(async (device): Promise<BrowserView> => {
       const link = this.links.get(device.id)
@@ -469,6 +489,14 @@ export class UserBrowserHub implements RelayHost {
     return label
   }
 
+  /** Who the conversation belongs to, while they let agents into their browsers. */
+  private ownerOf(conversationId: string): ConversationInfo {
+    const info = this.conversations(conversationId)
+    if (!info) throw new UserBrowserError('no_conversation', 'Unknown conversation.')
+    if (this.options.allowed && !this.options.allowed(info.userId)) throw new UserBrowserError('feature_off', SWITCHED_OFF_IN_SILLAGE)
+    return info
+  }
+
   private owner(conversationId: string): UserBrowserOwner {
     const info = this.conversations(conversationId)
     return { conversationId, title: info?.title ?? '', ...(info?.agent ? { agent: info.agent } : {}) }
@@ -492,6 +520,7 @@ export class UserBrowserHub implements RelayHost {
   }
 
   private leaseOf(conversationId: string, tabId: number): Lease {
+    this.ownerOf(conversationId)
     const lease = [...this.leases.values()].find((entry) => entry.conversationId === conversationId && entry.tabId === tabId)
     if (!lease) throw new UserBrowserError('not_held', `This session does not hold tab ${tabId}.`)
     return lease

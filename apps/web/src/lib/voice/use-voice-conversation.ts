@@ -52,6 +52,8 @@ function needsScreen(items: ChatItem[]): string | null {
       case 'skill_install':
       case 'browser_signin':
       case 'git_access':
+      case 'welcome_card':
+      case 'feature_proposal':
         return entry.status === 'pending'
       case 'question':
         return entry.status === 'pending' && entry.questions.some((question) => question.secret)

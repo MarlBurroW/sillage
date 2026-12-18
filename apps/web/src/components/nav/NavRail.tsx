@@ -9,6 +9,7 @@ import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { useTranslate } from '../../lib/i18n'
 import type { NavSpace } from '../../lib/nav-space'
 import { toggleRadio, useRadio, useRadioStation } from '../../lib/radio'
+import { useFeatures } from '../../lib/features'
 import { PALETTE_SHORTCUT } from '../../lib/palette'
 import type { RailProjects } from '../../lib/rail-projects'
 import { Logo } from '../Logo'
@@ -19,7 +20,7 @@ import { UpdateDot } from '../UpdateDot'
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, Menu, MenuItem, MenuLabel, cx } from '../ui'
 import { useNavChrome } from './chrome'
 import { countsLabel, swallowNextClick, useContextMenuEnabled, useDragSensors } from './shared'
-import { tourAnchor } from '../tour/steps'
+import { tourAnchor } from '../tour/anchors'
 
 /** Longest fade at an end of the scrolled projects, in pixels. */
 const FADE = 22
@@ -66,6 +67,7 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
   const radio = useRadio()
   const { data: station } = useRadioStation()
   const { wide, onNavigate } = useNavChrome()
+  const features = useFeatures()
 
   const onDragEnd = (event: DragEndEvent) => {
     // Dragging ends with mouseup on the mark, causing a click: suppress it or reordering opens the project.
@@ -100,10 +102,12 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
           <MessageSquare size={18} />
           {activityTone(personal) ? <span className={cx('nav-rail-dot', `nav-tone-${activityTone(personal)}`)} /> : null}
         </RailEntry>
-        <RailEntry label={t('benchmark.title')} detail={countsLabel(benchmarks, t) || undefined} current={space === 'benchmarks'} onClick={() => onSpace('benchmarks')} data-nav-space="benchmarks">
-          <FlaskConical size={18} />
-          {activityTone(benchmarks) ? <span className={cx('nav-rail-dot', `nav-tone-${activityTone(benchmarks)}`)} /> : null}
-        </RailEntry>
+        {features('benchmarks') ? (
+          <RailEntry label={t('benchmark.title')} detail={countsLabel(benchmarks, t) || undefined} current={space === 'benchmarks'} onClick={() => onSpace('benchmarks')} data-nav-space="benchmarks">
+            <FlaskConical size={18} />
+            {activityTone(benchmarks) ? <span className={cx('nav-rail-dot', `nav-tone-${activityTone(benchmarks)}`)} /> : null}
+          </RailEntry>
+        ) : null}
         <span className="nav-rail-rule" />
         {addProject(
           <RailEntry label={t('shell.rail.add')} detail={hiddenTone ? t('shell.rail.hidden', { state: countsLabel(hidden, t) }) : t('shell.rail.addHint')} data-nav-add-project>
@@ -129,13 +133,15 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
         <span className="nav-rail-rule" />
         <div className="sidebar-utilities">
           {/* A switch rather than a space: the radio follows every page, so the entry opens no column. */}
-          <RailEntry label={station?.title ?? t('radio.title')} detail={t(`radio.rail.${radio}`)} aria-pressed={radio !== 'off'} onClick={toggleRadio} data-radio-toggle={radio}>
-            <Radio size={18} className={cx(radio !== 'off' && 'text-accent', radio === 'tuning' && 'animate-pulse')} />
-            {radio === 'playing' ? <span className="nav-rail-dot nav-tone-running" /> : radio === 'blocked' ? <span className="nav-rail-dot nav-tone-awaiting" /> : null}
-          </RailEntry>
-          <RailEntry label={t('services.title')} current={space === 'services'} onClick={() => onSpace('services')} data-nav-space="services"><Server size={18} /></RailEntry>
-          <RailEntry label={t('resources.title')} detail={t('resources.rail.hint')} current={space === 'resources'} onClick={() => onSpace('resources')} data-nav-space="resources"><Gauge size={18} /></RailEntry>
-          <RailEntry label={t('consumption.title')} detail={t('consumption.rail.hint')} current={space === 'consumption'} onClick={() => onSpace('consumption')} data-nav-space="consumption"><ChartColumn size={18} /></RailEntry>
+          {features('radio') ? (
+            <RailEntry label={station?.title ?? t('radio.title')} detail={t(`radio.rail.${radio}`)} aria-pressed={radio !== 'off'} onClick={toggleRadio} data-radio-toggle={radio}>
+              <Radio size={18} className={cx(radio !== 'off' && 'text-accent', radio === 'tuning' && 'animate-pulse')} />
+              {radio === 'playing' ? <span className="nav-rail-dot nav-tone-running" /> : radio === 'blocked' ? <span className="nav-rail-dot nav-tone-awaiting" /> : null}
+            </RailEntry>
+          ) : null}
+          {features('services') ? <RailEntry label={t('services.title')} current={space === 'services'} onClick={() => onSpace('services')} data-nav-space="services"><Server size={18} /></RailEntry> : null}
+          {features('resources') ? <RailEntry label={t('resources.title')} detail={t('resources.rail.hint')} current={space === 'resources'} onClick={() => onSpace('resources')} data-nav-space="resources"><Gauge size={18} /></RailEntry> : null}
+          {features('consumption') ? <RailEntry label={t('consumption.title')} detail={t('consumption.rail.hint')} current={space === 'consumption'} onClick={() => onSpace('consumption')} data-nav-space="consumption"><ChartColumn size={18} /></RailEntry> : null}
           {/* Like the radio, a control rather than a space: it opens a panel over the page, not a column. */}
           <QuickAppearance wide={wide} onLeaveDrawer={onNavigate} trigger={
             <RailEntry label={t('settings.appearance.title')} detail={t('quickAppearance.rail.detail')} data-quick-appearance><Palette size={18} /></RailEntry>

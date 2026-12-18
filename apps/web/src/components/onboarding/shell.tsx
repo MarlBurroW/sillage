@@ -1,8 +1,8 @@
-import { ArrowLeft, ArrowRight, Check, Info, Lightbulb, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Info, Lightbulb } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type MutableRefObject, type ReactNode } from 'react'
 import type { CurrentUser, InstanceProfile, OnboardingAnswers, OnboardingState } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
-import type { OnboardingExit, OnboardingStepId } from '../../lib/onboarding'
+import type { OnboardingStepId } from '../../lib/onboarding'
 import { LanguageSwitch } from '../LanguageSwitch'
 import { Logo } from '../Logo'
 import { Button, cx } from '../ui'
@@ -15,7 +15,6 @@ import { Button, cx } from '../ui'
 export interface StepGate {
   canContinue?: boolean
   laterAllowed?: boolean
-  skipAllowed?: boolean
 }
 
 export interface StepNav {
@@ -34,15 +33,7 @@ export interface StepProps {
   user: CurrentUser | null
   /** The first account of an empty database is an administrator before it exists. */
   isAdmin: boolean
-  /** The tour's steps on this instance, for the recap. */
-  steps: OnboardingStepId[]
   hostname: string
-  /** Reopen a step from the recap. */
-  goto: (id: OnboardingStepId) => void
-  /** End the tour. `exit` names a landing place other than the default one. */
-  finish: (exit?: OnboardingExit) => void
-  /** This account sees no project yet: the tour ends on creating one. */
-  noProject: boolean
 }
 
 /** Action executed before Continue, refreshed each render to read current fields. */
@@ -56,11 +47,11 @@ export function useCommit(nav: StepNav, fn: (() => Promise<void>) | null): void 
 }
 
 export function useGate(nav: StepNav, gate: StepGate): void {
-  const { canContinue, laterAllowed, skipAllowed } = gate
+  const { canContinue, laterAllowed } = gate
   const { setGate } = nav
   useEffect(() => {
-    setGate({ canContinue, laterAllowed, skipAllowed })
-  }, [setGate, canContinue, laterAllowed, skipAllowed])
+    setGate({ canContinue, laterAllowed })
+  }, [setGate, canContinue, laterAllowed])
 }
 
 /** Why callout uses a straight left rule like other edge markers. */
@@ -174,14 +165,13 @@ export interface ShellStep {
 }
 
 /**
- * Tour frame: steps on the left for desktop, top progress on phones, bottom buttons. Fullscreen
+ * First-run frame: steps on the left for desktop, top progress on phones, bottom buttons. Fullscreen
  * without app navigation to keep attention here.
  */
 export function OnboardingShell({
   steps,
   index,
   onGoto,
-  onSkipAll,
   onBack,
   onNext,
   onLater,
@@ -189,14 +179,12 @@ export function OnboardingShell({
   pending,
   canContinue,
   laterAllowed,
-  skipAllowed,
   error,
   children,
 }: {
   steps: ShellStep[]
   index: number
   onGoto: (index: number) => void
-  onSkipAll: () => void
   onBack: () => void
   onNext: () => void
   onLater: () => void
@@ -204,7 +192,6 @@ export function OnboardingShell({
   pending: boolean
   canContinue: boolean
   laterAllowed: boolean
-  skipAllowed: boolean
   error: string | null
   children: ReactNode
 }) {
@@ -299,7 +286,7 @@ export function OnboardingShell({
       </aside>
 
       <div className="flex min-h-0 flex-1 flex-col">
-        {/* Phone layout: the step and its place in the tour on two short lines, then the bar. */}
+        {/* Phone layout: the step and its place in the first run on two short lines, then the bar. */}
         {/* Add safe-area padding to block spacing: pt-safe alone replaces it and is zero off phones. */}
         <div className="flex shrink-0 flex-col gap-2.5 px-4 md:hidden" style={{ paddingTop: 'calc(0.75rem + var(--sg-safe-top))' }}>
           <div className="flex items-center gap-2.5">
@@ -311,11 +298,6 @@ export function OnboardingShell({
               <span className="block truncate text-sm font-semibold">{current?.title ?? ''}</span>
             </span>
             <LanguageSwitch compact />
-            {skipAllowed ? (
-              <button type="button" onClick={onSkipAll} className="min-h-9 px-1 text-sm text-ink-faint">
-                {t('onboarding.shell.skip.short')}
-              </button>
-            ) : null}
           </div>
           <div className="flex gap-1" aria-hidden>
             {steps.map((step, i) => (
@@ -327,11 +309,6 @@ export function OnboardingShell({
         <div className="hidden shrink-0 px-6 pt-3 md:block">
           <div className="flex w-full items-center justify-end gap-3">
             <LanguageSwitch />
-            {skipAllowed ? (
-              <Button variant="ghost" size="sm" onClick={onSkipAll} icon={<X size={14} />}>
-                {t('onboarding.shell.skip')}
-              </Button>
-            ) : null}
           </div>
         </div>
 

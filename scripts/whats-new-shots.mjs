@@ -164,7 +164,7 @@ const SCENES = {
     const settings = await api('GET', '/api/me/settings')
     // The account's theme wins over the browser's: set it there, keeping the rest of its look.
     const appearance = { ...(settings.appearance ?? { syntax: null, values: {} }), theme }
-    await api('PATCH', '/api/me/settings', { appearance, onboarding: { ...settings.onboarding, pending: false, interfaceTourPending: false }, whatsNew: { lastSeenVersion: VERSION, showAfterUpdate: false }, collapsedTopics: [] })
+    await api('PATCH', '/api/me/settings', { appearance, onboarding: { ...settings.onboarding, pending: false }, whatsNew: { lastSeenVersion: VERSION, showAfterUpdate: false }, collapsedTopics: [] })
     const project = (await api('GET', '/api/projects')).find((entry) => entry.name === 'Nimbus')
     // Each language starts from no topics, named in that language.
     for (const topic of await api('GET', `/api/projects/${project.id}/topics`)) await api('DELETE', `/api/topics/${topic.id}`)

@@ -43,6 +43,7 @@ import { uuidv4 } from '../lib/uuid'
 import { useVoiceTarget } from '../lib/voice/target'
 import { useWorktrees } from '../lib/worktrees'
 import { useStatusBar } from '../lib/status-bar'
+import { useFeatures } from '../lib/features'
 import { ConversationCommands } from './conversation/ConversationCommands'
 import { ConversationDialogs } from './conversation/ConversationDialogs'
 import { ConversationHeader } from './conversation/ConversationHeader'
@@ -74,6 +75,7 @@ export interface ConversationForeground {
  */
 export function ConversationPage({ foreground }: { foreground?: ConversationForeground }) {
   const t = useTranslate()
+  const features = useFeatures()
   const { conversationId: routeId, projectId } = useParams()
   const conversationId = foreground?.conversation.id ?? routeId
   const location = useLocation()
@@ -270,11 +272,11 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     ? allConversations?.find((entry) => entry.id === conversation.handoffFromId)
     : undefined
 
-  const canCompact = isOwner && AGENT_CAPABILITIES[conversation.agent].compact
+  const canCompact = isOwner && AGENT_CAPABILITIES[conversation.agent].compact && features('compact')
   const compactBusy = actions.compacting || stream.state.compacting
   const canMove = isOwner && Boolean(conversation.projectId) && !conversation.scheduleId && !conversation.benchmarkId
   // Spends the owner's quota and may resume their CLI, like a message.
-  const canAskAside = isOwner && AGENT_CAPABILITIES[conversation.agent].sideQuestion
+  const canAskAside = isOwner && AGENT_CAPABILITIES[conversation.agent].sideQuestion && features('sideQuestion')
   const turnOpen = stream.status === 'running' || stream.status === 'awaiting_input'
 
   // Spoken words join the current turn when the CLI can take them. A turn that ended meanwhile

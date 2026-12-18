@@ -49,6 +49,7 @@ import { useUpdateComposerLayout, useUserSettings } from '../../lib/user-setting
 import { matchAgents, matchCommands, matchSkills, type PickerEntry } from '../../lib/composer-tokens'
 import { cx } from '../ui'
 import { useConnect, useTalk } from '../voice/use-talk'
+import { useFeatures } from '../../lib/features'
 import { AttachmentTray } from './AttachmentTray'
 import { DictationStrip } from './DictationStrip'
 import { useAgentSettings } from './agent-settings'
@@ -63,7 +64,7 @@ import { SessionPicker } from './SessionPicker'
 import { SessionPreviewAt } from './SessionReference'
 import { CardPreview } from '../board/CardRefPreview'
 import { matchSessions, useSessionReferences } from '../../lib/session-references'
-import { tourAnchor } from '../tour/steps'
+import { tourAnchor } from '../tour/anchors'
 import { ComposerHighlights } from './ComposerHighlights'
 import { highlightRanges, mentionsIn, withoutOverlaps } from '../../lib/composer-highlights'
 import {
@@ -591,6 +592,8 @@ export function Composer({
   const { connect: connectDictation, dialog: dictationSetup } = useConnect(['listening'], { label: t('voice.connect.dictate'), run: () => dictation.start() })
   // The draft's key doubles as voice mode's: both name what this composer writes to.
   const { talk, talking, dialog: voiceSetup } = useTalk(draftKey)
+  const features = useFeatures()
+  const voiceOn = features('voice')
 
   // Drops target the thread rather than the field: files land here with the same limits and errors
   // as paste or file selection.
@@ -1071,7 +1074,7 @@ export function Composer({
     pinned,
     onPinnedChange: setPinned,
     narrow,
-    mcp: mcpPanel,
+    mcp: features('mcp') ? mcpPanel : undefined,
     feedback: configFeedback,
     disabled,
     inputRef: textarea,
@@ -1083,7 +1086,8 @@ export function Composer({
   }
   const recording = dictation.state === 'recording'
   const dictateLabel = recording ? t('composer.dictate.stop') : t('composer.dictate.start')
-  const dictate = (
+  // Switched off, voice leaves the composer: no microphone, no voice mode.
+  const dictate = !voiceOn ? null : (
     <TooltipButton
       type="button"
       aria-label={dictateLabel}
@@ -1102,7 +1106,7 @@ export function Composer({
       {recording ? <Square size={13} fill="currentColor" /> : dictating ? <Loader2 size={16} className="animate-spin" /> : <Mic size={16} />}
     </TooltipButton>
   )
-  const talkButton = (
+  const talkButton = !voiceOn ? null : (
     <TooltipButton
       type="button"
       aria-label={t('voice.open')}
@@ -1277,11 +1281,11 @@ export function Composer({
             <div ref={lead} className="order-1 flex shrink-0 items-center gap-1">
               {concentration ? <>
                 <ComposerInsert inputRef={textarea} disabled={disabled} project={Boolean(projectId)} compact
-                  commands={offered.length > 0} skills={skills.length > 0}
+                  commands={offered.length > 0} skills={skills.length > 0 && features('skills')}
                   combinedCommands={combinedCommands} onInsert={insertPrefix}
                   onAttach={attachments.length < MAX_ATTACHMENTS_PER_MESSAGE ? () => filePicker.current?.click() : undefined}
-                  onDictate={dictation.state === 'idle' && !talking ? () => startDictation() : undefined}
-                  onTalk={dictation.state === 'idle' && !talking ? talk : undefined} />
+                  onDictate={voiceOn && dictation.state === 'idle' && !talking ? () => startDictation() : undefined}
+                  onTalk={voiceOn && dictation.state === 'idle' && !talking ? talk : undefined} />
                 <ComposerSettingsButton {...settingsProps} concentration onPinnedChange={undefined} feedback={<>{configFeedback}{context ? <ContextMeter context={context} /> : null}</>} />
               </> : <>
 
@@ -1303,8 +1307,8 @@ export function Composer({
             {dictating ? <DictationStrip state={dictation.state} takeLevel={dictation.takeLevel} className="order-2 min-w-0 flex-1" /> : null}
             <div ref={trail} className="order-3 ml-auto flex shrink-0 items-center gap-1">
               {concentration || dictating ? null : <>
-                {mcp ? cloneElement(mcp, { narrow }) : null}
-                <SkillsControl projectId={projectId ?? undefined} config={config} skills={skills} commands={commands} inputRef={textarea} narrow={narrow} />
+                {mcp && features('mcp') ? cloneElement(mcp, { narrow }) : null}
+                {features('skills') ? <SkillsControl projectId={projectId ?? undefined} config={config} skills={skills} commands={commands} inputRef={textarea} narrow={narrow} /> : null}
                 {context ? <span className="flex items-center px-1"><ContextMeter context={context} compact={narrow} /></span> : null}
                 {narrow ? null : <ComposerSettingsButton {...settingsProps} />}
               </>}

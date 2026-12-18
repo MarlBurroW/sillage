@@ -12,6 +12,8 @@ const DB_PATH = process.env.SILLAGE_MCP_DB
 const GLOBAL = !process.env.SILLAGE_MCP_PROJECT
 /** In-app personal sessions retain their identity while targeting accessible projects. */
 const PERSONAL = GLOBAL && process.env.SILLAGE_MCP_PERSONAL === '1'
+/** The welcome conversation (card 285): its tools are offered there only. Must match `WELCOME_MCP_ENV` in `agents/mcp-builtin.ts`. */
+const WELCOME = PERSONAL && process.env.SILLAGE_MCP_WELCOME === '1'
 /** Served project of conversation-mode processes; empty in global mode, where each call names its own. */
 const HOME_PROJECT_ID = process.env.SILLAGE_MCP_PROJECT ?? ''
 // Keep the reference prefix aligned with packages/protocol/src/session-references.ts.
@@ -113,6 +115,10 @@ const CARD_EXCERPT_CHARS = 160
 /** Maximum inter-session message length. Messages enter recipients' context unsolicited during their own work: brief colleague notes rather than reports. Longer content belongs in files or `read_conversation`. */
 const MAX_PEER_MESSAGE_CHARS = 4000
 
+/** Feature ids and the offer's sentence limit, matching protocol `FEATURE_IDS` and `MAX_FEATURE_PROPOSAL_REASON_CHARS` (`packages/protocol/src/features.ts`). The daemon revalidates. */
+const FEATURE_IDS = ['benchmarks', 'radio', 'consumption', 'services', 'resources', 'voice', 'news', 'sharing', 'sideQuestion', 'handoff', 'compact', 'mcp', 'skills', 'board', 'schedules', 'previews', 'agentBrowser', 'git', 'backgroundAgents', 'terminals', 'worktrees', 'usageResume', 'phoneNotifications', 'userBrowser']
+const MAX_FEATURE_PROPOSAL_REASON_CHARS = 300
+
 /** Project action limits matching protocol `MAX_ACTION_LABEL_CHARS`, `MAX_ACTION_COMMAND_CHARS`, `DEFAULT_ACTION_OUTPUT_LINES`, `MAX_ACTION_OUTPUT_LINES` and `MAX_ACTION_OUTPUT_WAIT_SECONDS` (`packages/protocol/src/actions.ts`). The daemon revalidates; these inform tool descriptions and the request deadline. */
 const MAX_ACTION_LABEL_CHARS = 60
 const MAX_ACTION_COMMAND_CHARS = 4000
@@ -166,11 +172,15 @@ const REQUEST_WAIT_MS = {
   notify_user: 30000,
   install_mcp_server: 15000,
   offer_user_browser: 15000,
+  propose_feature: 15000,
   list_browser_profiles: 15000,
   use_browser_profile: 15000,
   // Opening the page may start the conversation's browser first.
   request_browser_signin: 30000,
   request_git_access: 15000,
+  show_welcome_card: 15000,
+  apply_user_setting: 15000,
+  show_interface: 15000,
   // skills.sh answers within its own 8 s timeout.
   search_skills: 20000,
   // A proposal shallow-clones the repository; Codex gives up on a tool call after 60 s by default.
@@ -1326,6 +1336,20 @@ const TOOLS = [
     },
   },
   {
+    name: 'propose_feature',
+    description:
+      "Turn on a Sillage feature that is off in the person's interface. When they ask for one in their own words (\"turn on voice\"), set `asked`: it is on at once, and a card in this conversation says so and opens what it still needs. Otherwise, offer one from the list your context gives when it would clearly help with what they ask (dictation when they would rather talk, worktrees when they want sessions side by side): a card shows it with your sentence, they turn it on or decline, and a declined feature is never offered again. You are not told their answer: go on with your turn. Offer each feature once per conversation; never set `asked` on your own initiative.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feature: { type: 'string', enum: FEATURE_IDS, description: 'The feature to turn on or offer.' },
+        asked: { type: 'boolean', description: 'True only when the person asked for this feature themselves: it is turned on at once.' },
+        reason: { type: 'string', description: `For an offer, one sentence for the person on what it would help with here, in their language (at most ${MAX_FEATURE_PROPOSAL_REASON_CHARS} characters).` },
+      },
+      required: ['feature'],
+    },
+  },
+  {
     name: 'list_browser_profiles',
     description:
       "List the browser profiles this session may act in: persistent browsers the user signed in to themselves (their personal ones and this project's), with the accounts each holds, and which one your `sillage-browser` tools use now. Call when a task needs a site signed in as the user (LinkedIn, GitHub, a SaaS), before asking them for cookies or credentials.",
@@ -1366,6 +1390,57 @@ const TOOLS = [
         remote: { type: 'string', description: 'The https remote URL that failed, instead of `host` (`git remote get-url origin`).' },
         reason: { type: 'string', description: 'One sentence for the user on what failed, e.g. "git push to MarlBurroW/site was refused: no token" (at most 300 characters).' },
       },
+    },
+  },
+  {
+    name: 'show_welcome_card',
+    description:
+      "Show the person a settings card in this welcome conversation. Sillage renders it in the thread under everything you write in this turn, and saves what they choose; their answer arrives as their next message. Returns immediately. Say once, in one short sentence, what the card is for, before or after this call, then end your turn. One card at a time: a new card closes the one left unanswered.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        card: {
+          type: 'string',
+          enum: ['appearance', 'work', 'features', 'projects', 'instructions', 'address', 'remote', 'recap', 'profile'],
+          description: '`appearance`: theme, ambience and text size, with a live preview. `work`: how much agents ask before acting. `features`: an overview of what Sillage can do and what is on for them, preset from their profile; nothing to decide. `projects`: where new projects keep their instructions and memory. `instructions`: their personal instructions, from your draft in `content`, which they edit and save. `address`: the address this Sillage is reached at, confirmed there by an administrator, with how to install it on a phone and turn on notifications (hosted Sillage). `remote`: reaching this computer from their other devices (Sillage Desktop). `recap`: what was set, leading to their first project. `profile`: ask again what kind of user they are.',
+        },
+        content: { type: 'string', description: 'For `instructions`: your draft of their personal instructions, in Markdown, a few short lines.' },
+      },
+      required: ['card'],
+    },
+  },
+  {
+    name: 'apply_user_setting',
+    description:
+      "Set one of the person's own settings in their place, when they could not judge it (someone who is not technical). Takes effect at once, in their open windows too. Then tell them in one line what you set and that Settings can change it.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        setting: {
+          type: 'string',
+          enum: ['profile', 'theme', 'ambience', 'permission', 'project_instructions', 'project_memory'],
+          description: '`profile`, the kind of user they said they are when they wrote it instead of answering the card: developer, technical or nonTechnical. `theme`: light, dark or dark-contrast. `ambience`: sillage (tinted), soft or neutral. `permission`, how much agents ask before acting in new conversations: manual (before every action), auto (before anything risky, the usual choice) or acceptEdits (edits files without asking). `project_instructions`, where new projects keep their instructions: auto, sillage or repo. `project_memory`, where new projects keep their memory: sillage or native.',
+        },
+        value: { type: 'string', description: 'One of the values listed for the setting.' },
+      },
+      required: ['setting', 'value'],
+    },
+  },
+  {
+    name: 'show_interface',
+    description:
+      "Highlight a part of the Sillage interface for the person, with a short caption, in the windows where this conversation is open. Returns immediately; the highlight stays until they close it.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        element: {
+          type: 'string',
+          enum: ['rail', 'column', 'composer', 'panel', 'palette', 'menu'],
+          description: '`rail`: the bar on the far left that switches between spaces (Activity, projects, settings). `column`: the list beside it, with what the space picked in the rail holds, such as its conversations. `composer`: the message box, with the model and effort. `panel`: the button that opens the side panel (files, changes, terminal, preview). `palette`: the search, which finds projects, conversations, settings and actions (Ctrl K or ⌘ K). `menu`: the button that opens the navigation on a phone; Sillage points at it by itself when the rail or the column is not on screen.',
+        },
+        caption: { type: 'string', description: 'One or two short sentences in the person\'s language (at most 200 characters).' },
+      },
+      required: ['element', 'caption'],
     },
   },
   {
@@ -1651,6 +1726,8 @@ function personalTools() {
     TOOLS.find(tool => tool.name === 'use_browser_profile'),
     TOOLS.find(tool => tool.name === 'request_browser_signin'),
     TOOLS.find(tool => tool.name === 'request_git_access'),
+    TOOLS.find(tool => tool.name === 'propose_feature'),
+    ...(WELCOME ? TOOLS.filter(tool => WELCOME_TOOLS.has(tool.name)) : []),
     ...PERSONAL_TOOLS,
   ]
 }
@@ -1676,14 +1753,21 @@ const SESSION_ONLY_TOOLS = new Set([
   'search_skills',
   'install_skill',
   'offer_user_browser',
+  'propose_feature',
   'list_browser_profiles',
   'use_browser_profile',
   'request_browser_signin',
   'request_git_access',
+  'show_welcome_card',
+  'apply_user_setting',
+  'show_interface',
 ])
 
+/** The welcome conversation's own tools, offered there only (`WELCOME`). */
+const WELCOME_TOOLS = new Set(['show_welcome_card', 'apply_user_setting', 'show_interface'])
+
 /** Session tools a personal discussion keeps, though it runs without a project. */
-const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access'])
+const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access', 'propose_feature', ...WELCOME_TOOLS])
 
 /** Tools permitting some calls without projects. */
 const PROJECT_OPTIONAL_TOOLS = new Set(['count_active_sessions', 'read_instructions', 'edit_instructions', 'write_instructions'])
@@ -1731,7 +1815,7 @@ function globalTools() {
 /** Global call project set in `callScope().projectId` and `callScope().memoryDir`, or rejection returned unchanged. Resolve by ID, exact name, then unique approximate name; guessing between two would write to the wrong project. */
 function selectProject(name, args) {
   if (name === 'list_projects') return null
-  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access'].includes(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
+  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access', 'propose_feature'].includes(name) || WELCOME_TOOLS.has(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
     callScope().projectId = ''
     callScope().memoryDir = join(MEMORY_ROOT, 'users', USER.id)
     return null
@@ -3877,10 +3961,14 @@ async function callTool(name, args) {
     name === 'notify_user' ||
     name === 'install_mcp_server' ||
     name === 'offer_user_browser' ||
+    name === 'propose_feature' ||
     name === 'list_browser_profiles' ||
     name === 'use_browser_profile' ||
     name === 'request_browser_signin' ||
     name === 'request_git_access' ||
+    name === 'show_welcome_card' ||
+    name === 'apply_user_setting' ||
+    name === 'show_interface' ||
     name === 'search_skills' ||
     name === 'install_skill' ||
     name === 'message_session' ||
@@ -4138,7 +4226,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       ? personalTools()
       : GLOBAL
       ? globalTools()
-      : [LIST_PROJECTS, ...projectTools(TOOLS.filter((tool) => (decisions || !DECISION_TOOLS.has(tool.name)) && (notices || !NOTICE_TOOLS.has(tool.name)) && (callScope().memoryDir || !MEMORY_TOOLS.has(tool.name))))]), ...GUIDE_TOOLS]
+      : [LIST_PROJECTS, ...projectTools(TOOLS.filter((tool) => !WELCOME_TOOLS.has(tool.name) && (decisions || !DECISION_TOOLS.has(tool.name)) && (notices || !NOTICE_TOOLS.has(tool.name)) && (callScope().memoryDir || !MEMORY_TOOLS.has(tool.name))))]), ...GUIDE_TOOLS]
     send({ jsonrpc: '2.0', id: msg.id, result: { tools: tools.filter((tool) => !TOOLS_OFF.has(tool.name)) } })
     return
   }
@@ -4155,6 +4243,8 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
           ? guideTool(name, args)
           : TOOLS_OFF.has(name)
           ? { ...text(TOOL_FAMILY_OFF), isError: true }
+          : WELCOME_TOOLS.has(name) && !WELCOME
+          ? { ...text(`Tool ${name} works in the welcome conversation only.`), isError: true }
           : GLOBAL && SESSION_ONLY_TOOLS.has(name) && !(PERSONAL && PERSONAL_SESSION_TOOLS.has(name))
           ? { ...text(`Tool ${name} is unavailable outside a session: no session identity or turn to receive messages.`), isError: true }
           : (GLOBAL ? selectProject(name, args) : selectCrossProject(name, args)) || (await callTool(name, args))

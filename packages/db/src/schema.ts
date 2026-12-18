@@ -746,6 +746,13 @@ export const agentRequests = sqliteTable(
         'remove_worktree',
         // Title or hide a dev server's thread card; previews are computed in the daemon.
         'describe_preview',
+        // The welcome conversation's agent: a settings card, a setting applied in the person's
+        // place, a highlighted part of the interface (card 285).
+        'show_welcome_card',
+        'apply_user_setting',
+        'show_interface',
+        // Offers to turn on a feature the person's profile left out of their interface (card 285).
+        'propose_feature',
       ],
     }).notNull(),
     /** Tool arguments as JSON, exactly as supplied by the agent. */
@@ -1047,6 +1054,12 @@ export const conversations = sqliteTable(
      * conversations itself, together with their journals.
      */
     benchmarkId: text('benchmark_id'),
+    /**
+     * The welcome conversation, where an agent sets Sillage up with the person (card 285): a
+     * personal discussion whose agent follows the welcome plan, gets the welcome tools, and may use
+     * only Sillage's tools.
+     */
+    welcome: integer('welcome', { mode: 'boolean' }).notNull().default(false),
     /** JSON AgentConfig. */
     config: text('config').notNull(),
     status: text('status')

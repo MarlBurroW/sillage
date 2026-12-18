@@ -150,12 +150,13 @@
         "fr": "Administration"
       },
       "summary": {
-        "en": "Accounts and rights, your preferences, the database, backups and updates.",
-        "fr": "Comptes et droits, tes préférences, la base de données, les sauvegardes et les mises à jour."
+        "en": "Accounts and rights, your preferences and features, the database, backups and updates.",
+        "fr": "Comptes et droits, tes préférences et tes fonctionnalités, la base de données, les sauvegardes et les mises à jour."
       },
       "pages": [
         "users-and-permissions",
         "appearance-and-preferences",
+        "features",
         "storage-and-backup",
         "updates-and-release-notes"
       ]

@@ -19,6 +19,7 @@ import { ProjectMark } from '../ProjectMark'
 import { Tooltip } from '../ui/Tooltip'
 import { IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
 import { ColumnHead, ColumnHeading, useNavChrome } from './chrome'
+import { useFeatures } from '../../lib/features'
 import { ProjectMenuItems } from './ProjectMenuItems'
 import { SessionRow, type FavoriteMutation } from './SessionRow'
 import { RenameInput } from './shared'
@@ -146,6 +147,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
  */
 function ViewBar({ project, onWorktrees, onSettings }: { project: ProjectDto; onWorktrees: boolean; onSettings: boolean }) {
   const t = useTranslate()
+  const features = useFeatures()
   const { data: trees } = useWorktreeStatuses(project.id)
   const { data: schedules, isPending: schedulesPending } = useSchedules()
   const review = project.cardCounts.review ?? 0
@@ -166,12 +168,12 @@ function ViewBar({ project, onWorktrees, onSettings }: { project: ProjectDto; on
     : undefined
   return (
     <ul className="nav-view-bar" aria-label={t('shell.project.views')}>
-      <ViewCell to={`/p/${project.id}/board`} icon={<SquareKanban size={15} />} label={t('shell.project.board')} detail={boardDetail}
-        figure={review > 0 ? <span className="nav-view-figure" data-tone="caution">{review}</span> : open > 0 ? <span className="nav-view-figure">{open}</span> : null} />
-      {trees && trees.worktrees.length > 0 ? <ViewCell to={`/p/${project.id}#worktrees`} current={onWorktrees} icon={<FolderGit2 size={15} />} label={t('shell.project.worktrees')} detail={treesDetail}
+      {features('board') ? <ViewCell to={`/p/${project.id}/board`} icon={<SquareKanban size={15} />} label={t('shell.project.board')} detail={boardDetail}
+        figure={review > 0 ? <span className="nav-view-figure" data-tone="caution">{review}</span> : open > 0 ? <span className="nav-view-figure">{open}</span> : null} /> : null}
+      {trees && trees.worktrees.length > 0 && features('worktrees') ? <ViewCell to={`/p/${project.id}#worktrees`} current={onWorktrees} icon={<FolderGit2 size={15} />} label={t('shell.project.worktrees')} detail={treesDetail}
         figure={done > 0 ? <span className="nav-view-figure" data-tone="positive">{done}</span> : <span className="nav-view-figure">{active}</span>} /> : null}
-      <ViewCell to={`/p/${project.id}/schedules`} icon={<CalendarClock size={15} />} label={t('schedule.sidebar.heading')} detail={tasksDetail}
-        figure={tasks ? (tasks.length > 0 ? <span className="nav-view-figure">{tasks.length}</span> : null) : schedulesPending ? <Skeleton className="h-3 w-3" /> : null} />
+      {features('schedules') ? <ViewCell to={`/p/${project.id}/schedules`} icon={<CalendarClock size={15} />} label={t('schedule.sidebar.heading')} detail={tasksDetail}
+        figure={tasks ? (tasks.length > 0 ? <span className="nav-view-figure">{tasks.length}</span> : null) : schedulesPending ? <Skeleton className="h-3 w-3" /> : null} /> : null}
       {/* Members open it too: the page shows them the configuration they work under, read-only. */}
       <ViewCell to={`/p/${project.id}`} current={onSettings} icon={<SlidersHorizontal size={15} />} label={t('shell.project.settingsLine')} />
     </ul>

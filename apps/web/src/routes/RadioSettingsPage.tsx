@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { MAX_RADIO_URL_CHARS, youtubeVideoId } from '@sillage/protocol'
 import { Banner, Button, Field } from '../components/ui'
 import { SettingsForm, SettingsHeader } from '../components/settings/SettingsKit'
+import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { ApiRequestError } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { useRadioStation, useUpdateRadioUrl } from '../lib/radio'
@@ -27,6 +28,7 @@ export function RadioSettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader title={t('radio.settings.title')} description={t('radio.settings.description')} hint={t('radio.settings.url.hint')} />
+      <FeatureSwitch id="radio" />
       <SettingsForm
         title={t('radio.settings.current', { title: stationName })}
         dirty={dirty}

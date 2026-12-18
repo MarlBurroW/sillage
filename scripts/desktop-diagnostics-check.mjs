@@ -18,9 +18,10 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.waitForURL(/\/bienvenue$/, { timeout: 60000 })
-  await page.getByRole('button', { name: /Passer la visite|Skip the tour/ }).click()
-  await page.getByRole('button', { name: /Créer mon premier projet|Create my first project/ }).click()
-  await page.waitForURL(/\/projects\/new$/)
+  // The first run ends in the welcome conversation, or on the first project without a CLI.
+  await page.getByRole('button', { name: /^(Commencer|Start)$/ }).click()
+  await page.getByRole('button', { name: /^(Continuer avec |Continue with |Terminer$|Finish$)/ }).click()
+  await page.waitForURL(/\/(discussions\/[^/]+|projects\/new)$/)
   const origin = new URL(page.url()).origin
   const reportFile = join(scratch, 'report.json')
   await app.evaluate(({ dialog, BrowserWindow }, reportFile) => {

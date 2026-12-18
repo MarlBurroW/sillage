@@ -264,10 +264,10 @@ try {
   const exited = new Promise((done) => app.process().once('exit', done))
   page = await app.firstWindow({ timeout: 120_000 })
   await page.waitForURL(/\/bienvenue$/, { timeout: 60_000 })
-  await page.getByRole('button', { name: /Passer la visite|Skip the tour/ }).click()
-  await page.getByRole('heading', { level: 1, name: /C’est prêt\.|All set\./ }).waitFor()
-  await page.getByRole('button', { name: /Créer mon premier projet|Create my first project/ }).click()
-  await page.waitForURL(/\/projects\/new$/)
+  // The first run ends in the welcome conversation, or on the first project without a CLI.
+  await page.getByRole('button', { name: /^(Commencer|Start)$/ }).click()
+  await page.getByRole('button', { name: /^(Continuer avec |Continue with |Terminer$|Finish$)/ }).click()
+  await page.waitForURL(/\/(discussions\/[^/]+|projects\/new)$/)
   await page.goto(new URL('/settings/a-propos', page.url()).href)
 
   const seen = []

@@ -1,6 +1,7 @@
 import { compareCliVersions, PREFERRED_CLI_RELEASES, USER_BROWSER_AGENT_PREFIX, USER_BROWSER_CDP_PREFIX, USER_BROWSER_EXTENSION_PATH } from '@sillage/protocol'
 import { registerDiscussionRoutes } from './routes/discussions.js'
 import { registerNewsRoutes } from './routes/news.js'
+import type { NewsService } from '../news/service.js'
 import { registerRadioRoutes } from './routes/radio.js'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -67,6 +68,10 @@ import { SkillLibrary } from '../skill-library/store.js'
 import { registerSecretRoutes } from './routes/secrets.js'
 import type { SecretStore } from '../secrets/store.js'
 import { registerGitAccessRoutes, registerGitCredentialRoutes } from './routes/git-credentials.js'
+import { registerWelcomeRoutes } from './routes/welcome.js'
+import { registerFeatureProposalRoutes } from './routes/feature-proposals.js'
+import { FeatureProposals } from '../features/proposals.js'
+import { WelcomeConversations } from '../welcome/cards.js'
 import { GitAccessRequests } from '../git-credentials/access-requests.js'
 import { registerClaudeAccountRoutes } from './routes/claude-accounts.js'
 import { registerClaudeSandboxRoutes } from './routes/claude-sandbox.js'
@@ -75,6 +80,7 @@ import { registerCodexAccountRoutes } from './routes/codex-accounts.js'
 import { registerGrokAccountRoutes } from './routes/grok-accounts.js'
 import { registerAntigravityAccountRoutes } from './routes/antigravity-accounts.js'
 import { CloneJobs } from '../clone-jobs.js'
+import { detach } from '../detach.js'
 import { GitHubRepoCatalog } from '../git-credentials/github.js'
 import type { GitCredentialStore } from '../git-credentials/store.js'
 import type { ClaudeAccountStore } from '../claude-accounts/store.js'
@@ -214,6 +220,8 @@ export async function buildApp(
   mcpOAuth: McpOAuthService | null = null,
   /** The user's own browsers through the Sillage extension, and agents' offers to set one up; absent in tests that do not exercise them. */
   userBrowsers: { hub: UserBrowserHub; offers: UserBrowserOffers } | null = null,
+  /** Shared with agents turning the news on at the person's request; built here when absent (tests). */
+  newsService: NewsService | null = null,
 ): Promise<FastifyInstance> {
   const oauth = mcpOAuth ?? new McpOAuthService(ctx.db, randomBytes(32), secrets)
   const app = Fastify({
@@ -373,6 +381,10 @@ export async function buildApp(
   registerGitCredentialRoutes(app, gitCredentials, repoCatalog)
   // Stateless beside the agent-side instance in main.ts: the open request lives in the journal.
   registerGitAccessRoutes(app, ctx, { log, requests: new GitAccessRequests(log, sessions, gitCredentials), credentials: gitCredentials, catalog: repoCatalog })
+  // Stateless too: a welcome conversation's open cards live in its journal.
+  registerWelcomeRoutes(app, ctx, new WelcomeConversations(ctx, log, sessions, registry, INSTANCE_PROFILE))
+  // So do agents' offers to turn a feature on.
+  registerFeatureProposalRoutes(app, ctx, new FeatureProposals(ctx.db, log, INSTANCE_PROFILE, { settingsChanged: (userId) => notifications.settingsChanged(userId) }))
   const claudeHostStatus = new ClaudeHostStatus(ctx.db, () => registry.adapter('claude').cli.executable(), notifications, undefined, ctx.config.agents.claude.enabled)
   app.addHook('onReady', async () => { claudeHostStatus.start(app.log) })
   app.addHook('onClose', async () => { claudeHostStatus.stop() })
@@ -421,8 +433,12 @@ export async function buildApp(
   registerActionRoutes(app, ctx, sessions, actions)
   registerSttRoutes(app, ctx, secrets)
   registerVoiceRoutes(app, ctx, secrets)
-  registerUserSettingsRoutes(app, ctx, { appearanceChanged: (userId) => userBrowsers?.hub.themeChanged(userId) })
-  registerNewsRoutes(app, ctx)
+  const news = registerNewsRoutes(app, ctx, newsService ?? undefined)
+  registerUserSettingsRoutes(app, ctx, {
+    appearanceChanged: (userId) => userBrowsers?.hub.themeChanged(userId),
+    newsEnabled: () => detach(news.refreshSubscribed(), 'news refresh'),
+    userBrowserOff: (userId) => userBrowsers?.hub.switchedOff(userId),
+  })
   registerRadioRoutes(app, ctx)
   // One release check shared by About and the update notice: GitHub allows 60 unauthenticated requests an hour.
   const releases = new ReleaseChecker()

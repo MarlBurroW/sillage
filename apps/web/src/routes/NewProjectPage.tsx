@@ -63,7 +63,7 @@ function useVisibilityOptions(): SelectOption<Visibility>[] {
 export function NewProjectPage() {
   const t = useTranslate()
   // Common case first: a new project needs only a name. A link may open another source directly,
-  // as the first-run tour does for the sample project.
+  // as the welcome conversation's recap does for the sample project.
   const [params] = useSearchParams()
   const requested = params.get('mode')
   const [mode, setMode] = useState<CreateMode>(isCreateMode(requested) ? requested : 'new')

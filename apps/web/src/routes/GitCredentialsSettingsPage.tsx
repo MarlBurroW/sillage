@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { GitCredential } from '@sillage/protocol'
 import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { ApiRequestError } from '../lib/api'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
@@ -29,21 +30,7 @@ const errorOf = (error: unknown): string | null =>
 export function GitCredentialsSettingsPage() {
   const t = useTranslate()
   const { data } = useGitCredentials()
-  const putCredential = usePutGitCredential()
-
   const [adding, setAdding] = useState(false)
-  const [host, setHost] = useState(GITHUB_HOST)
-  const [username, setUsername] = useState('x-access-token')
-  const [token, setToken] = useState('')
-
-  const openForm = () => {
-    setHost(GITHUB_HOST)
-    setUsername('x-access-token')
-    setToken('')
-    putCredential.reset()
-    setAdding(true)
-  }
-
   const credentials = data?.credentials ?? []
 
   return (
@@ -52,8 +39,9 @@ export function GitCredentialsSettingsPage() {
         title={t('gitCredentials.section.title')}
         description={t('gitCredentials.section.description')}
         hint={t('gitCredentials.banner')}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('gitCredentials.create.open')}</Button>}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding(true)}>{t('gitCredentials.create.open')}</Button>}
       />
+      <FeatureSwitch id="git" />
 
       {credentials.length === 0 ? (
         <EmptyState icon={<KeyRound size={22} />} title={t('gitCredentials.empty.title')} description={t('gitCredentials.empty.description')} />
@@ -63,53 +51,81 @@ export function GitCredentialsSettingsPage() {
         </SettingsGroup>
       )}
 
-      <FormDialog
-        open={adding}
-        onOpenChange={setAdding}
-        title={t('gitCredentials.create.title')}
-        submitLabel={putCredential.isPending ? t('gitCredentials.create.pending') : t('gitCredentials.create.action')}
-        busy={putCredential.isPending}
-        submitDisabled={!host.trim() || !username.trim() || !token}
-        onSubmit={() => putCredential.mutate(
-          { host: host.trim().toLowerCase(), username: username.trim(), token },
-          { onSuccess: () => setAdding(false) },
-        )}
-      >
-        <Field
-          label={t('gitCredentials.host.label')}
-          hint={t('gitCredentials.host.hint')}
-          value={host}
-          onChange={(event) => setHost(event.target.value)}
-          pattern="[A-Za-z0-9.\-]+"
-          autoCapitalize="none"
-          autoCorrect="off"
-          autoFocus
-          required
-        />
-        <Field
-          label={t('gitCredentials.username.label')}
-          hint={t('gitCredentials.username.hint')}
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          autoCapitalize="none"
-          autoCorrect="off"
-          required
-        />
-        <Field
-          label={t('gitCredentials.token.label')}
-          hint={t('gitCredentials.token.hint')}
-          type="password"
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-          // The browser password manager has nothing to save here.
-          autoComplete="off"
-          required
-        />
-        {/* A warning, kept beside the token rather than behind an icon: this is where its scope is decided. */}
-        <Banner tone="caution">{t('gitCredentials.trustModel')}</Banner>
-        {errorOf(putCredential.error) ? <Banner>{errorOf(putCredential.error)}</Banner> : null}
-      </FormDialog>
+      <AddGitCredentialDialog open={adding} onOpenChange={setAdding} />
     </div>
+  )
+}
+
+/** Adds or replaces the token of one host: from this page, and from the Git feature's setup window. */
+export function AddGitCredentialDialog({ open, onOpenChange, onAdded }: { open: boolean; onOpenChange: (open: boolean) => void; onAdded?: (host: string) => void }) {
+  const t = useTranslate()
+  const putCredential = usePutGitCredential()
+  const [host, setHost] = useState(GITHUB_HOST)
+  const [username, setUsername] = useState('x-access-token')
+  const [token, setToken] = useState('')
+
+  // A fresh form at every opening.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setHost(GITHUB_HOST)
+      setUsername('x-access-token')
+      setToken('')
+      putCredential.reset()
+    }
+  }
+
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('gitCredentials.create.title')}
+      submitLabel={putCredential.isPending ? t('gitCredentials.create.pending') : t('gitCredentials.create.action')}
+      busy={putCredential.isPending}
+      submitDisabled={!host.trim() || !username.trim() || !token}
+      onSubmit={() => {
+        const target = host.trim().toLowerCase()
+        putCredential.mutate(
+          { host: target, username: username.trim(), token },
+          { onSuccess: () => { onOpenChange(false); onAdded?.(target) } },
+        )
+      }}
+    >
+      <Field
+        label={t('gitCredentials.host.label')}
+        hint={t('gitCredentials.host.hint')}
+        value={host}
+        onChange={(event) => setHost(event.target.value)}
+        pattern="[A-Za-z0-9.\-]+"
+        autoCapitalize="none"
+        autoCorrect="off"
+        autoFocus
+        required
+      />
+      <Field
+        label={t('gitCredentials.username.label')}
+        hint={t('gitCredentials.username.hint')}
+        value={username}
+        onChange={(event) => setUsername(event.target.value)}
+        autoCapitalize="none"
+        autoCorrect="off"
+        required
+      />
+      <Field
+        label={t('gitCredentials.token.label')}
+        hint={t('gitCredentials.token.hint')}
+        type="password"
+        value={token}
+        onChange={(event) => setToken(event.target.value)}
+        // The browser password manager has nothing to save here.
+        autoComplete="off"
+        required
+      />
+      {/* A warning, kept beside the token rather than behind an icon: this is where its scope is decided. */}
+      <Banner tone="caution">{t('gitCredentials.trustModel')}</Banner>
+      {errorOf(putCredential.error) ? <Banner>{errorOf(putCredential.error)}</Banner> : null}
+    </FormDialog>
   )
 }
 

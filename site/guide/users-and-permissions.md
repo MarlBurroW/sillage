@@ -15,7 +15,7 @@ On Server, several people can use one Sillage instance, each with their own acco
 
 ## Server and Desktop
 
-Server is a service on a host you control, with as many accounts as you create. The first account, created by the setup tour when the instance starts, is an administrator. There is no open sign-up.
+Server is a service on a host you control, with as many accounts as you create. The first account, created by the first run when the instance starts, is an administrator. There is no open sign-up.
 
 Desktop is for one person. It has a single account, an administrator, opened by the launcher: no password, no sign-in page, no account list, and no sharing of projects. Everything on this page about creating accounts and sharing applies to Server only. See [desktop-or-server](desktop-or-server.md).
 
@@ -41,7 +41,7 @@ Settings sections that only administrators can use, such as storage or accounts,
 4. Choose the **Role**: **Member** (access to shared projects) or **Administrator**.
 5. Click **Create account** and give the person their username and password.
 
-On first sign-in, the person goes through their own first-run tour. It opens on **Your account**, where they can replace the temporary password with their own.
+On first sign-in, the person goes through their own first run. It opens on **Your account**, where they can replace the temporary password with their own.
 
 ## Edit, promote or delete an account
 

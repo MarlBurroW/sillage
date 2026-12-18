@@ -1,0 +1,252 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/features.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Choisir les fonctionnalités de ton interface: guide de Sillage</title>
+  <meta name="description" content="Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/features.html">
+  <link rel="alternate" type="text/markdown" href="features.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/features.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/features.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/features.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=trace-4">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Choisir les fonctionnalités de ton interface">
+  <meta property="og:description" content="Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/features.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=trace-4" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-1" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/features.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero" data-section="admin">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-admin">Administration</a></p>
+          <h1>Choisir les fonctionnalités de ton interface</h1>
+          <p class="lede">Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.</p>
+          
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Où le trouver</span><span>Desktop et Server</span></button>
+          <div id="guide-facts">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Fonctionnalités</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Chaque compte choisit les siennes. Brancher un service de parole et allumer le navigateur des agents pour l’instance reviennent aux administrateurs.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+          </div>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide">
+        <div class="guide-search-slot"></div>
+        <details class="guide-nav-fold" name="guide-menu"><summary>Guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group" open><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="features.html" aria-current="page">Fonctionnalités</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details>
+        <details class="guide-section-fold" name="guide-menu"><summary>Sur cette page</summary><ol><li><a href="#demander-une-fonctionnalite-a-un-agent">Demander une fonctionnalité à un agent</a></li><li><a href="#allumer-ou-eteindre-une-fonctionnalite">Allumer ou éteindre une fonctionnalité</a></li><li><a href="#ce-qu-un-interrupteur-retire">Ce qu’un interrupteur retire</a></li><li><a href="#configurer-une-fonctionnalite-quand-tu-l-allumes">Configurer une fonctionnalité quand tu l’allumes</a></li></ol></details>
+        <div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group" open><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="features.html" aria-current="page">Fonctionnalités</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div>
+      </nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Sillage fait beaucoup de choses, et tu n’as peut-être pas besoin de tout. Éteins ce dont tu ne te sers pas : ça quitte ton interface, palette de commandes comprise, et ça revient quand tu le rallumes. Chaque compte fait ses choix : une autre personne sur la même instance garde les siens.</p>
+<p>Tant que tu ne touches pas à un interrupteur, le profil que tu donnes dans la <a href="getting-started.html#la-discussion-de-bienvenue">discussion de bienvenue</a> décide : un développeur a presque tout, une personne qui n’est pas technique a une interface plus légère. La discussion te montre la liste complète, avec ce que ton profil a laissé de côté en grisé ; il n’y a rien à décider. Pour un compte qui n’est pas passé par elle, tout est allumé.</p>
+<h2 id="demander-une-fonctionnalite-a-un-agent" data-alternate="ask-an-agent-for-a-feature">Demander une fonctionnalité à un agent<a class="anchor" href="#demander-une-fonctionnalite-a-un-agent" aria-label="Lien vers cette section">#</a></h2>
+<p>Demande à n’importe quel agent d’allumer une fonctionnalité, avec tes mots : elle s’allume tout de suite, et une carte dans la conversation le confirme, avec <span class="ui-path"><span class="ui">À configurer</span></span> s’il lui manque encore quelque chose. Ça vaut aussi pour la veille IA et la reprise après une limite d’usage, tant qu’une autre fonctionnalité est encore éteinte ; une fois tout le reste allumé, allume ces deux-là dans leurs propres réglages.</p>
+<p>Quand une fonctionnalité que ton profil a laissée de côté aiderait pour ce que tu demandes, l’agent peut aussi te la proposer sur une carte, avec une phrase qui dit pourquoi. <span class="ui-path"><span class="ui">Activer</span></span> l’allume et ouvre ce dont elle a encore besoin, s’il manque quelque chose. <span class="ui-path"><span class="ui">Refuser</span></span> la laisse éteinte, et aucun agent ne te la propose plus. Une fonctionnalité que tu as éteinte toi-même ne t’est jamais proposée, mais tu peux toujours la demander.</p>
+<h2 id="allumer-ou-eteindre-une-fonctionnalite" data-alternate="turn-a-feature-on-or-off">Allumer ou éteindre une fonctionnalité<a class="anchor" href="#allumer-ou-eteindre-une-fonctionnalite" aria-label="Lien vers cette section">#</a></h2>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Fonctionnalités</span></span>.</li>
+<li>Choisis un onglet : <span class="ui-path"><span class="ui">Espaces</span></span>, <span class="ui-path"><span class="ui">Conversations</span></span>, <span class="ui-path"><span class="ui">Projets</span></span> ou <span class="ui-path"><span class="ui">Arrière-plan</span></span>.</li>
+<li>Bascule l’interrupteur sur la ligne de la fonctionnalité.</li>
+</ol>
+<p>L’icône de curseurs sur une ligne ouvre les réglages propres à la fonctionnalité, qui restent dans <span class="ui-path"><span class="ui">Réglages</span></span> quand elle est éteinte. Quand ces réglages sont les tiens (voix, radio, veille, accès git, ton navigateur, notifications, limites d’usage), leur page porte le même interrupteur.</p>
+<h2 id="ce-qu-un-interrupteur-retire" data-alternate="what-a-switch-removes">Ce qu’un interrupteur retire<a class="anchor" href="#ce-qu-un-interrupteur-retire" aria-label="Lien vers cette section">#</a></h2>
+<p>Un interrupteur ne change que ton interface : les agents gardent leurs outils. Trois font exception, parce qu’ils agissent pour toi : <span class="ui-path"><span class="ui">Ton navigateur</span></span>, <span class="ui-path"><span class="ui ui-long">Notifications sur tes appareils</span></span> et <span class="ui-path"><span class="ui ui-long">Reprise après une limite d’usage</span></span>.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Fonctionnalité</th>
+<th>Quand elle est éteinte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Benchmarks</span></span>, <span class="ui-path"><span class="ui">Consommation</span></span>, <span class="ui-path"><span class="ui">Services</span></span>, <span class="ui-path"><span class="ui">Ressources</span></span></th>
+<td>Leur entrée quitte le rail, et leurs commandes quittent la palette.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Radio</span></span></th>
+<td>Son bouton quitte le rail et la musique s’arrête.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Voix</span></span></th>
+<td>Le composeur perd la dictée et le mode vocal.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Veille IA</span></span></th>
+<td>Plus de titres pendant qu’un agent travaille.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Exporter et partager</span></span>, <span class="ui-path"><span class="ui">Continuer dans un autre CLI</span></span>, <span class="ui-path"><span class="ui">Questions en aparté</span></span>, <span class="ui-path"><span class="ui">Compacter le contexte</span></span></th>
+<td>L’en-tête de la conversation et la palette ne les proposent plus.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Serveurs MCP</span></span>, <span class="ui-path"><span class="ui">Skills</span></span></th>
+<td>Leurs contrôles quittent le composeur, le panneau et la palette.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Board</span></span></th>
+<td>Le board quitte la colonne du projet, et les cartes quittent les conversations et la palette.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Automatisations</span></span>, <span class="ui-path"><span class="ui">Worktrees</span></span></th>
+<td>Leur vue quitte la colonne du projet. Une nouvelle conversation ne propose plus de worktree.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Git</span></span>, <span class="ui-path"><span class="ui">Terminaux et actions</span></span>, <span class="ui-path"><span class="ui">Aperçus</span></span>, <span class="ui-path"><span class="ui">Navigateur des agents</span></span>, <span class="ui-path"><span class="ui">Agents et tâches de fond</span></span></th>
+<td>Leur onglet quitte le panneau. Les actions du projet partent avec les terminaux.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Ton navigateur</span></span></th>
+<td>Les agents perdent tout de suite l’accès à ton navigateur, même dans une session déjà lancée, et les onglets qu’ils tenaient te reviennent, toujours ouverts.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui ui-long">Notifications sur tes appareils</span></span></th>
+<td>Tes appareils ne reçoivent plus de notifications système. Les notifications dans Sillage restent.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui ui-long">Reprise après une limite d’usage</span></span></th>
+<td>Une session arrêtée par une limite d’usage attend que tu la relances.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Sur Desktop, <span class="ui-path"><span class="ui ui-long">Notifications sur tes appareils</span></span> n’apparaît pas : les notifications push n’existent que sur Server.</p>
+<h2 id="configurer-une-fonctionnalite-quand-tu-l-allumes" data-alternate="set-up-a-feature-when-you-turn-it-on">Configurer une fonctionnalité quand tu l’allumes<a class="anchor" href="#configurer-une-fonctionnalite-quand-tu-l-allumes" aria-label="Lien vers cette section">#</a></h2>
+<p>Certaines fonctionnalités ont besoin de quelque chose pour marcher. Quand tu en allumes une sans ça, une fenêtre te le demande tout de suite. Ferme-la pour le faire plus tard : <span class="ui-path"><span class="ui">À configurer</span></span> sur la ligne de la fonctionnalité la rouvre.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Fonctionnalité</th>
+<th>Ce qu’elle demande</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Voix</span></span></th>
+<td>Un service de parole, qu’un administrateur branche pour toute l’instance. Voir <a href="voice.html">mode vocal</a>.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Git</span></span></th>
+<td>Un jeton pour ta forge, pour que les agents puissent pousser. Voir <a href="secrets-and-git.html">secrets et accès git</a>.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui ui-long">Notifications sur tes appareils</span></span></th>
+<td>Cet appareil, inscrit aux notifications. Voir <a href="activity-and-notifications.html">activité et notifications</a>.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Ton navigateur</span></span></th>
+<td>L’extension Sillage, installée et liée dans ton navigateur. Voir <a href="browsers.html">navigateurs</a>.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Navigateur des agents</span></span></th>
+<td>Les outils de navigateur, qu’un administrateur allume pour l’instance. Voir <a href="agent-tools.html">outils des agents</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>La même fenêtre s’ouvre depuis la carte d’un agent. Quand une limite d’usage arrête une de tes sessions alors que <span class="ui-path"><span class="ui ui-long">Reprise après une limite d’usage</span></span> est éteinte, l’avis dans le fil propose <span class="ui-path"><span class="ui ui-long">Reprendre tout seul la prochaine fois</span></span>, qui l’allume avec ses réglages par défaut. Voir <a href="usage-limits.html">limites d’usage</a>.</p>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="getting-started.html"><strong>Démarrer avec Sillage</strong><span>De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.</span></a><a href="appearance-and-preferences.html"><strong>Régler ton apparence et tes préférences personnelles</strong><span>Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.</span></a><a href="voice.html"><strong>Parler à un agent en mode vocal</strong><span>Parle à une conversation et écoute ses réponses lues à voix haute, les mains libres, sur ton téléphone dans la rue comme à ton bureau.</span></a><a href="secrets-and-git.html"><strong>Stocker des secrets et donner un accès Git aux agents</strong><span>Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.</span></a><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a><a href="browsers.html"><strong>Donner un navigateur aux agents</strong><span>Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.</span></a><a href="agent-tools.html"><strong>Choisir les outils que Sillage donne à tes agents</strong><span>Active ou coupe les familles d’outils de Sillage pour toute l’instance et pour chaque projet, et sache quels outils restent toujours actifs.</span></a><a href="usage-limits.html"><strong>Gérer les limites d’abonnement et reprendre après elles</strong><span>Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="appearance-and-preferences.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Régler ton apparence et tes préférences personnelles</strong></a><a class="guide-pager-next" href="storage-and-backup.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Garder la base légère et sauvegarder ton espace de travail</strong></a></nav>
+          <p class="guide-tools"><a href="features.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/features.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#demander-une-fonctionnalite-a-un-agent">Demander une fonctionnalité à un agent</a></li><li><a href="#allumer-ou-eteindre-une-fonctionnalite">Allumer ou éteindre une fonctionnalité</a></li><li><a href="#ce-qu-un-interrupteur-retire">Ce qu’un interrupteur retire</a></li><li><a href="#configurer-une-fonctionnalite-quand-tu-l-allumes">Configurer une fonctionnalité quand tu l’allumes</a></li></ol></div></aside>
+    </div>
+  </main>
+  <button type="button" class="guide-search-open" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg> <span>Rechercher dans le guide</span> <kbd></kbd></button>
+  <dialog class="guide-search" aria-label="Rechercher dans le guide">
+    <div class="guide-query">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="search" role="combobox" aria-controls="guide-results" aria-expanded="false" aria-autocomplete="list" aria-label="Rechercher dans le guide" placeholder="Rechercher dans le guide" autofocus autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button type="button" data-dialog-close>Fermer</button>
+    </div>
+    <p class="guide-search-status" role="status" aria-live="polite"></p>
+    <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
+    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+  </dialog>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/features.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

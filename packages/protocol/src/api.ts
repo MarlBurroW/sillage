@@ -591,6 +591,8 @@ export interface ConversationDto {
   scheduleId: string | null
   /** Benchmark whose run this is, or null. Same grouping role as `scheduleId`, among discussions. */
   benchmarkId: string | null
+  /** The welcome conversation, where an agent sets Sillage up with the person. */
+  welcome: boolean
 }
 
 export interface JournalPageDto {

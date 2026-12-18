@@ -29,6 +29,7 @@ import { MobileNavigationButton } from '../../components/MobileNavigation'
 import { PanelToggle } from '../../components/panel/PanelToggle'
 import { Tooltip, TooltipProvider } from '../../components/ui/Tooltip'
 import { IconButton, cx } from '../../components/ui'
+import { useFeatures } from '../../lib/features'
 import { useTranslate } from '../../lib/i18n'
 import { setPanelOpen } from '../../lib/panel'
 import type { Signal, SignalKind } from '../../lib/signals'
@@ -86,6 +87,7 @@ export function ConversationHeader({
   onClose?: () => void
 }) {
   const t = useTranslate()
+  const features = useFeatures()
 
   return (
     <header
@@ -192,9 +194,11 @@ export function ConversationHeader({
               <MessageCircleQuestion size={18} className={cx(dialogs.sideQuestionOpen && 'text-accent')} />
             </IconButton>
           ) : null}
-          {isOwner && <IconButton label={t('export.title')} onClick={() => dialogs.setExportOpen(true)}>
-            <Share2 size={18} />
-          </IconButton>}
+          {isOwner && features('sharing') ? (
+            <IconButton label={t('export.title')} onClick={() => dialogs.setExportOpen(true)}>
+              <Share2 size={18} />
+            </IconButton>
+          ) : null}
           {canCompact ? (
             <IconButton
               label={compactBusy
@@ -215,9 +219,11 @@ export function ConversationHeader({
               <FolderPlus size={18} />
             </IconButton>
           ) : null}
-          <IconButton label={t('conversation.handoff.menu')} onClick={() => dialogs.setHandoffOpen(true)}>
-            <ArrowRightLeft size={18} />
-          </IconButton>
+          {features('handoff') ? (
+            <IconButton label={t('conversation.handoff.menu')} onClick={() => dialogs.setHandoffOpen(true)}>
+              <ArrowRightLeft size={18} />
+            </IconButton>
+          ) : null}
           {canMove ? (
             <IconButton label={t('conversation.move.title')} onClick={() => dialogs.setMoveProjectOpen(true)}>
               <FolderInput size={18} />
@@ -227,7 +233,7 @@ export function ConversationHeader({
            * Direct access to the card: with one, it toggles the panel's Card tab; without,
            * it attaches the session to one. Readers who cannot attach only see it with a card.
            */}
-          {conversation.projectId && (conversation.card || isOwner) ? (
+          {conversation.projectId && (conversation.card || isOwner) && features('board') ? (
             <IconButton
               label={conversation.card
                 ? t(cardShown ? 'conversation.card.hide' : 'conversation.card.show', { number: conversation.card.number })
@@ -242,7 +248,7 @@ export function ConversationHeader({
             </IconButton>
           ) : null}
 
-          {conversation.projectId ? <ActionsLauncher projectId={conversation.projectId} conversationId={conversationId} /> : null}
+          {conversation.projectId && features('terminals') ? <ActionsLauncher projectId={conversation.projectId} conversationId={conversationId} /> : null}
           {onClose ? null : <ConcentrationButton />}
         </div>
         {/*

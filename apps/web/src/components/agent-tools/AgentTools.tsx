@@ -63,8 +63,8 @@ function GroupHeading({ group }: { group: 'builtin' | 'extra' | 'scope' }) {
   return <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">{t(`agentTools.group.${group}`)}</h3>
 }
 
-/** The instance's stored choices and how to write one, for both the settings page and the first-run step. */
-function useInstanceAgentTools() {
+/** The instance's stored choices and how to write one, for the settings page, the first-run step and the welcome conversation. */
+export function useInstanceAgentTools() {
   const { data: settings } = useAppSettings()
   const update = useUpdateAppSettings()
   const stored = settings?.agentTools ?? {}
@@ -150,7 +150,7 @@ export function AgentToolsSettingsPage() {
  * What the browser family needs on this machine. Sessions only receive the browser tools once both
  * parts are there, so the switch alone never promises tools that would fail.
  */
-function BrowserInstall() {
+export function BrowserInstall() {
   const t = useTranslate()
   const { data: status } = useBrowserStatus()
   const install = useInstallBrowser()

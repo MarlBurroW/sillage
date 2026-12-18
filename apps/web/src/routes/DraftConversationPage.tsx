@@ -23,6 +23,7 @@ import { AccountChoice } from '../components/chat/AccountChoice'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { Banner, Button, IconButton, cx } from '../components/ui'
 import { WorktreeSelect } from '../components/WorktreeSelect'
+import { useFeatures } from '../lib/features'
 import { useCards } from '../lib/cards'
 import { startingConfig } from '../lib/card-launch'
 import {
@@ -50,7 +51,6 @@ import { moveVoice, useVoiceTarget } from '../lib/voice/target'
 import { TopicSelect } from '../components/TopicSelect'
 import { ActionsLauncher } from '../components/actions/ActionsLauncher'
 import { PanelToggle } from '../components/panel/PanelToggle'
-import { tourAnchor } from '../components/tour/steps'
 
 const SidePanel = lazyWithReload(() =>
   import('../components/panel/SidePanel').then((m) => ({ default: m.SidePanel })),
@@ -128,6 +128,7 @@ export function DraftConversationPage() {
   const [chosenAgent, setChosenAgent] = useState<AgentKind | null>(null)
   const { data: availability } = useAgentAvailability()
   const t = useTranslate()
+  const features = useFeatures()
   // Account-hidden CLIs are neither offered for installation nor selectable while
   // missing: Claude-only users should not have to skip past them.
   const hiddenAgents = useHiddenAgents()
@@ -371,7 +372,7 @@ export function DraftConversationPage() {
           </div>
 
           {/* Native radio buttons inside the tiles: arrow keys move between agents. */}
-          <fieldset className="flex flex-col gap-1.5" {...tourAnchor('agent')}>
+          <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 text-xs font-medium text-ink-soft">{t('draft.cli.legend')}</legend>
             <AgentTiles
               name="draft-agent"
@@ -434,7 +435,7 @@ export function DraftConversationPage() {
             </div>
           ) : null}
 
-          {projectId ? (
+          {projectId && features('worktrees') ? (
             <WorktreeSelect
               projectId={projectId}
               value={effectiveWorktreeId}

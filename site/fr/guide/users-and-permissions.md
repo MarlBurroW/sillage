@@ -15,7 +15,7 @@ Sur Server, plusieurs personnes peuvent utiliser une même instance de Sillage, 
 
 ## Server et Desktop
 
-Server est un service sur un hôte que tu contrôles, avec autant de comptes que tu en crées. Le premier compte, créé par la visite de configuration au démarrage de l’instance, est administrateur. Il n’y a pas d’inscription libre.
+Server est un service sur un hôte que tu contrôles, avec autant de comptes que tu en crées. Le premier compte, créé par le premier lancement au démarrage de l’instance, est administrateur. Il n’y a pas d’inscription libre.
 
 Desktop est pensé pour une seule personne. Il a un compte unique, administrateur, ouvert par le lanceur : pas de mot de passe, pas de page de connexion, pas de liste de comptes, et pas de partage de projets. Tout ce que cette page dit sur la création de comptes et le partage ne vaut que pour Server. Voir [desktop-or-server](desktop-or-server.md).
 
@@ -41,7 +41,7 @@ Les sections de réglages que seuls les administrateurs peuvent utiliser, comme 
 4. Choisis le **Rôle** : **Membre** (accès aux projets partagés) ou **Administrateur**.
 5. Clique sur **Créer le compte** et transmets à la personne son nom d’utilisateur et son mot de passe.
 
-À sa première connexion, la personne passe par sa propre visite de démarrage. Elle s’ouvre sur **Ton compte**, où elle peut remplacer le mot de passe provisoire par le sien.
+À sa première connexion, la personne passe par son propre premier lancement. Il s’ouvre sur **Ton compte**, où elle peut remplacer le mot de passe provisoire par le sien.
 
 ## Modifier, promouvoir ou supprimer un compte
 

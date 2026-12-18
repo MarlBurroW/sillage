@@ -652,6 +652,61 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     requestId: z.string(),
     outcome: z.enum(['added', 'dismissed']),
   }),
+  /**
+   * A settings card of the welcome conversation (`welcome.ts`): posted by Sillage when the
+   * conversation opens (the profile), then by the agent through `show_welcome_card`. The person
+   * answers on the card, and the answer reaches the agent as their message.
+   */
+  z.object({
+    type: z.literal('welcome.card_requested'),
+    requestId: z.string(),
+    /**
+     * One of `WELCOME_CARDS`, as a plain string: a card removed later must not make the journal
+     * unreadable, and the interface skips what it does not know.
+     */
+    card: z.string(),
+    /** The agent's draft, for the personal instructions card. */
+    content: z.string().nullable().default(null),
+    /** Posted by Sillage as the conversation opens, under its greeting, before any agent runs. */
+    opening: z.boolean().default(false),
+  }),
+  z.object({
+    type: z.literal('welcome.card_resolved'),
+    requestId: z.string(),
+    /** `superseded` when the agent showed another card before this one was answered. */
+    outcome: z.enum(['answered', 'skipped', 'superseded']),
+    /** What the person told the agent, when anything. */
+    summary: z.string().nullable().default(null),
+  }),
+  /**
+   * An agent offers to turn on a feature off in the person's interface (`propose_feature`, card
+   * 285): one they never switched off themselves. The owner turns it on from the card, or declines,
+   * which switches it off for good; the agent is not told, it goes on with its turn.
+   */
+  z.object({
+    type: z.literal('feature.proposed'),
+    requestId: z.string(),
+    /** A `FeatureId`, as a plain string: a feature removed later must not break the journal. */
+    feature: z.string(),
+    /** The agent's sentence on what it would help with, shown on the card. */
+    reason: z.string().nullable().default(null),
+  }),
+  z.object({
+    type: z.literal('feature.proposal_resolved'),
+    requestId: z.string(),
+    outcome: z.enum(['accepted', 'declined']),
+  }),
+  /**
+   * An agent turned a feature on because the person asked for it in their own words
+   * (`propose_feature` with `asked`). Already on: the card only says so and offers what it still
+   * needs.
+   */
+  z.object({
+    type: z.literal('feature.enabled'),
+    requestId: z.string(),
+    /** A `FeatureId`, as a plain string, like `feature.proposed`. */
+    feature: z.string(),
+  }),
 
   /**
    * An agent proposes a skill from a git repository through the Sillage tool `install_skill`.

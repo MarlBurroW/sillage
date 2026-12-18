@@ -66,7 +66,7 @@ Les sons jouent pour ce qui se passe loin de la conversation que tu regardes. **
 
 ## Radio
 
-L’interrupteur de la radio dans le rail joue Claude FM, un flux de musique en direct, jusqu’à ce que tu l’arrêtes. Pour jouer autre chose, ouvre **Réglages › Radio**, colle le lien d’une vidéo ou d’un direct YouTube (youtube.com/watch, youtube.com/live ou youtu.be) et enregistre. **Revenir à Claude FM** ramène Claude FM.
+L’interrupteur de la radio dans le rail joue Claude FM, un flux de musique en direct, jusqu’à ce que tu l’arrêtes. Pour jouer autre chose, ouvre **Réglages › Radio**, colle le lien d’une vidéo ou d’un direct YouTube (youtube.com/watch, youtube.com/live ou youtu.be) et enregistre. **Revenir à Claude FM** ramène Claude FM. Pour retirer la radio du rail, éteins-la dans les [fonctionnalités](features.md).
 
 ## L’actualité pendant que les agents travaillent
 

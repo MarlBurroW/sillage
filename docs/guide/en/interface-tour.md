@@ -3,13 +3,13 @@ title: Find your way around the interface
 nav: The interface
 summary: The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.
 editions: [desktop, server]
-where: ["{{ui:tour.step.rail.title}}", "{{ui:tour.step.column.title}}", "{{ui:tour.step.panel.title}}", "{{ui:tour.step.palette.title}}", "{{ui:settings.title > settings.section.about > about.tour.interface}} | /settings/a-propos"]
+where: ["{{ui:tour.step.rail.title}}", "{{ui:tour.step.column.title}}", "{{ui:tour.step.panel.title}}", "{{ui:tour.step.palette.title}}"]
 keywords: [layout, navigation, sidebar, menu, shortcuts, keyboard, phone, mobile, search, map, where is]
 features: [command-palette, onboarding]
 related: [getting-started, conversations, composer-and-status-line, projects, find-your-work, activity-and-notifications, files-editor-git, appearance-and-preferences]
 ---
 
-Sillage's navigation has two levels. The **rail**, a narrow strip on the left, picks a space. The **column** next to it lists what that space holds. The page itself, usually a conversation, fills the rest, with an optional **panel** on its right. This page names each part, as the first-run interface tour does.
+Sillage's navigation has two levels. The **rail**, a narrow strip on the left, picks a space. The **column** next to it lists what that space holds. The page itself, usually a conversation, fills the rest, with an optional **panel** on its right. This page names each part, as the welcome conversation's agent does when it points at one.
 
 ## The rail
 
@@ -109,6 +109,6 @@ A project's settings are separate: open the project's {{ui:shell.project.setting
 
 There is no rail on screen. The menu button at the top left ({{ui:shell.nav.open}}) opens a drawer holding the rail and the column. Choosing a space with a list keeps the drawer open on it; choosing a session or a tool page closes it. The panel covers the page instead of sitting beside it.
 
-## Replay the tours
+## Have a part pointed out
 
-{{ui:settings.title > settings.section.about > about.tour.title}} has two buttons: {{ui:about.tour.replay}} for the guided setup, and {{ui:about.tour.interface}} for the bubbles that point at the rail, the column, the agent choice, the composer, the panel and the palette. Neither undoes anything you set. The bubbles show once, the first time a conversation's composer is on screen after the setup; a step whose element is not on screen is left out.
+In the welcome conversation, ask the agent where something is: it can point at the rail, the column, the composer, the panel or the palette, which then stands out with a short caption. On a phone, it points at the menu button that opens the rail and the column. {{ui:settings.title > settings.section.about > about.tour.welcome}} opens a new welcome conversation; nothing you set is undone. See [getting-started](getting-started.md).

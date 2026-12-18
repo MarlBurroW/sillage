@@ -26,6 +26,20 @@ test('calls awaiting a decision keep their own row between folding calls', () =>
   }
 })
 
+// Opus 5.5 wrote after each of four cards in a real welcome run, though told to stop: the card
+// still closes its turn, and keeps that place once answered.
+test('a welcome card closes its turn, under what the agent wrote after it', () => {
+  const message = (id: string, role: 'user' | 'assistant') =>
+    ({ kind: 'message', id, role, ts: 0, seq: 0, blocks: [{ type: 'text', text: id }], streamingText: '', streamingThinking: '', parentToolCallId: null }) as unknown as ChatItem
+  const card = (id: string, status: string) =>
+    ({ kind: 'welcome_card', id, card: 'appearance', content: null, opening: false, status, summary: null }) as unknown as ChatItem
+  const keys = (items: ChatItem[]) => buildRows(items).map((row) => row.key)
+  assert.deepEqual(keys([message('intro', 'assistant'), tool('show', 'mcp__sillage__show_welcome_card'), card('appearance', 'pending'), message('after', 'assistant')]),
+    ['intro', 'tools-show', 'after', 'appearance'])
+  assert.deepEqual(keys([card('appearance', 'answered'), message('after', 'assistant'), message('answer', 'user'), message('next', 'assistant'), card('work', 'pending')]),
+    ['after', 'appearance', 'answer', 'next', 'work'])
+})
+
 test('a scheduled task without a check script folds with its neighbours', () => {
   const rows = buildRows([tool('bash', 'Bash'), tool('schedule', 'mcp__sillage__schedule_task', { check_script: '  ' }), reply])
   assert.equal(rows[0]?.kind, 'tool-group')

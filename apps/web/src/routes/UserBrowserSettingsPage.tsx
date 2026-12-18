@@ -4,6 +4,7 @@ import { Navigate, useSearchParams } from 'react-router-dom'
 import type { UserBrowserDeviceDto } from '@sillage/protocol'
 import { Badge, Button, ConfirmDialog, EmptyState, IconButton } from '../components/ui'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { InstallBrowserDialog } from '../components/user-browser/InstallBrowserDialog'
 import { RenameBrowserDialog } from '../components/user-browser/RenameBrowserDialog'
 import { relativeDate } from '../lib/dates'
@@ -43,6 +44,7 @@ export function UserBrowserSettingsPage() {
         hint={t('userBrowser.settings.aboutText')}
         action={<Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-user-browser-add>{t('userBrowser.settings.add')}</Button>}
       />
+      <FeatureSwitch id="userBrowser" />
       <ExtensionBrowsers
         devices={devices}
         onAdd={() => setAdding(true)}

@@ -1,5 +1,5 @@
 ---
-source: 8451a9b6019a
+source: c3be3b195453
 title: Gérer les comptes et savoir qui peut changer quoi
 nav: Comptes et droits
 summary: Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.
@@ -18,7 +18,7 @@ Sur Server, plusieurs personnes peuvent utiliser une même instance de Sillage, 
 
 ## Server et Desktop
 
-Server est un service sur un hôte que tu contrôles, avec autant de comptes que tu en crées. Le premier compte, créé par la visite de configuration au démarrage de l’instance, est administrateur. Il n’y a pas d’inscription libre.
+Server est un service sur un hôte que tu contrôles, avec autant de comptes que tu en crées. Le premier compte, créé par le premier lancement au démarrage de l’instance, est administrateur. Il n’y a pas d’inscription libre.
 
 Desktop est pensé pour une seule personne. Il a un compte unique, administrateur, ouvert par le lanceur : pas de mot de passe, pas de page de connexion, pas de liste de comptes, et pas de partage de projets. Tout ce que cette page dit sur la création de comptes et le partage ne vaut que pour Server. Voir [desktop-or-server](desktop-or-server.md).
 
@@ -44,7 +44,7 @@ Les sections de réglages que seuls les administrateurs peuvent utiliser, comme 
 4. Choisis le {{ui:users.role.label}} : {{ui:users.role.member.label}} (accès aux projets partagés) ou {{ui:users.role.admin.label}}.
 5. Clique sur {{ui:users.create.action}} et transmets à la personne son nom d’utilisateur et son mot de passe.
 
-À sa première connexion, la personne passe par sa propre visite de démarrage. Elle s’ouvre sur {{ui:onboarding.step.account.member}}, où elle peut remplacer le mot de passe provisoire par le sien.
+À sa première connexion, la personne passe par son propre premier lancement. Il s’ouvre sur {{ui:onboarding.step.account.member}}, où elle peut remplacer le mot de passe provisoire par le sien.
 
 ## Modifier, promouvoir ou supprimer un compte
 

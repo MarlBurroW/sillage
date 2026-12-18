@@ -708,6 +708,13 @@
       "when": 1797496670641,
       "tag": "0100_nice_rocket_racer",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1797499701584,
+      "tag": "0101_silly_hitman",
+      "breakpoints": true
     }
   ]
 }

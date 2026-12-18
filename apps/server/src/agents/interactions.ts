@@ -65,6 +65,13 @@ export class PendingInteractions {
     details: PermissionDetails,
     respond: (decision: PermissionDecision | null) => void,
   ): string {
+    // Decided by the conversation's rule: no card, no waiting. Answered once the caller has stored
+    // the id, in the order an answer from the card would come.
+    const automatic = this.ctx.autoPermission?.(details.toolName) ?? null
+    if (automatic) {
+      queueMicrotask(() => respond(automatic))
+      return randomUUID()
+    }
     const requestId = this.ctx.openPermissionRequest(details.toolName, details.input)
     this.permissions.set(requestId, respond)
     this.ctx.setStatus('awaiting_input')

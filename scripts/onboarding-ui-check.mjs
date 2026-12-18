@@ -9,9 +9,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// First-run tour end to end: empty database, first account created in browser, every
-// step through “Ready”, then an invited member. Real components and API; installed
-// CLIs are probed as they are.
+// First run end to end: empty database, first account created in the browser, the welcome and
+// agents steps, then the welcome conversation it opens; an invited member on a phone; the Desktop
+// profile. Real components and API; installed CLIs are probed as they are. No agent runs: the
+// welcome conversation waits for the person's first answer, which this check never gives.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -82,7 +83,7 @@ try {
   await heading().filter({ hasText: 'Create your account' }).waitFor()
   await page.getByRole('button', { name: 'Français' }).click()
   await heading().filter({ hasText: 'Créer ton compte' }).waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Passer la visite' }).count(), 0, 'Le compte ne se passe pas')
+  assert.equal(await page.getByRole('button', { name: /^Passer/ }).count(), 0, 'Le compte ne se passe pas')
   await page.getByLabel('Nom affiché').fill('Nicolas Dupont')
   assert.equal(await page.getByLabel('Identifiant').inputValue(), 'nicolas-dupont')
   await page.getByLabel('Identifiant').fill('nicolas')
@@ -104,25 +105,28 @@ try {
   await page.getByText('Tes CLI, tels quels').waitFor()
   await page.getByText(/Claude Code, Codex, Google Antigravity et GitHub Copilot/).waitFor({ timeout: 30000 })
   await page.getByText('Suivi de partout').waitFor()
+  await page.getByText(/Après tes agents, l’un d’eux règle le reste avec toi, en discussion\./).waitFor()
   assert.equal(await page.getByRole('checkbox').count(), 0, 'plus de questionnaire à l’accueil')
+  // Three steps: the conversation that follows sets the rest up, and nothing is left to skip.
+  const steps = await page.locator('aside ol li').allTextContents()
+  assert.equal(steps.length, 3, steps.join(' | '))
+  assert.equal(await page.getByRole('button', { name: /^Passer/ }).count(), 0, 'plus rien à passer')
   await page.screenshot({ path: '/tmp/sillage-onboarding-welcome.png' })
   await next('Commencer')
-
-  // Appearance: theme updates live on <html>.
-  await heading().filter({ hasText: 'Apparence' }).waitFor()
-  await page.getByRole('button', { name: 'Clair' }).click()
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light')
-  await page.getByRole('button', { name: 'Sombre', exact: true }).click()
-  await next('Continuer')
 
   // Agents: one row per offered CLI, probed on the machine. An installed row opens onto its
   // sign-in details; a disabled CLI has no row.
   await heading().filter({ hasText: 'Tes agents' }).waitFor()
-  const claudeRow = page.getByRole('button', { name: /Claude Code/ })
+  // The row, not the step's button, which names the CLI the welcome conversation runs on.
+  const claudeRow = page.getByRole('button', { name: /^Claude Code/ })
   await claudeRow.waitFor({ timeout: 30000 })
   assert.equal(await page.getByText('OpenCode', { exact: true }).count(), 0, 'un CLI coupé n’a pas de ligne')
-  if ((await claudeRow.getAttribute('aria-expanded')) !== 'true') await claudeRow.click()
-  await page.getByText('Connexion du CLI').first().waitFor()
+  const availability = await (await context.request.get(`${base}/api/agents`)).json()
+  const installed = availability.agents.filter((entry) => entry.enabled && entry.installed).map((entry) => entry.agent)
+  if (installed.includes('claude')) {
+    if ((await claudeRow.getAttribute('aria-expanded')) !== 'true') await claudeRow.click()
+    await page.getByText('Connexion du CLI').first().waitFor()
+  }
   await page.screenshot({ path: '/tmp/sillage-onboarding-agents.png' })
   // The administrator chooses the instance's agent tools, folded under the CLI list.
   const tools = page.getByRole('button', { name: 'Ce que Sillage donne à tes agents' })
@@ -137,117 +141,74 @@ try {
   await tools.scrollIntoViewIfNeeded()
   await page.screenshot({ path: '/tmp/sillage-onboarding-agent-tools.png', fullPage: true })
 
-  // Reload resumes the same step: state belongs to the account.
+  // Reload resumes the same step: state belongs to the account. The list goes back, then
+  // forward again up to the furthest step reached.
   await page.reload()
   await heading().filter({ hasText: 'Tes agents' }).waitFor()
-  // The list goes backward, then forward up to the furthest reached step, not beyond.
-  await page.locator('aside ol li button', { hasText: 'Apparence' }).click()
-  await heading().filter({ hasText: 'Apparence' }).waitFor()
-  assert.equal(await page.locator('aside ol li button:disabled', { hasText: 'Comment l’agent travaille' }).count(), 1, 'une étape jamais atteinte ne se clique pas')
+  await page.locator('aside ol li button', { hasText: 'Bienvenue' }).click()
+  await heading().filter({ hasText: 'Bienvenue dans Sillage, Nicolas Dupont.' }).waitFor()
   await page.locator('aside ol li button', { hasText: 'Tes agents' }).click()
   await heading().filter({ hasText: 'Tes agents' }).waitFor()
-  await next('Continuer')
 
-  // Permissions: “Accept edits” goes into selected CLI defaults. Checkpoints are
-  // explained without configuration: they are per project, and the tour creates none.
-  await heading().filter({ hasText: 'Comment l’agent travaille' }).waitFor()
-  await page.getByText('Points de reprise par tour').waitFor()
-  await page.getByRole('radio', { name: /Éditions acceptées/ }).click()
-  await page.getByRole('radio', { name: /Éditions acceptées/, checked: true }).waitFor()
-  // Detailed panel: composer groups per CLI, including Claude budget.
-  await page.getByRole('button', { name: 'Régler chaque CLI en détail' }).click()
-  await page.getByText('Budget par conversation').waitFor()
-  await page.getByText(/Modèle/).first().waitFor({ timeout: 60000 })
-  await page.screenshot({ path: '/tmp/sillage-onboarding-work-detail.png', fullPage: true })
-  await next('Continuer')
-
-  // Instructions and memory, one step: a chip writes one line, saved on “Continue”; the
-  // storage defaults are saved on click. Select native memory so the trial project below
-  // can inherit it.
-  await heading().filter({ hasText: 'Consignes et mémoire' }).waitFor()
-  // Three parts, one per thing an agent is given, each naming whose it is.
-  for (const part of ['Consignes générales', 'Consignes de projet', 'Mémoire de projet']) {
-    await page.getByRole('heading', { level: 2, name: part }).waitFor()
+  // The step's button opens the welcome conversation, with the CLI picked here when several are
+  // installed; with none, it ends on the first project.
+  const LABELS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', grok: 'Grok Build', antigravity: 'Google Antigravity', copilot: 'GitHub Copilot' }
+  const picker = page.locator('[data-onboarding-welcome-agent]')
+  let chosen = installed[0] ?? null
+  if (installed.length > 1) {
+    await picker.waitFor()
+    chosen = installed[1]
+    await picker.getByRole('combobox').click()
+    await page.getByRole('option', { name: LABELS[chosen] }).click()
+    await page.getByRole('button', { name: `Continuer avec ${LABELS[chosen]}` }).waitFor()
+    const saved = async () => (await (await context.request.get(`${base}/api/me/settings`)).json()).onboarding.answers.welcomeAgent
+    for (let i = 0; i < 50 && (await saved()) !== chosen; i++) await delay(100)
+    assert.equal(await saved(), chosen, 'le CLI choisi suit le compte')
+  } else assert.equal(await picker.count(), 0, 'pas de choix avec un seul CLI')
+  await page.screenshot({ path: '/tmp/sillage-onboarding-agents-welcome.png' })
+  await next(chosen ? `Continuer avec ${LABELS[chosen]}` : 'Terminer')
+  if (chosen) {
+    // Sillage greets and asks the first question itself: no agent has run.
+    await page.waitForURL(/\/discussions\/[^/]+$/)
+    await page.locator('[data-welcome-greeting]').waitFor()
+    await page.locator('[data-welcome-card="profile"]').waitFor()
+    const id = new URL(page.url()).pathname.split('/').pop()
+    const conversation = await (await context.request.get(`${base}/api/conversations/${id}`)).json()
+    assert.deepEqual({ agent: conversation.agent, welcome: conversation.welcome, status: conversation.status }, { agent: chosen, welcome: true, status: 'idle' })
+    await page.screenshot({ path: '/tmp/sillage-onboarding-conversation.png' })
+  } else {
+    await page.waitForURL(/\/projects\/new$/)
   }
-  assert.equal(await page.getByText('propre à chaque projet').count(), 2)
-  await page.getByRole('button', { name: 'Vérifie avant d’annoncer' }).click()
-  await page.waitForFunction(() => document.querySelector('textarea')?.value.includes('Lance les tests et le typecheck'))
-  await page.getByRole('radio', { name: /Celle de chaque CLI/ }).click()
-  await page.getByRole('radio', { name: /Celle de chaque CLI/, checked: true }).waitFor()
-  await page.screenshot({ path: '/tmp/sillage-onboarding-rules.png', fullPage: true })
-  await next('Continuer')
+  const settings = await (await context.request.get(`${base}/api/me/settings`)).json()
+  assert.equal(settings.onboarding.pending, false)
 
-  // Address: this browser's address is local. Once a public address is saved the server
-  // answers on that host only, so one that does not answer is refused and nothing is saved.
-  await heading().filter({ hasText: 'Adresse et téléphone' }).waitFor()
-  await page.getByText('Réseau local, sans HTTPS').waitFor()
-  await page.getByText('Joignable seulement sur ton réseau.').waitFor()
-  await page.getByLabel('Adresse publique').fill('https://sillage.invalid/')
-  await page.getByText('HTTPS, joignable de partout').waitFor()
-  await page.getByText(/Tu es connecté par http:\/\/127\.0\.0\.1/).waitFor()
-  await page.getByAltText('Code QR de l’adresse de l’instance').waitFor()
-  await page.screenshot({ path: '/tmp/sillage-onboarding-address.png' })
-  await page.getByLabel('Adresse publique').press('Enter')
-  await page.getByText(/Cette adresse ne répond pas d’ici/).waitFor()
-  assert.equal((await (await context.request.get(`${base}/api/settings`)).json()).publicUrl, '')
-  // The same instance under another name answers: it is saved, and the browser is taken
-  // there, where the session cookie of the first address does not follow.
-  const moved = `http://localhost:${webPort}`
-  await page.getByLabel('Adresse publique').fill(moved)
-  await page.getByLabel('Adresse publique').press('Enter')
-  await page.waitForURL(`${moved}/login`)
-  base = moved
-  const relogin = await context.request.post(`${base}/api/auth/login`, { data: { username: 'nicolas', password: 'correct horse battery' } })
-  assert.ok(relogin.ok(), await relogin.text())
-  await page.goto(`${base}/`)
-  // The tour resumes on the step it left, now on the saved address.
-  await heading().filter({ hasText: 'Adresse et téléphone' }).waitFor()
-  assert.equal(await page.getByText(/Tu es connecté par/).count(), 0)
-  await next('Continuer')
+  // Returning to /bienvenue after the first run leads into the application.
+  await page.goto(`${base}/bienvenue`)
+  await page.waitForURL((url) => !url.pathname.startsWith('/bienvenue'))
 
-  // Ready: the recap leads back to any step, then the sample project is one click away
-  // because no project exists yet.
-  await heading().filter({ hasText: 'C’est prêt.' }).waitFor()
-  await page.getByText('Éditions acceptées').waitFor()
-  await page.getByRole('button', { name: 'Modifier : Permissions' }).click()
-  await heading().filter({ hasText: 'Comment l’agent travaille' }).waitFor()
-  await page.locator('aside ol li button', { hasText: 'C’est prêt' }).click()
-  await heading().filter({ hasText: 'C’est prêt.' }).waitFor()
-  await page.screenshot({ path: '/tmp/sillage-onboarding-ready.png' })
-  await page.getByRole('button', { name: 'Essayer avec le projet d’essai' }).click()
-  await page.waitForURL(/\/projects\/new\?mode=sample$/)
+  // About opens a new welcome conversation; the tours it used to replay are gone.
+  await page.goto(`${base}/settings/a-propos`)
+  await page.locator('[data-start-welcome]').waitFor()
+  for (const gone of ['Revoir la visite', 'Revoir le tour de l’interface']) {
+    assert.equal(await page.getByRole('button', { name: gone }).count(), 0, `${gone} n’existe plus`)
+  }
 
-  // The trial project is the fourth New Project source, opened directly by that exit: Sillage
-  // writes it into a nonexistent directory and opens its first conversation.
+  // The recap's way out to the sample project (walked by `pnpm test:welcome-ui`) opens New Project
+  // on it: Sillage writes it into a nonexistent directory and opens its first conversation.
+  const defaults = await context.request.patch(`${base}/api/me/settings`, { data: { projectDefaults: { ...settings.projectDefaults, memoryMode: 'native' } } })
+  assert.ok(defaults.ok(), await defaults.text())
+  await page.goto(`${base}/projects/new?mode=sample`)
   await page.getByRole('radio', { name: /Projet d’essai/, checked: true }).waitFor()
   await page.getByLabel('Dossier des projets').fill(join(data, 'projects'))
   await page.getByRole('button', { name: 'Créer le projet d’essai' }).click()
   await page.waitForURL(/\/p\/[^/]+\/c\/new$/)
-  // The interface tour takes over on this first conversation (walked by `pnpm test:tour-ui`).
-  await page.locator('[data-tour-step="rail"]').waitFor({ timeout: 30000 })
   await page.screenshot({ path: '/tmp/sillage-onboarding-project.png' })
-  await page.getByRole('button', { name: 'Passer le tour' }).click()
-  await page.locator('[data-interface-tour]').waitFor({ state: 'detached' })
-
-  // Read what the tour left behind through the API.
-  const settings = await (await context.request.get(`${base}/api/me/settings`)).json()
-  assert.equal(settings.onboarding.pending, false)
-  assert.equal(settings.agentDefaults.claude.permissionMode, 'acceptEdits')
-  assert.equal(settings.agentDefaults.claude.maxBudgetUsd, null)
-  // The policy goes to every CLI's defaults, in its own vocabulary.
-  assert.equal(settings.agentDefaults.codex.askForApproval, 'never')
-  assert.deepEqual(settings.onboarding.answers, { permission: 'acceptEdits' })
-  const instructions = await (await context.request.get(`${base}/api/instructions`)).json()
-  assert.match(instructions.content, /Lance les tests et le typecheck/)
-  const appSettings = await (await context.request.get(`${base}/api/settings`)).json()
-  assert.equal(appSettings.publicUrl, moved)
   const projects = await (await context.request.get(`${base}/api/projects`)).json()
   assert.equal(projects.length, 1)
   assert.equal(projects[0].name, 'Sillage sample')
   assert.equal(projects[0].workspacePath, join(data, 'projects', 'sillage-sample'))
   // Trial project inherits account default: native memory, nothing to list; owner can
   // switch back to Sillage and the card regains its directory.
-  assert.equal(settings.projectDefaults.memoryMode, 'native')
   assert.equal(projects[0].memoryMode, 'native')
   const nativeMemory = await (await context.request.get(`${base}/api/projects/${projects[0].id}/memory`)).json()
   assert.equal(nativeMemory.mode, 'native')
@@ -257,11 +218,8 @@ try {
   assert.equal(sillageMemory.mode, 'sillage')
   assert.ok(sillageMemory.dir.length > 0)
 
-  // Returning to /bienvenue after the tour redirects to the application.
-  await page.goto(`${base}/bienvenue`)
-  await page.waitForURL((url) => !url.pathname.startsWith('/bienvenue'))
-
-  // Invited member: tour begins with their account, and “Skip” leads to summary.
+  // Invited member, on a phone: the first run begins with their account, then the same two steps
+  // and the same way into the welcome conversation.
   const created = await context.request.post(`${base}/api/users`, { data: { username: 'bob', displayName: 'Bob', password: 'provisoire-123', isAdmin: false } })
   assert.ok(created.ok(), await created.text())
   const member = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR', serviceWorkers: 'block' })
@@ -269,49 +227,36 @@ try {
   await member.request.post(`${base}/api/auth/login`, { data: { username: 'bob', password: 'provisoire-123' } })
   const phone = await member.newPage()
   phone.on('pageerror', (error) => errors.push(error.message))
+  const fits = async () => assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Pas de débordement au téléphone')
   await phone.goto(`${base}/`)
   await phone.waitForURL(/\/bienvenue$/)
   await phone.getByRole('heading', { level: 1 }).filter({ hasText: 'Ton compte' }).waitFor()
-  assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Pas de débordement au téléphone')
+  await fits()
   await phone.screenshot({ path: '/tmp/sillage-onboarding-member-mobile.png', fullPage: true })
   await phone.getByLabel('Nom affiché').fill('Bob Martin')
   await phone.getByRole('button', { name: 'Enregistrer' }).click()
   await phone.getByRole('heading', { level: 1 }).filter({ hasText: 'Bienvenue dans Sillage, Bob Martin.' }).waitFor()
-  await phone.getByRole('button', { name: 'Passer' }).click()
-  await phone.getByRole('heading', { level: 1 }).filter({ hasText: 'C’est prêt.' }).waitFor()
-  await phone.screenshot({ path: '/tmp/sillage-onboarding-member-ready.png', fullPage: true })
-  // Members set where their projects keep instructions and memory, not the global instructions;
-  // then the phone step, which every hosted account sees.
-  await phone.getByRole('button', { name: 'Modifier : Consignes et mémoire' }).click()
-  await phone.getByRole('heading', { level: 1 }).filter({ hasText: 'Consignes et mémoire' }).waitFor()
-  await phone.getByRole('radio', { name: /Celle de Sillage/, checked: true }).waitFor()
-  await phone.getByText(/Un administrateur le tient/).waitFor()
-  assert.equal(await phone.locator('textarea').count(), 0)
-  assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Pas de débordement au téléphone')
-  await phone.getByRole('button', { name: 'Continuer' }).click()
-  await phone.getByRole('heading', { level: 1 }).filter({ hasText: 'Depuis ton téléphone' }).waitFor()
-  await phone.getByAltText('Code QR de l’adresse de l’instance').waitFor()
-  await phone.getByRole('button', { name: 'Continuer' }).click()
-  await phone.getByRole('heading', { level: 1 }).filter({ hasText: 'C’est prêt.' }).waitFor()
-  // The only project belongs to the administrator and is private: member sees none,
-  // and their tour also ends at project creation.
-  await phone.getByRole('button', { name: 'Créer mon premier projet' }).click()
-  await phone.waitForURL(/\/projects\/new$/)
+  assert.equal(await phone.getByRole('button', { name: /^Passer/ }).count(), 0, 'plus rien à passer')
+  await phone.getByRole('button', { name: 'Commencer' }).click()
+  await phone.getByRole('heading', { level: 1 }).filter({ hasText: 'Tes agents' }).waitFor()
+  await fits()
+  // The member's CLI is the first installed one: they never worked with any here.
+  const memberAgent = installed[0] ?? null
+  await phone.getByRole('button', { name: memberAgent ? `Continuer avec ${LABELS[memberAgent]}` : 'Terminer' }).click()
+  if (memberAgent) {
+    await phone.waitForURL(/\/discussions\/[^/]+$/)
+    await phone.locator('[data-welcome-card="profile"]').waitFor()
+    await fits()
+    await phone.screenshot({ path: '/tmp/sillage-onboarding-member-conversation.png' })
+  } else await phone.waitForURL(/\/projects\/new$/)
   const bobSettings = await (await member.request.get(`${base}/api/me/settings`)).json()
   assert.equal(bobSettings.onboarding.pending, false)
   const me = await (await member.request.get(`${base}/api/auth/me`)).json()
   assert.equal(me.displayName, 'Bob Martin')
   await member.close()
 
-  // “Replay tour” from About reopens the first step.
-  await page.goto(`${base}/settings/a-propos`)
-  await page.getByRole('button', { name: 'Revoir la visite' }).click()
-  await page.waitForURL(/\/bienvenue$/)
-  await heading().filter({ hasText: 'Ton compte' }).waitFor()
-  await page.getByText('Compte prêt : Nicolas Dupont (nicolas), administrateur.').waitFor()
-
-  // Sillage Desktop: launcher creates account and opens session; tour starts at
-  // Welcome without account or address steps. Simulate without
+  // Sillage Desktop: launcher creates account and opens session; the first run starts at
+  // Welcome without an account step. Simulate without
   // Electron: SILLAGE_PROFILE=desktop and handshake on descriptor 3, exactly as
   // apps/desktop/src/server.ts does. Web comes from a build: desktop serves its
   // interface through the server, not Vite.
@@ -354,36 +299,25 @@ try {
   const setup = await desk.evaluate(() => fetch('/api/auth/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'x', displayName: 'X', password: 'correct horse battery' }) }).then((response) => response.status))
   assert.equal(setup, 404)
   const titles = await desk.locator('aside ol li').allTextContents()
-  assert.equal(titles.length, 7, `sept étapes en bureau, pas ${titles.length}`)
+  assert.equal(titles.length, 2, `deux étapes en bureau, pas ${titles.length}`)
   assert.ok(!titles.some((title) => /Adresse|compte/.test(title)), titles.join(' | '))
   await desk.getByText('installés sur cet ordinateur').waitFor()
   await desk.getByText('Tout reste sur cet ordinateur').waitFor()
   assert.equal(await desk.getByText('Suivi de partout').count(), 0, 'pas de suivi au téléphone promis en bureau')
   await desk.screenshot({ path: '/tmp/sillage-onboarding-desktop-welcome.png' })
-  await desk.getByRole('button', { name: 'Passer la visite' }).click()
-  await desk.getByRole('heading', { level: 1 }).filter({ hasText: 'C’est prêt.' }).waitFor()
-  for (const absent of ['Compte', 'Adresse publique', 'Téléphone']) {
-    assert.equal(await desk.getByText(absent, { exact: true }).count(), 0, `${absent} n’a rien à faire en bureau`)
-  }
-  await desk.screenshot({ path: '/tmp/sillage-onboarding-desktop-ready.png' })
-  // Desktop's own step: the remote-access card of the settings, off until asked for. What
-  // Tailscale reports depends on the machine, so only the switch and its state are read.
-  await desk.getByText('Désactivé · cet ordinateur seulement').waitFor()
-  await desk.getByRole('button', { name: 'Modifier : Accès distant' }).click()
-  await desk.getByRole('heading', { level: 1 }).filter({ hasText: 'Depuis tes autres appareils' }).waitFor()
-  await desk.getByRole('switch', { name: 'Accès distant', checked: false }).waitFor()
-  // The step fades in: let it settle so the picture shows it.
-  await desk.locator('.sg-onboarding-step').evaluate((step) => Promise.all(step.getAnimations().map((animation) => animation.finished)))
-  await desk.screenshot({ path: '/tmp/sillage-onboarding-desktop-remote.png' })
-  await desk.getByRole('button', { name: 'Continuer' }).click()
-  await desk.getByRole('heading', { level: 1 }).filter({ hasText: 'C’est prêt.' }).waitFor()
-  // New database, no project: tour ends at first-project creation.
-  await desk.getByRole('button', { name: 'Créer mon premier projet' }).click()
-  await desk.waitForURL(/\/projects\/new$/)
+  await desk.getByRole('button', { name: 'Commencer' }).click()
+  await desk.getByRole('heading', { level: 1 }).filter({ hasText: 'Tes agents' }).waitFor()
+  const desktopAgent = installed[0] ?? null
+  await desk.getByRole('button', { name: desktopAgent ? `Continuer avec ${LABELS[desktopAgent]}` : 'Terminer' }).click()
+  if (desktopAgent) {
+    await desk.waitForURL(/\/discussions\/[^/]+$/)
+    await desk.locator('[data-welcome-card="profile"]').waitFor()
+    await desk.screenshot({ path: '/tmp/sillage-onboarding-desktop-conversation.png' })
+  } else await desk.waitForURL(/\/projects\/new$/)
   await window.close()
 
   assert.deepEqual(errors, [])
-  console.log('OK : premier compte, visite complète, membre invité au téléphone, visite rejouée, profil bureau.')
+  console.log('OK : premier compte, bienvenue et agents, discussion de bienvenue ouverte sans tour d’agent, membre invité au téléphone, profil bureau.')
 } finally {
   await browser?.close()
   await Promise.all(processes.map(async (child) => {

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   DEFAULT_VOICE_PREFS,
   resolveVoiceJob,
+  voiceReady,
   type AppSettingsDto,
   type SpokenLanguage,
   type UpdateVoiceSettings,
@@ -60,7 +61,7 @@ export function useVoiceSetup(projectId?: string | null): VoiceSetup {
 /** Whether this instance can hear and speak; undefined until its settings are known. */
 export function useVoiceReady(): boolean | undefined {
   const { data: settings } = useAppSettings()
-  return settings && resolveVoiceJob(settings.voice, 'listening') !== null && resolveVoiceJob(settings.voice, 'speaking') !== null
+  return settings && voiceReady(settings.voice)
 }
 
 /** A passage in the account's voice, poured out as it is made. Plain `fetch`: the answer is audio, or the usual error as JSON. */

@@ -6,10 +6,9 @@
 - Where: **The column: what the space holds**
 - Where: **The panel**
 - Where: **The palette**
-- Where: **Settings › About › Replay the interface tour** (address in Sillage `/settings/a-propos`)
 - Editions: Desktop and Server
 
-Sillage's navigation has two levels. The **rail**, a narrow strip on the left, picks a space. The **column** next to it lists what that space holds. The page itself, usually a conversation, fills the rest, with an optional **panel** on its right. This page names each part, as the first-run interface tour does.
+Sillage's navigation has two levels. The **rail**, a narrow strip on the left, picks a space. The **column** next to it lists what that space holds. The page itself, usually a conversation, fills the rest, with an optional **panel** on its right. This page names each part, as the welcome conversation's agent does when it points at one.
 
 ## The rail
 
@@ -109,6 +108,6 @@ A project's settings are separate: open the project's **Settings** view, or **Pr
 
 There is no rail on screen. The menu button at the top left (**Open navigation**) opens a drawer holding the rail and the column. Choosing a space with a list keeps the drawer open on it; choosing a session or a tool page closes it. The panel covers the page instead of sitting beside it.
 
-## Replay the tours
+## Have a part pointed out
 
-**Settings › About › First-run tour** has two buttons: **Replay the tour** for the guided setup, and **Replay the interface tour** for the bubbles that point at the rail, the column, the agent choice, the composer, the panel and the palette. Neither undoes anything you set. The bubbles show once, the first time a conversation's composer is on screen after the setup; a step whose element is not on screen is left out.
+In the welcome conversation, ask the agent where something is: it can point at the rail, the column, the composer, the panel or the palette, which then stands out with a short caption. On a phone, it points at the menu button that opens the rail and the column. **Settings › About › Open the welcome conversation** opens a new welcome conversation; nothing you set is undone. See [getting-started](getting-started.md).

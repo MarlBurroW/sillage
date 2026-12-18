@@ -66,7 +66,7 @@ Sounds play for what happens away from the conversation you are looking at. **Mu
 
 ## Radio
 
-The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open **Settings › Radio**, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. **Back to Claude FM** brings Claude FM back.
+The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open **Settings › Radio**, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. **Back to Claude FM** brings Claude FM back. To remove the radio from the rail, turn it off in [features](features.md).
 
 ## News while agents work
 

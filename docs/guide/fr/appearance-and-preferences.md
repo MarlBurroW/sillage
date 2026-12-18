@@ -1,5 +1,5 @@
 ---
-source: b046c59229c6
+source: 9e715b2819fa
 title: Régler ton apparence et tes préférences personnelles
 nav: Apparence et préférences
 summary: Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.
@@ -8,7 +8,7 @@ editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille"]
 keywords: [thème, sombre, clair, contraste, réglages rapides, police, langue, français, anglais, fuseau horaire, horloge, 12 heures, 24 heures, son, volume, radio, claude fm, rss, atom, flux, mode concentration, coloration syntaxique]
 features: [reading, news]
-related: [voice, activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
+related: [features, voice, activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---
 
 Presque tout l’aspect et le comportement de Sillage se règle à ta main, et les réglages suivent ton compte : une autre personne sur la même instance garde les siens. Deux dépendent de l’appareil : la langue de l’interface et les sons. Cette page les passe en revue. Les notifications ont leur propre page : voir [activity-and-notifications](activity-and-notifications.md).
@@ -67,7 +67,7 @@ Les sons jouent pour ce qui se passe loin de la conversation que tu regardes. {{
 
 ## Radio
 
-L’interrupteur de la radio dans le rail joue Claude FM, un flux de musique en direct, jusqu’à ce que tu l’arrêtes. Pour jouer autre chose, ouvre {{ui:settings.title > radio.settings.title}}, colle le lien d’une vidéo ou d’un direct YouTube (youtube.com/watch, youtube.com/live ou youtu.be) et enregistre. {{ui:radio.settings.reset}} ramène Claude FM.
+L’interrupteur de la radio dans le rail joue Claude FM, un flux de musique en direct, jusqu’à ce que tu l’arrêtes. Pour jouer autre chose, ouvre {{ui:settings.title > radio.settings.title}}, colle le lien d’une vidéo ou d’un direct YouTube (youtube.com/watch, youtube.com/live ou youtu.be) et enregistre. {{ui:radio.settings.reset}} ramène Claude FM. Pour retirer la radio du rail, éteins-la dans les [fonctionnalités](features.md).
 
 ## L’actualité pendant que les agents travaillent
 

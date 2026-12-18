@@ -1,7 +1,7 @@
 export const exportEn = {
   "export.document.presentation": "Presentation and tools",
   "export.range.hint": "Uncheck anything you want to leave out. Use “Start here” and “End here” to share a shorter passage.",
-  "export.publish.configureHelp": "The server administrator can set it in Settings → About → Replay the tour, at the instance address step. Use an address your recipients can access, then reopen this dialog.",
+  "export.publish.configureHelp": "The server administrator can set it in a welcome conversation (Settings → About), on its address card. Use an address your recipients can access, then reopen this dialog.",
   "export.publish.configure": "How do I configure the public URL?",
   "export.publish.requiresUrl": "A public URL is required to share a link",
   "export.range.beginHere": "Start here",

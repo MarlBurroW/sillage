@@ -93,7 +93,7 @@ try {
       await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
       await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
       const settings = await (await context.request.get(`${base}/api/me/settings`)).json()
-      await context.request.patch(`${base}/api/me/settings`, { headers: { origin: base }, data: { onboarding: { ...settings.onboarding, pending: false, interfaceTourPending: false } } })
+      await context.request.patch(`${base}/api/me/settings`, { headers: { origin: base }, data: { onboarding: { ...settings.onboarding, pending: false } } })
       const project = (await (await context.request.get(`${base}/api/projects`)).json()).find((p) => p.name === 'Nimbus')
       const page = await context.newPage()
       await page.route('**/api/claude-accounts', (route) => route.fulfill({ json: { accounts: mode === 'single' ? [] : [

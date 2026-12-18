@@ -62,7 +62,31 @@ export function buildRows(items: ChatItem[], thread: string | null = null, turnR
     if (row.kind === 'item' && row.item.kind === 'message' && (row.item.streamingText.trim() || row.item.blocks.some((block) => block.type === 'text' && block.text.trim()))) textAfter = true
     if (row.kind === 'tool-group' && textAfter && row.tools.every((tool) => tool.status !== 'running')) row.complete = true
   }
-  return rows
+  return cardsEndTheirTurn(rows)
+}
+
+/**
+ * A welcome card closes the turn that showed it: what the agent wrote after it goes above, so the
+ * card is the last thing before the person's answer. Models write after a tool call however they
+ * are told not to. Answered cards stay there too, so answering moves nothing.
+ */
+function cardsEndTheirTurn(rows: ChatRow[]): ChatRow[] {
+  const isCard = (row: ChatRow) => row.kind === 'item' && row.item.kind === 'welcome_card'
+  if (!rows.some(isCard)) return rows
+  const ordered: ChatRow[] = []
+  let held: ChatRow[] = []
+  for (const row of rows) {
+    if (isCard(row)) {
+      held.push(row)
+      continue
+    }
+    if (row.kind === 'item' && row.item.kind === 'message' && row.item.role === 'user') {
+      ordered.push(...held)
+      held = []
+    }
+    ordered.push(row)
+  }
+  return [...ordered, ...held]
 }
 
 /** A schedule_task or update_schedule call that brings a check script, which then awaits approval. */

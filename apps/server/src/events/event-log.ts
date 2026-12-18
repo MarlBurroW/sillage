@@ -80,6 +80,7 @@ const NOTABLE = new Set<SillageEvent['type']>([
   'user_browser.offered',
   'browser.signin_requested',
   'git.access_requested',
+  'welcome.card_requested',
   // Held session messages await human delivery or dismissal.
   'session_message.held',
 ])

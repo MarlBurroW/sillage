@@ -6,6 +6,7 @@ import { useAgentAvailability, useAgentInstall } from '../../lib/agents'
 import { useExtraAccounts, type ExtraAccountAgent } from '../../lib/extra-accounts'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useAgentUsage } from '../../lib/usage'
+import { useFirstRunAgent } from '../../lib/welcome'
 import { AddAccountCard as ClaudeAddAccountCard } from '../../routes/ClaudeAccountsSettingsPage'
 import { LoginControls as CodexLoginControls } from '../../routes/CodexAccountsSettingsPage'
 import { LoginControls as GrokLoginControls } from '../../routes/GrokAccountsSettingsPage'
@@ -13,7 +14,7 @@ import { LoginControls as CopilotLoginControls } from '../../routes/CopilotAccou
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { AgentInstallProgress } from '../AgentInstallProgress'
 import { InstanceAgentTools } from '../agent-tools/AgentTools'
-import { Badge, Banner, Button, Card, cx } from '../ui'
+import { Badge, Banner, Button, Card, InfoHint, Select, cx } from '../ui'
 import { StepTitle, Tip, Why, useCommit, useGate, type StepProps } from './shell'
 
 /** How each CLI logs in from a machine terminal. */
@@ -39,16 +40,17 @@ const EXTRA_LABEL: Record<ExtraAccountAgent, MessageKey> = {
  * One line per CLI this instance offers, installed ones first. A line states what the machine
  * already knows (installed, signed in) and opens onto the sign-in details only when something is
  * left to do: the common case, a CLI already signed in, reads as done at a glance. Logic is shared
- * with settings and drafts; presentation is tour-specific.
+ * with settings and drafts; presentation is the first run's own.
  */
-export function AgentsStep({ nav, profile, isAdmin }: StepProps) {
+export function AgentsStep({ nav, profile, isAdmin, state, setAnswers }: StepProps) {
   const t = useTranslate()
   const { data: availability } = useAgentAvailability()
+  const welcome = useFirstRunAgent(state.answers.welcomeAgent)
   const offered = (availability?.agents ?? []).filter((entry) => entry.enabled)
   const rows = [...offered.filter((entry) => entry.installed), ...offered.filter((entry) => !entry.installed)]
   const none = availability !== undefined && !offered.some((entry) => entry.installed)
 
-  useGate(nav, { canContinue: true, laterAllowed: true, skipAllowed: true })
+  useGate(nav, { canContinue: true, laterAllowed: true })
   useCommit(nav, null)
 
   return (
@@ -70,6 +72,23 @@ export function AgentsStep({ nav, profile, isAdmin }: StepProps) {
         ))}
         {availability && rows.length === 0 ? <p className="text-sm text-ink-faint">{t('onboarding.agents.none')}</p> : null}
       </div>
+
+      {/* The step's button opens the welcome conversation with one of them: which, when there is a choice. */}
+      {welcome.agent && welcome.agents.length > 1 ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-4 py-3" data-onboarding-welcome-agent>
+          <span className="flex min-w-0 flex-1 basis-48 items-center gap-1 text-sm font-semibold text-ink">
+            {t('onboarding.agents.welcome')}
+            <InfoHint label={t('onboarding.agents.welcome')}>{t('onboarding.agents.welcome.hint')}</InfoHint>
+          </span>
+          <Select<AgentKind>
+            placeholder={t('onboarding.agents.welcome')}
+            value={welcome.agent}
+            onChange={(agent) => setAnswers({ welcomeAgent: agent })}
+            options={welcome.agents.map((agent) => ({ value: agent, label: AGENT_LABELS[agent], icon: <AgentIcon agent={agent} size={14} /> }))}
+            className="w-48"
+          />
+        </div>
+      ) : null}
 
       {/* Instance-wide, so only an administrator chooses; members inherit what was chosen. */}
       {isAdmin ? <AgentToolsSection /> : null}

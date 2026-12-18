@@ -101,7 +101,7 @@ try {
         return response.json()
       }
       const settings = await api('GET', '/api/me/settings')
-      await api('PATCH', '/api/me/settings', { onboarding: { ...settings.onboarding, pending: false, interfaceTourPending: false } })
+      await api('PATCH', '/api/me/settings', { onboarding: { ...settings.onboarding, pending: false } })
       const whatsNew = async () => (await api('GET', '/api/me/settings')).whatsNew
       const seen = async (version) => settled(async () => (await whatsNew()).lastSeenVersion === version, `${tag}: ${version} seen`)
       const reset = (lastSeenVersion, showAfterUpdate = true) => api('PATCH', '/api/me/settings', { whatsNew: { lastSeenVersion, showAfterUpdate } })
@@ -217,15 +217,6 @@ try {
       await page.goto(origin)
       await seen('0.52.0')
       await absent()
-
-      // A tour under way on an account that never saw the window: it starts at the installed release.
-      await reset(null, false)
-      const before = (await api('GET', '/api/me/settings')).onboarding
-      await api('PATCH', '/api/me/settings', { onboarding: { ...before, interfaceTourPending: true } })
-      await page.goto(origin)
-      await seen('0.52.0')
-      await absent()
-      await api('PATCH', '/api/me/settings', { onboarding: { ...before, interfaceTourPending: false } })
 
       // Settings › Release notes: replay the installed line, switch the window back on.
       await page.goto(`${origin}/settings/notes-de-version`)

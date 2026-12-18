@@ -138,6 +138,7 @@ export function conversationToDto(
       : null,
     scheduleId: row.scheduleId,
     benchmarkId: row.benchmarkId,
+    welcome: row.welcome,
   }
 }
 
@@ -505,6 +506,7 @@ export function registerConversationRoutes(
       originLabel: null,
       scheduleId: null,
       benchmarkId: null,
+      welcome: false,
       status: 'idle',
       // The journal is copied immediately afterward and sets the real counter.
       lastSeq: 0,

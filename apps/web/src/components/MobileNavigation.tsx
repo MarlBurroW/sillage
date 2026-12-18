@@ -8,7 +8,7 @@ import { setNavColumnFolded, useNavColumnFolded } from '../lib/sidebar'
 import { useUpdateNotice } from '../lib/system'
 import { IconButton } from './ui'
 import { UpdateDot } from './UpdateDot'
-import { tourAnchor } from './tour/steps'
+import { tourAnchor } from './tour/anchors'
 
 export const MobileNavigationContext = createContext<() => void>(() => {})
 

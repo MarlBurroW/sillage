@@ -1,5 +1,5 @@
 ---
-source: 98e571fc8d3d
+source: bfd1ffb24276
 title: Gérer les limites d’abonnement et reprendre après elles
 nav: Limites d’usage
 summary: Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.
@@ -8,7 +8,7 @@ editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.usageLimits}} | /settings/limites", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications"]
 keywords: [quota, limite de débit, 5h, hebdomadaire, fenêtre, remise à zéro, dépassement, crédits, reprise, attente, forfait, usage]
 features: [usage-resume]
-related: [agent-accounts, composer-and-status-line, consumption, activity-and-notifications, scheduled-tasks]
+related: [agent-accounts, composer-and-status-line, consumption, activity-and-notifications, scheduled-tasks, features]
 ---
 
 Les abonnements ont des limites : une fenêtre de quelques heures, une autre hebdomadaire, parfois une par modèle. Quand l’une est épuisée, le CLI arrête le tour jusqu’à la remise à zéro de la fenêtre. Sillage te montre à quel point tes comptes sont chargés avant d’en arriver là, te dit quand une session est arrêtée et quand elle pourra continuer, et peut la reprendre tout seul.
@@ -44,7 +44,7 @@ Tu peux aussi écrire toi-même dans la session une fois la limite levée, ou pa
 
 ## Reprendre automatiquement
 
-La reprise automatique est désactivée par défaut : une reprise que personne n’a demandée dépense du quota dans ton dos.
+La reprise automatique est désactivée par défaut : une reprise que personne n’a demandée dépense du quota dans ton dos. Quand une limite arrête une de tes sessions alors qu’elle est désactivée, l’avis dans le fil propose {{ui:usageLimit.nudge.enable}} : un clic l’active avec les réglages par défaut, pour la prochaine limite.
 
 1. Ouvre {{ui:settings.title > settings.section.usageLimits}}.
 2. Coche {{ui:usageLimits.resume.enabled}}.

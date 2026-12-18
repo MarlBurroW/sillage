@@ -98,9 +98,9 @@ try {
   })
   const page = await app.firstWindow({ timeout: 120_000 })
   await page.waitForLoadState('domcontentloaded')
-  // First launch: launcher-created local account has its tour armed, and window
-  // opens there without account/password steps. Skip it; “Ready” leads to first-project
-  // creation inside the application shell.
+  // First launch: launcher-created local account has its first run armed, and the window
+  // opens there without account/password steps. Its last step leads into the welcome
+  // conversation, or to first-project creation without a CLI, inside the application shell.
   await page.waitForURL(/\/bienvenue$/, { timeout: 60_000 })
   await page.getByRole('heading', { level: 1 }).first().waitFor()
   // The startup mark of index.html lets clicks through: left behind, it would cover the
@@ -118,10 +118,10 @@ try {
 
   assert.equal(await page.getByText(/Créer ton compte|Create your account/).count(), 0, 'pas de compte à créer en bureau')
   await page.screenshot({ path: join(shots, 'onboarding.png') })
-  await page.getByRole('button', { name: /Passer la visite|Skip the tour/ }).click()
-  await page.getByRole('heading', { level: 1, name: /C’est prêt\.|All set\./ }).waitFor()
-  await page.getByRole('button', { name: /Créer mon premier projet|Create my first project/ }).click()
-  await page.waitForURL(/\/projects\/new$/)
+  await page.getByRole('button', { name: /^(Commencer|Start)$/ }).click()
+  await page.getByRole('button', { name: /^(Continuer avec |Continue with |Terminer$|Finish$)/ }).click()
+  await page.waitForURL(/\/(discussions\/[^/]+|projects\/new)$/)
+  if (!page.url().endsWith('/projects/new')) await page.goto(new URL('/projects/new', page.url()).href)
   // Application shell indicates the session is open: the rail's settings entry is a button that
   // names its update state after the label.
   await page.locator('[data-nav-rail]').getByRole('button', { name: /^(Paramètres|Settings)/ }).first().waitFor({ timeout: 60_000 })

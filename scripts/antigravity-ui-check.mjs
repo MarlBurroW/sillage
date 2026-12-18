@@ -81,13 +81,9 @@ try {
     const page = await context.newPage()
     page.setDefaultTimeout(15_000)
     page.on('pageerror', (error) => errors.push(error.message))
-    // Complete the tour through its API to focus this check on the integration.
-    await context.request.patch(base + '/api/me/settings', { data: { onboarding: { completedAt: Date.now() } } })
+    // Complete the first run through its API to focus this check on the integration.
+    assert.ok((await context.request.patch(base + '/api/me/settings', { data: { onboarding: { pending: false } } })).ok())
     await page.goto(base + '/settings/comptes-antigravity')
-    if (page.url().endsWith('/bienvenue')) {
-      await page.getByRole('button', { name: 'Passer la visite' }).click()
-      await page.goto(base + '/settings/comptes-antigravity')
-    }
     await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
     await page.getByLabel('Nom', { exact: true }).fill('Google perso')
     await page.getByRole('button', { name: 'Créer le compte' }).click()

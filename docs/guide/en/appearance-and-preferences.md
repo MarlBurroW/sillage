@@ -7,7 +7,7 @@ editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille"]
 keywords: [theme, dark, light, contrast, quick settings, font, language, french, english, time zone, timezone, clock, 12-hour, 24-hour, sound, volume, radio, claude fm, rss, atom, feed, focus mode, concentration, syntax]
 features: [reading, news]
-related: [voice, activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
+related: [features, voice, activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---
 
 Most of Sillage's look and behaviour is yours to set, and the settings follow your account, so another person on the same instance keeps their own. Two are tied to the device instead: the interface language and the sounds. This page walks through them. Notifications have their own page: see [activity-and-notifications](activity-and-notifications.md).
@@ -66,7 +66,7 @@ Sounds play for what happens away from the conversation you are looking at. {{ui
 
 ## Radio
 
-The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open {{ui:settings.title > radio.settings.title}}, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. {{ui:radio.settings.reset}} brings Claude FM back.
+The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open {{ui:settings.title > radio.settings.title}}, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. {{ui:radio.settings.reset}} brings Claude FM back. To remove the radio from the rail, turn it off in [features](features.md).
 
 ## News while agents work
 

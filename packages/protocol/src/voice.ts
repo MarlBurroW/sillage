@@ -209,6 +209,11 @@ export function resolveVoiceJob(voice: VoiceSettings, job: VoiceJob): VoiceTarge
   return { provider, baseUrl, secret, model, voice: '' }
 }
 
+/** Whether the instance can both listen and speak: until then, voice is on but does nothing. */
+export function voiceReady(voice: VoiceSettings): boolean {
+  return resolveVoiceJob(voice, 'listening') !== null && resolveVoiceJob(voice, 'speaking') !== null
+}
+
 /** Listening has but one of its own for recordings, as for live words: there is nothing to choose. */
 export function recommendedModel(provider: VoiceProviderId, job: VoiceJob): string {
   const { listening, speaking } = VOICE_PROVIDERS[provider]

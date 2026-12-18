@@ -31,6 +31,10 @@ import { deleteConversation } from './conversations/delete.js'
 import { buildApp, createSkillLibrary } from './http/app.js'
 import { announceToLauncher, openDesktopSession, scrubLauncherEnv } from './instance/desktop.js'
 import { INSTANCE_PROFILE } from './instance/profile.js'
+import { WelcomeConversations } from './welcome/cards.js'
+import { FeatureProposals } from './features/proposals.js'
+import { setupReadiness } from './features/setup.js'
+import { NewsService } from './news/service.js'
 import { canRestartService } from './restart.js'
 import { acquireInstanceLock } from './instance/lock.js'
 import { CURRENT_VERSION } from './update/version.js'
@@ -220,6 +224,16 @@ async function main(): Promise<void> {
   agentRequests.setBrowsers(browsers)
   // Agents whose git command failed for want of a token ask for one from a card.
   agentRequests.setGitAccess(new GitAccessRequests(log, sessions, gitCredentials))
+  // Agents offer features the person's profile left out, and turn one on when the person asks;
+  // the news then fetches its feeds at once, as from its settings page.
+  const news = new NewsService(db)
+  agentRequests.setFeatureProposals(new FeatureProposals(db, log, INSTANCE_PROFILE, {
+    settingsChanged: (userId) => notifications.settingsChanged(userId),
+    newsOn: () => detach(news.refreshSubscribed(), 'news refresh'),
+    setupReady: setupReadiness({ db, config, gitCredentials, push, userBrowsers }),
+  }))
+  // The welcome conversation's agent: cards, settings applied in the person's place, highlights.
+  agentRequests.setWelcome(new WelcomeConversations({ db, config }, log, sessions, registry, INSTANCE_PROFILE), (userId) => userBrowsers.themeChanged(userId))
   // Followed sites of browser profiles: scheduled visits, and a notification when one signs out.
   browsers.sites.setNotifications(notifications)
   browsers.sites.start()
@@ -290,6 +304,7 @@ async function main(): Promise<void> {
     storage,
     mcpOAuth,
     { hub: userBrowsers, offers: userBrowserOffers },
+    news,
   )
   push.setLogger(app.log)
   automations.setLogger(app.log)

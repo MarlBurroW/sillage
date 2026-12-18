@@ -9,7 +9,7 @@ import { insertProject } from './create.js'
 
 const run = promisify(execFile)
 
-/** Tour sample project. A small repository with deliberately failing tests lets agents read, fix and propose commits without touching real projects. Node suffices to run tests because Sillage already needs it. Use a recognizable directory name so users understand it and can confidently remove it. */
+/** The sample project, offered at the end of the welcome conversation. A small repository with deliberately failing tests lets agents read, fix and propose commits without touching real projects. Node suffices to run tests because Sillage already needs it. Use a recognizable directory name so users understand it and can confidently remove it. */
 const SAMPLE_DIRECTORY = 'sillage-sample'
 const SAMPLE_NAME = 'Sillage sample'
 
@@ -111,7 +111,7 @@ async function freeDirectory(parent: string): Promise<string> {
   throw badRequest('sample_directory_taken', 'Too many sample projects already exist in {path}.', { path: parent })
 }
 
-/** Initialize git immediately so checkpoints and the Git panel have content to demonstrate during the tour. Missing git does not prevent project creation: tests can still run. */
+/** Initialize git immediately so checkpoints and the Git panel have content to show on the first try. Missing git does not prevent project creation: tests can still run. */
 async function initRepository(path: string): Promise<void> {
   const git = (...args: string[]) =>
     run('git', ['-c', 'user.name=Sillage', '-c', 'user.email=sillage@localhost', ...args], { cwd: path })

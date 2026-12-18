@@ -4,7 +4,7 @@ nav: Remote access
 summary: Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.
 who: Setting the address and, on Desktop, remote access, is for administrators. Each account turns on notifications for its own devices.
 editions: [desktop, server]
-where: ["{{ui:settings.title > settings.section.remoteAccess}} | /settings/acces-distant", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications", "{{ui:settings.title > settings.section.about > about.tour.title}} | /settings/a-propos"]
+where: ["{{ui:settings.title > settings.section.remoteAccess}} | /settings/acces-distant", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications", "{{ui:settings.title > settings.section.about > about.tour.welcome}} | /settings/a-propos"]
 keywords: [phone, tablet, mobile, tailscale, serve, vpn, https, pwa, install app, home screen, push, notifications, qr code, cloudflare tunnel, wireguard, public address]
 features: [remote-access, notifications]
 related: [getting-started, desktop-or-server, install-server, install-desktop, activity-and-notifications, users-and-permissions]
@@ -50,13 +50,13 @@ Open the exact `https://<host>.<tailnet>.ts.net` address that Serve prints, not 
 
 ### Set the public address
 
-Sillage puts its address in notifications, webhook URLs and links it gives agents. An administrator confirms it in the first-run tour, on the {{ui:onboarding.step.address.both}} step, under {{ui:onboarding.address.public}}. It starts from the address your browser is using.
+Sillage puts its address in notifications, webhook URLs and links it gives agents. An administrator confirms it in the welcome conversation, on its {{ui:welcome.address.title}} card, under {{ui:onboarding.address.public}}. It starts from the address your browser is using.
 
-Once an address is saved, Sillage answers on that host only, plus its own local address on the host itself. The tour checks that the new address responds, then takes you there to sign in again. An untouched local address is not saved. To set it later, replay the tour from {{ui:settings.title > settings.section.about > about.tour.replay}}. The address can also be set as `public_url` in the `[server]` table of the configuration file; the one saved from the tour takes precedence.
+Once an address is saved, Sillage answers on that host only, plus its own local address on the host itself. Sillage checks that the new address responds, then takes you there to sign in again. An untouched local address is not saved. To set it later, open a welcome conversation from {{ui:settings.title > settings.section.about > about.tour.welcome}} and ask the agent for the address. The address can also be set as `public_url` in the `[server]` table of the configuration file; the one saved from the conversation takes precedence.
 
 ## Install Sillage as an app (Server)
 
-An installable web app needs HTTPS. The tour's {{ui:onboarding.step.address.both}} step shows a QR code of the address and the way in:
+An installable web app needs HTTPS. In the welcome conversation, the {{ui:welcome.address.title}} card ({{ui:welcome.address.title.member}} for other accounts) shows a QR code of the address and the way in:
 
 - iPhone and iPad: Safari, Share, Add to Home Screen.
 - Android: Chrome, menu, Install app.

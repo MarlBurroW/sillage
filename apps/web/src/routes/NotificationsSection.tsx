@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NotificationAlerts, PushDevices } from '../components/PushControls'
 import { SettingsHeader } from '../components/settings/SettingsKit'
+import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { Tabs } from '../components/ui'
 import { useTranslate } from '../lib/i18n'
 import { useCapability } from '../lib/instance'
@@ -24,6 +25,8 @@ export function NotificationsSection() {
         description={t(webPush ? 'settings.notifications.description' : 'settings.notifications.descriptionToasts')}
         hint={t(webPush ? 'settings.notifications.hint' : 'settings.notifications.hintToasts')}
       />
+      {/* Pushes to the devices only: the toasts in the open app keep their own switches below. */}
+      <FeatureSwitch id="phoneNotifications" />
       {webPush ? (
         <Tabs label={t('settings.section.notifications')} pinned={false} value={tab} onChange={setTab}
           tabs={[{ value: 'alerts', label: t('settings.notifications.tab.alerts') }, { value: 'devices', label: t('settings.notifications.tab.devices') }]}>

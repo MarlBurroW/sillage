@@ -48,7 +48,7 @@ On Desktop the dialog says to download the file to share it: there is no public 
 
 ### Set the public address
 
-Without a public address, the dialog shows **A public URL is required to share a link**. An administrator sets it in the first-run tour, at the instance address step: replay it from **Settings › About › Replay the tour**. Use an address your readers can reach: a localhost address does not count. See [remote access](remote-access.md).
+Without a public address, the dialog shows **A public URL is required to share a link**. An administrator sets it in a welcome conversation, on its address card: open one from **Settings › About › Open the welcome conversation** and ask the agent for the address. Use an address your readers can reach: a localhost address does not count. See [remote access](remote-access.md).
 
 ### Manage and revoke links
 

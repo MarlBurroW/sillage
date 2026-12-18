@@ -8,8 +8,11 @@ import type { AppContext } from '../context.js'
 import { badRequest, HttpError } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
-export function registerNewsRoutes(app: FastifyInstance, ctx: AppContext): void {
-  const news = new NewsService(ctx.db)
+/**
+ * Returns the feeds' service, so that switching the news on elsewhere fetches them at once too.
+ * The daemon passes its own, shared with agents who turn the news on when asked; tests leave it out.
+ */
+export function registerNewsRoutes(app: FastifyInstance, ctx: AppContext, news = new NewsService(ctx.db)): NewsService {
   const attempts = new Map<string, { count: number; until: number }>()
   app.addHook('onReady', async () => { news.start() })
   app.addHook('onClose', async () => { await news.stop() })
@@ -38,4 +41,5 @@ export function registerNewsRoutes(app: FastifyInstance, ctx: AppContext): void 
     try { return await news.preview(url) }
     catch (err) { throw badRequest(err instanceof FeedError ? err.code : 'news_fetch', 'The feed could not be read.') }
   })
+  return news
 }

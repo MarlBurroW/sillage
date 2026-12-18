@@ -15,6 +15,7 @@ import {
   type VoiceSettings,
 } from '@sillage/protocol'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { Banner, Button, ConfirmDialog, cx, EmptyState, IconButton, Switch, Tabs } from '../components/ui'
 import type { ConnectDialogProps } from '../components/voice/ConnectDialog'
 import { CuesRow, JobRow, ListeningModelRow, SpeechModelRow, SpokenLanguageRow, TurnRows, VoiceRows } from '../components/voice/VoiceControls'
@@ -55,6 +56,7 @@ export function VoiceSettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader title={t('settings.section.voice')} description={t('settings.section.voice.description')} hint={t('voice.connect.hint')} />
+      <FeatureSwitch id="voice" />
 
       {!hears && !speaks ? (
         <EmptyState

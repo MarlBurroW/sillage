@@ -19,7 +19,7 @@ const SETTLE_MS = 400
 /** How long the page an action loads may take to arrive; past this, the tools read what is there. */
 const NAVIGATION_TIMEOUT_MS = 15_000
 /** Refusals that waiting would not change. */
-const LASTING = new Set(['not_held', 'offline', 'switched_off', 'extension_outdated', 'no_conversation'])
+const LASTING = new Set(['not_held', 'offline', 'switched_off', 'feature_off', 'extension_outdated', 'no_conversation'])
 /** Agents read snapshots whole; past this, the rest of the page is cut with a note. */
 const MAX_SNAPSHOT_CHARS = 60_000
 

@@ -1,5 +1,5 @@
 ---
-source: f6928a94ec00
+source: 00b1fb09a82c
 title: Exporter et partager une conversation
 nav: Exporter et partager
 summary: Construis une copie autonome d'une conversation, vérifie qu'elle ne contient ni identifiants ni données personnelles, puis télécharge-la ou publie un lien public.
@@ -52,7 +52,7 @@ Sur Desktop, la fenêtre indique de télécharger le fichier pour le partager : 
 
 ### Définir l'adresse publique
 
-Sans adresse publique, la fenêtre affiche {{ui:export.publish.requiresUrl}}. Un administrateur la définit dans la visite du premier lancement, à l'étape de l'adresse de l'instance : rejoue-la depuis {{ui:settings.title > settings.section.about > about.tour.replay}}. Utilise une adresse que tes lecteurs peuvent atteindre : une adresse localhost ne compte pas. Vois l'[accès à distance](remote-access.md).
+Sans adresse publique, la fenêtre affiche {{ui:export.publish.requiresUrl}}. Un administrateur la définit dans une discussion de bienvenue, sur sa carte d'adresse : ouvres-en une depuis {{ui:settings.title > settings.section.about > about.tour.welcome}} et demande l'adresse à l'agent. Utilise une adresse que tes lecteurs peuvent atteindre : une adresse localhost ne compte pas. Vois l'[accès à distance](remote-access.md).
 
 ### Gérer et révoquer les liens
 

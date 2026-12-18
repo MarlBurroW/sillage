@@ -96,9 +96,12 @@ try {
       await page.goto(base)
       if (width === 1440) {
         await page.waitForURL(/\/bienvenue$/)
-        await page.getByRole('button', { name: 'Passer la visite' }).click()
-        await page.getByRole('heading', { name: 'C’est prêt.' }).waitFor()
-        await page.getByRole('button', { name: 'Créer mon premier projet' }).click()
+        // The first run ends in the welcome conversation, or on the first project without a CLI.
+        // Server opens on the account step, whose administrator was created above.
+        if (profile === 'server') await page.getByRole('button', { name: 'Continuer', exact: true }).click()
+        await page.getByRole('button', { name: 'Commencer' }).click()
+        await page.getByRole('button', { name: /^(Continuer avec |Terminer$)/ }).click()
+        await page.waitForURL(/\/(discussions\/[^/]+|projects\/new)$/)
       }
       await page.goto(`${base}/settings/a-propos`)
       await page.getByRole('heading', { name: 'À propos', exact: true }).waitFor()
