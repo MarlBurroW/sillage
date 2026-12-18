@@ -242,6 +242,11 @@ interface ComposerProps {
   footer?: ReactNode
   /** What the user wrote here before, oldest first: ↑ in an empty field recalls it. */
   history?: string[]
+  /**
+   * The welcome conversation (`usePlainThread`): the field, attachments and voice only. Model,
+   * effort, context, tools and shortcuts stay out of the way of someone discovering Sillage.
+   */
+  plain?: boolean
 }
 
 export function Composer({
@@ -269,6 +274,7 @@ export function Composer({
   worktreeId = null,
   footer,
   history = [],
+  plain = false,
 }: ComposerProps) {
   const t = useTranslate()
   // Follow language to recalculate memoized translated options. Read initial draft once at mount;
@@ -340,6 +346,8 @@ export function Composer({
   const filePicker = useRef<HTMLInputElement>(null)
 
   const concentration = useConcentration()
+  // Focus mode's compact toolbar, unless the conversation is plain: that one already has nothing to fold.
+  const quiet = concentration && !plain
   const running = status === 'running' || status === 'awaiting_input'
   const { groups, summary, mcp, mcpPanel, catalogError, refreshCatalog } = useAgentSettings({
     config,
@@ -1275,11 +1283,11 @@ export function Composer({
             />
             {/* Pinned settings that no longer fit beside tools get a separate line above rather than squeezing values. */}
             <div ref={prefs}
-              className={cx((concentration || (dictating && !split)) && 'hidden', 'flex min-w-0 items-center gap-1', split && !concentration ? 'order-first basis-full flex-wrap border-b border-line pb-1' : 'order-2')}>
-              {!concentration ? <ComposerQuickSettings {...settingsProps} /> : null}
+              className={cx((concentration || plain || (dictating && !split)) && 'hidden', 'flex min-w-0 items-center gap-1', split && !concentration ? 'order-first basis-full flex-wrap border-b border-line pb-1' : 'order-2')}>
+              {!concentration && !plain ? <ComposerQuickSettings {...settingsProps} /> : null}
             </div>
             <div ref={lead} className="order-1 flex shrink-0 items-center gap-1">
-              {concentration ? <>
+              {quiet ? <>
                 <ComposerInsert inputRef={textarea} disabled={disabled} project={Boolean(projectId)} compact
                   commands={offered.length > 0} skills={skills.length > 0 && features('skills')}
                   combinedCommands={combinedCommands} onInsert={insertPrefix}
@@ -1300,13 +1308,13 @@ export function Composer({
               {narrow || dictating ? null : <>
                 {talkButton}
                 {/* Keep measured tool width stable when pins wrap, or the split threshold oscillates. */}
-                <span aria-hidden className={cx('mx-0.5 h-4 w-px bg-line', split && 'invisible')} />
+                <span aria-hidden className={cx('mx-0.5 h-4 w-px bg-line', split && 'invisible', plain && 'hidden')} />
               </>}
               </>}
             </div>
             {dictating ? <DictationStrip state={dictation.state} takeLevel={dictation.takeLevel} className="order-2 min-w-0 flex-1" /> : null}
             <div ref={trail} className="order-3 ml-auto flex shrink-0 items-center gap-1">
-              {concentration || dictating ? null : <>
+              {concentration || dictating || plain ? null : <>
                 {mcp && features('mcp') ? cloneElement(mcp, { narrow }) : null}
                 {features('skills') ? <SkillsControl projectId={projectId ?? undefined} config={config} skills={skills} commands={commands} inputRef={textarea} narrow={narrow} /> : null}
                 {context ? <span className="flex items-center px-1"><ContextMeter context={context} compact={narrow} /></span> : null}
@@ -1352,8 +1360,8 @@ export function Composer({
 
               {/* Phones: voice mode and send share the last place, and the microphone keeps the one before,
                   where it stops too: nothing moves under the finger. */}
-              {(concentration ? dictation.state !== 'idle' : narrow && (dictating || !canSend || !running)) ? dictate : null}
-              {narrow && !concentration && !canSend && !dictating ? talkButton : null}
+              {(quiet ? dictation.state !== 'idle' : narrow && (dictating || !canSend || !running)) ? dictate : null}
+              {narrow && !quiet && !canSend && !dictating ? talkButton : null}
               <TooltipButton
                 type="submit"
                 disabled={!canSend && !dictating}
@@ -1379,7 +1387,7 @@ export function Composer({
       {dictationSetup}
       {voiceSetup}
 
-      <div className={cx("mx-auto flex sg-conversation-width items-start gap-2", concentration && "hidden")}>
+      <div className={cx("mx-auto flex sg-conversation-width items-start gap-2", (concentration || plain) && "hidden")}>
         <ComposerInsert inputRef={textarea} disabled={disabled} project={Boolean(projectId)}
           commands={offered.length > 0} skills={skills.length > 0} glyphsOnly={narrow && Boolean(footer)}
           combinedCommands={combinedCommands} onInsert={insertPrefix} />

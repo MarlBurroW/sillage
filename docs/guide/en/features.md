@@ -11,7 +11,7 @@ related: [getting-started, appearance-and-preferences, voice, secrets-and-git, a
 
 Sillage does a lot, and you may not need all of it. Turn off what you do not use: it leaves your interface, the command palette included, and comes back when you turn it on again. Each account chooses its own, so another person on the same instance keeps theirs.
 
-Until you flip a switch, the profile you give in the [welcome conversation](getting-started.md#the-welcome-conversation) decides: a developer gets nearly everything, someone who is not technical gets a lighter interface. The conversation shows the full list, with what your profile left out dimmed; there is nothing to decide there. An account that never went through it has everything on.
+Until you flip a switch, the profile you give in the [welcome conversation](getting-started.md#the-welcome-conversation) decides: a developer gets nearly everything, someone who is not technical gets a lighter interface. The conversation shows what your profile turned on, with the rest folded below; there is nothing to decide there. An account that never went through it has everything on.
 
 ## Ask an agent for a feature
 

@@ -8,7 +8,7 @@
 
 Sillage fait beaucoup de choses, et tu n’as peut-être pas besoin de tout. Éteins ce dont tu ne te sers pas : ça quitte ton interface, palette de commandes comprise, et ça revient quand tu le rallumes. Chaque compte fait ses choix : une autre personne sur la même instance garde les siens.
 
-Tant que tu ne touches pas à un interrupteur, le profil que tu donnes dans la [discussion de bienvenue](getting-started.md#la-discussion-de-bienvenue) décide : un développeur a presque tout, une personne qui n’est pas technique a une interface plus légère. La discussion te montre la liste complète, avec ce que ton profil a laissé de côté en grisé ; il n’y a rien à décider. Pour un compte qui n’est pas passé par elle, tout est allumé.
+Tant que tu ne touches pas à un interrupteur, le profil que tu donnes dans la [discussion de bienvenue](getting-started.md#la-discussion-de-bienvenue) décide : un développeur a presque tout, une personne qui n’est pas technique a une interface plus légère. La discussion te montre ce que ton profil a allumé, le reste replié en dessous ; il n’y a rien à décider. Pour un compte qui n’est pas passé par elle, tout est allumé.
 
 ## Demander une fonctionnalité à un agent
 

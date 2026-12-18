@@ -12,13 +12,15 @@ export type FeatureCheck = (id: FeatureId) => boolean
 /**
  * What this account shows (the protocol's `features.ts`): a feature it switched off, or one this
  * edition does not have, leaves every place it appears. On while the settings load: an account
- * that never switched anything off, the usual case, sees nothing appear late.
+ * that never switched anything off, the usual case, sees nothing appear late. On too when the
+ * settings carry no onboarding answers, as from a server older than the switches (a web bundle
+ * deployed ahead of its server): reading them would blank every screen that asks.
  */
 export function useFeatures(): FeatureCheck {
   const { data: settings } = useUserSettings()
   const { data: instance } = useInstance()
   const capabilities = instance?.capabilities
-  return useCallback((id) => featureExists(id, capabilities) && (!settings || featureOn(settings, id)), [settings, capabilities])
+  return useCallback((id) => featureExists(id, capabilities) && (!settings?.onboarding || featureOn(settings, id)), [settings, capabilities])
 }
 
 export function useFeature(id: FeatureId): boolean {

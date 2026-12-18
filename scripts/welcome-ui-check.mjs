@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
@@ -87,7 +88,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     // Outside Sillage's tools: the welcome policy answers before any card shows.
     send({ type: 'control_request', request_id: 'shell-' + turn, request: { subtype: 'can_use_tool', tool_name: 'Bash', tool_use_id: 'tool-' + turn, input: { command: 'ls ~' } } })
     send({ type: 'assistant', parent_tool_use_id: null, session_id: session, uuid: 'a-' + turn,
-      message: { id: 'msg-' + turn, model: 'claude-fixture', role: 'assistant', content: [{ type: 'text', text: 'Parfait, on continue.' }], usage: { input_tokens: 1, output_tokens: 4, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } })
+      message: { id: 'msg-' + turn, model: 'claude-fixture', role: 'assistant', content: [{ type: 'thinking', thinking: 'Je regarde ce qu’il a choisi.', signature: 'fixture' }, { type: 'tool_use', id: 'toolu-' + turn, name: 'mcp__sillage__read_guide', input: { page: 'features' } }, { type: 'text', text: 'Parfait, on continue.' }], usage: { input_tokens: 1, output_tokens: 4, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } })
     send({ type: 'result', subtype: 'success', is_error: false, result: 'Parfait, on continue.', session_id: session, uuid: 'r-' + turn, total_cost_usd: 0, num_turns: 1, duration_ms: 1, usage: { input_tokens: 1, output_tokens: 4, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } })
   }
 }
@@ -189,6 +190,15 @@ try {
   assert.doesNotMatch(JSON.stringify(first), /browser/i, 'no browser in the welcome conversation')
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM events WHERE conversation_id = ? AND type = 'permission.requested'").get(conversationId).n, 0, 'no permission card')
   assert.equal(await page.locator('[data-permission-card], [data-request-card="permission"]').count(), 0)
+  // What the agent says, not how it works: its reasoning and the call it made stay in the journal,
+  // out of the thread, and the composer shows no model, effort, context or status line.
+  const journaled = db.prepare("SELECT type, payload FROM events WHERE conversation_id = ? AND type IN ('message.completed', 'tool.started')").all(conversationId)
+  assert.ok(journaled.some((event) => event.type === 'tool.started'), 'the fixture called a tool')
+  assert.ok(journaled.some((event) => event.type === 'message.completed' && event.payload.includes('"thinking"')), 'the fixture reasoned')
+  assert.equal(await page.locator('.sg-thinking, [data-tool-id], [data-tool-sequence]').count(), 0, 'no reasoning or tool call in the welcome thread')
+  assert.equal(await page.locator('[data-status-bar]:visible').count(), 0, 'no status line')
+  assert.equal(await page.getByRole('button', { name: /^Réglages de la conversation/ }).count(), 0, 'no model or effort')
+  assert.equal(await page.locator('[data-tour="composer"]').getByText(/^\d+\s?%$/).count(), 0, 'no context gauge')
 
   // An event as the daemon would have journaled it; the page reads it on its next load.
   const appendEvent = (event) => db.transaction(() => {
@@ -251,15 +261,55 @@ try {
   const saved = await (await context.request.get(`${base}/api/instructions/personal`)).json()
   assert.match(saved.content, /Je travaille sur des apps web\./)
 
-  // What Sillage can do: every feature, those the preset leaves out dimmed, nothing to decide.
+  // What Sillage can do, nothing to decide: what the profile turned on, the rest behind one line.
   assert.equal((await call('show_welcome_card', { card: 'features' })).is_error, 0)
   const featuresCard = page.locator('[data-welcome-card="features"]')
   await featuresCard.getByText('Ce que Sillage sait faire').waitFor()
   assert.equal(await featuresCard.locator('[role="switch"]').count(), 0, 'an overview, without switches')
   const shownOn = async (id) => featuresCard.locator(`[data-welcome-feature="${id}"]`).getAttribute('data-on')
-  assert.deepEqual({ consumption: await shownOn('consumption'), benchmarks: await shownOn('benchmarks'), voice: await shownOn('voice'), worktrees: await shownOn('worktrees') },
-    { consumption: 'true', benchmarks: 'false', voice: 'false', worktrees: 'false' }, 'the technical preset')
   await featuresCard.getByText('15 sur 24 activées pour ton profil.', { exact: false }).waitFor()
+  assert.equal(await shownOn('consumption'), 'true', 'the technical preset')
+  assert.equal(await featuresCard.locator('[data-on="false"]').count(), 0, 'what is off waits behind its line')
+  // A name explains itself on hover.
+  await featuresCard.locator('[data-welcome-feature="consumption"] button').hover()
+  await page.getByRole('tooltip').filter({ hasText: 'Jetons et coût par jour' }).waitFor()
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('tooltip.open')))
+  await page.getByRole('tooltip').waitFor({ state: 'detached' })
+
+  // On a phone, while it waits, the card fits between the header and the composer: at the bottom
+  // of the thread, its title is in view with its button. Measured with all 24 shown, so that it
+  // holds for every profile.
+  const pocket = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
+  await pocket.addCookies(await context.cookies())
+  await pocket.addInitScript(() => { localStorage.setItem('sillage.locale', 'fr') })
+  const pocketPage = await pocket.newPage()
+  pocketPage.setDefaultTimeout(15000)
+  pocketPage.on('pageerror', (error) => errors.push(error.message))
+  await pocketPage.goto(`${base}/discussions/${conversationId}`)
+  const pocketCard = pocketPage.locator('[data-welcome-card="features"]')
+  await pocketCard.getByText('15 sur 24 activées pour ton profil.', { exact: false }).waitFor()
+  await delay(700)
+  await pocketPage.screenshot({ path: join(shots, 'phone-5-features-card.png') })
+  await pocketCard.locator('[data-welcome-features-off]').tap()
+  await pocketCard.locator('[data-welcome-feature="radio"]').waitFor()
+  await pocketCard.scrollIntoViewIfNeeded()
+  await delay(500)
+  const room = await pocketPage.evaluate(() => {
+    const card = document.querySelector('[data-welcome-card="features"]').getBoundingClientRect()
+    const headers = [...document.querySelectorAll('header')].map((header) => header.getBoundingClientRect()).filter((box) => box.height > 0 && box.top < 1)
+    const top = Math.max(0, ...headers.map((box) => box.bottom))
+    const bottom = document.querySelector('[data-tour="composer"]').getBoundingClientRect().top
+    return { card: Math.round(card.height), room: Math.round(bottom - top) }
+  })
+  await pocketPage.screenshot({ path: join(shots, 'phone-6-features-all.png') })
+  assert.ok(room.card <= room.room, `the features card fits the phone: ${JSON.stringify(room)}`)
+  await pocket.close()
+
+  const offLine = featuresCard.locator('[data-welcome-features-off]')
+  assert.equal(await offLine.textContent(), '9 autres, désactivées')
+  await offLine.click()
+  assert.deepEqual({ benchmarks: await shownOn('benchmarks'), voice: await shownOn('voice'), worktrees: await shownOn('worktrees') },
+    { benchmarks: 'false', voice: 'false', worktrees: 'false' }, 'the technical preset')
   await featuresCard.scrollIntoViewIfNeeded()
   await delay(500)
   await page.screenshot({ path: join(shots, 'desktop-5-features.png'), fullPage: false })
@@ -514,6 +564,55 @@ try {
     const { features } = await (await context.request.get(`${base}/api/me/settings`)).json()
     return features?.benchmarks === false && features?.radio === true && features?.userBrowser === true
   })
+
+  // Someone who does not code: no sample project in the recap, a first project that takes a name.
+  const before = await (await context.request.get(`${base}/api/me/settings`)).json()
+  assert.ok((await context.request.patch(`${base}/api/me/settings`, { data: {
+    projectsDir: null,
+    onboarding: { ...before.onboarding, answers: { ...before.onboarding.answers, profile: 'nonTechnical' } },
+  } })).ok())
+  await page.goto(`${base}/discussions/${conversationId}`)
+  await page.locator('[data-welcome-card="recap"]').getByRole('button', { name: 'Créer mon premier projet' }).waitFor()
+  assert.equal(await page.locator('[data-welcome-sample]').count(), 0, 'no sample project for them')
+  await page.goto(`${base}/projects/new`)
+  // Nothing remembered yet: the folder proposed is projects in the home folder, shown, not asked.
+  await page.getByText('Dans ~/projects', { exact: true }).waitFor()
+  const origin = page.getByRole('radiogroup', { name: 'Origine du workspace' })
+  assert.equal(await origin.count(), 0, 'no choice of origin')
+  assert.equal(await page.getByLabel('Dossier des projets').count(), 0, 'no folder field')
+  await page.getByLabel('Nom', { exact: true }).fill('Carnet de recettes')
+  await delay(300)
+  await page.screenshot({ path: join(shots, 'desktop-13-first-project.png') })
+  // « More options » keeps the name and shows the whole form, the sample still left out.
+  await page.locator('[data-project-more]').click()
+  await origin.waitFor()
+  assert.equal(await page.getByLabel('Nom', { exact: true }).inputValue(), 'Carnet de recettes')
+  assert.equal(await origin.getByRole('radio', { name: /Projet d’essai/ }).count(), 0, 'no sample choice either')
+  assert.equal(await origin.getByRole('radio').count(), 3, 'the other three origins')
+  const { homeDir } = await (await context.request.get(`${base}/api/system/instance`)).json()
+  assert.equal(await page.getByLabel('Dossier des projets').inputValue(), `${homeDir}/projects`)
+  // Created for real, through the short form, in a folder that does not exist yet: the server makes
+  // it, one level deep (never in the real home: the remembered folder points into this check's data).
+  const parentDir = join(data, 'mes-projets')
+  assert.ok((await context.request.patch(`${base}/api/me/settings`, { data: { projectsDir: parentDir } })).ok())
+  const pocketFirst = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
+  await pocketFirst.addInitScript(() => { localStorage.setItem('sillage.locale', 'fr') })
+  assert.ok((await pocketFirst.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
+  const phoneFirst = await pocketFirst.newPage()
+  phoneFirst.setDefaultTimeout(15000)
+  phoneFirst.on('pageerror', (error) => errors.push(error.message))
+  await phoneFirst.goto(`${base}/projects/new`)
+  await phoneFirst.getByText(`Dans ${parentDir}`, { exact: true }).waitFor()
+  await phoneFirst.getByLabel('Nom', { exact: true }).fill('Carnet de recettes')
+  assert.ok(await phoneFirst.evaluate(() => document.documentElement.scrollWidth) <= 390, 'the form fits the phone')
+  await delay(300)
+  await phoneFirst.screenshot({ path: join(shots, 'phone-7-first-project.png') })
+  await phoneFirst.getByRole('button', { name: 'Créer le projet' }).tap()
+  await phoneFirst.waitForURL(/\/p\/[^/]+\/c\/new/)
+  const created = (await (await context.request.get(`${base}/api/projects`)).json()).find((project) => project.name === 'Carnet de recettes')
+  assert.equal(created?.workspacePath, join(parentDir, 'carnet-de-recettes'))
+  assert.ok(existsSync(created.workspacePath), 'its folder exists')
+  await pocketFirst.close()
 
   assert.deepEqual(errors, [])
   db.close()

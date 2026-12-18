@@ -41,13 +41,13 @@ Sillage te demande d’abord où tu en es avec la technique, sur une carte ou av
 
 - l’apparence de Sillage ;
 - combien les agents demandent avant d’agir ;
-- ce que Sillage sait faire : toutes les [fonctionnalités](features.md), avec ce que ta réponse a laissé hors de ton interface. Rien à décider, mais tu peux demander à l’agent d’en allumer ;
+- ce que Sillage sait faire : les [fonctionnalités](features.md) que ta réponse a allumées, les autres repliées en dessous. Rien à décider, mais tu peux demander à l’agent d’en allumer ;
 - un brouillon de tes [consignes personnelles](instructions-and-memory.md), tiré de ce que tu lui as dit, que tu modifies et enregistres ;
 - sur Server, l’adresse où l’on joint Sillage, avec comment l’installer sur un téléphone et activer les notifications ; un administrateur y confirme l’adresse. Sur Desktop, l’accès depuis tes autres appareils.
 
 Si tu dis ne pas être technique, l’agent choisit les réglages techniques pour toi et te dit ce qu’il a choisi ; il ne retire jamais les garde-fous : cette décision te revient. Il peut aussi te montrer une partie de l’écran, qui ressort alors avec une courte légende. Un récapitulatif termine la conversation et mène à ton premier projet ; sous **À configurer**, il liste ce que tu as allumé et qui a encore besoin de quelque chose, et chaque nom ouvre ce qu’il lui faut. Demande-lui où les nouveaux projets gardent leurs consignes et leur mémoire, et il te montre aussi ce réglage.
 
-L’agent n’utilise que les outils de Sillage : pas de terminal, ni lecture ni modification de fichiers, et aucune autorisation à donner. **Réglages › À propos › Ouvrir la discussion de bienvenue** ouvre une nouvelle discussion de bienvenue, avec le CLI que tu as utilisé en dernier ou un autre choisi à côté du bouton ; rien de ce que tu as réglé n’est défait. Tous les réglages restent dans **Réglages**.
+L’agent n’utilise que les outils de Sillage : pas de terminal, ni lecture ni modification de fichiers, et aucune autorisation à donner. La conversation montre ce qu’il dit, pas comment il travaille : ni réflexion, ni appels d’outils, ni consommation, ni modèle ou effort, que toutes les autres conversations gardent. **Réglages › À propos › Ouvrir la discussion de bienvenue** ouvre une nouvelle discussion de bienvenue, avec le CLI que tu as utilisé en dernier ou un autre choisi à côté du bouton ; rien de ce que tu as réglé n’est défait. Tous les réglages restent dans **Réglages**.
 
 ## 4. Installer et connecter un agent
 
@@ -65,6 +65,8 @@ Un projet est un dossier de la machine qui fait tourner Sillage. La discussion d
 - **Dossier existant** : un dossier déjà présent sur la machine.
 - **Cloner un dépôt** : récupérer un dépôt distant.
 - **Projet d’essai** : un petit dépôt écrit par Sillage, avec des tests qui échouent exprès, pour voir un agent lire, corriger et proposer un commit sans aucun risque.
+
+Si tu as dit à la discussion de bienvenue que tu n’es pas technique, la page ne demande qu’un nom : le projet va dans `projects`, dans ton dossier personnel, et **Plus d’options** montre les choix ci-dessus, sauf le projet d’essai.
 
 Donne-lui un **Nom** et clique sur **Créer le projet**. Plus tard, l’entrée **Ajouter au rail** du rail ouvre la liste de tes projets avec un bouton **Nouveau projet**. Plus de détails dans [projects](projects.md).
 

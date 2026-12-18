@@ -24,7 +24,7 @@ A project ties a folder on the host to everything Sillage keeps around it: conve
 
 ### New folder
 
-Give the {{ui:projects.create.name}}. The {{ui:projects.create.directory}} follows it until you edit it, and goes inside the {{ui:projects.create.parentDir}}, which Sillage remembers for the next project. {{ui:projects.create.preview.label}} shows the final path.
+Give the {{ui:projects.create.name}}. The {{ui:projects.create.directory}} follows it until you edit it, and goes inside the {{ui:projects.create.parentDir}}, which Sillage remembers for the next project. The first time, it proposes `projects` in your home folder, and creates that folder if it does not exist yet. {{ui:projects.create.preview.label}} shows the final path.
 
 > [!WARNING]
 > If the projects folder is itself a project, or has the name of the new folder, Sillage warns that the folder would be nested inside it ({{ui:projects.create.nested.useExisting}} registers the folder as is).

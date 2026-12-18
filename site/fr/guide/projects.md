@@ -22,7 +22,7 @@ Un projet relie un dossier de l’hôte à tout ce que Sillage garde autour : co
 
 ### Nouveau dossier
 
-Donne le **Nom**. Le **Nom du dossier** le suit tant que tu ne le modifies pas, et se place dans le **Dossier des projets**, que Sillage retient pour le projet suivant. **Dossier qui sera créé** montre le chemin final.
+Donne le **Nom**. Le **Nom du dossier** le suit tant que tu ne le modifies pas, et se place dans le **Dossier des projets**, que Sillage retient pour le projet suivant. La première fois, il propose `projects` dans ton dossier personnel, et crée ce dossier s’il n’existe pas encore. **Dossier qui sera créé** montre le chemin final.
 
 > [!WARNING]
 > Si le dossier des projets est lui-même un projet, ou porte le nom du nouveau dossier, Sillage prévient que le dossier serait imbriqué dedans (**Ajouter ce dossier tel quel** enregistre le dossier tel quel).

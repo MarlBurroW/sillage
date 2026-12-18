@@ -1,5 +1,6 @@
 import {
   Brain,
+  ChevronDown,
   Code,
   Contrast,
   FileText,
@@ -26,7 +27,6 @@ import {
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  FEATURE_GROUPS,
   FEATURE_IDS,
   MAX_INSTRUCTIONS_CHARS,
   agentKindSchema,
@@ -51,7 +51,7 @@ import { useRemoteAccess } from '../../lib/remote-access'
 import { useCurrentUser } from '../../lib/session'
 import { THEMES, THEME_LABELS, useTheme, type Theme } from '../../lib/theme'
 import { useProjectDefaults, useUpdateAgentDefault, useUpdateOnboarding, useUpdateProjectDefaults, useUserSettings } from '../../lib/user-settings'
-import { useResolveWelcomeCard } from '../../lib/welcome'
+import { useResolveWelcomeCard, useWelcomeProfile } from '../../lib/welcome'
 import { useFeature, useFeatures } from '../../lib/features'
 import { useInstance } from '../../lib/instance'
 import { FEATURE_ICONS } from '../features/feature-meta'
@@ -64,7 +64,7 @@ import { Logo } from '../Logo'
 import { PushEnrol } from '../PushControls'
 import { CardGrid, ChoiceCard } from '../onboarding/shell'
 import { RemoteAccessCard } from '../../routes/RemoteAccessSettingsPage'
-import { Badge, Banner, Button, Field, InfoHint, cx } from '../ui'
+import { Badge, Banner, Button, Field, Hint, InfoHint, cx } from '../ui'
 
 const CARD_ICONS: Record<WelcomeCard, LucideIcon> = {
   profile: MessageCircleQuestion,
@@ -309,46 +309,34 @@ function WorkCard({ conversationId, item, canDecide }: CardProps) {
 }
 
 /**
- * What Sillage can do, with nothing to decide: every feature of this edition, those the profile
- * left out dimmed. Settings › Features switches them; agents offer one back when it would help.
+ * What Sillage can do, with nothing to decide: what the profile turned on, then one line that opens
+ * onto the rest. Settings › Features switches them; agents offer one back when it would help.
  */
 function FeaturesCard({ conversationId, item, canDecide }: CardProps) {
   const t = useTranslate()
   const features = useFeatures()
   const { data: instance } = useInstance()
   const answer = useAnswer(conversationId, item)
+  const [showOff, setShowOff] = useState(false)
   const existing = FEATURE_IDS.filter((id) => featureExists(id, instance?.capabilities))
-  const counts = { on: String(existing.filter(features).length), total: String(existing.length) }
+  const on = existing.filter(features)
+  const off = existing.filter((id) => !features(id))
+  const counts = { on: String(on.length), total: String(existing.length) }
   // Answered, the count would drift from the one the person's message gave: only where it changes.
   const detail = item.status === 'pending' ? `${t('welcome.features.detail', counts)} ${t('welcome.features.where')}` : t('welcome.features.where')
   return (
     <WelcomeFrame item={item} canDecide={canDecide} title={t('welcome.features.title')} detail={<p>{detail}</p>} error={answer.request.error}>
-      <div className="mt-3 flex flex-col gap-3">
-        {FEATURE_GROUPS.map((group) => {
-          const ids = existing.filter((id) => featureSpec(id).group === group)
-          if (ids.length === 0) return null
-          return (
-            <div key={group} className="flex flex-col gap-1">
-              <p className="text-xs font-medium text-ink-soft">{t(`features.group.${group}`)}</p>
-              <ul className="grid gap-x-4 sm:grid-cols-2">
-                {ids.map((id) => {
-                  const Icon = FEATURE_ICONS[id]
-                  const label = t(`features.${id}`)
-                  const on = features(id)
-                  return (
-                    <li key={id} className="flex min-w-0 items-center gap-2 py-0.5" data-welcome-feature={id} data-on={on}>
-                      <Icon size={15} className={cx('shrink-0', on ? 'text-accent' : 'text-ink-faint')} aria-hidden />
-                      <span className={cx('min-w-0 truncate text-sm', !on && 'text-ink-faint')}>{label}</span>
-                      <InfoHint label={label} size={13}>{t(`features.${id}.hint`)}</InfoHint>
-                      {on ? null : <span className="ml-auto shrink-0"><Badge>{t('welcome.features.off')}</Badge></span>}
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )
-        })}
-      </div>
+      <FeatureNames ids={on} on />
+      {off.length > 0 ? (
+        <div className="mt-2">
+          <button type="button" aria-expanded={showOff} onClick={() => setShowOff((open) => !open)} data-welcome-features-off
+            className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-sm text-ink-soft hover:text-ink pointer-coarse:py-2">
+            {t(off.length === 1 ? 'welcome.features.offCount.one' : 'welcome.features.offCount', { count: off.length })}
+            <ChevronDown size={15} className={cx('shrink-0 transition-transform', showOff && 'rotate-180')} aria-hidden />
+          </button>
+          {showOff ? <FeatureNames ids={off} on={false} /> : null}
+        </div>
+      ) : null}
       <RequestActions>
         <Button type="button" size="sm" {...answer.request.button('answered')} data-welcome-confirm
           onClick={() => void answer.answer(t('welcome.features.message', counts))}>
@@ -356,6 +344,33 @@ function FeaturesCard({ conversationId, item, canDecide }: CardProps) {
         </Button>
       </RequestActions>
     </WelcomeFrame>
+  )
+}
+
+/**
+ * Names that wrap rather than a column of rows, smaller on a phone: there the card fits between the
+ * header and the composer even with all of them shown. Each one explains itself on hover or touch.
+ */
+function FeatureNames({ ids, on }: { ids: FeatureId[]; on: boolean }) {
+  const t = useTranslate()
+  return (
+    <ul className="mt-3 flex flex-wrap gap-1 sm:gap-1.5">
+      {ids.map((id) => {
+        const Icon = FEATURE_ICONS[id]
+        const label = t(`features.${id}`)
+        return (
+          <li key={id} className="max-w-full" data-welcome-feature={id} data-on={on}>
+            <Hint label={label} content={t(`features.${id}.hint`)}>
+              <button type="button" className={cx('inline-flex max-w-full items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-xs transition-colors hover:border-line-strong sm:gap-1.5 sm:px-2 sm:py-1 sm:text-sm',
+                on ? 'bg-surface text-ink' : 'text-ink-faint hover:text-ink-soft')}>
+                <Icon size={13} className={cx('shrink-0', on && 'text-accent')} aria-hidden />
+                <span className="truncate">{label}</span>
+              </button>
+            </Hint>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -563,6 +578,9 @@ function RecapCard({ conversationId, item, canDecide }: CardProps) {
   const features = useFeatures()
   const { data: instance } = useInstance()
   const answer = useAnswer(conversationId, item)
+  // The sample is a code repository to try agents on: not a first step for someone who said they
+  // do not code, whose project form also leaves it out.
+  const sample = useWelcomeProfile() !== 'nonTechnical'
   // What the person turned on themselves and that does nothing yet. What their profile turned on
   // waits in Settings › Features, which says the same: listing it here would be a chore list.
   const toSetUp = useFeaturesToSetUp(FEATURE_IDS.filter((id) => settings?.features?.[id] === true))
@@ -612,9 +630,11 @@ function RecapCard({ conversationId, item, canDecide }: CardProps) {
         <Button type="button" size="sm" icon={<FolderPlus size={14} />} {...(open ? answer.request.button('answered') : {})} onClick={() => leave('/projects/new')} data-welcome-confirm>
           {t('welcome.recap.project')}
         </Button>
-        <Button type="button" size="sm" variant="secondary" icon={<FlaskConical size={14} />} disabled={open && answer.request.busy} onClick={() => leave('/projects/new?mode=sample')}>
-          {t('welcome.recap.sample')}
-        </Button>
+        {sample ? (
+          <Button type="button" size="sm" variant="secondary" icon={<FlaskConical size={14} />} disabled={open && answer.request.busy} onClick={() => leave('/projects/new?mode=sample')} data-welcome-sample>
+            {t('welcome.recap.sample')}
+          </Button>
+        ) : null}
       </RequestActions>
     </WelcomeFrame>
   )

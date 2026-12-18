@@ -61,7 +61,8 @@ export function ConversationThreadContent({
   isOwner: boolean
   canSteer: boolean
   forking: boolean
-  onFork: (message: MessageItem | null) => void
+  /** Absent where messages offer no fork, as in the welcome conversation. */
+  onFork?: (message: MessageItem | null) => void
   flashed: string | null
   turnAnchors: RefObject<Map<string, HTMLElement>>
   onRestoreCheckpoint: (target: { checkpoint: TurnCheckpoint; undo: boolean }) => void

@@ -11,7 +11,7 @@ import { assertUsableWorkspace, resolveProjectFolderPaths } from './folder-path.
 import { badRequest, conflict } from '../http/errors.js'
 
 /** Clone destination directory. Counterpart to `assertUsableWorkspace`: ordinary projects require existing directories, while clones need free destinations. Existing empty directories are allowed because users may have run `mkdir` beforehand. */
-export async function assertFreeDestination(parentDir: string, directory: string): Promise<string> {
+export async function assertFreeDestination(parentDir: string, directory: string, { createParent = false } = {}): Promise<string> {
   if (!isAbsolute(parentDir)) {
     throw badRequest('workspace_not_absolute', 'The workspace path must be absolute.')
   }
@@ -22,6 +22,9 @@ export async function assertFreeDestination(parentDir: string, directory: string
   }
 
   const parent = resolve(parentDir)
+  // The interface proposes `projects` in the home folder, which a fresh machine lacks. One level
+  // only: a path mistyped higher up still fails rather than growing a tree.
+  if (createParent) await mkdir(parent).catch(() => undefined)
   const info = await stat(parent).catch(() => null)
   if (!info) {
     throw badRequest('workspace_missing', 'Directory {path} does not exist.', { path: parent })
@@ -98,7 +101,7 @@ export async function createProject(ctx: AppContext, ownerId: string, input: unk
   const body = createProjectBodySchema.parse(input)
   const workspacePath = 'workspacePath' in body
     ? await assertUsableWorkspace(body.workspacePath)
-    : await assertFreeDestination(body.parentDir, body.directory)
+    : await assertFreeDestination(body.parentDir, body.directory, { createParent: true })
   const folderPaths = await resolveProjectFolderPaths(workspacePath, body.folderPaths)
   if ('parentDir' in body) await mkdir(workspacePath, { recursive: true })
   return insertProject(ctx, ownerId, {

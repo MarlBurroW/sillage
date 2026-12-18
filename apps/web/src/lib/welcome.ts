@@ -1,19 +1,25 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { conversationPath, type AgentKind, type ConversationDto, type ResolveWelcomeCardBody, type UserSettingsDto } from '@sillage/protocol'
+import { conversationPath, type AgentKind, type ConversationDto, type ResolveWelcomeCardBody, type UserSettingsDto, type WelcomeProfile } from '@sillage/protocol'
 import { api } from './api'
 import { useAgentAvailability } from './agents'
 import { useAllConversations } from './conversations'
 import { useCurrentUser } from './session'
 import { useTranslate } from './i18n'
-import { USER_SETTINGS_KEY } from './user-settings'
+import { USER_SETTINGS_KEY, useUserSettings } from './user-settings'
 import { wsClient } from './ws-client'
 
 /**
  * The welcome conversation (card 285): a personal discussion where an agent sets Sillage up with
  * the person, through cards Sillage renders in the thread.
  */
+
+/** Its first answer, `null` until given: screens that would otherwise ask technical questions read it. */
+export function useWelcomeProfile(): WelcomeProfile | null {
+  const { data: settings } = useUserSettings()
+  return settings?.onboarding.answers.profile ?? null
+}
 
 /**
  * The CLIs a welcome conversation can start with: the installed ones, the person's last used first.

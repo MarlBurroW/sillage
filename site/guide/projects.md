@@ -22,7 +22,7 @@ A project ties a folder on the host to everything Sillage keeps around it: conve
 
 ### New folder
 
-Give the **Name**. The **Folder name** follows it until you edit it, and goes inside the **Projects folder**, which Sillage remembers for the next project. **Folder to create** shows the final path.
+Give the **Name**. The **Folder name** follows it until you edit it, and goes inside the **Projects folder**, which Sillage remembers for the next project. The first time, it proposes `projects` in your home folder, and creates that folder if it does not exist yet. **Folder to create** shows the final path.
 
 > [!WARNING]
 > If the projects folder is itself a project, or has the name of the new folder, Sillage warns that the folder would be nested inside it (**Add this folder as is** registers the folder as is).
