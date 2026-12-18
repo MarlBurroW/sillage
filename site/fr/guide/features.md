@@ -51,7 +51,7 @@ Certaines fonctionnalités ont besoin de quelque chose pour marcher. Quand tu en
 
 | Fonctionnalité | Ce qu’elle demande |
 | --- | --- |
-| **Voix** | Un service de parole, qu’un administrateur branche pour toute l’instance. Voir [mode vocal](voice.md). |
+| **Voix** | Un service de parole qui écoute et qui parle. La fenêtre du mode vocal s’ouvre directement et se ferme dès que les deux marchent ; un administrateur le branche pour toute l’instance. Voir [mode vocal](voice.md). |
 | **Git** | Un jeton pour ta forge, pour que les agents puissent pousser. Voir [secrets et accès git](secrets-and-git.md). |
 | **Notifications sur tes appareils** | Cet appareil, inscrit aux notifications. Voir [activité et notifications](activity-and-notifications.md). |
 | **Ton navigateur** | L’extension Sillage, installée et liée dans ton navigateur. Voir [navigateurs](browsers.md). |

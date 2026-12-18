@@ -1,4 +1,4 @@
-import { AppWindow, AudioLines, Globe, KeyRound } from 'lucide-react'
+import { AppWindow, Globe, KeyRound } from 'lucide-react'
 import { useState, type ButtonHTMLAttributes } from 'react'
 import { AGENT_TOOL_DEFAULTS, VOICE_JOBS, featureExists, featureSpec, resolveAgentTools, type FeatureId, type FeatureSetup } from '@sillage/protocol'
 import { useAppSettings } from '../../lib/app-settings'
@@ -16,7 +16,7 @@ import { PushEnrol } from '../PushControls'
 import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { Badge, Banner, Button, Switch, cx } from '../ui'
 import { InstallBrowserDialog } from '../user-browser/InstallBrowserDialog'
-import { useConnect } from '../voice/use-talk'
+import { ConnectWindow } from '../voice/use-talk'
 
 /**
  * Whether what a feature needs once on is there: a speech service, a git token, this device
@@ -75,11 +75,10 @@ export function useFeaturesToSetUp(ids: readonly FeatureId[]): FeatureId[] {
 /**
  * What a feature needs, set up in place: the same controls as its settings section, in the window
  * that opens when the feature is switched on without it, from Settings › Features or from an
- * agent's offer.
+ * agent's offer. Voice has a window of its own (`FeatureSetupDialog`).
  */
-export function FeatureSetupBody({ setup }: { setup: FeatureSetup }) {
+export function FeatureSetupBody({ setup }: { setup: Exclude<FeatureSetup, 'voice'> }) {
   switch (setup) {
-    case 'voice': return <VoiceSetup />
     case 'git': return <GitSetup />
     case 'push': return <PushEnrol />
     case 'extension': return <ExtensionSetup />
@@ -90,6 +89,9 @@ export function FeatureSetupBody({ setup }: { setup: FeatureSetup }) {
 /** The setup in its own window, closed with one button once done or left for later. */
 export function FeatureSetupDialog({ setup, title, open, onOpenChange }: { setup: FeatureSetup; title: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslate()
+  // Voice opens straight onto its own window, which names what is missing, tries the key and closes
+  // once both jobs work. Wrapped in this one, it took a second window to get there.
+  if (setup === 'voice') return open ? <ConnectWindow open onOpenChange={onOpenChange} needs={VOICE_JOBS} /> : null
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} title={title} footer={
       <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
@@ -105,23 +107,6 @@ function Ready({ done }: { done: boolean | undefined }) {
   const t = useTranslate()
   if (done === undefined) return null
   return <Badge tone={done ? 'positive' : 'neutral'}>{t(done ? 'features.setup.ready' : 'features.setup.missing')}</Badge>
-}
-
-function VoiceSetup() {
-  const t = useTranslate()
-  const ready = useVoiceReady()
-  // Nothing to resume once connected: the window's last button only closes it.
-  const { connect, dialog } = useConnect(VOICE_JOBS, { label: t('common.close'), run: () => {} })
-  return (
-    <SettingsGroup>
-      <SettingsRow icon={<AudioLines size={16} />} title={t('features.voice')} hint={t('features.setup.voice.hint')} detail={<Ready done={ready} />}>
-        <Button type="button" size="sm" variant={ready ? 'secondary' : 'primary'} onClick={connect} data-feature-setup-action>
-          {t(ready ? 'features.setup.change' : 'features.setup.voice')}
-        </Button>
-      </SettingsRow>
-      {dialog}
-    </SettingsGroup>
-  )
 }
 
 function GitSetup() {

@@ -54,7 +54,7 @@ Some features need something before they work. When you turn one on without it, 
 
 | Feature | What it asks for |
 | --- | --- |
-| {{ui:features.voice}} | A speech service, which an administrator connects for the whole instance. See [voice mode](voice.md). |
+| {{ui:features.voice}} | A speech service that listens and speaks. Voice mode's own window opens directly and closes once both work; an administrator connects it for the whole instance. See [voice mode](voice.md). |
 | {{ui:features.git}} | A token for your forge, so agents can push. See [secrets and Git access](secrets-and-git.md). |
 | {{ui:features.phoneNotifications}} | This device, enrolled for notifications. See [activity and notifications](activity-and-notifications.md). |
 | {{ui:features.userBrowser}} | The Sillage extension, installed and linked in your browser. See [browsers](browsers.md). |

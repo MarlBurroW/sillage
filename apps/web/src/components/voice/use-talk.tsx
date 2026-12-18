@@ -4,6 +4,7 @@ import { useTranslate } from '../../lib/i18n'
 import { lazyWithReload } from '../../lib/lazy-reload'
 import { useVoiceReady } from '../../lib/voice/api'
 import { openVoice, useVoiceTarget } from '../../lib/voice/target'
+import type { ConnectDialogProps } from './ConnectDialog'
 
 const ConnectDialog = lazyWithReload(() => import('./ConnectDialog'))
 
@@ -15,8 +16,13 @@ export function useConnect(needs: readonly VoiceJob[], action: { label: string; 
   const [open, setOpen] = useState(false)
   return {
     connect: () => setOpen(true),
-    dialog: open ? <Suspense fallback={null}><ConnectDialog open onOpenChange={setOpen} needs={needs} action={action} /></Suspense> : null,
+    dialog: open ? <ConnectWindow open onOpenChange={setOpen} needs={needs} action={action} /> : null,
   }
+}
+
+/** The same window for a caller that keeps its own open state; loaded when it first opens. */
+export function ConnectWindow(props: ConnectDialogProps) {
+  return <Suspense fallback={null}><ConnectDialog {...props} /></Suspense>
 }
 
 /** Starts talking to a conversation, or shows what is missing first. */

@@ -1,5 +1,5 @@
 ---
-source: c6e9791ea023
+source: b894d1017417
 title: Choisir les fonctionnalités de ton interface
 nav: Fonctionnalités
 summary: Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.
@@ -55,7 +55,7 @@ Certaines fonctionnalités ont besoin de quelque chose pour marcher. Quand tu en
 
 | Fonctionnalité | Ce qu’elle demande |
 | --- | --- |
-| {{ui:features.voice}} | Un service de parole, qu’un administrateur branche pour toute l’instance. Voir [mode vocal](voice.md). |
+| {{ui:features.voice}} | Un service de parole qui écoute et qui parle. La fenêtre du mode vocal s’ouvre directement et se ferme dès que les deux marchent ; un administrateur le branche pour toute l’instance. Voir [mode vocal](voice.md). |
 | {{ui:features.git}} | Un jeton pour ta forge, pour que les agents puissent pousser. Voir [secrets et accès git](secrets-and-git.md). |
 | {{ui:features.phoneNotifications}} | Cet appareil, inscrit aux notifications. Voir [activité et notifications](activity-and-notifications.md). |
 | {{ui:features.userBrowser}} | L’extension Sillage, installée et liée dans ton navigateur. Voir [navigateurs](browsers.md). |

@@ -328,9 +328,11 @@ try {
   await voiceCard.scrollIntoViewIfNeeded()
   await delay(500)
   await page.screenshot({ path: join(shots, 'desktop-6-asked.png') })
+  // Straight onto voice mode's own window: provider and key, no window in between.
   await voiceCard.locator('[data-feature-proposal-setup]').click()
   const voiceSetup = page.getByRole('dialog')
-  await voiceSetup.locator('[data-feature-setup-action]').waitFor()
+  await voiceSetup.getByText('Configurer le mode vocal', { exact: true }).waitFor()
+  assert.equal(await voiceSetup.count(), 1, 'a single window')
   await delay(400)
   await page.screenshot({ path: join(shots, 'desktop-7-asked-setup.png') })
   await page.keyboard.press('Escape')
@@ -433,7 +435,8 @@ try {
   assert.deepEqual(await recap.locator('[data-welcome-recap-setup]').evaluateAll((links) => links.map((link) => link.dataset.welcomeRecapSetup)), ['voice'])
   await recap.locator('[data-welcome-recap-setup="voice"]').click()
   const recapSetup = page.getByRole('dialog')
-  await recapSetup.locator('[data-feature-setup-action]').waitFor()
+  await recapSetup.getByText('Configurer le mode vocal', { exact: true }).waitFor()
+  assert.equal(await recapSetup.count(), 1, 'a single window')
   await page.keyboard.press('Escape')
   await recapSetup.waitFor({ state: 'detached' })
 

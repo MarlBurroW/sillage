@@ -4244,7 +4244,7 @@ Some features need something before they work. When you turn one on without it, 
 
 | Feature | What it asks for |
 | --- | --- |
-| **Voice** | A speech service, which an administrator connects for the whole instance. See [voice mode](voice.md). |
+| **Voice** | A speech service that listens and speaks. Voice mode's own window opens directly and closes once both work; an administrator connects it for the whole instance. See [voice mode](voice.md). |
 | **Git** | A token for your forge, so agents can push. See [secrets and Git access](secrets-and-git.md). |
 | **Notifications on your devices** | This device, enrolled for notifications. See [activity and notifications](activity-and-notifications.md). |
 | **Your browser** | The Sillage extension, installed and linked in your browser. See [browsers](browsers.md). |
