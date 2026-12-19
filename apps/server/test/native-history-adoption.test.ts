@@ -182,3 +182,17 @@ test('a long adopted history goes in bounded commits and still counts every turn
   assert.deepEqual(commits, [128, 128, 1])
   assert.equal(h.row().lastSeq, 257)
 })
+
+test('an adoption cut short keeps the turn count of what it committed', async (t) => {
+  const h = await harness(t, 'copilot')
+  // The daemon killed mid-replay: no status, no end of import, only the commits already made.
+  const history = new HistoryImport(h.log, ID, null)
+  history.add({ type: 'session.started', agent: 'copilot', agentSessionId: 'native', model: 'old-model', cwd: '/w', tools: [] }, undefined, 'test')
+  for (let turn = 1; turn <= 100; turn++) {
+    for (const event of [{ type: 'turn.started' } as const, said('user', `u${turn}`, `Question ${turn}`), ended('completed', 0, 1, 1)]) history.add(event, undefined, 'test')
+  }
+  // Two full commits: the session's start and 85 turns.
+  assert.equal(h.row().lastSeq, 256)
+  assert.equal(h.row().inputTokens, 85)
+  assert.equal(h.row().turnCount, 85, 'the row counts the turns its journal holds')
+})

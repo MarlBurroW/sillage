@@ -57,7 +57,11 @@ export class HistoryImport {
     const batch = this.batch
     this.batch = []
     this.bytes = 0
-    const lastSeq = this.log.appendBatch(this.conversationId, batch, this.format, undefined, recountTurns)
+    // A batch that ends a turn recounts, as a live turn's end does: a daemon killed mid-import
+    // leaves a row that no later flush will correct, and that cannot be adopted again. Once per
+    // batch at most, where the live path recounted at every turn.
+    const recount = recountTurns || batch.some((item) => item.event.type === 'turn.completed')
+    const lastSeq = this.log.appendBatch(this.conversationId, batch, this.format, undefined, recount)
     // The batch is numbered in order from the journal's last seq, without gaps.
     const firstSeq = lastSeq - batch.length + 1
     batch.forEach((item, index) => this.usage?.observe(this.conversationId, { seq: firstSeq + index, ts: item.ts, event: item.event }, item.raw))
