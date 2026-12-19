@@ -104,12 +104,24 @@ try {
   console.log('OK : un élément du fil qui casse devient un encart, le reste du fil et le composer restent.')
   await desk.page.unroute(`**/api/conversations/${desk.conversation.id}/thread*`)
 
-  // 2. A conversation from a newer server naming a CLI this tab does not know: the page fails, the shell stays.
-  await desk.page.route(`**/api/conversations/${desk.conversation.id}`, async (route) => {
+  // 2. A conversation naming a CLI this tab does not know, as a newer server would send it: the
+  // capabilities fall back on what the tab knows (card 330), so the thread and the composer stay.
+  const withConversation = (patch) => desk.page.route(`**/api/conversations/${desk.conversation.id}`, async (route) => {
     if (route.request().method() !== 'GET') return route.continue()
     const response = await route.fetch()
-    await route.fulfill({ response, json: { ...(await response.json()), agent: 'future-cli' } })
+    await route.fulfill({ response, json: { ...(await response.json()), ...patch } })
   })
+  await withConversation({ agent: 'future-cli' })
+  await desk.page.goto(url)
+  await desk.page.locator('[data-seq]').first().waitFor()
+  await desk.page.locator('textarea').first().waitFor()
+  assert.equal(await desk.page.getByText("Cette page n'a pas pu s'afficher", { exact: true }).count(), 0, 'an unknown CLI keeps the page')
+  console.log('OK : une conversation d’un CLI inconnu de l’onglet garde son fil et son composer.')
+  await desk.page.unroute(`**/api/conversations/${desk.conversation.id}`)
+
+  // 3. A conversation whose payload the page cannot draw (a structured title from a newer server):
+  // the page fails, the shell stays.
+  await withConversation({ title: { text: 'Structured title' } })
   await desk.page.goto(url)
   await desk.page.getByText("Cette page n'a pas pu s'afficher", { exact: true }).waitFor()
   await desk.page.getByRole('button', { name: 'Réessayer', exact: true }).waitFor()
@@ -120,7 +132,7 @@ try {
   console.log('OK : une page qui casse garde la navigation, et la quitter efface l’erreur.')
   await desk.page.unroute(`**/api/conversations/${desk.conversation.id}`)
 
-  // 3. A lazy chunk gone after a deployment: one reload, then the page error instead of a blank page.
+  // 4. A lazy chunk gone after a deployment: one reload, then the page error instead of a blank page.
   let loads = 0
   desk.page.on('load', () => { loads += 1 })
   await desk.page.route(/\/src\/routes\/WallPage\.tsx/, (route) => route.abort())
@@ -131,12 +143,12 @@ try {
   console.log('OK : un chunk introuvable recharge une fois, puis affiche l’erreur au lieu d’une page blanche.')
   assert.deepEqual(desk.errors, [], 'no uncaught page error')
 
-  // 4. Phone: the page error fits 390 px.
+  // 5. Phone: the page error fits 390 px.
   const phone = await session({ width: 390, height: 844 }, true)
   await phone.page.route(`**/api/conversations/${phone.conversation.id}`, async (route) => {
     if (route.request().method() !== 'GET') return route.continue()
     const response = await route.fetch()
-    await route.fulfill({ response, json: { ...(await response.json()), agent: 'future-cli' } })
+    await route.fulfill({ response, json: { ...(await response.json()), title: { text: 'Structured title' } } })
   })
   await phone.page.goto(`${base}/p/${phone.project.id}/c/${phone.conversation.id}`)
   const crash = phone.page.getByText("Cette page n'a pas pu s'afficher", { exact: true })
