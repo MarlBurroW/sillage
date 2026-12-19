@@ -25,8 +25,9 @@ import type { WelcomeConversations } from '../src/welcome/cards.js'
 /**
  * What an agent reads when Sillage refuses its request. Every refusal class reaches AgentRequests
  * and is settled with its message, word for word. These texts were recorded while AgentRequests
- * still translated each service's refusal class into its own, and must not move: a refusal holding
- * `{word}` stays as written, and a service error's `{param}` is filled from its params.
+ * still translated each service's refusal class into its own, before they became `Refusal`s it
+ * catches as one `DomainError`, and must not move: a refusal holding `{word}` stays as written,
+ * and a service error's `{param}` is filled from its params.
  */
 
 async function harness(t: TestContext, dispatchError?: Error) {
@@ -129,4 +130,10 @@ test('a service error with params reaches the agent interpolated', async (t) => 
   // Like a shared route error thrown under an agent request: `{name}` is filled from its params.
   const { ask } = await harness(t, conflict('worktree_exists', 'Worktree {name} already exists.', { name: 'fix-login' }))
   assert.equal(await ask('session', 'notify_user', { title: 'Done', body: 'Report' }), 'Worktree fix-login already exists.')
+})
+
+test('a payload that fails its schema is described field by field', async (t) => {
+  const { ask } = await harness(t)
+  // It used to reach the agent as the issues' raw JSON.
+  assert.equal(await ask('session', 'rename_session', { title: 42 }), 'Invalid parameters — `title`: Expected string, received number')
 })

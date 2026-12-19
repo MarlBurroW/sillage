@@ -16,11 +16,12 @@ import {
 import type { EventLog } from '../events/event-log.js'
 import { instanceCapabilities } from '../instance/profile.js'
 import { readUserSettings, writeFeatures } from '../settings/user-settings.js'
+import { Refusal } from '../errors.js'
 
 type ProposedEvent = Extract<SillageEvent, { type: 'feature.proposed' }>
 
 /** Agent-facing refusals returned verbatim. */
-export class FeatureProposalRefusal extends Error {}
+export class FeatureProposalRefusal extends Refusal {}
 
 /** How far back a conversation's offers are read: far more than one conversation makes. */
 const HISTORY = 200

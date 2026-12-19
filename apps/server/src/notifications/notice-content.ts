@@ -10,7 +10,7 @@ import {
   NOTIFICATION_MAX_RUN_BUTTONS,
   type NotificationAction,
 } from '@sillage/protocol'
-import { DomainError } from '../errors.js'
+import { DomainError, Refusal } from '../errors.js'
 import { refuseGitInternals, resolveRealInside } from '../workspace.js'
 import type { NotificationFile } from './dispatcher.js'
 
@@ -19,7 +19,7 @@ import type { NotificationFile } from './dispatcher.js'
  * task's check script (its notify exit). Each message says what to change, since its reader (the
  * agent, or the run history) can fix the call.
  */
-export class NoticeContentError extends Error {}
+export class NoticeContentError extends Refusal {}
 
 export function noticeText(value: unknown, name: string, max: number): string {
   const text = typeof value === 'string' ? value.trim() : ''

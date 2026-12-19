@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import { cardNotes, cards, conversations } from '@sillage/db'
 import { createCardRelationBodySchema, updateCardBodySchema } from '@sillage/protocol'
 import { linkCards, unlinkCards } from '../board/card-relations.js'
-import { resolveAgentTags, setCardTags, TagRefusal, type TagAuthor } from '../board/card-tags.js'
+import { resolveAgentTags, setCardTags, type TagAuthor } from '../board/card-tags.js'
 import type { BoardSync } from '../board/board-sync.js'
 import { createCard, updateCard } from '../board/cards.js'
 import type { AppContext } from '../context.js'
@@ -66,13 +66,8 @@ export class CardRequests {
 
   private resolveTags(requester: Requester, names: unknown): { ids: string[]; created: string[]; names: string[] } {
     const author: TagAuthor = { userId: requester.userId, conversationId: requester.id || null }
-    try {
-      const resolved = resolveAgentTags(this.ctx.db, requester.projectId, names, author)
-      return { ...resolved, names: (names as string[]).map((name) => name.trim()).filter(Boolean) }
-    } catch (err) {
-      if (err instanceof TagRefusal) throw new Refusal(err.message)
-      throw err
-    }
+    const resolved = resolveAgentTags(this.ctx.db, requester.projectId, names, author)
+    return { ...resolved, names: (names as string[]).map((name) => name.trim()).filter(Boolean) }
   }
 
   // --- attach_card / detach_card -------------------------------------------------

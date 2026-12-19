@@ -25,7 +25,7 @@ import {
   type DecisionSourceKind,
 } from '@sillage/protocol'
 import type { AppContext } from '../context.js'
-import { badRequest, notFound, conflict } from '../errors.js'
+import { badRequest, notFound, conflict, Refusal } from '../errors.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { detach } from '../detach.js'
@@ -35,7 +35,7 @@ const TICK_MS = 30_000
 const HOUR_MS = 3_600_000
 
 /** Agent-facing rejections returned verbatim. */
-export class DecisionRefusal extends Error {}
+export class DecisionRefusal extends Refusal {}
 
 /** Autonomous session source: what launched it and what it permits. */
 export interface DecisionSource {

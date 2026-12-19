@@ -15,7 +15,7 @@ import {
   type SillageEvent,
 } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
-import { badRequest, conflict, forbidden } from '../errors.js'
+import { badRequest, conflict, forbidden, Refusal } from '../errors.js'
 import type { SecretStore } from '../secrets/store.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { rowToMcpServer } from './mcp-registry.js'
@@ -32,7 +32,7 @@ import { rowToMcpServer } from './mcp-registry.js'
  */
 
 /** Agent-facing rejections returned verbatim. */
-export class McpInstallRefusal extends Error {}
+export class McpInstallRefusal extends Refusal {}
 
 /** Beyond this, the explanation belongs in the agent's reply, not above a form. */
 const MAX_PURPOSE_CHARS = 300

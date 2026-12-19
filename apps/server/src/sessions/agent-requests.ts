@@ -1,11 +1,10 @@
-import { UserBrowserOfferRefusal, type UserBrowserOffers } from '../user-browser/offers.js'
+import type { UserBrowserOffers } from '../user-browser/offers.js'
 import type { BrowserManager } from '../browser/manager.js'
-import { BrowserProfileRefusal, browserMissingNote, listBrowserProfiles, useBrowserProfile } from '../browser/profile-agents.js'
+import { browserMissingNote, listBrowserProfiles, useBrowserProfile } from '../browser/profile-agents.js'
 import { browserToolsAvailability } from '../browser/agent-access.js'
-import { BrowserSigninRefusal } from '../browser/signin-requests.js'
-import { GitAccessRefusal, type GitAccessRequests } from '../git-credentials/access-requests.js'
-import { WelcomeRefusal, type WelcomeConversations } from '../welcome/cards.js'
-import { FeatureProposalRefusal, type FeatureProposals } from '../features/proposals.js'
+import type { GitAccessRequests } from '../git-credentials/access-requests.js'
+import type { WelcomeConversations } from '../welcome/cards.js'
+import type { FeatureProposals } from '../features/proposals.js'
 import { applyUserSetting } from '../welcome/settings.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { publicUrlOf } from '../settings/app-settings.js'
@@ -48,10 +47,10 @@ import type { AppContext } from '../context.js'
 import { allowedProjectIds } from '../http/v1/access.js'
 import { DomainError } from '../errors.js'
 import type { BoardSync } from '../board/board-sync.js'
-import { DecisionRefusal, type DecisionService } from '../decisions/service.js'
+import type { DecisionService } from '../decisions/service.js'
 import type { Notifications } from '../notifications/dispatcher.js'
-import { McpInstallRefusal, proposeMcpInstall } from '../agents/mcp-install.js'
-import { proposeSkillInstall, searchSkills, SkillInstallRefusal, type AgentSkillDeps } from '../skill-library/agent-install.js'
+import { proposeMcpInstall } from '../agents/mcp-install.js'
+import { proposeSkillInstall, searchSkills, type AgentSkillDeps } from '../skill-library/agent-install.js'
 import type { WorktreeCleanup } from '../worktrees/cleanup.js'
 import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import type { SessionManager } from './session-manager.js'
@@ -343,12 +342,7 @@ export class AgentRequests {
       if (request.kind === 'propose_feature') {
         // A card in the requesting conversation; the switch belongs to its owner.
         if (!conversation || !this.featureProposals) throw new Refusal('This tool is only available from a Sillage session.')
-        try {
-          this.settle(request.id, this.featureProposals.propose(conversation, payload), false)
-        } catch (err) {
-          if (err instanceof FeatureProposalRefusal) throw new Refusal(err.message)
-          throw err
-        }
+        this.settle(request.id, this.featureProposals.propose(conversation, payload), false)
         return
       }
       if (request.kind === 'show_welcome_card' || request.kind === 'apply_user_setting' || request.kind === 'show_interface') {
@@ -371,14 +365,9 @@ export class AgentRequests {
           throw new Refusal(availability.available ? browserMissingNote('stale') : browserMissingNote(availability.reason, availability.error))
         }
         const session = { id: conversation.id, userId: conversation.userId, projectId: conversation.projectId }
-        try {
-          this.settle(request.id, request.kind === 'list_browser_profiles'
-            ? listBrowserProfiles(this.ctx.db, session)
-            : useBrowserProfile(this.ctx.db, this.browsers, session, payload, publicUrlOf(this.ctx.db, this.ctx.config)), false)
-        } catch (err) {
-          if (err instanceof BrowserProfileRefusal) throw new Refusal(err.message)
-          throw err
-        }
+        this.settle(request.id, request.kind === 'list_browser_profiles'
+          ? listBrowserProfiles(this.ctx.db, session)
+          : useBrowserProfile(this.ctx.db, this.browsers, session, payload, publicUrlOf(this.ctx.db, this.ctx.config)), false)
         return
       }
       if (request.kind === 'request_browser_signin') {
@@ -387,23 +376,13 @@ export class AgentRequests {
           const availability = browserToolsAvailability(this.ctx.db, this.ctx.config, this.browsers, conversation)
           throw new Refusal(availability.available ? browserMissingNote('stale') : browserMissingNote(availability.reason, availability.error))
         }
-        try {
-          this.settle(request.id, await this.browsers.signins.request(conversation, payload), false)
-        } catch (err) {
-          if (err instanceof BrowserSigninRefusal) throw new Refusal(err.message)
-          throw err
-        }
+        this.settle(request.id, await this.browsers.signins.request(conversation, payload), false)
         return
       }
       if (request.kind === 'request_git_access') {
         // The card is posted in the requesting conversation; the token goes to its owner's Git access.
         if (!conversation || !this.gitAccess) throw new Refusal('This tool is only available from a Sillage session.')
-        try {
-          this.settle(request.id, this.gitAccess.request(conversation, payload), false)
-        } catch (err) {
-          if (err instanceof GitAccessRefusal) throw new Refusal(err.message)
-          throw err
-        }
+        this.settle(request.id, this.gitAccess.request(conversation, payload), false)
         return
       }
       if (!request.projectId) throw new Refusal('Select a target project for this action.')
@@ -466,15 +445,10 @@ export class AgentRequests {
       } else if (request.kind === 'install_mcp_server') {
         // The proposal is posted in the requesting conversation, so a sessionless client has nowhere to show it.
         if (!conversation || !this.log) throw new Refusal('This tool is only available from a Sillage session.')
-        try {
-          const proposal = proposeMcpInstall(this.ctx.db, this.log, conversation, payload)
-          this.settle(request.id, proposal.text, false)
-          // Appended outside a runner, so the usual emit path did not notify an absent user.
-          this.sessions.notifyRequest(conversation.id, proposal.event)
-        } catch (err) {
-          if (err instanceof McpInstallRefusal) throw new Refusal(err.message)
-          throw err
-        }
+        const proposal = proposeMcpInstall(this.ctx.db, this.log, conversation, payload)
+        this.settle(request.id, proposal.text, false)
+        // Appended outside a runner, so the usual emit path did not notify an absent user.
+        this.sessions.notifyRequest(conversation.id, proposal.event)
       } else if (request.kind === 'offer_user_browser') {
         // The card is posted in the requesting conversation and concerns its owner's browser.
         if (!conversation || !this.userBrowserOffers) throw new Refusal('This tool is only available from a Sillage session.')
@@ -482,12 +456,7 @@ export class AgentRequests {
         if (!featureOn(readUserSettings(this.ctx.db, conversation.userId), 'userBrowser')) {
           throw new Refusal('The person turned off "Your browser" in Sillage: do not offer it.')
         }
-        try {
-          this.settle(request.id, this.userBrowserOffers.offer(conversation, payload), false)
-        } catch (err) {
-          if (err instanceof UserBrowserOfferRefusal) throw new Refusal(err.message)
-          throw err
-        }
+        this.settle(request.id, this.userBrowserOffers.offer(conversation, payload), false)
       } else if (request.kind === 'search_skills' || request.kind === 'install_skill') {
         if (!conversation || !this.log || !this.skills) throw new Refusal('This tool is only available from a Sillage session.')
         const deps: AgentSkillDeps = {
@@ -496,17 +465,12 @@ export class AgentRequests {
           paths: this.ctx.config.paths,
           enabled: this.ctx.config.skills.library,
         }
-        try {
-          if (request.kind === 'search_skills') {
-            this.settle(request.id, await searchSkills(deps, conversation.projectId, typeof payload.query === 'string' ? payload.query : ''), false)
-          } else {
-            const proposal = await proposeSkillInstall(deps, conversation, payload)
-            this.settle(request.id, proposal.text, false)
-            this.sessions.notifyRequest(conversation.id, proposal.event)
-          }
-        } catch (err) {
-          if (err instanceof SkillInstallRefusal) throw new Refusal(err.message)
-          throw err
+        if (request.kind === 'search_skills') {
+          this.settle(request.id, await searchSkills(deps, conversation.projectId, typeof payload.query === 'string' ? payload.query : ''), false)
+        } else {
+          const proposal = await proposeSkillInstall(deps, conversation, payload)
+          this.settle(request.id, proposal.text, false)
+          this.sessions.notifyRequest(conversation.id, proposal.event)
         }
       } else if (request.kind === 'link_cards' || request.kind === 'unlink_cards') {
         this.settle(request.id, this.cards.link(request.kind, requester, payload), false)
@@ -554,7 +518,9 @@ export class AgentRequests {
         throw new Refusal(`Sillage does not handle “${String(unhandled)}” requests. It may need updating.`)
       }
     } catch (err) {
-      if (!(err instanceof Refusal) && !(err instanceof DomainError)) {
+      // A refusal, or a service's own error (a card not found, a worktree that exists): an answer
+      // the agent can act on. Anything else is a fault worth a log line.
+      if (!(err instanceof DomainError)) {
         this.logger?.warn({ err, request: request.id, kind: request.kind }, 'agent request failed')
       }
       this.settle(request.id, describeError(err), true)
@@ -599,17 +565,12 @@ export class AgentRequests {
     payload: Record<string, unknown>,
   ): string {
     if (!conversation?.welcome || !this.welcome) throw new Refusal('This tool works in the welcome conversation only.')
-    try {
-      if (kind === 'show_welcome_card') return this.welcome.post(conversation, user.isAdmin, payload)
-      if (kind === 'apply_user_setting') {
-        const applied = applyUserSetting(this.ctx.db, user.id, payload)
-        this.notifications?.settingsChanged(user.id)
-        if (applied.appearance) this.appearanceChanged?.(user.id)
-        return `${applied.text} Tell the person in one line, and that Settings can change it.`
-      }
-    } catch (err) {
-      if (err instanceof WelcomeRefusal) throw new Refusal(err.message)
-      throw err
+    if (kind === 'show_welcome_card') return this.welcome.post(conversation, user.isAdmin, payload)
+    if (kind === 'apply_user_setting') {
+      const applied = applyUserSetting(this.ctx.db, user.id, payload)
+      this.notifications?.settingsChanged(user.id)
+      if (applied.appearance) this.appearanceChanged?.(user.id)
+      return `${applied.text} Tell the person in one line, and that Settings can change it.`
     }
     const landmark = interfaceLandmarkSchema.safeParse(payload.element)
     if (!landmark.success) throw new Refusal(`\`element\` must be one of: ${interfaceLandmarkSchema.options.join(', ')}.`)
@@ -633,11 +594,6 @@ export class AgentRequests {
 
   private async decide(kind: 'request_decision' | 'withdraw_decision', requester: ConversationRow, payload: Record<string, unknown>): Promise<string> {
     if (!this.decisions) throw new Refusal('Decisions are unavailable on this server.')
-    try {
-      return kind === 'request_decision' ? await this.decisions.request(requester, payload) : this.decisions.withdraw(requester, payload)
-    } catch (err) {
-      if (err instanceof DecisionRefusal) throw new Refusal(err.message)
-      throw err
-    }
+    return kind === 'request_decision' ? await this.decisions.request(requester, payload) : this.decisions.withdraw(requester, payload)
   }
 }

@@ -5,6 +5,7 @@ import { ghReceivesSillageToken } from '../git-credential/session-env.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { GITHUB_HOST } from './github.js'
 import type { GitCredentialStore } from './store.js'
+import { Refusal } from '../errors.js'
 
 type Requested = Extract<SillageEvent, { type: 'git.access_requested' }>
 
@@ -12,7 +13,7 @@ type Requested = Extract<SillageEvent, { type: 'git.access_requested' }>
 const MAX_REASON_CHARS = 300
 
 /** Agent-facing refusals returned verbatim. */
-export class GitAccessRefusal extends Error {}
+export class GitAccessRefusal extends Refusal {}
 
 /** The open git access request of a conversation, if any. */
 export function pendingGitAccess(log: EventLog, conversationId: string): Requested | null {

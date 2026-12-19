@@ -30,6 +30,17 @@ export class DomainError extends Error {
   }
 }
 
+/**
+ * A request refused for a reason the caller can correct, worded for the agent that reads it
+ * verbatim. Agent requests settle it as an error without logging a failure; each service names its
+ * own subclass (`DecisionRefusal`, `TagRefusal`…) so its tests can tell them apart.
+ */
+export class Refusal extends DomainError {
+  constructor(message: string) {
+    super('request_refused', message)
+  }
+}
+
 export const badRequest = (code: string, message: string, params?: ErrorParams) =>
   new DomainError(code, message, { params, status: 400 })
 export const unauthorized = () => new DomainError('unauthorized', 'Authentication required.', { status: 401 })

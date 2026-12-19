@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, or } from 'drizzle-orm'
 import { browserProfiles, browserProfileSites, conversationBrowserProfiles, type BrowserProfileRow, type Db } from '@sillage/db'
 import type { BrowserSiteStatus, BrowserToolsReason } from '@sillage/protocol'
 import type { BrowserManager } from './manager.js'
+import { Refusal } from '../errors.js'
 
 /**
  * Agents and browser profiles (card #215): which profiles a session may act in, the
@@ -77,7 +78,7 @@ function sitesLine(db: Db, profileId: string): string | null {
   return parts.length ? parts.join(', ') : null
 }
 
-export class BrowserProfileRefusal extends Error {}
+export class BrowserProfileRefusal extends Refusal {}
 
 const NONE = 'The user creates profiles in Settings › Sillage browsers (their own) or on a project page (Sillage browsers tab), then signs in to sites there.'
 

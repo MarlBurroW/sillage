@@ -14,7 +14,7 @@ import {
 import type { Paths } from '../config.js'
 import type { EventLog } from '../events/event-log.js'
 import { credentialEnv } from '../git-credential/helper.js'
-import { badRequest, conflict, forbidden } from '../errors.js'
+import { badRequest, conflict, forbidden, Refusal } from '../errors.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { searchSkillsSh } from './skills-sh.js'
 import { comparableUrl, normalizeSourceUrl, type CatalogEntry, type SkillSources } from './sources.js'
@@ -35,7 +35,7 @@ import type { SkillLibrary } from './store.js'
  */
 
 /** Agent-facing rejections returned verbatim. */
-export class SkillInstallRefusal extends Error {}
+export class SkillInstallRefusal extends Refusal {}
 
 const MAX_PURPOSE_CHARS = 300
 const MAX_LISTED_FILES = 200

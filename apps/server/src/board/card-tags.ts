@@ -10,7 +10,7 @@ import {
   type CardTagCatalogDto,
   type CardTagRefDto,
 } from '@sillage/protocol'
-import { badRequest, conflict, notFound } from '../errors.js'
+import { badRequest, conflict, notFound, Refusal } from '../errors.js'
 
 /**
  * Board tags: a per-project catalog shared by the interface and agents.
@@ -222,4 +222,4 @@ export function resolveAgentTags(
 }
 
 /** Agent-facing refusal, turned into a tool error by the request handler. */
-export class TagRefusal extends Error {}
+export class TagRefusal extends Refusal {}
