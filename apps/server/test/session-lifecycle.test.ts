@@ -694,3 +694,16 @@ test('a forced stop frees a conversation whose CLI never answers at once, withou
     })
   }
 })
+
+test('a runner\'s usage reaches the row once, through the journal write', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  await h.run('c', 'm-1')
+  const { ctx } = h.runners.get('c')!
+  ctx.emit({ type: 'session.started', agent: 'codex', agentSessionId: 's', model: 'gpt-6', cwd: '/', tools: [] })
+  ctx.emit({ type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, context: { usedTokens: 900, maxTokens: 400_000, ratio: 0.002 } })
+  ctx.emit({ type: 'usage.consumed', model: 'gpt-6-mini', costUsd: 0.5, inputTokens: 4, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0 })
+  ctx.emit({ type: 'turn.completed', stopReason: 'completed', outcome: 'completed', costUsd: 1.5, inputTokens: 40, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0 })
+  const row = h.row('c')
+  assert.deepEqual({ model: row.model, context: row.contextUsedTokens, cost: row.costUsd, input: row.inputTokens, output: row.outputTokens, turns: row.turnCount },
+    { model: 'gpt-6', context: 900, cost: 2, input: 44, output: 22, turns: 1 })
+})

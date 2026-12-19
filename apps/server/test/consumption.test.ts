@@ -254,8 +254,9 @@ test('Antigravity usage is read in its 1.4 form (cache inside the input) and its
 test('Antigravity turns journaled with the cache inside their input are repaired once, with what derives from them', async (t) => {
   const db = database(t)
   const log = new EventLog(db)
-  // Totals as the old runner summed them: inputs include the cache read, outputs the reasoning.
-  conversation(db, 'ag', 'antigravity', { createdAt: 1, model: 'gemini-test', inputTokens: 58538 + 43648, outputTokens: 1590 + 4751 })
+  // The journal write sums the turns into the row as the old runner did: inputs include the cache
+  // read, outputs the reasoning.
+  conversation(db, 'ag', 'antigravity', { createdAt: 1, model: 'gemini-test' })
   log.appendBatch('ag', [
     { ts: 10, event: { type: 'session.started', agent: 'antigravity', agentSessionId: 's', model: 'gemini-test', cwd: '/', tools: [] } as SillageEvent },
     { ts: 20, event: completed(58538, 1590, 37124), raw: { stopReason: 'end_turn', usage: gross143 } },
@@ -284,13 +285,16 @@ test('Claude token totals are rebuilt once from every model of their turns, neve
   const db = database(t)
   const log = new EventLog(db)
   // Stored totals counted the main loop only; `delegating` also ran a sub-agent model.
-  conversation(db, 'delegating', 'claude', { createdAt: 1, inputTokens: 4, outputTokens: 76 })
-  // A journal shortened since its turns were counted keeps the larger stored total.
-  conversation(db, 'trimmed', 'claude', { createdAt: 2, inputTokens: 500, outputTokens: 50 })
-  conversation(db, 'codex', 'codex', { createdAt: 3, inputTokens: 1, outputTokens: 1 })
+  // The journal write gives the row the main loop's 4 and 76.
+  conversation(db, 'delegating', 'claude', { createdAt: 1 })
+  conversation(db, 'trimmed', 'claude', { createdAt: 2 })
+  conversation(db, 'codex', 'codex', { createdAt: 3 })
   log.appendBatch('delegating', [{ ts: 10, event: completed(4, 76), raw: { type: 'result', total_cost_usd: 0.05, model_usage_since_last_result: { main: counters(4, 76, 0.01), sub: counters(1200, 300, 0.04) } } }])
   log.appendBatch('trimmed', [{ ts: 20, event: completed(5, 5), raw: { type: 'result', model_usage_since_last_result: { main: counters(5, 5, 0.01) } } }])
   log.appendBatch('codex', [{ ts: 30, event: completed(8, 9) }])
+  // A journal shortened since its turns were counted keeps the larger stored total.
+  db.update(conversations).set({ inputTokens: 500, outputTokens: 50 }).where(eq(conversations.id, 'trimmed')).run()
+  db.update(conversations).set({ inputTokens: 1, outputTokens: 1 }).where(eq(conversations.id, 'codex')).run()
 
   await new TurnUsageRecorder(db).importHistory()
   const totals = Object.fromEntries(db.select({ id: conversations.id, input: conversations.inputTokens, output: conversations.outputTokens }).from(conversations).all()
@@ -321,7 +325,7 @@ test('Antigravity sub-agents are read back once from their transcripts, under th
   await transcript('a', [planner(1, '2026-10-30T13:55:50Z', 100, 1000, 10), planner(2, '2099-01-01T00:00:00Z', 5, 5, 5)])
   await transcript('b', [planner(1, '2026-10-30T13:56:00Z', 200, 2000, 20), invoke(2, '2026-10-30T13:56:01Z', 'c')])
   await transcript('c', [planner(1, '2026-10-30T13:56:05Z', 1, 2, 3)])
-  conversation(db, 'agh', 'antigravity', { createdAt: 1, model: 'gemini-test', agentSessionId: 'main', config: JSON.stringify({ account: 'acct' }), inputTokens: 50, outputTokens: 5 })
+  conversation(db, 'agh', 'antigravity', { createdAt: 1, model: 'gemini-test', agentSessionId: 'main', config: JSON.stringify({ account: 'acct' }) })
   const tool = (ts: number, toolCallId: string) => ({ ts, event: { type: 'tool.started', toolCallId, name: 'invoke_subagent', input: {}, title: 'Running invoke_subagent', parentToolCallId: null } as SillageEvent })
   log.appendBatch('agh', [tool(Date.parse('2026-10-30T13:50:00Z'), 'main:3'), tool(Date.parse('2026-10-30T13:55:43.622Z'), 'main:15'), { ts: Date.parse('2026-10-30T13:57:00Z'), event: completed(50, 5) }])
 
@@ -357,10 +361,10 @@ test('Codex sub-agents are read back once from their rollouts, before live recor
     // Written after this start: a live runner reports it as usage.consumed.
     count(now + 60_000, 9000, 8000, 90),
   ].join('\n'))
-  conversation(db, 'source', 'codex', { createdAt: 1, model: 'gpt-6-astra', inputTokens: 10, outputTokens: 1 })
+  conversation(db, 'source', 'codex', { createdAt: 1, model: 'gpt-6-astra' })
   conversation(db, 'fork', 'codex', { createdAt: 2, model: 'gpt-6-astra' })
   const spawned = (thread: string): SillageEvent => ({ type: 'tool.started', toolCallId: `codex-agent-${thread}-${crypto.randomUUID()}`, name: 'Agent', input: {}, parentToolCallId: null })
-  log.appendBatch('source', [{ ts: 10, event: completed(1, 1) }, { ts: 20, event: spawned(child) }, { ts: 30, event: spawned(child) }, { ts: 40, event: spawned('01a1f43d-0000-7000-8000-000000000000') }])
+  log.appendBatch('source', [{ ts: 10, event: completed(10, 1) }, { ts: 20, event: spawned(child) }, { ts: 30, event: spawned(child) }, { ts: 40, event: spawned('01a1f43d-0000-7000-8000-000000000000') }])
   log.copyThrough('source', 'fork', 4)
 
   await new TurnUsageRecorder(db, home).importHistory()

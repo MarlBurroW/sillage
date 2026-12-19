@@ -96,7 +96,6 @@ async function main(): Promise<void> {
     truncated: false,
     excluded: diff.excluded,
   })
-  log.refreshTurnCount(conversation.id)
   sqlite.close()
   console.log(JSON.stringify({ conversationId: conversation.id, cwd, key, files: diff.files.length }))
 }
