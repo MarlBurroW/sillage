@@ -11,6 +11,7 @@ import {
   type SessionMessageRow,
 } from '@sillage/db'
 import { formatSessionMessage } from '@sillage/protocol'
+import { acceptsDelivery, deliverMessage } from '../conversations/send.js'
 import type { EventLog } from '../events/event-log.js'
 import type { SessionManager } from './session-manager.js'
 import { detach } from '../detach.js'
@@ -197,26 +198,30 @@ export class SessionRelay {
 
   private async deliver(message: SessionMessageRow, force: boolean): Promise<Outcome> {
     const recipient = this.conversation(message.toConversationId)
-    if (!recipient || recipient.archivedAt !== null) return { via: 'failed' }
+    // Relayed messages come from another session: they never bring back a conversation its owner
+    // archived (conversations/send.ts), and fail here rather than throw from the delivery.
+    if (!recipient || !acceptsDelivery(recipient, 'relay')) return { via: 'failed' }
 
     const text = this.frame(message)
-
     // Use message IDs as client IDs so manager deduplication absorbs retries
     // after delivery-marker write failures.
+    const deliver = (mode: 'send' | 'steer') =>
+      deliverMessage({ db: this.db, sessions: this.sessions }, recipient, { clientMessageId: message.id, text }, { origin: 'relay', mode })
+
     if (recipient.status === 'running') {
-      if (await this.sessions.steer(recipient.id, message.id, text)) return { via: 'steer' }
+      if (await deliver('steer')) return { via: 'steer' }
       // If turns finish between status reads and steering, send ordinary messages,
       // which queue if another turn still runs.
       const now = this.conversation(recipient.id)
       if (now?.status === 'running' || now?.status === 'awaiting_input') {
-        await this.sessions.sendMessage(recipient.id, message.id, text)
+        await deliver('send')
         return { via: 'queue' }
       }
     }
 
     // Pending requests put messages behind human answers.
     if (recipient.status === 'awaiting_input') {
-      await this.sessions.sendMessage(recipient.id, message.id, text)
+      await deliver('send')
       return { via: 'queue' }
     }
 
@@ -229,7 +234,7 @@ export class SessionRelay {
       const held = this.holdReason(message)
       if (held) return { via: 'held', reason: held }
     }
-    await this.sessions.sendMessage(recipient.id, message.id, text)
+    await deliver('send')
     return { via: 'wake' }
   }
 

@@ -248,6 +248,8 @@ pas en créer d’autres : cela reste une action humaine dans l’interface.</p
 </tr>
 </tbody>
 </table></div>
+<p>Un message ou une inflexion écrit en ton nom, comme si tu le tapais : la tâche remonte en tête de la
+liste de son projet, et une tâche archivée sort des archives.</p>
 <p>Plutôt que d’attendre en boucle, donne au jeton une <span class="ui-path"><span class="ui">URL de webhook</span></span> et reçois un
 appel quand le travail se termine ou demande une réponse.</p>
 <p>Les mêmes actions, et les outils de projet, existent aussi sous forme de catalogue :
@@ -267,12 +269,12 @@ comme serveur. Les outils sont filtrés par les portées du jeton et limités à
 réglages dont tout client a besoin : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
 <code>https://&lt;ton-adresse&gt;/api/v1/mcp</code>, et l’authentification, un en-tête
 <code>Authorization: Bearer &lt;jeton&gt;</code>. Pour Claude Code :</p>
-<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-294" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-294"><code class="language-bash">claude mcp add --transport http sillage https://&lt;ton-adresse&gt;/api/v1/mcp \
+<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-297" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-297"><code class="language-bash">claude mcp add --transport http sillage https://&lt;ton-adresse&gt;/api/v1/mcp \
   --header &quot;Authorization: Bearer &lt;jeton&gt;&quot;
 </code></pre>
 </div>
 <p>Pour Codex, dans <code>~/.codex/config.toml</code> :</p>
-<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-298" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-298"><code class="language-toml">[mcp_servers.sillage]
+<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-301" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-301"><code class="language-toml">[mcp_servers.sillage]
 url = &quot;https://&lt;ton-adresse&gt;/api/v1/mcp&quot;
 bearer_token_env_var = &quot;SILLAGE_TOKEN&quot;
 </code></pre>

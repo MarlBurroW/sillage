@@ -81,7 +81,10 @@ are always on, in every mode, and read nothing of the user's.
   `steer_session` (steers an active turn, otherwise an ordinary message),
   `interrupt_session`, and `reply_session` (responds to a permission, question,
   plan, or input according to the shape described by `read_session`). The last
-  four go through the daemon (`agent_requests`, no migration).
+  four go through the daemon (`agent_requests`, no migration). They refuse an
+  archived session: an agent's message never brings back a conversation its owner
+  filed, unlike the owner's own message in the interface or through
+  `POST /api/v1/tasks/:id/messages` ([public API](api.md)).
 
 Actions going through the daemon remain subject to its guards: launch chains
 cannot exceed two levels, and the daemon must be running, otherwise the request

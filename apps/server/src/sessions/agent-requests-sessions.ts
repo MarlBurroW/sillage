@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { conversations, type ConversationRow } from '@sillage/db'
 import { agentConfigSchema, taskReplyBodySchema } from '@sillage/protocol'
+import { deliverMessage } from '../conversations/send.js'
 import type { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../http/context.js'
 import { assertTokenExecution } from '../http/v1/execution-policy.js'
@@ -14,7 +15,7 @@ import type { SessionManager } from './session-manager.js'
 /** What these operations drive on the target session. */
 type SessionControls = Pick<
   SessionManager,
-  'interrupt' | 'steer' | 'sendMessage' | 'resolvePermission' | 'answerQuestion' | 'reviewPlan' | 'resolveElicitation'
+  'interrupt' | 'steer' | 'sendMessage' | 'statusBus' | 'resolvePermission' | 'answerQuestion' | 'reviewPlan' | 'resolveElicitation'
 >
 
 export class SessionOperations {
@@ -37,6 +38,8 @@ export class SessionOperations {
     }
     const id = typeof payload.session === 'string' ? payload.session.trim() : ''
     if (!id) throw new Refusal('The `session` parameter is required: its ID from list_sessions.')
+    // Archived sessions are out of reach of all four actions: an agent drives these tools, and an
+    // agent's message never brings back a conversation its owner filed (conversations/send.ts).
     const target = this.ctx.db
       .select()
       .from(conversations)
@@ -61,16 +64,17 @@ export class SessionOperations {
     if (body.length > MAX_LAUNCH_PROMPT_CHARS) {
       throw new Refusal(`Message too long (${body.length} characters, maximum ${MAX_LAUNCH_PROMPT_CHARS}).`)
     }
+    const deliver = (mode: 'send' | 'steer') =>
+      deliverMessage({ db: this.ctx.db, sessions: this.sessions }, target, { clientMessageId: randomUUID(), text: body }, { origin: 'agent', mode })
     if (kind === 'steer_session') {
       // Steering exists only during active turns and callers often lose the
       // race: fall back to an ordinary message rather than losing the text.
-      const steered = await this.sessions.steer(target.id, randomUUID(), body, [], [])
-      if (steered) return `Turn of “${target.title}” steered: the CLI reads the message during its current turn.`
-      await this.sessions.sendMessage(target.id, randomUUID(), body, [], [])
+      if (await deliver('steer')) return `Turn of “${target.title}” steered: the CLI reads the message during its current turn.`
+      await deliver('send')
       return `No turn to steer in “${target.title}” (or its CLI does not support steering): sent as an ordinary message starting a turn.`
     }
     const busy = target.status === 'running'
-    await this.sessions.sendMessage(target.id, randomUUID(), body, [], [])
+    await deliver('send')
     return busy
       ? `Message queued for “${target.title}”: it is working and will receive it after its turn. Use wait_for_session then read_session for its reply.`
       : `Message delivered to “${target.title}”: resuming as if the user typed it in Sillage. Use wait_for_session then read_session for its reply.`

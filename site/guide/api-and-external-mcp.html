@@ -256,6 +256,8 @@ stays a human action in the interface.</p>
 </tr>
 </tbody>
 </table></div>
+<p>A message or a steer writes as you, as if you typed it: the task moves to the top of its project's
+list, and an archived task comes back out of the archive.</p>
 <p>Instead of waiting in a loop, give the token a <span class="ui-path"><span class="ui">Webhook URL</span></span> and receive a call
 when work finishes or needs an answer.</p>
 <p>The same actions, and the project tools, are also available as a catalog: <code>GET /api/v1/tools</code>
@@ -272,12 +274,12 @@ its server. Tools are filtered by the token's scopes and restricted to its proje
 <span class="ui-path"><span class="ui">How to connect an MCP client</span></span> shows the three settings any client needs: the transport
 (streamable HTTP, not stdio or SSE), the URL, <code>https://&lt;your-address&gt;/api/v1/mcp</code>, and the
 authentication, an <code>Authorization: Bearer &lt;token&gt;</code> header. For Claude Code:</p>
-<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-294" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-294"><code class="language-bash">claude mcp add --transport http sillage https://&lt;your-address&gt;/api/v1/mcp \
+<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-297" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-297"><code class="language-bash">claude mcp add --transport http sillage https://&lt;your-address&gt;/api/v1/mcp \
   --header &quot;Authorization: Bearer &lt;token&gt;&quot;
 </code></pre>
 </div>
 <p>For Codex, in <code>~/.codex/config.toml</code>:</p>
-<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-298" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-298"><code class="language-toml">[mcp_servers.sillage]
+<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-301" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-301"><code class="language-toml">[mcp_servers.sillage]
 url = &quot;https://&lt;your-address&gt;/api/v1/mcp&quot;
 bearer_token_env_var = &quot;SILLAGE_TOKEN&quot;
 </code></pre>

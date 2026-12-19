@@ -1,5 +1,5 @@
 import { continueInProject } from '../../conversations/continue-in-project.js'
-import { bumpConversation } from '../../conversations/bump.js'
+import { deliverMessage } from '../../conversations/send.js'
 import { join } from 'node:path'
 import { readableConversation, readableConversationFilter } from '../../conversations/access.js'
 import { createHash, randomUUID } from 'node:crypto'
@@ -864,17 +864,16 @@ export function registerConversationRoutes(
     const { id } = request.params as { id: string }
     const body = sendMessageBodySchema.parse(request.body)
     const conversation = await loadWritable(id, user.id)
+    // The receipt is checked here rather than in deliverMessage: only the interface names its
+    // own message ids and retries them after a lost response, and a retry must answer before its
+    // attachments, claimed by the first send, are resolved again.
     if (hasMessageReceipt(ctx.db, id, body.clientMessageId, body, 'send')) return reply.status(202).send({ accepted: true })
 
-    // Writing in archived conversations unarchives them; otherwise they would resume
-    // work invisibly without activity being reported anywhere.
-    if (conversation.archivedAt !== null) {
-      ctx.db.update(conversations).set({ archivedAt: null }).where(eq(conversations.id, id)).run()
-    }
-
+    // An archived conversation comes back to the list: see conversations/send.ts.
     const files = resolveAttachments(user.id, body.attachmentIds)
-    await sessions.sendMessage(id, body.clientMessageId, body.text, files, body.mentions, body.skills, body.voice)
-    if (bumpConversation(ctx.db, conversation)) sessions.statusBus.emit('lists')
+    await deliverMessage({ db: ctx.db, sessions }, conversation, {
+      clientMessageId: body.clientMessageId, text: body.text, attachments: files, mentions: body.mentions, skills: body.skills, voice: body.voice,
+    }, { origin: 'user', mode: 'send' })
 
     return reply.status(202).send({ accepted: true })
   })
@@ -887,24 +886,18 @@ export function registerConversationRoutes(
     const conversation = await loadWritable(id, user.id)
 
     if (hasMessageReceipt(ctx.db, id, body.clientMessageId, body, 'steer')) return reply.status(202).send({ accepted: true })
+    // A conversation archived mid-turn still runs; steering it is a write like a send and brings
+    // it back the same way.
     const files = resolveAttachments(user.id, body.attachmentIds)
-    const steered = await sessions.steer(
-      id,
-      body.clientMessageId,
-      body.text,
-      files,
-      body.mentions,
-      body.skills,
-      {},
-      body.voice,
-    )
+    const steered = await deliverMessage({ db: ctx.db, sessions }, conversation, {
+      clientMessageId: body.clientMessageId, text: body.text, attachments: files, mentions: body.mentions, skills: body.skills, voice: body.voice,
+    }, { origin: 'user', mode: 'steer' })
     if (!steered) {
       throw badRequest(
         'steer_unavailable',
         'No turn in progress to steer, or this CLI does not support it.',
       )
     }
-    if (bumpConversation(ctx.db, conversation)) sessions.statusBus.emit('lists')
 
     return reply.status(202).send({ accepted: true })
   })

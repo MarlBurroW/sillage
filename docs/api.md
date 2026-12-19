@@ -41,6 +41,14 @@ compatibility; it grants those actions through **both** transports. It includes
 session launches, even without `tasks:write`. `tasks:*` scopes cover the structured
 task endpoints/tools; `projects:read` covers project and CLI discovery.
 
+A key writes as its user, the task's owner. `POST /tasks/:id/messages` and a
+delivered `POST /tasks/:id/steer` (steered, or sent with `onMissedTurn: "queue"`)
+therefore act like a message typed in the interface: the task moves to the top of
+its project's list and, if archived, leaves the "Archived" section. A steer
+refused with `onMissedTurn: "fail"` wrote nothing and leaves the task in place.
+The MCP session tools (`message_session`, `steer_session`) and messages between
+sessions never reach an archived session: unarchive it, or use the task endpoints.
+
 ## Session choices and key permissions
 
 In **Settings → API and MCP**, each key defines:
