@@ -31,7 +31,7 @@ what is listed here, so each item is an obligation on the runner:
 | `parentToolCallId` | Must be set on every subagent event. Children are skipped, because their result comes back through the spawning tool's output. A missing parent link puts subagent chatter into the transferred main thread. |
 | `tool.started` (`name`, `input`) | Canonical name and the **real arguments**. The handoff ignores `tool.input_updated`, so arguments that arrive only in later updates are carried as the empty input of the start. In 20 days of production journals, about 1 % of Codex tool starts and 2 of 240 Antigravity starts had an empty input. Some of those are tools without arguments. Put the arguments in the start whenever the CLI gives them. |
 | `tool.completed` (`output`, `isError`, `outputBytes`) | Output on the completion event. A body dropped from replay is announced by its size. |
-| `turn.completed.stopReason` | An incomplete turn counts only if it is exactly `'interrupted'` or `'failed'`. Normalize native reasons, as Antigravity does: `end_turn`→`completed`, `cancelled`→`interrupted`. |
+| `turn.completed.outcome`, through `turnOutcome` | A turn whose outcome is `interrupted` or `failed` is reported as partial. Fill `outcome` at emission with what the runner knows (`completed`, `interrupted`, `failed`) and keep the CLI's own word in `stopReason`. `TurnLifecycle.end` derives it from an ACP stop reason when the runner passes none; `turnOutcome` reads the word alone only for journals written before the field. |
 
 **User messages in the journal.**
 - `SessionManager.announce` journals the user's message and opens the turn before the CLI

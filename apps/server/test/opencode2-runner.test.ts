@@ -43,7 +43,7 @@ test('OpenCode 2 : un tour, texte en deltas, outils normalisés, édition, conso
 
   assert.deepEqual(f.of('usage.updated')[0]?.context, { usedTokens: 500, maxTokens: 1000, ratio: 0.5 })
   const done = f.of('turn.completed')[0]!
-  assert.deepEqual(done, { type: 'turn.completed', stopReason: 'completed', costUsd: 0.5, inputTokens: 100, outputTokens: 20, cacheReadTokens: 400, cacheCreationTokens: 0 })
+  assert.deepEqual(done, { type: 'turn.completed', stopReason: 'completed', outcome: 'completed', costUsd: 0.5, inputTokens: 100, outputTokens: 20, cacheReadTokens: 400, cacheCreationTokens: 0 })
   assert.deepEqual(f.raw[f.events.indexOf(done)], { sessionID: ROOT, messageID: 'msg_a' })
   // Result raws carry the call they answer: 2.x results no longer repeat their input.
   const write = f.raw[f.events.findIndex((event) => event.type === 'tool.completed' && event.toolCallId === 'call_3')] as { call: unknown }

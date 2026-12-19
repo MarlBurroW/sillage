@@ -28,6 +28,7 @@ import { detach } from '../detach.js'
 import { NotificationContentError, type Notifications } from '../notifications/dispatcher.js'
 import { NoticeContentError, noticeLinks, noticeRunButtons, readNoticeFiles } from '../notifications/notice-content.js'
 import { parseCheckNotice } from './check-notice.js'
+import { conversationWorking, restingRunVerdict } from '../conversations/run-verdict.js'
 
 /** Executes scheduled tasks by opening fresh project sessions with task prompts and monitoring completion or maximum duration. Sweep database state in `next_run_at` rather than arm per-task `Cron` instances like housekeeping `Scheduler`: route/MCP creation, edits and pauses apply on the next sweep without rearming, and runs missed during downtime remain visible after restart. */
 
@@ -519,18 +520,11 @@ export class TaskScheduler {
         continue
       }
 
-      const working =
-        thread.status === 'running' ||
-        thread.status === 'awaiting_input' ||
-        thread.background > 0 ||
-        thread.loops > 0
-      // Read the last journal event for idle conversations: between creation and the
-      // CLI's first status they are idle without having done anything;
-      // treating that as finished would close runs at birth.
-      const dead = thread.status === 'interrupted' || thread.status === 'error'
-      const [verdict] = working ? [] : this.log.latest(run.conversationId, ['turn.completed', 'error'], 1)
+      const verdict = conversationWorking(thread)
+        ? ({ status: 'pending' } as const)
+        : restingRunVerdict(this.log, run.conversationId, thread.status)
 
-      if (working || (!verdict && !dead)) {
+      if (verdict.status === 'pending') {
         if (now - run.startedAt < maxDurationMinutes * 60_000) continue
         const reason = `Maximum duration reached (${maxDurationMinutes} min): the run was interrupted.`
         this.log.append(run.conversationId, {
@@ -544,14 +538,8 @@ export class TaskScheduler {
         continue
       }
 
-      if (thread.status === 'interrupted') {
-        this.close(run, 'failed', now, 'Run interrupted before completion (manual stop or Sillage restart).')
-      } else if (thread.status === 'error' || verdict?.event.type === 'error') {
-        const message = verdict?.event.type === 'error' ? verdict.event.message : 'The CLI ended in error.'
-        this.close(run, 'failed', now, message)
-      } else {
-        this.close(run, 'succeeded', now, null)
-      }
+      if (verdict.status === 'failed') this.close(run, 'failed', now, verdict.error)
+      else this.close(run, 'succeeded', now, null)
     }
   }
 

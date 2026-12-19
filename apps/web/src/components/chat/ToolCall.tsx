@@ -25,7 +25,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { isSpawnTool, type ToolOutputDto } from '@sillage/protocol'
+import { isSpawnTool, type ADVISOR_TOOL, type CanonicalToolName, type ToolOutputDto } from '@sillage/protocol'
 import type { ToolItem } from '../../lib/chat-fold'
 import { GlanceContext } from '../../lib/glance'
 import { languageFromPath } from '../../lib/highlight'
@@ -65,7 +65,7 @@ const TOOL_ICONS: Record<string, ReactNode> = {
   Agent: <Bot size={14} />,
   ExitPlanMode: <ListChecks size={14} />,
   advisor: <Lightbulb size={14} />,
-}
+} satisfies Partial<Record<CanonicalToolName | typeof ADVISOR_TOOL, ReactNode>>
 
 /**
  * Call outcome icon. Interrupted is not failure: the CLI stopped before returning. Treating it as

@@ -367,7 +367,10 @@ type SillageEvent =
                                  model: string; cwd: string; tools: string[] }
   | { type: 'session.ended';     reason: 'completed' | 'interrupted' | 'error' }
   | { type: 'turn.started' }
-  | { type: 'turn.completed';    stopReason: string; costUsd: number;
+  | { type: 'turn.completed';    stopReason: string;   // the CLI's own word
+                                 // The end whatever the CLI: read through turnOutcome()
+                                 outcome?: 'completed' | 'interrupted' | 'failed';
+                                 costUsd: number;
                                  inputTokens: number; outputTokens: number }
 
   // Content

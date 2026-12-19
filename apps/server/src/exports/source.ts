@@ -111,7 +111,7 @@ function toEntry(item: ChatItem, locale: 'en' | 'fr'): ExportEntry[] {
     if (!fields.length && !images.length) return []
     return [{ id, kind: 'message', role: item.role, fields, images, partial: !!item.streamingText }]
   }
-  if (item.kind === 'tool') return [{ id, kind: 'tool', role: 'assistant', fields, images, privateTitle: (item.title || item.presentation?.label || item.name).slice(0, 1000), partial: item.status === 'running' || item.status === 'interrupted',
+  if (item.kind === 'tool') return [{ id, kind: 'tool', role: 'assistant', fields, images, privateTitle: (item.title || item.presentation?.title || item.presentation?.label || item.name).slice(0, 1000), partial: item.status === 'running' || item.status === 'interrupted',
     tool: { name: item.name, input: item.inputRef, output: item.outputRef, status: item.status } }]
   if (item.kind === 'question') {
     for (const question of item.questions) {

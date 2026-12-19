@@ -1,4 +1,4 @@
-import { ADVISOR_TOOL, BROWSER_MCP_SERVER_NAME, CODEX_BUILTIN_MCP_SERVER_NAME, USER_BROWSER_MCP_SERVER_NAME, readAdvisorOutcome, type ToolPresentation } from '@sillage/protocol'
+import { ADVISOR_TOOL, BROWSER_MCP_SERVER_NAME, CODEX_BUILTIN_MCP_SERVER_NAME, USER_BROWSER_MCP_SERVER_NAME, readAdvisorOutcome, type CanonicalToolName, type ToolPresentation } from '@sillage/protocol'
 import { fields, flag, text, outputText, scalar } from './tool-payload'
 import { toolWebInput } from './tool-web-input'
 import { toolEdits, type EditPresentation } from './tool-edits'
@@ -134,6 +134,9 @@ export function toolLabel(name: string, presentation?: ToolPresentation): string
   return origin.kind === 'native' ? name : origin.name.replace(/[_-]+/g, ' ')
 }
 export type ToolIntent = 'context' | 'inspect' | 'change' | 'verify' | 'browse' | 'other'
+// Typed against the protocol's list, so a name adapters do not journal fails to compile here.
+const INSPECT_TOOLS: ReadonlySet<string> = new Set<CanonicalToolName>(['Read', 'Glob', 'Grep', 'LS', 'WebFetch', 'WebSearch', 'ViewImage'])
+const CHANGE_TOOLS: ReadonlySet<string> = new Set<CanonicalToolName>(['Edit', 'Write', 'ApplyPatch', 'NotebookEdit'])
 export const INTENT_LABELS: Record<ToolIntent, MessageKey> = {
   context: 'toolStyle.context', inspect: 'toolStyle.inspect', change: 'toolStyle.change', verify: 'toolStyle.verify', browse: 'toolStyle.browse', other: 'toolStyle.other',
 }
@@ -146,8 +149,8 @@ export function toolIntent(tool: ToolItem): ToolIntent {
     if (/^(read|list|search|find|count)_/.test(origin.name)) return 'context'
     return 'change'
   }
-  if (['Read','Glob','Grep','LS','WebFetch','WebSearch','ViewImage'].includes(tool.name)) return 'inspect'
-  if (['Edit','Write','ApplyPatch','NotebookEdit'].includes(tool.name)) return 'change'
+  if (INSPECT_TOOLS.has(tool.name)) return 'inspect'
+  if (CHANGE_TOOLS.has(tool.name)) return 'change'
   // Une commande arbitraire n’est pas une vérification.
   if (tool.name === 'Bash' && /(?:^|[\s:])(?:test|typecheck|lint|check)(?:$|[\s:])/.test(String((tool.input as { command?: unknown } | null)?.command ?? ''))) return 'verify'
   // Codex reads the project through its shell and parses each command: one that only reads, lists
@@ -190,11 +193,17 @@ export function toolPreview(tool: ToolItem): string {
   return translate('toolStyle.outputEmpty')
 }
 
+// Calls whose input says what they are for, or which task or resource they name.
+const DESCRIBED_TOOLS: ReadonlySet<string> = new Set<CanonicalToolName>(['Bash', 'Agent', 'Task'])
+const SUBJECT_TOOLS: ReadonlySet<string> = new Set<CanonicalToolName>(['TaskCreate', 'TaskUpdate'])
+const TASK_ID_TOOLS: ReadonlySet<string> = new Set<CanonicalToolName>(['TaskGet', 'TaskUpdate', 'TaskStop', 'TaskOutput'])
+const RESOURCE_TOOLS: ReadonlySet<string> = new Set<CanonicalToolName>(['ReadMcpResource', 'ReadMcpResourceDir'])
+
 /** One-line identifiers for the normalized payloads produced by all adapters. */
 export function toolSummary(tool: ToolItem, edits: EditPresentation | null = toolEdits(tool)): { text: string; mono: boolean } | null {
   const input = fields(toolWebInput(tool))
   // Only known descriptive arguments are activity metadata. A card/task's description is its body.
-  const description = ['Bash', 'Agent', 'Task'].includes(tool.name) ? text(input, 'description')?.trim() : null
+  const description = DESCRIBED_TOOLS.has(tool.name) ? text(input, 'description')?.trim() : null
   const title = tool.title?.trim() || description || tool.presentation?.title?.trim()
   if (title) return { text: title, mono: false }
   // The advisor gets no question, only the conversation: what it consulted is the model.
@@ -212,7 +221,7 @@ export function toolSummary(tool: ToolItem, edits: EditPresentation | null = too
     const queries = input.queries.filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
     if (queries.length) return { text: queries.join(' · '), mono: true }
   }
-  const subject = ['TaskCreate', 'TaskUpdate'].includes(tool.name) ? text(input, 'subject') : null
+  const subject = SUBJECT_TOOLS.has(tool.name) ? text(input, 'subject') : null
   if (subject) return { text: subject, mono: false }
   if (tool.name === 'Sleep' && typeof input?.durationMs === 'number' && Number.isFinite(input.durationMs)) {
     return { text: translate('tool.summary.sleep', { seconds: input.durationMs / 1000 }), mono: false }
@@ -222,8 +231,8 @@ export function toolSummary(tool: ToolItem, edits: EditPresentation | null = too
     : tool.name === 'Bash' ? ['command']
     : tool.name === 'Skill' ? ['skill', 'name']
     : tool.name.startsWith('Hook/') ? ['source']
-    : ['TaskGet', 'TaskUpdate', 'TaskStop', 'TaskOutput'].includes(tool.name) ? ['taskId', 'task_id', 'id']
-    : ['ReadMcpResource', 'ReadMcpResourceDir'].includes(tool.name) ? ['uri', 'server']
+    : TASK_ID_TOOLS.has(tool.name) ? ['taskId', 'task_id', 'id']
+    : RESOURCE_TOOLS.has(tool.name) ? ['uri', 'server']
     : tool.name === 'Grep' || tool.name === 'Glob' ? ['pattern', 'query', 'path']
     : tool.name === 'WebFetch' ? ['url', 'query']
     : tool.name === 'WebSearch' ? ['query', 'pattern', 'url']

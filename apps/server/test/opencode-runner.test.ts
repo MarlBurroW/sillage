@@ -46,7 +46,7 @@ test('un tour : texte en deltas, outil normalisé, sortie en flux, édition, con
   const usage = f.events.find((event) => event.type === 'usage.updated')
   assert.deepEqual(usage?.context, { usedTokens: 500, maxTokens: 1000, ratio: 0.5 })
   const done = f.events.find((event) => event.type === 'turn.completed')
-  assert.deepEqual(done, { type: 'turn.completed', stopReason: 'completed', costUsd: 0.5, inputTokens: 100, outputTokens: 20, cacheReadTokens: 400, cacheCreationTokens: 0 })
+  assert.deepEqual(done, { type: 'turn.completed', stopReason: 'completed', outcome: 'completed', costUsd: 0.5, inputTokens: 100, outputTokens: 20, cacheReadTokens: 400, cacheCreationTokens: 0 })
   // Forks locate cut points in native completion payloads.
   assert.deepEqual(f.raw[f.events.indexOf(done!)], { sessionID: ROOT, messageID: 'msg_a' })
   assert.deepEqual(f.statuses.slice(-2), ['running', 'idle'])

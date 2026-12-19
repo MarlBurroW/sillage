@@ -37,6 +37,19 @@ test('begin is idempotent and end closes the runner state inside the turn, then 
   assert.equal(f.turn.end({ stopReason: 'completed' }), false)
 })
 
+test('an ACP stop reason is journaled as is, with the outcome it implies unless the runner says better', () => {
+  const f = lifecycle()
+  const ends: Array<[string, string | undefined]> = []
+  for (const end of [{ stopReason: 'max_tokens' }, { stopReason: 'permission_denied' }, { stopReason: 'completed' }, { stopReason: 'completed', outcome: 'failed' as const }]) {
+    f.turn.begin()
+    f.turn.end(end)
+    const completed = f.events.at(-1)
+    assert.ok(completed?.type === 'turn.completed')
+    ends.push([completed.stopReason, completed.outcome])
+  }
+  assert.deepEqual(ends, [['max_tokens', 'failed'], ['permission_denied', 'interrupted'], ['completed', 'completed'], ['completed', 'failed']])
+})
+
 test('a turn opened over a waiting prompt is awaiting input; an imported one sets no status', () => {
   const blocked = lifecycle(true)
   blocked.turn.begin()

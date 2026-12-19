@@ -65,6 +65,7 @@ import type { SessionManager } from '../sessions/session-manager.js'
 import { listDeliverables } from './deliverables.js'
 import { readRunMetrics, readWaitingMs, RUN_METRICS_VERSION, upgradeSnapshot } from './metrics.js'
 import { detach } from '../detach.js'
+import { conversationWorking, restingRunVerdict } from '../conversations/run-verdict.js'
 
 /**
  * Executes benchmarks: opens one fresh personal session per run, waits for it to settle, runs the
@@ -905,12 +906,12 @@ export class BenchmarkRunner {
         continue
       }
 
-      const working = thread.status === 'running' || thread.status === 'awaiting_input' || thread.background > 0 || thread.loops > 0
-      const dead = thread.status === 'interrupted' || thread.status === 'error'
-      const [verdict] = working ? [] : this.log.latest(run.conversationId, ['turn.completed', 'error'], 1)
+      const verdict = conversationWorking(thread)
+        ? ({ status: 'pending' } as const)
+        : restingRunVerdict(this.log, run.conversationId, thread.status)
 
       let outcome: Outcome
-      if (working || (!verdict && !dead)) {
+      if (verdict.status === 'pending') {
         const limit = benchmark.maxDurationMinutes * 60_000
         // Each attempt has the whole duration: a follow-up sent days later starts its own.
         const attemptStart = readFollowUps(run.followUps).at(-1)?.sentAt ?? run.startedAt ?? now
@@ -922,12 +923,8 @@ export class BenchmarkRunner {
         this.log.append(run.conversationId, { type: 'error', code: 'benchmark_timeout', message: reason, recoverable: true })
         await this.sessions.terminate(run.conversationId)
         outcome = { status: 'timed_out', error: reason }
-      } else if (thread.status === 'interrupted') {
-        outcome = { status: 'failed', error: 'Run interrupted before completion (manual stop or Sillage restart).' }
-      } else if (thread.status === 'error' || verdict?.event.type === 'error') {
-        outcome = { status: 'failed', error: verdict?.event.type === 'error' ? verdict.event.message : 'The CLI ended in error.' }
       } else {
-        outcome = { status: 'succeeded', error: null }
+        outcome = verdict.status === 'failed' ? { status: 'failed', error: verdict.error } : { status: 'succeeded', error: null }
       }
 
       if (benchmark.checkScript) {

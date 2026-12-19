@@ -998,7 +998,7 @@ All 6 forecast tests pass, including the two new offline cases.`,
       },
     },
     { at: 48, event: { type: 'usage.updated', costUsd: 0.4812, inputTokens: 24, outputTokens: 3120, context: { usedTokens: 38400, maxTokens: 200000, ratio: 0.19 } } },
-    { at: 49, event: { type: 'turn.completed', stopReason: 'success', costUsd: 0.4812, inputTokens: 24, outputTokens: 3120, cacheCreationTokens: 18200, cacheReadTokens: 96400 } },
+    { at: 49, event: { type: 'turn.completed', stopReason: 'success', outcome: 'completed', costUsd: 0.4812, inputTokens: 24, outputTokens: 3120, cacheCreationTokens: 18200, cacheReadTokens: 96400 } },
     {
       at: 55,
       event: {
@@ -1091,7 +1091,7 @@ All 6 forecast tests pass, including the two new offline cases.`,
         parentToolCallId: null,
       },
     },
-    { at: 49, event: { type: 'turn.completed', stopReason: 'success', costUsd: 0.0841, inputTokens: 12, outputTokens: 980, cacheCreationTokens: 4200, cacheReadTokens: 31000 } },
+    { at: 49, event: { type: 'turn.completed', stopReason: 'success', outcome: 'completed', costUsd: 0.0841, inputTokens: 12, outputTokens: 980, cacheCreationTokens: 4200, cacheReadTokens: 31000 } },
   ]
 
   const permissionRequestId = randomUUID()
@@ -1202,7 +1202,7 @@ All 6 forecast tests pass, including the two new offline cases.`,
         parentToolCallId: null,
       },
     },
-    { at: 21, event: { type: 'turn.completed', stopReason: 'success', costUsd: 0.1104, inputTokens: 8, outputTokens: 1240, cacheCreationTokens: 5100, cacheReadTokens: 22000 } },
+    { at: 21, event: { type: 'turn.completed', stopReason: 'success', outcome: 'completed', costUsd: 0.1104, inputTokens: 8, outputTokens: 1240, cacheCreationTokens: 5100, cacheReadTokens: 22000 } },
   ]
 
   const rateLimitEvents: SeededEvent[] = [
@@ -1243,7 +1243,7 @@ All 6 forecast tests pass, including the two new offline cases.`,
         parentToolCallId: null,
       },
     },
-    { at: 16, event: { type: 'turn.completed', stopReason: 'success', costUsd: 0.0632, inputTokens: 9, outputTokens: 720, cacheCreationTokens: 3600, cacheReadTokens: 18400 } },
+    { at: 16, event: { type: 'turn.completed', stopReason: 'success', outcome: 'completed', costUsd: 0.0632, inputTokens: 9, outputTokens: 720, cacheCreationTokens: 3600, cacheReadTokens: 18400 } },
   ]
 
   /** Minimal replayable journal: a complete turn with at most one tool call, sufficient for conversations only glimpsed in sidebar screenshots. */
@@ -1332,6 +1332,7 @@ All 6 forecast tests pass, including the two new offline cases.`,
         event: {
           type: 'turn.completed',
           stopReason: 'success',
+          outcome: 'completed',
           costUsd: input.costUsd,
           inputTokens: 10,
           outputTokens: input.outputTokens,
@@ -1392,7 +1393,7 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
         parentToolCallId: null,
       },
     },
-    { at: 41, event: { type: 'turn.completed', stopReason: 'end_turn', costUsd: 0.0412, inputTokens: 6, outputTokens: 180, cacheCreationTokens: 2400, cacheReadTokens: 18000 } },
+    { at: 41, event: { type: 'turn.completed', stopReason: 'end_turn', outcome: 'completed', costUsd: 0.0412, inputTokens: 6, outputTokens: 180, cacheCreationTokens: 2400, cacheReadTokens: 18000 } },
   ]
 
   const watchTaskId = randomUUID()

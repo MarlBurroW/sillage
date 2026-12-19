@@ -1,5 +1,6 @@
 /** Normalizes Grok tool names/fields (invariant I3). Grok uses snake_case (`read_file`, `search_replace`, `run_terminal_command`) and fields such as `target_file`; journals use Claude-compatible fields understood by web views and permission prompts. Translate at source, retaining ACP payloads intact in `raw`. Names come from `_meta["x.ai/tool"].name`; ACP `title` is changing prose. Probed on Grok Build 1.0.62. */
 
+import type { CanonicalToolName } from '@sillage/protocol'
 import { fields } from '../acp/content.js'
 export { fields, diffsOf, contentText, commandOutput, describeEdit, type AcpDiff } from '../acp/content.js'
 
@@ -15,7 +16,8 @@ function rename(input: Fields, names: Record<string, string>): Fields {
   )
 }
 
-const BUILTIN: Record<string, { name: string; input: (input: Fields) => Fields }> = {
+/** Grok's tools with a canonical equivalent; exported for the test that checks every journaled name. */
+export const BUILTIN: Record<string, { name: CanonicalToolName; input: (input: Fields) => Fields }> = {
   read_file: { name: 'Read', input: (input) => rename(input, { target_file: 'file_path', path: 'file_path' }) },
   search_replace: { name: 'Edit', input: (input) => rename(input, { path: 'file_path' }) },
   write: { name: 'Write', input: (input) => rename(input, { target_file: 'file_path', path: 'file_path' }) },

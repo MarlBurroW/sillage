@@ -185,7 +185,10 @@ test('calls auto mode could not check end the turn with a titled error naming th
   assert.ok(failure?.type === 'error')
   assert.equal(failure.code, 'auto_mode_unchecked')
   assert.equal(failure.message, 'Refused without a safety check: Bash, Edit.')
-  assert.equal((closing(f.events) as { stopReason?: string } | undefined)?.stopReason, 'success')
+  const completed = closing(f.events)
+  assert.ok(completed?.type === 'turn.completed')
+  // The CLI's word stays; the refused calls left the work unfinished.
+  assert.deepEqual([completed.stopReason, completed.outcome], ['success', 'failed'])
 })
 
 test('calls refused because nobody could approve them get their own title (2.1.346)', async (t) => {
@@ -221,4 +224,36 @@ test('an API error stays a failed turn even when auto mode left calls unchecked 
   assert.ok(failure?.type === 'error')
   assert.equal(failure.code, 'turn_failed')
   assert.equal(failure.message, 'API Error: 529 Overloaded')
+})
+
+test('a turn\'s outcome says how it ended where the subtype does not', async (t) => {
+  const end = (result: Record<string, unknown>) => {
+    const f = runner()
+    t.after(() => f.instance.stop())
+    f.translate(ping(null))
+    f.translate(result)
+    const completed = closing(f.events)
+    assert.ok(completed?.type === 'turn.completed')
+    return [completed.stopReason, completed.outcome]
+  }
+  const usage = { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+  const success = (extra: Record<string, unknown>) => ({ type: 'result', subtype: 'success', num_turns: 1, total_cost_usd: 0.01, usage, ...extra })
+  assert.deepEqual(end(success({ is_error: false, result: 'Done.' })), ['success', 'completed'])
+  // Exhausted quota closes as a `success` flagged `is_error`: the turn did not finish.
+  assert.deepEqual(end(success({ is_error: true, result: "You've hit your limit · resets 5pm" })), ['success', 'failed'])
+  assert.deepEqual(end(aborted({ subtype: 'error_max_turns', errors: ['Reached maximum number of turns (3)'] })), ['error_max_turns', 'failed'])
+  assert.deepEqual(end(aborted({ terminal_reason: 'aborted_tools' })), ['interrupted', 'interrupted'])
+})
+
+test('a slash command the CLI answered alone closes its turn as completed', async (t) => {
+  const grace = ClaudeRunner.turnCloseGraceMs
+  ClaudeRunner.turnCloseGraceMs = 20
+  t.after(() => { ClaudeRunner.turnCloseGraceMs = grace })
+  const f = runner()
+  t.after(() => f.instance.stop())
+  f.translate({ type: 'user', parent_tool_use_id: null, message: { role: 'user', content: '<local-command-stdout>Set model to Opus</local-command-stdout>' } })
+  for (let i = 0; i < 50 && !closing(f.events); i++) await new Promise((resolve) => setTimeout(resolve, 10))
+  const completed = closing(f.events)
+  assert.ok(completed?.type === 'turn.completed')
+  assert.deepEqual([completed.stopReason, completed.outcome], ['local_command', 'completed'])
 })

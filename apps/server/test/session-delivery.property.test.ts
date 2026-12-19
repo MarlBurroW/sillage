@@ -714,7 +714,7 @@ test('sequences the search found stay fixed', async (t) => {
     drive([{ do: 'send', mention: false }, { do: 'terminate' }], (rest) => {
       assert.equal(rest.thread.turnRunning, false)
       assert.equal(rest.status, 'interrupted')
-      assert.deepEqual(completion(rest.events), { type: 'turn.completed', stopReason: 'interrupted', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
+      assert.deepEqual(completion(rest.events), { type: 'turn.completed', stopReason: 'interrupted', outcome: 'interrupted', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
     }))
 
   // The queued message that could not be prepared was held, and the flush stopped there: with no

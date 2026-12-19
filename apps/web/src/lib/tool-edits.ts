@@ -1,4 +1,4 @@
-import { countTextChanges } from '@sillage/protocol'
+import { countTextChanges, type CanonicalToolName } from '@sillage/protocol'
 import type { ToolItem } from './chat-fold'
 import { parseUnifiedDiff } from './diff'
 import { fields, list, text } from './tool-payload'
@@ -19,6 +19,9 @@ function changesOf(tool: ToolItem): unknown[] | null {
   return list(tool.input, 'changes')
 }
 
+/** Calls whose input holds a change: old/new strings, a patch, or Codex's list of changes. */
+const CHANGE_TOOLS: ReadonlySet<string> = new Set<CanonicalToolName>(['Edit', 'ApplyPatch'])
+
 /** Shared by summaries, counters and expanded views; malformed payloads retain their raw fallback. */
 export function toolEdits(tool: ToolItem): EditPresentation | null {
   if (tool.name === 'Write') {
@@ -27,7 +30,7 @@ export function toolEdits(tool: ToolItem): EditPresentation | null {
     // Write can overwrite an existing file; its input tells us the lines written, not the net diff.
     return { paths: path ? [path] : [], counts: typeof content === 'string' ? countTextChanges('', content) : null, scope: 'written' }
   }
-  if (tool.name !== 'Edit' && tool.name !== 'ApplyPatch') return null
+  if (!CHANGE_TOOLS.has(tool.name)) return null
   const changes = changesOf(tool)
   if (changes?.length) {
     const paths = [...new Set(changes.flatMap(change => text(change, 'path') ?? []))]

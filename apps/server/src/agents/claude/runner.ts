@@ -29,6 +29,7 @@ import {
   type McpServerStatus,
   type PermissionOption,
   type PlanFollowUpOption,
+  type TurnOutcome,
 } from '@sillage/protocol'
 import { failedStatuses } from '../mcp-registry.js'
 import { BUILTIN_MCP_SERVER_ID } from '../mcp-builtin.js'
@@ -553,7 +554,7 @@ export class ClaudeRunner implements AgentRunner {
    * Any CLI message disarms deadline: speaking implies active turn whose result will follow. Codex
    * has same interruption fallback for same reason.
    */
-  private armTurnWatchdog(stopReason: string): void {
+  private armTurnWatchdog(stopReason: 'local_command' | 'interrupted'): void {
     this.clearTurnWatchdog()
     this.turnWatchdog = setTimeout(() => {
       this.turnWatchdog = null
@@ -564,6 +565,8 @@ export class ClaudeRunner implements AgentRunner {
       this.ctx.emit({
         type: 'turn.completed',
         stopReason,
+        // A slash command the CLI answered itself did what was asked.
+        outcome: stopReason === 'interrupted' ? 'interrupted' : 'completed',
         costUsd: 0,
         inputTokens: 0,
         outputTokens: 0,
@@ -914,6 +917,9 @@ export class ClaudeRunner implements AgentRunner {
         const authFailure = (text: string, startupFailureReason?: string) =>
           authFailureCode(assistantError, text, claudeCredentialOfEnv(this.ctx.processEnv) === undefined, startupFailureReason)
         const unchecked = uncheckedAutoDenials(message.permission_denials)
+        // An `is_error` success did not finish either (exhausted quota, an API error, calls auto
+        // mode could not check): only a clean success completed the turn.
+        const outcome: TurnOutcome = interrupted ? 'interrupted' : message.subtype === 'success' && !message.is_error ? 'completed' : 'failed'
         // Failed turns explain before closing. CLI emits either error subtype with causes or
         // `is_error` “success” containing error text, such as exhausted quota. Without forwarding
         // both ended silently.
@@ -984,6 +990,7 @@ export class ClaudeRunner implements AgentRunner {
           {
             type: 'turn.completed',
             stopReason: interrupted ? 'interrupted' : message.subtype,
+            outcome,
             costUsd: turnCost,
             // Sub-agents and advisor included, like the cost. Cache fields too: CLI context mostly
             // uses cache, and totals without them do not reflect usage.

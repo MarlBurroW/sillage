@@ -1,4 +1,4 @@
-import { conversationPath } from '@sillage/protocol'
+import { conversationPath, turnOutcome } from '@sillage/protocol'
 import { createHmac, randomUUID } from 'node:crypto'
 import { and, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
 import {
@@ -169,7 +169,7 @@ export class WebhookService {
 
     if (!target) return
 
-    if (type === 'turn.completed') {
+    if (entry.event.type === 'turn.completed') {
       // Turns closing with background work are not finished: the CLI wakes when that
       // work completes and starts another turn. Delivering here
       // would make callers conclude prematurely (observed in the first real trial);
@@ -178,7 +178,7 @@ export class WebhookService {
       const backgroundJobs = this.backgroundJobCount(entry.conversationId)
       if (backgroundJobs > 0) return
 
-      const completed = entry.event as { stopReason: string | null }
+      const completed = entry.event
       const clientMessageId = this.lastClientMessage.get(entry.conversationId) ?? null
       this.lastClientMessage.delete(entry.conversationId)
       this.enqueue(target, {
@@ -186,6 +186,8 @@ export class WebhookService {
         seq: entry.seq,
         clientMessageId,
         stopReason: completed.stopReason ?? 'unknown',
+        // Callers branch on this one: `stopReason` is in the vocabulary of the CLI that ran.
+        outcome: turnOutcome(completed),
         lastMessage: this.lastAssistantText(entry.conversationId),
         backgroundJobs,
       })

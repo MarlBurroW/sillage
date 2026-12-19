@@ -1,6 +1,6 @@
 import { Circle, CircleCheck, CircleDot } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { readAdvisorOutcome } from '@sillage/protocol'
+import { readAdvisorOutcome, type ADVISOR_TOOL, type CanonicalToolName } from '@sillage/protocol'
 import type { ToolItem } from '../../lib/chat-fold'
 import { parseUnifiedDiff } from '../../lib/diff'
 import { toolEdits } from '../../lib/tool-edits'
@@ -482,7 +482,8 @@ function isShort(value: unknown): boolean {
 
 /**
  * Views by normalized log tool name: adapters map Codex execution to Bash and file changes to Edit
- * (I3). Task and Agent identify the same tool depending on CLI version.
+ * (I3). Task and Agent identify the same tool depending on CLI version. Keys are checked against
+ * `CANONICAL_TOOLS`: a misspelt one would leave every call of that tool without its view.
  */
 export const VIEWS: Record<string, ToolView> = {
   Bash: bash,
@@ -500,4 +501,4 @@ export const VIEWS: Record<string, ToolView> = {
   WebFetch: webFetch,
   ExitPlanMode: plan,
   advisor,
-}
+} satisfies Partial<Record<CanonicalToolName | typeof ADVISOR_TOOL, ToolView>>

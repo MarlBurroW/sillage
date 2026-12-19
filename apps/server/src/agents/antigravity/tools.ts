@@ -1,14 +1,18 @@
+import type { CanonicalToolName } from '@sillage/protocol'
 import { fields } from '../acp/content.js'
 
-const NAMES: Record<string, string> = {
+/** Antigravity's tools with a canonical equivalent; exported for the test that checks every journaled name. */
+export const NAMES: Record<string, CanonicalToolName> = {
   view_file: 'Read', read_file: 'Read', client_view_file: 'Read', view_file_outline: 'Read', view_code_item: 'Read',
   replace_file_content: 'Edit', multi_replace_file_content: 'Edit', edit_file: 'Edit', client_edit_file: 'Edit',
   write_to_file: 'Write', write_file: 'Write', create_file: 'Write', client_create_file: 'Write',
   run_command: 'Bash', shell: 'Bash', command_status: 'TaskOutput', send_command_input: 'TaskOutput',
   grep_search: 'Grep', find_by_name: 'Glob', find_file: 'Glob', list_dir: 'LS', list_directory: 'LS',
   search_web: 'WebSearch', read_url_content: 'WebFetch', start_subagent: 'Agent', invoke_subagent: 'Agent',
-  generate_image: 'GenerateImage', task_boundary: 'TaskUpdate',
+  generate_image: 'ImageGeneration', task_boundary: 'TaskUpdate',
 }
+/** ACP kinds, for a tool the table does not know. */
+export const KIND_NAMES: Record<string, CanonicalToolName> = { execute: 'Bash', read: 'Read', edit: 'Edit', search: 'Grep', fetch: 'WebFetch' }
 const KEYS: Record<string, string> = {
   AbsolutePath: 'file_path', absolute_path: 'file_path', TargetFile: 'file_path', target_file: 'file_path',
   CommandLine: 'command', command_line: 'command', Cwd: 'cwd', working_dir: 'cwd', SearchPath: 'path', DirectoryPath: 'path',
@@ -27,7 +31,7 @@ export function describeAntigravityTool(update: Record<string, unknown>): { name
   const raw = fields(rawInput)
   const native = String(update.title ?? 'tool').replace(/^Run (.+)\?$/, '$1').replace(/^(Running|Requesting permission for)\s+/, '')
   const name = typeof mcp.tool === 'string' ? `${String(mcp.server ?? 'mcp')}/${mcp.tool}`
-    : NAMES[native] ?? ({ execute: 'Bash', read: 'Read', edit: 'Edit', search: 'Grep', fetch: 'WebFetch' } as Record<string, string>)[String(update.kind)] ?? native
+    : NAMES[native] ?? KIND_NAMES[String(update.kind)] ?? native
   const input = typeof mcp.tool === 'string' ? fields(raw.arguments ?? raw)
     : Object.fromEntries(Object.entries(raw).map(([key, value]) => [KEYS[key] ?? key, value]))
   const action = [raw.toolAction, raw.toolSummary, ...(name === 'Bash' ? [raw.Description, raw.description] : [])].find((value) => typeof value === 'string' && value.trim())

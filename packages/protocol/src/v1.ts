@@ -3,6 +3,7 @@ import { agentConfigSchema, type AgentConfig } from './agent-config.js'
 import { conversationStatusSchema } from './api.js'
 import { elicitationActionSchema, elicitationContentSchema } from './elicitation.js'
 import { agentKindSchema, type AgentKind, type SillageEvent } from './events.js'
+import type { TurnOutcome } from './turn-outcome.js'
 
 /**
  * Public API driven by machine clients.
@@ -237,8 +238,10 @@ export interface WebhookPayload {
   status: z.infer<typeof conversationStatusSchema>
   title: string
   url: string
-  /** task.completed */
+  /** task.completed: the CLI's own word for the end, which differs from one CLI to the next. */
   stopReason?: string
+  /** task.completed: the same end in words shared by every CLI; read this one to branch on it. */
+  outcome?: TurnOutcome
   lastMessage?: string | null
   /**
    * Background jobs still active at turn end. Currently always 0: turns leaving background work

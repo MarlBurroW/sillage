@@ -351,6 +351,8 @@ export function transcriptTranslator(cwd: string, thread: string | null, saved?:
           event: {
             type: 'turn.completed',
             stopReason: 'imported',
+            // `turn_duration` closes a turn without saying how it ended: read as the ordinary end.
+            outcome: 'completed',
             costUsd: 0,
             inputTokens: 0,
             outputTokens: 0,

@@ -1,4 +1,4 @@
-import type { AgentKind, JournalEntry, SillageEvent } from '@sillage/protocol'
+import { turnOutcome, type AgentKind, type JournalEntry, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 
 /** Conversation handoff to another CLI. A budgeted history selection inspired by T3 Code's portable handoffs rather than an agent-written summary: retained messages keep their full text, order and roles; omitted content is referenced for rereading with Sillage MCP's `read_conversation`. Selection uses the normalized journal without knowing the source CLI. Inject text into each CLI's instruction channel (Claude system prompt, Codex `developerInstructions`, opencode `system`) for the conversation lifetime, like ordinary history. The user's new request is the first message and is never shortened. */
@@ -41,7 +41,7 @@ export type HandoffItem =
       isError: boolean
     }
   /** Turn ending without a response: preceding work is partial. */
-  | { kind: 'interrupted'; seq: number; reason: string }
+  | { kind: 'interrupted'; seq: number; outcome: Exclude<TurnOutcome, 'completed'> }
 
 export interface HandoffSelection {
   /** Original request, the first user message. */
@@ -162,9 +162,10 @@ export function collectHandoffItems(entries: Iterable<JournalEntry>): HandoffIte
         break
       }
       case 'turn.completed': {
-        if (event.stopReason === 'interrupted' || event.stopReason === 'failed') {
-          items.push({ kind: 'interrupted', seq: entry.seq, reason: event.stopReason })
-        }
+        // Through the outcome: each CLI has its own words for a failure (Codex's `failed`,
+        // Claude's `error_*` subtypes, ACP's `max_tokens` or `refusal`) and for a stop.
+        const outcome = turnOutcome(event)
+        if (outcome !== 'completed') items.push({ kind: 'interrupted', seq: entry.seq, outcome })
         break
       }
       default:
@@ -249,7 +250,7 @@ function renderItem(item: HandoffItem): string {
       return lines.join('\n')
     }
     case 'interrupted':
-      return item.reason === 'interrupted'
+      return item.outcome === 'interrupted'
         ? '[Turn interrupted by the user: the work above is partial.]'
         : '[Turn ended in error: the work above is partial.]'
   }

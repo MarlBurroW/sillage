@@ -11,6 +11,7 @@ import {
   type McpServer,
   type McpServerStatus,
   type OpencodeConfig,
+  type TurnOutcome,
 } from '@sillage/protocol'
 import type {
   Command,
@@ -463,8 +464,12 @@ export class OpencodeRunner implements AgentRunner {
    * without permission.replied. Close everything here without waiting further.
    */
   private endTurn(): void {
+    // OpenCode names no stop reason: the runner reads the end from the abort or the error it saw,
+    // and journals that reading as both words.
+    const outcome: TurnOutcome = this.turnAborted ? 'interrupted' : this.turnFailed ? 'failed' : 'completed'
     const closed = this.turn.end({
-      stopReason: this.turnAborted ? 'interrupted' : this.turnFailed ? 'failed' : 'completed',
+      stopReason: outcome,
+      outcome,
       usage: {
         costUsd: this.usage.cost,
         inputTokens: this.usage.input,

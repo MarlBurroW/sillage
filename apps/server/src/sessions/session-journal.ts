@@ -1,7 +1,7 @@
 import { and, eq, gt, or } from 'drizzle-orm'
 import { statusPatch } from '../conversations/status-change.js'
 import { conversations, messageDeliveries, permissionRequests, type Db } from '@sillage/db'
-import type { ConversationMetrics } from '@sillage/protocol'
+import type { ConversationMetrics, TurnOutcome } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { conversationMetrics } from '../conversations/metrics.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
@@ -94,10 +94,11 @@ export function closeDetachedWork(log: EventLog, conversationId: string, hadLoop
  * without a `turn.started` for a turn in progress: judged on the markers alone, such a turn was
  * left open, with a Stop button that closed nothing.
  */
-export function closeOpenTurn(log: EventLog, conversationId: string, stopReason: 'interrupted' | 'failed'): void {
+export function closeOpenTurn(log: EventLog, conversationId: string, outcome: Exclude<TurnOutcome, 'completed'>): void {
   try {
     if (!log.turnShownOpen(conversationId)) return
-    log.append(conversationId, { type: 'turn.completed', stopReason, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
+    // Sillage closes it, not the CLI: no native word to keep, the outcome serves as both.
+    log.append(conversationId, { type: 'turn.completed', stopReason: outcome, outcome, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
   } catch (err) {
     console.error(`sillage: closing the open turn of ${conversationId} failed`, err)
   }

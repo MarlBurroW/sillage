@@ -1,3 +1,4 @@
+import { stopReasonOutcome, type TurnOutcome } from '@sillage/protocol'
 import type { RunnerContext } from './types.js'
 
 export interface TurnUsage {
@@ -14,7 +15,15 @@ export interface TurnUsage {
 const NO_USAGE: TurnUsage = { costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 }
 
 export interface TurnEnd {
+  /** The CLI's own word, journaled as is. */
   stopReason: string
+  /**
+   * How the turn ended, from a runner that knows it apart from its word (OpenCode). The ACP runners
+   * (Copilot, Antigravity, Grok) leave it out: their prompt's stop reason (`end_turn`, `cancelled`,
+   * `max_tokens`, `refusal`, a CLI's own `permission_denied` or `hook_blocked`) is all they know,
+   * so the protocol's reading of those words is applied here, once for the three.
+   */
+  outcome?: TurnOutcome
   usage?: TurnUsage
   /** Native payload journaled with `turn.completed`. */
   raw?: unknown
@@ -65,14 +74,15 @@ export class TurnLifecycle {
    * is over), `turn.completed` journaled, conversation idle. With `token`, only that turn closes.
    * Returns whether it closed anything.
    */
-  end(outcome: TurnEnd, token?: number): boolean {
+  end(end: TurnEnd, token?: number): boolean {
     if (this.current === null) return false
     if (token !== undefined && token !== this.current) return false
     this.current = null
     this.clearWatchdog()
-    outcome.close?.()
+    end.close?.()
     this.interactions.expireAll()
-    this.ctx.emit({ type: 'turn.completed', stopReason: outcome.stopReason, ...(outcome.usage ?? NO_USAGE) }, outcome.raw)
+    const outcome = end.outcome ?? stopReasonOutcome(end.stopReason)
+    this.ctx.emit({ type: 'turn.completed', stopReason: end.stopReason, outcome, ...(end.usage ?? NO_USAGE) }, end.raw)
     this.ctx.setStatus('idle')
     return true
   }
