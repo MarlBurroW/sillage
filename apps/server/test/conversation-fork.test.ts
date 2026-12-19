@@ -10,6 +10,7 @@ import { defaultConfigFor, type AgentKind } from '@sillage/protocol'
 import { AgentRegistry, ForkError, type AgentAdapter } from '../src/agents/registry.js'
 import { loadConfig } from '../src/config.js'
 import { forkConversation } from '../src/conversations/fork.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
 
@@ -51,7 +52,8 @@ async function harness(t: TestContext) {
   }
   const row = (id: string) => db.select().from(conversations).where(eq(conversations.id, id)).get()!
   const seqs = (id: string) => db.select({ seq: events.seq }).from(events).where(eq(events.conversationId, id)).all().map((event) => event.seq)
-  return { db, log, sessions, create, row, seqs, cuts, failNextFork: () => { failFork = true } }
+  const deps = { db, log, sessions, events: new AppEvents() }
+  return { db, log, sessions, deps, create, row, seqs, cuts, failNextFork: () => { failFork = true } }
 }
 
 test('a native fork belongs to the member who forks, keeps the journal up to the cut and nothing of its origin', async (t) => {
@@ -60,7 +62,7 @@ test('a native fork belongs to the member who forks, keeps the journal up to the
   h.create('neighbor', 'codex', { position: -2 })
   const cut = h.seqs('source')[0]!
 
-  const fork = await forkConversation(h.db, h.log, h.sessions, h.row('source'), 'member', { throughSeq: cut })
+  const fork = await forkConversation(h.deps, h.row('source'), 'member', { throughSeq: cut })
 
   assert.deepEqual(h.cuts, [{ throughSeq: cut }])
   assert.equal(h.row(fork.id).userId, 'member')
@@ -88,7 +90,7 @@ test('a CLI without native forks gets the retained journal as portable context, 
   h.create('source', 'copilot')
   const cut = h.seqs('source')[0]!
 
-  const fork = await forkConversation(h.db, h.log, h.sessions, h.row('source'), 'owner', { throughSeq: cut, title: 'Try blue' })
+  const fork = await forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: cut, title: 'Try blue' })
 
   assert.deepEqual(h.cuts, [])
   assert.equal(fork.agentSessionId, null)
@@ -113,12 +115,12 @@ test('a cut past the end or a refusal by the CLI leaves nothing behind', async (
   const before = h.db.select().from(conversations).all().length
 
   await assert.rejects(
-    forkConversation(h.db, h.log, h.sessions, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq + 1 }),
+    forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq + 1 }),
     { status: 400, code: 'fork_point_unknown' },
   )
   h.failNextFork()
   await assert.rejects(
-    forkConversation(h.db, h.log, h.sessions, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq }),
+    forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq }),
     { status: 400, code: 'fork_failed', message: 'The CLI refused the cut.' },
   )
   assert.equal(h.db.select().from(conversations).all().length, before)
@@ -139,7 +141,7 @@ test('a fork takes its list excerpt, unread marker and live counts from the reta
   assert.equal(source.lastExcerpt, 'Painted it green')
   assert.ok(source.lastNotableSeq > cut)
 
-  const fork = await forkConversation(h.db, h.log, h.sessions, source, 'member', { throughSeq: cut })
+  const fork = await forkConversation(h.deps, source, 'member', { throughSeq: cut })
 
   const stored = h.row(fork.id)
   assert.deepEqual(fork, stored, 'the fork returned is the row as stored')

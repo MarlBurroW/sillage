@@ -78,12 +78,6 @@ async function hub(t: TestContext, warm: string[] = []) {
   const app = Fastify()
   authenticate(app, db)
 
-  // Declared before the hub like `buildApp`: hooks must still apply.
-  app.patch('/api/conversations/:id', async (request, reply) =>
-    (request.params as { id: string }).id === 'missing' ? reply.code(404).send({}) : { ok: true })
-  app.put('/api/conversations/:id/favorite', async () => ({ favorite: true }))
-  app.post('/api/conversations/:id/read', async () => ({ lastReadSeq: 1 }))
-
   await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, events, presence: new PresencePort() })
   await app.ready()
   // Terminate both ends abruptly: graceful closure awaits peer replies that
@@ -110,48 +104,18 @@ async function hub(t: TestContext, warm: string[] = []) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
 const listsChanged = (messages: ServerMessage[]) => messages.filter((m) => m.t === 'lists-changed').length
 
-test('un changement de liste réussi prévient tous les onglets', async (t) => {
-  const { app, connect } = await hub(t)
+test('a shared list change reaches every tab, a personal one its account’s only', async (t) => {
+  const { events, connect } = await hub(t)
   const owner = await connect('owner')
   const other = await connect('other')
 
-  await app.inject({ method: 'PATCH', url: '/api/conversations/c1', headers: { 'x-user': 'owner' } })
+  events.listsChanged({ reach: 'shared', kinds: ['projects'] })
   await settle()
+  assert.deepEqual([listsChanged(owner), listsChanged(other)], [1, 1])
 
-  assert.equal(listsChanged(owner), 1)
-  assert.equal(listsChanged(other), 1)
-})
-
-test('un échec ne prévient personne', async (t) => {
-  const { app, connect } = await hub(t)
-  const owner = await connect('owner')
-
-  await app.inject({ method: 'PATCH', url: '/api/conversations/missing', headers: { 'x-user': 'owner' } })
+  events.listsChanged({ reach: 'personal', userId: 'owner', kinds: ['conversations'] })
   await settle()
-
-  assert.equal(listsChanged(owner), 0)
-})
-
-test('un signet ne prévient que les onglets de son compte', async (t) => {
-  const { app, connect } = await hub(t)
-  const owner = await connect('owner')
-  const other = await connect('other')
-
-  await app.inject({ method: 'PUT', url: '/api/conversations/c1/favorite', headers: { 'x-user': 'owner' } })
-  await settle()
-
-  assert.equal(listsChanged(owner), 1)
-  assert.equal(listsChanged(other), 0)
-})
-
-test('le curseur de lecture ne fait pas relire la liste', async (t) => {
-  const { app, connect } = await hub(t)
-  const owner = await connect('owner')
-
-  await app.inject({ method: 'POST', url: '/api/conversations/c1/read', headers: { 'x-user': 'owner' } })
-  await settle()
-
-  assert.equal(listsChanged(owner), 0)
+  assert.deepEqual([listsChanged(owner), listsChanged(other)], [2, 1])
 })
 
 test('un titre proposé fait relire la liste à qui peut lire le fil', async (t) => {
@@ -249,7 +213,7 @@ test('chaque route de LIST_ROUTES existe', async (t) => {
   const sessions = stubSessions()
   registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: {} as TerminalManager })
   registerConversationRoutes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
-  registerClaudeSessionRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry })
+  registerClaudeSessionRoutes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry })
   registerV1Routes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry, webhooks: {} as WebhookService }, new LifecycleRegistry(app.log))
   registerScheduleRoutes(app, ctx, { sessions, registry: {} as AgentRegistry, tasks: {} as TaskScheduler, automations: {} as AutomationReceiver })
   registerAutomationRoutes(app, ctx, {} as AutomationReceiver)

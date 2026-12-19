@@ -346,7 +346,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // Settings › Storage: measurements, rules on archived sessions, giving space back.
   const storage = new StorageService({
     db, sqlite, databasePath: config.paths.database, dataDir: config.paths.data, mediaDir: journalMediaStore.dir,
-    media: journalMedia, notifications, deleteConversation: (id) => deleteConversation(db, sessions, attachments, id),
+    media: journalMedia, notifications, deleteConversation: (id) => deleteConversation({ db, sessions, attachments, events }, id),
     // Desktop's server is started by the app, and a scratch server must not restart the
     // production unit: either way a conversion waits for the next launch.
     canRestart: INSTANCE_PROFILE !== 'desktop' && canRestartService(),

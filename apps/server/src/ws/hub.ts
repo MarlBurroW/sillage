@@ -24,18 +24,7 @@ import { resolveInside } from '../workspace.js'
 
 /** Routes whose success changes other tabs' sidebar contents. Sockets previously pushed only statuses, leaving deleted, renamed or archived sessions stale elsewhere until reload; new sessions appeared only because initial statuses exposed unknown IDs. `personal` notifies only the caller's tabs: bookmarks concern nobody else. Exclude read cursors, which advance every two seconds during turns and would trigger constant list reloads. Scheduler and webhook creations bypass routes; their first status reveals them. */
 export const LIST_ROUTES: Record<string, 'shared' | 'personal'> = {
-  'POST /api/discussions': 'personal',
-  'POST /api/discussions/order': 'personal',
   'POST /api/conversations/:id/project': 'shared',
-  'POST /api/projects/:id/conversations': 'shared',
-  'POST /api/v1/projects/:id/tasks': 'shared',
-  'POST /api/projects/:id/conversations/order': 'shared',
-  'POST /api/projects/:id/claude-sessions/:sessionId/import': 'shared',
-  'POST /api/conversations/:id/fork': 'shared',
-  'PATCH /api/conversations/:id': 'shared',
-  'DELETE /api/conversations/:id': 'shared',
-  'PUT /api/conversations/:id/favorite': 'personal',
-  'DELETE /api/conversations/:id/favorite': 'personal',
   'POST /api/projects': 'shared',
   'POST /api/projects/order': 'shared',
   'PATCH /api/projects/:id': 'shared',

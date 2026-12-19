@@ -181,7 +181,7 @@ test('deleting a session settles its mailbox', async (t) => {
 
   const sessions = { terminate: async () => {}, dropCheckpoints: async () => {} } as unknown as SessionManager
   const attachments = { removeForConversations: async () => {} } as unknown as AttachmentStore
-  await deleteConversation(db, sessions, attachments, 'b')
+  await deleteConversation({ db, sessions, attachments, events: new AppEvents() }, 'b')
 
   const toB = db.select().from(sessionMessages).where(eq(sessionMessages.toConversationId, 'b')).all()
   assert.ok(toB.every((row) => row.deliveredAt !== null && row.heldAt === null))

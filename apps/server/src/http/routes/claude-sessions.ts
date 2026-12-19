@@ -41,7 +41,7 @@ function importTitle(info: { customTitle?: string; summary?: string } | null, fi
 export function registerClaudeSessionRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  { log, sessions, registry }: Pick<Services, 'log' | 'sessions' | 'registry'>,
+  { log, sessions, events, registry }: Pick<Services, 'log' | 'sessions' | 'events' | 'registry'>,
 ): void {
   const syncing = new Map<string, Promise<ClaudeSyncDto>>()
   const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
@@ -192,6 +192,8 @@ export function registerClaudeSessionRoutes(
     }
     try {
       const { lastSeq } = await importPreparedTranscript({ prepared, db: ctx.db, log, id: row.id, cwd: project.workspacePath, lastSeq: 0, opening, release: async () => true })
+      // Announced once its journal is in: a row whose import fails is removed again.
+      events.listsChanged({ reach: 'shared', kinds: ['conversations'] })
       return reply.status(201).send(conversationToDto({ ...row, lastSeq }, user.id, 0, null, false))
     } catch (error) {
       // A failed initial import must not reserve the native ID with a partial journal.

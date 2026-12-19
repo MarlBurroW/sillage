@@ -604,7 +604,7 @@ export class BenchmarkRunner {
     })
     // Runs were opened to be measured, not continued: their threads go with them, as on deletion.
     for (const thread of removedThreads) {
-      await deleteConversation(this.ctx.db, this.sessions, this.attachments, thread).catch((err: unknown) => {
+      await deleteConversation({ db: this.ctx.db, sessions: this.sessions, attachments: this.attachments, events: this.events }, thread).catch((err: unknown) => {
         this.logger.warn({ err, conversation: thread }, 'removed benchmark variant left its conversation')
       })
     }
@@ -730,7 +730,7 @@ export class BenchmarkRunner {
       .from(conversations)
       .where(eq(conversations.benchmarkId, benchmarkId))
       .all()
-    for (const thread of threads) await deleteConversation(this.ctx.db, this.sessions, this.attachments, thread.id)
+    for (const thread of threads) await deleteConversation({ db: this.ctx.db, sessions: this.sessions, attachments: this.attachments, events: this.events }, thread.id)
     await rm(join(this.ctx.config.paths.data, 'benchmarks', benchmarkId), { recursive: true, force: true })
   }
 
@@ -883,7 +883,7 @@ export class BenchmarkRunner {
     await this.sessions.terminate(conversationId)
     // The run is gone with its benchmark or its variant: nothing would ever list or delete the
     // thread just opened for it, so it goes now, with its attachment copies.
-    if (kept.changes === 0) await deleteConversation(this.ctx.db, this.sessions, this.attachments, conversationId)
+    if (kept.changes === 0) await deleteConversation({ db: this.ctx.db, sessions: this.sessions, attachments: this.attachments, events: this.events }, conversationId)
   }
 
   // --- Settling ------------------------------------------------------------------

@@ -2,18 +2,24 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { conversations, sessionMessages, sessionWatches, type Db } from '@sillage/db'
 import type { AttachmentStore } from '../attachments/store.js'
 import { dropConversation } from '../search/search-index.js'
+import { conversationChange, type AppEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 
 /**
  * Removes a conversation and everything the database cascade cannot reach. Shared by the
- * interface route and benchmark deletion: a second copy would forget a step the first learned.
+ * interface route, benchmark deletion and the storage rules: a second copy would forget a step
+ * the first learned.
  */
 export async function deleteConversation(
-  db: Db,
-  sessions: SessionManager,
-  attachments: AttachmentStore,
+  { db, sessions, attachments, events }: {
+    db: Db
+    sessions: Pick<SessionManager, 'terminate' | 'dropCheckpoints'>
+    attachments: Pick<AttachmentStore, 'removeForConversations'>
+    events: Pick<AppEvents, 'listsChanged'>
+  },
   id: string,
 ): Promise<void> {
+  const row = db.select({ projectId: conversations.projectId, userId: conversations.userId }).from(conversations).where(eq(conversations.id, id)).get()
   await sessions.terminate(id)
   // Remove git snapshots first while the row still identifies the repository.
   await sessions.dropCheckpoints(id)
@@ -23,6 +29,7 @@ export async function deleteConversation(
   dropConversation(db, id)
   settleMailbox(db, id)
   db.delete(conversations).where(eq(conversations.id, id)).run()
+  if (row) events.listsChanged(conversationChange(row))
 }
 
 /**
