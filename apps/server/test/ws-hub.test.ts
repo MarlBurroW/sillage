@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { EventEmitter, once } from 'node:events'
+import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -12,6 +12,7 @@ import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import type { ServerMessage } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
+import { AppEvents } from '../src/events/app-events.js'
 import type { EventLog } from '../src/events/event-log.js'
 import { PresencePort } from '../src/notifications/presence.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -62,8 +63,6 @@ function authenticate(app: FastifyInstance, db: Awaited<ReturnType<typeof databa
 
 function stubSessions(warm: string[] = []) {
   return {
-    statusBus: new EventEmitter(),
-   
     warmConversationIds: () => warm,
     isWarm: (id: string) => warm.includes(id),
     backgroundCount: () => 2,
@@ -75,6 +74,7 @@ function stubSessions(warm: string[] = []) {
 async function hub(t: TestContext, warm: string[] = []) {
   const { db, ctx } = await database(t)
   const sessions = stubSessions(warm)
+  const events = new AppEvents()
   const app = Fastify()
   authenticate(app, db)
 
@@ -84,7 +84,7 @@ async function hub(t: TestContext, warm: string[] = []) {
   app.put('/api/conversations/:id/favorite', async () => ({ favorite: true }))
   app.post('/api/conversations/:id/read', async () => ({ lastReadSeq: 1 }))
 
-  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, presence: new PresencePort() })
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, events, presence: new PresencePort() })
   await app.ready()
   // Terminate both ends abruptly: graceful closure awaits peer replies that
   // `injectWS` simulated streams do not forward, making `ws` wait `CLOSE_HANDSHAKE_MS`.
@@ -103,7 +103,7 @@ async function hub(t: TestContext, warm: string[] = []) {
     return received
   }
 
-  return { app, sessions, connect }
+  return { app, events, connect }
 }
 
 /** Messages cross asynchronous streams: wait briefly before concluding. */
@@ -155,11 +155,11 @@ test('le curseur de lecture ne fait pas relire la liste', async (t) => {
 })
 
 test('un titre proposé fait relire la liste à qui peut lire le fil', async (t) => {
-  const { sessions, connect } = await hub(t)
+  const { events, connect } = await hub(t)
   const owner = await connect('owner')
   const other = await connect('other')
 
-  sessions.statusBus.emit('title', { conversationId: 'c1', title: 'Nouveau titre' })
+  events.title('c1', 'Nouveau titre')
   await settle()
 
   assert.equal(listsChanged(owner), 1)
@@ -187,7 +187,7 @@ test('une montée en WebSocket refusée avant le hub voit sa connexion fermée p
   app.addHook('onRequest', async () => {
     throw Object.assign(new Error('forbidden'), { statusCode: 403 })
   })
-  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions: stubSessions(), presence: new PresencePort() })
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions: stubSessions(), events: new AppEvents(), presence: new PresencePort() })
   await app.listen({ port: 0, host: '127.0.0.1' })
   const { port } = app.server.address() as AddressInfo
   const socket = connect(port, '127.0.0.1')
@@ -213,7 +213,7 @@ test('un serveur qui s’arrête n’attend pas le client qui ne répond plus à
   const { db, ctx } = await database(t)
   const app = Fastify()
   authenticate(app, db)
-  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions: stubSessions(), presence: new PresencePort() })
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions: stubSessions(), events: new AppEvents(), presence: new PresencePort() })
   await app.listen({ port: 0, host: '127.0.0.1' })
   const { port } = app.server.address() as AddressInfo
   // A tab on a laptop gone to sleep, as the server sees it: the connection stays up, the
@@ -248,9 +248,9 @@ test('chaque route de LIST_ROUTES existe', async (t) => {
   // Collaborators are never invoked; only route registration matters.
   const sessions = stubSessions()
   registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: {} as TerminalManager })
-  registerConversationRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
+  registerConversationRoutes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
   registerClaudeSessionRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry })
-  registerV1Routes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, webhooks: {} as WebhookService }, new LifecycleRegistry(app.log))
+  registerV1Routes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry, webhooks: {} as WebhookService }, new LifecycleRegistry(app.log))
   registerScheduleRoutes(app, ctx, { sessions, registry: {} as AgentRegistry, tasks: {} as TaskScheduler, automations: {} as AutomationReceiver })
   registerAutomationRoutes(app, ctx, {} as AutomationReceiver)
   registerActionRoutes(app, ctx, sessions, {} as ActionRunner)

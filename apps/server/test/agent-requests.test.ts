@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { EventEmitter } from 'node:events'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,6 +26,7 @@ import {
 } from '@sillage/db'
 import { parseSessionMessage, type AgentConfig, type AgentModelDto } from '@sillage/protocol'
 import type { AgentRegistry } from '../src/agents/registry.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { Config } from '../src/config.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -77,11 +77,10 @@ async function harness(t: TestContext) {
   const sent: { to: string; text: string }[] = []
   const gestures: string[] = []
   const titleEvents: { conversationId: string; title: string }[] = []
-  const statusBus = new EventEmitter()
-  statusBus.on('title', (event) => titleEvents.push(event))
+  const events = new AppEvents()
+  events.on('title', (event) => titleEvents.push(event))
   let steerWorks = false
   const sessions = {
-    statusBus,
     async sendMessage(to: string, _id: string, text: string) {
       sent.push({ to, text })
     },
@@ -118,7 +117,7 @@ async function harness(t: TestContext) {
   } as unknown as AgentRegistry
   const config = { paths: { worktrees: join(dir, 'worktrees'), data: join(dir, 'data') }, server: { port: 7317 } } as unknown as Config
   const log = new EventLog(db)
-  const requests = new AgentRequests({ db, config }, { sessions, registry, log })
+  const requests = new AgentRequests({ db, config }, { sessions, registry, events, log })
 
   /** Calls the real MCP server while the daemon sweeps. Empty `from` uses global mode as `owner`, with the project passed explicitly. */
   const mcp = async (from: string, name: string, args: object, project = 'project') => {
@@ -141,11 +140,11 @@ async function harness(t: TestContext) {
     return JSON.parse(stdout).result as { content: { text: string }[]; isError?: boolean }
   }
 
-  return { db, dir, requests, conversation, mcp, sent, gestures, log, statusBus, titleEvents, setSteer: (value: boolean) => { steerWorks = value }, setCatalogDelay: (agent: string, ms: number) => { catalogDelay[agent] = ms } }
+  return { db, dir, requests, conversation, mcp, sent, gestures, log, events, titleEvents, setSteer: (value: boolean) => { steerWorks = value }, setCatalogDelay: (agent: string, ms: number) => { catalogDelay[agent] = ms } }
 }
 
 test('an owner session attaches a disk folder for every project member', async (t) => {
-  const { db, dir, conversation, mcp, statusBus } = await harness(t)
+  const { db, dir, conversation, mcp, events } = await harness(t)
   conversation('owner-session')
   conversation('member-session')
   db.insert(users).values({ id: 'other', username: 'other', displayName: 'Other', isAdmin: true, passwordHash: '', createdAt: 1 }).run()
@@ -155,7 +154,7 @@ test('an owner session attaches a disk folder for every project member', async (
   const folder = join(dir, 'experiment')
   await mkdir(folder)
   let refreshes = 0
-  statusBus.on('lists', () => { refreshes++ })
+  events.on('listsChanged', () => { refreshes++ })
   assert.equal((await mcp('member-session', 'attach_project_folder', { path: folder })).isError, true)
   assert.equal((await mcp('', 'attach_project_folder', { project: 'project', path: folder })).isError, true)
   assert.equal((await mcp('owner-session', 'attach_project_folder', { path: join(dir, 'missing') })).isError, true)
@@ -230,7 +229,7 @@ test('a caller that stops waiting withdraws an unclaimed request, so a retry can
 })
 
 test('an agent names only its own session and broadcasts the title without changing its activity', async (t) => {
-  const { db, conversation, mcp, titleEvents, statusBus } = await harness(t)
+  const { db, conversation, mcp, titleEvents, events } = await harness(t)
   conversation('self')
   conversation('peer')
   const before = db.select().from(conversations).where(eq(conversations.id, 'self')).get()!
@@ -242,7 +241,7 @@ test('an agent names only its own session and broadcasts the title without chang
   assert.equal(current.titleSetByUser, false)
   assert.equal(current.updatedAt, before.updatedAt)
   assert.deepEqual(titleEvents, [{ conversationId: 'self', title: current.title }])
-  assert.equal(adoptSessionTitle(db, statusBus, 'self', 'Native CLI summary', 'cli'), 'protected')
+  assert.equal(adoptSessionTitle(db, events, 'self', 'Native CLI summary', 'cli'), 'protected')
   await mcp('self', 'rename_session', { title: current.title })
   assert.equal(titleEvents.length, 1)
 
@@ -315,9 +314,9 @@ test('only titled servers leave a "stopped" line once seen', async (t) => {
 })
 
 test('human titles win over both explicit agent titles and delayed native CLI suggestions', async (t) => {
-  const { db, conversation, mcp, statusBus, titleEvents } = await harness(t)
+  const { db, conversation, mcp, events, titleEvents } = await harness(t)
   conversation('self')
-  assert.equal(adoptSessionTitle(db, statusBus, 'self', 'Native summary', 'cli'), 'updated')
+  assert.equal(adoptSessionTitle(db, events, 'self', 'Native summary', 'cli'), 'updated')
   // Claiming an identical provisional title must still protect it from native summaries.
   await mcp('self', 'rename_session', { title: 'Native summary' })
   assert.equal(db.select().from(conversations).get()?.titleSetByAgent, true)
@@ -326,14 +325,14 @@ test('human titles win over both explicit agent titles and delayed native CLI su
   const denied = await mcp('self', 'rename_session', { title: 'Agent title' })
   assert.equal(denied.isError, undefined)
   assert.match(denied.content[0]!.text, /user chose the title/)
-  assert.equal(adoptSessionTitle(db, statusBus, 'self', 'Late CLI summary', 'cli'), 'protected')
+  assert.equal(adoptSessionTitle(db, events, 'self', 'Late CLI summary', 'cli'), 'protected')
   assert.equal(db.select().from(conversations).get()?.title, 'Mon titre personnel')
   assert.deepEqual(titleEvents, [])
-  assert.equal(adoptSessionTitle(db, statusBus, 'deleted', 'Late summary', 'cli'), 'missing')
+  assert.equal(adoptSessionTitle(db, events, 'deleted', 'Late summary', 'cli'), 'missing')
 })
 
 test('every CLI receives a naming instruction, respecting manual titles and disabled MCP', async (t) => {
-  const { db, conversation, statusBus } = await harness(t)
+  const { db, conversation, events } = await harness(t)
   conversation('self')
   const overview = (sillageMcp = true) => liveSessionContext(db, { projectId: 'project', conversationId: 'self', sillageMcp, activity: sillageMcp }) ?? ''
   for (const agent of ['claude', 'codex', 'opencode', 'grok'] as const) {
@@ -341,18 +340,18 @@ test('every CLI receives a naming instruction, respecting manual titles and disa
     assert.match(overview(), /call the `sillage` server's `rename_session`/)
   }
   assert.doesNotMatch(overview(false), /rename_session/)
-  adoptSessionTitle(db, statusBus, 'self', 'Refonte de la sidebar', 'agent')
+  adoptSessionTitle(db, events, 'self', 'Refonte de la sidebar', 'agent')
   assert.match(overview(), /Keep it unless the main subject changes/)
   db.update(conversations).set({ titleSetByUser: true }).run()
   assert.doesNotMatch(overview(), /rename_session/)
 })
 
 test('the system-prompt overview stays identical while titles and neighbors change, so resumes hit the prompt cache', async (t) => {
-  const { db, conversation, statusBus } = await harness(t)
+  const { db, conversation, events } = await harness(t)
   conversation('self')
   const stable = () => projectOverview(db, { projectId: 'project', conversationId: 'self', sillageMcp: true })
   const before = stable()
-  adoptSessionTitle(db, statusBus, 'self', 'Refonte de la sidebar', 'agent')
+  adoptSessionTitle(db, events, 'self', 'Refonte de la sidebar', 'agent')
   conversation('neighbor')
   db.update(conversations).set({ status: 'running', updatedAt: Date.now() }).where(eq(conversations.id, 'neighbor')).run()
   assert.equal(stable(), before)
@@ -613,12 +612,12 @@ test('MCP : les erreurs de ciblage indiquent la carte et le paramètre de la ses
 })
 
 test('attach_card links the session to a card, advances todo work and broadcasts the change', async (t) => {
-  const { db, conversation, mcp, statusBus } = await harness(t)
+  const { db, conversation, mcp, events } = await harness(t)
   conversation('worker')
   await mcp('worker', 'create_card', { title: 'Première' })
   await mcp('worker', 'create_card', { title: 'Seconde' })
   let lists = 0
-  statusBus.on('lists', () => { lists += 1 })
+  events.on('listsChanged', () => { lists += 1 })
 
   const attached = await mcp('worker', 'attach_card', { number: 1 })
   assert.equal(attached.isError, undefined, attached.content[0]?.text)
@@ -807,12 +806,12 @@ test('work_log sums active time per day and project, leaving long pauses out', a
 })
 
 test('agents file their own session under a topic and keep delegated work and cards in it', async (t) => {
-  const { db, conversation, mcp, statusBus } = await harness(t)
+  const { db, conversation, mcp, events } = await harness(t)
   conversation('lead')
   conversation('other')
   let lists = 0
-  statusBus.on('lists', () => { lists += 1 })
-  const kafka = createTopic(db, 'project', { name: 'Migration Kafka' }, { userId: 'owner', conversationId: null })
+  events.on('listsChanged', () => { lists += 1 })
+  const kafka = createTopic(db, events, 'project', { name: 'Migration Kafka' }, { userId: 'owner', conversationId: null })
   const topicOf = (id: string) => db.select({ topicId: conversations.topicId }).from(conversations).where(eq(conversations.id, id)).get()?.topicId
 
   // Names match regardless of case: an agent reuses the heading rather than adding a twin.

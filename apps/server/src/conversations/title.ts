@@ -1,11 +1,11 @@
-import type { EventEmitter } from 'node:events'
 import { and, eq, ne, or } from 'drizzle-orm'
 import { conversations, type Db } from '@sillage/db'
+import type { AppEvents } from '../events/app-events.js'
 
 /** Conditional writes protect human edits made while a CLI is asynchronously generating its summary. */
 export function adoptSessionTitle(
   db: Db,
-  bus: Pick<EventEmitter, 'emit'>,
+  events: Pick<AppEvents, 'title'>,
   conversationId: string,
   title: string,
   source: 'agent' | 'cli',
@@ -21,7 +21,7 @@ export function adoptSessionTitle(
     .returning({ id: conversations.id })
     .get()
   if (changed) {
-    bus.emit('title', { conversationId, title })
+    events.title(conversationId, title)
     return 'updated'
   }
   const current = db.select({ user: conversations.titleSetByUser, agent: conversations.titleSetByAgent })

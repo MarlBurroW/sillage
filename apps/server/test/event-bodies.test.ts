@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { test, type TestContext } from 'node:test'
 import { eq } from 'drizzle-orm'
@@ -17,6 +16,7 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import type { AttachmentStore } from '../src/attachments/store.js'
 import type { WebhookService } from '../src/webhooks/service.js'
 import { PresencePort } from '../src/notifications/presence.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAADElEQVR42mP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
 const url = `data:image/png;base64,${png.toString('base64')}`
@@ -150,9 +150,9 @@ async function http(t: TestContext) {
     const id = request.headers['x-user']
     if (typeof id === 'string') request.user = db.select().from(users).where(eq(users.id, id)).get()
   })
-  const sessions = { statusBus: new EventEmitter(), warmConversationIds: () => [], isWarm: () => false, backgroundCount: () => 0, loopCount: () => 0, appliedConfig: () => null } as unknown as SessionManager
-  registerConversationRoutes(app, ctx, { log, sessions, registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
-  await registerWebSocketHub(app, ctx, { log, sessions, presence: new PresencePort() })
+  const sessions = { warmConversationIds: () => [], isWarm: () => false, backgroundCount: () => 0, loopCount: () => 0, appliedConfig: () => null } as unknown as SessionManager
+  registerConversationRoutes(app, ctx, { events: new AppEvents(), log, sessions, registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
+  await registerWebSocketHub(app, ctx, { events: new AppEvents(), log, sessions, presence: new PresencePort() })
   await app.ready()
   t.after(async () => { for (const socket of app.websocketServer.clients) socket.terminate(); await app.close() })
   return { ...fixtureData, app }

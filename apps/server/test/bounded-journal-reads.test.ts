@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,6 +18,7 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { WebhookService } from '../src/webhooks/service.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /** Journal readers that must not pull a whole conversation into the daemon heap: fork copy, handoff, public task events. */
 
@@ -139,9 +139,9 @@ test('public task events page in bytes, filter in SQL and never loop on a filter
   })
   registerErrorHandler(app)
   const ctx = { db, config: { server: { port: 7317, publicUrl: 'https://example.test' }, paths: {}, limits: { maxConcurrentSessions: 4 } } as unknown as Config }
-  const sessions = { statusBus: new EventEmitter() } as unknown as SessionManager
+  const sessions = {} as unknown as SessionManager
   const lifecycle = new LifecycleRegistry(app.log)
-  registerV1Routes(app, ctx, { log, sessions, registry: { all: () => [] } as unknown as AgentRegistry, webhooks: {} as unknown as WebhookService }, lifecycle)
+  registerV1Routes(app, ctx, { events: new AppEvents(), log, sessions, registry: { all: () => [] } as unknown as AgentRegistry, webhooks: {} as unknown as WebhookService }, lifecycle)
   t.after(async () => { await app.close(); await lifecycle.stop() })
   const page = async (query: string) => {
     const response = await app.inject({ url: `/api/v1/tasks/task/events?${query}`, headers: { authorization: `Bearer ${secret}` } })

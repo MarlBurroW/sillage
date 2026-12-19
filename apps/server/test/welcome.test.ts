@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,6 +36,7 @@ import { readUserSettings, writeOnboarding } from '../src/settings/user-settings
 import { WelcomeConversations, pendingWelcomeCards } from '../src/welcome/cards.js'
 import { welcomePlan } from '../src/welcome/plan.js'
 import { welcomeConfig, welcomeToolDecision } from '../src/welcome/policy.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /**
  * The welcome conversation (card 285): Sillage opens it with its own card, the agent then shows
@@ -59,7 +59,6 @@ async function harness(t: TestContext, { profile = 'server' as InstanceProfile, 
 
   const sent: { to: string; text: string }[] = []
   const sessions = {
-    statusBus: new EventEmitter(),
     assertCliEnabled(agent: AgentKind) { if (agent === 'grok') throw new Error('grok is disabled') },
     async sendMessage(to: string, _id: string, text: string) { sent.push({ to, text }) },
     notifyRequest() {},
@@ -75,7 +74,7 @@ async function harness(t: TestContext, { profile = 'server' as InstanceProfile, 
       server: { publicUrl: '' },
     } as unknown as Config,
   }
-  const welcome = new WelcomeConversations(ctx, log, sessions, registry, profile)
+  const welcome = new WelcomeConversations(ctx, log, sessions, new AppEvents(), registry, profile)
 
   const settingsPushed: string[] = []
   const highlights: { userId: string; conversationId: string; landmark: InterfaceLandmark; caption: string }[] = []
@@ -87,7 +86,7 @@ async function harness(t: TestContext, { profile = 'server' as InstanceProfile, 
     },
   } as unknown as Notifications
   const appearancePushed: string[] = []
-  const requests = new AgentRequests(ctx, { sessions, registry, log, notifications, welcome, appearanceChanged: (userId) => appearancePushed.push(userId) })
+  const requests = new AgentRequests(ctx, { events: new AppEvents(), sessions, registry, log, notifications, welcome, appearanceChanged: (userId) => appearancePushed.push(userId) })
 
   const app = Fastify()
   app.addHook('preHandler', async (request) => {

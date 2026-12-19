@@ -56,6 +56,7 @@ import { isInlineImage, type AttachmentStore } from '../attachments/store.js'
 import { createConversation } from '../conversations/create.js'
 import { deleteConversation } from '../conversations/delete.js'
 import { createPersonalWorkspace, personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
+import type { AppEvents } from '../events/app-events.js'
 import { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound, conflict } from '../errors.js'
@@ -303,6 +304,7 @@ export class BenchmarkRunner {
   constructor(
     private readonly ctx: AppContext,
     private readonly sessions: SessionManager,
+    private readonly events: AppEvents,
     private readonly registry: AgentRegistry,
     private readonly log: EventLog,
     private readonly attachments: AttachmentStore,
@@ -834,7 +836,7 @@ export class BenchmarkRunner {
         files.push({ id: row.id, filename: row.filename, mimeType: row.mimeType, sizeBytes: row.sizeBytes, path: row.storagePath, inlineImage: isInlineImage(row.mimeType) })
       }
 
-      const conversation = await createConversation(this.ctx.db, this.sessions, {
+      const conversation = await createConversation({ db: this.ctx.db, sessions: this.sessions, events: this.events }, {
         projectId: null,
         workspaceId: workspace.id,
         userId: benchmark.userId,

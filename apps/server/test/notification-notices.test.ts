@@ -37,6 +37,7 @@ import { Notifications } from '../src/notifications/dispatcher.js'
 import type { PushService } from '../src/push/push-service.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 const RUN = '22222222-0000-4000-8000-000000000001'
 const HUMAN = '22222222-0000-4000-8000-000000000002'
@@ -93,7 +94,7 @@ async function harness(t: TestContext) {
   const ctx = { db, config: {} as Config }
   const sessions = { sendMessage: async () => {} } as unknown as SessionManager
   const decisions = new DecisionService(ctx, sessions, notifications)
-  const requests = new AgentRequests(ctx, { sessions, registry: {} as AgentRegistry, decisions, attachments: store, notifications })
+  const requests = new AgentRequests(ctx, { events: new AppEvents(), sessions, registry: {} as AgentRegistry, decisions, attachments: store, notifications })
   /** A personal session's request names no project. */
   const ask = async (conversationId: string, payload: object, projectId: string | null = 'project') => {
     const id = randomUUID()

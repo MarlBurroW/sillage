@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { EventEmitter } from 'node:events'
 import { cp, mkdir, mkdtemp, open, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +12,7 @@ import { attachments as attachmentRows, conversationHandoffs, conversations, ope
 import { conversationPath, defaultConfigFor, sessionReferenceRanges, type AgentConfig, type ConversationDto, type PersonalMemoryDto, type PersonalWorkspaceDto, type SillageEvent } from '@sillage/protocol'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import { AttachmentStore } from '../src/attachments/store.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -44,8 +44,8 @@ async function harness(t: TestContext) {
   const deliveries: { id: string; text: string; context: string | undefined }[] = []
   const interrupted: string[] = []
   const steered: string[] = []
+  const events = new AppEvents()
   const sessions = {
-    statusBus: new EventEmitter(),
     async sendMessage(id: string, _messageId: string, text: string) {
       sent.push(id)
       deliveries.push({ id, text, context: db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, id)).get()?.text })
@@ -59,11 +59,11 @@ async function harness(t: TestContext) {
   const attachments = new AttachmentStore(db, join(dir, 'uploads'))
   const terminals = { async closeForProject() {} } as unknown as TerminalManager
   const log = new EventLog(db)
-  const requests = new AgentRequests(ctx, { sessions, registry, log, attachments, terminals })
+  const requests = new AgentRequests(ctx, { sessions, registry, events, log, attachments, terminals })
   const app = Fastify()
   app.addHook('preHandler', async request => { request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get() })
   registerErrorHandler(app)
-  registerConversationRoutes(app, ctx, { log, sessions, registry, attachments, webhooks: {} as WebhookService })
+  registerConversationRoutes(app, ctx, { log, sessions, events, registry, attachments, webhooks: {} as WebhookService })
   registerDiscussionRoutes(app, ctx)
   registerTreeRoutes(app, ctx)
   registerInstructionRoutes(app, ctx)
@@ -88,7 +88,7 @@ async function harness(t: TestContext) {
       return JSON.parse(output).result as { isError?: boolean; content: { text: string }[]; tools?: { name: string }[] }
     } finally { child.kill() }
   }
-  return { app, ctx, db, sqlite, dir, log, create, mcp, sent, deliveries, interrupted, steered, sessions, attachments }
+  return { app, ctx, db, sqlite, dir, log, events, create, mcp, sent, deliveries, interrupted, steered, sessions, attachments }
 }
 
 test('personal discussions isolate lists, transcripts, search, folders and memory, including from other admins', async t => {
@@ -245,10 +245,10 @@ test('project continuation copies large media without moving it and starts the s
 })
 
 test('an agent continuation without a first turn refreshes open lists so its session shows up without a reload', async t => {
-  const { create, db, dir, mcp, sent, sessions } = await harness(t)
+  const { create, db, dir, mcp, sent, events } = await harness(t)
   const source = await create()
   let refreshes = 0
-  sessions.statusBus.on('lists', () => { refreshes++ })
+  events.on('listsChanged', () => { refreshes++ })
   const result = await mcp(source.id, 'continue_in_project', {
     project: { name: 'Nimbus', parentDir: dir, directory: 'nimbus' },
     brief: 'Mobile app for the weather service.',

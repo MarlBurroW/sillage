@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,6 +15,7 @@ import { GitAccessRequests, pendingGitAccess, remoteHost, GitAccessRefusal } fro
 import { GitCredentialStore } from '../src/git-credentials/store.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /**
  * `request_git_access`: an agent whose git command failed for want of a token posts a card; the
@@ -38,7 +38,6 @@ async function harness(t: TestContext, { ghGetsToken = false } = {}) {
   const sent: string[] = []
   const released: string[] = []
   const sessions = {
-    statusBus: new EventEmitter(),
     async sendMessage(_to: string, _id: string, text: string) { sent.push(text) },
     async releaseRunner(id: string) { released.push(id); return true },
     notifyRequest() {},
@@ -46,7 +45,7 @@ async function harness(t: TestContext, { ghGetsToken = false } = {}) {
   const log = new EventLog(db)
   const credentials = new GitCredentialStore(db, randomBytes(32))
   const access = new GitAccessRequests(log, sessions, credentials, () => ghGetsToken)
-  const requests = new AgentRequests({ db, config: {} as Config }, { sessions, registry: {} as AgentRegistry, log, gitAccess: access })
+  const requests = new AgentRequests({ db, config: {} as Config }, { events: new AppEvents(), sessions, registry: {} as AgentRegistry, log, gitAccess: access })
 
   // Through the real MCP server, as an agent calls it.
   const mcp = async (args: object) => {

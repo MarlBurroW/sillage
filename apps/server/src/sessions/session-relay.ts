@@ -11,6 +11,7 @@ import {
 } from '@sillage/db'
 import { formatSessionMessage } from '@sillage/protocol'
 import { acceptsDelivery, deliverMessage } from '../conversations/send.js'
+import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import type { SessionManager } from './session-manager.js'
 import { PeriodicTask } from '../lifecycle/periodic-task.js'
@@ -49,6 +50,7 @@ export class SessionRelay {
   constructor(
     private readonly db: Db,
     private readonly sessions: SessionManager,
+    private readonly events: AppEvents,
     private readonly log: EventLog,
     private readonly logger: Logger = subsystemLogger('relay'),
   ) {
@@ -207,7 +209,7 @@ export class SessionRelay {
     // Use message IDs as client IDs so manager deduplication absorbs retries
     // after delivery-marker write failures.
     const deliver = (mode: 'send' | 'steer') =>
-      deliverMessage({ db: this.db, sessions: this.sessions }, recipient, { clientMessageId: message.id, text }, { origin: 'relay', mode })
+      deliverMessage({ db: this.db, sessions: this.sessions, events: this.events }, recipient, { clientMessageId: message.id, text }, { origin: 'relay', mode })
 
     if (recipient.status === 'running') {
       if (await deliver('steer')) return { via: 'steer' }

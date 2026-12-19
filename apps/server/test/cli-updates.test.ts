@@ -19,6 +19,7 @@ import { createPersonalWorkspace } from '../src/conversations/personal-workspace
 import { EventLog } from '../src/events/event-log.js'
 import { registerAgentRoutes } from '../src/http/routes/agents.js'
 import { registerErrorHandler } from '../src/http/errors.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
 
 function deferred<T = void>() {
@@ -206,7 +207,7 @@ test('Disabled CLIs are refused before anything is journaled or spawned', async 
   t.after(async () => { await sessions.stopAll(); sqlite.close(); await rm(root, { recursive: true, force: true }) })
 
   await assert.rejects(sessions.sendMessage('conversation', 'first', 'hello'), { status: 503, code: 'cli_disabled' })
-  await assert.rejects(createConversation(db, sessions, {
+  await assert.rejects(createConversation({ db: db, sessions: sessions, events: new AppEvents() }, {
     projectId: null, workspaceId: workspace.id, userId: 'user', agent: 'claude', config: defaultConfigFor('claude'),
     worktreeId: null, cardId: null, origin: null,
     firstMessage: { clientMessageId: 'new', text: 'hello', attachments: [], mentions: [], skills: [] },

@@ -5,6 +5,7 @@ import { formatSessionMessage, type DeliveryReason } from '@sillage/protocol'
 import { advanceCardOnLaunch } from '../board/cards.js'
 import { createConversation } from '../conversations/create.js'
 import type { AppContext } from '../context.js'
+import type { AppEvents } from '../events/app-events.js'
 import { createWorktree } from '../worktrees/create.js'
 import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import { findCard } from './agent-requests-cards.js'
@@ -25,6 +26,7 @@ export class SessionLaunches {
   constructor(
     private readonly ctx: AppContext,
     private readonly sessions: SessionManager,
+    private readonly events: AppEvents,
     private readonly configs: LaunchConfigs,
     private readonly worktreeStatus?: WorktreeStatusService,
   ) {}
@@ -53,11 +55,11 @@ export class SessionLaunches {
     const card = findCard(this.ctx.db, project.id, payload.card)
     // Explicit topic first, then the card's, then the delegating session's: delegated work stays
     // under the subject it belongs to.
-    const topic = topicParam(this.ctx.db, project.id, payload.topic, card?.topicId ?? requester.topicId ?? null, requester)
+    const topic = topicParam(this.ctx.db, this.events, project.id, payload.topic, card?.topicId ?? requester.topicId ?? null, requester)
     const title =
       typeof payload.title === 'string' && payload.title.trim() ? payload.title.trim().slice(0, 200) : undefined
 
-    const row = await createConversation(this.ctx.db, this.sessions, {
+    const row = await createConversation({ db: this.ctx.db, sessions: this.sessions, events: this.events }, {
       projectId: project.id,
       userId: requester.userId,
       agent,

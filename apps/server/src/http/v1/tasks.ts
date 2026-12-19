@@ -50,11 +50,11 @@ const V1_PAGE_BYTES = 16 * 1024 * 1024
 export function registerTaskRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  { log, sessions, registry, webhooks }: Pick<Services, 'log' | 'sessions' | 'registry' | 'webhooks'>,
+  { log, sessions, events, registry, webhooks }: Pick<Services, 'log' | 'sessions' | 'events' | 'registry' | 'webhooks'>,
 ): void {
   const view = (request: FastifyRequest, row: ConversationRow) =>
     taskToDto(log, row, publicBaseUrl(ctx, request))
-  const deps = { db: ctx.db, sessions }
+  const deps = { db: ctx.db, sessions, events }
 
   /**
    * Lists apply both token filters, never just one.
@@ -167,7 +167,7 @@ export function registerTaskRoutes(
       )
 
       const clientMessageId = randomUUID()
-      row = await createConversation(ctx.db, sessions, {
+      row = await createConversation(deps, {
         projectId: id,
         userId: user.id,
         agent,

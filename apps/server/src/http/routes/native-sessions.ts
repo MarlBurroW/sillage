@@ -5,6 +5,7 @@ import { conversations, type ProjectRow } from '@sillage/db'
 import { readProjectDefaults, type AgentConfig, type AgentKind, type ClaudeSessionsDto } from '@sillage/protocol'
 import type { AgentRegistry, NativeSessionSource } from '../../agents/registry.js'
 import { createConversation } from '../../conversations/create.js'
+import type { Services } from '../../composition.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import { badRequest, notFound } from '../errors.js'
@@ -26,13 +27,19 @@ const accountQuery = z.object({ account: z.string().uuid().optional() })
  * Import lists again rather than trusting the ID: only a session the CLI reports for this very
  * folder is adopted, so the native cwd is always checked.
  */
-export function registerNativeSessionImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: SessionManager, registry: AgentRegistry): void {
+type ImportServices = Pick<Services, 'events'> & { sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory'> }
+
+export function registerNativeSessionImportRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  { sessions, events, registry }: ImportServices & { registry: Pick<AgentRegistry, 'all'> },
+): void {
   for (const adapter of registry.all()) {
-    if (adapter.nativeSessions) registerImportRoutes(app, ctx, sessions, adapter.kind, adapter.nativeSessions)
+    if (adapter.nativeSessions) registerImportRoutes(app, ctx, { sessions, events }, adapter.kind, adapter.nativeSessions)
   }
 }
 
-function registerImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: SessionManager, agent: AgentKind, source: NativeSessionSource): void {
+function registerImportRoutes(app: FastifyInstance, ctx: AppContext, { sessions, events }: ImportServices, agent: AgentKind, source: NativeSessionSource): void {
   const importing = new Set<string>()
   const projectFor = (id: string, userId: string): ProjectRow => requireReadableProject(ctx.db, id, userId, { archived: 'include' })
   // Sessions already behind a conversation, Sillage's own included.
@@ -76,7 +83,7 @@ function registerImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: S
       const info = (await source.list(project.workspacePath, home)).find((entry) => entry.sessionId === sessionId)
       if (!info) throw notFound('transcript_not_found', 'No transcript found for this session in the project folder.')
       const config = configFor(project, user.id, account)
-      const row = await createConversation(ctx.db, sessions, { projectId: id, userId: user.id, agent, config, worktreeId: null, cardId: null, origin: null, title: info.title })
+      const row = await createConversation({ db: ctx.db, sessions, events }, { projectId: id, userId: user.id, agent, config, worktreeId: null, cardId: null, origin: null, title: info.title })
       ctx.db.update(conversations).set({ agentSessionId: sessionId, titleSetByUser: false }).where(eq(conversations.id, row.id)).run()
       try {
         await sessions.importNativeHistory({ ...row, agentSessionId: sessionId })

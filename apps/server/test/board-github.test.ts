@@ -1,4 +1,3 @@
-import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -20,6 +19,7 @@ import { githubRepoFromRemote, registerBoardLinkRoutes } from '../src/http/route
 import { registerCardRoutes } from '../src/http/routes/cards.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 interface FakeIssue {
   number: number
@@ -287,7 +287,7 @@ test('linked board: import, local cards, two-way columns, comments, publishing, 
   assert.match(agentComment, /^Could you share your config\?\n\n_Written by an AI agent\._\n<!-- sillage:session=11111111/)
   assert.equal(github.comments.filter((comment) => comment.body.includes('loader.ts')).length, 0, 'Work notes stay local')
 
-  const requests = new AgentRequests({ db, config: {} as Config }, { sessions: {} as SessionManager, registry: {} as AgentRegistry, board })
+  const requests = new AgentRequests({ db, config: {} as Config }, { events: new AppEvents(), sessions: {} as SessionManager, registry: {} as AgentRegistry, board })
   const ask = async (payload: object) => {
     const id = crypto.randomUUID()
     db.insert(agentRequests).values({ id, projectId: 'project', conversationId: session, kind: 'create_card', payload: JSON.stringify(payload), createdAt: Date.now() }).run()
@@ -456,12 +456,11 @@ test('maintenance sessions: one per issue, comments follow it, archive restarts,
 
   const sent: Array<{ to: string; text: string; steer?: boolean }> = []
   const sessions = {
-    statusBus: new EventEmitter(),
     sendMessage: async (to: string, _id: string, text: string) => { sent.push({ to, text }) },
     steer: async (to: string, _id: string, text: string) => { sent.push({ to, text, steer: true }); return true },
   } as unknown as SessionManager
   const registry = { adapter: () => ({ resolveDefaults: async (config: object) => config }) } as unknown as AgentRegistry
-  const responder = new BoardResponder({ db, config: {} as Config }, sessions, registry)
+  const responder = new BoardResponder({ db, config: {} as Config }, sessions, new AppEvents(), registry)
   const settings = {
     issueInstructions: 'Reproduce, then fix and push.',
     commentInstructions: 'Answer the question if you can.',

@@ -18,6 +18,7 @@ import type { TerminalManager } from '../src/terminals/terminal-manager.js'
 import { WorktreeCleanup } from '../src/worktrees/cleanup.js'
 import { linkedWorktreePaths } from '../src/worktrees/linked.js'
 import { WorktreeStatusService } from '../src/worktrees/status-service.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /** Agent-created worktrees: real MCP subprocess, daemon request sweeps and a real repository. */
 function git(cwd: string, ...args: string[]): string {
@@ -56,7 +57,7 @@ function harness(t: TestContext) {
   const terminals = { underCwd: () => [] as string[], close: () => undefined } as unknown as TerminalManager
   const dropped: string[] = []
   const cleanup = new WorktreeCleanup(db, join(dir, 'data'), status, terminals, async (id) => { dropped.push(id) })
-  const requests = new AgentRequests({ db, config }, { sessions: {} as SessionManager, registry: {} as AgentRegistry, worktreeStatus: status, worktreeCleanup: cleanup })
+  const requests = new AgentRequests({ db, config }, { events: new AppEvents(), sessions: {} as SessionManager, registry: {} as AgentRegistry, worktreeStatus: status, worktreeCleanup: cleanup })
 
   const rpc = async (message: object, conversation = 'agent') => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {

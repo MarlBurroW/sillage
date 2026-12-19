@@ -10,6 +10,7 @@ import { conversations, openDatabase, projects, runMigrations, sessionMessages, 
 import { formatSessionMessage, parseSessionMessage } from '@sillage/protocol'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { SessionRelay } from '../src/sessions/session-relay.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AttachmentStore } from '../src/attachments/store.js'
 import { deleteConversation } from '../src/conversations/delete.js'
@@ -58,7 +59,7 @@ async function harness(t: TestContext) {
     },
   } as unknown as SessionManager
   const log = new EventLog(db)
-  const relay = new SessionRelay(db, sessions, log)
+  const relay = new SessionRelay(db, sessions, new AppEvents(), log)
   const journal = (id: string) => log.read(id, 0, 1000).map((entry) => entry.event)
   const setStatus = (id: string, status: Status) =>
     db.update(conversations).set({ status }).where(eq(conversations.id, id)).run()

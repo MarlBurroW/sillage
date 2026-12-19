@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { test, type TestContext } from 'node:test'
 import { eq } from 'drizzle-orm'
@@ -13,6 +12,7 @@ import { PresencePort } from '../src/notifications/presence.js'
 import { LAG_HIGH_WATER } from '../src/ws/backpressure.js'
 import type { AppContext } from '../src/http/context.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /** A quarter-mebibyte message: a few of them fill the high water mark. */
 const FRAME_TEXT_BYTES = 256 * 1024
@@ -40,8 +40,8 @@ async function server(t: TestContext, options: { mockHeartbeat?: boolean } = {})
     const id = request.headers['x-user']
     if (typeof id === 'string') request.user = db.select().from(users).where(eq(users.id, id)).get()
   })
-  const sessions = { statusBus: new EventEmitter(), warmConversationIds: () => [], isWarm: () => false, backgroundCount: () => 0, loopCount: () => 0, appliedConfig: () => null } as unknown as SessionManager
-  await registerWebSocketHub(app, ctx, { log, sessions, presence: new PresencePort() })
+  const sessions = { warmConversationIds: () => [], isWarm: () => false, backgroundCount: () => 0, loopCount: () => 0, appliedConfig: () => null } as unknown as SessionManager
+  await registerWebSocketHub(app, ctx, { events: new AppEvents(), log, sessions, presence: new PresencePort() })
   await app.ready()
   t.after(async () => { for (const socket of app.websocketServer.clients) socket.terminate(); await app.close() })
 

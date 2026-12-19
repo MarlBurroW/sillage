@@ -14,6 +14,7 @@ import type { Config } from '../src/config.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import { TerminalManager } from '../src/terminals/terminal-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 async function harness(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-actions-'))
@@ -37,7 +38,7 @@ async function harness(t: TestContext) {
   const terminals = new TerminalManager(config)
   t.after(() => terminals.shutdown())
   const runner = new ActionRunner(db, config, terminals)
-  const requests = new AgentRequests({ db, config }, { sessions: {} as SessionManager, registry: {} as AgentRegistry, actions: runner, terminals })
+  const requests = new AgentRequests({ db, config }, { events: new AppEvents(), sessions: {} as SessionManager, registry: {} as AgentRegistry, actions: runner, terminals })
 
   const mcp = async (name: string, args: object) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {

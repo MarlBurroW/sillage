@@ -22,6 +22,7 @@ import {
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
 import type { AppContext } from '../context.js'
+import type { AppEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { createWorktree } from '../worktrees/create.js'
@@ -52,6 +53,7 @@ export class BoardResponder implements Responder {
   constructor(
     private readonly ctx: AppContext,
     private readonly sessions: SessionManager,
+    private readonly events: AppEvents,
     private readonly registry: AgentRegistry,
   ) {}
 
@@ -88,7 +90,7 @@ export class BoardResponder implements Responder {
     // Set before launch: session MCP reads maintenance status for decision tools
     // before creation returns.
     this.ctx.db.update(cardIssues).set({ responderId: id }).where(eq(cardIssues.cardId, card.id)).run()
-    const row = await createConversation(this.ctx.db, this.sessions, {
+    const row = await createConversation({ db: this.ctx.db, sessions: this.sessions, events: this.events }, {
       id,
       projectId: link.projectId,
       userId: link.userId,

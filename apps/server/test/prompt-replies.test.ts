@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,6 +19,7 @@ import { registerErrorHandler } from '../src/http/errors.js'
 import { registerConversationRoutes } from '../src/http/routes/conversations.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { WebhookService } from '../src/webhooks/service.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /**
  * The four prompt kinds an agent opens (permission, question, plan, elicitation) are pending as
@@ -45,7 +45,6 @@ async function harness(t: TestContext) {
   let live: PendingInteractions | null = new PendingInteractions({ emit: (event: SillageEvent) => log.append('c', event), setStatus() {} } as unknown as RunnerContext)
   const reached: string[] = []
   const sessions = {
-    statusBus: new EventEmitter(),
     resolvePermission: (_id: string, requestId: string, decision: Parameters<PendingInteractions['resolvePermission']>[1]) => { reached.push(requestId); return live?.resolvePermission(requestId, decision) ?? false },
     answerQuestion: async (_id: string, requestId: string, answer: Parameters<PendingInteractions['resolveQuestion']>[1]) => { reached.push(requestId); return live?.resolveQuestion(requestId, answer) ?? false },
     reviewPlan: (_id: string, requestId: string, review: Parameters<PendingInteractions['resolvePlanReview']>[1]) => { reached.push(requestId); return live?.resolvePlanReview(requestId, review) ?? false },
@@ -58,7 +57,7 @@ async function harness(t: TestContext) {
     request.user = db.select().from(users).where(eq(users.id, 'owner')).get()
   })
   registerErrorHandler(app)
-  registerConversationRoutes(app, ctx, { log, sessions, registry: {} as AgentRegistry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks: {} as WebhookService })
+  registerConversationRoutes(app, ctx, { events: new AppEvents(), log, sessions, registry: {} as AgentRegistry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks: {} as WebhookService })
   t.after(() => app.close())
 
   const open = {

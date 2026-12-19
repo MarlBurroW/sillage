@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +11,7 @@ import { conversations, openDatabase, projects, runMigrations, users, type Conve
 import { PREFERRED_CLI_RELEASES, type AgentKind, type ClaudeSessionDto } from '@sillage/protocol'
 import { AgentRegistry, createAgentRegistry, type NativeSessionSource } from '../src/agents/registry.js'
 import { loadConfig } from '../src/config.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { notFound, registerErrorHandler } from '../src/http/errors.js'
 import { registerNativeSessionImportRoutes } from '../src/http/routes/native-sessions.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -61,8 +61,9 @@ async function fixture(t: TestContext) {
 
   const replayed: ConversationRow[] = []
   // What the routes and `createConversation` use, typed so a changed signature fails the typecheck.
-  const used: Pick<SessionManager, 'statusBus' | 'accountHome' | 'importNativeHistory'> = {
-    statusBus: new EventEmitter(),
+  const sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory'> = {
+    // Imports send no first message.
+    sendMessage: async () => assert.fail('an import sends no message'),
     accountHome: (agent, userId, account) => {
       if (!account) return undefined
       if (agent !== 'antigravity' || userId !== 'u' || account !== ACCOUNT) throw notFound('agent_account_not_found', 'Unknown connected Google account.')
@@ -73,14 +74,13 @@ async function fixture(t: TestContext) {
       if (row.agentSessionId === FAILING) throw new Error('simulated replay failure')
     },
   }
-  const sessions = used as SessionManager
 
   const app = Fastify()
   app.addHook('onRequest', async (request) => {
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'u'))).get()
   })
   registerErrorHandler(app)
-  registerNativeSessionImportRoutes(app, { db, config: {} as never }, sessions, registry)
+  registerNativeSessionImportRoutes(app, { db, config: {} as never }, { sessions, events: new AppEvents(), registry })
   t.after(() => app.close())
   const rows = () => db.select().from(conversations).all()
   return { app, dir, rows, replayed, antigravity, opencode }

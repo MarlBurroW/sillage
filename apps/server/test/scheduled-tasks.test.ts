@@ -1,4 +1,3 @@
-import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
@@ -40,6 +39,7 @@ import { ScheduleRequests } from '../src/sessions/agent-requests-schedules.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { Notifications, OutgoingNotification } from '../src/notifications/dispatcher.js'
 import { writeDateFormat } from '../src/settings/user-settings.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { goneWithin, killAfter, running, writtenPids } from './process-support.js'
 
 const MINUTE = 60_000
@@ -59,7 +59,6 @@ async function harness(t: TestContext) {
   const terminated: string[] = []
   let failSend = false
   const sessions = {
-    statusBus: new EventEmitter(),
     async sendMessage(to: string, _id: string, text: string) {
       if (failSend) throw new Error('CLI introuvable')
       sent.push({ to, text })
@@ -85,7 +84,7 @@ async function harness(t: TestContext) {
   const notified: { userId: string; notification: OutgoingNotification }[] = []
   const resolved: unknown[] = []
   const notifications = { dispatch: async (userId: string, notification: OutgoingNotification) => { notified.push({ userId, notification }) }, resolve: (source: unknown) => { resolved.push(source) } } as unknown as Notifications
-  const scheduler = new TaskScheduler({ db, config }, sessions, registry, log, notifications)
+  const scheduler = new TaskScheduler({ db, config }, sessions, new AppEvents(), registry, log, notifications)
 
   const task = (cadence: ScheduleCadence, overlapPolicy: ScheduleOverlapPolicy = 'skip', maxDurationMinutes = 30) =>
     createScheduledTask(
@@ -410,7 +409,7 @@ test('schedule_task creates a task from a session, within the agent guard rails'
     id: 'scheduled', projectId: 'project', userId: 'owner', title: 'Tir', agent: 'claude', config: '{}', status: 'running',
     scheduleId: 'some-task', createdAt: 1, updatedAt: Date.now(),
   }).run()
-  const requests = new AgentRequests({ db, config }, { sessions, registry, tasks: scheduler })
+  const requests = new AgentRequests({ db, config }, { events: new AppEvents(), sessions, registry, tasks: scheduler })
 
   const mcp = async (from: string, args: object, tool = 'schedule_task') => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
@@ -850,7 +849,7 @@ test('schedule_task can propose a check, which waits for the user', async (t) =>
     id: 'parent', projectId: 'project', userId: 'owner', title: 'Session', agent: 'claude', config: '{}', status: 'running',
     createdAt: 1, updatedAt: Date.now(),
   }).run()
-  const requests = new AgentRequests({ db, config }, { sessions, registry })
+  const requests = new AgentRequests({ db, config }, { events: new AppEvents(), sessions, registry })
   const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
     env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: 'parent' },
   })

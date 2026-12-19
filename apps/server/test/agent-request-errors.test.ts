@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,6 +20,7 @@ import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { UserBrowserOfferRefusal, type UserBrowserOffers } from '../src/user-browser/offers.js'
 import type { WelcomeConversations } from '../src/welcome/cards.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /**
  * What an agent reads when Sillage refuses its request. Every refusal class reaches AgentRequests
@@ -50,7 +50,7 @@ async function harness(t: TestContext, dispatchError?: Error) {
     id: 'card', projectId: 'project', number: 7, title: 'Bug', description: '', column: 'todo', position: 1, createdBy: 'owner', createdAt: 1, updatedAt: 1,
   }).run()
 
-  const sessions = { statusBus: new EventEmitter(), notifyRequest() {} } as unknown as SessionManager
+  const sessions = { notifyRequest() {} } as unknown as SessionManager
   const config = { paths: { data: join(dir, 'data'), database: join(dir, 'test.sqlite'), memory: join(dir, 'memory') }, server: { publicUrl: 'http://localhost:7317' }, skills: { library: false } } as unknown as Config
   const decisions = {
     sourceOf: () => ({ userId: 'owner', taskId: null, label: 'Board', kind: 'board' }),
@@ -61,6 +61,7 @@ async function harness(t: TestContext, dispatchError?: Error) {
     dispatch: async () => { if (dispatchError) throw dispatchError },
   } as unknown as Notifications
   const requests = new AgentRequests({ db, config }, {
+    events: new AppEvents(),
     sessions, registry: {} as AgentRegistry, decisions, log: new EventLog(db), skills: {} as never, notifications,
     featureProposals: { propose: () => { throw new FeatureProposalRefusal('No feature named “{feature}”.') } } as unknown as FeatureProposals,
     gitAccess: { request: () => { throw new GitAccessRefusal('`remote` is an SSH address: ask for an https one.') } } as unknown as GitAccessRequests,

@@ -41,6 +41,7 @@ import {
 } from '@sillage/protocol'
 import type { ActionRunner } from '../actions/actions.js'
 import type { AgentRegistry } from '../agents/registry.js'
+import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import { adoptSessionTitle } from '../conversations/title.js'
 import type { AppContext } from '../context.js'
@@ -85,12 +86,15 @@ const STALE_MS = 5 * 60 * 1000
 const MAX_IN_FLIGHT = 8
 
 /**
- * What the agent requests reach, by name. Past the sessions and the registry each one is optional,
- * for tests that do not look at it: without it, the tools needing it are refused, as each says.
+ * What the agent requests reach, by name. Past the sessions, the registry and the event bus each
+ * one is optional, for tests that do not look at it: without it, the tools needing it are refused,
+ * as each says.
  */
 export interface AgentRequestServices {
   sessions: SessionManager
   registry: AgentRegistry
+  /** Where the lists an agent changes are announced, as when the interface changes them. */
+  events: AppEvents
   /** Absent means `run_action` is rejected. */
   actions?: ActionRunner
   /** Webhook signing-secret key; absent means `create_automation` is rejected. */
@@ -135,6 +139,7 @@ export interface AgentRequestServices {
 export class AgentRequests {
   private timer: NodeJS.Timeout | null = null
   private readonly sessions: SessionManager
+  private readonly events: AppEvents
   private readonly decisions?: DecisionService
   private readonly log?: EventLog
   private readonly attachments?: AttachmentStore
@@ -161,8 +166,9 @@ export class AgentRequests {
   private readonly notices: NoticeRequests | null
 
   constructor(private readonly ctx: AppContext, services: AgentRequestServices) {
-    const { sessions, registry, decisions, log, worktreeStatus, notifications } = services
+    const { sessions, registry, events, decisions, log, worktreeStatus, notifications } = services
     this.sessions = sessions
+    this.events = events
     this.decisions = decisions
     this.log = log
     this.attachments = services.attachments
@@ -178,13 +184,13 @@ export class AgentRequests {
     this.notifications = notifications ?? null
     this.logger = services.logger ?? subsystemLogger('agent-requests')
     this.configs = new LaunchConfigs(ctx, registry, sessions)
-    this.launches = new SessionLaunches(ctx, sessions, this.configs, worktreeStatus)
+    this.launches = new SessionLaunches(ctx, sessions, events, this.configs, worktreeStatus)
     this.worktreeRequests = new WorktreeRequests(ctx, worktreeStatus, services.worktreeCleanup)
     this.schedules = new ScheduleRequests(ctx, this.configs, services.encryptionKey, services.tasks)
-    this.cards = new CardRequests(ctx, sessions, services.board)
+    this.cards = new CardRequests(ctx, events, services.board)
     this.actionRequests = new ActionRequests(ctx, services.actions)
     this.terminalRequests = new TerminalRequests(services.terminals)
-    this.sessionOps = new SessionOperations(ctx, sessions, log)
+    this.sessionOps = new SessionOperations(ctx, { sessions, events }, log)
     this.notices = decisions && notifications ? new NoticeRequests(ctx, decisions, notifications) : null
   }
 
@@ -290,16 +296,15 @@ export class AgentRequests {
       if (request.kind === 'rename_session') {
         if (!conversation) throw new Refusal('This tool only renames your own session.')
         const { title } = renameSessionBodySchema.parse(payload)
-        const result = adoptSessionTitle(this.ctx.db, this.sessions.statusBus, conversation.id, title, 'agent')
+        const result = adoptSessionTitle(this.ctx.db, this.events, conversation.id, title, 'agent')
         this.settle(request.id, result === 'protected' ? 'The user chose the title; it is preserved.' : `Your session title: “${title}”.`, false)
         return
       }
       if (request.kind === 'set_topic') {
         if (!conversation?.projectId) throw new Refusal('This tool files your own project session only; personal discussions have no topics.')
         if (typeof payload.topic !== 'string' || !payload.topic.trim()) throw new Refusal('The `topic` parameter is required: a topic name, or `@none`.')
-        const topic = topicParam(this.ctx.db, conversation.projectId, payload.topic, conversation.topicId, conversation)
-        setConversationTopic(this.ctx.db, conversation.id, topic.id)
-        this.sessions.statusBus.emit('lists')
+        const topic = topicParam(this.ctx.db, this.events, conversation.projectId, payload.topic, conversation.topicId, conversation)
+        setConversationTopic(this.ctx.db, this.events, conversation.id, topic.id)
         this.settle(request.id, topic.name
           ? `Your session is under topic “${topic.name}”${topic.created ? ', created for it' : ''}.`
           : 'Your session is outside every topic.', false)
@@ -331,7 +336,7 @@ export class AgentRequests {
       if (request.kind === 'create_project' || request.kind === 'continue_in_project') {
         if (!conversation || conversation.projectId !== null) throw new Refusal('This action requires a personal discussion.')
         if (request.kind === 'continue_in_project') {
-          const result = await continueInProject(this.ctx, this.sessions, conversation, userId, payload)
+          const result = await continueInProject(this.ctx, { sessions: this.sessions, events: this.events }, conversation, userId, payload)
           this.settle(request.id, `Project “${result.project.name}” created at ${result.project.workspacePath}. Continue in session:${result.conversation.id} (${conversationPath(result.conversation)}). The brief is saved and visible there. ${payload.prompt ? 'The requested first turn has been sent.' : 'The session is ready: use message_session with this ID to begin the next action; do not create a second continuation.'} This discussion stays personal and its original files are preserved.`, false, result.conversation.id)
         } else {
           const project = await createProject(this.ctx, userId, payload)
@@ -463,7 +468,7 @@ export class AgentRequests {
         if (conversation?.projectId !== project.id) throw new Refusal('A project session can attach folders to its own project.')
         const { path } = openExplorerFolderBodySchema.parse(payload)
         const folder = await attachProjectFolder(this.ctx, user, project.id, path)
-        this.sessions.statusBus.emit('lists')
+        this.events.listsChanged({ reach: 'shared', kinds: ['folders'] })
         this.settle(request.id, `Available in the Files menu for all members of “${project.name}”: ${folder.path}`, false)
         return
       }

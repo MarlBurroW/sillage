@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +11,7 @@ import type { CardDto, TopicDto } from '@sillage/protocol'
 import { registerCardRoutes } from '../src/http/routes/cards.js'
 import { registerTopicRoutes } from '../src/http/routes/topics.js'
 import { registerErrorHandler } from '../src/http/errors.js'
+import { AppEvents } from '../src/events/app-events.js'
 import type { Config } from '../src/config.js'
 import type { AttachmentStore } from '../src/attachments/store.js'
 
@@ -39,11 +39,11 @@ async function harness(t: TestContext) {
     if (userId) request.user = db.select().from(users).where(eq(users.id, userId)).get()
   })
   registerErrorHandler(app)
-  const bus = new EventEmitter()
+  const events = new AppEvents()
   let lists = 0
-  bus.on('lists', () => { lists += 1 })
+  events.on('listsChanged', () => { lists += 1 })
   registerCardRoutes(app, { db, config: {} as Config }, {} as AttachmentStore)
-  registerTopicRoutes(app, { db, config: {} as Config }, bus)
+  registerTopicRoutes(app, { db, config: {} as Config }, { events })
   t.after(() => app.close())
   const call = async <T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: object, user = 'owner') => {
     const response = await app.inject({ method, url, payload, headers: { authorization: user } })

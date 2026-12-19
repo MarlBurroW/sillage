@@ -12,7 +12,8 @@ import {
 } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
-import type { SessionManager, StatusBroadcast } from '../sessions/session-manager.js'
+import type { ListsChange, StatusBroadcast } from '../events/app-events.js'
+import type { SessionManager } from '../sessions/session-manager.js'
 import type { Services } from '../composition.js'
 import type { AppContext } from '../context.js'
 import { canReadConversation, readConversationState } from '../conversations/access.js'
@@ -396,7 +397,7 @@ export const CLOSE_HANDSHAKE_MS = 1_000
 export async function registerWebSocketHub(
   app: FastifyInstance,
   ctx: AppContext,
-  { log, sessions, presence }: Pick<Services, 'log' | 'sessions' | 'presence'>,
+  { log, sessions, events, presence }: Pick<Services, 'log' | 'sessions' | 'events' | 'presence'>,
 ): Promise<void> {
   const { default: websocket } = await import('@fastify/websocket')
   // Read by the `ws` server (8.21) for every socket it upgrades: this hub's, the terminals',
@@ -461,24 +462,24 @@ export async function registerWebSocketHub(
     },
   })
 
-  sessions.statusBus.on('status', (update: StatusBroadcast) => {
-    for (const connection of connections) connection.notifyStatus(update)
-  })
-
-  sessions.statusBus.on(
-    'title',
-    ({ conversationId, title }: { conversationId: string; title: string }) => {
+  // The hub only presents what the daemon announces: who changed what is the domain's to say.
+  const listsChanged = (change: ListsChange) => {
+    for (const connection of connections) {
+      if (change.reach === 'shared' || connection.belongsTo(change.userId)) connection.notifyListsChanged()
+    }
+  }
+  const unsubscribe = [
+    events.on('status', (update) => {
+      for (const connection of connections) connection.notifyStatus(update)
+    }),
+    events.on('title', ({ conversationId, title }) => {
       for (const connection of connections) connection.notifyTitle(conversationId, title)
-    },
-  )
-
-  // List-shaped changes made outside HTTP routes, such as an agent attaching its session to a card.
-  sessions.statusBus.on('lists', () => {
-    for (const connection of connections) connection.notifyListsChanged()
-  })
-  sessions.statusBus.on('workspace', ({ conversationId }: { conversationId: string }) => {
-    for (const connection of connections) connection.notifyWorkspaceChanged(conversationId)
-  })
+    }),
+    events.on('listsChanged', listsChanged),
+    events.on('workspace', ({ conversationId }) => {
+      for (const connection of connections) connection.notifyWorkspaceChanged(conversationId)
+    }),
+  ]
 
   app.get('/api/ws', { websocket: true }, (socket, request) => {
     // The authentication hook already resolved the session from cookies.
@@ -536,11 +537,8 @@ export async function registerWebSocketHub(
     const reach = LIST_ROUTES[`${request.method} ${request.routeOptions.url}`]
     if (!reach) return
     const userId = request.user?.id
-    for (const connection of connections) {
-      if (reach === 'shared' || (userId !== undefined && connection.belongsTo(userId))) {
-        connection.notifyListsChanged()
-      }
-    }
+    if (reach === 'shared') listsChanged({ reach })
+    else if (userId !== undefined) listsChanged({ reach, userId })
   })
 
   // Mobile sleep can kill sockets without cleanly closing server connections.
@@ -556,6 +554,7 @@ export async function registerWebSocketHub(
   heartbeat.unref()
 
   app.addHook('onClose', async () => {
+    for (const stop of unsubscribe) stop()
     clearInterval(heartbeat)
     for (const connection of connections) connection.close()
     connections.clear()

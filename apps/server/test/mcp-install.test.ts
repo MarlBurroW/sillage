@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,6 +17,7 @@ import { EventLog } from '../src/events/event-log.js'
 import { SecretStore } from '../src/secrets/store.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /**
  * Agent-proposed MCP servers: the tool posts a form in the conversation, the answer stores
@@ -43,14 +43,13 @@ async function harness(t: TestContext) {
   const sent: { to: string; text: string }[] = []
   const reloaded: string[] = []
   const sessions = {
-    statusBus: new EventEmitter(),
     async sendMessage(to: string, _id: string, text: string) { sent.push({ to, text }) },
     async reloadConfig(id: string) { reloaded.push(id) },
     notifyRequest() {},
   } as unknown as SessionManager
   const log = new EventLog(db)
   const secrets = new SecretStore(db, randomBytes(32))
-  const requests = new AgentRequests({ db, config: {} as Config }, { sessions, registry: {} as AgentRegistry, log })
+  const requests = new AgentRequests({ db, config: {} as Config }, { events: new AppEvents(), sessions, registry: {} as AgentRegistry, log })
 
   const mcp = async (from: string, name: string, args: object) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {

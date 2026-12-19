@@ -18,6 +18,7 @@ import { benchmarkRuns, benchmarks as benchmarkTable, conversations, events, ope
 import { BenchmarkRunner, benchmarkInputDir } from '../src/benchmarks/runner.js'
 import { eq } from 'drizzle-orm'
 import type { AppContext } from '../src/http/context.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { goneWithin, killAfter, writtenPids } from './process-support.js'
 
 /** Journal entries at the given millisecond offsets, in order. */
@@ -207,7 +208,7 @@ test('benchmark rerun: same configuration and files, in the original series; rat
 
   const ctx = { db, config: { paths: { data: dir } } } as unknown as AppContext
   const sessions = { assertCliEnabled: () => undefined }
-  const runner = new BenchmarkRunner(ctx, sessions as never, {} as never, {} as never, {} as never)
+  const runner = new BenchmarkRunner(ctx, sessions as never, new AppEvents(), {} as never, {} as never, {} as never)
   // No sweep: this test reads rows, it launches nothing.
   runner.kick = () => undefined
 
@@ -272,7 +273,7 @@ test('benchmark concurrency: per-benchmark slots, live changes, legacy rows and 
   runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
   db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', isAdmin: false, createdAt: 1 }).run()
   const ctx = { db, config: { paths: { data: dir } } } as unknown as AppContext
-  const runner = new BenchmarkRunner(ctx, { assertCliEnabled: () => undefined } as never, {} as never, {} as never, {} as never)
+  const runner = new BenchmarkRunner(ctx, { assertCliEnabled: () => undefined } as never, new AppEvents(), {} as never, {} as never, {} as never)
   runner.kick = () => undefined
   const variants = JSON.stringify([{ id: 'v', label: 'test', config: { agent: 'claude', model: 'default', effort: 'low', permissionMode: 'bypassPermissions' } }])
   for (const [id, concurrency, maxConcurrentRuns] of [['one', 'sequential', null], ['four', 'parallel', null], ['seven', 'parallel', 7]] as const) {
@@ -325,7 +326,7 @@ test('benchmark settings: repetitions grow and shrink without deleting results, 
   runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
   db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', isAdmin: false, createdAt: 1 }).run()
   const ctx = { db, config: { paths: { data: dir } } } as unknown as AppContext
-  const runner = new BenchmarkRunner(ctx, { assertCliEnabled: () => undefined } as never, {} as never, {} as never, {} as never)
+  const runner = new BenchmarkRunner(ctx, { assertCliEnabled: () => undefined } as never, new AppEvents(), {} as never, {} as never, {} as never)
   runner.kick = () => undefined
   const config = { agent: 'claude', model: 'default', effort: 'low', permissionMode: 'bypassPermissions' }
   const variants = JSON.stringify(['a', 'b'].map((id) => ({ id, label: id, config })))
@@ -505,7 +506,7 @@ test('benchmark API: legacy snapshots are repaired once and exclude post-benchma
     { id: 'dangling', benchmarkId: 'bench', variantId: 'v', conversationId: 'gone', repetition: 3, status: 'succeeded', finishedAt: 1_000_200, metrics: JSON.stringify(legacy) },
   ]).run()
   const ctx = { db, config: {} } as AppContext
-  const runner = new BenchmarkRunner(ctx, {} as never, {} as never, {} as never, {} as never)
+  const runner = new BenchmarkRunner(ctx, {} as never, new AppEvents(), {} as never, {} as never, {} as never)
   const app = Fastify()
   registerErrorHandler(app)
   app.addHook('preHandler', async (request) => { Object.assign(request, { user: { id: 'owner' } }) })
@@ -550,7 +551,7 @@ test('default labels name the model a run announced, written labels stay', (t) =
   db.insert(benchmarkRuns).values({ id: 'live', benchmarkId: 'b', variantId: 'live', conversationId: 'live-session', repetition: 1, status: 'running' }).run()
   db.insert(events).values({ conversationId: 'live-session', seq: 1, ts: 2, type: 'session.started', payload: JSON.stringify({ type: 'session.started', model: 'claude-opus-5-5' }) }).run()
   const ctx = { db, config: { paths: { data: dir } } } as unknown as AppContext
-  const runner = new BenchmarkRunner(ctx, { assertCliEnabled: () => undefined } as never, {} as never, {} as never, {} as never)
+  const runner = new BenchmarkRunner(ctx, { assertCliEnabled: () => undefined } as never, new AppEvents(), {} as never, {} as never, {} as never)
   const listed = runner.list('owner')[0]!.variants
   const labels = Object.fromEntries(listed.map((variant) => [variant.id, variant.label]))
   // Without a price list there is no public name: pages show the technical label.
@@ -583,7 +584,7 @@ test('benchmark timeout: time spent waiting for an answer does not count against
 
   const terminated: string[] = []
   const ctx = { db, config: { paths: { data: dir } } } as unknown as AppContext
-  const runner = new BenchmarkRunner(ctx, { terminate: async (id: string) => { terminated.push(id) } } as never, {} as never, log, {} as never)
+  const runner = new BenchmarkRunner(ctx, { terminate: async (id: string) => { terminated.push(id) } } as never, new AppEvents(), {} as never, log, {} as never)
   const status = () => db.select().from(benchmarkRuns).where(eq(benchmarkRuns.id, 'run')).get()!.status
 
   // Fifteen minutes on the wall, one of work: the run keeps waiting for its answer.
@@ -623,7 +624,7 @@ test('benchmark verdict: a run whose turn failed is failed, not succeeded', asyn
   write({ type: 'error', code: 'turn_failed', message: 'stream disconnected before completion', recoverable: false })
   write({ ...completed(10, 2), stopReason: 'failed', outcome: 'failed' })
 
-  const runner = new BenchmarkRunner({ db, config: { paths: { data: dir } } } as unknown as AppContext, {} as never, {} as never, new EventLog(db), {} as never)
+  const runner = new BenchmarkRunner({ db, config: { paths: { data: dir } } } as unknown as AppContext, {} as never, new AppEvents(), {} as never, new EventLog(db), {} as never)
   await runner.tick(start + 60_000)
   const row = db.select().from(benchmarkRuns).where(eq(benchmarkRuns.id, 'run')).get()!
   assert.equal(row.status, 'failed')
@@ -648,7 +649,7 @@ test('benchmark check: stopping the runner ends a script still running; its run 
   db.insert(events).values({ conversationId: 'c', seq: 1, ts: 1_000_001, type: 'turn.completed', payload: JSON.stringify(completed(10, 2)) }).run()
   db.update(conversations).set({ lastSeq: 1 }).where(eq(conversations.id, 'c')).run()
 
-  const runner = new BenchmarkRunner({ db, config: { paths: { data: dir } } } as unknown as AppContext, {} as never, {} as never, new EventLog(db), {} as never)
+  const runner = new BenchmarkRunner({ db, config: { paths: { data: dir } } } as unknown as AppContext, {} as never, new AppEvents(), {} as never, new EventLog(db), {} as never)
   await runner.tick(1_060_000)
   const status = () => db.select().from(benchmarkRuns).where(eq(benchmarkRuns.id, 'run')).get()!.status
   assert.equal(status(), 'checking')
@@ -710,7 +711,7 @@ test('benchmark follow-up: the run reopens in its session, measures add up, each
     },
   }
   const ctx = { db, config: { paths: { data: dir } } } as unknown as AppContext
-  const runner = new BenchmarkRunner(ctx, sessions as never, {} as never, log, {} as never)
+  const runner = new BenchmarkRunner(ctx, sessions as never, new AppEvents(), {} as never, log, {} as never)
   const app = Fastify()
   registerErrorHandler(app)
   app.addHook('preHandler', async (request) => { Object.assign(request, { user: { id: 'owner' } }) })

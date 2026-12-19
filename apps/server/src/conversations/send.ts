@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { conversations, type ConversationRow, type Db } from '@sillage/db'
 import type { OutgoingAttachment } from '../agents/types.js'
+import { conversationChange, type AppEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { bumpConversation } from './bump.js'
 
@@ -54,7 +55,8 @@ export interface OutgoingMessage {
 
 export interface SendDeps {
   db: Db
-  sessions: Pick<SessionManager, 'sendMessage' | 'steer' | 'statusBus'>
+  sessions: Pick<SessionManager, 'sendMessage' | 'steer'>
+  events: Pick<AppEvents, 'listsChanged'>
 }
 
 /** The conversation as its caller loaded it: the archive state decides whether the write may go in. */
@@ -112,6 +114,6 @@ export async function deliverMessage(
     listsChanged = true
   }
   if (bumpConversation(deps.db, current)) listsChanged = true
-  if (listsChanged) deps.sessions.statusBus.emit('lists')
+  if (listsChanged) deps.events.listsChanged(conversationChange(current))
   return true
 }

@@ -17,7 +17,7 @@ import { registerTaskRoutes } from './tasks.js'
 export function registerV1Routes(
   app: FastifyInstance,
   ctx: AppContext,
-  services: Pick<Services, 'log' | 'sessions' | 'registry' | 'webhooks'>,
+  services: Pick<Services, 'log' | 'sessions' | 'events' | 'registry' | 'webhooks'>,
   /** The HTTP application's own: the MCP bridge holds a process per API session. */
   lifecycle: LifecycleRegistry,
 ): void {

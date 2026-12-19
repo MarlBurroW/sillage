@@ -32,6 +32,7 @@ import { Notifications, type OutgoingNotification } from '../src/notifications/d
 import type { PushService } from '../src/push/push-service.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 const TASK_SESSION = '11111111-0000-4000-8000-000000000001'
 const BOARD_SESSION = '11111111-0000-4000-8000-000000000002'
@@ -77,7 +78,7 @@ async function harness(t: TestContext) {
   }
   const ctx = { db, config: {} as Config }
   const service = new DecisionService(ctx, sessions, notifications)
-  const requests = new AgentRequests(ctx, { sessions, registry: {} as AgentRegistry, decisions: service })
+  const requests = new AgentRequests(ctx, { events: new AppEvents(), sessions, registry: {} as AgentRegistry, decisions: service })
   const ask = async (conversationId: string, kind: 'request_decision' | 'withdraw_decision', payload: object) => {
     const id = randomUUID()
     db.insert(agentRequests).values({ id, projectId: 'project', conversationId, kind, payload: JSON.stringify(payload), createdAt: Date.now() }).run()

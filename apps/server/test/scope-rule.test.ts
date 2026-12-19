@@ -19,6 +19,7 @@ import { liveSessionContext } from '../src/agents/overview.js'
 import { transferTarget } from '../src/conversations/project-transfer.js'
 import { readableProjectsFilter } from '../src/projects/access.js'
 import type { Config } from '../src/config.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -106,7 +107,7 @@ async function harness(t: TestContext) {
   registerMcpRoutes(app, ctx, () => {}, { log, secrets, sessions })
   registerSkillInstallRoutes(app, ctx, { log, library, sources: skillSourceCache, sessions })
   registerInstructionRoutes(app, ctx)
-  registerTopicRoutes(app, ctx)
+  registerTopicRoutes(app, ctx, { events: new AppEvents() })
   registerMemoryRoutes(app, ctx)
   registerFileRoutes(app, ctx)
   registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager })

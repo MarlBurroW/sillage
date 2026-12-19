@@ -147,14 +147,14 @@ export function conversationToDto(
 }
 
 /** `prices` lists rows' usage; tests leave it out, and their rows carry none. */
-type ConversationRouteServices = Pick<Services, 'log' | 'sessions' | 'registry' | 'attachments' | 'webhooks'> & Partial<Pick<Services, 'prices'>>
+type ConversationRouteServices = Pick<Services, 'log' | 'sessions' | 'events' | 'registry' | 'attachments' | 'webhooks'> & Partial<Pick<Services, 'prices'>>
 
 export function registerConversationRoutes(
   app: FastifyInstance,
   ctx: AppContext,
   services: ConversationRouteServices,
 ): void {
-  const { log, sessions, registry, attachments, webhooks } = services
+  const { log, sessions, events, registry, attachments, webhooks } = services
   const prices = services.prices ?? null
   /** Resolves outgoing attachments in client-selected order. Unknown IDs, other users' files and already-sent files reject the whole request: silently omitting files would be worse, since users would assume the agent received everything. */
   const resolveAttachments = (userId: string, ids: string[]): OutgoingAttachment[] => {
@@ -364,7 +364,7 @@ export function registerConversationRoutes(
       if (body.worktreeId) assertWorktreeBelongs(ctx, id, body.worktreeId)
       if (body.cardId) assertCardInProject(ctx, body.cardId, id)
       const config = await registry.adapter(body.agent).resolveDefaults(body.config)
-      const row = await createConversation(ctx.db, sessions, {
+      const row = await createConversation({ db: ctx.db, sessions, events }, {
         id: draftId,
         projectId: id ?? null,
         workspaceRoot: personalWorkspaceRoot(ctx.config.paths.data),
@@ -447,7 +447,7 @@ export function registerConversationRoutes(
   app.post('/api/conversations/:id/project', async (request, reply) => {
     const user = requireUser(request)
     const source = await loadWritable((request.params as { id: string }).id, user.id)
-    const result = await continueInProject(ctx, sessions, source, user.id, request.body)
+    const result = await continueInProject(ctx, { sessions, events }, source, user.id, request.body)
     return reply.status(201).send(conversationToDto(result.conversation, user.id, 0, null, false))
   })
 
@@ -494,7 +494,7 @@ export function registerConversationRoutes(
     }
 
     const config = await registry.adapter(body.agent).resolveDefaults(body.config)
-    const row = await createConversation(ctx.db, sessions, {
+    const row = await createConversation({ db: ctx.db, sessions, events }, {
       projectId: source.projectId,
       workspaceId: source.workspaceId,
       userId: user.id,
@@ -779,7 +779,7 @@ export function registerConversationRoutes(
 
     // An archived conversation comes back to the list: see conversations/send.ts.
     const files = resolveAttachments(user.id, body.attachmentIds)
-    await deliverMessage({ db: ctx.db, sessions }, conversation, {
+    await deliverMessage({ db: ctx.db, sessions, events }, conversation, {
       clientMessageId: body.clientMessageId, text: body.text, attachments: files, mentions: body.mentions, skills: body.skills, voice: body.voice,
     }, { origin: 'user', mode: 'send' })
 
@@ -797,7 +797,7 @@ export function registerConversationRoutes(
     // A conversation archived mid-turn still runs; steering it is a write like a send and brings
     // it back the same way.
     const files = resolveAttachments(user.id, body.attachmentIds)
-    const steered = await deliverMessage({ db: ctx.db, sessions }, conversation, {
+    const steered = await deliverMessage({ db: ctx.db, sessions, events }, conversation, {
       clientMessageId: body.clientMessageId, text: body.text, attachments: files, mentions: body.mentions, skills: body.skills, voice: body.voice,
     }, { origin: 'user', mode: 'steer' })
     if (!steered) {

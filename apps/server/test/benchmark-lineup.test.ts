@@ -14,6 +14,7 @@ import { registerAgentRoutes } from '../src/http/routes/agents.js'
 import { registerBenchmarkRoutes } from '../src/http/routes/benchmarks.js'
 import { PriceCatalog } from '../src/pricing/catalog.js'
 import { findName, reduceModelsDev } from '../src/pricing/prices.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 const claude = (model: string, effort = 'medium') => ({ agent: 'claude', model, effort, permissionMode: 'bypassPermissions' })
 const codex = (model: string) => ({ agent: 'codex', model, reasoningEffort: 'medium', askForApproval: 'never', sandbox: 'danger-full-access' })
@@ -39,7 +40,7 @@ function setup(t: TestContext, options: { prices?: boolean; disabled?: string[] 
   const registry = { adapter: () => ({ resolveDefaults: async (config: unknown) => config }) }
   const attachments = { listClaimable: () => [], remove: async () => undefined, removeForConversations: async () => undefined }
   const prices = options.prices ? new PriceCatalog(db, async () => { throw new Error('offline') }) : null
-  const runner = new BenchmarkRunner(ctx, sessions as never, registry as never, {} as never, attachments as never, prices)
+  const runner = new BenchmarkRunner(ctx, sessions as never, new AppEvents(), registry as never, {} as never, attachments as never, prices)
   runner.kick = () => undefined
   const app = Fastify()
   registerErrorHandler(app)

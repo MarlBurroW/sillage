@@ -25,6 +25,7 @@ import { ActionRunner } from './actions/actions.js'
 import { AutomationReceiver } from './automations/receiver.js'
 import { BoardSync } from './board/board-sync.js'
 import { BoardResponder } from './board/responder.js'
+import { AppEvents } from './events/app-events.js'
 import { EventLog } from './events/event-log.js'
 import { JournalMedia } from './events/journal-media.js'
 import { JournalMediaMaintenance } from './events/journal-media-maintenance.js'
@@ -60,7 +61,7 @@ import { createAccountKits, type AccountKits } from './agents/account-kits.js'
 import { McpOAuthService } from './mcp-oauth/service.js'
 import { loadOrCreateKey } from './secrets/cipher.js'
 import { SecretStore } from './secrets/store.js'
-import { SessionManager, type StatusBroadcast } from './sessions/session-manager.js'
+import { SessionManager } from './sessions/session-manager.js'
 import { TerminalManager } from './terminals/terminal-manager.js'
 import { notifyTerminalBells } from './terminals/bell-notifier.js'
 import { backfillCommandPaths } from './worktrees/backfill.js'
@@ -98,6 +99,11 @@ export interface Services {
   /** Journal images as files beside the database, referenced by content hash. */
   journalMediaStore: JournalMedia
   log: EventLog
+  /**
+   * What changed, announced by the services that change it (lists, statuses, titles, moves): the
+   * WebSocket hub presents it to the tabs, the notifications settle requests on statuses.
+   */
+  events: AppEvents
   journalMedia: JournalMediaMaintenance
   /** Providers declared in Settings › OpenCode providers, which the OpenCode adapter reads. */
   opencodeProviders: OpencodeCustomProviders
@@ -202,6 +208,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // Journal images live as files beside the database, referenced by content hash.
   const journalMediaStore = new JournalMedia(join(config.paths.data, 'journal-media'))
   const log = new EventLog(db, journalMediaStore)
+  const events = new AppEvents()
   const journalMedia = new JournalMediaMaintenance(db, journalMediaStore, undefined, child('journal-media'))
   // Settings › OpenCode providers, read by the OpenCode adapter at every launch and listing. A
   // change restarts what runs without it, through the adapter built just below.
@@ -270,7 +277,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // Sign-ins to OAuth MCP servers, encrypted with the secrets key; sessions reach them through its relay.
   const mcpOAuth = new McpOAuthService(db, encryptionKey, secrets)
   const sessions = new SessionManager(db, log, config, registry, secrets, accounts, {
-    usage: turnUsage, prices, notifier: notifications, browsers, userBrowsers, mcpOAuth, gitCredentials,
+    usage: turnUsage, prices, notifier: notifications, events, browsers, userBrowsers, mcpOAuth, gitCredentials,
   })
   // A renewed host sign-in restarts the idle sessions still running on the old one.
   for (const provider of accounts.all()) provider.login?.onHostSignedIn?.(() => sessions.releaseHostRunners(provider.agent))
@@ -291,9 +298,9 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const webhooks = new WebhookService(db, log, sessions, config.server.publicUrl, child('webhooks'))
   // Construct before the application whose routes deliver or dismiss held messages; it starts
   // with the other producers.
-  const relay = new SessionRelay(db, sessions, log, child('relay'))
+  const relay = new SessionRelay(db, sessions, events, log, child('relay'))
   // A session's requests and usage limits settle with its status, whoever answered and wherever.
-  sessions.statusBus.on('status', (update: StatusBroadcast) => notifications.conversationStatus(update.conversationId, update.status))
+  events.on('status', (update) => notifications.conversationStatus(update.conversationId, update.status))
   // Human decisions requested by autonomous sessions without blocking.
   // Project worktree progress invalidated at every turn completion.
   const worktreeStatus = new WorktreeStatusService(db, log, new WorktreeRemoteStatus(db, gitCredentials, config.paths), child('worktrees'))
@@ -307,17 +314,17 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   watchMergedCards(db, worktreeStatus)
   // GitHub issue-linked board reads repositories, publishes local changes,
   // and opens maintenance sessions triggered by issues or comments.
-  const board = new BoardSync(ctx, gitCredentials, fetch, new BoardResponder(ctx, sessions, registry), child('board'))
+  const board = new BoardSync(ctx, gitCredentials, fetch, new BoardResponder(ctx, sessions, events, registry), child('board'))
   // Shared by the skills page and agents' skill proposals.
   const skills = createSkillLibrary(ctx, sessions)
   // Agents' offers to set up the user's browser; linking one lets the waiting conversations go on.
   const userBrowserOffers = new UserBrowserOffers(log, sessions, userBrowserLog)
   const news = new NewsService(db)
   // User- or agent-scheduled tasks executed in fresh sessions.
-  const tasks = new TaskScheduler(ctx, sessions, registry, log, notifications, child('tasks'))
+  const tasks = new TaskScheduler(ctx, sessions, events, registry, log, notifications, child('tasks'))
   // Session launches and cards requested by agents through MCP, built once everything they reach exists.
   const agentRequests = new AgentRequests(ctx, {
-    sessions, registry, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals,
+    sessions, registry, events, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals,
     worktreeCleanup, skills, notifications, userBrowserOffers, browsers, browserSignins, tasks,
     // Agents whose git command failed for want of a token ask for one from a card.
     gitAccess: new GitAccessRequests(log, sessions, gitCredentials, undefined, child('git-access')),
@@ -329,12 +336,12 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
       setupReady: setupReadiness({ db, config, gitCredentials, push, userBrowsers }),
     }),
     // The welcome conversation's agent: cards, settings applied in the person's place, highlights.
-    welcome: new WelcomeConversations(ctx, log, sessions, registry, INSTANCE_PROFILE),
+    welcome: new WelcomeConversations(ctx, log, sessions, events, registry, INSTANCE_PROFILE),
     appearanceChanged: (userId) => userBrowsers.themeChanged(userId),
     logger: child('agent-requests'),
   })
   // Model benchmarks: fresh personal sessions measured from their journals.
-  const benchmarkRunner = new BenchmarkRunner(ctx, sessions, registry, log, attachments, prices, child('benchmarks'))
+  const benchmarkRunner = new BenchmarkRunner(ctx, sessions, events, registry, log, attachments, prices, child('benchmarks'))
 
   // Settings › Storage: measurements, rules on archived sessions, giving space back.
   const storage = new StorageService({
@@ -356,7 +363,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const scheduler = new Scheduler(child('scheduler'))
 
   const services: Services = {
-    config, logger, db, sqlite, lock, journalMediaStore, log, journalMedia, opencodeProviders, opencodeModels, registry,
+    config, logger, db, sqlite, lock, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, registry,
     secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers,
     userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
     worktreeStatus, decisions, usageLimits, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,

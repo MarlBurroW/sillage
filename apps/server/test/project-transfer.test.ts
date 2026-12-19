@@ -21,6 +21,7 @@ import { registerConversationRoutes } from '../src/http/routes/conversations.js'
 import { registerFileRoutes } from '../src/http/routes/files.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import { workspaceImagePath } from '../src/workspace-images.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { fakeRunner, makeSessionManager } from './session-support.js'
 
 async function until(check: () => boolean) {
@@ -73,9 +74,9 @@ async function harness(t: TestContext) {
   const app = Fastify()
   app.addHook('preHandler', async request => { request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get() })
   registerErrorHandler(app)
-  registerConversationRoutes(app, ctx, { log, sessions, registry, attachments: {} as never, webhooks: {} as never })
+  registerConversationRoutes(app, ctx, { events: new AppEvents(), log, sessions, registry, attachments: {} as never, webhooks: {} as never })
   registerFileRoutes(app, ctx)
-  const requests = new AgentRequests(ctx, { sessions, registry, log })
+  const requests = new AgentRequests(ctx, { events: new AppEvents(), sessions, registry, log })
   const row = (id = 'session') => db.select().from(conversations).where(eq(conversations.id, id)).get()!
   const mcp = async (name: string, args = {}) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
