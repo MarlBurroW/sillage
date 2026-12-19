@@ -11,7 +11,7 @@ import { conversations, openDatabase, projects, runMigrations, users, type Conve
 import { PREFERRED_CLI_RELEASES, type AgentKind, type ClaudeSessionDto } from '@sillage/protocol'
 import { AgentRegistry, createAgentRegistry, type NativeSessionSource } from '../src/agents/registry.js'
 import { loadConfig } from '../src/config.js'
-import { AppEvents } from '../src/events/app-events.js'
+import { AppEvents, type ListsChange } from '../src/events/app-events.js'
 import { notFound, registerErrorHandler } from '../src/http/errors.js'
 import { registerNativeSessionImportRoutes } from '../src/http/routes/native-sessions.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -60,6 +60,7 @@ async function fixture(t: TestContext) {
   ])
 
   const replayed: ConversationRow[] = []
+  let finished = 0
   // What the routes and `createConversation` use, typed so a changed signature fails the typecheck.
   const sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory'> = {
     // Imports send no first message.
@@ -72,18 +73,23 @@ async function fixture(t: TestContext) {
     importNativeHistory: async (row) => {
       replayed.push(row)
       if (row.agentSessionId === FAILING) throw new Error('simulated replay failure')
+      finished++
     },
   }
+  // Each announcement with the number of replays done by then.
+  const events = new AppEvents()
+  const announced: { finished: number; change: ListsChange }[] = []
+  events.on('listsChanged', (change) => announced.push({ finished, change }))
 
   const app = Fastify()
   app.addHook('onRequest', async (request) => {
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'u'))).get()
   })
   registerErrorHandler(app)
-  registerNativeSessionImportRoutes(app, { db, config: {} as never }, { sessions, events: new AppEvents(), registry })
+  registerNativeSessionImportRoutes(app, { db, config: {} as never }, { sessions, events, registry })
   t.after(() => app.close())
   const rows = () => db.select().from(conversations).all()
-  return { app, dir, rows, replayed, antigravity, opencode }
+  return { app, dir, rows, replayed, announced, antigravity, opencode }
 }
 
 test('native session import: one pair of routes per CLI declaring nativeSessions, none for the others', async (t) => {
@@ -172,6 +178,18 @@ test('native session import: refusals and a failed replay keep the same codes an
   assert.equal(again.statusCode, 400)
   assert.equal(again.json().error.code, 'session_already_imported')
   assert.equal(count(), before + 1)
+})
+
+test('native session import: the lists hear of an adopted session once its history is in, and never of a failed one', async (t) => {
+  const f = await fixture(t)
+  const failed = await f.app.inject({ method: 'POST', url: `/api/projects/p/antigravity-sessions/${FAILING}/import` })
+  assert.equal(failed.statusCode, 500)
+  // The row came and went before any tab could list it.
+  assert.deepEqual(f.announced, [])
+
+  const adopted = await f.app.inject({ method: 'POST', url: `/api/projects/p/antigravity-sessions/${NATIVE}/import` })
+  assert.equal(adopted.statusCode, 201, adopted.body)
+  assert.deepEqual(f.announced, [{ finished: 1, change: { reach: 'shared', kinds: ['conversations'] } }])
 })
 
 test('native session import: every CLI whose sessions the draft page offers has import routes', async (t) => {
