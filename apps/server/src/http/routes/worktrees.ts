@@ -1,8 +1,6 @@
-import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import { conversations, projects, worktreeKeptFiles, worktrees, type ProjectRow, type WorktreeRow } from '@sillage/db'
+import { conversations, projects, worktreeKeptFiles, worktrees, type ProjectRow } from '@sillage/db'
 import {
   createWorktreeBodySchema,
   worktreeBulkCleanupBodySchema,
@@ -14,8 +12,9 @@ import {
   type WorktreeDto,
   type WorktreeStatusListDto,
 } from '@sillage/protocol'
-import { GitError, addWorktree, readGitStatus } from '../../git.js'
+import { readGitStatus } from '../../git.js'
 import type { WorktreeCleanup } from '../../worktrees/cleanup.js'
+import { createWorktree } from '../../worktrees/create.js'
 import type { WorktreeStatusService } from '../../worktrees/status-service.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
@@ -169,64 +168,4 @@ export function registerWorktreeRoutes(
 
     return reply.status(201).send(await toDto(row))
   })
-}
-
-/** Creates a project worktree on a new or existing branch. Shared by the route and agent-launched sessions (`start_session`) so directory selection, branch reuse and database records follow the same rules. */
-export async function createWorktree(
-  ctx: AppContext,
-  project: ProjectRow,
-  userId: string,
-  name: string,
-  baseRef: string,
-): Promise<WorktreeRow> {
-  if (!(await readGitStatus(project.workspacePath))) {
-    throw badRequest('not_a_repository', 'This project is not a git repository.')
-  }
-
-  const existing = ctx.db
-    .select()
-    .from(worktrees)
-    .where(and(eq(worktrees.projectId, project.id), eq(worktrees.name, name), isNull(worktrees.removedAt)))
-    .get()
-  if (existing) {
-    throw conflict('worktree_exists', 'Worktree {name} already exists.', { name })
-  }
-
-  // Worktrees live in the data directory, outside projects:
-  // they must not clutter the tree users see in their editor.
-  const path = join(ctx.config.paths.worktrees, project.id, name.replace(/\//g, '__'))
-  const row: WorktreeRow = {
-    id: randomUUID(),
-    projectId: project.id,
-    name,
-    path,
-    baseRef,
-    createdBy: userId,
-    createdAt: Date.now(),
-    removedAt: null,
-  }
-
-  // Claim the name in the database first, then let git create the tree: the other order left a
-  // directory and a branch behind whenever the insert failed, and every retry then stopped on
-  // "already exists". A removed entry of the same name stays (the index covers live trees only).
-  try {
-    ctx.db.insert(worktrees).values(row).run()
-  } catch (err) {
-    if (/UNIQUE constraint failed/.test(err instanceof Error ? err.message : '')) {
-      throw conflict('worktree_exists', 'Worktree {name} already exists.', { name })
-    }
-    throw err
-  }
-  try {
-    const { reusedBranch } = await addWorktree(project.workspacePath, path, name, baseRef)
-    if (reusedBranch) {
-      row.baseRef = name
-      ctx.db.update(worktrees).set({ baseRef: name }).where(eq(worktrees.id, row.id)).run()
-    }
-  } catch (err) {
-    ctx.db.delete(worktrees).where(eq(worktrees.id, row.id)).run()
-    if (err instanceof GitError) throw badRequest('git_failed', err.message)
-    throw err
-  }
-  return row
 }

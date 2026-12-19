@@ -17,7 +17,7 @@ import { CARD_TITLE_MAX, findSessionMarkers, sessionMarker, type AgentKind, type
 import type { GitCredentialStore } from '../git-credentials/store.js'
 import type { AppContext } from '../http/context.js'
 import { HttpError } from '../http/errors.js'
-import { createCard, syncCardReferences } from '../http/routes/cards.js'
+import { createCard, syncCardReferences } from './cards.js'
 import { columnMatches, columnStateChanged, desiredState, impliedColumn, type RemoteState } from './columns.js'
 import type { MaintenanceEvent, Responder } from './responder.js'
 import {
