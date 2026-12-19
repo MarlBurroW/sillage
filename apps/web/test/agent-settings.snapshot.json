@@ -3402,6 +3402,7 @@
     "summary": [
       {"key":"model","label":"GPT-6"},
       {"key":"effort","label":"High"},
+      {"key":"account","label":"Work"},
       {"key":"mode","label":"Autopilot","tone":"caution"},
       {"key":"permission","label":"Allow all","tone":"caution"}
     ],
