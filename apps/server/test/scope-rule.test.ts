@@ -32,8 +32,8 @@ import { registerCardRoutes } from '../src/http/routes/cards.js'
 import { registerWorktreeRoutes } from '../src/http/routes/worktrees.js'
 import { registerTerminalRoutes } from '../src/http/routes/terminals.js'
 import { loadProjectForToken } from '../src/http/v1/access.js'
-import type { WorktreeStatusService } from '../src/worktrees/status-service.js'
-import type { WorktreeCleanup } from '../src/worktrees/cleanup.js'
+import { WorktreeStatusService } from '../src/worktrees/status-service.js'
+import { WorktreeCleanup } from '../src/worktrees/cleanup.js'
 import type { AttachmentStore } from '../src/attachments/store.js'
 import type { CloneJobs } from '../src/clone-jobs.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
@@ -56,9 +56,6 @@ import { BrowserManager } from '../src/browser/manager.js'
 import { registerBrowserRoutes } from '../src/browser/routes.js'
 import { writeSearchEngine } from '../src/settings/user-settings.js'
 import { BrowserProfileRefusal, browserProfilesNote, listBrowserProfiles, useBrowserProfile } from '../src/browser/profile-agents.js'
-import { registerWorktreeRoutes } from '../src/http/routes/worktrees.js'
-import { WorktreeCleanup } from '../src/worktrees/cleanup.js'
-import { WorktreeStatusService } from '../src/worktrees/status-service.js'
 
 /**
  * The scope rule (`src/http/scope-access.ts`): what is global belongs to administrators, what is
@@ -108,9 +105,6 @@ async function harness(t: TestContext) {
   registerMemoryRoutes(app, ctx)
   registerFileRoutes(app, ctx)
   registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, { aliveCount: () => 0 } as unknown as TerminalManager)
-  // The workspace is no repository: what is checked is who may clean a tree, not the cleaning.
-  const worktreeStatus = new WorktreeStatusService(db, log)
-  registerWorktreeRoutes(app, ctx, worktreeStatus, new WorktreeCleanup(db, dir, worktreeStatus, { underCwd: () => [], close: () => undefined } as unknown as TerminalManager, async () => {}))
   registerSecretRoutes(app, ctx, secrets)
   // The host sign-in never starts a CLI here: what is checked is who may renew it.
   const hostLogin = { startHost: async () => ({ loginId: 'l', kind: 'host', state: 'waiting_code', authUrl: null, errorCode: null, error: null, account: null }) }
@@ -478,7 +472,11 @@ test('agent tools answer like the interface for the account their session runs f
 })
 
 test('cleaning a worktree and keeping its files belong to the project owner, through the interface and the agent tools', async (t) => {
-  const { db, call, tool } = await harness(t)
+  const { app, db, dir, log, call, tool } = await harness(t)
+  // The workspace is no repository: what is checked is who may clean a tree, not the cleaning.
+  const status = new WorktreeStatusService(db, log)
+  const terminals = { underCwd: () => [], close: () => undefined } as unknown as TerminalManager
+  registerWorktreeRoutes(app, { db, config: {} as Config }, status, new WorktreeCleanup(db, dir, status, terminals, async () => {}))
   const path = '/nowhere'
   const query = `?path=${encodeURIComponent(path)}`
   const options = { deleteBranch: false, archiveSessions: false, stopServices: false }
