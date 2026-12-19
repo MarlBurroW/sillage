@@ -17,6 +17,7 @@ import { SkillLibrary } from '../src/skill-library/store.js'
 import { registerSkillInstallRoutes } from '../src/http/routes/skill-installs.js'
 import { liveSessionContext } from '../src/agents/overview.js'
 import { transferTarget } from '../src/conversations/project-transfer.js'
+import { readableProjectsFilter } from '../src/projects/access.js'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
@@ -486,6 +487,42 @@ test('acting on other projects is project configuration, and reaches only what t
   const member = tool('c-member', 'list_sessions', { project: 'private' })
   assert.equal(member.isError, true)
   assert.match(member.content[0]!.text, /No project “private” accessible/)
+})
+
+test('reading projects: agent tools see what the interface shows the session account, and lose it with the interface', async (t) => {
+  const { db, dir, call, tool } = await harness(t)
+  db.insert(projects).values({ id: 'archived', name: 'archived', workspacePath: dir, ownerId: 'owner', visibility: 'shared', archivedAt: 1, createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'member-own', name: 'member-own', workspacePath: dir, ownerId: 'member', visibility: 'private', createdAt: 1 }).run()
+  db.insert(conversations).values({
+    id: 'c-admin', projectId: 'shared', userId: 'admin', agent: 'claude', title: 'admin', status: 'idle',
+    config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), createdAt: 1, updatedAt: 1,
+  } as typeof conversations.$inferInsert).run()
+
+  // `sillage-mcp.mjs` keeps its own SQL copy of the read rule (`visibleProjects`). Its project list
+  // must match the server's rule and the navigation list: owned or shared, archived left out, and
+  // nothing more for an administrator.
+  const expected = { admin: ['shared'], owner: ['private', 'shared'], member: ['member-own', 'shared'] }
+  for (const [user, ids] of Object.entries(expected)) {
+    const listed = [...tool(`c-${user}`, 'list_projects').content[0]!.text.matchAll(/\(id ([^)]+)\)/g)].map((match) => match[1]).sort()
+    const navigation = ((await call(user, 'GET', '/api/projects')).body as { id: string }[]).map((project) => project.id).sort()
+    const rule = db.select({ id: projects.id }).from(projects).where(readableProjectsFilter(user, { includeArchived: false })).all().map((row) => row.id).sort()
+    assert.deepEqual(listed, ids, user)
+    assert.deepEqual(navigation, ids, user)
+    assert.deepEqual(rule, ids, user)
+  }
+
+  // A session already running in a project loses it when the owner stops sharing it, on both sides.
+  for (const user of ['owner', 'member']) {
+    assert.equal((await call(user, 'GET', '/api/projects/shared/folders')).status, 200, user)
+    assert.equal(tool(`c-${user}`, 'list_project_folders').isError, undefined, user)
+  }
+  db.update(projects).set({ visibility: 'private' }).where(eq(projects.id, 'shared')).run()
+  assert.equal((await call('member', 'GET', '/api/projects/shared/folders')).code, 'project_not_found')
+  const refused = tool('c-member', 'list_project_folders')
+  assert.equal(refused.isError, true)
+  assert.match(refused.content[0]!.text, /unavailable to this session/)
+  assert.equal((await call('owner', 'GET', '/api/projects/shared/folders')).status, 200)
+  assert.equal(tool('c-owner', 'list_project_folders').isError, undefined)
 })
 
 test('only project owners manage attached folders, and every viewer may edit their files', async t => {

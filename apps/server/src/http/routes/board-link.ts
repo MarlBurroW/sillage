@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import { boardLinks, cardIssues, cards, projects, users, writeTransaction, type ProjectRow } from '@sillage/db'
+import { boardLinks, cardIssues, cards, users, writeTransaction, type ProjectRow } from '@sillage/db'
 import {
   agentConfigSchema,
   boardLinkSettingsSchema,
@@ -12,6 +12,7 @@ import { hasLocalWork, parseHidden, type BoardSync } from '../../board/board-syn
 import type { AppContext } from '../context.js'
 import { conflict, forbidden, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
+import { requireReadableProject } from '../../projects/access.js'
 import { runGit } from '../../platform/git-runner.js'
 
 import { githubRepoFromRemote } from '../../git-credentials/github.js'
@@ -43,13 +44,7 @@ async function originRepo(workspacePath: string): Promise<string | null> {
  * configure or remove the link: it publishes through their GitHub identity.
  */
 export function registerBoardLinkRoutes(app: FastifyInstance, ctx: AppContext, board: BoardSync): void {
-  const loadProject = (projectId: string, userId: string): ProjectRow => {
-    const project = ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-    if (!project || (project.ownerId !== userId && project.visibility !== 'shared')) {
-      throw notFound('project_not_found', 'Project not found.')
-    }
-    return project
-  }
+  const loadProject = (projectId: string, userId: string): ProjectRow => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
   const requireOwner = (project: ProjectRow, userId: string) => {
     if (project.ownerId !== userId) {
       throw forbidden('board_link_owner_only', 'Only the project owner can link the board.')

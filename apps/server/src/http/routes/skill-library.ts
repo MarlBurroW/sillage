@@ -24,7 +24,7 @@ import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { assertScopeWriter } from '../scope-access.js'
-import { visibleProject } from './projects.js'
+import { findReadableProject, requireReadableProject } from '../../projects/access.js'
 
 /**
  * Skill library delivered to CLIs as native skills.
@@ -191,11 +191,8 @@ export function registerSkillLibraryRoutes(
  * write access and skill visibility.
  */
 export function skillAccess(ctx: AppContext, library: SkillLibrary) {
-  const requireVisibleProject = (projectId: string, user: UserRow) => {
-    const project = visibleProject(ctx, projectId, user.id)
-    if (!project) throw notFound('project_not_found', 'Project not found.')
-    return project
-  }
+  const requireVisibleProject = (projectId: string, user: UserRow) =>
+    requireReadableProject(ctx.db, projectId, user.id, { archived: 'include' })
 
   /** The scope rule shared with instructions, memory and MCP servers (`scope-access.ts`). */
   const assertCanWrite = (user: UserRow, scope: LibrarySkillScope, projectId: string | null): void => {
@@ -205,7 +202,7 @@ export function skillAccess(ctx: AppContext, library: SkillLibrary) {
   /** Project skills invisible to the caller are reported as nonexistent, not forbidden. */
   const requireSkill = (params: unknown, user: UserRow): LibrarySkillRow => {
     const row = library.row((params as { id: string }).id)
-    if (row.scope === 'project' && !visibleProject(ctx, row.projectId ?? '', user.id)) {
+    if (row.scope === 'project' && !findReadableProject(ctx.db, row.projectId ?? '', user.id, { archived: 'include' })) {
       throw notFound('skill_not_found', 'Unknown skill.')
     }
     return row

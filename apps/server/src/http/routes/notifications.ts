@@ -13,7 +13,7 @@ import {
 } from '@sillage/protocol'
 import type { NotificationActions } from '../../notifications/actions.js'
 import type { Notifications } from '../../notifications/dispatcher.js'
-import { readableProject } from '../../scheduler/tasks.js'
+import { requireReadableProject } from '../../projects/access.js'
 import type { AppContext } from '../context.js'
 import { notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
@@ -42,7 +42,7 @@ export function registerNotificationRoutes(app: FastifyInstance, ctx: AppContext
     const { source, muted } = muteNotificationsBodySchema.parse(request.body)
     const task = ctx.db.select({ projectId: scheduledTasks.projectId }).from(scheduledTasks).where(eq(scheduledTasks.id, source.id)).get()
     if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
-    readableProject(ctx.db, task.projectId, user.id)
+    requireReadableProject(ctx.db, task.projectId, user.id, { archived: 'include' })
     notifications.setMute(user.id, source, muted)
     return reply.code(204).send()
   })

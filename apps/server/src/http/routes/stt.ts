@@ -9,9 +9,9 @@ import { projectLexicon, voiceChat, type ChatCall, type Lexicon } from '../../st
 import { transcribe } from '../../stt/provider.js'
 import { clientFor } from '../../voice/clients.js'
 import type { AppContext } from '../context.js'
-import { badRequest, notFound } from '../errors.js'
+import { badRequest } from '../errors.js'
 import { requireUser } from '../require-user.js'
-import { visibleProject } from './projects.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 const LEXICON_WAIT_MS = 300
 
@@ -62,9 +62,7 @@ export function registerSttRoutes(
   /** What a project calls its things. Its lexicon may still be on its way. */
   async function vocabulary(projectId: string | null | undefined, userId: string, language: string, chat: ChatCall | null): Promise<{ branch: string | null; pending: Promise<Lexicon | null> }> {
     if (!projectId) return { branch: null, pending: Promise.resolve(null) }
-    const project = visibleProject(ctx, projectId, userId)
-    // The same rule as elsewhere: inaccessible projects are 'not found'.
-    if (!project) throw notFound('project_not_found', 'Project not found.')
+    const project = requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
     return {
       branch: await currentBranch(project.workspacePath),
       pending: chat ? projectLexicon(project, language, chat) : Promise.resolve(null),

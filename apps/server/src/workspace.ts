@@ -10,6 +10,7 @@ import { projects, worktrees, type ConversationRow, type Db } from '@sillage/db'
 import { MAX_UPLOAD_BYTES, type TreeEntryDto } from '@sillage/protocol'
 import { HttpError, notFound } from './http/errors.js'
 import { isUnder, samePath } from './agents/paths.js'
+import { requireReadableProject } from './projects/access.js'
 
 /**
  * Conversation working directory and boundaries for paths inside it.
@@ -38,11 +39,7 @@ export function conversationWorkspace(db: Db, conversationId: string, userId: st
  * `conversationWorkspace` for the project panel, where no conversation exists.
  */
 export function projectWorkspace(db: Db, projectId: string, userId: string): string {
-  const row = db.select().from(projects).where(eq(projects.id, projectId)).get()
-  if (!row || (row.ownerId !== userId && row.visibility !== 'shared')) {
-    throw notFound('project_not_found', 'Project not found.')
-  }
-  return row.workspacePath
+  return requireReadableProject(db, projectId, userId, { archived: 'include' }).workspacePath
 }
 
 /**

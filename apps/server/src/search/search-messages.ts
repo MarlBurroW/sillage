@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import type { Db } from '@sillage/db'
+import { readableConversationFilter } from '../conversations/access.js'
 import {
   SEARCH_MARK_CLOSE,
   SEARCH_MARK_OPEN,
@@ -31,7 +32,7 @@ interface Row {
   excerpt: string
 }
 
-/** Matching messages in conversations this account can view, of one project when `projectId` is given: the limit then applies inside it rather than being spent on other projects. Apply visibility within the query: private excerpts reaching HTTP would leak if downstream filtering were forgotten. Joining `conversations` also hides orphaned rows from FTS5's lack of cascades. Exclude archived conversations like navigation elsewhere in the interface. */
+/** Matching messages in conversations this account can view, of one project when `projectId` is given: the limit then applies inside it rather than being spent on other projects. Apply visibility within the query, with the conversation read rule itself (its tables are therefore not aliased): private excerpts reaching HTTP would leak if downstream filtering were forgotten. Joining `conversations` also hides orphaned rows from FTS5's lack of cascades. Exclude archived conversations like navigation elsewhere in the interface. */
 export function searchMessages(
   db: Db,
   userId: string,
@@ -44,20 +45,20 @@ export function searchMessages(
 
   const rows = db.all<Row>(sql`
     SELECT m.conversation_id AS conversationId,
-           c.project_id AS projectId,
-           c.title AS conversationTitle,
-           c.agent AS agent,
+           conversations.project_id AS projectId,
+           conversations.title AS conversationTitle,
+           conversations.agent AS agent,
            m.seq AS seq,
            m.role AS role,
            m.ts AS ts,
            snippet(search_messages, 0, ${SEARCH_MARK_OPEN}, ${SEARCH_MARK_CLOSE}, '...', 12) AS excerpt
     FROM search_messages AS m
-    JOIN conversations AS c ON c.id = m.conversation_id
-    LEFT JOIN projects AS p ON p.id = c.project_id
+    JOIN conversations ON conversations.id = m.conversation_id
+    LEFT JOIN projects ON projects.id = conversations.project_id
     WHERE search_messages MATCH ${match}
-      AND c.archived_at IS NULL
-      AND (${projectId ?? null} IS NULL OR c.project_id = ${projectId ?? null})
-      AND ((c.project_id IS NULL AND c.user_id = ${userId}) OR p.owner_id = ${userId} OR p.visibility = 'shared')
+      AND conversations.archived_at IS NULL
+      AND (${projectId ?? null} IS NULL OR conversations.project_id = ${projectId ?? null})
+      AND ${readableConversationFilter(userId)}
     ORDER BY bm25(search_messages)
     LIMIT ${limit}
   `)

@@ -1,6 +1,6 @@
 import { and, count, eq, isNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import { conversations, projects, worktreeKeptFiles, worktrees, type ProjectRow } from '@sillage/db'
+import { conversations, worktreeKeptFiles, worktrees, type ProjectRow } from '@sillage/db'
 import {
   createWorktreeBodySchema,
   worktreeBulkCleanupBodySchema,
@@ -19,6 +19,7 @@ import type { WorktreeStatusService } from '../../worktrees/status-service.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 /** Sillage manages worktrees instead of delegating to `claude --worktree`: Codex has no equivalent, and listing and cleaning them requires knowing their locations anyway. Management is therefore identical for both CLIs. */
 export function registerWorktreeRoutes(
@@ -27,14 +28,7 @@ export function registerWorktreeRoutes(
   worktreeStatus: WorktreeStatusService,
   cleanup: WorktreeCleanup,
 ): void {
-  const loadProject = (projectId: string, userId: string): ProjectRow => {
-    const project = ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-    if (!project) throw notFound('project_not_found', 'Project not found.')
-    if (project.ownerId !== userId && project.visibility !== 'shared') {
-      throw notFound('project_not_found', 'Project not found.')
-    }
-    return project
-  }
+  const loadProject = (projectId: string, userId: string): ProjectRow => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
 
   const toDto = async (row: typeof worktrees.$inferSelect): Promise<WorktreeDto> => {
     const [usage] = ctx.db

@@ -6,7 +6,7 @@ import {
 } from '@sillage/protocol'
 import { TerminalError, type TerminalManager, type TerminalSubscriber } from '../terminals/terminal-manager.js'
 import type { AppContext } from '../http/context.js'
-import { visibleProject } from '../http/routes/projects.js'
+import { findReadableProject } from '../projects/access.js'
 import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
 
 /** WebSocket ping cadence: a peer that misses two is gone and its socket closed. */
@@ -29,7 +29,7 @@ export function registerTerminalHub(
       }
 
       const projectId = request.params.id
-      if (!visibleProject(ctx, projectId, user.id)) {
+      if (!findReadableProject(ctx.db, projectId, user.id, { archived: 'include' })) {
         socket.close(4404, 'not_found')
         return
       }

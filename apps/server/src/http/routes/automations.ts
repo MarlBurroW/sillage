@@ -1,7 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { publicUrlOf } from '../../settings/app-settings.js'
-import { automationDeliveries, projects, scheduledTasks, type ScheduledTaskRow } from '@sillage/db'
+import { automationDeliveries, scheduledTasks, type ScheduledTaskRow } from '@sillage/db'
 import {
   replayWebhookBodySchema,
   summarizeEvent,
@@ -34,6 +34,7 @@ import type { AppContext } from '../context.js'
 import { forbidden, notFound } from '../errors.js'
 import { createHmac } from 'node:crypto'
 import { requireUser } from '../require-user.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 /** Public address prefix, exempt from session authentication. */
 export const HOOKS_PREFIX = '/api/hooks/'
@@ -43,13 +44,7 @@ export function registerAutomationRoutes(app: FastifyInstance, ctx: AppContext, 
   // Read on every call: configuration may be missing at registration time.
   const publicUrl = () => publicUrlOf(ctx.db, ctx.config)
 
-  const loadProject = (projectId: string, userId: string) => {
-    const project = ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-    if (!project || (project.ownerId !== userId && project.visibility !== 'shared')) {
-      throw notFound('project_not_found', 'Project not found.')
-    }
-    return project
-  }
+  const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
 
   const loadTask = (taskId: string, userId: string, write: boolean): ScheduledTaskRow => {
     const task = ctx.db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()

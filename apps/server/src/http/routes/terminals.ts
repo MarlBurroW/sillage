@@ -7,7 +7,7 @@ import { TerminalError, type TerminalManager } from '../../terminals/terminal-ma
 import type { AppContext } from '../context.js'
 import { HttpError } from '../errors.js'
 import { requireUser } from '../require-user.js'
-import { visibleProject } from './projects.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 /** Terminal lifecycle; output uses a dedicated socket. Project-scoped rather than conversation-scoped: a pty is a process in a directory, and conversations merely supply the default directory when opening one. One list per project ensures archived conversations hide nothing. Any project viewer may open terminals, like the rest of the panel. This deliberate, documented choice allows arbitrary commands as the daemon's Unix user across the whole machine, beyond the workspace. */
 export function registerTerminalRoutes(
@@ -16,11 +16,7 @@ export function registerTerminalRoutes(
   sessions: SessionManager,
   terminals: TerminalManager,
 ): void {
-  const guard = (projectId: string, userId: string) => {
-    const project = visibleProject(ctx, projectId, userId)
-    if (!project) throw new HttpError(404, 'project_not_found', 'Project not found.')
-    return project
-  }
+  const guard = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
 
   const liveWorktree = (projectId: string, path: string) =>
     ctx.db

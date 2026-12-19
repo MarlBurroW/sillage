@@ -7,6 +7,7 @@ import { controlServiceApp, scanServiceApps, serviceAppRunning, type ServiceApp 
 import { processOrigins, type ProcessOrigins } from './origins.js'
 import { readProcessHost } from './ownership.js'
 import { anyProcessAlive, scanServiceProcesses, stopServiceProcess, terminateMembers, type ServiceProcess } from './processes.js'
+import { canReadProject } from '../projects/access.js'
 
 /** Stops a background task through the conversation's CLI; false when no live CLI knows it. */
 export type CliTaskStopper = (conversationId: string, taskId: string) => Promise<boolean>
@@ -81,7 +82,7 @@ export function serviceView(ctx: Pick<AppContext, 'db' | 'config'>): ServiceView
       const personal = origin?.conversationId && allConversations.get(origin.conversationId)
       if (personal && personal.projectId === null) return personal.userId === userId ? { project: null, conversation: personal } : null
       const project = allProjects.find((candidate) => candidate.id === origin?.projectId)
-      if (project ? project.ownerId !== userId && project.visibility !== 'shared' : !isAdmin) return null
+      if (project ? !canReadProject(project, userId) : !isAdmin) return null
       const conversation = origin?.conversationId && allConversations.get(origin.conversationId)
       const linked = conversation && conversation.projectId === project?.id ? conversation : null
       return { project: project ?? null, conversation: linked || null }

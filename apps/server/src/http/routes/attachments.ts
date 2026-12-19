@@ -10,6 +10,7 @@ import type { AttachmentStore } from '../../attachments/store.js'
 import { badRequest, forbidden, notFound } from '../errors.js'
 import { parseRange } from '../range.js'
 import { requireUser } from '../require-user.js'
+import { canReadProject } from '../../projects/access.js'
 
 /** Browser-displayable types served unchanged; audio and video play in the conversation. */
 const INLINE_DISPOSITION = /^image\/|^audio\/|^video\/|^text\/plain$|^application\/pdf$/
@@ -53,7 +54,7 @@ export function registerAttachmentRoutes(app: FastifyInstance, store: Attachment
       const project = ctx.db.select({ ownerId: projects.ownerId, visibility: projects.visibility })
         .from(cards).innerJoin(projects, eq(cards.projectId, projects.id))
         .where(eq(cards.id, row.cardId)).get()
-      if (!project || (project.ownerId !== user.id && project.visibility !== 'shared')) {
+      if (!project || !canReadProject(project, user.id)) {
         throw notFound('attachment_not_found', 'Attachment not found.')
       }
     } else if (row.userId !== user.id) throw forbidden('attachment_forbidden', 'This attachment is not yours.')

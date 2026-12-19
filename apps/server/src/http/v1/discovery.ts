@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { projects, worktrees } from '@sillage/db'
 import {
@@ -15,6 +15,7 @@ import type { AppContext } from '../context.js'
 import { readExecutionPolicy } from '../../auth/api-tokens.js'
 import { allowedModels } from './execution-policy.js'
 import { requireScope } from '../require-user.js'
+import { readableProjectsFilter } from '../../projects/access.js'
 
 /**
  * The two discovery calls: clients make them once, then cache their results.
@@ -37,8 +38,7 @@ export function registerDiscoveryRoutes(
       .from(projects)
       .where(
         and(
-          isNull(projects.archivedAt),
-          or(eq(projects.ownerId, user.id), eq(projects.visibility, 'shared')),
+          readableProjectsFilter(user.id, { includeArchived: false }),
           allowed.length > 0 ? inArray(projects.id, allowed) : undefined,
         ),
       )

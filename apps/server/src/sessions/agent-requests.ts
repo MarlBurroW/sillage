@@ -68,6 +68,7 @@ import { describeError, Refusal, topicParam, type Requester } from './agent-requ
 import { describePreview } from './agent-requests-previews.js'
 import { WorktreeRequests } from './agent-requests-worktrees.js'
 import { setConversationTopic } from '../topics/topics.js'
+import { canReadProject } from '../projects/access.js'
 
 export { launchRefusal, MAX_LAUNCH_DEPTH, MAX_LAUNCH_PROMPT_CHARS } from './agent-requests-launch.js'
 export { matchEffort, matchModel } from './agent-requests-models.js'
@@ -330,7 +331,7 @@ export class AgentRequests {
         if (!conversation || conversation.projectId !== null) throw new Refusal('This action requires a personal discussion.')
         const query = typeof payload.query === 'string' ? payload.query.trim() : ''
         if (query.length < 2) throw new Refusal('Provide at least two characters to search for.')
-        const accessible = this.ctx.db.select().from(projects).all().filter(project => (project.ownerId === userId || project.visibility === 'shared') && (!request.projectId || project.id === request.projectId))
+        const accessible = this.ctx.db.select().from(projects).all().filter(project => canReadProject(project, userId) && (!request.projectId || project.id === request.projectId))
         const results = []
         for (const project of accessible.slice(0, 30)) {
           const found = await searchTree(project.workspacePath, query)
@@ -407,7 +408,7 @@ export class AgentRequests {
       }
       if (!request.projectId) throw new Refusal('Select a target project for this action.')
       const project = this.ctx.db.select().from(projects).where(eq(projects.id, request.projectId)).get()
-      if (!project || (project.ownerId !== userId && project.visibility !== 'shared')) throw new Refusal('The target project is unavailable to this account.')
+      if (!project || !canReadProject(project, userId)) throw new Refusal('The target project is unavailable to this account.')
       // An archived project is dormant: the scheduler, automations and the API leave it alone, and
       // so do other sessions. A session inside it keeps working there, since archiving did not stop it.
       if (project.archivedAt !== null && conversation?.projectId !== project.id) {
@@ -573,7 +574,7 @@ export class AgentRequests {
       }
       const allowed = allowedProjectIds(token)
       const project = this.ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-      if (!project || project.archivedAt !== null || (project.ownerId !== user.id && project.visibility !== 'shared') ||
+      if (!project || project.archivedAt !== null || !canReadProject(project, user.id) ||
         (allowed.length > 0 && !allowed.includes(project.id))) throw new Refusal('The API token cannot access this project.')
     }
 

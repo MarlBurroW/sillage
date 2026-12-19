@@ -9,17 +9,15 @@ import {
   writeMemoryFile,
 } from '../../memory/store.js'
 import type { AppContext } from '../context.js'
-import { badRequest, notFound } from '../errors.js'
+import { badRequest } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { assertScopeWriter, canWriteScope } from '../scope-access.js'
-import { visibleProject } from './projects.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 /** Project memory read and edited through the interface. Members can read it and owners can edit it, like instructions. Agents write directly instead: Claude through the directory, Codex through the MCP server. */
 export function registerMemoryRoutes(app: FastifyInstance, ctx: AppContext): void {
   const requireProject = (projectId: string, user: UserRow): ProjectRow => {
-    const project = visibleProject(ctx, projectId, user.id)
-    if (!project) throw notFound('project_not_found', 'Project not found.')
-    return project
+    return requireReadableProject(ctx.db, projectId, user.id, { archived: 'include' })
   }
 
   const requireFile = (params: unknown): string => {

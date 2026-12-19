@@ -2,15 +2,18 @@ import { and, eq, isNull, or } from 'drizzle-orm'
 import { conversations, projects, type Db } from '@sillage/db'
 import type { ConversationMetrics, ConversationStatus } from '@sillage/protocol'
 import { notFound } from '../http/errors.js'
+import { readableProjectsFilter } from '../projects/access.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
 import { statusSnapshot } from '../sessions/session-journal.js'
 
-/** Apply after a LEFT JOIN on projects: a personal discussion is visible only to its account. */
+/**
+ * Apply after a LEFT JOIN on projects: a personal discussion is visible only to its account, a
+ * project conversation to whoever reads its project, archived or not.
+ */
 export function readableConversationFilter(userId: string) {
   return or(
     and(isNull(conversations.projectId), eq(conversations.userId, userId)),
-    eq(projects.ownerId, userId),
-    eq(projects.visibility, 'shared'),
+    readableProjectsFilter(userId, { includeArchived: true }),
   )
 }
 

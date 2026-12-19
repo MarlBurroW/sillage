@@ -1,6 +1,6 @@
 import { deleteProject } from '../../projects/delete.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
-import { and, asc, count, eq, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { cards, conversations, projectFolders, projectImages, projectPins, projects, users, writeTransaction } from '@sillage/db'
 import {
@@ -42,22 +42,9 @@ import { assertUsableWorkspace, canonicalMainFolder, resolveProjectFolderPaths }
 import { attachProjectFolder, listProjectFolders } from '../../projects/folders.js'
 import { samePath } from '../../agents/paths.js'
 import { assertScopeWriter } from '../scope-access.js'
+import { readableProjectsFilter, requireReadableProject } from '../../projects/access.js'
 import { assertFreeDestination, createProject, insertProject } from '../../projects/create.js'
 import { readProjectAgentTools } from '../../agents/agent-tools.js'
-
-/** Users see projects they own or that are shared. Only owners can edit or delete them. */
-export function visibilityFilter(userId: string) {
-  return or(eq(projects.ownerId, userId), eq(projects.visibility, 'shared'))
-}
-
-/** Project if visible to this user, for routes defined elsewhere. */
-export function visibleProject(ctx: AppContext, projectId: string, userId: string) {
-  return ctx.db
-    .select()
-    .from(projects)
-    .where(and(eq(projects.id, projectId), visibilityFilter(userId)))
-    .get()
-}
 
 export function registerProjectRoutes(
   app: FastifyInstance,
@@ -67,17 +54,10 @@ export function registerProjectRoutes(
   terminals: TerminalManager,
   sessions?: SessionManager,
 ): void {
-  const loadVisibleProject = async (projectId: string, userId: string) => {
-    const row = (
-      await ctx.db
-        .select()
-        .from(projects)
-        .where(and(eq(projects.id, projectId), visibilityFilter(userId)))
-        .limit(1)
-    )[0]
-    if (!row) throw notFound('project_not_found', 'Project not found.')
-    return row
-  }
+  // Users see projects they own or that are shared; only owners edit or delete them. An archived
+  // project stays reachable here: unarchiving it goes through PATCH.
+  const loadVisibleProject = (projectId: string, userId: string) =>
+    requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
 
   app.get('/api/projects', async (request) => {
     const user = requireUser(request)
@@ -104,11 +84,7 @@ export function registerProjectRoutes(
         conversations,
         and(eq(conversations.projectId, projects.id), isNull(conversations.archivedAt)),
       )
-      .where(
-        includeArchived
-          ? visibilityFilter(user.id)
-          : and(visibilityFilter(user.id), isNull(projects.archivedAt)),
-      )
+      .where(readableProjectsFilter(user.id, { includeArchived }))
       .groupBy(projects.id)
       // Names break position ties: before any reordering all positions are zero,
       // preserving the original alphabetical order.
@@ -167,7 +143,7 @@ export function registerProjectRoutes(
   app.get('/api/projects/:id/folders', async request => {
     const { id } = request.params as { id: string }
     const user = requireUser(request)
-    await loadVisibleProject(id, user.id)
+    loadVisibleProject(id, user.id)
     return listProjectFolders(ctx.db, id)
   })
 
@@ -296,7 +272,7 @@ export function registerProjectRoutes(
       ctx.db
         .select({ id: projects.id })
         .from(projects)
-        .where(visibilityFilter(user.id))
+        .where(readableProjectsFilter(user.id, { includeArchived: true }))
         .all()
         .map((row) => row.id),
     )
@@ -319,7 +295,7 @@ export function registerProjectRoutes(
     const { id } = request.params as { id: string }
     const body = updateProjectBodySchema.parse(request.body)
 
-    const project = await loadVisibleProject(id, user.id)
+    const project = loadVisibleProject(id, user.id)
     if (project.ownerId !== user.id) {
       throw forbidden('project_edit_forbidden', 'Only the owner can modify this project.')
     }
@@ -378,7 +354,7 @@ export function registerProjectRoutes(
   app.put('/api/projects/:id/pin', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    await loadVisibleProject(id, user.id)
+    loadVisibleProject(id, user.id)
 
     ctx.db
       .insert(projectPins)
@@ -392,7 +368,7 @@ export function registerProjectRoutes(
   app.delete('/api/projects/:id/pin', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    await loadVisibleProject(id, user.id)
+    loadVisibleProject(id, user.id)
 
     ctx.db
       .delete(projectPins)
@@ -405,7 +381,7 @@ export function registerProjectRoutes(
   app.get('/api/projects/:id/image', async (request, reply) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    await loadVisibleProject(id, user.id)
+    loadVisibleProject(id, user.id)
 
     const image = readProjectImage(ctx.db, id)
     if (!image) throw notFound('project_image_not_found', 'This project has no image.')
@@ -426,7 +402,7 @@ export function registerProjectRoutes(
   app.put('/api/projects/:id/image', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const project = await loadVisibleProject(id, user.id)
+    const project = loadVisibleProject(id, user.id)
     if (project.ownerId !== user.id) {
       throw forbidden('project_edit_forbidden', 'Only the owner can modify this project.')
     }
@@ -456,7 +432,7 @@ export function registerProjectRoutes(
   app.delete('/api/projects/:id/image', async (request, reply) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const project = await loadVisibleProject(id, user.id)
+    const project = loadVisibleProject(id, user.id)
     if (project.ownerId !== user.id) {
       throw forbidden('project_edit_forbidden', 'Only the owner can modify this project.')
     }
@@ -479,7 +455,7 @@ export function registerProjectRoutes(
   app.get('/api/projects/:id/branches', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const project = await loadVisibleProject(id, user.id)
+    const project = loadVisibleProject(id, user.id)
 
     const git = await readGitStatus(project.workspacePath)
     if (!git) return { branches: [], current: null }

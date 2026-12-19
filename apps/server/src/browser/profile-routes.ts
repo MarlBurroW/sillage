@@ -24,7 +24,7 @@ import type { AppContext } from '../http/context.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { forbidden, HttpError, notFound } from '../http/errors.js'
 import { requireUser } from '../http/require-user.js'
-import { visibleProject } from '../http/routes/projects.js'
+import { findReadableProject, requireReadableProject } from '../projects/access.js'
 import { assertScopeWriter } from '../http/scope-access.js'
 import { BrowserLaunchError } from './chromium.js'
 import { fromCookieFile, toCookieFile } from './cookie-files.js'
@@ -44,7 +44,7 @@ export function browserProfileAccess(ctx: AppContext, user: Pick<UserRow, 'id'>,
     const own = row.ownerId === user.id
     return { use: own, edit: own }
   }
-  const project = visibleProject(ctx, row.projectId, user.id)
+  const project = findReadableProject(ctx.db, row.projectId, user.id, { archived: 'include' })
   return { use: project !== undefined, edit: project?.ownerId === user.id }
 }
 
@@ -91,7 +91,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
   app.get<{ Querystring: { projectId?: string } }>('/api/browser-profiles', async (request): Promise<BrowserProfileListDto> => {
     const user = requireUser(request)
     const projectId = request.query.projectId
-    if (projectId && !visibleProject(ctx, projectId, user.id)) throw notFound('project_not_found', 'Project not found.')
+    if (projectId) requireReadableProject(ctx.db, projectId, user.id, { archived: 'include' })
     const rows = ctx.db.select().from(browserProfiles)
       .where(projectId ? eq(browserProfiles.projectId, projectId) : and(isNull(browserProfiles.projectId), eq(browserProfiles.ownerId, user.id)))
       .orderBy(asc(browserProfiles.name))

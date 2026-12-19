@@ -3,7 +3,7 @@ import { explorerFolders, projectFolders, projects, type Db } from '@sillage/db'
 import type { TreeScope } from '@sillage/protocol'
 import { personalWorkspace } from '../../conversations/personal-workspaces.js'
 import { conversationWorkspace, projectWorkspace } from '../../workspace.js'
-import { visibilityFilter } from './projects.js'
+import { readableProjectsFilter } from '../../projects/access.js'
 import { notFound } from '../errors.js'
 import { assertOutsideFilesAllowed } from '../../outside-files.js'
 
@@ -22,7 +22,7 @@ export const workspaceScope = {
     cwdOf(db, id, userId) {
       const row = db.select({ path: projectFolders.path }).from(projectFolders)
         .innerJoin(projects, eq(projects.id, projectFolders.projectId))
-        .where(and(eq(projectFolders.id, id), visibilityFilter(userId))).get()
+        .where(and(eq(projectFolders.id, id), readableProjectsFilter(userId, { includeArchived: true }))).get()
       if (!row) throw notFound('workspace_not_found', 'Directory not found.')
       return row.path
     },

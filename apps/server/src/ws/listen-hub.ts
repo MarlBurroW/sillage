@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type { WebSocket } from 'ws'
 import { listenClientMessageSchema, spokenLanguageSchema, type ListenServerMessage } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
-import { visibleProject } from '../http/routes/projects.js'
+import { findReadableProject } from '../projects/access.js'
 import type { SecretStore } from '../secrets/store.js'
 import { projectLexicon, voiceChat } from '../stt/lexicon.js'
 import { clientFor } from '../voice/clients.js'
@@ -32,7 +32,7 @@ export function registerListenHub(app: FastifyInstance, ctx: AppContext, secrets
       const language = spokenLanguageSchema.catch('en').parse(request.query.language)
       let terms: string[] = []
       // Written by a model the first time, which takes seconds: the sentences after that profit from it.
-      const project = visibleProject(ctx, request.query.projectId ?? '', user.id)
+      const project = findReadableProject(ctx.db, request.query.projectId ?? '', user.id, { archived: 'include' })
       // ElevenLabs charges more for a vocabulary.
       const chat = client.provider !== 'elevenlabs' && project ? voiceChat(ctx.db, secrets) : null
       if (project && chat) projectLexicon(project, language, chat).then((lexicon) => { terms = lexicon?.written ?? [] }, () => {})

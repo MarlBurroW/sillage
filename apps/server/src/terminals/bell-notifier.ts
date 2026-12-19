@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { projects } from '@sillage/db'
 import { terminalPath } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
-import { visibleProject } from '../http/routes/projects.js'
+import { findReadableProject } from '../projects/access.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { TerminalBell } from './terminal-manager.js'
 
@@ -20,7 +20,7 @@ export function notifyTerminalBells(ctx: AppContext, notifications: Notification
       .get()
     if (!project) return
     // The opener may have left a shared project since.
-    const recipient = bell.openedBy && visibleProject(ctx, bell.projectId, bell.openedBy) ? bell.openedBy : project.ownerId
+    const recipient = bell.openedBy && findReadableProject(ctx.db, bell.projectId, bell.openedBy, { archived: 'include' }) ? bell.openedBy : project.ownerId
     const { terminal } = bell
     void notifications
       .dispatch(recipient, {

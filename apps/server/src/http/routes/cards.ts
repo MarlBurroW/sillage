@@ -41,6 +41,7 @@ import { createCard, readNotes, updateCard } from '../../board/cards.js'
 import { linkCards, listCardRelations, unlinkCards } from '../../board/card-relations.js'
 import { createTag, deleteTag, loadTag, mergeTags, readTagCatalog, setCardTags, tagsOfCards, updateTag } from '../../board/card-tags.js'
 import { assertTopicInProject } from '../../topics/topics.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 const MENTION_LIMIT = 20
 
@@ -60,14 +61,7 @@ export function registerCardRoutes(
   /** Optional in tests that do not use it; the board remains disconnected. */
   board?: BoardSync,
 ): void {
-  const loadProject = (projectId: string, userId: string): ProjectRow => {
-    const project = ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-    if (!project) throw notFound('project_not_found', 'Project not found.')
-    if (project.ownerId !== userId && project.visibility !== 'shared') {
-      throw notFound('project_not_found', 'Project not found.')
-    }
-    return project
-  }
+  const loadProject = (projectId: string, userId: string): ProjectRow => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
 
   const loadCard = (cardId: string, userId: string): { card: CardRow; project: ProjectRow } => {
     const card = ctx.db.select().from(cards).where(eq(cards.id, cardId)).get()

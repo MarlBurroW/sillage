@@ -11,7 +11,7 @@ import { badRequest, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import type { AppContext } from '../context.js'
 import { conversationToDto } from './conversations.js'
-import { visibleProject } from './projects.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 const accountQuery = z.object({ account: z.string().uuid().optional() })
 
@@ -33,11 +33,7 @@ export function registerNativeSessionImportRoutes(app: FastifyInstance, ctx: App
 
 function registerImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: SessionManager, agent: AgentKind, source: NativeSessionSource): void {
   const importing = new Set<string>()
-  const projectFor = (id: string, userId: string): ProjectRow => {
-    const row = visibleProject(ctx, id, userId)
-    if (!row) throw notFound('project_not_found', 'Project not found.')
-    return row
-  }
+  const projectFor = (id: string, userId: string): ProjectRow => requireReadableProject(ctx.db, id, userId, { archived: 'include' })
   // Sessions already behind a conversation, Sillage's own included.
   const linked = () => new Set(ctx.db.select({ id: conversations.agentSessionId }).from(conversations).where(eq(conversations.agent, agent)).all().map((row) => row.id))
   /**

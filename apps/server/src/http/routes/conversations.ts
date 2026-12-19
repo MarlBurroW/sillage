@@ -70,6 +70,7 @@ import type { SessionManager } from '../../sessions/session-manager.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
+import { requireReadableProject } from '../../projects/access.js'
 import { detach } from '../../detach.js'
 
 /** Replay page limits (`EventLog.readForReplay`). Every page costs a round trip and clients load sequentially; 500-event pages required 147 requests for the largest conversation. Byte limits bound database payloads and daemon memory; row limits bound the preceding listing. Keep the cap at 16 MB: the largest conversations replay below 96 MB in a constrained heap, whereas old 500-event pages exceeded 128 MB. Larger pages save a few round trips at the expense of memory also needed by active sessions. */
@@ -275,11 +276,7 @@ export function registerConversationRoutes(
     const { id } = request.params as { id: string }
     const includeArchived = (request.query as { archived?: string }).archived === '1'
 
-    const project = ctx.db.select().from(projects).where(eq(projects.id, id)).get()
-    if (!project) throw notFound('project_not_found', 'Project not found.')
-    if (project.ownerId !== user.id && project.visibility !== 'shared') {
-      throw notFound('project_not_found', 'Project not found.')
-    }
+    requireReadableProject(ctx.db, id, user.id, { archived: 'include' })
 
     const rows = ctx.db
       .select({
@@ -332,8 +329,7 @@ export function registerConversationRoutes(
       throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
     }
     if (id) {
-      const project = ctx.db.select().from(projects).where(eq(projects.id, id)).get()
-      if (!project || (project.ownerId !== user.id && project.visibility !== 'shared')) throw notFound('project_not_found', 'Project not found.')
+      requireReadableProject(ctx.db, id, user.id, { archived: 'include' })
     } else if (body.worktreeId || body.cardId) {
       throw badRequest('personal_project_target', 'Personal discussions cannot use a project worktree or card.')
     }
@@ -408,10 +404,7 @@ export function registerConversationRoutes(
     const { id } = request.params as { id: string }
     const body = reorderConversationsBodySchema.parse(request.body)
 
-    if (id) {
-      const project = ctx.db.select().from(projects).where(eq(projects.id, id)).get()
-      if (!project || (project.ownerId !== user.id && project.visibility !== 'shared')) throw notFound('project_not_found', 'Project not found.')
-    }
+    if (id) requireReadableProject(ctx.db, id, user.id, { archived: 'include' })
 
     const known = new Set(
       ctx.db
