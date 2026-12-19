@@ -17,12 +17,27 @@ import {
   USER_BROWSER_LINK_BROWSER_PATH,
   USER_BROWSER_PROOF_LABELS,
   USER_BROWSER_PROTOCOL_VERSION,
+  type UserBrowserMethod,
+  type UserBrowserOwner,
+  type UserBrowserReleaseReason,
+  type UserBrowserRequests,
+  type UserBrowserTab,
   type UserBrowserTheme,
 } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { DbDeviceStore, EnrollmentTickets, MemoryDeviceStore, TICKET_TTL_MS } from '../src/user-browser/devices.js'
 import { createUserBrowserHub, userBrowserMcpServer, userBrowserNote } from '../src/user-browser/service.js'
 import { composeEngine } from '../../browser-extension/scripts/engine.mjs'
+import {
+  EXTENSION_PATH,
+  PROOF_LABELS,
+  PROTOCOL_VERSION,
+  type Owner,
+  type ReleaseReason,
+  type Request,
+  type TabInfo,
+  type Theme,
+} from '../../browser-extension/src/protocol.js'
 import { CLOSE, UserBrowserHub } from '../src/user-browser/hub.js'
 import { isExtensionHandshake } from '../src/http/extension-origin.js'
 import { userBrowserTheme } from '../src/user-browser/theme.js'
@@ -47,12 +62,34 @@ test('the socket lets in the store extension, and the one before it so it hears 
   assert.equal(isExtensionHandshake(upgrade()), false)
 })
 
-test('the extension copy of the wire contract agrees with the protocol package', async () => {
-  const source = await readFile(join(extension, 'src/protocol.ts'), 'utf8')
-  assert.match(source, new RegExp(`PROTOCOL_VERSION = ${USER_BROWSER_PROTOCOL_VERSION}\\b`))
-  assert.ok(source.includes(`EXTENSION_PATH = '${USER_BROWSER_EXTENSION_PATH}'`))
-  assert.ok(source.includes(`extension: '${USER_BROWSER_PROOF_LABELS.extension}'`))
-  assert.ok(source.includes(`daemon: '${USER_BROWSER_PROOF_LABELS.daemon}'`))
+/**
+ * The extension compiles without a bundler, so `src/protocol.ts` copies the wire types by hand.
+ * These aliases hold the copy to the protocol package when `pnpm typecheck` compiles the tests:
+ * one turns `false`, and fails, as soon as a field, a method or a reason drifts. Mutual
+ * assignability, the `agent-config.ts` pattern, lets an optional field on one side only through,
+ * so `Same` compares the keys as well.
+ */
+type Exactly<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+type Same<A, B> = Exactly<A, B> extends true ? Exactly<keyof A, keyof B> : false
+type AssertTrue<T extends true> = T
+/** One property per method, so a failure names the method whose parameters drifted. */
+type AssertAllTrue<T extends Record<string, true>> = T
+
+type DaemonRequest = { [M in UserBrowserMethod]: { id: number; method: M; params: UserBrowserRequests[M]['params'] } }[UserBrowserMethod]
+type ExtensionParams<M> = Extract<Request, { method: M }>['params']
+
+export type ExtensionMethodsMatch = AssertTrue<Exactly<Request['method'], UserBrowserMethod>>
+export type ExtensionRequestsMatch = AssertTrue<Exactly<Request, DaemonRequest>>
+export type ExtensionParamsMatch = AssertAllTrue<{ [M in UserBrowserMethod]: Same<ExtensionParams<M>, UserBrowserRequests[M]['params']> }>
+export type ExtensionOwnerMatches = AssertTrue<Same<Owner, UserBrowserOwner>>
+export type ExtensionTabMatches = AssertTrue<Same<TabInfo, UserBrowserTab>>
+export type ExtensionThemeMatches = AssertTrue<Same<Theme, UserBrowserTheme>>
+export type ExtensionReleaseReasonMatches = AssertTrue<Exactly<ReleaseReason, UserBrowserReleaseReason>>
+
+test('the extension copy of the wire contract agrees with the protocol package', () => {
+  assert.equal(PROTOCOL_VERSION, USER_BROWSER_PROTOCOL_VERSION)
+  assert.equal(EXTENSION_PATH, USER_BROWSER_EXTENSION_PATH)
+  assert.deepEqual(PROOF_LABELS, USER_BROWSER_PROOF_LABELS)
 })
 
 test('enrollment tickets work once and expire', () => {

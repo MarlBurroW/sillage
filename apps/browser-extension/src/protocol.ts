@@ -1,7 +1,8 @@
 /**
  * Copy of the wire contract in `packages/protocol/src/user-browser.ts`. The extension compiles
  * without a bundler, so it cannot import that package at runtime;
- * `apps/server/test/user-browser.test.ts` checks that the constants agree.
+ * `apps/server/test/user-browser.test.ts` checks that the constants agree, and the types when the
+ * server's tests are typechecked.
  */
 export const PROTOCOL_VERSION = 2
 export const EXTENSION_PATH = '/api/user-browser/extension'

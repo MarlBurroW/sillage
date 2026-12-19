@@ -13,6 +13,7 @@ import {
   DEFAULT_REPLY_DEADLINE_SEC,
   V1_NOISY_EVENT_TYPES,
   createTaskBodySchema,
+  parseAgentConfig,
   taskEventsQuerySchema,
   taskListQuerySchema,
   taskMessageBodySchema,
@@ -304,7 +305,7 @@ export function registerTaskRoutes(
     const { id } = request.params as { id: string }
     const body = taskMessageBodySchema.parse(request.body)
     const target = loadTaskForToken(ctx, token, user.id, id)
-    assertTokenExecution(token, JSON.parse(target.config))
+    assertTokenExecution(token, parseAgentConfig(target.config))
 
     const clientMessageId = randomUUID()
     await deliverMessage(deps, target, { clientMessageId, text: body.prompt }, { origin: 'api', mode: 'send' })
@@ -328,7 +329,7 @@ export function registerTaskRoutes(
     const { id } = request.params as { id: string }
     const body = taskSteerBodySchema.parse(request.body)
     const target = loadTaskForToken(ctx, token, user.id, id)
-    assertTokenExecution(token, JSON.parse(target.config))
+    assertTokenExecution(token, parseAgentConfig(target.config))
 
     const clientMessageId = randomUUID()
     const message = { clientMessageId, text: body.prompt }
@@ -378,7 +379,7 @@ export function registerTaskRoutes(
     const { id, requestId } = request.params as { id: string; requestId: string }
     const body = taskReplyBodySchema.parse(request.body)
     const target = loadTaskForToken(ctx, token, user.id, id)
-    assertTokenExecution(token, JSON.parse(target.config))
+    assertTokenExecution(token, parseAgentConfig(target.config))
 
     const pending = log.openPrompts(id).find((prompt) => prompt.requestId === requestId)
     if (!pending) {

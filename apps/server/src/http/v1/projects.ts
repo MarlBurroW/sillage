@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import type { AgentConfig, TaskProjectDto } from '@sillage/protocol'
+import { parseAgentConfig, type TaskProjectDto } from '@sillage/protocol'
 import { createProject } from '../../projects/create.js'
 import { readGitStatus } from '../../git.js'
 import type { AppContext } from '../context.js'
@@ -21,7 +21,7 @@ export function registerProjectCreationRoutes(app: FastifyInstance, ctx: AppCont
       workspacePath: row.workspacePath,
       git: (await readGitStatus(row.workspacePath)) !== null,
       worktrees: [],
-      defaults: { agent: token.agent, config: JSON.parse(token.config) as AgentConfig },
+      defaults: { agent: token.agent, config: parseAgentConfig(token.config) },
     }
     return reply.status(201).send(dto)
   })

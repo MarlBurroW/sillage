@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
-import { agentKindSchema, compareCliVersions, PREFERRED_CLI_RELEASES, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
+import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RELEASES, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
 import type { AgentAdapter, AgentRegistry } from '../../agents/registry.js'
@@ -289,7 +289,7 @@ export function recentModels(db: AppContext['db'], userId: string, agent: AgentK
   for (const row of rows) {
     let model = row.model
     if (!model) {
-      try { model = (JSON.parse(row.config) as { model?: unknown }).model as string | null } catch { model = null }
+      try { model = parseAgentConfig(row.config).model } catch { model = null }
     }
     if (typeof model !== 'string' || !model || recent.includes(model)) continue
     recent.push(model)

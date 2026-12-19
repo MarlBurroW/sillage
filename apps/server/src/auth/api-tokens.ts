@@ -4,6 +4,7 @@ import { apiIdempotency, apiTokens, users, type ApiTokenRow, type Db, type UserR
 import {
   API_TOKEN_PREFIX,
   type AgentKind,
+  agentConfigSchema,
   type ApiExecutionPolicy,
   apiExecutionPolicySchema,
   type ApiScope,
@@ -28,6 +29,17 @@ export interface ApiTokenIdentity {
   user: UserRow
 }
 
+/**
+ * Through the schema, so `/api/v1/access` shows the defaults a launch would apply, like the other
+ * discovery calls. A row the schema refuses is shown as stored rather than thrown: the owner's
+ * token list would otherwise fail whole, and no key of it could be revoked there.
+ */
+function tokenConfig(stored: string): unknown {
+  const raw: unknown = JSON.parse(stored)
+  const parsed = agentConfigSchema.safeParse(raw)
+  return parsed.success ? parsed.data : raw
+}
+
 export function apiTokenToDto(row: ApiTokenRow): ApiTokenDto {
   return {
     id: row.id,
@@ -36,7 +48,7 @@ export function apiTokenToDto(row: ApiTokenRow): ApiTokenDto {
     scopes: JSON.parse(row.scopes) as ApiScope[],
     projectIds: JSON.parse(row.projectIds) as string[],
     agent: row.agent,
-    config: JSON.parse(row.config) as unknown,
+    config: tokenConfig(row.config),
     executionPolicy: readExecutionPolicy(row),
     webhookUrl: row.webhookUrl,
     createdAt: row.createdAt,

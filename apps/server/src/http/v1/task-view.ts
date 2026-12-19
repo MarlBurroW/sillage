@@ -13,8 +13,11 @@ import type { EventLog } from '../../events/event-log.js'
 /**
  * Events describing a conversation's current state. Excludes token-level deltas,
  * which add nothing beyond the tool call producing them.
+ *
+ * This and the three constants below are exported for `mcp-parity.test.ts`: `sillage-mcp.mjs`
+ * folds the same journal for `read_session` and cannot import them.
  */
-const DIGEST_TYPES = [
+export const DIGEST_TYPES = [
   'tool.started',
   'tool.completed',
   'message.completed',
@@ -35,16 +38,16 @@ const DIGEST_TYPES = [
  * should be newer than this bound unless a conversation has run hundreds of
  * tools without speaking; return `null` rather than a stale value in that case.
  */
-const DIGEST_WINDOW = 300
+export const DIGEST_WINDOW = 300
 
-const PROMPT_KIND_BY_TYPE: Record<string, TaskPendingDto['kind'] | undefined> = {
+export const PROMPT_KIND_BY_TYPE: Record<string, TaskPendingDto['kind'] | undefined> = {
   'permission.requested': 'permission',
   'question.requested': 'question',
   'plan.review_requested': 'plan',
   'elicitation.requested': 'elicitation',
 }
 
-const RESOLVED_TYPES = new Set([
+export const RESOLVED_TYPES = new Set([
   'permission.resolved',
   'question.resolved',
   'plan.review_resolved',

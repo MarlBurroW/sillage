@@ -6,7 +6,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { openDatabase, projectFolders, projects, runMigrations, users } from '@sillage/db'
-import type { ApiScope } from '@sillage/protocol'
+import { DEFAULT_CONFIGS, type ApiScope } from '@sillage/protocol'
 import { createApiToken, resolveApiToken, bearerSecret } from '../src/auth/api-tokens.js'
 import type { Config } from '../src/config.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
@@ -24,7 +24,7 @@ async function harness(t: TestContext, scopes: ApiScope[] = ['projects:read', 'p
   t.after(() => sqlite.close())
   db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'Owner', passwordHash: '', createdAt: 1 }).run()
   const { row: token, secret } = createApiToken(db, {
-    userId: 'owner', label: 'test', scopes, projectIds, agent: 'claude', config: {}, expiresAt: null, webhookUrl: null,
+    userId: 'owner', label: 'test', scopes, projectIds, agent: 'claude', config: DEFAULT_CONFIGS.claude, expiresAt: null, webhookUrl: null,
   })
   const app = Fastify()
   app.addHook('onRequest', async (request) => {
@@ -50,7 +50,7 @@ test('API : rattacher un dossier, propriétaire et découverte utilisables pour 
   const dto = response.json()
   assert.equal(dto.workspacePath, h.dir)
   assert.equal(dto.git, false)
-  assert.deepEqual(dto.defaults, { agent: 'claude', config: {} })
+  assert.deepEqual(dto.defaults, { agent: 'claude', config: DEFAULT_CONFIGS.claude })
   const row = loadProjectForToken(h.ctx, h.token, 'owner', dto.id)
   assert.equal(row.ownerId, 'owner')
   assert.equal(row.visibility, 'private')

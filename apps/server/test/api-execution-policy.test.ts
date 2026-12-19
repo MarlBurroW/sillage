@@ -187,6 +187,53 @@ test('legacy null policies preserve model freedom and configured budget caps can
   assert.equal((await h.post('/api/v1/projects/project/tasks', { prompt: 'Lower', config: { maxBudgetUsd: 0.5, maxTurns: 3 } })).statusCode, 201)
 })
 
+test('a Claude config stored before maxBudgetUsd existed is held to the token budget cap', async (t) => {
+  const h = await harness(t)
+  const session = await h.initialize()
+  const id = (await h.post('/api/v1/projects/project/tasks', { prompt: 'First', model: 'beta' })).json().id
+  // Rows written before the setting existed lack the key: only the schema's default (null, no
+  // budget) reveals that the session would run above the token's 2 USD.
+  const strip = (stored: string) => {
+    const { maxBudgetUsd: _dropped, ...older } = JSON.parse(stored) as Record<string, unknown>
+    return JSON.stringify(older)
+  }
+  const row = h.db.select().from(conversations).where(eq(conversations.id, id)).get()!
+  h.db.update(conversations).set({ config: strip(row.config) }).where(eq(conversations.id, id)).run()
+  for (const [url, payload] of [
+    [`/api/v1/tasks/${id}/messages`, { prompt: 'Resume' }],
+    [`/api/v1/tasks/${id}/steer`, { prompt: 'Steer' }],
+    [`/api/v1/tasks/${id}/replies/missing`, { kind: 'permission', decision: 'allowed' }],
+  ] as const) {
+    const denied = await h.post(url, payload)
+    assert.equal(denied.json().error?.code, 'token_budget_denied', `${url}: ${denied.body}`)
+  }
+  const viaMcp = await h.call(session, 'message_session', { project: 'project', session: id, body: 'Resume' })
+  assert.equal(viaMcp.isError, true)
+  assert.match(viaMcp.content[0].text, /budget/)
+  assert.equal(h.sent.length, 1)
+
+  // The token's own defaults go through the same schema in every discovery answer.
+  h.db.update(apiTokens).set({ config: strip(h.token.config) }).where(eq(apiTokens.id, h.token.id)).run()
+  const defaults = [
+    (await h.app.inject({ url: '/api/v1/projects', headers: h.headers })).json()[0].defaults,
+    (await h.app.inject({ url: '/api/v1/agents', headers: h.headers })).json().defaults,
+    (await h.app.inject({ url: '/api/v1/access', headers: h.headers })).json().defaults,
+  ]
+  for (const entry of defaults) assert.equal(entry.config.maxBudgetUsd, null, JSON.stringify(entry))
+})
+
+test('the owner still lists and revokes a key whose stored config the schema refuses', async (t) => {
+  const h = await harness(t)
+  const refused = JSON.stringify({ ...h.initial, effort: 'retired' })
+  h.db.update(apiTokens).set({ config: refused }).where(eq(apiTokens.id, h.token.id)).run()
+  const owner = { cookie: 'test-owner' }
+  const listed = await h.app.inject({ url: '/api/tokens', headers: owner })
+  assert.equal(listed.statusCode, 200, listed.body)
+  assert.equal(listed.json()[0].config.effort, 'retired')
+  const revoked = await h.app.inject({ method: 'PATCH', url: `/api/tokens/${h.token.id}`, headers: owner, payload: { revoked: true } })
+  assert.equal(revoked.statusCode, 200, revoked.body)
+  assert.ok(revoked.json().revokedAt)
+})
 
 test('every public REST operation has a tool counterpart', async (t) => {
   const h = await harness(t)
