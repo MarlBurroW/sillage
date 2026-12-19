@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { eq } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
 import {
@@ -14,7 +15,10 @@ import type { GitCredentialStore } from '../../git-credentials/store.js'
 import type { EventLog } from '../../events/event-log.js'
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, forbidden, notFound } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
+
+const reposQuerySchema = z.object({ q: z.string().optional() })
 import { canReadConversation } from '../../conversations/access.js'
 
 /**
@@ -75,7 +79,7 @@ export function registerGitCredentialRoutes(
   app.get('/api/git-credentials/:host/repos', async (request): Promise<GitRepoListDto> => {
     const user = requireUser(request)
     const { host } = request.params as { host: string }
-    const { q } = request.query as { q?: string }
+    const { q } = parseQuery(reposQuerySchema, request)
 
     if (gitHostSchema.parse(host) !== GITHUB_HOST) {
       throw badRequest(

@@ -15,6 +15,7 @@ import type { SessionManager } from '../../sessions/session-manager.js'
 import { conversationWorkspace } from '../../workspace.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound, forbidden } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 
 /**
@@ -44,7 +45,7 @@ export function registerCheckpointRoutes(app: FastifyInstance, ctx: AppContext, 
     const user = requireUser(request)
     const { id, key } = request.params as { id: string; key: string }
     const cwd = conversationWorkspace(ctx.db, id, user.id)
-    const query = checkpointFileDiffQuerySchema.parse(request.query)
+    const query = parseQuery(checkpointFileDiffQuerySchema, request)
 
     try {
       return await readCheckpointFileDiff(cwd, id, parseKey(key), query.path, query.oldPath ?? null)
@@ -58,7 +59,7 @@ export function registerCheckpointRoutes(app: FastifyInstance, ctx: AppContext, 
     const user = requireUser(request)
     const { id, key } = request.params as { id: string; key: string }
     const cwd = conversationWorkspace(ctx.db, id, user.id)
-    const { path } = checkpointFileQuerySchema.parse(request.query)
+    const { path } = parseQuery(checkpointFileQuerySchema, request)
     try {
       return await readCheckpointFile(cwd, id, parseKey(key), path)
     } catch (err) {

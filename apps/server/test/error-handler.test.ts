@@ -33,5 +33,5 @@ test('a DomainError answers with its status and the same body as before', async 
   assert.deepEqual(await answer('/unauthorized'), [401, '{"error":{"code":"unauthorized","message":"Authentication required."}}'])
   assert.deepEqual(await answer('/upstream'), [502, '{"error":{"code":"stt_provider_error","message":"The provider refused the request: {detail}","params":{"detail":"quota"}}}'])
   assert.deepEqual(await answer('/refusal'), [400, '{"error":{"code":"request_refused","message":"Provide a title."}}'])
-  assert.deepEqual(await answer('/plain'), [500, '{"error":{"code":"internal_error","message":"Erreur interne du serveur."}}'])
+  assert.deepEqual(await answer('/plain'), [500, '{"error":{"code":"internal_error","message":"Internal server error."}}'])
 })

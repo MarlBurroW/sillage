@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { ZodError } from 'zod'
+import { z, ZodError } from 'zod'
 import {
   OPENCODE_RUNTIME_KINDS,
   beginOpencodeAttemptBodySchema,
@@ -20,7 +20,11 @@ import {
 import { probeEndpoint, type OpencodeCustomProviders } from '../../agents/opencode/custom-providers.js'
 import { OpencodeProvidersUnsupported, type OpencodeProviders } from '../../agents/opencode/providers.js'
 import { DomainError, badRequest, notFound, conflict } from '../errors.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireAdmin } from '../require-user.js'
+
+/** `?refresh=1` asks OpenCode for its catalogs again. */
+const refreshQuerySchema = z.object({ refresh: queryFlag })
 
 type Providers = Pick<OpencodeProviders,
   'list' | 'connect' | 'begin' | 'status' | 'complete' | 'cancel' | 'disconnect' | 'disconnectAll' | 'activate' | 'rename'>
@@ -132,7 +136,7 @@ export function registerOpencodeProviderRoutes(app: FastifyInstance, providers: 
 
   /** Reading may start an OpenCode server, like the model picker's catalog it shares. */
   app.get('/api/opencode/provider-models', (request): Promise<OpencodeProviderModelsListDto> =>
-    run(request, async () => ({ providers: await offered.list((request.query as { refresh?: string }).refresh === '1') })))
+    run(request, async () => ({ providers: await offered.list(parseQuery(refreshQuerySchema, request).refresh) })))
 
   app.put('/api/opencode/provider-models/:id', async (request, reply) => {
     await run(request, async () => {

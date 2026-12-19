@@ -92,11 +92,12 @@ export function templatePaths(template: string): string[] {
 
 /**
  * What conditions, scripts and prompts see from a call. Headers are lowercase, matching HTTP
- * handling; `payload` is null for non-JSON bodies, with `body` retaining raw text.
+ * handling; `payload` is null for non-JSON bodies, with `body` retaining raw text. A query key
+ * the caller repeated holds the list of its values, which rules read like any other list.
  */
 export interface AutomationEvent {
   headers: Record<string, string>
-  query: Record<string, string>
+  query: Record<string, string | string[]>
   payload: unknown
   body: string
 }

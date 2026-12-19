@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { boardLinks, cardIssues, cards, users, writeTransaction, type ProjectRow } from '@sillage/db'
 import {
   agentConfigSchema,
@@ -11,12 +12,16 @@ import {
 import { hasLocalWork, parseHidden, type BoardSync } from '../../board/board-sync.js'
 import type { AppContext } from '../context.js'
 import { conflict, forbidden, notFound } from '../errors.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { requireReadableProject } from '../../projects/access.js'
 import { runGit } from '../../platform/git-runner.js'
 
 import { githubRepoFromRemote } from '../../git-credentials/github.js'
 export { githubRepoFromRemote } from '../../git-credentials/github.js'
+
+/** `?keep=1` keeps the GitHub cards when the board is disconnected. */
+const keepQuerySchema = z.object({ keep: queryFlag })
 
 /** Stored session configuration; unreadable rows mean 'project settings'. */
 function readSessionConfig(value: string | null): AgentConfig | null {
@@ -147,7 +152,7 @@ export function registerBoardLinkRoutes(app: FastifyInstance, ctx: AppContext, b
   app.delete('/api/projects/:id/board-link', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const { keep } = request.query as { keep?: string }
+    const { keep } = parseQuery(keepQuerySchema, request)
     const project = loadProject(id, user.id)
     requireOwner(project, user.id)
     if (!board.link(id)) throw notFound('board_not_linked', 'This board is not linked to GitHub.')
@@ -158,7 +163,7 @@ export function registerBoardLinkRoutes(app: FastifyInstance, ctx: AppContext, b
       .where(and(eq(cardIssues.projectId, id), eq(cardIssues.detached, false)))
       .all()
       .map((row) => row.cardId)
-    const removable = keep === '1' ? [] : linked.filter((cardId) => !hasLocalWork(ctx.db, cardId))
+    const removable = keep ? [] : linked.filter((cardId) => !hasLocalWork(ctx.db, cardId))
 
     writeTransaction(ctx.db, (tx) => {
       for (const cardId of removable) tx.delete(cards).where(eq(cards.id, cardId)).run()

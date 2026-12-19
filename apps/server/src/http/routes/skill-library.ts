@@ -22,9 +22,13 @@ import { scanLocalSkills } from '../../skill-library/local-scan.js'
 import type { SkillLibrary } from '../../skill-library/store.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { assertScopeWriter } from '../scope-access.js'
 import { findReadableProject, requireReadableProject } from '../../projects/access.js'
+
+/** The project whose skills join the global ones; empty or absent for the global library alone. */
+const projectQuerySchema = z.object({ projectId: z.string().optional() })
 
 /**
  * Skill library delivered to CLIs as native skills.
@@ -45,7 +49,7 @@ export function registerSkillLibraryRoutes(
 
   app.get('/api/skill-library', async (request): Promise<LibrarySkillListDto> => {
     const user = requireUser(request)
-    const { projectId } = request.query as { projectId?: string }
+    const { projectId } = parseQuery(projectQuerySchema, request)
     if (projectId) requireVisibleProject(projectId, user)
     return { skills: library.list(projectId ?? null), enabled: ctx.config.skills.library }
   })
@@ -115,7 +119,7 @@ export function registerSkillLibraryRoutes(
     const user = requireUser(request)
     const row = requireSkill(request.params, user)
     assertCanWrite(user, row.scope, row.projectId)
-    const { path } = z.object({ path: z.string().min(1) }).parse(request.query)
+    const { path } = parseQuery(z.object({ path: z.string().min(1) }), request)
     library.writeFile(row, path, await uploaded(request))
     reply.status(204)
   })
@@ -132,7 +136,7 @@ export function registerSkillLibraryRoutes(
 
   app.post('/api/skill-library/import', async (request, reply): Promise<LibrarySkillDto> => {
     const user = requireUser(request)
-    const target = importLibrarySkillQuerySchema.parse(request.query)
+    const target = parseQuery(importLibrarySkillQuerySchema, request)
     assertCanWrite(user, target.scope, target.projectId)
     const files = readSkillArchive(await uploaded(request))
     const created = library.install(files, target, user.id)
@@ -163,7 +167,7 @@ export function registerSkillLibraryRoutes(
 
   app.get('/api/skill-library/local', async (request): Promise<LocalSkillListDto> => {
     const user = requireUser(request)
-    const { projectId } = request.query as { projectId?: string }
+    const { projectId } = parseQuery(projectQuerySchema, request)
     return { skills: scanFor(user, projectId || null) }
   })
 

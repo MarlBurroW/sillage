@@ -8,6 +8,7 @@ import { createConversation } from '../../conversations/create.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import { badRequest, notFound } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import type { AppContext } from '../context.js'
 import { conversationToDto } from './conversations.js'
@@ -43,7 +44,7 @@ function registerImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: S
    */
   const accountOf = (request: FastifyRequest, userId: string): { account?: string | null; home?: string } => {
     if (!source.perAccount) return {}
-    const account = accountQuery.parse(request.query).account ?? null
+    const account = parseQuery(accountQuery, request).account ?? null
     return { account, home: sessions.accountHome(agent, userId, account) }
   }
   /** Project presets first, then the person's, as for a conversation started in the interface. */

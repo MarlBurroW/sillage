@@ -13,7 +13,13 @@ import { assertWorkingDirectory, projectCwd } from '../../workspace.js'
 import { bringForwardUsageLimitResumes } from '../../usage-limits/resume-service.js'
 import type { AppContext } from '../context.js'
 import { DomainError, notFound, conflict } from '../errors.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireAdmin, requireUser } from '../require-user.js'
+
+/** `?refresh=1` bypasses the cache and probes the CLI again. */
+const refreshQuerySchema = z.object({ refresh: queryFlag })
+/** `?account=` reads an additional account instead of the CLI's own login. */
+const accountQuerySchema = refreshQuerySchema.extend({ account: z.string().optional() })
 
 const commandsQuerySchema = z.object({
   agent: agentKindSchema,
@@ -69,7 +75,7 @@ export function registerAgentRoutes(
   /** CLI presence and versions across agents. Sillage no longer bundles binaries: system-installed CLIs require the screen to explain which is missing and why rather than offer agents the server cannot launch. `?refresh=1` forces a probe after an external installation. */
   app.get('/api/agents', async (request) => {
     requireUser(request)
-    const force = (request.query as { refresh?: string }).refresh === '1'
+    const force = parseQuery(refreshQuerySchema, request).refresh
 
     // Run concurrently: missing CLIs require PATH resolution, installed CLIs require
     // process launches, and serializing them would delay
@@ -119,8 +125,7 @@ export function registerAgentRoutes(
   app.get('/api/agents/:agent/usage', async (request) => {
     const user = requireUser(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
-    const { refresh, account } = request.query as { refresh?: string; account?: string }
-    const force = refresh === '1'
+    const { refresh: force, account } = parseQuery(accountQuerySchema, request)
 
     try {
       if (!account) {
@@ -179,13 +184,13 @@ export function registerAgentRoutes(
   app.get('/api/agents/:agent/models', async (request) => {
     const user = requireUser(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
-    const { account, refresh } = request.query as { account?: string; refresh?: string }
+    const { account, refresh } = parseQuery(accountQuerySchema, request)
     const credential = account ? accountCredential(adapter.kind, user.id, account) : undefined
     if (account && credential == null) throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
 
     let listing: AgentModelsDto
     try {
-      listing = await adapter.models(credential ?? undefined, refresh === '1')
+      listing = await adapter.models(credential ?? undefined, refresh)
     } catch (err) {
       throw cliUnavailable(
         adapter,
@@ -213,7 +218,7 @@ export function registerAgentRoutes(
   app.get('/api/projects/:id/commands', async (request): Promise<ProjectCommandsDto> => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const { agent, worktreeId, refresh, account } = commandsQuerySchema.parse(request.query)
+    const { agent, worktreeId, refresh, account } = parseQuery(commandsQuerySchema, request)
     const cwd = projectCwd(ctx.db, id, user.id, worktreeId)
     // Before the CLI, whose spawn failure would blame its own binary.
     assertWorkingDirectory(cwd)

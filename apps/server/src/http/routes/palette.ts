@@ -10,6 +10,7 @@ import { searchProjectFiles, type FileSearchTarget } from '../../search/search-f
 import type { SkillLibrary } from '../../skill-library/store.js'
 import { conversationWorkspace } from '../../workspace.js'
 import type { AppContext } from '../context.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { readableProjectsFilter } from '../../projects/access.js'
 
@@ -43,7 +44,7 @@ export function registerPaletteRoutes(app: FastifyInstance, ctx: AppContext, lib
 
   app.get('/api/palette/files', async (request): Promise<PaletteFilesDto> => {
     const user = requireUser(request)
-    const { q, conversationId, projectId } = paletteFilesQuerySchema.parse(request.query)
+    const { q, conversationId, projectId } = parseQuery(paletteFilesQuerySchema, request)
 
     const targets: FileSearchTarget[] = visibleProjects(user.id).map((project) => ({
       projectId: project.id,

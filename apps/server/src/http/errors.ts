@@ -1,10 +1,18 @@
 import type { FastifyError, FastifyInstance } from 'fastify'
 import { ZodError } from 'zod'
-import { DomainError } from '../errors.js'
+import { DomainError, type ErrorParams } from '../errors.js'
 import { redactIssues, redactSensitive } from './redact.js'
 
 // Routes still import these from here; services import `../errors.js` directly.
 export { badRequest, conflict, DomainError, forbidden, notFound, unauthorized, type ErrorParams } from '../errors.js'
+
+/**
+ * The body of every refusal. A route that sends one itself rather than throwing (the MCP relay,
+ * which logs its upstream failures in its own words) builds it here too.
+ */
+export function errorBody(code: string, message: string, params?: ErrorParams) {
+  return { error: { code, message, ...(params ? { params } : {}) } }
+}
 
 /**
  * All errors use { error: { code, message } } so the UI needs only one display path.
@@ -21,18 +29,12 @@ export function registerErrorHandler(app: FastifyInstance): void {
       if (status >= 500) {
         request.log.error({ err, code: err.code, params: err.params }, err.message)
       }
-      return reply.status(status).send({
-        error: {
-          code: err.code,
-          message: err.message,
-          ...(err.params ? { params: err.params } : {}),
-        },
-      })
+      return reply.status(status).send(errorBody(err.code, err.message, err.params))
     }
 
     if (err instanceof ZodError) {
       const detail = err.issues
-        .map((i) => `${i.path.join('.') || 'corps'}: ${i.message}`)
+        .map((i) => `${i.path.join('.') || 'body'}: ${i.message}`)
         .join(', ')
 
       // The client response identifies the offending field, never the received value.
@@ -41,27 +43,21 @@ export function registerErrorHandler(app: FastifyInstance): void {
       // secret values are masked by field name, whatever the route (see redact.ts).
       request.log.warn(
         { issues: redactIssues(err.issues), body: redactSensitive(request.body), query: redactSensitive(request.query) },
-        'requête rejetée par la validation',
+        'request rejected by validation',
       )
 
       // Also pass `detail` as a parameter: the `validation_failed` translation
       // interpolates it; otherwise users see 'Invalid request: {detail}'.
-      return reply
-        .status(400)
-        .send({ error: { code: 'validation_failed', message: detail, params: { detail } } })
+      return reply.status(400).send(errorBody('validation_failed', detail, { detail }))
     }
 
     // Fastify's own errors (unsupported media type, body too large…) carry their status.
     const { statusCode, code } = err as FastifyError
     if (statusCode && statusCode < 500) {
-      return reply
-        .status(statusCode)
-        .send({ error: { code: code ?? 'bad_request', message: err.message } })
+      return reply.status(statusCode).send(errorBody(code ?? 'bad_request', err.message))
     }
 
     request.log.error({ err }, 'unhandled error')
-    return reply
-      .status(500)
-      .send({ error: { code: 'internal_error', message: 'Erreur interne du serveur.' } })
+    return reply.status(500).send(errorBody('internal_error', 'Internal server error.'))
   })
 }

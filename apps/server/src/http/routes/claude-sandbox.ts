@@ -1,7 +1,11 @@
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import type { ClaudeSandboxSupportDto } from '@sillage/protocol'
 import type { ClaudeSandboxSupport } from '../../agents/claude/sandbox-support.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireUser } from '../require-user.js'
+
+const refreshQuerySchema = z.object({ refresh: queryFlag })
 
 /**
  * Whether this host can run Claude Code's Bash sandbox, for the composer setting that asks for
@@ -12,6 +16,6 @@ export function registerClaudeSandboxRoutes(app: FastifyInstance, support: Claud
   app.get('/api/agents/claude/sandbox', async (request): Promise<ClaudeSandboxSupportDto> => {
     requireUser(request)
     if (!support) return { state: 'unknown', reason: null, checkedAt: Date.now() }
-    return support.read((request.query as { refresh?: string }).refresh === '1')
+    return support.read(parseQuery(refreshQuerySchema, request).refresh)
   })
 }

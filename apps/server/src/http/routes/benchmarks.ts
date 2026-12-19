@@ -14,6 +14,7 @@ import { attachmentHeader } from '../attachment-header.js'
 import { resolveRealInside } from '../../workspace.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { parseRange } from '../range.js'
 import { requireUser } from '../require-user.js'
 import { detach } from '../../detach.js'
@@ -135,7 +136,7 @@ export function registerBenchmarkRoutes(app: FastifyInstance, ctx: AppContext, r
   /** A GET so the browser downloads it as a file; the options travel as one JSON parameter. */
   app.get('/api/benchmarks/:id/archive', async (request, reply) => {
     const user = requireUser(request)
-    const archive = await shares.archive((request.params as { id: string }).id, user.id, shareOptionsParam(request.query))
+    const archive = await shares.archive((request.params as { id: string }).id, user.id, shareOptionsParam(request))
     const stream = streamArchive(archive.items)
     stream.once('close', () => detach(archive.dispose(), 'benchmark archive cleanup'))
     return reply
@@ -156,7 +157,7 @@ export function registerBenchmarkRoutes(app: FastifyInstance, ctx: AppContext, r
     const user = requireUser(request)
     const { id, document } = request.params as { id: string; document: string }
     if (document !== 'page' && document !== 'slides') throw notFound('not_found', 'Not found.')
-    const html = await shares.live(id, user.id, shareOptionsParam(request.query), document)
+    const html = await shares.live(id, user.id, shareOptionsParam(request), document)
     return reply
       .header('content-security-policy', SHARE_PAGE_CSP)
       .header('cache-control', 'no-store')
@@ -211,6 +212,9 @@ export function registerBenchmarkRoutes(app: FastifyInstance, ctx: AppContext, r
   })
 }
 
+/** `?download=1` saves the file instead of showing it. */
+const downloadQuerySchema = z.object({ download: queryFlag })
+
 /**
  * Sends one file of an agent's production under the sandbox policy. Shared by the owner's
  * previews and the public snapshots: both serve untrusted pages from Sillage's own host.
@@ -227,7 +231,7 @@ async function sendSandboxed(request: FastifyRequest, reply: FastifyReply, root:
   if (!info?.isFile()) throw notFound('file_not_found', 'File not found.')
   // Open the checked real path, not the one a symlink could swap afterwards.
   const real = await realpath(absolute)
-  const download = (request.query as { download?: string }).download === '1'
+  const { download } = parseQuery(downloadQuerySchema, request)
 
   reply
     .header('content-type', previewType(real))
@@ -254,8 +258,8 @@ async function sendSandboxed(request: FastifyRequest, reply: FastifyReply, root:
  * Share options carried by a GET (archive, live renderings) as one JSON parameter: a plain link
  * the browser can follow or download. Old payloads still parse, every new field has a default.
  */
-function shareOptionsParam(query: unknown): BenchmarkShareOptions {
-  const { options } = z.object({ options: z.string().max(8000) }).parse(query)
+function shareOptionsParam(request: FastifyRequest): BenchmarkShareOptions {
+  const { options } = parseQuery(z.object({ options: z.string().max(8000) }), request)
   let parsed: unknown
   try {
     parsed = JSON.parse(options)

@@ -51,6 +51,7 @@ import {
 } from '../../git-workflow.js'
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, conflict } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { workspaceScopes } from './workspace-scopes.js'
 import type { WorktreeStatusService } from '../../worktrees/status-service.js'
@@ -94,7 +95,7 @@ export function registerGitActionRoutes(
     app.get(`${base}/git/file-diff`, async (request): Promise<GitFileDiffDto> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path, area } = gitFileDiffQuerySchema.parse(request.query)
+      const { path, area } = parseQuery(gitFileDiffQuerySchema, request)
       const cwd = cwdOf(ctx.db, id, user.id)
       return guard(() => readFileDiff(cwd, path, area))
     })

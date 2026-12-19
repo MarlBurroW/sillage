@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import {
   createClaudeAccountBodySchema,
   startClaudeLoginBodySchema,
@@ -12,8 +13,12 @@ import type { ClaudeLoginService } from '../../claude-accounts/login.js'
 import type { ClaudeAccountStore } from '../../claude-accounts/store.js'
 import type { ClaudeHostStatus } from '../../claude-accounts/host-status.js'
 import { forbidden, notFound, conflict } from '../errors.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { canWriteScope } from '../scope-access.js'
+
+/** `?refresh=1` reads the host sign-in again instead of the cached status. */
+const refreshQuerySchema = z.object({ refresh: queryFlag })
 
 /**
  * Additional Claude accounts belonging to the current user.
@@ -39,7 +44,7 @@ export function registerClaudeAccountRoutes(
     const user = requireUser(request)
     if (!canWriteScope(user, null)) throw forbidden('admin_only', 'Administrators only.')
     if (!hostStatus) throw notFound('claude_host_login_unavailable', 'Host sign-in status is unavailable.')
-    const refresh = (request.query as { refresh?: string }).refresh === '1'
+    const refresh = parseQuery(refreshQuerySchema, request).refresh
     const status = await hostStatus.read(refresh)
     if (refresh) await hostStatus.check()
     return status

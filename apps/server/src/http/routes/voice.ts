@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { z } from 'zod'
 import {
   connectVoiceProviderBodySchema,
   offersVoiceJob,
@@ -25,6 +26,7 @@ import { checkedKey, tryCorrecting, tryHearing, tryProvider, trySpeaking } from 
 import { defaultVoice, listVoices, speak, voiceSample } from '../../voice/speech.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireAdmin, requireUser } from '../require-user.js'
 
 /** Names of its own: replacing a key here never breaks an MCP server using another one of the same provider. */
@@ -56,12 +58,12 @@ export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secre
   app.get('/api/voice/voices', async (request): Promise<VoicesDto> => {
     requireUser(request)
     const client = clientFor(ctx.db, secrets, 'speaking')
-    return { voices: await listVoices(client), defaultId: client.voice || await defaultVoice(client, languageOf(request.query)) || null }
+    return { voices: await listVoices(client), defaultId: client.voice || await defaultVoice(client, languageOf(request)) || null }
   })
 
   app.get<{ Params: { id: string } }>('/api/voice/voices/:id/sample', async (request, reply) => {
     requireUser(request)
-    const sample = await voiceSample(clientFor(ctx.db, secrets, 'speaking'), request.params.id, languageOf(request.query))
+    const sample = await voiceSample(clientFor(ctx.db, secrets, 'speaking'), request.params.id, languageOf(request))
     if (!sample?.body) throw notFound('voice_sample_missing', 'This voice has no recording.')
     const type = sample.headers.get('content-type')
     return reply.type(type?.startsWith('audio/') ? type : 'audio/mpeg').header('cache-control', 'private, max-age=86400').send(sample.body)
@@ -144,8 +146,11 @@ export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secre
   }
 }
 
-function languageOf(query: unknown) {
-  return spokenLanguageSchema.catch('en').parse((query as { language?: unknown }).language)
+/** The language a voice is picked and sampled in; an unknown one gets English, like a missing one. */
+const languageQuerySchema = z.object({ language: spokenLanguageSchema.catch('en') })
+
+function languageOf(request: FastifyRequest) {
+  return parseQuery(languageQuerySchema, request).language
 }
 
 function oneOf<T extends string>(values: readonly T[], value: string): T {

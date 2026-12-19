@@ -25,7 +25,7 @@ import { registerTerminalHub } from '../ws/terminal-hub.js'
 import { registerWebSocketHub } from '../ws/hub.js'
 import { BENCHMARK_PREVIEW_PREFIX, MAX_ATTACHMENT_BYTES } from '@sillage/protocol'
 import type { AppContext } from './context.js'
-import { DomainError, registerErrorHandler, unauthorized, forbidden, conflict } from './errors.js'
+import { DomainError, errorBody, registerErrorHandler, unauthorized, forbidden, conflict } from './errors.js'
 import { serializeRequest } from './redact.js'
 import { registerIdentityHook } from './identity.js'
 import { registerLocalOriginGuard } from './local-origin.js'
@@ -472,7 +472,7 @@ export async function registerWebClient(app: FastifyInstance, ctx: Pick<AppConte
     const looksLikeAsset = /\.[a-z0-9]+$/i.test(path)
 
     if (path.startsWith('/api/') || path.startsWith('/s/') || looksLikeAsset || !hasBuild) {
-      return reply.status(404).send({ error: { code: 'not_found', message: 'Route inconnue.' } })
+      return reply.status(404).send(errorBody('not_found', 'Unknown route.'))
     }
     // SPA fallback: react-router handles client-side routes.
     return reply.sendFile('index.html')

@@ -30,6 +30,7 @@ import { collectArchive, streamArchive } from '../../workspace-archive.js'
 import { attachmentHeader } from '../attachment-header.js'
 import type { AppContext } from '../context.js'
 import { badRequest } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { fileWorkspaceScopes } from './workspace-scopes.js'
 
@@ -60,7 +61,7 @@ export function registerTreeRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.get(`${base}/tree`, async (request): Promise<TreeListingDto> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path } = treeQuerySchema.parse(request.query)
+      const { path } = parseQuery(treeQuerySchema, request)
 
       const cwd = cwdOf(ctx.db, id, user.id)
       const [{ entries, total }, states] = await Promise.all([listDirectory(cwd, path), readFileStates(cwd)])
@@ -107,7 +108,7 @@ export function registerTreeRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.get(`${base}/tree/search`, async (request): Promise<TreeSearchDto> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { q, for: purpose } = treeSearchQuerySchema.parse(request.query)
+      const { q, for: purpose } = parseQuery(treeSearchQuerySchema, request)
 
       const cwd = cwdOf(ctx.db, id, user.id)
       if (purpose !== 'mention') return searchTree(cwd, q)
@@ -120,7 +121,7 @@ export function registerTreeRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.get(`${base}/tree/content`, async (request): Promise<ContentSearchDto> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { q } = contentSearchQuerySchema.parse(request.query)
+      const { q } = parseQuery(contentSearchQuerySchema, request)
       return searchContent(cwdOf(ctx.db, id, user.id), q)
     })
 
@@ -154,7 +155,7 @@ export function registerTreeRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.post(`${base}/entries/upload`, async (request, reply) => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path } = uploadQuerySchema.parse(request.query)
+      const { path } = parseQuery(uploadQuerySchema, request)
 
       const cwd = cwdOf(ctx.db, id, user.id)
 
@@ -202,7 +203,7 @@ export function registerTreeRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.get(`${base}/entries/archive`, async (request, reply) => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path } = archiveQuerySchema.parse(request.query)
+      const { path } = parseQuery(archiveQuerySchema, request)
 
       const cwd = cwdOf(ctx.db, id, user.id)
       const archive = await collectArchive(cwd, path)

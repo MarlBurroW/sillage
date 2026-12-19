@@ -34,6 +34,7 @@ import { attachmentHeader } from '../attachment-header.js'
 import { parseRange } from '../range.js'
 import type { AppContext } from '../context.js'
 import { DomainError, notFound, badRequest, forbidden, conflict } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { fileWorkspaceScopes } from './workspace-scopes.js'
 
@@ -130,7 +131,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.get(`${base}/file`, async (request): Promise<FileContentDto> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path } = filePathQuerySchema.parse(request.query)
+      const { path } = parseQuery(filePathQuerySchema, request)
 
       const absolute = await locate(id, user.id, path, 'read')
 
@@ -166,7 +167,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.get(`${base}/file/fingerprint`, async (request): Promise<{ fingerprint: string | null }> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path } = filePathQuerySchema.parse(request.query)
+      const { path } = parseQuery(filePathQuerySchema, request)
 
       const absolute = await locate(id, user.id, path, 'read').catch((err: unknown) => {
         if (err instanceof DomainError && err.status === 404) return null
@@ -212,7 +213,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.get(`${base}/files/native-apps`, async (request): Promise<NativeAppsDto> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path } = filePathQuerySchema.parse(request.query)
+      const { path } = parseQuery(filePathQuerySchema, request)
       if (!isNativeOpenPath(path) || !isLocalRequest(request.raw.socket.remoteAddress, request.headers)) {
         return { available: false, apps: [], canReveal: false }
       }
@@ -247,7 +248,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.get(`${base}/file/raw`, async (request, reply) => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path } = filePathQuerySchema.parse(request.query)
+      const { path } = parseQuery(filePathQuerySchema, request)
 
       const extension = extensionOf(path)
       const imageType = VIEWABLE_IMAGE_TYPES[extension]
@@ -300,7 +301,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
     if (base === '/api/conversations/:id') app.get(`${base}/mockup`, async (request, reply) => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path, message, scheme } = mockupQuerySchema.parse(request.query)
+      const { path, message, scheme } = parseQuery(mockupQuerySchema, request)
       if (!isMockupPath(path)) throw new DomainError('not_viewable', 'This file type cannot be displayed.', { status: 415 })
 
       const absolute = resolve(workspaceOf(id, user.id), path)
@@ -324,7 +325,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
     app.get(`${base}/file/download`, async (request, reply) => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { path } = filePathQuerySchema.parse(request.query)
+      const { path } = parseQuery(filePathQuerySchema, request)
       // Check real targets too: symlinks must not grant access outside the workspace. Then open
       // the real path, so the file read is the one checked.
       const checked = await locate(id, user.id, path, 'read')

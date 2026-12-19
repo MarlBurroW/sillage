@@ -310,6 +310,20 @@ test('a fired session marked by another one is recorded as launched by it', asyn
   assert.equal(row?.kind, 'webhook_launch')
 })
 
+test('a repeated query key reaches the rules and the journal as the list of its values', async (t) => {
+  const { db, config, receiver, automation, deliveries } = await harness(t)
+  const app = Fastify()
+  registerAutomationRoutes(app, { db, config }, receiver)
+  await app.ready()
+  t.after(() => app.close())
+
+  const { task, hook } = automation({ conditions: { mode: 'all', rules: [{ path: 'query.tag', op: 'equals', value: 'b' }] } })
+  const response = await app.inject({ method: 'POST', url: `/api/hooks/${hook.token}?tag=a&tag=b&single=1`, payload: {} })
+  assert.equal(response.statusCode, 202)
+  assert.equal(response.json().verdict, 'queued')
+  assert.deepEqual(JSON.parse(deliveries(task.id)[0]!.query), { tag: ['a', 'b'], single: '1' })
+})
+
 test('the test bench evaluates a call typed on the page and returns the message the agent would read', async (t) => {
   const { db, config, receiver, automation, deliveries } = await harness(t)
   const app = Fastify()

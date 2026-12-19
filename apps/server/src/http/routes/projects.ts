@@ -2,6 +2,7 @@ import { deleteProject } from '../../projects/delete.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { cards, conversations, projectFolders, projectImages, projectPins, projects, users, writeTransaction } from '@sillage/db'
 import {
   applyAgentToolOverrides,
@@ -28,6 +29,7 @@ import { credentialEnv, credentialHelperCommand } from '../../git-credential/hel
 import { listBranches, readGitStatus } from '../../git.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { projectCwd } from '../../workspace.js'
 import { rememberProjectsDir } from '../../settings/user-settings.js'
@@ -46,6 +48,11 @@ import { readableProjectsFilter, requireReadableProject } from '../../projects/a
 import { assertFreeDestination, createProject, insertProject } from '../../projects/create.js'
 import { readProjectAgentTools } from '../../agents/agent-tools.js'
 
+/** `?archived=1` lists archived projects with the others. */
+const listQuerySchema = z.object({ archived: queryFlag })
+/** Text typed after `@`, and the worktree whose directory it searches instead of the project's. */
+const filesQuerySchema = z.object({ q: z.string().optional(), worktreeId: z.string().optional() })
+
 export function registerProjectRoutes(
   app: FastifyInstance,
   ctx: AppContext,
@@ -61,7 +68,7 @@ export function registerProjectRoutes(
 
   app.get('/api/projects', async (request) => {
     const user = requireUser(request)
-    const includeArchived = (request.query as { archived?: string }).archived === '1'
+    const includeArchived = parseQuery(listQuerySchema, request).archived
 
     const rows = await ctx.db
       .select({
@@ -445,7 +452,7 @@ export function registerProjectRoutes(
   app.get('/api/projects/:id/files', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const { q, worktreeId } = request.query as { q?: string; worktreeId?: string }
+    const { q, worktreeId } = parseQuery(filesQuerySchema, request)
     const cwd = projectCwd(ctx.db, id, user.id, worktreeId)
 
     const { entries } = await searchWorkspaceEntries(cwd, q ?? '', { limit: MENTION_RESULTS })

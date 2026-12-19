@@ -12,7 +12,7 @@ import {
 import { eq } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
 import type { AppContext } from '../context.js'
-import { notFound, conflict } from '../errors.js'
+import { notFound, conflict, unauthorized } from '../errors.js'
 import { requireUser } from '../http/require-user.js'
 import { CLOSE, type UserBrowserHub } from './hub.js'
 import type { UserBrowserOffers } from './offers.js'
@@ -47,9 +47,9 @@ export function registerUserBrowserRoutes(app: FastifyInstance, hub: UserBrowser
    * The browser tools' calls (`mcp/user-browser-mcp.mjs`), one per tool use. The conversation's
    * token authenticates them, like the CDP relay; file uploads arrive inline, hence the limit.
    */
-  app.post<{ Params: { id: string }; Body: { tool?: string; args?: Record<string, unknown> } }>(`${USER_BROWSER_AGENT_PREFIX}:id`, { bodyLimit: 32 * 1024 * 1024 }, async (request, reply) => {
+  app.post<{ Params: { id: string }; Body: { tool?: string; args?: Record<string, unknown> } }>(`${USER_BROWSER_AGENT_PREFIX}:id`, { bodyLimit: 32 * 1024 * 1024 }, async (request) => {
     const token = (request.headers.authorization ?? '').replace(/^Bearer /, '')
-    if (!hub.verify(request.params.id, token)) return reply.status(401).send({ error: 'unauthorized' })
+    if (!hub.verify(request.params.id, token)) throw unauthorized()
     const tool = typeof request.body?.tool === 'string' ? request.body.tool : ''
     return callUserBrowserTool(hub, request.params.id, tool, request.body?.args ?? {})
   })

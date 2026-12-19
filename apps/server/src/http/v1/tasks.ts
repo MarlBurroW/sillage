@@ -30,6 +30,7 @@ import type { SessionManager } from '../../sessions/session-manager.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, notFound } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireScope } from '../require-user.js'
 import {
   allowedProjectIds,
@@ -225,7 +226,7 @@ export function registerTaskRoutes(
     const { token, user } = requireScope(request, 'tasks:read')
     const { id } = request.params as { id: string }
     loadProjectForToken(ctx, token, user.id, id)
-    const query = taskListQuerySchema.parse(request.query)
+    const query = parseQuery(taskListQuerySchema, request)
 
     return listTasks(request, token, {
       userId: user.id,
@@ -238,7 +239,7 @@ export function registerTaskRoutes(
   /** Cross-project view of everything launched by the caller. */
   app.get('/api/v1/tasks', async (request) => {
     const { token, user } = requireScope(request, 'tasks:read')
-    const query = taskListQuerySchema.parse(request.query)
+    const query = parseQuery(taskListQuerySchema, request)
     if (query.projectId) loadProjectForToken(ctx, token, user.id, query.projectId)
 
     return listTasks(request, token, {
@@ -264,7 +265,7 @@ export function registerTaskRoutes(
   app.get('/api/v1/tasks/:id/events', async (request) => {
     const { token, user } = requireScope(request, 'tasks:read')
     const { id } = request.params as { id: string }
-    const query = taskEventsQuerySchema.parse(request.query)
+    const query = parseQuery(taskEventsQuerySchema, request)
     const task = loadTaskForToken(ctx, token, user.id, id)
 
     const wanted = query.types

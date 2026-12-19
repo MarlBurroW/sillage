@@ -19,6 +19,7 @@ import { searchSkillsSh, skillsShDescription } from '../../skill-library/skills-
 import type { SkillLibrary } from '../../skill-library/store.js'
 import type { AppContext } from '../context.js'
 import { conflict } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireAdmin, requireUser } from '../require-user.js'
 import { skillAccess } from './skill-library.js'
 
@@ -91,7 +92,7 @@ export function registerSkillSourceRoutes(
 
   app.get('/api/skill-sources/:id/preview', async (request): Promise<SourceSkillPreviewDto> => {
     requireUser(request)
-    return sources.preview(requireSource(request.params), pathQuery.parse(request.query).path)
+    return sources.preview(requireSource(request.params), parseQuery(pathQuery, request).path)
   })
 
   app.post('/api/skill-sources/:id/install', async (request, reply): Promise<LibrarySkillDto> => {
@@ -113,7 +114,7 @@ export function registerSkillSourceRoutes(
   /** skills.sh repository discovery. Administrators only because only they can add the source identified by results. */
   app.get('/api/skill-sources/search', async (request): Promise<SkillSearchDto> => {
     requireAdmin(request)
-    const { q } = z.object({ q: z.string().trim().min(1).max(100) }).parse(request.query)
+    const { q } = parseQuery(z.object({ q: z.string().trim().min(1).max(100) }), request)
     const results = await searchSkillsSh(q)
     if (!results) return { available: false, results: [] }
     const known = new Map(sources.list().map((source) => [comparableUrl(source.url), source.id]))
@@ -128,10 +129,10 @@ export function registerSkillSourceRoutes(
 
   app.get('/api/skill-sources/discovery-description', async (request) => {
     requireAdmin(request)
-    const { repository, slug } = z.object({
+    const { repository, slug } = parseQuery(z.object({
       repository: z.string().max(200).regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
       slug: z.string().min(1).max(200).regex(/^[A-Za-z0-9_.-]+$/).refine((value) => value !== '.' && value !== '..'),
-    }).parse(request.query)
+    }), request)
     return { description: await skillsShDescription(repository, slug) }
   })
 

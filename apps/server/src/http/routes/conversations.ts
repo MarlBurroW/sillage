@@ -5,6 +5,7 @@ import { readableConversation, readableConversationFilter } from '../../conversa
 import { createHash } from 'node:crypto'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import {
   cards,
   conversationFavorites,
@@ -69,6 +70,7 @@ import type { EventLog } from '../../events/event-log.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
+import { lenientQueryText, parseQuery, queryFlag } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { requireReadableProject } from '../../projects/access.js'
 import { detach } from '../../detach.js'
@@ -76,6 +78,16 @@ import { detach } from '../../detach.js'
 /** Replay page limits (`EventLog.readForReplay`). Every page costs a round trip and clients load sequentially; 500-event pages required 147 requests for the largest conversation. Byte limits bound database payloads and daemon memory; row limits bound the preceding listing. Keep the cap at 16 MB: the largest conversations replay below 96 MB in a constrained heap, whereas old 500-event pages exceeded 128 MB. Larger pages save a few round trips at the expense of memory also needed by active sessions. */
 const PAGE_ROWS = 5000
 const PAGE_BYTES = 16_000_000
+
+const archivedQuerySchema = z.object({ archived: queryFlag })
+/** Checked by the route: a cursor that is not a whole number answers `invalid_thread_cursor`. */
+const threadQuerySchema = z.object({ before: z.string().optional(), after: z.string().optional() })
+/** An unreadable `after` replays from the start, as it always has. */
+const eventsQuerySchema = z.object({ after: z.coerce.number().finite().catch(0), bodies: queryFlag })
+/** `block` is checked with the rest of the body reference. */
+const eventBodyQuerySchema = z.object({ block: z.string().optional() })
+/** Unusable values fall back to the default page size and to a full read. */
+const workflowThreadQuerySchema = z.object({ limit: lenientQueryText, version: lenientQueryText })
 
 /** A draft's first send has no server-side conversation ID yet. Scope its UUID to this account and original location. */
 function draftConversationId(userId: string, projectId: string | null, clientMessageId: string): string {
@@ -274,7 +286,7 @@ export function registerConversationRoutes(
   app.get('/api/projects/:id/conversations', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const includeArchived = (request.query as { archived?: string }).archived === '1'
+    const includeArchived = parseQuery(archivedQuerySchema, request).archived
 
     requireReadableProject(ctx.db, id, user.id, { archived: 'include' })
 
@@ -622,7 +634,7 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     await loadReadable(id, user.id)
-    const query = request.query as { before?: string; after?: string }
+    const query = parseQuery(threadQuerySchema, request)
     const before = query.before === undefined ? undefined : Number(query.before)
     const after = query.after === undefined ? undefined : Number(query.after)
     if ([before, after].some((value) => value !== undefined && (!Number.isSafeInteger(value) || value < 0))) {
@@ -635,11 +647,9 @@ export function registerConversationRoutes(
   app.get('/api/conversations/:id/events', async (request): Promise<JournalPageDto> => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const asked = Number((request.query as { after?: string }).after ?? 0)
-    const after = Number.isFinite(asked) ? asked : 0
+    const { after, bodies } = parseQuery(eventsQuerySchema, request)
     const conversation = await loadReadable(id, user.id)
 
-    const bodies = (request.query as { bodies?: string }).bodies === '1'
     const page = log.readForReplay(id, after, { rows: PAGE_ROWS, bytes: PAGE_BYTES, bodies })
     return {
       entries: coalesceDeltas(page.entries).map((entry) => ({
@@ -658,7 +668,7 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id, seq, field } = request.params as { id: string; seq: string; field: string }
     await loadReadable(id, user.id)
-    const block = (request.query as { block?: string }).block
+    const { block } = parseQuery(eventBodyQuerySchema, request)
     const ref = eventBodyRefSchema.parse({ seq: Number(seq), field, ...(block === undefined ? {} : { block: Number(block) }) })
     const found = log.eventBody(id, ref.seq, ref.field, ref.block)
     if (!found) throw notFound('event_body_not_found', 'Content not found in this conversation.')
@@ -695,7 +705,7 @@ export function registerConversationRoutes(
   app.get('/api/conversations/:id/edits/:toolCallId', async (request): Promise<EditDiffDto> => {
     const user = requireUser(request)
     const { id, toolCallId } = request.params as { id: string; toolCallId: string }
-    const { path } = editDiffQuerySchema.parse(request.query)
+    const { path } = parseQuery(editDiffQuerySchema, request)
 
     const conversation = await loadReadable(id, user.id)
     return registry.adapter(conversation.agent).describeEdit({
@@ -896,7 +906,7 @@ export function registerConversationRoutes(
   app.get('/api/conversations/:id/workflow-agents/:agentId/thread', async (request) => {
     const user = requireUser(request)
     const { id, agentId } = request.params as { id: string; agentId: string }
-    const { limit, version } = request.query as { limit?: string; version?: string }
+    const { limit, version } = parseQuery(workflowThreadQuerySchema, request)
     const conversation = await loadReadable(id, user.id)
     if (conversation.agent !== 'claude' || !conversation.agentSessionId) return { unchanged: false, items: null, earlier: 0, version: 0 }
     const count = Math.min(Math.max(Number(limit) || 300, 1), 5000)

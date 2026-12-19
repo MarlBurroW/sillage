@@ -1,6 +1,7 @@
 import { homedir, hostname } from 'node:os'
 import { count } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { users } from '@sillage/db'
 import type { InstanceInfo, ReleaseHistory, UpdateStatus, VersionInfo } from '@sillage/protocol'
 import { workingSessions } from '../../conversations/working.js'
@@ -10,7 +11,11 @@ import { UpdateError, UpdateExecutor } from '../../update/executor.js'
 import { ContributorsChecker } from '../../update/contributors.js'
 import { ReleaseChecker } from '../../update/release-checker.js'
 import { conflict } from '../errors.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireAdmin, requireUser } from '../require-user.js'
+
+/** `?refresh=1` asks GitHub again instead of the hourly cache; administrators only. */
+const versionQuerySchema = z.object({ refresh: queryFlag })
 
 /** Installed version, update availability and update controls. Any signed-in user can check; only administrators can force a refresh or start an update. */
 export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext, checker = new ReleaseChecker()): void {
@@ -32,10 +37,10 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext, chec
     }
   })
 
-  app.get<{ Querystring: { refresh?: string } }>(
+  app.get(
     '/api/system/version',
     async (request): Promise<VersionInfo> => {
-      const refresh = request.query.refresh === '1'
+      const { refresh } = parseQuery(versionQuerySchema, request)
       if (refresh) requireAdmin(request)
       else requireUser(request)
       return checker.getVersionInfo(refresh)

@@ -3,6 +3,7 @@ import { toAttachmentDto, type AttachmentStore } from '../../attachments/store.j
 import { randomUUID } from 'node:crypto'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import type { BoardSync } from '../../board/board-sync.js'
 import {
   attachments,
@@ -36,6 +37,7 @@ import {
 } from '@sillage/protocol'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { createCard, readNotes, updateCard } from '../../board/cards.js'
 import { linkCards, listCardRelations, unlinkCards } from '../../board/card-relations.js'
@@ -44,6 +46,7 @@ import { assertTopicInProject } from '../../topics/topics.js'
 import { requireReadableProject } from '../../projects/access.js'
 
 const MENTION_LIMIT = 20
+const mentionsQuerySchema = z.object({ q: z.string().optional() })
 
 /**
  * Board cards represent project work, separate from the conversations doing it.
@@ -272,7 +275,7 @@ export function registerCardRoutes(
   app.get('/api/projects/:id/cards/mentions', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const { q } = request.query as { q?: string }
+    const { q } = parseQuery(mentionsQuerySchema, request)
     loadProject(id, user.id)
 
     const query = (q ?? '').trim()

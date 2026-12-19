@@ -153,7 +153,7 @@ function parsePayload(body: string, contentType: string): unknown {
 
 export function buildEvent(
   headers: Record<string, string>,
-  query: Record<string, string>,
+  query: AutomationEvent['query'],
   body: string,
 ): AutomationEvent {
   return { headers, query, body, payload: parsePayload(body, headers['content-type'] ?? '') }
@@ -174,7 +174,7 @@ function storedEvent(event: AutomationEvent, verification: WebhookVerification) 
 
 export function eventOf(row: AutomationDeliveryRow): AutomationEvent {
   const headers = JSON.parse(row.headers) as Record<string, string>
-  return buildEvent(headers, JSON.parse(row.query) as Record<string, string>, row.body)
+  return buildEvent(headers, JSON.parse(row.query) as AutomationEvent['query'], row.body)
 }
 
 // --- Verification ----------------------------------------------------------------

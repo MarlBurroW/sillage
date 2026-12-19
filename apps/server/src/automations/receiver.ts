@@ -53,7 +53,7 @@ export class AutomationReceiver {
   async receive(
     token: string,
     rawHeaders: Record<string, string | string[] | undefined>,
-    query: Record<string, string>,
+    query: AutomationEvent['query'],
     raw: Buffer,
   ): Promise<ReceiveResult> {
     const hook = this.ctx.db.select().from(automationWebhooks).where(eq(automationWebhooks.token, token)).get()

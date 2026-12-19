@@ -184,7 +184,7 @@ async function harness(t: TestContext) {
     })
   }
 
-  return { db, base, oauth, upstream, resolve, signIn, callRelay, changed }
+  return { db, base, oauth, secrets, upstream, resolve, signIn, callRelay, changed }
 }
 
 test('an account signs in once and its sessions reach the server through the relay', async (t) => {
@@ -234,9 +234,48 @@ test('the relay refuses tokens of other conversations and replayed callbacks', a
 
   const forged = await fetch(transport.url.replace('c-owner', 'c-member'), { method: 'POST', headers: transport.headers, body: '{}' })
   assert.equal(forged.status, 401)
+  // The CLI's MCP client goes by the status and shows the body as text: the standard body, worded in full.
+  assert.deepEqual(await forged.json(), { error: { code: 'invalid_relay_token', message: 'Invalid relay token.' } })
 
   const stale = await fetch(`${h.base}/api/mcp/oauth/callback?state=unknown&code=x`)
   assert.equal(stale.status, 400)
+  // A repeated key is no JSON refusal either: the browser still gets the page.
+  const repeated = await fetch(`${h.base}/api/mcp/oauth/callback?state=a&state=b&code=x`)
+  assert.equal(repeated.status, 400)
+  assert.match(await repeated.text(), /This sign-in is no longer pending/)
+})
+
+test('a provider error on the callback cancels the sign-in, even repeated', async (t) => {
+  const h = await harness(t)
+  const started = await fetch(`${h.base}/api/mcp/servers/atlassian/oauth`, { method: 'POST', headers: { 'x-user': 'owner', 'content-type': 'application/json' }, body: '{}' })
+  const state = new URL((await started.json() as { authorizationUrl: string }).authorizationUrl).searchParams.get('state')!
+  const refused = await fetch(`${h.base}/api/mcp/oauth/callback?state=${state}&code=x&error=access_denied&error=consent_required`)
+  assert.equal(refused.status, 400)
+  assert.match(await refused.text(), /access_denied, consent_required/)
+  assert.equal(h.oauth.pendingFor(state), null)
+  assert.equal(h.oauth.connected('atlassian', 'owner'), false)
+})
+
+test('the relay answers its own refusals with the standard error body', async (t) => {
+  const h = await harness(t)
+  const relay = (conversationId: string, serverId: string) => fetch(`${h.base}/api/mcp/proxy/${conversationId}/${serverId}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${h.oauth.proxyToken(conversationId, serverId)}`, 'content-type': 'application/json' },
+    body: '{}',
+  })
+
+  const unknown = await relay('c-owner', 'nowhere')
+  assert.equal(unknown.status, 404)
+  assert.deepEqual(await unknown.json(), { error: { code: 'mcp_server_not_found', message: 'Unknown MCP server.' } })
+
+  const unsigned = await relay('c-member', 'atlassian')
+  assert.equal(unsigned.status, 401)
+  assert.deepEqual(await unsigned.json(), { error: { code: 'mcp_oauth_sign_in_required', message: "Sign in to Atlassian from Sillage's MCP servers." } })
+
+  h.secrets.delete('EXTRA')
+  const unresolved = await relay('c-owner', 'atlassian')
+  assert.equal(unresolved.status, 502)
+  assert.deepEqual(await unresolved.json(), { error: { code: 'missing_secret', message: 'Missing secrets for Atlassian: EXTRA.', params: { missing: 'EXTRA' } } })
 })
 
 test('a rejected token is refreshed once; a refused refresh asks for a new sign-in', async (t) => {

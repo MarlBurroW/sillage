@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { eq } from 'drizzle-orm'
 import { scheduledTasks } from '@sillage/db'
 import {
@@ -16,13 +17,17 @@ import type { Notifications } from '../../notifications/dispatcher.js'
 import { requireReadableProject } from '../../projects/access.js'
 import type { AppContext } from '../context.js'
 import { notFound } from '../errors.js'
+import { lenientQueryText, parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
+
+/** A cursor the list cannot read, a repeated one included, starts from the first page. */
+const listQuerySchema = z.object({ cursor: lenientQueryText })
 
 /** The account's messages, the rail's unread count and the buttons. Personal: each account reads, marks, deletes and acts only on its own. */
 export function registerNotificationRoutes(app: FastifyInstance, ctx: AppContext, notifications: Notifications, actions: NotificationActions): void {
   app.get('/api/notifications', async (request) => {
     const user = requireUser(request)
-    const { cursor } = request.query as { cursor?: string }
+    const { cursor } = parseQuery(listQuerySchema, request)
     return notifications.list(user.id, cursor || null)
   })
 

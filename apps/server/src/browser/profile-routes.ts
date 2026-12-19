@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import type { WebSocket as ServerSocket } from 'ws'
 import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import { browserProfiles, browserProfileSites, type BrowserProfileRow, type UserRow } from '@sillage/db'
@@ -23,6 +24,7 @@ import {
 import type { AppContext } from '../context.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { forbidden, DomainError, notFound, badRequest, conflict } from '../errors.js'
+import { lenientQueryText, parseQuery, queryFlag } from '../http/query.js'
 import { requireUser } from '../http/require-user.js'
 import { findReadableProject, requireReadableProject } from '../projects/access.js'
 import { assertScopeWriter } from '../http/scope-access.js'
@@ -31,6 +33,14 @@ import { fromCookieFile, toCookieFile } from './cookie-files.js'
 import { validFaviconHost } from './favicons.js'
 import type { BrowserManager } from './manager.js'
 import { BrowserSiteRefusal, cookiesForDomain, normalizeSite } from './sites.js'
+
+const listQuerySchema = z.object({ projectId: z.string().optional() })
+const signOutQuerySchema = z.object({ signOut: queryFlag })
+const cookieExportQuerySchema = z.object({ domain: z.string().optional() })
+// Typed text and the address bar's host read as empty when unusable, as when missing: no
+// suggestions for the one, the usual `browser_favicon_host` refusal for the other.
+const suggestionsQuerySchema = z.object({ q: lenientQueryText })
+const faviconQuerySchema = z.object({ host: lenientQueryText })
 
 /**
  * Who may do what with a browser profile, by the scope rule (`http/scope-access.ts`) with a
@@ -88,9 +98,9 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
   const taken = () => conflict('browser_profile_name_taken', 'Another profile already has this name.')
 
   /** The caller's personal profiles, or with `projectId` that project's. */
-  app.get<{ Querystring: { projectId?: string } }>('/api/browser-profiles', async (request): Promise<BrowserProfileListDto> => {
+  app.get('/api/browser-profiles', async (request): Promise<BrowserProfileListDto> => {
     const user = requireUser(request)
-    const projectId = request.query.projectId
+    const { projectId } = parseQuery(listQuerySchema, request)
     if (projectId) requireReadableProject(ctx.db, projectId, user.id, { archived: 'include' })
     const rows = ctx.db.select().from(browserProfiles)
       .where(projectId ? eq(browserProfiles.projectId, projectId) : and(isNull(browserProfiles.projectId), eq(browserProfiles.ownerId, user.id)))
@@ -198,11 +208,11 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
    * Stops following a site. With `signOut`, the profile is signed out of it too (its cookies and
    * stored data deleted); otherwise it stays signed in and automatic following leaves it alone.
    */
-  app.delete<{ Params: { id: string; siteId: string }; Querystring: { signOut?: string } }>('/api/browser-profiles/:id/sites/:siteId', async (request, reply) => {
+  app.delete<{ Params: { id: string; siteId: string } }>('/api/browser-profiles/:id/sites/:siteId', async (request, reply) => {
     const user = requireUser(request)
     const profile = editable(request.params.id, user)
     const row = site(profile.id, request.params.siteId)
-    if (request.query.signOut === '1') {
+    if (parseQuery(signOutQuerySchema, request).signOut) {
       try {
         await browsers.sites.signOut(row)
       } catch (err) {
@@ -238,10 +248,11 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
   })
 
   /** The address bar's suggestions for typed text, from followed sites and the profile's history. */
-  app.get<{ Params: { id: string }; Querystring: { q?: string } }>('/api/browser-profiles/:id/suggestions', async (request): Promise<BrowserSuggestionListDto> => {
+  app.get<{ Params: { id: string } }>('/api/browser-profiles/:id/suggestions', async (request): Promise<BrowserSuggestionListDto> => {
     const user = requireUser(request)
     const profile = usable(request.params.id, user)
-    return { suggestions: browsers.history.suggest(profile.id, String(request.query.q ?? '').slice(0, 200)) }
+    const { q } = parseQuery(suggestionsQuerySchema, request)
+    return { suggestions: browsers.history.suggest(profile.id, (q ?? '').slice(0, 200)) }
   })
 
   /** How many pages the history holds, for the profile's settings. */
@@ -261,11 +272,12 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
    * Every cookie of the profile, values included, as a Cookie-Editor file; `domain` keeps those a
    * followed site receives. Its editor only: whoever holds these holds the accounts.
    */
-  app.get<{ Params: { id: string }; Querystring: { domain?: string } }>('/api/browser-profiles/:id/cookies/export', async (request, reply) => {
+  app.get<{ Params: { id: string } }>('/api/browser-profiles/:id/cookies/export', async (request, reply) => {
     const user = requireUser(request)
     const profile = editable(request.params.id, user)
+    const { domain } = parseQuery(cookieExportQuerySchema, request)
     const cookies = await browsers.exportCookies(profile.id)
-    const site = request.query.domain ? normalizeSite(request.query.domain) : null
+    const site = domain ? normalizeSite(domain) : null
     const kept = site ? cookiesForDomain(site.domain, cookies) : cookies
     const name = `${profile.name.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'profile'}${site ? `-${site.domain}` : ''}-cookies.json`
     return reply
@@ -292,9 +304,9 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
   })
 
   /** A site's icon (`host` as the address bar shows it), fetched by the daemon from public addresses only. */
-  app.get<{ Querystring: { host?: string } }>('/api/browser-favicons', async (request, reply) => {
+  app.get('/api/browser-favicons', async (request, reply) => {
     requireUser(request)
-    const host = String(request.query.host ?? '').toLowerCase()
+    const host = (parseQuery(faviconQuerySchema, request).host ?? '').toLowerCase()
     if (!validFaviconHost(host)) throw badRequest('browser_favicon_host', 'Not a host.')
     const icon = await browsers.favicons.get(host)
     if (!icon) throw notFound('browser_favicon_missing', 'No icon.')
