@@ -144,6 +144,21 @@ test('the append itself writes what an event means for the row: model, context, 
   assert.equal(row().turnCount, 3)
 })
 
+test('a usage counter a CLI garbled costs the row that figure, never the journal its event', (t) => {
+  const db = database(t)
+  conversation(db, 'c')
+  const log = new EventLog(db)
+  const row = () => db.select().from(conversations).where(eq(conversations.id, 'c')).get()!
+
+  log.append('c', message('user', 'go'))
+  // What a field a CLI left out becomes once a runner sums it, and the field left out itself.
+  log.append('c', { type: 'usage.consumed', model: null, costUsd: Number.NaN, inputTokens: 4, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0 })
+  log.append('c', turnEnd(1, undefined as unknown as number, 5))
+  log.appendBatch('c', [{ ts: 1, event: turnEnd(Number.POSITIVE_INFINITY, 1, 1) }])
+  assert.deepEqual((({ lastSeq, costUsd, inputTokens, outputTokens, turnCount }) => ({ lastSeq, costUsd, inputTokens, outputTokens, turnCount }))(row()),
+    { lastSeq: 4, costUsd: 1, inputTokens: 5, outputTokens: 8, turnCount: 1 })
+})
+
 test('a journal write that fails leaves the row as it was', (t) => {
   const db = database(t)
   conversation(db, 'c')

@@ -870,11 +870,15 @@ function projectConversationRow(tx: Tx, conversationId: string, event: SillageEv
 }
 
 function rowProjection(event: SillageEvent, recountTurns: boolean): SQLiteUpdateSetSource<typeof conversations> | null {
-  // SQL increments rather than sums kept in memory: the row is the only running total.
+  // SQL increments rather than sums kept in memory: the row is the only running total. A counter a
+  // CLI left out or garbled (NaN once a runner sums it) adds nothing: SQLite binds it as NULL, the
+  // NOT NULL column refuses it, and here that would roll back the event itself with the append. An
+  // infinite one would stick to the total for good.
+  const counted = (value: number) => (Number.isFinite(value) ? value : 0)
   const totals = (usage: { costUsd: number; inputTokens: number; outputTokens: number }) => ({
-    costUsd: sql`${conversations.costUsd} + ${usage.costUsd}`,
-    inputTokens: sql`${conversations.inputTokens} + ${usage.inputTokens}`,
-    outputTokens: sql`${conversations.outputTokens} + ${usage.outputTokens}`,
+    costUsd: sql`${conversations.costUsd} + ${counted(usage.costUsd)}`,
+    inputTokens: sql`${conversations.inputTokens} + ${counted(usage.inputTokens)}`,
+    outputTokens: sql`${conversations.outputTokens} + ${counted(usage.outputTokens)}`,
   })
   switch (event.type) {
     // CLIs announce their session again on live model changes: the row keeps the latest, for
