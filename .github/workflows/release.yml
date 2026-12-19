@@ -127,10 +127,13 @@ jobs:
           version='${{ github.ref_name }}'
           version="${version#v}"
           cd /tmp/digests
+          # One source image per architecture: each file the docker job left is named after a digest.
+          sources=()
+          for digest in *; do sources+=("$IMAGE@sha256:$digest"); done
           docker buildx imagetools create \
             -t "$IMAGE:$version" \
             -t "$IMAGE:latest" \
-            $(printf "$IMAGE@sha256:%s " *)
+            "${sources[@]}"
 
   release:
     needs: [tarball, docker-manifest]
