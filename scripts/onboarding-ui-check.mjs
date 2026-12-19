@@ -116,6 +116,7 @@ try {
   // installed one is signed in, so that sorting has something to move.
   const availability = await (await context.request.get(`${base}/api/agents`)).json()
   const installed = availability.agents.filter((entry) => entry.enabled && entry.installed).map((entry) => entry.agent)
+  const LABELS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', grok: 'Grok Build', antigravity: 'Google Antigravity', copilot: 'GitHub Copilot' }
   let signedIn = installed.slice(-1)
   const usageRoute = '**/api/agents/*/usage*'
   await page.route(usageRoute, (route) => {
@@ -143,6 +144,10 @@ try {
     for (const agent of installed.slice(0, -1)) await rowOf(agent).getByText('Connexion à vérifier').waitFor()
     assert.equal((await order())[0], signedIn[0], 'the signed-in CLI first')
     for (const agent of installed) assert.equal(await rowOf(agent).getAttribute('aria-expanded'), 'false', agent)
+    // The welcome conversation starts with it too: a first run has no conversation to go by, and
+    // the fourth audit was offered a CLI whose sign-in nothing confirmed.
+    await page.getByRole('button', { name: `Continuer avec ${LABELS[signedIn[0]]}` }).waitFor()
+    assert.equal(await page.locator('[data-onboarding-welcome-agent]').getByRole('combobox').textContent(), LABELS[signedIn[0]])
     await delay(600) // the step fades in
     await page.screenshot({ path: '/tmp/sillage-onboarding-agents-folded.png' })
   }
@@ -182,7 +187,6 @@ try {
 
   // The step's button opens the welcome conversation, with the CLI picked here when several are
   // installed; with none, it ends on the first project.
-  const LABELS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', grok: 'Grok Build', antigravity: 'Google Antigravity', copilot: 'GitHub Copilot' }
   const picker = page.locator('[data-onboarding-welcome-agent]')
   let chosen = installed[0] ?? null
   if (installed.length > 1) {

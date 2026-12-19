@@ -10,6 +10,13 @@ Sillage does a lot, and you may not need all of it. Turn off what you do not use
 
 Until you flip a switch, the profile you give in the [welcome conversation](getting-started.md#the-welcome-conversation) decides: a developer gets nearly everything, someone who is not technical gets a lighter interface. The conversation shows what your profile turned on, with the rest folded below; there is nothing to decide there. An account that never went through it has everything on.
 
+## Change your profile
+
+1. Open **Settings › Features**.
+2. Choose another **Profile** at the top of the page.
+
+The switches you never flipped follow it at once. **I'm not technical** also keeps new conversations and the composer simple, and shows [tool activity](tool-activity.md) and reasoning in their simplest form; a choice made in [appearance](appearance-and-preferences.md) stays.
+
 ## Ask an agent for a feature
 
 Ask any agent to turn a feature on, in your own words: it is on at once, and a card in the conversation says so, with **To set up** when it still needs something. This includes the news and the resume after a usage limit, as long as another feature is still off; once everything else is on, switch those two on in their own settings.

@@ -35,13 +35,13 @@ Then, on both editions:
 | Step | What you do |
 | --- | --- |
 | **Welcome** | Read what Sillage is. |
-| **Your agents** | See which agent CLIs are installed and signed in. When several are, choose under **Welcome conversation with** the one you will talk to next. |
+| **Your agents** | See which agent CLIs are installed and signed in. When several are, choose under **Welcome conversation with** the one you will talk to next; one known to be signed in comes first. |
 
 The last button, named after that agent, opens the welcome conversation. With no CLI installed, **Finish** leads to your first project instead, and the conversation waits in **Settings › About › Open the welcome conversation**.
 
 #### The welcome conversation
 
-Sillage first asks what kind of user you are, on a card or in your own words, and an agent takes it from there, in words that fit your answer. Nothing runs before you answer: you can leave the conversation and find it again in **Discussions**. The agent shows the settings one at a time, as cards in the conversation:
+Sillage first asks what kind of user you are, on a card or in your own words, and an agent takes it from there, in words that fit your answer. You can change that answer later in **Settings › Features**. Nothing runs before you answer: you can leave the conversation and find it again in **Discussions**. The agent shows the settings one at a time, as cards in the conversation:
 
 - the look of Sillage;
 - how much agents ask before acting;
@@ -77,7 +77,7 @@ Give it a **Name** and click **Create project**. Later, the **Add to the rail** 
 ### 6. Start a first conversation
 
 1. Open the project in the rail, then click the **New session** button in its column.
-2. Under **Agent**, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; **More options** shows the other agents and settings.
+2. Under **Agent**, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; **More options** shows the other agents and settings, and **Fewer options** folds them back.
 3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.
 
 The agent works in the project folder, and the conversation shows what it does. A turn keeps running with the browser closed. See [conversations](conversations.md) and [composer-and-status-line](composer-and-status-line.md). To look around the screen first, see [interface-tour](interface-tour.md).
@@ -940,7 +940,7 @@ The bar at the top of a conversation holds **Account usage**, instructions, **Se
 
 The composer is the field where you write to the agent. Under the text it carries the settings of this conversation; under it, a status line shows quota, context and what the agent is doing. Each agent keeps its own settings, because each CLI exposes different ones.
 
-If you told the welcome conversation you are not technical, the composer keeps the field, attachments and voice only: conversations start from your defaults in **Settings › CLI defaults**.
+If you told the welcome conversation you are not technical, the composer keeps the field, attachments and voice only: conversations start from your defaults in **Settings › CLI defaults**. To get the whole composer back, change your profile in **Settings › Features**.
 
 ### Choose the model and effort
 
@@ -4206,6 +4206,13 @@ The language you speak, the voice that reads replies and dictation are under **S
 Sillage does a lot, and you may not need all of it. Turn off what you do not use: it leaves your interface, the command palette included, and comes back when you turn it on again. Each account chooses its own, so another person on the same instance keeps theirs.
 
 Until you flip a switch, the profile you give in the [welcome conversation](getting-started.md#the-welcome-conversation) decides: a developer gets nearly everything, someone who is not technical gets a lighter interface. The conversation shows what your profile turned on, with the rest folded below; there is nothing to decide there. An account that never went through it has everything on.
+
+### Change your profile
+
+1. Open **Settings › Features**.
+2. Choose another **Profile** at the top of the page.
+
+The switches you never flipped follow it at once. **I'm not technical** also keeps new conversations and the composer simple, and shows [tool activity](tool-activity.md) and reasoning in their simplest form; a choice made in [appearance](appearance-and-preferences.md) stays.
 
 ### Ask an agent for a feature
 

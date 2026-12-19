@@ -1,18 +1,25 @@
 ---
-source: b894d1017417
+source: 30ade18da2bb
 title: Choisir les fonctionnalités de ton interface
 nav: Fonctionnalités
 summary: Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.
 who: Chaque compte choisit les siennes. Brancher un service de parole et allumer le navigateur des agents pour l’instance reviennent aux administrateurs.
 editions: [desktop, server]
 where: ["{{ui:settings.title > features.title}} | /settings/fonctionnalites"]
-keywords: [feature flags, interrupteur, éteindre, masquer, cacher, désencombrer, simplifier, interface simple, rail, radio, benchmarks, profil, préréglage, configuration, propose_feature, suggestion]
+keywords: [feature flags, interrupteur, éteindre, masquer, cacher, désencombrer, simplifier, interface simple, rail, radio, benchmarks, profil, changer de profil, pas technique, préréglage, configuration, propose_feature, suggestion]
 related: [getting-started, appearance-and-preferences, voice, secrets-and-git, activity-and-notifications, browsers, agent-tools, usage-limits]
 ---
 
 Sillage fait beaucoup de choses, et tu n’as peut-être pas besoin de tout. Éteins ce dont tu ne te sers pas : ça quitte ton interface, palette de commandes comprise, et ça revient quand tu le rallumes. Chaque compte fait ses choix : une autre personne sur la même instance garde les siens.
 
 Tant que tu ne touches pas à un interrupteur, le profil que tu donnes dans la [discussion de bienvenue](getting-started.md#la-discussion-de-bienvenue) décide : un développeur a presque tout, une personne qui n’est pas technique a une interface plus légère. La discussion te montre ce que ton profil a allumé, le reste replié en dessous ; il n’y a rien à décider. Pour un compte qui n’est pas passé par elle, tout est allumé.
+
+## Changer de profil
+
+1. Ouvre {{ui:settings.title > features.title}}.
+2. Choisis un autre {{ui:features.profile}} en haut de la page.
+
+Les interrupteurs que tu n’as jamais touchés le suivent aussitôt. {{ui:welcome.profile.nonTechnical}} garde aussi les nouvelles conversations et le composeur simples, et montre l’[activité des outils](tool-activity.md) et la réflexion sous leur forme la plus simple ; un choix fait dans l’[apparence](appearance-and-preferences.md) reste.
 
 ## Demander une fonctionnalité à un agent
 

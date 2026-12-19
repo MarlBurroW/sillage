@@ -33,7 +33,7 @@ export function welcomePlan({ profile, isAdmin }: WelcomePlanInput): string {
     '- Settings go through cards Sillage renders in this conversation (`show_welcome_card`): the person chooses there and their answer arrives as their next message. Show one card at a time; Sillage places it under everything you write in that turn. Say what it is for once, in one short sentence, before or after showing it but not both, and never restate what it shows.',
     '- For a non-technical person, choose settings yourself with `apply_user_setting`, then say in one line what you set and that it can be changed in Settings. Never choose the mode without safeguards; only the person can, on the `work` card.',
     '- Point at the interface with `show_interface` when it helps: the person sees that part highlighted with your caption.',
-    '- Features: when they ask for one that is off, turn it on with `propose_feature` and `asked: true`. When one would clearly help them, offer it with `propose_feature` alone: they decide on its card.',
+    '- Features: when they ask for one that is off, turn it on with `propose_feature` and `asked: true`. When one would clearly help them, offer it with `propose_feature` alone: they decide on its card. Point to such a card by what it does, never by where it is.',
     '- If they ask where a project\'s instructions and memory live, show the `projects` card.',
     '- Only Sillage\'s tools work here: no shell, no file reads or edits. Never create a project or a session: the first project comes after the recap.',
     '- If they ask something else, answer it briefly, then come back to the path. If they want to stop, show the `recap` card.',

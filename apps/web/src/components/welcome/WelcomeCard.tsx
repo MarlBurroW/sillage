@@ -1,7 +1,6 @@
 import {
   Brain,
   ChevronDown,
-  Code,
   Contrast,
   FileText,
   FlaskConical,
@@ -29,6 +28,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   FEATURE_IDS,
   MAX_INSTRUCTIONS_CHARS,
+  WELCOME_PROFILES,
   agentKindSchema,
   featureExists,
   featureSpec,
@@ -58,6 +58,7 @@ import { FEATURE_ICONS } from '../features/feature-meta'
 import { FeatureSetupDialog, SetupLink, useFeaturesToSetUp } from '../features/FeatureSetup'
 import { AppearanceControls } from '../AppearanceControls'
 import { AppearancePresets } from '../AppearancePresets'
+import { ProfileIcon } from './ProfileIcon'
 import { RequestActions, RequestCard, useRequestAnswer } from '../chat/RequestCard'
 import { LAYER_ICONS, linesLabel } from '../instructions/layers'
 import { Logo } from '../Logo'
@@ -194,12 +195,6 @@ function LaterButton({ answer }: { answer: ReturnType<typeof useAnswer> }) {
   )
 }
 
-const PROFILES: { value: WelcomeProfile; icon: ReactNode }[] = [
-  { value: 'developer', icon: <Code size={15} /> },
-  { value: 'technical', icon: <Wrench size={15} /> },
-  { value: 'nonTechnical', icon: <Sparkles size={15} /> },
-]
-
 /**
  * The first question, asked by Sillage: one click answers it and starts the agent. The answer is
  * kept with the first-run answers: the features shown follow from it until the person switches one.
@@ -214,15 +209,15 @@ function ProfileCard({ conversationId, item, canDecide }: CardProps) {
     <WelcomeFrame item={item} canDecide={canDecide} title={t('welcome.profile.title')} error={answer.request.error}>
       <div className="mt-3">
         <CardGrid columns={1}>
-          {PROFILES.map((profile) => (
-            <ChoiceCard key={profile.value} compact selected={chosen === profile.value} icon={profile.icon}
-              label={t(`welcome.profile.${profile.value}` as const)} hint={t(`welcome.profile.${profile.value}.hint` as const)}
+          {WELCOME_PROFILES.map((profile) => (
+            <ChoiceCard key={profile} compact selected={chosen === profile} icon={<ProfileIcon profile={profile} size={15} />}
+              label={t(`welcome.profile.${profile}` as const)} hint={t(`welcome.profile.${profile}.hint` as const)}
               onClick={() => {
                 if (answer.request.busy || !settings) return
-                setChosen(profile.value)
-                void answer.answer(t(`welcome.profile.${profile.value}.message` as const), () => updateOnboarding.mutateAsync({
+                setChosen(profile)
+                void answer.answer(t(`welcome.profile.${profile}.message` as const), () => updateOnboarding.mutateAsync({
                   ...settings.onboarding,
-                  answers: { ...settings.onboarding.answers, profile: profile.value },
+                  answers: { ...settings.onboarding.answers, profile },
                 }))
               }} />
           ))}

@@ -7,7 +7,9 @@ import { useAgentAvailability } from './agents'
 import { useAllConversations } from './conversations'
 import { useCurrentUser } from './session'
 import { useTranslate } from './i18n'
+import { useAgentsUsage } from './usage'
 import { USER_SETTINGS_KEY, useUserSettings } from './user-settings'
+import { welcomeAgentOrder } from './welcome-order'
 import { wsClient } from './ws-client'
 
 /**
@@ -21,40 +23,51 @@ export function useWelcomeProfile(): WelcomeProfile | null {
   return settings?.onboarding.answers.profile ?? null
 }
 
-/**
- * The CLIs a welcome conversation can start with: the installed ones, the person's last used first.
- * Whether a CLI is signed in cannot be told from here (usage readings miss API keys), so the one
- * they last worked with is the safest default, and they pick another when there are several.
- */
-export function useWelcomeAgents(enabled = true): AgentKind[] {
+/** The installed and enabled CLIs, and among them the one the person last worked with. */
+function useWelcomeCandidates(enabled: boolean): { installed: AgentKind[]; last: AgentKind | null } {
   const { data: availability } = useAgentAvailability(enabled)
   const { data: conversations } = useAllConversations(enabled)
   const { data: user } = useCurrentUser()
   return useMemo(() => {
-    const ready = (availability?.agents ?? []).filter((entry) => entry.enabled && entry.installed).map((entry) => entry.agent)
+    const installed = (availability?.agents ?? []).filter((entry) => entry.enabled && entry.installed).map((entry) => entry.agent)
     let last: ConversationDto | null = null
     for (const conversation of conversations ?? []) {
-      if (conversation.userId !== user?.id || !ready.includes(conversation.agent)) continue
+      if (conversation.userId !== user?.id || !installed.includes(conversation.agent)) continue
       if (!last || conversation.updatedAt > last.updatedAt) last = conversation
     }
-    return last ? [last.agent, ...ready.filter((agent) => agent !== last.agent)] : ready
+    return { installed, last: last?.agent ?? null }
   }, [availability, conversations, user?.id])
 }
 
 /**
+ * The CLIs a welcome conversation can start with: the installed ones, the person's last used first,
+ * the safest default; they pick another when there are several.
+ */
+export function useWelcomeAgents(enabled = true): AgentKind[] {
+  const { installed, last } = useWelcomeCandidates(enabled)
+  return useMemo(() => welcomeAgentOrder(installed, last), [installed, last])
+}
+
+/**
  * The CLI a first run's welcome conversation starts with: the one picked on the agents step while
- * it is still installed, else the first `useWelcomeAgents` proposes; null when none is installed.
- * `ready` once both readings came back: before, no CLI would read as none installed.
+ * it is still installed, else the last used, else one the agents step found signed in (a first run
+ * has no history: the fourth audit saw Claude proposed while only Codex was known to be signed in).
+ * Null when none is installed. `ready` once the readings came back: before, no CLI would read as
+ * none installed, and the button would name one CLI, then another.
  */
 export function useFirstRunAgent(picked: AgentKind | null, enabled = true): { agents: AgentKind[]; agent: AgentKind | null; ready: boolean } {
-  const agents = useWelcomeAgents(enabled)
-  // The same queries as `useWelcomeAgents`, read from the cache for their state.
+  const { installed, last } = useWelcomeCandidates(enabled)
+  // The agents step's sign-in checks, read from the cache: this never probes a CLI itself.
+  const usages = useAgentsUsage(installed, false)
+  const agents = welcomeAgentOrder(installed, last, installed.filter((_, index) => usages[index]?.data?.plan != null))
+  // The same queries as `useWelcomeCandidates`, read from the cache for their state.
   const availability = useAgentAvailability(enabled)
   const conversations = useAllConversations(enabled)
+  const checking = usages.some((usage) => usage.data === undefined && usage.fetchStatus === 'fetching')
   return {
     agents,
     agent: picked && agents.includes(picked) ? picked : (agents[0] ?? null),
-    ready: availability.isFetched && conversations.isFetched,
+    ready: availability.isFetched && conversations.isFetched && !checking,
   }
 }
 

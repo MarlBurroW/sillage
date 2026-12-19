@@ -98,6 +98,13 @@ const AFTER_ASKED: Partial<Record<FeatureId, string>> = {
   usageResume: 'How long it waits at most, and the message it sends, are in the usage limits section of Settings.',
 }
 
+/**
+ * Where a card shows depends on the conversation (after the turn in the welcome one, where it was
+ * posted elsewhere), and agents cannot see it: the fourth audit read « the card above » for one
+ * placed below.
+ */
+const NO_PLACE = 'Point to the card by what it does, never by where it is (above, below): you cannot see where it shows.'
+
 export class FeatureProposals {
   constructor(
     private readonly db: Db,
@@ -131,12 +138,12 @@ export class FeatureProposals {
       const setup = featureSpec(feature).setup
       const ready = setup && this.hooks.setupReady ? this.hooks.setupReady(conversation.userId, setup) : null
       if (setup && ready === false) {
-        return `It is on in their interface, but it does nothing yet: it needs ${SETUP_NEEDS[setup]}. The card in this conversation has a button that sets it up. Do not call it ready: say in one sentence that it is on and what it still needs.${after}`
+        return `It is on in their interface, but it does nothing yet: it needs ${SETUP_NEEDS[setup]}. The card in this conversation has a button that sets it up. ${NO_PLACE} Do not call it ready: say in one sentence that it is on and what it still needs.${after}`
       }
       if (setup && ready === null) {
-        return `It is on in their interface now. It may still need ${SETUP_NEEDS[setup]}: the card in this conversation sets it up if so.${after} Say it is done in one sentence.`
+        return `It is on in their interface now. It may still need ${SETUP_NEEDS[setup]}: the card in this conversation sets it up if so. ${NO_PLACE}${after} Say it is done in one sentence.`
       }
-      return `It is on in their interface now and ready to use.${after} Say it is done in one sentence.`
+      return `It is on in their interface now and ready to use. ${NO_PLACE}${after} Say it is done in one sentence.`
     }
     if (feature === 'news' || feature === 'usageResume') {
       throw new FeatureProposalRefusal('That one is not offered: turn it on only when they ask for it (`asked`).')
@@ -146,7 +153,7 @@ export class FeatureProposals {
       throw new FeatureProposalRefusal('You already offered it in this conversation: do not offer it again.')
     }
     this.log.append(conversation.id, { type: 'feature.proposed', requestId: randomUUID(), feature, reason: reason || null })
-    return 'The offer is on a card in this conversation: they turn the feature on there, or decline it. You are not told their answer; go on without waiting for it.'
+    return `The offer is on a card in this conversation: they turn the feature on there, or decline it. ${NO_PLACE} You are not told their answer; go on without waiting for it.`
   }
 
   /** The owner answered: the switch is set either way. Null when the offer is no longer open. */

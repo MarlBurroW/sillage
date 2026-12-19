@@ -12,7 +12,7 @@ related: [voice, conversations, usage-limits, agent-accounts, consumption, secre
 
 The composer is the field where you write to the agent. Under the text it carries the settings of this conversation; under it, a status line shows quota, context and what the agent is doing. Each agent keeps its own settings, because each CLI exposes different ones.
 
-If you told the welcome conversation you are not technical, the composer keeps the field, attachments and voice only: conversations start from your defaults in {{ui:settings.title > settings.section.cli}}.
+If you told the welcome conversation you are not technical, the composer keeps the field, attachments and voice only: conversations start from your defaults in {{ui:settings.title > settings.section.cli}}. To get the whole composer back, change your profile in {{ui:settings.title > features.title}}.
 
 ## Choose the model and effort
 

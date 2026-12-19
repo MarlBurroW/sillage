@@ -150,7 +150,7 @@ test('a feature the person asks for is on at once, whoever switched it off', asy
   assert.deepEqual(offers().map((item) => [item.feature, item.status, item.asked]), [['worktrees', 'accepted', true]])
   assert.deepEqual(settingsPushed, ['owner'])
   // One that may need something says the card sets it up; asking twice changes nothing.
-  assert.match((await mcp({ feature: 'voice', asked: true })).text, /may still need a speech service.*the card in this conversation sets it up/)
+  assert.match((await mcp({ feature: 'voice', asked: true })).text, /may still need a speech service.*the card in this conversation sets it up if so\. Point to the card by what it does, never by where it is/)
   assert.match((await mcp({ feature: 'voice', asked: true })).text, /already on/)
   assert.equal(offers().length, 2)
   assert.equal(settingsPushed.length, 2)
@@ -192,4 +192,14 @@ test('a feature asked for is said to be ready only once what it needs is in plac
   assert.match((await missing.mcp({ feature: 'git', asked: true })).text, /now and ready to use/)
   // Without a setup, nothing to check.
   assert.match((await missing.mcp({ feature: 'radio', asked: true })).text, /now and ready to use/)
+})
+
+test('agents point to a card by what it does, never by its place', async (t) => {
+  // Fourth audit: « the card above » for a card shown below. Where a card shows depends on the
+  // conversation (after the turn in the welcome one), so no answer lets the agent guess it.
+  const { mcp } = await harness(t, { setupReady: (_userId, setup) => setup !== 'voice' })
+  const noPlace = /Point to the card by what it does, never by where it is \(above, below\)/
+  assert.match((await mcp({ feature: 'terminals' })).text, noPlace)
+  assert.match((await mcp({ feature: 'voice', asked: true })).text, noPlace)
+  assert.match((await mcp({ feature: 'radio', asked: true })).text, noPlace)
 })

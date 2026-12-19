@@ -97,11 +97,12 @@ export function usageAccountOf(config: { agent: AgentKind; account?: string | nu
 
 /**
  * The CLI login's usage for several CLIs at once, read as `useAgentUsage` reads each, with the same
- * keys and cache: the first run puts the CLIs whose plan answers first.
+ * keys and cache: the first run puts the CLIs whose plan answers first. Without `probe`, only reads
+ * what another screen fetched.
  */
-export function useAgentsUsage(agents: AgentKind[]) {
+export function useAgentsUsage(agents: readonly AgentKind[], probe = true) {
   return useQueries({
-    queries: agents.map((agent) => ({ ...usageQuery(agent, null), staleTime: 0, retry: false })),
+    queries: agents.map((agent) => ({ ...usageQuery(agent, null), staleTime: 0, retry: false, enabled: probe })),
   })
 }
 

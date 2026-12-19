@@ -80,6 +80,7 @@ const SECTIONS: Section[] = [
     group: 'personal',
     labelKey: 'features.title',
     descriptionKey: 'features.description',
+    keywords: (t) => t('settings.section.features.keywords'),
     icon: <ToggleRight size={16} />,
   },
   {

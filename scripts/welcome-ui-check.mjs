@@ -657,11 +657,22 @@ try {
   assert.ok(draftField && draftField.y < 400, `the field in reach: ${JSON.stringify(draftField)}`)
   await delay(300)
   await phoneFirst.screenshot({ path: join(shots, 'phone-8-first-conversation.png') })
-  await phoneFirst.locator('[data-draft-more]').tap()
+  const typed = 'Trois rubriques pour la lettre du quartier'
+  await phoneFirst.getByPlaceholder('Écris ton message…').fill(typed)
+  const options = phoneFirst.locator('[data-draft-more]')
+  await options.tap()
   await phoneFirst.locator('input[name="draft-agent"]').first().waitFor({ state: 'attached' })
   assert.equal(await phoneFirst.locator('input[name="draft-agent"]:checked').inputValue(), 'codex', 'the same agent, now among the others')
   await phoneFirst.getByText('Topic', { exact: true }).waitFor()
   await phoneFirst.getByText('Liste des modèles indisponible', { exact: false }).waitFor()
+  // The same button folds them back, with what was typed (fourth audit: it was one way only).
+  assert.equal(await options.getAttribute('aria-expanded'), 'true')
+  assert.equal(await options.textContent(), 'Moins d’options')
+  await options.tap()
+  await phoneFirst.locator('[data-draft-simple]').getByText('Avec Codex', { exact: true }).waitFor()
+  assert.equal(await phoneFirst.locator('input[name="draft-agent"]').count(), 0, 'the tiles fold back')
+  assert.equal(await options.getAttribute('aria-expanded'), 'false')
+  assert.equal(await phoneFirst.getByPlaceholder('Écris ton message…').inputValue(), typed, 'what was typed stays')
   await pocketFirst.close()
 
   // Their threads say what agents did, not how: no reasoning and one line per sequence of calls,
@@ -690,6 +701,25 @@ try {
   await page.reload()
   await page.locator('.sg-tools-inline').first().waitFor()
   await page.locator('.sg-thinking').first().waitFor()
+
+  // The profile behind all this is chosen again in Settings › Features, which the settings search
+  // finds by that word (fourth audit: nothing in Settings led back to it).
+  await page.goto(`${base}/settings`)
+  await page.getByLabel('Rechercher un réglage').fill('profil')
+  await page.locator('[data-settings-list]').getByRole('link', { name: 'Fonctionnalités' }).click()
+  const profileChoice = page.getByRole('combobox', { name: 'Choisir un profil' })
+  await profileChoice.waitFor()
+  assert.equal(await profileChoice.textContent(), 'Je ne suis pas technique')
+  await delay(300)
+  await page.screenshot({ path: join(shots, 'desktop-15-profile-setting.png') })
+  await profileChoice.click()
+  await page.getByRole('option', { name: /^Je suis à l’aise avec la technique/ }).click()
+  const savedProfile = async () => (await (await context.request.get(`${base}/api/me/settings`)).json()).onboarding.answers.profile
+  for (let i = 0; i < 50 && (await savedProfile()) !== 'technical'; i++) await delay(100)
+  assert.equal(await savedProfile(), 'technical')
+  // The composer is whole again: the profile, not the welcome, decided its simplicity.
+  await page.goto(`${base}/p/${worked.projectId}/c/${worked.id}`)
+  await page.getByRole('button', { name: /^Réglages de la conversation/ }).waitFor()
 
   assert.deepEqual(errors, [])
   db.close()

@@ -1,5 +1,5 @@
 ---
-source: af2c38037de7
+source: 4e403b98f907
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -13,7 +13,7 @@ related: [voice, conversations, usage-limits, agent-accounts, consumption, secre
 
 Le composeur est le champ où tu écris à l'agent. Sous le texte, il porte les réglages de cette conversation ; en dessous, une barre d'état montre le quota, le contexte et ce que fait l'agent. Chaque agent garde ses propres réglages, car chaque CLI en expose de différents.
 
-Si tu as dit à la discussion de bienvenue que tu n'es pas technique, le composeur ne garde que le champ, les pièces jointes et la voix : les conversations partent de tes réglages par défaut dans {{ui:settings.title > settings.section.cli}}.
+Si tu as dit à la discussion de bienvenue que tu n'es pas technique, le composeur ne garde que le champ, les pièces jointes et la voix : les conversations partent de tes réglages par défaut dans {{ui:settings.title > settings.section.cli}}. Pour retrouver le composeur complet, change de profil dans {{ui:settings.title > features.title}}.
 
 ## Choisir le modèle et l'effort
 

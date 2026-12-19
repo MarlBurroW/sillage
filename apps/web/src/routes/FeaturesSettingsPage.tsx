@@ -1,17 +1,19 @@
-import { SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FEATURE_GROUPS, FEATURE_IDS, featureExists, featureSpec, type FeatureGroup, type FeatureId } from '@sillage/protocol'
+import { FEATURE_GROUPS, FEATURE_IDS, WELCOME_PROFILES, featureExists, featureSpec, type FeatureGroup, type FeatureId, type WelcomeProfile } from '@sillage/protocol'
 import { FEATURE_ICONS, FEATURE_SETTINGS } from '../components/features/feature-meta'
 import { FeatureSetupDialog, SetupLink, useSetupDone } from '../components/features/FeatureSetup'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
-import { Banner, Switch, Tabs } from '../components/ui'
+import { Banner, Select, Switch, Tabs } from '../components/ui'
 import { Tooltip } from '../components/ui/Tooltip'
+import { ProfileIcon } from '../components/welcome/ProfileIcon'
 import { ApiRequestError } from '../lib/api'
 import { useFeatures, useUpdateFeatures } from '../lib/features'
 import { useTranslate } from '../lib/i18n'
 import { useInstance } from '../lib/instance'
 import { useCurrentUser } from '../lib/session'
+import { useUpdateOnboarding, useUserSettings } from '../lib/user-settings'
 import { visibleSections } from './SettingsPage'
 
 /**
@@ -32,6 +34,7 @@ export function FeaturesSettingsPage() {
     <div className="flex flex-col gap-4">
       <SettingsHeader title={t('features.title')} description={t('features.description')} hint={t('features.hint')} />
       {update.error instanceof ApiRequestError ? <Banner tone="critical">{update.error.message}</Banner> : null}
+      <ProfileRow />
       <Tabs label={t('features.title')} value={group} onChange={setGroup} pinned={false}
         tabs={FEATURE_GROUPS.map((value) => ({ value, label: t(`features.group.${value}`) }))}>
         <SettingsGroup>
@@ -45,6 +48,37 @@ export function FeaturesSettingsPage() {
         </SettingsGroup>
       </Tabs>
     </div>
+  )
+}
+
+/**
+ * The answer to the welcome conversation's first question, chosen again here (the fourth audit
+ * found nothing in Settings led back to it): it presets the switches below, and for someone who is
+ * not technical it also keeps drafts, the composer and threads simple.
+ */
+function ProfileRow() {
+  const t = useTranslate()
+  const { data: settings } = useUserSettings()
+  const updateOnboarding = useUpdateOnboarding()
+  if (!settings) return null
+  return (
+    <SettingsGroup>
+      <SettingsRow icon={<UserRound size={16} />} title={t('features.profile')} hint={t('features.profile.hint')}>
+        <Select<WelcomeProfile>
+          // Also the control's accessible name, beside its row's title.
+          placeholder={t('features.profile.choose')}
+          value={settings.onboarding.answers.profile}
+          onChange={(profile) => updateOnboarding.mutate({ ...settings.onboarding, answers: { ...settings.onboarding.answers, profile } })}
+          options={WELCOME_PROFILES.map((profile) => ({
+            value: profile,
+            label: t(`welcome.profile.${profile}` as const),
+            hint: t(`welcome.profile.${profile}.hint` as const),
+            icon: <ProfileIcon profile={profile} size={14} />,
+          }))}
+          className="w-72 max-w-full"
+        />
+      </SettingsRow>
+    </SettingsGroup>
   )
 }
 

@@ -31,13 +31,13 @@ Ensuite, dans les deux éditions :
 | Étape | Ce que tu fais |
 | --- | --- |
 | **Bienvenue** | Lire ce qu’est Sillage. |
-| **Tes agents** | Voir quels CLI d’agents sont installés et connectés. Quand il y en a plusieurs, choisir sous **Discussion de bienvenue avec** celui à qui tu parleras ensuite. |
+| **Tes agents** | Voir quels CLI d’agents sont installés et connectés. Quand il y en a plusieurs, choisir sous **Discussion de bienvenue avec** celui à qui tu parleras ensuite ; un CLI connecté est proposé en premier. |
 
 Le dernier bouton, au nom de cet agent, ouvre la discussion de bienvenue. Sans CLI installé, **Terminer** mène plutôt à ton premier projet, et la discussion t’attend dans **Réglages › À propos › Ouvrir la discussion de bienvenue**.
 
 ### La discussion de bienvenue
 
-Sillage te demande d’abord où tu en es avec la technique, sur une carte ou avec tes mots, puis un agent prend le relais, avec des mots adaptés à ta réponse. Rien ne tourne avant ta réponse : tu peux quitter la conversation et la retrouver dans **Discussions**. L’agent te montre les réglages un par un, sous forme de cartes dans la conversation :
+Sillage te demande d’abord où tu en es avec la technique, sur une carte ou avec tes mots, puis un agent prend le relais, avec des mots adaptés à ta réponse. Tu peux changer cette réponse plus tard dans **Réglages › Fonctionnalités**. Rien ne tourne avant ta réponse : tu peux quitter la conversation et la retrouver dans **Discussions**. L’agent te montre les réglages un par un, sous forme de cartes dans la conversation :
 
 - l’apparence de Sillage ;
 - combien les agents demandent avant d’agir ;
@@ -73,7 +73,7 @@ Donne-lui un **Nom** et clique sur **Créer le projet**. Plus tard, l’entrée 
 ## 6. Lancer une première conversation
 
 1. Ouvre le projet dans le rail, puis clique sur le bouton **Nouvelle session** de sa colonne.
-2. Sous **Agent**, choisis l’agent qui va travailler. Si tu as dit à la discussion de bienvenue que tu n’es pas technique, la page montre seulement l’agent à qui tu as parlé en dernier et le composeur ; **Plus d’options** montre les autres agents et réglages.
+2. Sous **Agent**, choisis l’agent qui va travailler. Si tu as dit à la discussion de bienvenue que tu n’es pas technique, la page montre seulement l’agent à qui tu as parlé en dernier et le composeur ; **Plus d’options** montre les autres agents et réglages, et **Moins d’options** les replie.
 3. Écris dans le composeur et envoie. <kbd>Entrée</kbd> envoie, <kbd>Maj</kbd> <kbd>Entrée</kbd> ajoute une ligne.
 
 L’agent travaille dans le dossier du projet, et la conversation montre ce qu’il fait. Un tour continue de tourner navigateur fermé. Voir [conversations](conversations.md) et [composer-and-status-line](composer-and-status-line.md). Pour d’abord faire le tour de l’écran, vois [interface-tour](interface-tour.md).

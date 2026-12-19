@@ -5,13 +5,20 @@ summary: Choose which features show in your interface, starting from the profile
 who: Each account chooses its own. Connecting a speech service and turning on the agents' browser for the instance are for administrators.
 editions: [desktop, server]
 where: ["{{ui:settings.title > features.title}} | /settings/fonctionnalites"]
-keywords: [feature flags, toggle, switch off, hide, declutter, simplify, simple interface, rail, radio, benchmarks, profile, preset, setup, propose_feature, suggestion]
+keywords: [feature flags, toggle, switch off, hide, declutter, simplify, simple interface, rail, radio, benchmarks, profile, change profile, not technical, preset, setup, propose_feature, suggestion]
 related: [getting-started, appearance-and-preferences, voice, secrets-and-git, activity-and-notifications, browsers, agent-tools, usage-limits]
 ---
 
 Sillage does a lot, and you may not need all of it. Turn off what you do not use: it leaves your interface, the command palette included, and comes back when you turn it on again. Each account chooses its own, so another person on the same instance keeps theirs.
 
 Until you flip a switch, the profile you give in the [welcome conversation](getting-started.md#the-welcome-conversation) decides: a developer gets nearly everything, someone who is not technical gets a lighter interface. The conversation shows what your profile turned on, with the rest folded below; there is nothing to decide there. An account that never went through it has everything on.
+
+## Change your profile
+
+1. Open {{ui:settings.title > features.title}}.
+2. Choose another {{ui:features.profile}} at the top of the page.
+
+The switches you never flipped follow it at once. {{ui:welcome.profile.nonTechnical}} also keeps new conversations and the composer simple, and shows [tool activity](tool-activity.md) and reasoning in their simplest form; a choice made in [appearance](appearance-and-preferences.md) stays.
 
 ## Ask an agent for a feature
 

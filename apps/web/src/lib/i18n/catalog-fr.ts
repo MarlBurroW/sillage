@@ -905,6 +905,7 @@ export const fr: Catalog = {
   'draft.subtitle.simple': 'Décris ce que tu veux faire.',
   'draft.simple.agent': 'Avec {agent}',
   'draft.more': 'Plus d’options',
+  'draft.less': 'Moins d’options',
   'draft.cli.legend': 'Agent',
   'draft.agent.version': 'Version {version}',
   'draft.agent.lastUsed': 'Utilisé ici {age}',
@@ -2291,6 +2292,7 @@ export const fr: Catalog = {
   'settings.section.voice': 'Voix',
   'settings.section.voice.description': 'Mode vocal (conversations mains libres) et dictée',
   'settings.section.voice.keywords': 'microphone dicter parler transcription reconnaissance vocale synthèse vocale lire à voix haute stt tts',
+  'settings.section.features.keywords': 'profil développeur développeuse technique pas technique simple débutant',
 
   // Voice: voice mode, dictation, and the providers behind both
   'voice.tab.mode': 'Mode vocal',
@@ -6339,6 +6341,9 @@ export const fr: Catalog = {
   'features.title': "Fonctionnalités",
   'features.description': "Ce qui apparaît dans ton interface",
   'features.hint': "Une fonctionnalité que tu éteins quitte ton interface, recherche comprise, et se rallume d’ici. Les agents gardent leurs outils ; seuls ton navigateur, les notifications sur tes appareils et la reprise après une limite d’usage agissent pour toi.",
+  'features.profile': "Profil",
+  'features.profile.hint': "Il préconfigure les fonctionnalités que tu n’as pas réglées toi-même. Pour une personne qui n’est pas technique, les nouvelles conversations et le composeur restent aussi simples, et le détail des outils et la réflexion restent masqués, sauf autre choix dans Apparence.",
+  'features.profile.choose': "Choisir un profil",
   'features.group.spaces': "Espaces",
   'features.group.conversation': "Conversations",
   'features.group.projects': "Projets",

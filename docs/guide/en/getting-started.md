@@ -34,13 +34,13 @@ Then, on both editions:
 | Step | What you do |
 | --- | --- |
 | {{ui:onboarding.step.welcome}} | Read what Sillage is. |
-| {{ui:onboarding.step.agents}} | See which agent CLIs are installed and signed in. When several are, choose under {{ui:onboarding.agents.welcome}} the one you will talk to next. |
+| {{ui:onboarding.step.agents}} | See which agent CLIs are installed and signed in. When several are, choose under {{ui:onboarding.agents.welcome}} the one you will talk to next; one known to be signed in comes first. |
 
 The last button, named after that agent, opens the welcome conversation. With no CLI installed, {{ui:onboarding.shell.finish}} leads to your first project instead, and the conversation waits in {{ui:settings.title > settings.section.about > about.tour.welcome}}.
 
 ### The welcome conversation
 
-Sillage first asks what kind of user you are, on a card or in your own words, and an agent takes it from there, in words that fit your answer. Nothing runs before you answer: you can leave the conversation and find it again in {{ui:discussions.title}}. The agent shows the settings one at a time, as cards in the conversation:
+Sillage first asks what kind of user you are, on a card or in your own words, and an agent takes it from there, in words that fit your answer. You can change that answer later in {{ui:settings.title > features.title}}. Nothing runs before you answer: you can leave the conversation and find it again in {{ui:discussions.title}}. The agent shows the settings one at a time, as cards in the conversation:
 
 - the look of Sillage;
 - how much agents ask before acting;
@@ -76,7 +76,7 @@ Give it a {{ui:projects.create.name}} and click {{ui:projects.create.submit}}. L
 ## 6. Start a first conversation
 
 1. Open the project in the rail, then click the {{ui:shell.project.newSession}} button in its column.
-2. Under {{ui:draft.cli.legend}}, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; {{ui:draft.more}} shows the other agents and settings.
+2. Under {{ui:draft.cli.legend}}, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; {{ui:draft.more}} shows the other agents and settings, and {{ui:draft.less}} folds them back.
 3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.
 
 The agent works in the project folder, and the conversation shows what it does. A turn keeps running with the browser closed. See [conversations](conversations.md) and [composer-and-status-line](composer-and-status-line.md). To look around the screen first, see [interface-tour](interface-tour.md).

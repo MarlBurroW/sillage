@@ -10,6 +10,13 @@ Sillage fait beaucoup de choses, et tu n’as peut-être pas besoin de tout. Ét
 
 Tant que tu ne touches pas à un interrupteur, le profil que tu donnes dans la [discussion de bienvenue](getting-started.md#la-discussion-de-bienvenue) décide : un développeur a presque tout, une personne qui n’est pas technique a une interface plus légère. La discussion te montre ce que ton profil a allumé, le reste replié en dessous ; il n’y a rien à décider. Pour un compte qui n’est pas passé par elle, tout est allumé.
 
+## Changer de profil
+
+1. Ouvre **Réglages › Fonctionnalités**.
+2. Choisis un autre **Profil** en haut de la page.
+
+Les interrupteurs que tu n’as jamais touchés le suivent aussitôt. **Je ne suis pas technique** garde aussi les nouvelles conversations et le composeur simples, et montre l’[activité des outils](tool-activity.md) et la réflexion sous leur forme la plus simple ; un choix fait dans l’[apparence](appearance-and-preferences.md) reste.
+
 ## Demander une fonctionnalité à un agent
 
 Demande à n’importe quel agent d’allumer une fonctionnalité, avec tes mots : elle s’allume tout de suite, et une carte dans la conversation le confirme, avec **À configurer** s’il lui manque encore quelque chose. Ça vaut aussi pour la veille IA et la reprise après une limite d’usage, tant qu’une autre fonctionnalité est encore éteinte ; une fois tout le reste allumé, allume ces deux-là dans leurs propres réglages.

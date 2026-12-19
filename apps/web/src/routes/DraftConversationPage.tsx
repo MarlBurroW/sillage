@@ -384,13 +384,23 @@ export function DraftConversationPage() {
             <p className="text-sm text-ink-faint">{t(simple ? 'draft.subtitle.simple' : projectId ? 'draft.subtitle' : 'discussions.description')}</p>
           </div>
 
-          {simple ? (
-            <div className="flex items-center gap-2" data-draft-simple>
+          {/*
+           * One button that stays in place and folds the options back: looking at them must not
+           * cost the short form, nor what was typed (the composer below keeps its place).
+           */}
+          {novice ? (
+            <div className="flex items-center gap-2" data-draft-simple={simple ? '' : undefined}>
               <span className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ink-soft">
-                <AgentIcon agent={agent} size={16} />
-                <span className="truncate">{t('draft.simple.agent', { agent: AGENT_LABELS[agent] })}</span>
+                {simple ? (
+                  <>
+                    <AgentIcon agent={agent} size={16} />
+                    <span className="truncate">{t('draft.simple.agent', { agent: AGENT_LABELS[agent] })}</span>
+                  </>
+                ) : null}
               </span>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setMoreOptions(true)} data-draft-more>{t('draft.more')}</Button>
+              <Button type="button" variant="ghost" size="sm" aria-expanded={moreOptions} onClick={() => setMoreOptions((open) => !open)} data-draft-more>
+                {t(moreOptions ? 'draft.less' : 'draft.more')}
+              </Button>
             </div>
           ) : null}
           {/* The reason the field refuses input, whatever is folded. */}

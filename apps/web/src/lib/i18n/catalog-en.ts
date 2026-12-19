@@ -913,6 +913,7 @@ export const en = {
   'draft.subtitle.simple': 'Describe what you want to do.',
   'draft.simple.agent': 'With {agent}',
   'draft.more': 'More options',
+  'draft.less': 'Fewer options',
   'draft.cli.legend': 'Agent',
   'draft.agent.version': 'Version {version}',
   'draft.agent.lastUsed': 'Last used here {age}',
@@ -2300,6 +2301,7 @@ export const en = {
   'settings.section.voice': 'Voice',
   'settings.section.voice.description': 'Voice mode (hands-free conversations) and dictation',
   'settings.section.voice.keywords': 'microphone dictate talk transcription speech recognition speech synthesis read aloud speech to text text to speech stt tts',
+  'settings.section.features.keywords': 'profile developer technical non-technical simple beginner',
 
   // Voice: voice mode, dictation, and the providers behind both
   'voice.tab.mode': 'Voice mode',
@@ -6349,6 +6351,9 @@ export const en = {
   'features.title': "Features",
   'features.description': "What shows in your interface",
   'features.hint': "A feature you turn off leaves your interface, the search included, and comes back from here. Agents keep their tools; only your browser, notifications on your devices and the resume after a usage limit act for you.",
+  'features.profile': "Profile",
+  'features.profile.hint': "It presets the features you have not switched yourself. For someone who is not technical, new conversations and the composer also stay simple, and tool details and reasoning stay hidden unless you choose otherwise in Appearance.",
+  'features.profile.choose': "Choose a profile",
   'features.group.spaces': "Spaces",
   'features.group.conversation': "Conversations",
   'features.group.projects': "Projects",

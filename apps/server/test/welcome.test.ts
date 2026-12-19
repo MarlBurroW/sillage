@@ -368,5 +368,6 @@ test('the plan shows the features overview to everyone and leaves setups to when
     assert.match(plan, /`features` card, whatever the profile/)
     assert.doesNotMatch(plan, /`setup` card/)
     assert.match(plan, /`propose_feature` and `asked: true`/)
+    assert.match(plan, /Point to such a card by what it does, never by where it is/)
   }
 })
