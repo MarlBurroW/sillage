@@ -213,10 +213,12 @@ const ASKS_BEFORE: Record<AgentKind, string> = {
 }
 
 /**
- * Warns the launching agent that the session will stop and wait for the user (`asks` in
- * `PERMISSION_POSTURE`), so it does not take the silence for progress. A session that runs on its
- * own, or only partly asks, gets no sentence: a partial promise would mislead more than none.
+ * Warns the launching agent that the session will stop and wait for the user (`asks` or
+ * `unsandboxed` in `PERMISSION_POSTURE`), so it does not take the silence for progress. Without
+ * its sandbox a session still stops for what its policy guards. A session that runs on its own,
+ * or only partly asks, gets no sentence: a partial promise would mislead more than none.
  */
 export function describePermissions(config: AgentConfig): string | null {
-  return permissionPosture(config) === 'asks' ? ASKS_BEFORE[config.agent] : null
+  const posture = permissionPosture(config)
+  return posture === 'asks' || posture === 'unsandboxed' ? ASKS_BEFORE[config.agent] : null
 }

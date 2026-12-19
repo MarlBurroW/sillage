@@ -58,16 +58,22 @@ export function withEffort<C extends AgentConfig>(config: C, effort: string): C 
 /**
  * Who stands between a session and its actions, read from its configuration:
  * - `asks`: the session pauses for a person before writing or running what its CLI guards;
+ * - `unsandboxed`: it still pauses for a person on what its policy guards, but the configuration
+ *   lifts the sandbox its CLI otherwise runs in, so nothing confines what the policy lets through
+ *   (Codex's `untrusted` in `danger-full-access` still asks before any command it does not know
+ *   to be safe);
  * - `autonomous`: nothing waits for a person. The mode allows everything, a model judges in a
- *   person's place, or there is no sandbox and the policy alone decides what runs unasked;
+ *   person's place, or there is no sandbox and the policy is the CLI's own, unknown here;
  * - `mixed`: neither. Some actions go through while others still ask or are refused, or the
  *   CLI's own settings decide and Sillage cannot read them.
  *
- * The task API requires the `tasks:autonomous` scope for `autonomous` (`isPermissiveConfig`), and
- * an agent that launches a session is told when it will ask (`describePermissions` on the
- * server). Both read this one table, so they cannot drift apart.
+ * The task API requires the `tasks:autonomous` scope for `autonomous` and `unsandboxed`
+ * (`isPermissiveConfig`): what runs unasked is unconfined in both. An agent that launches a
+ * session is told it will ask for `asks` and `unsandboxed` (`describePermissions` on the server),
+ * so it does not take a pending approval for progress. Both read this one table, so they cannot
+ * drift apart.
  */
-export type PermissionPosture = 'asks' | 'autonomous' | 'mixed'
+export type PermissionPosture = 'asks' | 'unsandboxed' | 'autonomous' | 'mixed'
 
 /**
  * Tables over the permission modes, rather than comparisons: a mode a CLI adds fails compilation
@@ -103,11 +109,14 @@ const ANTIGRAVITY_POSTURE: Record<AntigravityPermissionMode, PermissionPosture> 
 export const PERMISSION_POSTURE: { [K in AgentKind]: (config: AgentConfigOf<K>) => PermissionPosture } = {
   claude: (config) => CLAUDE_POSTURE[config.permissionMode],
   codex: ({ askForApproval, sandbox }) => {
-    // Without a sandbox, the approval policy alone decides what runs unasked (`on-request` leaves
-    // it to the model): the task API counts that as shell access, whatever the policy.
-    if (askForApproval === 'never' || sandbox === 'danger-full-access') return 'autonomous'
+    if (askForApproval === 'never') return 'autonomous'
+    const unconfined = sandbox === 'danger-full-access'
     // `CLI_DEFAULT` sends no policy: config.toml's applies, which Sillage does not read here.
-    return askForApproval === '' ? 'mixed' : 'asks'
+    // Without a sandbox either, nothing says anything will ask.
+    if (askForApproval === '') return unconfined ? 'autonomous' : 'mixed'
+    // Asking policies keep asking without the sandbox, but what they let through runs on the
+    // whole machine (`on-request` leaves that to the model): the task API counts it as shell access.
+    return unconfined ? 'unsandboxed' : 'asks'
   },
   opencode: ({ permissions: { edit, bash } }) => {
     if (edit === 'ask' || bash === 'ask') return 'asks'

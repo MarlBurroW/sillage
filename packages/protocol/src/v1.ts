@@ -300,13 +300,14 @@ export const LOWER_ONLY_CONFIG_FIELDS: { [K in AgentKind]: readonly (keyof Agent
 }
 
 /**
- * A configuration without CLI safeguards: everything executes without asking a person
- * (`PERMISSION_POSTURE`). Requires `tasks:autonomous` regardless of source: token settings,
- * project baseline or override. Check the resolved configuration so no indirect path bypasses
- * enforcement.
+ * A configuration without CLI safeguards: what it runs without asking a person is unconfined,
+ * because nothing asks or because the sandbox is lifted (`PERMISSION_POSTURE`). Requires
+ * `tasks:autonomous` regardless of source: token settings, project baseline or override. Check
+ * the resolved configuration so no indirect path bypasses enforcement.
  */
 export function isPermissiveConfig(config: AgentConfig): boolean {
-  return permissionPosture(config) === 'autonomous'
+  const posture = permissionPosture(config)
+  return posture === 'autonomous' || posture === 'unsandboxed'
 }
 
 export type CreateTaskBody = z.infer<typeof createTaskBodySchema>

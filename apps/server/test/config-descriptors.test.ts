@@ -143,17 +143,13 @@ function postureConfigs(): AgentConfig[] {
 }
 
 /**
- * Where the launching agent's description changed on purpose. Antigravity had no sentence: its
- * `default` mode asks before tools, now said as Grok's is. Codex in `danger-full-access` already
- * counted as autonomous for the task API, yet the agent was told the session would ask "outside
- * its sandbox", where there is none: the two readings now agree on autonomous, without a sentence.
+ * Where the launching agent's description changed on purpose, the one gap card 330 names:
+ * Antigravity had no sentence, though its `default` mode asks before tools; it is now said as
+ * Grok's is.
  */
 function expectedDescriptionChange(config: AgentConfig): { from: string | null; to: string | null } | null {
   if (config.agent === 'antigravity' && config.permissionMode === 'default') {
     return { from: null, to: 'It will ask for user permission before writing or executing, following project defaults.' }
-  }
-  if (config.agent === 'codex' && config.sandbox === 'danger-full-access' && config.askForApproval !== 'never' && config.askForApproval !== '') {
-    return { from: 'It will ask for user approval outside its sandbox, following project defaults.', to: null }
   }
   return null
 }
@@ -168,7 +164,7 @@ test('isPermissiveConfig answers as before for every CLI', () => {
   for (const config of configs) assert.equal(isPermissiveConfig(config), legacyIsPermissiveConfig(config), label(config))
 })
 
-test('describePermissions says what it said before, except for the two listed changes', () => {
+test('describePermissions says what it said before, except for the listed change', () => {
   let changed = 0
   for (const config of postureConfigs()) {
     const legacy = legacyDescribePermissions(config)
@@ -181,16 +177,36 @@ test('describePermissions says what it said before, except for the two listed ch
       assert.equal(describePermissions(config), legacy, label(config))
     }
   }
-  // One Antigravity mode, and Codex's four asking policies in full access.
-  assert.equal(changed, 5)
+  // One Antigravity mode.
+  assert.equal(changed, 1)
 })
 
 test('both readings come from the posture, so they cannot disagree', () => {
   for (const config of postureConfigs()) {
     const posture = permissionPosture(config)
-    assert.equal(isPermissiveConfig(config), posture === 'autonomous', label(config))
-    assert.equal(describePermissions(config) !== null, posture === 'asks', label(config))
+    assert.equal(isPermissiveConfig(config), posture === 'autonomous' || posture === 'unsandboxed', label(config))
+    assert.equal(describePermissions(config) !== null, posture === 'asks' || posture === 'unsandboxed', label(config))
   }
+})
+
+test('Codex: an asking policy without the sandbox still asks, yet needs tasks:autonomous', () => {
+  const codex = (askForApproval: unknown, sandbox: string) =>
+    agentConfigSchema.parse({ ...DEFAULT_CONFIGS.codex, askForApproval, sandbox })
+  const granular = { granular: { sandbox_approval: true, rules: true, skill_approval: true, request_permissions: true, mcp_elicitations: true } }
+  // `untrusted` lets only commands it knows to be safe through, sandbox or not: the session stops
+  // for the others, and the launching agent must hear it.
+  for (const policy of ['untrusted', 'on-request', granular]) {
+    const config = codex(policy, 'danger-full-access')
+    assert.equal(permissionPosture(config), 'unsandboxed', label(config))
+    assert.equal(isPermissiveConfig(config), true, label(config))
+    assert.equal(describePermissions(config), 'It will ask for user approval outside its sandbox, following project defaults.', label(config))
+    assert.equal(permissionPosture(codex(policy, 'workspace-write')), 'asks', label(config))
+  }
+  assert.equal(permissionPosture(codex('never', 'workspace-write')), 'autonomous')
+  // The CLI's own policy, unknown here: nothing to promise, and without a sandbox nothing confines it.
+  assert.equal(permissionPosture(codex('', 'workspace-write')), 'mixed')
+  assert.equal(permissionPosture(codex('', 'danger-full-access')), 'autonomous')
+  assert.equal(describePermissions(codex('', 'danger-full-access')), null)
 })
 
 test('every CLI has a posture row, and its default configuration asks', () => {
