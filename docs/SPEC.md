@@ -61,8 +61,8 @@ Amendments, oldest first:
   sign-in from the interface: Claude's through `claude auth login`
   (`/api/claude-accounts/host-login`), then Codex's, Grok's and Copilot's through
   their device codes (`/api/host-logins/:agent`).
-- **9 Dec 2026, heap.** The heap ceiling of the installed service and of the Docker
-  image went from 256 to 1024 MB (rule 2 below).
+- **9 Dec 2026, heap.** The heap ceiling went to 1024 MB, from 256 on the installed
+  service and 512 in the Docker image (rule 2 below).
 
 ### Docker: optional, not isolation
 
@@ -100,8 +100,9 @@ The resulting rules are nonnegotiable:
 1. No transcript in memory. Events are written to the database as they arrive;
    clients read them from the database.
 2. `--max-old-space-size=1024` on the installed service and the Docker image: a
-   ceiling against leaks, not a budget. It was 256 until one batch of heavy journal
-   rows reached it and restarted the server in a loop (raised 9 Dec 2026).
+   ceiling against leaks, not a budget. It was 256 (512 in the Docker image) until
+   one batch of heavy journal rows reached it and restarted the server in a loop
+   (raised 9 Dec 2026).
    `SILLAGE_HEAP_MB` sets another value. The Desktop app passes no flag and lets
    Node size the heap for the machine.
 3. No CLI hook forking a process per event.
