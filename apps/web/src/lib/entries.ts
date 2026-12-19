@@ -30,12 +30,6 @@ export function useMoveEntry(scope: WorkspaceScope) {
   )
 }
 
-export function useDeleteEntry(scope: WorkspaceScope) {
-  return useEntryMutation<{ path: string }>(scope, (body) =>
-    api.delete(`${workspaceApiBase(scope)}/entries`, body),
-  )
-}
-
 export type EntryOperation =
   | { kind: 'move'; from: string; to: string }
   | { kind: 'copy'; from: string; toParent: string }

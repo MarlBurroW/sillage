@@ -35,13 +35,13 @@ export type MarkMood =
   /** Microphone off, or stopped: still and grey. */
   | 'off'
 
-export interface MarkInput {
+interface MarkInput {
   mood: MarkMood
   agent: number
   person: number
 }
 
-export interface MarkOptions {
+interface MarkOptions {
   /** Only the logo, filling its box: next to a line of text. */
   small: boolean
   read(): MarkInput

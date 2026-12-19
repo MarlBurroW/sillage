@@ -21,7 +21,7 @@ import { fields, flag, imageBlocks, list, outputLines, outputText, scalar, strip
  * unknown payloads so registry.tsx falls back to generic then raw views. Full native payload always
  * remains accessible: views may choose what to show but never be the only available representation.
  */
-export type ToolView = (tool: ToolItem) => ReactNode
+type ToolView = (tool: ToolItem) => ReactNode
 
 /** True before output exists: do not show an empty block. */
 function pending(tool: ToolItem): boolean {

@@ -50,7 +50,7 @@ export function useCreateProject() {
   })
 }
 
-export interface StartCloneInput {
+interface StartCloneInput {
   url: string
   name: string
   parentDir: string

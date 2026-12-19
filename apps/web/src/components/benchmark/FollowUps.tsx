@@ -7,7 +7,7 @@ import { useTranslate } from '../../lib/i18n'
 import { Banner, ConfirmDialog, Popover, cx } from '../ui'
 
 /** Follow-ups of one run, or of every run of a variant on its median line, each with its run. */
-export interface FollowUpEntry {
+interface FollowUpEntry {
   followUp: BenchmarkFollowUp
   /** Repetition the follow-up went to, shown when several runs are listed together. */
   repetition: number | null

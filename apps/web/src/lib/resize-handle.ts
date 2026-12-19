@@ -10,7 +10,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 /** Keyboard adjustment step: fine enough for precision, large enough for practical movement. */
 const KEY_STEP_PX = 16
 
-export interface ResizeHandle {
+interface ResizeHandle {
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void
   onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void
 }

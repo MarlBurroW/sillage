@@ -17,7 +17,7 @@ export interface StepGate {
   laterAllowed?: boolean
 }
 
-export interface StepNav {
+interface StepNav {
   commit: MutableRefObject<(() => Promise<void>) | null>
   setGate: (gate: StepGate) => void
 }
@@ -79,18 +79,6 @@ export function StepTitle({ title, lead }: { title: string; lead?: ReactNode }) 
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       {lead ? <p className="text-[0.9375rem] leading-relaxed text-ink-soft">{lead}</p> : null}
     </header>
-  )
-}
-
-export function Question({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold text-ink">
-        {label}
-        {hint ? <span className="ml-2 text-xs font-normal text-ink-faint">{hint}</span> : null}
-      </h2>
-      {children}
-    </section>
   )
 }
 

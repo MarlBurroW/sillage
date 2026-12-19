@@ -15,7 +15,7 @@ export interface GitNotice {
   actions?: { label: string; run: () => void }[]
 }
 
-export interface GitPaneContext {
+interface GitPaneContext {
   scope: WorkspaceScope
   notify: (notice: GitNotice | null) => void
   /** Absent when no editor is accessible. */

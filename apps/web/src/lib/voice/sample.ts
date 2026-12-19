@@ -7,7 +7,7 @@ import { PHRASES } from './phrases'
 import { Speaker, type SpeechRequest, type SpeechSink } from './speaker'
 
 /** A voice being tried, from the settings or over a conversation. One at a time: the next one stops it. */
-export interface Sample {
+interface Sample {
   /** A voice's id, or `CURRENT`. */
   id: string | null
   /** It can be heard, rather than being on its way. */

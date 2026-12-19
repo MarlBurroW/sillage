@@ -36,7 +36,7 @@ export type SignalKind =
   | 'error'
   | 'pending'
 
-export const SIGNAL_FAMILY: Record<SignalKind, SignalFamily> = {
+const SIGNAL_FAMILY: Record<SignalKind, SignalFamily> = {
   subagents: 'working',
   background: 'working',
   running: 'working',

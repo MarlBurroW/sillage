@@ -28,7 +28,7 @@ export function useCreateUser() {
   })
 }
 
-export interface UpdateUserInput {
+interface UpdateUserInput {
   username: string
   displayName: string
   isAdmin: boolean

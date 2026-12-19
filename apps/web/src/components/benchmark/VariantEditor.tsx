@@ -10,7 +10,7 @@ import { Banner, Select } from '../ui'
  * blocks the run until someone answers in its conversation. MCP and skills stay at their defaults
  * so variants differ only by what is measured.
  */
-export const VARIED_KEYS = new Set(['model', 'effort', 'account', 'permission', 'approval', 'sandbox'])
+const VARIED_KEYS = new Set(['model', 'effort', 'account', 'permission', 'approval', 'sandbox'])
 
 /**
  * The fields of one variant, opened from its lineup row: CLI, then the model, effort and account

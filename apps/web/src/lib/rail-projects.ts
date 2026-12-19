@@ -24,7 +24,7 @@ export interface RailProjects {
  * Pins choose the rail. Without any, recent projects then the first ones stand in so the rail is
  * never empty, and the open project counts among them.
  */
-export function railSelection(projects: ProjectDto[], recent: string[], currentId: string | null): { explicit: boolean; kept: ProjectDto[]; visiting: ProjectDto | undefined } {
+function railSelection(projects: ProjectDto[], recent: string[], currentId: string | null): { explicit: boolean; kept: ProjectDto[]; visiting: ProjectDto | undefined } {
   const pinned = projects.filter((project) => project.pinned)
   const current = projects.find((project) => project.id === currentId)
   if (pinned.length > 0) return { explicit: true, kept: pinned, visiting: current && !current.pinned ? current : undefined }

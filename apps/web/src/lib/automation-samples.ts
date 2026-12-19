@@ -8,7 +8,7 @@ import type { MessageKey } from './i18n'
  * this page's own chunk, never the main bundle.
  */
 
-export interface AutomationSample {
+interface AutomationSample {
   id: string
   label: MessageKey
   /** Templates for which this example is relevant, offered first. */

@@ -20,7 +20,7 @@ export const PROBLEM_LABELS: Record<QueryProblem, MessageKey> = {
   unknown_key: 'wall.problem.unknownKey', invalid_value: 'wall.problem.invalidValue', not_negatable: 'wall.problem.notNegatable',
 }
 
-export interface QueryValue { value: string; label: string }
+interface QueryValue { value: string; label: string }
 
 /** Values offered for a key, with labels in the interface language. */
 export function keyValues(key: SessionQueryKey, projects: readonly ProjectDto[], t: Translate): QueryValue[] {

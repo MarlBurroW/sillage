@@ -26,7 +26,7 @@ export function useMcpServers() {
   })
 }
 
-export interface McpServerInput {
+interface McpServerInput {
   name: string
   enabled: boolean
   transport: McpTransport

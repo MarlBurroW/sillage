@@ -29,7 +29,7 @@ export interface Sort {
   direction: 'asc' | 'desc'
 }
 
-export interface VariantBlock {
+interface VariantBlock {
   variant: BenchmarkVariantDto
   runs: BenchmarkRunDto[]
   medians: Partial<Record<MetricKey, number | null>>

@@ -15,9 +15,6 @@ export type InstructionsLayer = 'project' | 'personal' | 'global'
 export const LAYER_ICONS: Record<InstructionsLayer, LucideIcon> = { global: Globe, personal: UserRound, project: Folder }
 export const MEMORY_ICON = Brain
 
-/** The order agents receive them in, broadest first: cards read left to right as the prompt does. */
-export const LAYER_ORDER: readonly InstructionsLayer[] = ['global', 'personal', 'project']
-
 /** Settings tab of a layer kept outside projects: `InstructionsSettingsPage` reads it. */
 export const instructionsSettingsPath = (layer: Exclude<InstructionsLayer, 'project'>) => `/settings/consignes?section=${layer}`
 

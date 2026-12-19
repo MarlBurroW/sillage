@@ -26,7 +26,7 @@ function markOf(agent: AgentKind): ComponentType<{ size: number; color?: string 
  * binary logic showed OpenAI logos for any new agent. Descriptions explain real distinctions rather
  * than promotional adjectives.
  */
-export interface AgentMeta {
+interface AgentMeta {
   label: string
   vendor: string
   blurb: string

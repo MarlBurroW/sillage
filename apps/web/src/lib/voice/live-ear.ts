@@ -7,7 +7,7 @@ const PATIENCE_MS = 4_000
 /** The same when not one word came back: a phone that changed networks keeps a dead socket for minutes. */
 const SILENT_PATIENCE_MS = 1_500
 
-export interface LiveEarEvents {
+interface LiveEarEvents {
   /** All the words heard so far in this turn, and how likely it is over, when the provider says. */
   onPartial(turn: number, text: string, finished: number | null): void
   onFinal(turn: number, text: string): void

@@ -11,7 +11,7 @@ export type AgentNode = SubAgentNode | BackgroundNode
 type SubAgentNode = { kind: 'agent'; agent: SubAgent; children: AgentNode[] }
 type BackgroundNode = { kind: 'background'; work: BackgroundWork; children: AgentNode[] }
 
-export interface AgentTree {
+interface AgentTree {
   /** Background work launched by the main thread, with what it launched in turn. */
   background: AgentNode[]
   /** Sub-agents launched by the main thread, in launch order. */

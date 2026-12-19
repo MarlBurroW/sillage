@@ -168,7 +168,7 @@ export class Sheet {
 }
 
 /** A part of the window seen through edges that move, while what is inside keeps its own place. */
-export class Cut {
+class Cut {
   readonly parts: Layer[]
   readonly sheet: Sheet
   private readonly size: { width: number; height: number }
@@ -225,7 +225,7 @@ export const allAround = (size: number): Corners => ({ top: size, right: size, b
 type Part = 0 | 1 | 2
 
 /** A ground in nine parts cut from the same face: corners that only move, sides and a middle that stretch. */
-export class Ground {
+class Ground {
   readonly parts: Layer[] = []
   private readonly cuts: { column: Part; row: Part; drawn: Box }[] = []
   /** As its face is drawn, whatever it takes at either end. */

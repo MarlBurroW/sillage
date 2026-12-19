@@ -10,7 +10,7 @@ const REASONS: Partial<Record<UsageLimitResumeReason, MessageKey>> = {
   already_resumed: 'usageLimit.reason.already_resumed',
 }
 
-export function describeLimitReason(reason: UsageLimitResumeReason | null): string {
+function describeLimitReason(reason: UsageLimitResumeReason | null): string {
   const key = reason ? REASONS[reason] : undefined
   return key ? translate(key) : translate('usageLimit.reason.other')
 }

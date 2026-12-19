@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
  * changing text.
  */
 
-export interface AppearanceSetting {
+interface AppearanceSetting {
   key: string
   property: string
   fallback: number

@@ -85,7 +85,7 @@ export function pruneComparisons(comparisons: LineupComparison[], rows: LineupRo
 // --- Facts read from the catalogs ---------------------------------------------------
 
 /** Effort levels from least to most thinking; unknown names follow, models without effort last. */
-export const EFFORT_RANK: Record<string, number> = { none: 0, minimal: 1, low: 2, medium: 3, high: 4, xhigh: 5, max: 6 }
+const EFFORT_RANK: Record<string, number> = { none: 0, minimal: 1, low: 2, medium: 3, high: 4, xhigh: 5, max: 6 }
 
 /** What a row will run, as far as the catalog of its CLI and account says before any run. */
 export interface LineupFacts {
@@ -105,7 +105,7 @@ export interface LineupFacts {
   mayAsk: boolean
 }
 
-export const catalogKey = (agent: AgentKind, account: string | null) => `${agent}:${account ?? ''}`
+const catalogKey = (agent: AgentKind, account: string | null) => `${agent}:${account ?? ''}`
 
 /**
  * CLIs whose server fills an effort left at the CLI default before the benchmark is written (the
@@ -114,7 +114,7 @@ export const catalogKey = (agent: AgentKind, account: string | null) => `${agent
  */
 const EFFORT_RESOLVED_AT_LAUNCH: ReadonlySet<AgentKind> = new Set<AgentKind>(['codex', 'grok'])
 
-export function rowFacts(config: AgentConfig, models: AgentModelDto[] | undefined, known?: LineupRow['known']): LineupFacts {
+function rowFacts(config: AgentConfig, models: AgentModelDto[] | undefined, known?: LineupRow['known']): LineupFacts {
   // The CLI default sentinel names no model: the catalog says which one it would pick.
   const value = config.model || models?.find((model) => model.isDefault)?.value || ''
   const entry = value ? catalogModel(models, value) : undefined
@@ -157,7 +157,7 @@ export function rowsEffortsDiffer(rows: LineupRow[], facts: Map<string, LineupFa
  * Catalogs of every CLI and account a lineup uses, read once each through the composer's cache.
  * CLIs that are not installed are not probed: the probe would only answer that they are missing.
  */
-export function useLineupCatalogs(rows: LineupRow[], installed: (agent: AgentKind) => boolean): Map<string, AgentModelDto[] | undefined> {
+function useLineupCatalogs(rows: LineupRow[], installed: (agent: AgentKind) => boolean): Map<string, AgentModelDto[] | undefined> {
   const pairs = useMemo(() => {
     const seen = new Map<string, { agent: AgentKind; account: string | null }>()
     for (const row of rows) {

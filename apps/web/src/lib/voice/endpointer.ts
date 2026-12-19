@@ -20,7 +20,7 @@ const MIN_VOICED = frames(220)
 /** Providers take long files, but a lost one would cost everything said in it. */
 const MAX_PIECE = frames(40_000)
 
-export interface EndpointerEvents {
+interface EndpointerEvents {
   /** Someone started speaking; `first` when this opens a turn rather than goes on with one. */
   onSpeech(first: boolean): void
   /** Everything heard during a turn, silences included, each frame once and as it comes. */

@@ -6,7 +6,7 @@
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0', '[::1]'])
 
-export interface LoopbackTarget {
+interface LoopbackTarget {
   port: number
   /** Path, query and fragment, `/` at least. */
   path: string

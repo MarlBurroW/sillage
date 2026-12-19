@@ -7,7 +7,7 @@
  * Apart from them, `dictation`: words still being dictated, which may change.
  */
 
-export type HighlightKind = 'mention' | 'skill' | 'command' | 'card' | 'session' | 'dictation'
+type HighlightKind = 'mention' | 'skill' | 'command' | 'card' | 'session' | 'dictation'
 
 export interface HighlightRange {
   start: number
@@ -31,7 +31,7 @@ export function isWholeToken(text: string, start: number, end: number): boolean 
 }
 
 /** Start of every whole-token occurrence of `token`. */
-export function tokenStarts(text: string, token: string): number[] {
+function tokenStarts(text: string, token: string): number[] {
   const starts: number[] = []
   if (!token) return starts
   for (let start = text.indexOf(token); start >= 0; start = text.indexOf(token, start + 1)) {

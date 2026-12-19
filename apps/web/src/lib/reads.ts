@@ -1,8 +1,7 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { ConversationDto } from '@sillage/protocol'
 import { api } from './api'
-import { liveSeq, subscribeStatus } from './conversation-status'
 import { queryKeys } from './query-keys'
 
 /**
@@ -12,23 +11,6 @@ import { queryKeys } from './query-keys'
  */
 export function isUnread(conversation: ConversationDto, pushedSeq: number): boolean {
   return Math.max(conversation.lastNotableSeq, pushedSeq) > conversation.lastReadSeq
-}
-
-/**
- * Whether any of these conversations has updates. Use a boolean snapshot instead of per-row
- * subscriptions: collapsed projects render no rows to subscribe for them. A primitive value makes
- * `useSyncExternalStore` render only when it changes.
- */
-export function useHasUnread(
-  conversations: ConversationDto[],
-  /** The open thread does not count because the user is already reading it. */
-  openConversationId?: string,
-): boolean {
-  const snapshot = () =>
-    conversations.some(
-      (entry) => entry.id !== openConversationId && isUnread(entry, liveSeq(entry.id)),
-    )
-  return useSyncExternalStore(subscribeStatus, snapshot, snapshot)
 }
 
 /**

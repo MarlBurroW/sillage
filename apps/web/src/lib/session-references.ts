@@ -19,7 +19,7 @@ let latestIds = new Map<string, ReadonlySet<string>>()
  * Whether references from this project may point to sessions of the account's other projects: its
  * “Act on my other projects” setting, under which its agents can read and reach them.
  */
-export function useCrossProjectReferences(projectId?: string | null): boolean {
+function useCrossProjectReferences(projectId?: string | null): boolean {
   const { data: projects } = useProjects()
   return Boolean(projectId && projects?.find(project => project.id === projectId)?.crossProjects)
 }

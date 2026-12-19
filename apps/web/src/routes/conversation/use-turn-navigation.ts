@@ -5,7 +5,7 @@ import type { TurnMarker } from '../../lib/turns'
 /** Must cover the `sg-flash-turn` animation, otherwise the ring cuts off abruptly. */
 const FLASH_DURATION_MS = 1500
 
-export interface TurnNavigation {
+interface TurnNavigation {
   /** Each turn's position in the thread, populated from user messages. */
   turnAnchors: RefObject<Map<string, HTMLElement>>
   visibleTurns: Set<string>

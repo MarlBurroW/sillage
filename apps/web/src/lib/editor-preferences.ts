@@ -9,7 +9,7 @@ import { createPreference } from './preference'
  */
 
 /** A file shown rendered (Markdown, SVG) or as its source text. */
-export type DocumentView = 'preview' | 'source'
+type DocumentView = 'preview' | 'source'
 
 /** Extensions supporting preview. Exclude `mdx`, which is JSX rather than plain text. */
 const MARKDOWN_EXTENSIONS = new Set(['md', 'markdown', 'mdown', 'mkd'])

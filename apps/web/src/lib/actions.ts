@@ -18,7 +18,7 @@ import { queryKeys } from './query-keys'
  * Launching leaves the reader where they are; without this, a task finishing behind a closed
  * panel would go unnoticed.
  */
-export interface WatchedRun {
+interface WatchedRun {
   actionId: string
   /** Terminal of a task, or of a service without systemd; null for a systemd unit. */
   terminalId: string | null
@@ -171,7 +171,7 @@ const RUNNING_STATES = ['active', 'activating', 'reloading']
  * Current action state shared by panel, header launcher, and palette: common derivation prevents
  * one offering Launch while another shows the service running.
  */
-export interface ActionView {
+interface ActionView {
   /** A running service or a task whose command has not finished. */
   live: boolean
   failed: boolean

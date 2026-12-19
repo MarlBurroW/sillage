@@ -20,7 +20,7 @@ export {
 export { PickerButton, PickerDialog, type PickerChoice, type PickerGroup } from './PickerDialog'
 export { Popover } from './Popover'
 export { Hint, InfoHint, useFinePointer } from './InfoHint'
-export { Segmented, type Segment } from './Segmented'
+export { Segmented } from './Segmented'
 export { Select, type SelectOption } from './Select'
 export { Switch } from './Switch'
 export { Tabs } from './Tabs'

@@ -382,7 +382,7 @@ export function SettingsHeading({ title, onClose, onBack, action }: { title: str
 }
 
 /** Beyond this many models a list needs its search field: OpenCode through a gateway lists hundreds. */
-export const SEARCHABLE_MODEL_COUNT = 8
+const SEARCHABLE_MODEL_COUNT = 8
 
 export function isSearchableModels(group: SettingGroup): boolean {
   return group.key === 'model' && group.options.length > SEARCHABLE_MODEL_COUNT

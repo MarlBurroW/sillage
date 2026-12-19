@@ -296,7 +296,7 @@ const NAMED: { prefix: string; extension: string }[] = [
  * Mode from file path. Whole names precede extensions because .env.local has the meaningless
  * extension local under Node rules.
  */
-export function extensionOfPath(path: string): string {
+function extensionOfPath(path: string): string {
   const name = (path.split('/').pop() ?? '').toLowerCase()
   const named = NAMED.find((entry) => name === entry.prefix || name.startsWith(entry.prefix + '.'))
   if (named) return named.extension

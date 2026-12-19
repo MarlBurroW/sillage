@@ -28,10 +28,6 @@ export function parseBuildVersion(raw: string): BuildVersion {
   return { label: value.replace(/-dirty$/, ''), detail: null, release: false }
 }
 
-export function formatBuildVersion(version: BuildVersion): string {
-  return version.detail ? `${version.label} ${version.detail}` : version.label
-}
-
 /**
  * Version of the build the server now serves, from the `version.json` every web build emits.
  * Null when the file is missing (a build older than it) or unreadable: the prompt then simply

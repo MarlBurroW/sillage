@@ -6,7 +6,7 @@
  * Deliberately not persisted, like drafts: days-old positions no longer reflect the conversation
  * and reopening at the bottom is then preferable.
  */
-export interface ThreadScroll {
+interface ThreadScroll {
   /**
    * The thread was following live output. Reopen at the bottom regardless of new content, unlike an
    * anchor on the last known message.

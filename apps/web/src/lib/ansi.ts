@@ -15,7 +15,7 @@ export interface AnsiStyle {
   underline?: boolean
 }
 
-export interface AnsiRun {
+interface AnsiRun {
   text: string
   style: AnsiStyle
 }

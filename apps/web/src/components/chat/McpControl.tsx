@@ -287,7 +287,7 @@ function ToolCount({ count }: { count: number | undefined }) {
  * inventory and fall back to configured counts. Compute during render rather than module
  * initialization so labels follow language changes.
  */
-export function mcpSummary(configured: number, loaded: number): string {
+function mcpSummary(configured: number, loaded: number): string {
   if (loaded > 0) {
     return translate(loaded > 1 ? 'composer.mcp.loaded.many' : 'composer.mcp.loaded.one', {
       count: loaded,

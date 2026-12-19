@@ -9,7 +9,7 @@ import { SettingsHeading } from './SettingsPanel'
 export type ComposerPrefix = '@' | '@@' | '#' | '/' | '$'
 
 /** Prefixes this composer can open, in menu order, as the trigger below the field shows them. */
-export function composerPrefixes({ project, commands, skills }: { project: boolean; commands: boolean; skills: boolean }): ComposerPrefix[] {
+function composerPrefixes({ project, commands, skills }: { project: boolean; commands: boolean; skills: boolean }): ComposerPrefix[] {
   return [...(project ? ['@', '@@', '#'] as const : []), ...(commands ? ['/'] as const : []), ...(skills ? ['$'] as const : [])]
 }
 

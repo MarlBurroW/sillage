@@ -7,7 +7,7 @@ import { translate, type MessageKey } from './i18n'
 import { EFFORT_KEYS } from './effort-labels'
 import { formatDuration, formatTokens } from './format'
 
-export type ToolOrigin = { kind: 'native' | 'sillage' | 'mcp'; server: string; name: string }
+type ToolOrigin = { kind: 'native' | 'sillage' | 'mcp'; server: string; name: string }
 
 /** Les adaptateurs normalisent OpenCode en serveur/outil ; les anciens journaux restent lisibles. */
 export function toolOrigin(name: string, presentation?: ToolPresentation): ToolOrigin {
@@ -30,7 +30,7 @@ const SILLAGE_SERVERS = new Set(['sillage', CODEX_BUILTIN_MCP_SERVER_NAME, BROWS
 /** The agent's browser, the one the live view shows. */
 export const isAgentBrowser = (origin: ToolOrigin) => serverKey(origin.server) === serverKey(BROWSER_MCP_SERVER_NAME)
 /** The user's own browser, signed in to their accounts: nothing in Sillage shows its pages. */
-export const isUserBrowser = (origin: ToolOrigin) => serverKey(origin.server) === serverKey(USER_BROWSER_MCP_SERVER_NAME)
+const isUserBrowser = (origin: ToolOrigin) => serverKey(origin.server) === serverKey(USER_BROWSER_MCP_SERVER_NAME)
 const isBrowser = (origin: ToolOrigin) => isAgentBrowser(origin) || isUserBrowser(origin)
 // Playwright MCP's tool names, pinned with PLAYWRIGHT_MCP_VERSION; an unlisted one keeps its derived name.
 const BROWSER_LABELS: Record<string, MessageKey> = {
@@ -133,7 +133,7 @@ export function toolLabel(name: string, presentation?: ToolPresentation): string
   // Aucun sens inventé pour un serveur inconnu : on enlève seulement le préfixe et les séparateurs.
   return origin.kind === 'native' ? name : origin.name.replace(/[_-]+/g, ' ')
 }
-export type ToolIntent = 'context' | 'inspect' | 'change' | 'verify' | 'browse' | 'other'
+type ToolIntent = 'context' | 'inspect' | 'change' | 'verify' | 'browse' | 'other'
 // Typed against the protocol's list, so a name adapters do not journal fails to compile here.
 const INSPECT_TOOLS: ReadonlySet<string> = new Set<CanonicalToolName>(['Read', 'Glob', 'Grep', 'LS', 'WebFetch', 'WebSearch', 'ViewImage'])
 const CHANGE_TOOLS: ReadonlySet<string> = new Set<CanonicalToolName>(['Edit', 'Write', 'ApplyPatch', 'NotebookEdit'])
@@ -250,7 +250,7 @@ export function toolSummary(tool: ToolItem, edits: EditPresentation | null = too
 }
 
 
-export type ToolQualifier = { text: string; hint: string }
+type ToolQualifier = { text: string; hint: string }
 
 /**
  * Call settings that explain an unusual cost or duration, shown as pills beside the summary.

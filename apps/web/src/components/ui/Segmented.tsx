@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { TooltipButton } from './Tooltip'
 import { cx } from './cx'
 
-export interface Segment<T extends string> {
+interface Segment<T extends string> {
   value: T
   /** Accessible name, shown as a tooltip when the segment is an icon. */
   label: string

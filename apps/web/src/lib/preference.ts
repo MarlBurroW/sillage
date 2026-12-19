@@ -8,7 +8,7 @@ import type { AppearancePrefs } from '@sillage/protocol'
  * without remounting.
  */
 
-export interface PreferenceOptions<T, K extends keyof AppearancePrefs | undefined> {
+interface PreferenceOptions<T, K extends keyof AppearancePrefs | undefined> {
   /** `localStorage` key, also read by `index.html` for the few applied before the bundle. */
   key: string
   /** The values this client knows, or a parser returning null for anything else. */

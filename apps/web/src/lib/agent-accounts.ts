@@ -59,10 +59,10 @@ interface LoginStatuses {
   copilot: DeviceLoginStatusDto
   antigravity: AntigravityLoginStatusDto
 }
-export type AccountLoginStatus<A extends HomeAccountAgent = HomeAccountAgent> = LoginStatuses[A]
+type AccountLoginStatus<A extends HomeAccountAgent = HomeAccountAgent> = LoginStatuses[A]
 
 /** How an account signs in from Sillage. `google` is Antigravity's browser authorization. */
-export type SignInMethod = 'deviceCode' | 'apiKey' | 'google'
+type SignInMethod = 'deviceCode' | 'apiKey' | 'google'
 
 /** An account as screens outside settings show it, the same for every CLI. */
 export interface AccountSummary {
@@ -74,7 +74,7 @@ export interface AccountSummary {
   kind: 'plan' | 'apiKey'
 }
 
-export interface AccountSource<A extends ExtraAccountAgent> {
+interface AccountSource<A extends ExtraAccountAgent> {
   /** The CLI's name in shared texts that take `{cli}`: “Asking {cli}…”. */
   cli: string
   /**

@@ -4,7 +4,7 @@ import { closeOverWall, openOverWall } from '../../lib/activity'
 import { UNDER_WAY_MS } from './window-motion'
 
 /** A window in front of the wall, and the session it shows. */
-export interface WallWindow {
+interface WallWindow {
   /** Tells it from the others: it may show several sessions in a row. */
   key: number
   id: string

@@ -30,7 +30,7 @@ const SERVICES: Record<PushServiceKind, string> = {
 }
 
 /** Operating system and browser from the subscribed device's user agent. */
-export function describeDevice(userAgent: string | null): string {
+function describeDevice(userAgent: string | null): string {
   if (!userAgent) return '?'
   const os = /iPhone/.test(userAgent)
     ? 'iPhone'

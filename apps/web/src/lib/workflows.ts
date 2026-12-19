@@ -15,7 +15,7 @@ export function useWorkflowTask(toolCallId: string): TaskState | null {
   return useContext(WorkflowTasksContext).get(toolCallId) ?? null
 }
 
-export function isWorkflowKind(kind: string): boolean {
+function isWorkflowKind(kind: string): boolean {
   return kind.replace(/^local_/, '') === 'workflow'
 }
 
@@ -35,7 +35,7 @@ export function workflowTasksByToolCall(
   return byToolCall
 }
 
-export interface WorkflowCounts {
+interface WorkflowCounts {
   queued: number
   running: number
   done: number
@@ -53,7 +53,7 @@ export function workflowCounts(agents: readonly WorkflowAgent[]): WorkflowCounts
   return counts
 }
 
-export interface WorkflowPhaseGroup {
+interface WorkflowPhaseGroup {
   /** Null groups agents launched outside any phase. */
   index: number | null
   title: string | null

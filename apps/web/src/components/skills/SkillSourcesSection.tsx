@@ -166,7 +166,7 @@ function SourceRow({ source, isAdmin, onBrowse }: { source: SkillSourceDto; isAd
 }
 
 /** Retain the created source on fetch failure so retry never attempts to register it again. */
-export function AddSourceDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => void }) {
+function AddSourceDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => void }) {
   const t = useTranslate()
   const create = useCreateSkillSource()
   const refresh = useRefreshSkillSource()

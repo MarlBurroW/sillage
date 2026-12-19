@@ -55,7 +55,7 @@ function settingsFor(ctx: SettingsContext<AgentConfig>): SettingsModel | null {
   return (CLI_SETTINGS[ctx.config.agent] as (ctx: SettingsContext<AgentConfig>) => SettingsModel)(ctx)
 }
 
-export interface AgentSettings {
+interface AgentSettings {
   /** Categories in expected adjustment order. */
   groups: SettingGroup[]
   /** Full-access advertised values and permission states that must remain visible. */

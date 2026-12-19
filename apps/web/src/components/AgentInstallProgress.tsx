@@ -2,7 +2,7 @@ import { useTranslate } from '../lib/i18n'
 import { useNow } from '../lib/now'
 import { cx } from './ui'
 
-export interface InstallProgress {
+interface InstallProgress {
   startedAt: number
   fetched: number
   current: string | null

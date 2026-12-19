@@ -49,7 +49,7 @@ export function useMessageSearch(query: string, projectId?: string | null) {
   }
 }
 
-export interface ExcerptPart {
+interface ExcerptPart {
   text: string
   /** Whether this fragment is one of the matches. */
   hit: boolean

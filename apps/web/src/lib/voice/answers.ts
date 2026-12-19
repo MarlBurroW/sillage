@@ -17,7 +17,7 @@ export function plain(text: string): string {
     .trim()
 }
 
-export type VoiceCommand = 'quiet' | 'stop' | 'close'
+type VoiceCommand = 'quiet' | 'stop' | 'close'
 
 interface Recognizer {
   commands: Record<VoiceCommand, RegExp>

@@ -32,7 +32,7 @@ import { nameOf, type Actions, type Callbacks, type Picked } from './shared'
 import { queryKeys } from '../../../lib/query-keys'
 
 /** Feedback for actions with no other visible result: copying to clipboard or failures in bulk operations. */
-export type TreeNotice = { tone: 'info' | 'critical'; text: string }
+type TreeNotice = { tone: 'info' | 'critical'; text: string }
 
 /**
  * Everything the tree does to the workspace: create, rename, move, copy, delete, clipboard, uploads.

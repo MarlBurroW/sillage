@@ -12,7 +12,7 @@ export interface WhatsNewRange {
   to: string
 }
 
-export type WhatsNewPlan =
+type WhatsNewPlan =
   /** Nothing to do: an unreadable version, or one already seen. */
   | { kind: 'none' }
   /** Remember the version without showing anything. */

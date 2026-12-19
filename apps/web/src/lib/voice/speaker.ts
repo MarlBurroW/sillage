@@ -27,7 +27,7 @@ interface Passage {
   aborter: AbortController
 }
 
-export interface SpeakerEvents {
+interface SpeakerEvents {
   /** The passage being heard, or null once everything was said. */
   onPassage(text: string | null): void
   onError(error: unknown): void

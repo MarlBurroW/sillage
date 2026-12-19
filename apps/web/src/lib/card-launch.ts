@@ -116,7 +116,7 @@ export function cardTreeName(card: CardDto, worktrees: WorktreeDto[] | undefined
   return cardWorktree(card, worktrees)?.name ?? cardBranchName(card.number, card.title)
 }
 
-export interface LaunchOutcome {
+interface LaunchOutcome {
   card: CardDto
   conversationId?: string
   error?: string

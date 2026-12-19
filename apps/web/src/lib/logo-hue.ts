@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 /** The colour a logo carries, as OKLCH hue in degrees and chroma (capped at the accent's). */
-export interface LogoHue {
+interface LogoHue {
   hue: number
   chroma: number
 }

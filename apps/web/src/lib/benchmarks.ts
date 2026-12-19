@@ -8,8 +8,6 @@ import {
   benchmarkSeriesRoot,
   benchmarkShareOptionsSchema,
   effortOf,
-  eligibleRuns,
-  median,
   variantAgent,
   type BenchmarkDto,
   type BenchmarkMetricKey,
@@ -519,18 +517,13 @@ export function useRefreshBenchmarkShare(benchmarkId: string) {
 }
 
 /** What a share or a presentation starts from: everything shown, names visible, in the reader's language. */
-export function defaultShareOptions(benchmark: Pick<BenchmarkDto, 'name'>, lang: string): BenchmarkShareOptions {
+function defaultShareOptions(benchmark: Pick<BenchmarkDto, 'name'>, lang: string): BenchmarkShareOptions {
   return benchmarkShareOptionsSchema.parse({ title: benchmark.name, locale: lang.startsWith('fr') ? 'fr' : 'en' })
 }
 
 /** The same page as a public link, as a zip to send or host anywhere. A plain link: the browser downloads it. */
 export function benchmarkArchiveUrl(benchmarkId: string, options: BenchmarkShareOptions): string {
   return `/api/benchmarks/${benchmarkId}/archive?options=${encodeURIComponent(JSON.stringify(options))}`
-}
-
-/** Median of one measure over a variant's eligible runs (succeeded, check passed), for summaries that name a winner. */
-export function variantMedian(benchmark: BenchmarkDto, variantId: string, key: MetricKey): number | null {
-  return median(eligibleRuns(benchmark, benchmark.runs.filter((run) => run.variantId === variantId)).map((run) => metricValue(run, key)))
 }
 
 /**

@@ -9,7 +9,7 @@
 /** Position in the history being shown, or null when not browsing. */
 export type Recall = number | null
 
-export interface RecallMove {
+interface RecallMove {
   recall: Recall
   text: string
 }

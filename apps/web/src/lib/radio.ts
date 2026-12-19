@@ -9,7 +9,7 @@ import { queryKeys } from './query-keys'
  * - playing: sound is out;
  * - blocked: the browser refused to start sound without a gesture inside the player itself.
  */
-export type RadioStatus = 'off' | 'tuning' | 'playing' | 'blocked'
+type RadioStatus = 'off' | 'tuning' | 'playing' | 'blocked'
 
 // Never remembered: after a reload the browser would refuse to start sound on its own.
 let status: RadioStatus = 'off'

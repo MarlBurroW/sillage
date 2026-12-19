@@ -9,7 +9,7 @@ import {
   type ThreadWindow,
 } from '../../lib/thread-window'
 
-export interface ThreadWindowState {
+interface ThreadWindowState {
   view: ThreadWindow
   /** Thread position before expansion, restored after inserting earlier content. */
   scrollAnchor: RefObject<{ height: number; top: number } | null>

@@ -562,7 +562,7 @@ export interface MockupRef {
   label: string
 }
 
-export interface MarkdownDocument {
+interface MarkdownDocument {
   segments: MarkdownSegment[]
   /** Potential paths in the document, whether made clickable or not. */
   candidates: Set<string>

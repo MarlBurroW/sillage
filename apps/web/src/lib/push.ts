@@ -11,7 +11,7 @@ const PUSH_KEY = ['push']
  * a registered service worker (thus HTTPS), Push API availability, and user permission.
  */
 
-export type PushAvailability = 'ok' | 'insecure' | 'unsupported'
+type PushAvailability = 'ok' | 'insecure' | 'unsupported'
 
 /**
  * Browser capabilities in this context. In insecure contexts neither service workers nor Push
