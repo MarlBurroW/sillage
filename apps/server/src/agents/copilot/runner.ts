@@ -2,18 +2,17 @@ import { randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { ContentBlock as AcpContent, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
-import { hostAuthFailureCode, parseElicitationFields, parseSlashCommand, type AgentConfig, type CopilotConfig, type Loop, type McpServer, type McpServerStatus } from '@sillage/protocol'
+import { hostAuthFailureCode, parseElicitationFields, parseSlashCommand, type AgentConfig, type CopilotConfig, type Loop, type McpServer, type McpServerStatus, type SlashCommandDto } from '@sillage/protocol'
 import { AcpClient, AcpRpcError, exitReason } from '../acp/client.js'
-import { diffsOf, fields, type AcpDiff } from '../acp/content.js'
+import { fields } from '../acp/content.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
 import { failedStatuses } from '../mcp-registry.js'
 import { describeOutgoingMessage } from '../outgoing.js'
-import { toWorkspacePath } from '../paths.js'
 import { parseSkillMarkdown } from '../../skill-library/frontmatter.js'
 import type { TurnUsage } from '../turn-lifecycle.js'
 import type { AgentRunner, OutgoingAttachment, OutgoingMention, RunnerContext } from '../types.js'
-import { AcpSessionRunner, contextUsage, permissionAnswer, permissionSuggestions, planItems, promptAttachments, richContentBlock } from '../acp/session-runner.js'
-import { TextLanes } from '../acp/text-lanes.js'
+import { AcpSessionRunner, acpStopReason, permissionAnswer, permissionSuggestions, promptAttachments } from '../acp/session-runner.js'
+import { AcpToolTracker } from '../acp/tool-tracker.js'
 import { configOption, copilotCommands, effortOption } from './catalog.js'
 import { COPILOT_CLIENT_CAPABILITIES, COPILOT_EVENT_METHOD, COPILOT_META, copilotLaunch, copilotMcpConfig, copilotProcessEnv, explainSignIn, instructionsFile, modeOf, modeValue, sameLaunch, scheduleInterval, skillDirs, type CopilotLaunch } from './launch.js'
 import { askUserQuestions } from './questions.js'
@@ -23,7 +22,6 @@ import { backgroundAgent, backgroundShell, describeCopilotTool, nativeToolReques
 import { quotaLimit, refusedLimit, type CopilotLimit, type CopilotQuota } from './usage.js'
 
 type Fields = Record<string, unknown>
-interface ToolTrack { update: Fields; name: string; input: string; output: string; diffs: AcpDiff[]; parent: string | null }
 interface Tokens { input: number; output: number; cacheRead: number; cacheWrite: number }
 /** What one model consumed during a turn; `nanoAiu` is null when Copilot billed no AI credits for it. */
 interface ModelSpend { tokens: Tokens; nanoAiu: number | null }
@@ -94,7 +92,14 @@ export interface CopilotRunnerOptions {
  */
 export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements AgentRunner {
   readonly requiresConfirmedExit = true
-  private readonly tools = new Map<string, ToolTrack>()
+  protected readonly label = 'GitHub Copilot'
+  /** Copilot announces the same command list several times at startup. */
+  protected override readonly repeatsCommands = true
+  /**
+   * Calls in progress, with the name they opened under: a later frame may describe the call
+   * differently, the row keeps it. Copilot's titles stay in the legacy channel.
+   */
+  private readonly tools = new AcpToolTracker<{ name: string }>(this.ctx, { titles: 'legacy', emptyOldTextCreates: true })
   /** Native names announced by `assistant.message` for calls whose frame has not closed. */
   private readonly natives = new Map<string, NativeToolRequest>()
   /** Permission prompt still open, by the tool call it asks about. */
@@ -108,8 +113,6 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
   /** Hook types already announced: once per process is enough to say they run. */
   private readonly hooksSeen = new Set<string>()
   private lastSpawn: string | null = null
-  /** Text being streamed, per thread: the main one and one per spawning call. */
-  private readonly text = new TextLanes((event) => this.ctx.emit(event))
   /**
    * Prompts scheduled with `/every` and `/after`, by Copilot's schedule ID. They live in the
    * process only: a resumed session neither announces nor fires them (1.0.117). Published as
@@ -130,8 +133,6 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
   /** An adopted native session is being journaled from that replay. */
   private replaying = false
   private options: unknown = {}
-  private commands = new Set<string>()
-  private listed = ''
   private skills = new Map<string, { path: string; description: string }>()
   private launched: CopilotLaunch | null = null
   private launchedMcp = ''
@@ -335,56 +336,43 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     if (this.loading && method === 'session/update' && !STATE_UPDATES.has(String(fields(fields(params).update).sessionUpdate))) return
     if (this.early) { this.early.push([method, params]); return }
     if (method === COPILOT_EVENT_METHOD) { this.sessionEvent(fields(params)); return }
-    if (method !== 'session/update') { this.noticeOnce(method, `GitHub Copilot: ${method}`, params); return }
+    if (method !== 'session/update') { this.noticeOnce(method, `${this.label}: ${method}`, params); return }
     const notification = fields(params)
     if (notification.sessionId !== this.sessionId) return
-    const update = fields(notification.update)
-    const kind = update.sessionUpdate
-    if (kind === 'available_commands_update') {
-      const commands = copilotCommands(update.availableCommands)
-      // Copilot announces the same list several times at startup.
-      const listed = JSON.stringify(commands)
-      if (listed === this.listed) return
-      this.listed = listed
-      this.commands = new Set(commands.map((command) => command.name))
-      this.ctx.emit({ type: 'commands.updated', commands })
-      return
-    }
-    if (kind === 'config_option_update') {
-      this.options = update
-      this.syncOptions()
-      return
-    }
-    if (kind === 'current_mode_update') {
-      const mode = modeOf(update.currentModeId)
-      if (mode) { this.config = { ...this.config, mode }; this.ctx.updateConfig(this.config) }
-      return
-    }
-    if (kind === 'agent_message_chunk' || kind === 'agent_thought_chunk') {
-      const content = fields(update.content)
-      const parent = this.parentOf(update)
-      if (content.type !== 'text') { this.richContent(content, parent); return }
-      const chunk = String(content.text ?? '')
-      const native = text(update.messageId)
-      // Only the model's own chunks carry a message ID: the rest is Copilot speaking, to repeat an
-      // event or to confirm a manual compaction, which the journal shows on its own.
-      if (!native && (this.compacting || this.isEcho(chunk))) return
-      this.wakeUp(parent)
-      this.append(kind === 'agent_message_chunk' ? 'text' : 'thinking', chunk, parent, native)
-    } else if (kind === 'tool_call' || kind === 'tool_call_update') {
-      this.tool(update, params)
-    } else if (kind === 'plan') {
-      this.ctx.emit({ type: 'plan.updated', items: planItems(update.entries) })
-    } else if (kind === 'usage_update') {
-      const context = contextUsage(update.used, update.size)
-      if (context) this.ctx.emit(context, params)
-    } else if (kind === 'session_info_update') {
-      if (typeof update.title === 'string') this.suggested = update.title
-    } else if (kind === 'user_message_chunk') {
-      if (this.replaying) this.replayedPrompt(fields(update.content), params)
-    } else {
-      this.noticeOnce(String(kind), `GitHub Copilot: ${String(kind)}`, params)
-    }
+    this.onSessionUpdate(fields(notification.update), params)
+  }
+
+  /** Sub-agents stream on the session's own updates, each named by its `agentId`. */
+  protected override onTextChunk(kind: 'text' | 'thinking', chunk: string, update: Fields): void {
+    const parent = this.parentOf(update)
+    const native = text(update.messageId)
+    // Only the model's own chunks carry a message ID: the rest is Copilot speaking, to repeat an
+    // event or to confirm a manual compaction, which the journal shows on its own.
+    if (!native && (this.compacting || this.isEcho(chunk))) return
+    this.wakeUp(parent)
+    this.text.append(kind, chunk, parent, native)
+  }
+
+  protected override onRichChunk(content: Fields, update: Fields): void {
+    this.richContent(content, this.parentOf(update))
+  }
+
+  protected onToolFrame(update: Fields, raw: unknown): void { this.tool(update, raw) }
+
+  protected override slashCommands(available: unknown): SlashCommandDto[] { return copilotCommands(available) }
+
+  protected onConfigOptionUpdate(update: Fields): void {
+    this.options = update
+    this.syncOptions()
+  }
+
+  protected onCurrentModeUpdate(update: Fields): void {
+    const mode = modeOf(update.currentModeId)
+    if (mode) { this.config = { ...this.config, mode }; this.ctx.updateConfig(this.config) }
+  }
+
+  protected override onUserMessageChunk(update: Fields, raw: unknown): void {
+    if (this.replaying) this.replayedPrompt(fields(update.content), raw)
   }
 
   /** A prompt of the adopted session: closes the turn before it and opens its own. */
@@ -660,19 +648,6 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     this.denied = false
   }
 
-  private append(kind: 'text' | 'thinking', chunk: string, parent: string | null, native: string | null): void {
-    this.text.append(kind, chunk, parent, native)
-  }
-
-  /** Completes the text streamed on one thread, or on all of them. */
-  private closeText(parent?: string | null): void { this.text.close(parent) }
-
-  private richContent(content: Fields, parent: string | null): void {
-    this.closeText(parent)
-    const block = richContentBlock(content)
-    if (block) this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'assistant', blocks: [block], parentToolCallId: parent })
-  }
-
   private tool(update: Fields, raw: unknown): void {
     const id = String(update.toolCallId)
     // Since 1.0.127, approving a call "for the session" also settles the other prompts that
@@ -686,37 +661,25 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     // A closing frame for a call Sillage never saw open (closed already, or announced before a
     // restart) has nothing to attach to.
     if (!track && update.sessionUpdate === 'tool_call_update' && closing) { this.natives.delete(id); return }
-    const merged = { ...track?.update, ...update }
+    const merged = this.tools.merged(id, update)
     const native = this.natives.get(id) ?? null
     const described = describeCopilotTool(merged, native)
     const model = described.name === 'Agent' && !described.input.model ? this.agentModels.get(id) : undefined
     if (model) described.input = { ...described.input, model }
     // The question is answered in its own card (`elicitation/create`), not shown as a tool row.
     if (described.name === 'ask_user') { if (closing) this.natives.delete(id); return }
-    const input = JSON.stringify([described.input, described.title])
     if (!track) {
       const parent = this.parentOf(update)
       this.wakeUp(parent)
-      this.closeText(parent)
-      track = { update: merged, name: described.name, input, output: '', diffs: [], parent }
-      this.tools.set(id, track)
+      this.text.close(parent)
       if (described.name === 'Agent') this.lastSpawn = id
-      this.durations.start(id)
-      this.ctx.emit({ type: 'tool.started', toolCallId: id, ...described, parentToolCallId: parent }, raw)
-    } else if (input !== track.input) {
-      this.ctx.emit({ type: 'tool.input_updated', toolCallId: id, input: described.input, title: described.title }, raw)
-      track.input = input
-    }
+      track = this.tools.open(id, { update: merged, call: described, parent }, { name: described.name }, raw)
+    } else this.tools.describe(id, described, raw)
     track.update = merged
-    const diffs = diffsOf(update.content)
-    if (diffs.length) track.diffs = diffs
+    this.tools.diffs(id, update.content)
     const output = outputOf(update)
     // Streamed output is cumulative; what only arrives with the closing frame goes on `tool.completed`.
-    if (!closing && output.startsWith(track.output) && output.length > track.output.length) {
-      this.ctx.emit({ type: 'tool.output_delta', toolCallId: id, chunk: output.slice(track.output.length) })
-      track.output = output
-    }
-    if (!closing) return
+    if (!closing) { this.tools.stream(id, output); return }
 
     const exit = shellExit(update)
     // Copilot closes a command that exited non-zero as completed: the exit code says it failed.
@@ -732,10 +695,8 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     const agent = backgroundAgent(update)
     if (agent) this.agents.set(agent, id)
     // A sub-agent that ran to the end has said everything; one left in the background keeps talking.
-    else if (track.name === 'Agent') this.closeText(id)
-    this.ctx.emit({ type: 'tool.completed', toolCallId: id, output: output || track.output, isError, durationMs: this.durations.stop(id) }, { update: merged, diffs: track.diffs })
-    if (!isError) for (const diff of track.diffs) this.ctx.emit({ type: 'file.edited', toolCallId: id, path: toWorkspacePath(this.ctx.cwd, diff.path), action: diff.oldText === null || diff.oldText === '' ? 'created' : 'modified' })
-    this.tools.delete(id)
+    else if (track.name === 'Agent') this.text.close(id)
+    this.tools.complete(id, { output: output || track.output, isError }, { update: merged, diffs: track.diffs })
     this.natives.delete(id)
     this.agentModels.delete(id)
   }
@@ -749,11 +710,9 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     const track = this.tools.get(call)
     const model = this.agentModels.get(call)
     if (!track || track.name !== 'Agent' || !model) return
-    const [input, title] = JSON.parse(track.input) as [Record<string, unknown>, string | null]
+    const input = fields(track.call.input)
     if (input.model) return
-    const updated = { ...input, model }
-    track.input = JSON.stringify([updated, title])
-    this.ctx.emit({ type: 'tool.input_updated', toolCallId: call, input: updated, title })
+    this.tools.describe(call, { ...track.call, input: { ...input, model } })
   }
 
   private publishLoops(): void {
@@ -844,7 +803,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
   private prompt(message: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[], skills: string[]): { prompt: AcpContent[]; native: boolean } {
     const { promptText } = describeOutgoingMessage(message, attachments, this.ctx.sessionReferenceContext?.(message, this.config))
     const command = parseSlashCommand(message)
-    const native = command !== null && this.commands.has(command.name)
+    const native = command !== null && this.commandNames.has(command.name)
     const prompt: AcpContent[] = [{ type: 'text', text: native ? message : promptText }]
     if (!native) prompt.push(...promptAttachments({ skills: skills.flatMap((name) => this.skills.get(name)?.path ?? []), mentions, attachments }))
     return { prompt, native }
@@ -881,8 +840,9 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     const main = exact && this.byModel.size ? (this.turnModel ?? [...this.byModel.keys()][0]!) : null
     const own = main === null ? null : this.byModel.get(main)!
     const others = main === null ? [] : [...this.byModel].filter(([model]) => model !== main)
-    const reason = response.stopReason === 'cancelled' ? 'interrupted'
-      : response.stopReason !== 'end_turn' ? String(response.stopReason ?? 'completed')
+    // A turn Copilot ends normally may still have failed (`session.error`), or been refused a
+    // permission: Copilot then ends the whole turn.
+    const reason = response.stopReason !== 'end_turn' ? acpStopReason(response.stopReason)
       : this.failed ? 'failed' : this.denied ? 'permission_denied' : 'completed'
     const closed = this.turn.end({
       stopReason: reason,
@@ -890,11 +850,8 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
       raw,
       close: () => {
         for (const [model, spend] of others) this.ctx.emit({ type: 'usage.consumed', model: model || null, ...turnUsage(spend.tokens), ...credits(spend.nanoAiu) })
-        this.closeText()
-        for (const id of this.tools.keys()) {
-          this.ctx.emit({ type: 'tool.completed', toolCallId: id, output: 'Tool execution interrupted', isError: true, durationMs: this.durations.stop(id) })
-        }
-        this.tools.clear()
+        this.text.close()
+        for (const id of this.tools.keys()) this.tools.abandon(id, 'Tool execution interrupted')
         this.natives.clear()
         this.prompts.clear()
         this.summaries.clear()
@@ -934,7 +891,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
    */
   override async compact(): Promise<boolean> {
     const client = this.client
-    if (!client || this.turn.open || this.compacting || !this.commands.has('compact')) return false
+    if (!client || this.turn.open || this.compacting || !this.commandNames.has('compact')) return false
     const compaction = { started: false, done: false }
     this.compaction = compaction
     const finished = client.request('session/prompt', { sessionId: this.sessionId, prompt: [{ type: 'text', text: '/compact' }] }, null).then(

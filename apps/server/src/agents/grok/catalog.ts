@@ -1,4 +1,3 @@
-export { toSlashCommands } from '../acp/commands.js'
 import { toSlashCommands } from '../acp/commands.js'
 import { homedir } from 'node:os'
 import { type SlashCommandDto } from '@sillage/protocol'

@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { PermissionOption } from '@agentclientprotocol/sdk'
-import type { SillageEvent } from '@sillage/protocol'
-import { contextUsage, permissionAnswer, permissionSuggestions, promptAttachments, richContentBlock } from '../src/agents/acp/session-runner.js'
+import { stopReasonOutcome, type SillageEvent } from '@sillage/protocol'
+import { acpStopReason, contextUsage, permissionAnswer, permissionSuggestions, promptAttachments, richContentBlock } from '../src/agents/acp/session-runner.js'
 import { TextLanes } from '../src/agents/acp/text-lanes.js'
 import type { OutgoingAttachment } from '../src/agents/types.js'
 
@@ -64,4 +64,14 @@ test('context usage and rich content map to journal shapes', () => {
   assert.deepEqual(contextUsage(50, 100)?.context, { usedTokens: 50, maxTokens: 100, ratio: 0.5 })
   assert.deepEqual(richContentBlock({ type: 'resource_link', name: 'x', uri: 'file:///x' }), { type: 'text', text: 'x: file:///x' })
   assert.equal(richContentBlock({ type: 'audio' }), null)
+})
+
+test('an ACP stop reason keeps its outcome once it is the journal\'s word', () => {
+  assert.deepEqual(['end_turn', 'cancelled', 'max_tokens', 'refusal'].map(acpStopReason), ['completed', 'interrupted', 'max_tokens', 'refusal'])
+  // A prompt answered without one ended normally, as the runners always read it.
+  assert.equal(acpStopReason(undefined), 'completed')
+  // ACP's own words, and those Copilot and Grok add: the protocol reads the journal's word as it reads the CLI's.
+  for (const word of ['end_turn', 'cancelled', 'max_tokens', 'max_turn_requests', 'refusal', 'permission_denied', 'hook_blocked', 'hook_stopped', 'failed']) {
+    assert.equal(stopReasonOutcome(acpStopReason(word)), stopReasonOutcome(word), word)
+  }
 })

@@ -26,17 +26,16 @@ import {
   type PlanFollowUpOption,
   type SillageEvent,
 } from '@sillage/protocol'
-import { TextLanes } from '../acp/text-lanes.js'
 import { AcpClient, AcpRpcError } from '../acp/client.js'
-import { AcpSessionRunner, permissionAnswer, permissionSuggestions, promptAttachments } from '../acp/session-runner.js'
+import { AcpSessionRunner, acpStopReason, permissionAnswer, permissionSuggestions, promptAttachments } from '../acp/session-runner.js'
+import { AcpToolTracker, type AcpToolTrack } from '../acp/tool-tracker.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
 import { failedStatuses } from '../mcp-registry.js'
 import { describeOutgoingMessage } from '../outgoing.js'
-import { toWorkspacePath } from '../paths.js'
 import { agentProcessEnv } from '../process-env.js'
 import type { AgentRunner, OutgoingAttachment, OutgoingMention, RunnerContext, SideQuestionOptions } from '../types.js'
 import { sideQuestionPrompt } from '../side-question.js'
-import { builtInModels, MODELS_UPDATE_WAIT_MS, toSlashCommands } from './catalog.js'
+import { builtInModels, MODELS_UPDATE_WAIT_MS } from './catalog.js'
 import { grokHome, outputFiles, readOutputTail, runningTasks, type GrokBackgroundTask } from './background.js'
 import { consumedAnything, parseSessionUsage, toTurnUsage, usageSince, type SessionUsage } from './session-usage.js'
 import { grokLaunch, sameLaunch, toAcpMcpServer, type GrokLaunch } from './launch.js'
@@ -44,11 +43,9 @@ import {
   commandOutput,
   contentText,
   describeTool,
-  diffsOf,
   fields,
   nativeToolName,
   QUESTION_TOOL,
-  type AcpDiff,
 } from './tools.js'
 import { detach } from '../../detach.js'
 import { AgentSignInError } from '../sign-in-error.js'
@@ -84,22 +81,21 @@ const PLAN_FOLLOW_UP_OPTIONS: PlanFollowUpOption[] = [
   { id: 'auto', label: 'Valider et laisser décider', hint: "Grok n'interrompt que pour ce qui lui paraît risqué" },
 ]
 
-/** Already-journaled tool state, preventing unchanged updates. */
-interface ToolTrack {
+/** Grok's own part of a call in progress. */
+interface GrokTrack {
+  /** Grok's name for the tool, which a later frame may give. */
   native: string
-  name: string
-  rawInput: unknown
-  normalizedInput: unknown
-  rawOutput?: unknown
-  content?: unknown
-  presentation: ToolPresentation
-  input: string
-  output: string
-  diffs: AcpDiff[]
-  /** Spawning call of the sub-agent running it, null on the main thread. */
-  parent: string | null
   /** What Grok announced about the sub-agent a spawning call started (type, model), kept over input refinements. */
   extra?: Record<string, unknown>
+}
+type ToolTrack = AcpToolTrack & GrokTrack
+
+/**
+ * A frame's fields that say something. A field a frame leaves null says nothing new: the input,
+ * output and content of earlier frames stand.
+ */
+function stated(frame: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(frame).filter(([, value]) => value !== null && value !== undefined))
 }
 
 /** A sub-agent Grok announced (`subagent_spawned`), under the call that spawned it. */
@@ -123,11 +119,13 @@ function permissionFlags(mode: GrokPermissionMode): { yoloMode: boolean; autoMod
 }
 
 export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRunner {
+  protected readonly label = 'Grok'
+  /** Grok announces its commands again at every model step. */
+  protected override readonly repeatsCommands = true
   private launched: GrokLaunch | null = null
   /** MCP servers used when opening sessions. */
   private launchedMcp = ''
 
-  private readonly text = new TextLanes((event) => this.ctx.emit(event))
   /** Sub-agent sessions (`child_session_id`): their updates join the thread of the call that spawned them. */
   private readonly children = new Map<string, SubAgentTrack>()
   /** Spawning calls already closed, by the `subagent_id` their result names: a background spawn returns before Grok announces the sub-agent. */
@@ -139,7 +137,8 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
   /** Output file of every background task seen, ended ones included. */
   private readonly outputs = new Map<string, string>()
   private lastBackground = '[]'
-  private readonly tools = new Map<string, ToolTrack>()
+  /** Grok's titles go to `presentation`, and its renames are journaled. */
+  private readonly tools = new AcpToolTracker<GrokTrack>(this.ctx, { titles: 'presentation', emptyOldTextCreates: true })
   private readonly closedTools = new Set<string>()
   /** Cardless calls (`ask_user_question`) whose later updates must remain hidden. */
   private readonly silentTools = new Set<string>()
@@ -148,9 +147,7 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
   private readonly mcpStatus = new Map<string, McpServerStatus>()
   /** Grok MCP `elicitationId` to Sillage request mapping. */
   private readonly elicitations = new Map<string, string>()
-  private commandNames = new Set<string>()
-  /** Latest published snapshots. Grok repeats commands at every model step and context sizes on every update including text fragments; journal only changes. */
-  private lastCommands = ''
+  /** Latest published context size. Grok repeats it on every update, text fragments included; journal only changes. */
   private lastContext = 0
 
   /** Sillage-requested compaction in progress. */
@@ -469,74 +466,55 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
 
   /** `parent` is the spawning call of the sub-agent publishing it, null for the main session. */
   private onUpdate(notification: SessionNotification, parent: string | null): void {
-    const { update } = notification
+    const update = fields(notification.update)
     // Context sizes accompany every update's `_meta`; a sub-agent's are its own context.
     const totalTokens = fields(notification._meta).totalTokens
     if (parent === null && typeof totalTokens === 'number' && totalTokens > 0) this.reportContext(totalTokens)
     // Only their thread: a sub-agent's commands, plan, title, settings and context are not the conversation's.
     const thread = ['agent_message_chunk', 'agent_thought_chunk', 'user_message_chunk', 'tool_call', 'tool_call_update']
-    if (parent !== null && !thread.includes(update.sessionUpdate)) return
+    if (parent !== null && !thread.includes(String(update.sessionUpdate))) return
+    // Echoed prompts (`user_message_chunk`) are dropped by default: Sillage journaled the message on
+    // send, and a sub-agent's is its spawn prompt.
+    this.onSessionUpdate(update, notification, parent)
+  }
 
-    switch (update.sessionUpdate) {
-      case 'agent_message_chunk':
-      case 'agent_thought_chunk': {
-        const block = update.content as AcpContentBlock
-        if (block.type !== 'text') return
-        if (parent === null) this.wakeUp()
-        this.text.append(update.sessionUpdate === 'agent_message_chunk' ? 'text' : 'thinking', block.text, parent)
-        return
-      }
-      case 'user_message_chunk':
-        // Echo of input Sillage already journaled on send; a sub-agent's is its spawn prompt.
-        return
-      case 'tool_call':
-        if (this.closedTools.has(update.toolCallId)) return
-        if (parent === null) this.wakeUp()
-        this.text.close(parent)
-        this.onToolCall(update.toolCallId, update._meta, update.title, update.rawInput, notification, update.name, parent)
-        this.onToolUpdate(update.toolCallId, update, notification)
-        return
-      case 'tool_call_update':
-        // Closed background tools keep updating once their work ends, without any turn following.
-        if (this.closedTools.has(update.toolCallId)) return
-        if (parent === null) this.wakeUp()
-        this.text.close(parent)
-        if (!this.tools.has(update.toolCallId) && !this.silentTools.has(update.toolCallId)) {
-          this.onToolCall(update.toolCallId, update._meta, update.title, update.rawInput, notification, update.name, parent)
-        }
-        this.onToolUpdate(update.toolCallId, update, notification)
-        return
-      case 'plan':
-        this.wakeUp()
-        this.ctx.emit({
-          type: 'plan.updated',
-          items: update.entries.map((entry) => ({ text: entry.content, status: entry.status })),
-        })
-        return
-      case 'available_commands_update': {
-        const commands = toSlashCommands(update.availableCommands)
-        const payload = JSON.stringify(commands)
-        if (payload === this.lastCommands) return
-        this.lastCommands = payload
-        this.commandNames = new Set(commands.map((command) => command.name))
-        this.ctx.emit({ type: 'commands.updated', commands })
-        return
-      }
-      case 'session_info_update':
-        if (update.title) this.suggested = update.title
-        return
-      case 'config_option_update':
-        this.readOptions(update.configOptions)
-        return
-      case 'current_mode_update':
-        this.onModeChanged(update.currentModeId)
-        return
-      case 'usage_update':
-        if (update.size > 0) this.emitContext(update.used, update.size)
-        return
-      default:
-        this.unknownOnce(`update:${update.sessionUpdate}`, `Mise à jour Grok : ${update.sessionUpdate}`, update)
-    }
+  protected override onTextChunk(kind: 'text' | 'thinking', text: string, _update: Record<string, unknown>, thread: string | null): void {
+    if (thread === null) this.wakeUp()
+    this.text.append(kind, text, thread)
+  }
+
+  /**
+   * A reply's images and resources are dropped, as this runner always did, where Copilot and
+   * Antigravity journal them: kept as it was rather than changed in passing.
+   */
+  protected override onRichChunk(): void {}
+
+  protected onToolFrame(update: Record<string, unknown>, raw: unknown, thread: string | null): void {
+    const id = String(update.toolCallId)
+    // Closed background tools keep updating once their work ends, without any turn following.
+    if (this.closedTools.has(id)) return
+    if (thread === null) this.wakeUp()
+    this.text.close(thread)
+    // A call first seen in an update is opened by it.
+    this.onToolCall(id, update, raw, thread)
+    this.onToolUpdate(id, update, raw)
+  }
+
+  protected override onPlan(items: Extract<SillageEvent, { type: 'plan.updated' }>['items']): void {
+    this.wakeUp()
+    super.onPlan(items)
+  }
+
+  protected onConfigOptionUpdate(update: Record<string, unknown>): void { this.readOptions(update.configOptions as SessionConfigOption[]) }
+  protected onCurrentModeUpdate(update: Record<string, unknown>): void { this.onModeChanged(update.currentModeId as string) }
+
+  /** Grok's `usage_update` repeats the size it sends with every update: only a change is journaled. */
+  protected override onContextWindow(used: unknown, size: unknown): void {
+    if ((size as number) > 0) this.emitContext(used as number, size as number)
+  }
+
+  protected override onUnknownUpdate(kind: string, update: Record<string, unknown>): void {
+    this.unknownOnce(`update:${kind}`, `Mise à jour Grok : ${kind}`, update)
   }
 
   /** Grok-specific variants absent from standard ACP. */
@@ -598,27 +576,21 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
     })
   }
 
-  private onToolCall(id: string, meta: unknown, title: unknown, rawInput: unknown, raw: unknown, name: unknown, parent: string | null): void {
+  private onToolCall(id: string, update: Record<string, unknown>, raw: unknown, parent: string | null): void {
     if (this.tools.has(id) || this.silentTools.has(id)) return
-    const native = nativeToolName(meta, title, name)
+    const native = nativeToolName(update._meta, update.title, update.name)
     if (native === QUESTION_TOOL) {
       this.silentTools.add(id)
       return
     }
-    const described = describeTool(native, rawInput)
-    const presentation = toolPresentation(title, [native, described.name])
-    this.tools.set(id, { native, name: described.name, rawInput, normalizedInput: described.input, presentation, input: JSON.stringify(described.input), output: '', diffs: [], parent })
+    const described = describeTool(native, update.rawInput)
+    const presentation = toolPresentation(update.title, [native, described.name])
+    this.tools.open(id, { update: stated(update), call: { ...described, presentation }, parent }, { native }, raw)
     if (described.name === 'Agent') this.spawnParents.set(id, parent)
-    this.durations.start(id)
-    this.ctx.emit({ type: 'tool.started', toolCallId: id, ...described, presentation, parentToolCallId: parent }, raw)
   }
 
   /** Tool updates refine input (Grok adds `variant`), accumulate command `rawOutput.output`, then complete calls. */
-  private onToolUpdate(
-    id: string,
-    update: { status?: string | null; rawInput?: unknown; rawOutput?: unknown; content?: unknown; title?: string | null; locations?: unknown; _meta?: unknown; name?: string | null },
-    raw: unknown,
-  ): void {
+  private onToolUpdate(id: string, update: Record<string, unknown>, raw: unknown): void {
     const track = this.tools.get(id)
     if (!track) {
       if (update.status === 'completed' || update.status === 'failed') this.silentTools.delete(id)
@@ -628,61 +600,25 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
     const native = update._meta || update.name ? nativeToolName(update._meta, track.native, update.name) : track.native
     const inputChanged = (update.rawInput !== undefined && update.rawInput !== null) || native !== track.native
     track.native = native
-    if (update.rawInput !== undefined && update.rawInput !== null) track.rawInput = update.rawInput
-    const refined = inputChanged ? describeTool(track.native, track.rawInput) : { name: track.name, input: track.normalizedInput }
+    track.update = this.tools.merged(id, stated(update))
+    const refined = inputChanged ? describeTool(track.native, track.update.rawInput) : { name: track.call.name, input: track.call.input }
     const described = track.extra ? { ...refined, input: { ...fields(refined.input), ...track.extra } } : refined
-    const presentation = { ...track.presentation }
+    const presentation = { ...track.call.presentation }
     if (update.title !== undefined && update.title !== null) {
       presentation.title = toolPresentation(update.title, [track.native, described.name]).title
     }
     if (Array.isArray(update.locations)) presentation.paths = toolPresentation(null, [], update.locations).paths
-    const input = inputChanged ? JSON.stringify(described.input) : track.input
-    if (input !== track.input || described.name !== track.name || JSON.stringify(presentation) !== JSON.stringify(track.presentation)) {
-      track.input = input
-      track.normalizedInput = described.input
-      track.name = described.name
-      track.presentation = presentation
-      this.ctx.emit({ type: 'tool.input_updated', toolCallId: id, name: described.name, input: described.input, presentation }, raw)
-    }
-    const output = commandOutput(update.rawOutput)
-    if (update.content != null) track.content = update.content
-    if (update.rawOutput != null && !output) track.rawOutput = update.rawOutput
-    const diffs = diffsOf(update.content)
-    if (diffs.length > 0) track.diffs = diffs
-
-    if (output !== null && output.length > track.output.length && output.startsWith(track.output)) {
-      this.ctx.emit({ type: 'tool.output_delta', toolCallId: id, chunk: output.slice(track.output.length) })
-      track.output = output
-    }
+    this.tools.describe(id, { ...described, presentation }, raw)
+    this.tools.diffs(id, update.content)
+    this.tools.stream(id, commandOutput(update.rawOutput))
 
     if (update.status !== 'completed' && update.status !== 'failed') return
-    this.tools.delete(id)
-    if (track.name === 'Agent') this.spawnReturned(id, track)
+    if (track.call.name === 'Agent') this.spawnReturned(id, track)
     // A repeated terminal notification must not create an empty second call.
     this.closedTools.add(id)
     if (this.closedTools.size > 4096) this.closedTools.delete(this.closedTools.values().next().value!)
-    const failed = update.status === 'failed'
-    this.ctx.emit(
-      {
-        type: 'tool.completed',
-        toolCallId: id,
-        output: toolOutput({ content: track.content, rawOutput: track.rawOutput }, track),
-        isError: failed,
-        durationMs: this.durations.stop(id),
-      },
-      // Retain pre-completion `diff` blocks for `describeEdit`.
-      { update, diffs: track.diffs },
-    )
-    if (!failed) for (const event of this.fileEdits(id, track)) this.ctx.emit(event)
-  }
-
-  private fileEdits(id: string, track: ToolTrack): SillageEvent[] {
-    return track.diffs.map((diff) => ({
-      type: 'file.edited' as const,
-      toolCallId: id,
-      path: toWorkspacePath(this.ctx.cwd, diff.path),
-      action: diff.oldText === null || diff.oldText === '' ? ('created' as const) : ('modified' as const),
-    }))
+    // Retain pre-completion `diff` blocks for `describeEdit`.
+    this.tools.complete(id, { output: toolOutput(track), isError: update.status === 'failed' }, { update, diffs: track.diffs })
   }
 
   private onMcpStatus(params: unknown): void {
@@ -909,9 +845,9 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
       const extra = { ...(subagentType ? { subagent_type: subagentType } : {}), ...(text(update.model) ? { model: text(update.model) } : {}) }
       const track = this.tools.get(call)
       if (track) track.extra = extra
-      const input = { ...fields(track ? track.normalizedInput : returned?.input), ...extra }
-      if (track) { track.normalizedInput = input; track.input = JSON.stringify(input) }
-      this.ctx.emit({ type: 'tool.input_updated', toolCallId: call, name: 'Agent', input, presentation: track?.presentation ?? returned?.presentation }, update)
+      const input = { ...fields(track ? track.call.input : returned?.input), ...extra }
+      if (track) this.tools.assume(call, { ...track.call, input })
+      this.ctx.emit({ type: 'tool.input_updated', toolCallId: call, name: 'Agent', input, presentation: track?.call.presentation ?? returned?.presentation }, update)
       return
     }
     const child = this.children.get(session)
@@ -942,17 +878,17 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
   /** The latest spawning call still open on a thread and not yet given its sub-agent: a foreground spawn waits for it. */
   private openSpawn(thread: string | null): string | null {
     const linked = new Set([...this.children.values()].map((child) => child.call))
-    const open = [...this.tools].filter(([id, track]) => track.name === 'Agent' && track.parent === thread && !linked.has(id))
+    const open = [...this.tools].filter(([id, track]) => track.call.name === 'Agent' && track.parent === thread && !linked.has(id))
     return open.at(-1)?.[0] ?? null
   }
 
   /** A spawning call returned: a background one names the sub-agent Grok announces next. */
   private spawnReturned(id: string, track: ToolTrack): void {
     if ([...this.children.values()].some((child) => child.call === id)) return
-    const result = toolOutput({ content: track.content, rawOutput: track.rawOutput }, track)
+    const result = toolOutput(track)
     const output = typeof result === 'string' ? result : JSON.stringify(result)
     const named = /subagent_id:\s*([\w-]+)/.exec(output) ?? /<subagent_meta>[^<]*?\bid=([\w-]+)/.exec(output)
-    if (named) this.spawnResults.set(named[1]!, { call: id, input: track.normalizedInput, presentation: track.presentation })
+    if (named) this.spawnResults.set(named[1]!, { call: id, input: track.call.input, presentation: track.call.presentation ?? {} })
   }
 
   /** Whether a thread belongs to a sub-agent working after its spawning call returned, or nested in one. */
@@ -1056,7 +992,7 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
       this.notice(`grok_${stopReason}`, stopReason === 'hook_blocked' ? 'A Grok hook blocked this message.' : 'A Grok hook stopped this turn.', 'warning', raw)
     }
     return this.turn.end({
-      stopReason: stopReason === 'end_turn' ? 'completed' : stopReason === 'cancelled' ? 'interrupted' : stopReason,
+      stopReason: acpStopReason(stopReason),
       usage: toTurnUsage(usage),
       raw,
       close: () => {
@@ -1064,10 +1000,7 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
         const aborted = [...this.tools].filter(([, track]) => !this.inBackground(track.parent)).map(([id]) => id)
         this.text.close(null)
         for (const child of this.children.values()) if (!this.inBackground(child.call)) this.text.close(child.call)
-        for (const id of aborted) {
-          this.tools.delete(id)
-          this.ctx.emit({ type: 'tool.completed', toolCallId: id, output: 'Tool execution aborted', isError: true, durationMs: this.durations.stop(id) })
-        }
+        for (const id of aborted) this.tools.abandon(id, 'Tool execution aborted')
       },
     }, token)
   }
@@ -1174,11 +1107,12 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
 }
 
 /** Completed tool display: command output, returned text or model-facing Grok output. `rawOutput` is a Rust enum (`{type: "SearchReplace", EditsApplied: {…, tool_output_for_prompt}}`), storing model text beneath variant keys when present. */
-function toolOutput(update: { rawOutput?: unknown; content?: unknown }, track: ToolTrack): unknown {
+function toolOutput(track: ToolTrack): unknown {
   if (track.output) return track.output
-  const text = contentText(update.content)
+  const { content, rawOutput } = track.update
+  const text = contentText(content)
   if (text) return text
-  const raw = fields(update.rawOutput)
+  const raw = fields(rawOutput)
   if (typeof raw.output_for_prompt === 'string') return raw.output_for_prompt
   // `spawn_subagent` and other text results (probed on 1.0.62 and 1.0.94).
   if (raw.type === 'Text' && typeof raw.text === 'string') return raw.text
@@ -1188,5 +1122,5 @@ function toolOutput(update: { rawOutput?: unknown; content?: unknown }, track: T
       if (typeof variant[key] === 'string' && variant[key]) return variant[key]
     }
   }
-  return update.rawOutput ?? ''
+  return rawOutput ?? ''
 }

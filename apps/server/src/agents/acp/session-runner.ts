@@ -1,17 +1,34 @@
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import type { ContentBlock as AcpContent, PermissionOption as AcpPermissionOption, RequestPermissionResponse } from '@agentclientprotocol/sdk'
-import type { AgentConfig, ContentBlock, PermissionOption, SillageEvent } from '@sillage/protocol'
+import type { AgentConfig, ContentBlock, PermissionOption, SillageEvent, SlashCommandDto } from '@sillage/protocol'
 import { PendingInteractions } from '../interactions.js'
 import { journalDeath } from '../session-close.js'
-import { ToolDurations } from '../tool-durations.js'
 import { TurnLifecycle } from '../turn-lifecycle.js'
 import type { ElicitationAnswer, OutgoingAttachment, OutgoingMention, PermissionDecision, PlanReview, QuestionAnswer, RunnerContext } from '../types.js'
 import type { AcpClient } from './client.js'
+import { toSlashCommands } from './commands.js'
 import { fields } from './content.js'
+import { TextLanes } from './text-lanes.js'
+
+type Fields = Record<string, unknown>
 
 /** Grace before an interrupted turn is closed without the CLI's confirmation. */
 export const ACP_CANCEL_GRACE_MS = 15_000
+
+/**
+ * The journal's word for how an ACP prompt ended. ACP's `end_turn` and `cancelled` are journaled as
+ * `completed` and `interrupted`, the words these runners have always written; any other word stays
+ * the CLI's own (`max_tokens`, `refusal`, Grok's `hook_blocked`). How the turn ended is then read
+ * from that word by `stopReasonOutcome` (`TurnLifecycle.end`), which knows ACP's words as well as
+ * these: no second table here, and the normalization never changes the outcome.
+ */
+export function acpStopReason(stopReason: unknown): string {
+  if (stopReason === 'end_turn') return 'completed'
+  if (stopReason === 'cancelled') return 'interrupted'
+  return String(stopReason ?? 'completed')
+}
 
 /**
  * What the ACP runners (Grok, Antigravity, Copilot) share: one `AcpClient` process per
@@ -26,9 +43,22 @@ export abstract class AcpSessionRunner<C extends AgentConfig> {
   protected sessionId: string | null
   protected readonly interactions: PendingInteractions
   protected readonly turn: TurnLifecycle
-  protected readonly durations = new ToolDurations()
+  /** Streamed reply and reasoning, per thread. */
+  protected readonly text = new TextLanes((event) => this.ctx.emit(event))
   /** Title the CLI proposed (`session_info_update`). */
   protected suggested: string | null = null
+  /** The slash commands the CLI announced: a message naming one goes to the CLI as typed. */
+  protected commandNames = new Set<string>()
+  /**
+   * Whether the CLI announces an unchanged command list again: then only a change is journaled.
+   * Copilot repeats it at startup and Grok at every model step. Antigravity sends it once per session
+   * it opens (1.4.3 sources: `_schedule_available_commands` in `new_session` and in the shared
+   * resume/load path), so it journals each one, one per process.
+   */
+  protected readonly repeatsCommands: boolean = false
+  /** How notices name the CLI. */
+  protected abstract readonly label: string
+  private listedCommands = ''
   private readonly noticed = new Set<string>()
 
   constructor(protected readonly ctx: RunnerContext) {
@@ -98,6 +128,107 @@ export abstract class AcpSessionRunner<C extends AgentConfig> {
     this.interactions.expireAll()
     if (this.sessionId) this.client?.notify('session/cancel', { sessionId: this.sessionId })
     this.turn.armWatchdog(graceMs, onExpire)
+  }
+
+  /**
+   * One standard ACP `session/update`, handed to the hook of its kind. The three runners each had
+   * this switch, copied and then drifted; what they do alike is done here, and a hook is where a
+   * CLI differs. `thread` is the spawning call of the sub-agent whose session sent the update (Grok
+   * gives sub-agents sessions of their own), null for the conversation's session.
+   */
+  protected onSessionUpdate(update: Fields, raw: unknown, thread: string | null = null): void {
+    const kind = update.sessionUpdate
+    switch (kind) {
+      case 'agent_message_chunk':
+      case 'agent_thought_chunk': {
+        const content = fields(update.content)
+        if (content.type === 'text') this.onTextChunk(kind === 'agent_message_chunk' ? 'text' : 'thinking', String(content.text ?? ''), update, thread)
+        else this.onRichChunk(content, update, thread)
+        return
+      }
+      case 'tool_call':
+      case 'tool_call_update':
+        this.onToolFrame(update, raw, thread)
+        return
+      case 'plan':
+        this.onPlan(planItems(update.entries))
+        return
+      case 'available_commands_update':
+        this.onCommands(this.slashCommands(update.availableCommands))
+        return
+      case 'usage_update':
+        this.onContextWindow(update.used, update.size, raw)
+        return
+      case 'session_info_update':
+        // An empty title proposes nothing: the session manager skips one anyway.
+        if (typeof update.title === 'string' && update.title) this.suggested = update.title
+        return
+      case 'config_option_update':
+        this.onConfigOptionUpdate(update)
+        return
+      case 'current_mode_update':
+        this.onCurrentModeUpdate(update)
+        return
+      case 'user_message_chunk':
+        this.onUserMessageChunk(update, raw)
+        return
+      default:
+        this.onUnknownUpdate(String(kind), update, raw)
+    }
+  }
+
+  /** A streamed piece of the reply or of the reasoning. */
+  protected onTextChunk(kind: 'text' | 'thinking', text: string, _update: Fields, thread: string | null): void {
+    this.text.append(kind, text, thread)
+  }
+
+  /** A chunk other than text (an image, a resource). */
+  protected onRichChunk(content: Fields, _update: Fields, thread: string | null): void {
+    this.richContent(content, thread)
+  }
+
+  /** A `tool_call` or `tool_call_update` frame: what a call is and does is the CLI's own. */
+  protected abstract onToolFrame(update: Fields, raw: unknown, thread: string | null): void
+
+  protected onPlan(items: Extract<SillageEvent, { type: 'plan.updated' }>['items']): void {
+    this.ctx.emit({ type: 'plan.updated', items })
+  }
+
+  /** The CLI's command list as the journal's; Copilot leaves out the commands it does not track. */
+  protected slashCommands(available: unknown): SlashCommandDto[] {
+    return toSlashCommands(available)
+  }
+
+  /** `usage_update`: the context window. */
+  protected onContextWindow(used: unknown, size: unknown, raw: unknown): void {
+    const context = contextUsage(used, size)
+    if (context) this.ctx.emit(context, raw)
+  }
+
+  protected abstract onConfigOptionUpdate(update: Fields): void
+  protected abstract onCurrentModeUpdate(update: Fields): void
+
+  /** The echo of a prompt: Sillage journaled the message when it sent it. Replayed history is the exception. */
+  protected onUserMessageChunk(_update: Fields, _raw: unknown): void {}
+
+  /** An update this runner does not know: said once, so a new CLI version shows what it adds. */
+  protected onUnknownUpdate(kind: string, _update: Fields, raw: unknown): void {
+    this.noticeOnce(kind, `${this.label}: ${kind}`, raw)
+  }
+
+  /** A non-text block of the reply as a message of its own, ending the text streamed on its thread. */
+  protected richContent(content: Fields, thread: string | null): void {
+    this.text.close(thread)
+    const block = richContentBlock(content)
+    if (block) this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'assistant', blocks: [block], parentToolCallId: thread })
+  }
+
+  private onCommands(commands: SlashCommandDto[]): void {
+    const listed = JSON.stringify(commands)
+    if (this.repeatsCommands && listed === this.listedCommands) return
+    this.listedCommands = listed
+    this.commandNames = new Set(commands.map((command) => command.name))
+    this.ctx.emit({ type: 'commands.updated', commands })
   }
 
   resolvePermission(id: string, decision: PermissionDecision): boolean { return this.interactions.resolvePermission(id, decision) }

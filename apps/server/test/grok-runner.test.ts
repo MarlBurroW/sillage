@@ -327,6 +327,8 @@ test('ACP title, location, late MCP identity and pre-completion output survive i
     update({ sessionUpdate: 'tool_call_update', toolCallId: 'late', status: 'completed' }),
     update({ sessionUpdate: 'tool_call', toolCallId: 'text', title: 'Reading source', rawInput: {} }),
     update({ sessionUpdate: 'tool_call_update', toolCallId: 'text', name: 'read_file', title: 'Read the entry point', rawInput: { target_file: 'src/main.ts' }, content: [{ type: 'content', content: { type: 'text', text: 'Source content' } }] }),
+    // Null fields say nothing new: the input, title and content above stand.
+    update({ sessionUpdate: 'tool_call_update', toolCallId: 'text', title: null, rawInput: null, rawOutput: null, content: null }),
     update({ sessionUpdate: 'tool_call_update', toolCallId: 'text', status: 'completed' }),
     update({ sessionUpdate: 'tool_call_update', toolCallId: 'text', status: 'completed' }),
   ] })
@@ -336,7 +338,7 @@ test('ACP title, location, late MCP identity and pre-completion output survive i
   assert.equal(last.name, 'sillage/read_card')
   assert.deepEqual(last.input, { number: 3 })
   assert.deepEqual(last.presentation, { title: 'Read the project card', paths: ['src/a.ts'] })
-  assert.equal(updates.find(event => event.toolCallId === 'text')?.name, 'Read')
+  assert.deepEqual(updates.filter(event => event.toolCallId === 'text').map(event => [event.name, event.input]), [['Read', { file_path: 'src/main.ts' }]])
   assert.deepEqual(f.events.filter(event => event.type === 'tool.completed').map(event => event.output), ['Card body', 'Source content'])
   for (const event of f.events) sillageEventSchema.parse(event)
 })

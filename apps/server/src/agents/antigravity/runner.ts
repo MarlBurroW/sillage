@@ -7,13 +7,11 @@ import { basename, join, resolve } from 'node:path'
 import type { ContentBlock as AcpContent, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
 import { antigravityPermissionModeSchema, parseSlashCommand, type AgentConfig, type AntigravityConfig, type McpServerStatus } from '@sillage/protocol'
 import { AcpClient, AcpRpcError } from '../acp/client.js'
-import { contentText, diffsOf, fields, type AcpDiff } from '../acp/content.js'
-import { toSlashCommands } from '../acp/commands.js'
+import { contentText, fields } from '../acp/content.js'
 import { toAcpMcpServer } from '../acp/mcp.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
 import { failedStatuses } from '../mcp-registry.js'
 import { describeOutgoingMessage } from '../outgoing.js'
-import { toWorkspacePath } from '../paths.js'
 import type { AgentRunner, OutgoingAttachment, OutgoingMention, RunnerContext } from '../types.js'
 import { antigravityEnv, antigravitySessionHome, userAntigravityHome } from '../../antigravity-accounts/homes.js'
 import { persistAntigravityArtifacts, prepareAntigravityResume, rememberAntigravityStorage } from '../../antigravity-accounts/session-storage.js'
@@ -22,10 +20,11 @@ import { configOption, optionsOf } from './catalog.js'
 import { describeAntigravityTool } from './tools.js'
 import { antigravityTurnTokens } from './usage.js'
 import { AntigravitySubAgentUsage, parseTranscriptLine, transcriptPath } from './subagent-usage.js'
-import { AcpSessionRunner, contextUsage, permissionAnswer, permissionSuggestions, planItems, promptAttachments, richContentBlock } from '../acp/session-runner.js'
-import { TextLanes } from '../acp/text-lanes.js'
+import { AcpSessionRunner, acpStopReason, permissionAnswer, permissionSuggestions, promptAttachments } from '../acp/session-runner.js'
+import { AcpToolTracker, type AcpToolTrack } from '../acp/tool-tracker.js'
 
-interface ToolTrack { update: Record<string, unknown>; input: string; output: string; diffs: AcpDiff[]; settle: NodeJS.Timeout | null }
+/** A call in progress; `settle` shows a read Google has not closed from disk. */
+type ToolTrack = AcpToolTrack & { settle: NodeJS.Timeout | null }
 /** Frame closed during the current turn: Google may re-announce or re-close it. */
 interface ClosedTool { update: Record<string, unknown>; isError: boolean }
 
@@ -109,15 +108,15 @@ function mirrorRead(raw: unknown): string | null {
 /** Standard ACP with Google's system-prompt and tool metadata extensions. */
 export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> implements AgentRunner {
   readonly requiresConfirmedExit = true
-  private readonly text = new TextLanes((event) => this.ctx.emit(event))
-  private readonly tools = new Map<string, ToolTrack>()
+  protected readonly label = 'Antigravity'
+  /** Antigravity's titles stay in the legacy channel, and an empty `oldText` was an existing file. */
+  private readonly tools = new AcpToolTracker<{ settle: NodeJS.Timeout | null }>(this.ctx, { titles: 'legacy', emptyOldTextCreates: false })
   private readonly closed = new Map<string, ClosedTool>()
   /** Holds a claim on the workspace's materialized system skills; see system-skills.ts. */
   private claimedSkills = false
   /** Grace before a still-open view_file is shown from disk; tests shorten it. */
   static readSettleMs = 3_000
   private early: [string, unknown][] | null = []
-  private commands = new Set<string>()
   private launchedMcp = ''
   private refreshSkills = false
   private skills: ReturnType<typeof antigravitySkills> = new Map()
@@ -137,7 +136,7 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
 
   async importHistory(): Promise<void> {
     this.replaying = true
-    try { await this.start(); this.closeText(); this.endTurn({ stopReason: 'end_turn' }, null) }
+    try { await this.start(); this.text.close(); this.endTurn({ stopReason: 'end_turn' }, null) }
     finally { this.replaying = false }
   }
 
@@ -213,7 +212,12 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
 
   private syncOptions(update: Record<string, unknown>): void {
     this.options = update
-    const mode = antigravityPermissionModeSchema.safeParse(configOption(update, 'mode').currentValue)
+    this.adoptOptions(update, configOption(update, 'mode').currentValue)
+  }
+
+  /** The session's mode, model and thinking level, as the conversation's settings. */
+  private adoptOptions(update: Record<string, unknown>, modeValue: unknown): void {
+    const mode = antigravityPermissionModeSchema.safeParse(modeValue)
     const model = configOption(update, 'model').currentValue
     const effort = configOption(update, 'thinking_level').currentValue
     this.config = { ...this.config, ...(mode.success ? { permissionMode: mode.data } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof effort === 'string' ? { reasoningEffort: effort } : {}) }
@@ -234,52 +238,29 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
 
   private notification(method: string, params: unknown): void {
     if (this.early) { this.early.push([method, params]); return }
-    if (method !== 'session/update') { this.noticeOnce(method, `Antigravity: ${method}`, params); return }
+    if (method !== 'session/update') { this.noticeOnce(method, `${this.label}: ${method}`, params); return }
     const notification = fields(params)
     if (notification.sessionId !== this.sessionId) return
-    const update = fields(notification.update)
-    const kind = update.sessionUpdate
-    if (kind === 'agent_message_chunk' || kind === 'agent_thought_chunk') {
-      const content = fields(update.content)
-      if (content.type === 'text') this.append(kind === 'agent_message_chunk' ? 'text' : 'thinking', String(content.text ?? ''))
-      else this.richContent(content)
-    } else if (kind === 'tool_call' || kind === 'tool_call_update') {
-      this.closeText()
-      this.tool(update, params)
-    } else if (kind === 'available_commands_update') {
-      const commands = toSlashCommands(update.availableCommands)
-      this.commands = new Set(commands.map((command) => command.name))
-      this.ctx.emit({ type: 'commands.updated', commands })
-    } else if (kind === 'plan') {
-      this.ctx.emit({ type: 'plan.updated', items: planItems(update.entries) })
-    } else if (kind === 'usage_update') {
-      const context = contextUsage(update.used, update.size)
-      if (context) this.ctx.emit(context, params)
-    } else if (kind === 'session_info_update') {
-      if (typeof update.title === 'string') this.suggested = update.title
-    } else if (kind === 'config_option_update' || kind === 'current_mode_update') {
-      if (kind === 'config_option_update') this.options = update
-      const mode = antigravityPermissionModeSchema.safeParse(kind === 'current_mode_update' ? update.currentModeId : configOption(update, 'mode').currentValue)
-      const model = configOption(update, 'model').currentValue
-      const effort = configOption(update, 'thinking_level').currentValue
-      this.config = { ...this.config, ...(mode.success ? { permissionMode: mode.data } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof effort === 'string' ? { reasoningEffort: effort } : {}) }
-      this.ctx.updateConfig(this.config)
-    } else if (kind === 'user_message_chunk' && this.replaying) {
-      this.closeText()
-      this.endTurn({ stopReason: 'end_turn' }, null)
-      this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'user', blocks: [{ type: 'text', text: String(fields(update.content).text ?? '') }], parentToolCallId: null }, params)
-      // Replayed history: the turn is journaled, the conversation is not working.
-      this.turn.begin({ status: false })
-    } else if (kind !== 'user_message_chunk') this.noticeOnce(String(kind), `Antigravity: ${String(kind)}`, params)
+    // Sub-agents' text never reaches this session's updates: one lane, the main thread.
+    this.onSessionUpdate(fields(notification.update), params)
   }
 
-  /** Sub-agents' text never reaches this session's updates: one lane, the main thread. */
-  private append(kind: 'text' | 'thinking', text: string): void { this.text.append(kind, text, null) }
-  private closeText(): void { this.text.close() }
-  private richContent(content: Record<string, unknown>): void {
-    this.closeText()
-    const block = richContentBlock(content)
-    if (block) this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'assistant', blocks: [block], parentToolCallId: null })
+  /** Every frame ends the text streamed before it, whichever call it belongs to. */
+  protected onToolFrame(update: Record<string, unknown>, raw: unknown): void {
+    this.text.close()
+    this.tool(update, raw)
+  }
+
+  protected onConfigOptionUpdate(update: Record<string, unknown>): void { this.syncOptions(update) }
+  protected onCurrentModeUpdate(update: Record<string, unknown>): void { this.adoptOptions(update, update.currentModeId) }
+
+  protected override onUserMessageChunk(update: Record<string, unknown>, raw: unknown): void {
+    if (!this.replaying) return
+    this.text.close()
+    this.endTurn({ stopReason: 'end_turn' }, null)
+    this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'user', blocks: [{ type: 'text', text: String(fields(update.content).text ?? '') }], parentToolCallId: null }, raw)
+    // Replayed history: the turn is journaled, the conversation is not working.
+    this.turn.begin({ status: false })
   }
 
   private tool(update: Record<string, unknown>, raw: unknown): void {
@@ -288,37 +269,27 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
     let track = this.tools.get(id)
     const earlier = track ? null : this.closed.get(id) ?? null
     if (earlier && (update.status === 'completed' || update.status === 'failed')) { this.recloseTool(id, earlier, update); return }
-    const merged = { ...(track?.update ?? earlier?.update), ...update }
+    const merged = this.tools.merged(id, update, earlier?.update)
     const described = describeAntigravityTool(merged)
     if (described.name === 'Read' && readSummary(merged)) { update = { ...update }; delete update.rawOutput }
-    const input = JSON.stringify([described.input, described.title])
     if (!track) {
-      track = { update: merged, input, output: '', diffs: [], settle: null }
-      this.tools.set(id, track)
-      this.durations.start(id)
       // When one parallel step is denied by its hook, Google closes every open frame as
       // failed, then the SDK re-announces those still running under the same id. Keep
       // the row the user already has instead of appending a duplicate.
-      if (earlier) { this.closed.delete(id); this.ctx.emit({ type: 'tool.input_updated', toolCallId: id, input: described.input, title: described.title }, raw) }
+      let parent: string | null = null
+      if (earlier) this.closed.delete(id)
       else {
-        const parent = this.parentOf(id)
+        parent = this.parentOf(id)
         if (parent) { const spawn = this.spawns.get(parent); if (spawn) spawn.toolUses += 1 }
         if (described.name === 'Agent') this.invokes.push({ id, trajectory: trajectoryOf(id) ?? this.sessionId ?? '' })
-        this.ctx.emit({ type: 'tool.started', toolCallId: id, ...described, parentToolCallId: parent }, raw)
       }
-    } else if (input !== track.input) {
-      this.ctx.emit({ type: 'tool.input_updated', toolCallId: id, input: described.input, title: described.title }, raw)
-      track.input = input
-    }
+      track = this.tools.open(id, { update: merged, call: described, parent, again: earlier !== null }, { settle: null }, raw)
+    } else this.tools.describe(id, described, raw)
     track.update = merged
     if (track.settle) { clearTimeout(track.settle); track.settle = null }
-    const diffs = diffsOf(update.content)
-    if (diffs.length) track.diffs = diffs
+    this.tools.diffs(id, update.content)
     const output = outputOf(update)
-    if (output && output.startsWith(track.output) && output.length > track.output.length) {
-      this.ctx.emit({ type: 'tool.output_delta', toolCallId: id, chunk: output.slice(track.output.length) })
-      track.output = output
-    }
+    this.tools.stream(id, output)
     if (update.status !== 'completed' && update.status !== 'failed') {
       // Google closes view_file frames late (with the next planner step, or only at the
       // end of the turn for subagents) and never relays the content. The file is local:
@@ -328,7 +299,7 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
     }
     for (const item of Array.isArray(update.content) ? update.content : []) {
       const content = fields(fields(item).content)
-      if (content.type === 'image') this.richContent(content)
+      if (content.type === 'image') this.richContent(content, null)
     }
     const denied = update.status === 'failed' && described.name === 'Read' ? deniedElsewhere(update.rawOutput, described.input) : null
     if (denied) {
@@ -395,15 +366,13 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
       if (!server.tools.includes(mcp.tool)) server.tools.push(mcp.tool)
       this.ctx.emit({ type: 'mcp.updated', servers: structuredClone(this.mcp) })
     }
-    this.ctx.emit({ type: 'tool.completed', toolCallId: id, output, isError, durationMs: this.durations.stop(id) }, raw)
-    if (!isError) for (const diff of track.diffs) this.ctx.emit({ type: 'file.edited', toolCallId: id, path: toWorkspacePath(this.ctx.cwd, diff.path), action: diff.oldText === null ? 'created' : 'modified' })
+    this.tools.complete(id, { output, isError }, raw)
     if (isError && typeof output === 'string' && output.includes('connecting to sandbox server')) {
       this.noticeOnce('antigravity_sandbox_unavailable', process.platform === 'linux'
         ? 'Antigravity\'s command sandbox could not start: tool calls fail with "connecting to sandbox server". Ubuntu restricts unprivileged user namespaces; grant `userns` to localharness_external with an AppArmor profile (see docs/antigravity-integration.md).'
         : 'Antigravity\'s command sandbox could not start: tool calls fail with "connecting to sandbox server".', { output }, 'warning')
     }
     if (track.settle) clearTimeout(track.settle)
-    this.tools.delete(id)
     this.closed.set(id, { update: track.update, isError })
     if (this.background.delete(id)) this.publishBackground()
   }
@@ -471,8 +440,8 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
     }
     const { promptText } = describeOutgoingMessage(text, nativeAttachments, this.ctx.sessionReferenceContext?.(text, this.config))
     const command = parseSlashCommand(text)
-    const prompt: AcpContent[] = [{ type: 'text', text: command && this.commands.has(command.name) ? text : promptText }]
-    if (!command || !this.commands.has(command.name)) {
+    const prompt: AcpContent[] = [{ type: 'text', text: command && this.commandNames.has(command.name) ? text : promptText }]
+    if (!command || !this.commandNames.has(command.name)) {
       const skillPaths = skills.flatMap((name) => this.skills.get(name)?.path ?? [])
       prompt.push(...promptAttachments({ skills: skillPaths, mentions, attachments: nativeAttachments, audio: true }))
     }
@@ -522,11 +491,11 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
     }
     this.spawns.clear()
     this.turn.end({
-      stopReason: response.stopReason === 'end_turn' ? 'completed' : response.stopReason === 'cancelled' ? 'interrupted' : String(response.stopReason ?? 'completed'),
+      stopReason: acpStopReason(response.stopReason),
       usage: { costUsd: 0, ...antigravityTurnTokens(usage) },
       raw,
       close: () => {
-        this.closeText()
+        this.text.close()
         for (const [id, tool] of this.tools) {
           if (tool.settle) { clearTimeout(tool.settle); tool.settle = null }
           if ((this.client && this.background.has(id)) || (response.stopReason === 'end_turn' && !this.replaying && tool.update.kind === 'execute' && tool.update.status === 'in_progress')) {
@@ -535,8 +504,7 @@ export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> imple
           }
           // A clean end means the read happened; only its closing notification is missing.
           const mirrored = response.stopReason === 'end_turn' && describeAntigravityTool(tool.update).name === 'Read' ? mirrorRead(describeAntigravityTool(tool.update).input) : null
-          this.ctx.emit({ type: 'tool.completed', toolCallId: id, output: mirrored ?? 'Tool execution interrupted', isError: mirrored === null, durationMs: this.durations.stop(id) })
-          this.tools.delete(id)
+          this.tools.abandon(id, mirrored ?? 'Tool execution interrupted', mirrored === null)
           this.background.delete(id)
         }
         this.closed.clear()
