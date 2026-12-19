@@ -5,10 +5,12 @@ import {
   CATCHUP_THRESHOLD,
   HEARTBEAT_INTERVAL_MS,
   clientMessageSchema,
+  type JournalEntry,
   type ServerMessage,
   type TreeScope,
 } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
+import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { SessionManager, StatusBroadcast } from '../sessions/session-manager.js'
 import type { AppContext } from '../http/context.js'
@@ -54,12 +56,46 @@ export const LIST_ROUTES: Record<string, 'shared' | 'personal'> = {
   'POST /api/schedules/:id/webhook/replay': 'shared',
 }
 
+function eventMessage(entry: JournalEntry): ServerMessage {
+  return { t: 'event', conversationId: entry.conversationId, seq: entry.seq, ts: entry.ts, event: entry.event }
+}
+
+/**
+ * Live `event` frames by entry and representation. Every tab following a conversation receives the
+ * same entry from one `append`: the body projection (an SQL read of the row) and the stringify then
+ * run once for all of them, not once per subscriber on the loop that also serves the CLIs. Weak:
+ * frames leave with their entry.
+ */
+const liveFrames = new WeakMap<JournalEntry, { bodies?: string; full?: string }>()
+
+function liveFrame(log: EventLog, entry: JournalEntry, bodies: boolean): string {
+  let frames = liveFrames.get(entry)
+  if (!frames) {
+    frames = {}
+    liveFrames.set(entry, frames)
+  }
+  if (bodies) return (frames.bodies ??= JSON.stringify(eventMessage(log.withBodies(entry))))
+  return (frames.full ??= JSON.stringify(eventMessage(entry)))
+}
+
+/** A followed conversation and where its reader stands. */
+interface Subscription {
+  stop: () => void
+  /** Last `seq` handed to the socket, or the cursor the client subscribed from. */
+  sentSeq: number
+  /** Latest `seq` withheld while the socket lagged; null when nothing was. */
+  withheldSeq: number | null
+}
+
 /** One socket per tab, multiplexed across conversations: sidebars track statuses while main views follow conversations. Sockets only broadcast persisted journals (invariant I1). Disconnects interrupt and lose nothing: clients resubscribe from their cursors. */
 class Connection {
-  private readonly subscriptions = new Map<string, () => void>()
+  private readonly subscriptions = new Map<string, Subscription>()
   /** Per-conversation disk watches for this client's expanded directories. */
   private readonly treeWatches = new Map<string, Map<string, () => void>>()
   private alive = true
+  /** Journal events are withheld from this socket until its queue drains (see `deliver`). */
+  private lagging = false
+  private lagTimer: NodeJS.Timeout | null = null
 
   constructor(
     private readonly socket: WebSocket,
@@ -70,10 +106,51 @@ class Connection {
   ) {}
 
   send(message: ServerMessage): void {
-    if (this.socket.readyState !== this.socket.OPEN) return
-    this.socket.send(JSON.stringify(message))
+    this.sendFrame(JSON.stringify(message))
   }
 
+  private sendFrame(frame: string): void {
+    if (this.socket.readyState !== this.socket.OPEN) return
+    this.socket.send(frame)
+  }
+
+  /**
+   * Journal events are what a slow reader piles up (a phone on a bad network following a busy
+   * conversation) and the only messages it can fetch again by itself, over REST from its cursor.
+   * Past the high water mark they are withheld without building their frame, and once the queue
+   * drains the reader gets the range it missed as a `catchup`. Statuses and the other signals still
+   * go out: they are few, small, and have no log to reload them from.
+   */
+  private deliver(subscription: Subscription, seq: number, frame: () => string): void {
+    if (!this.lagging && this.socket.bufferedAmount > LAG_HIGH_WATER) {
+      this.lagging = true
+      this.lagTimer = setTimeout(() => this.checkDrained(), LAG_CHECK_MS)
+    }
+    if (this.lagging) {
+      subscription.withheldSeq = seq
+      return
+    }
+    this.sendFrame(frame())
+    subscription.sentSeq = seq
+  }
+
+  private checkDrained(): void {
+    this.lagTimer = null
+    if (this.socket.readyState !== this.socket.OPEN) return
+    if (this.socket.bufferedAmount > LAG_LOW_WATER) {
+      this.lagTimer = setTimeout(() => this.checkDrained(), LAG_CHECK_MS)
+      return
+    }
+    this.lagging = false
+    for (const [conversationId, subscription] of this.subscriptions) {
+      if (subscription.withheldSeq === null) continue
+      this.send({ t: 'catchup', conversationId, fromSeq: subscription.sentSeq, toSeq: subscription.withheldSeq })
+      subscription.sentSeq = subscription.withheldSeq
+      subscription.withheldSeq = null
+    }
+  }
+
+  /** `bodies` false sends events as stored, images and tool bodies inline. Current clients always subscribe with `bodies: 1`; the full form stays for a PWA cached before that opt-in, which still connects without it. */
   subscribe(conversationId: string, afterSeq: number, bodies = false): void {
     if (!canReadConversation(this.ctx, conversationId, this.userId)) {
       this.send({ t: 'error', code: 'conversation_not_found', message: 'Conversation not found.' })
@@ -81,6 +158,7 @@ class Connection {
     }
 
     this.unsubscribe(conversationId)
+    const subscription: Subscription = { stop: () => {}, sentSeq: afterSeq, withheldSeq: null }
 
     // Catch up before subscribing: reread missed events from the database,
     // then switch to live streaming.
@@ -97,15 +175,9 @@ class Connection {
         toSeq: last ? last.seq : afterSeq,
       })
     } else {
-      for (const entry of missed) {
-        this.send({
-          t: 'event',
-          conversationId,
-          seq: entry.seq,
-          ts: entry.ts,
-          event: entry.event,
-        })
-      }
+      // Capped in rows, not bytes: past the high water mark the rest is withheld like live
+      // events and reaches the client as a `catchup` once the socket drains.
+      for (const entry of missed) this.deliver(subscription, entry.seq, () => JSON.stringify(eventMessage(entry)))
     }
 
     // Status snapshots prevent clients subscribing after the last change from keeping
@@ -113,16 +185,10 @@ class Connection {
     // from which to derive it themselves.
     this.sendStatus(conversationId)
 
-    const unsubscribe = this.log.subscribe(conversationId, (entry) => {
-      this.send({
-        t: 'event',
-        conversationId,
-        seq: entry.seq,
-        ts: entry.ts,
-        event: bodies ? this.log.withBodies(entry).event : entry.event,
-      })
+    subscription.stop = this.log.subscribe(conversationId, (entry) => {
+      this.deliver(subscription, entry.seq, () => liveFrame(this.log, entry, bodies))
     })
-    this.subscriptions.set(conversationId, unsubscribe)
+    this.subscriptions.set(conversationId, subscription)
   }
 
   sendStatus(conversationId: string): void {
@@ -171,7 +237,7 @@ class Connection {
   }
 
   unsubscribe(conversationId: string): void {
-    this.subscriptions.get(conversationId)?.()
+    this.subscriptions.get(conversationId)?.stop()
     this.subscriptions.delete(conversationId)
   }
 
@@ -282,7 +348,15 @@ class Connection {
     this.alive = true
   }
 
-  /** Returns false when nothing arrived since the previous heartbeat. Also sends a WebSocket ping so clients without application pings remain detectable. */
+  /**
+   * Returns false when nothing arrived since the previous heartbeat. Also sends a WebSocket ping so clients without application pings remain detectable.
+   *
+   * Lagging is no reason to close: `bufferedAmount` only shrinks when a whole write completes, and
+   * the frames queued behind a slow link go out as one write that can take minutes on a bad phone
+   * network, so a socket that is still draining looks exactly like a stuck one. Withheld events
+   * already bound what a stuck socket holds, and the web client drops a socket on which nothing
+   * arrives within its own heartbeat.
+   */
   checkAlive(): boolean {
     if (!this.alive) return false
     this.alive = false
@@ -291,7 +365,9 @@ class Connection {
   }
 
   close(): void {
-    for (const unsubscribe of this.subscriptions.values()) unsubscribe()
+    if (this.lagTimer) clearTimeout(this.lagTimer)
+    this.lagTimer = null
+    for (const subscription of this.subscriptions.values()) subscription.stop()
     this.subscriptions.clear()
     for (const watches of this.treeWatches.values()) {
       for (const stop of watches.values()) stop()

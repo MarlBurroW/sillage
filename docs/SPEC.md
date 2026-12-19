@@ -774,10 +774,15 @@ of waiting for the next transition.
 Client to server:
 
 ```ts
-{ t: 'subscribe',   conversationId: string, afterSeq: number }
+{ t: 'subscribe',   conversationId: string, afterSeq: number, bodies?: 1 }
 { t: 'unsubscribe', conversationId: string }
 { t: 'ping' }
 ```
+
+`bodies: 1` asks for the same light events as REST `?bodies=1`: embedded images
+become URLs and large tool bodies references. The web client always sends it;
+without it events arrive as stored, the form a PWA cached before the opt-in
+still expects.
 
 Server to client:
 
@@ -794,9 +799,22 @@ Server to client:
 500 missed events, server returns `catchup`, switching client to paginated REST
 rather than flooding the socket.
 
+**Slow readers.** Once more than 2 MiB waits in a socket's send queue (a phone on
+a bad network following a busy conversation), the server withholds journal events
+from it instead of buffering them in its heap, and remembers per conversation the
+last `seq` sent. When the queue drains below 256 KiB, each conversation that
+missed events gets a `catchup` with that range and the client reloads over REST.
+Statuses and other signals are still sent. The terminal socket uses the same
+marks, redrawing from a snapshot instead.
+
 Application heartbeat every 25 seconds (`ping`/`pong`), automatic reconnect with
 exponential backoff capped at 15 seconds, immediate reconnect on browser `online`
 and `visibilitychange`. The latter matters on mobile, where screen-off kills sockets.
+The server closes a socket that sent nothing for a whole server heartbeat (50
+seconds). It does not close one for lagging: its send queue only shrinks when a
+whole write completes, so a slow link that is still draining looks the same as a
+stuck one. The client drops a socket on which nothing arrives within its own
+heartbeat.
 
 ---
 
