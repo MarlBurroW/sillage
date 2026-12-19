@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import type { AgentKind, StatusBarFormat, StatusBarItem, StatusBarWindows, UserSettingsDto } from '@sillage/protocol'
 import { api } from './api'
 import { useUserSettings } from './user-settings'
@@ -154,8 +155,11 @@ export function useLineSetting<K extends string>(field: LineField, catalog: read
     onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
   const stored = data?.[field] ?? null
+  // The same list until the setting changes: the status line under a memoized composer would
+  // otherwise redraw it with each beat of a streamed reply.
+  const items = useMemo(() => resolveLine(stored, catalog, defaults), [stored, catalog, defaults])
   return {
-    items: resolveLine(stored, catalog, defaults),
+    items,
     customized: stored !== null,
     save: (items) => mutation.mutate(items ? storeLine(items) : null),
   }

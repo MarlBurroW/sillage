@@ -7,6 +7,7 @@ import { useTranslate } from '../../lib/i18n'
 import { buildLoops, type ArmedLoop } from '../../lib/loops'
 import { useNow } from '../../lib/now'
 import { buildSignals } from '../../lib/signals'
+import { useStructuralSharing } from '../../lib/structural-sharing'
 import { buildSubAgents, type SubAgent } from '../../lib/subagents'
 import { buildRows } from '../../lib/tool-rows'
 import { useRunningToolLabel } from '../../lib/tool-style'
@@ -37,10 +38,12 @@ export function useThreadModel(stream: ChatStream, plain = false) {
     return plain ? all.filter((row) => row.kind !== 'tool' && row.kind !== 'tool-group') : all
   }, [stream.state.items, stream.state.turnRunning, thinkingShown, plain])
   const runningTool = useRunningToolLabel()
-  const subAgents = useMemo(
+  // Rebuilt with each row a reply streams in, shared while equal: the side panel and the status
+  // line under the composer stay as they are until a sub-agent itself moves.
+  const subAgents = useStructuralSharing(useMemo(
     () => buildSubAgents(stream.state.items, stream.state.tasks, runningTool),
     [stream.state.items, stream.state.tasks, runningTool],
-  )
+  ))
   /**
    * Same caveat as background work below: a cold session runs nothing, so a workflow the journal
    * never saw end must not keep claiming running agents.
@@ -58,10 +61,10 @@ export function useThreadModel(stream: ChatStream, plain = false) {
    * cannot write the session-end event. Cold sessions have no process and thus no background
    * work, regardless of the thread.
    */
-  const background = useMemo(
+  const background = useStructuralSharing(useMemo(
     () => (stream.warm === false ? NO_BACKGROUND : buildBackground(stream.state)),
     [stream.warm, stream.state],
-  )
+  ))
   /** Same reason as background work: scheduled tasks run only while the CLI is alive. */
   const loops = useMemo(
     () => (stream.warm === false ? NO_LOOPS : buildLoops(stream.state)),
