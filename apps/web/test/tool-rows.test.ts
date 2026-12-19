@@ -55,3 +55,11 @@ test('a scheduled task without a check script folds with its neighbours', () => 
   assert.equal(rows[0]?.kind, 'tool-group')
   assert.equal(rows[0]?.kind === 'tool-group' && rows[0].tools.length, 2)
 })
+
+// Rows are built outside the per-element error boundaries: a name a CLI update sent as something
+// other than text threw here and blanked the whole conversation page, where its own view should
+// have failed alone (test:error-boundary-ui).
+test('a call whose name is not text still gets a row', () => {
+  const rows = buildRows([tool('bash', 'Bash'), tool('odd', 42 as unknown as string), reply])
+  assert.deepEqual(rows.map((row) => row.kind === 'tool-group' ? row.tools.map((entry) => entry.id) : row.key), [['bash', 'odd'], 'reply'])
+})

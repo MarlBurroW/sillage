@@ -75,8 +75,13 @@ export type ResolveWelcomeCardBody = z.infer<typeof resolveWelcomeCardBodySchema
  * The bare tool name of a call to Sillage's own MCP server, under each CLI's naming, or null for
  * any other tool: `mcp__sillage__x` (Claude), `sillage_builtin/x` (Codex), `sillage/x` (ACP CLIs),
  * `sillage_x` (OpenCode).
+ *
+ * The name is what the journal kept from the CLI, whatever its type. The web's row pass asks this
+ * of every call outside the thread's per-element error boundaries: a name that is not text is no
+ * Sillage tool, so the call's own view fails alone instead of the whole conversation page.
  */
 export function sillageToolOf(name: string): string | null {
+  if (typeof name !== 'string') return null
   for (const prefix of ['mcp__sillage__', `${CODEX_BUILTIN_MCP_SERVER_NAME}/`, 'sillage/']) {
     if (name.startsWith(prefix)) return name.slice(prefix.length) || null
   }
