@@ -86,8 +86,20 @@ export interface AccountSource<A extends ExtraAccountAgent> {
    * other method, so its route reads no type.
    */
   deviceCodeBody?: StartLoginBody
+  /**
+   * Accounts get a home of their own, created empty and then signed in by the CLI. False for
+   * Claude, whose form creates the account once a token is in hand. Typed from `HomeAccountAgent`,
+   * so the flag cannot disagree with the account and sign-in types above.
+   */
+  home: A extends HomeAccountAgent ? true : false
   /** The CLI's model list depends on which account signed in, so signing in or out rereads it. */
   modelsFollowSignIn: boolean
+  /**
+   * The quota is learnt from the account's model calls (Copilot reads its budget off each turn's
+   * reply), so before a first turn a usage without limits means not read yet rather than no
+   * limits. The draft then says when the gauge will appear instead of saying there is none.
+   */
+  quotaFromTurns: boolean
   toSummary: (account: AgentAccount<A>) => AccountSummary
 }
 
@@ -95,20 +107,28 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
   claude: {
     cli: 'Claude',
     signIn: [],
+    home: false,
     modelsFollowSignIn: false,
+    // An extra subscription also learns its limits from its last reply, but the server marks that
+    // case itself (`limitsUnread`).
+    quotaFromTurns: false,
     // Claude accounts are usable from creation: the token is the sign-in.
     toSummary: (account) => ({ id: account.id, label: account.label, ready: true, kind: account.kind === 'oauth' ? 'plan' : 'apiKey' }),
   },
   codex: {
     cli: 'Codex',
     signIn: ['deviceCode', 'apiKey'],
+    home: true,
     modelsFollowSignIn: false,
+    quotaFromTurns: false,
     toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: account.authMode === 'apiKey' ? 'apiKey' : 'plan' }),
   },
   grok: {
     cli: 'Grok',
     signIn: ['deviceCode', 'apiKey'],
+    home: true,
     modelsFollowSignIn: false,
+    quotaFromTurns: false,
     // Same rule as Codex: an xAI key has no credit allowance to probe.
     toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: account.authMode === 'apiKey' ? 'apiKey' : 'plan' }),
   },
@@ -116,14 +136,18 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     cli: 'Copilot',
     signIn: ['deviceCode'],
     deviceCodeBody: {},
+    home: true,
     modelsFollowSignIn: false,
+    quotaFromTurns: true,
     // Every Copilot account has a plan budget, read from its own last turn.
     toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: 'plan' }),
   },
   antigravity: {
     cli: 'Antigravity',
     signIn: ['google', 'apiKey'],
+    home: true,
     modelsFollowSignIn: true,
+    quotaFromTurns: false,
     // Only a Google account has a quota to read; a Gemini key or the Agent Platform bills per use.
     toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: account.authMode?.startsWith('oauth-') ? 'plan' : 'apiKey' }),
   },
@@ -132,6 +156,14 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
 /** False for OpenCode, and for a CLI a newer server knows but this build does not. */
 export function isExtraAccountAgent(agent: AgentKind | null): agent is ExtraAccountAgent {
   return agent !== null && Object.hasOwn(ACCOUNT_SOURCES, agent)
+}
+
+/**
+ * Whether `agent`'s accounts each get a home the CLI signs in (`home`): every CLI with accounts
+ * but Claude, whose own form adds them.
+ */
+export function isHomeAccountAgent(agent: ExtraAccountAgent): agent is HomeAccountAgent {
+  return ACCOUNT_SOURCES[agent].home
 }
 
 /** Configurations that name an account: those of the CLIs in `ACCOUNT_SOURCES`. */

@@ -8,13 +8,13 @@ import {
   MAX_BOARD_SESSIONS_PER_HOUR,
   MAX_BOARD_SIGNATURE_CHARS,
   agentKindSchema,
-  defaultConfigFor,
   githubRepoSchema,
   type BoardLinkSettings,
   type BoardLinkStateDto,
   type ProjectDto,
 } from '@sillage/protocol'
 import { useResetHiddenIssues, useSaveBoardLink, useSyncBoard, useUnlinkBoard } from '../../lib/board-link'
+import { startingConfig } from '../../lib/card-launch'
 import { translateError, useTranslate } from '../../lib/i18n'
 import { formatAgo } from '../../lib/loops'
 import { useUserSettings } from '../../lib/user-settings'
@@ -318,9 +318,9 @@ function MaintenanceSettings({
   const t = useTranslate()
   const { data: userSettings } = useUserSettings()
   const agent = settings.sessionAgent
-  // Same precedence as new conversations: project presets then account defaults. Until edited the
-  // board follows those settings (null in the database).
-  const defaults = project.defaultConfig[agent] ?? userSettings?.agentDefaults[agent] ?? defaultConfigFor(agent)
+  // What a new conversation would start with. Until edited the board follows those settings (null
+  // in the database).
+  const defaults = startingConfig(project, userSettings, agent)
   const config = settings.sessionConfig?.agent === agent ? settings.sessionConfig : defaults
   const { groups, catalogError } = useAgentSettings({ config, onConfigChange: (next) => set('sessionConfig', next), disabled: readOnly })
 

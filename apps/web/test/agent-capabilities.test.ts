@@ -9,7 +9,7 @@ import './helpers/storage'
 
 // `lib/agents` reaches modules that listen on `window` when loaded (unsaved editor documents).
 Object.assign(globalThis, { window: globalThis, addEventListener: () => {}, removeEventListener: () => {} })
-const { capabilitiesOf, useAgentCapabilities } = await import('../src/lib/agents')
+const { availabilityOf, capabilitiesOf, useAgentCapabilities } = await import('../src/lib/agents')
 
 /** Capabilities on the web (card 330): what `/api/agents` serves, the static row otherwise. */
 
@@ -83,4 +83,16 @@ test('the CLIs with accounts are the ones ACCOUNT_SOURCES can show', () => {
   for (const kind of agentKindSchema.options) {
     assert.equal(AGENT_CAPABILITIES[kind].accounts, isExtraAccountAgent(kind), kind)
   }
+})
+
+test('availabilityOf finds a CLI in any availability list, and nothing while it loads', () => {
+  const list = [entry('claude'), entry('copilot')]
+  assert.equal(availabilityOf(list, 'copilot'), list[1])
+  assert.equal(availabilityOf(list, 'opencode'), undefined)
+  assert.equal(availabilityOf(undefined, 'claude'), undefined)
+  assert.equal(availabilityOf(list, null), undefined)
+  assert.equal(availabilityOf(list, undefined), undefined)
+  // A list carrying part of the entry, as `capabilitiesOf` reads, keeps its own type.
+  const partial = [{ agent: 'grok' as const, capabilities: { steer: false } }]
+  assert.equal(availabilityOf(partial, 'grok')?.capabilities.steer, false)
 })

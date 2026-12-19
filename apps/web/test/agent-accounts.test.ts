@@ -9,6 +9,7 @@ import {
   accountListQuery,
   agentAccountsKey,
   isExtraAccountAgent,
+  isHomeAccountAgent,
   summarize,
   useAgentAccounts,
   useStartAccountLogin,
@@ -71,6 +72,18 @@ test('only the CLIs with additional accounts have a source, whatever a newer ser
   assert.equal(isExtraAccountAgent('opencode'), false)
   assert.equal(isExtraAccountAgent(null), false)
   assert.equal(isExtraAccountAgent('toString' as AgentKind), false)
+})
+
+test('every CLI but Claude creates an account first and signs it in within its home', () => {
+  const homes = (Object.keys(ACCOUNT_SOURCES) as ExtraAccountAgent[]).filter(isHomeAccountAgent)
+  // The screens used to test `agent === 'claude'`: the flag says the same, and its type follows HomeAccountAgent.
+  assert.deepEqual(homes, ['codex', 'grok', 'copilot', 'antigravity'])
+  assert.equal(isHomeAccountAgent('claude'), false)
+})
+
+test("only Copilot's quota waits for a first turn, so only its draft card says so", () => {
+  // AccountChoice used to test `usage.agent === 'copilot'` for this note.
+  assert.deepEqual(Object.entries(ACCOUNT_SOURCES).filter(([, source]) => source.quotaFromTurns).map(([agent]) => agent), ['copilot'])
 })
 
 test("Claude's own screens read the same cache entry as the shared hook", () => {

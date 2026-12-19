@@ -15,7 +15,7 @@ import {
   type LineupRow,
   type MeasuredRows,
 } from '../../lib/benchmark-lineup'
-import { unavailableReason } from '../../lib/agents'
+import { availabilityOf, unavailableReason } from '../../lib/agents'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { Button, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui'
 import { AddModelsDialog } from './AddModelsDialog'
@@ -97,7 +97,7 @@ export function LineupEditor({
   const t = useTranslate()
   const [announcement, setAnnouncement] = useState('')
   const [addingModels, setAddingModels] = useState(false)
-  const entry = (agent: AgentKind) => availability?.find((item) => item.agent === agent)
+  const entry = (agent: AgentKind) => availabilityOf(availability, agent)
   const installed = (agent: AgentKind) => entry(agent)?.installed === true
   const catalogFacts = useLineupFacts(rows, installed)
   // An existing variant is named after what its runs announced, not what its alias means today.

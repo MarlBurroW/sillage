@@ -23,7 +23,6 @@ import {
   MAX_SCHEDULE_NAME_CHARS,
   MIN_SCHEDULE_DURATION_MINUTES,
   agentKindSchema,
-  defaultConfigFor,
   evaluateConditions,
   valueText,
   type AgentConfig,
@@ -47,6 +46,7 @@ import { GroupField } from '../components/schedule/GroupField'
 import { DecisionSettingsField, decisionSettingsValid } from '../components/decisions/DecisionSettingsField'
 import { Badge, Banner, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, Field, IconButton, Select, cx } from '../components/ui'
 import { automationSamples } from '../lib/automation-samples'
+import { startingConfig } from '../lib/card-launch'
 import {
   TEMPLATE_LABELS,
   absoluteHookUrl,
@@ -515,8 +515,6 @@ function SessionCard({
 }) {
   const t = useTranslate()
   const { data: userSettings } = useUserSettings()
-  const defaultsFor = (agent: AgentKind): AgentConfig =>
-    project?.defaultConfig[agent] ?? userSettings?.agentDefaults[agent] ?? defaultConfigFor(agent)
   const { groups, catalogError } = useAgentSettings({ config: session.config, onConfigChange: (config) => onChange({ config }) })
 
   return (
@@ -527,7 +525,7 @@ function SessionCard({
           label={t('draft.cli.legend')}
           value={session.agent}
           // Switching CLIs starts from its defaults: configurations cannot be converted.
-          onChange={(agent) => onChange({ agent, config: defaultsFor(agent) })}
+          onChange={(agent) => onChange({ agent, config: startingConfig(project, userSettings, agent) })}
           options={agentKindSchema.options.map((value) => ({
             value,
             label: AGENT_LABELS[value],

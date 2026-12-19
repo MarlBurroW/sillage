@@ -111,9 +111,9 @@ Web:
   table is exhaustive, so typecheck asks for the kind's row in `components/chat/cli-settings/`.
 - `components/onboarding/AgentsStep.tsx` and `AccountChoice.tsx` offer accounts by the
   `accounts` capability, which tests tie to `ACCOUNT_SOURCES` and to the server's providers.
-- `components/chat/AccountChoice.tsx`: Copilot's unread-gauge note is still a comparison by
-  name. An account change goes through `withAccount` (`lib/agent-accounts.ts`), like the
-  composer's account group.
+- `components/chat/AccountChoice.tsx`: the "shown after its first turn" note follows
+  `quotaFromTurns` in `ACCOUNT_SOURCES`. An account change goes through `withAccount`
+  (`lib/agent-accounts.ts`), like the composer's account group.
 - `routes/DraftConversationPage.tsx`: the account argument to `useProjectCommands`, set for
   Antigravity only today.
 - `routes/ApiTokensSettingsPage.tsx`, `components/ApiTokenPermissionsEditor.tsx`,
@@ -201,7 +201,9 @@ model if the CLI can refuse servers it was not given. The MCP control is built b
 - draft agent cards (`agentKindSchema.options`);
 - CLI defaults and project default pages;
 - the handoff dialog;
-- schedule, automation and board pickers;
+- schedule, automation and board pickers, which start from `startingConfig`
+  (`lib/card-launch.ts`) like drafts and card launches;
+- availability lookups, through `availabilityOf` (`lib/agents.ts`);
 - hidden agents (`hiddenAgent` in `lib/agents.ts`);
 - the disabled-CLI handling (`reason: 'disabled'`).
 
@@ -213,7 +215,11 @@ source per CLI drives them all, and each screen keeps its own presentation. Add 
   - `cli`, the name shared texts take as `{cli}`;
   - `signIn`, the methods in the order offered, and `deviceCodeBody` when its route reads no
     `type` (Copilot);
+  - `home`, true for a kind in `HomeAccountAgent` (typecheck holds them together): onboarding
+    and `useExtraAccounts` create the account, then sign it in, through `isHomeAccountAgent`;
   - `modelsFollowSignIn`, when a sign-in changes the model list;
+  - `quotaFromTurns`, when the quota is learnt from the account's model calls, so a usage
+    without limits before a first turn reads "not read yet" (Copilot);
   - `toSummary`: whether the account is ready, and whether it has a plan to gauge.
 
   The composer, drafts, the session's account name and onboarding read the accounts through

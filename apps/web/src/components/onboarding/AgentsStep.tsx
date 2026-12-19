@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Download, KeyRound, Loader, Plus, TerminalSquare, Wrench } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AgentAvailabilityDto, AgentKind } from '@sillage/protocol'
-import { isExtraAccountAgent } from '../../lib/agent-accounts'
+import { isExtraAccountAgent, isHomeAccountAgent } from '../../lib/agent-accounts'
 import { useAgentAvailability, useAgentCapabilities, useAgentInstall } from '../../lib/agents'
 import { useExtraAccounts, type ExtraAccountAgent } from '../../lib/extra-accounts'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
@@ -250,15 +250,16 @@ function Section({ icon, title, badge, children, actions }: { icon: ReactNode; t
 function ExtraAccounts({ agent, cliConnected }: { agent: ExtraAccountAgent; cliConnected: boolean }) {
   const t = useTranslate()
   const extra = useExtraAccounts(agent, { adoptAsDefault: !cliConnected, defaultLabel: t(EXTRA_LABEL[agent]) })
-  // Claude creates accounts only after form completion, so opening is local.
+  // A CLI with a home per account creates the account, then signs it in. Claude, the one without,
+  // creates accounts only after its form completes, so opening that form is local.
+  const home = isHomeAccountAgent(agent)
   const [claudeAdding, setClaudeAdding] = useState(false)
-  const form =
-    agent === 'claude'
-      ? claudeAdding
-        ? <ClaudeAddAccountCard onClose={() => setClaudeAdding(false)} />
-        : null
-      : extra.opened && <LoginControls agent={extra.opened.agent} account={extra.opened.account} />
-  const add = agent === 'claude' ? () => setClaudeAdding(true) : extra.begin
+  const form = home
+    ? extra.opened && <LoginControls agent={extra.opened.agent} account={extra.opened.account} />
+    : claudeAdding
+      ? <ClaudeAddAccountCard onClose={() => setClaudeAdding(false)} />
+      : null
+  const add = home ? extra.begin : () => setClaudeAdding(true)
 
   return (
     <Section

@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CornerDownLeft, GitBranch, Play } from 'lucide-react'
 import type { AgentConfig, AgentKind, CardDto } from '@sillage/protocol'
-import { useAgentAvailability, unavailableReason } from '../../lib/agents'
+import { availabilityOf, useAgentAvailability, unavailableReason } from '../../lib/agents'
 import { cardTreeName, cardWorktree, startingConfig, useCardLaunch, useLaunchMemory, type LaunchPlace } from '../../lib/card-launch'
 import { useTranslate } from '../../lib/i18n'
 import { useProjects } from '../../lib/projects'
@@ -89,7 +89,7 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
   const remembered = memory.agent && (availability === undefined || installed.includes(memory.agent)) ? memory.agent : null
   const [chosenAgent, setChosenAgent] = useState<AgentKind | null>(null)
   const agent: AgentKind = chosenAgent ?? remembered ?? installed[0] ?? 'claude'
-  const selected = availability?.agents.find((entry) => entry.agent === agent)
+  const selected = availabilityOf(availability?.agents, agent)
   const blocked = unavailableReason(selected)
   const usable = selected?.installed === true
 

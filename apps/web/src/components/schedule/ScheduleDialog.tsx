@@ -14,7 +14,6 @@ import {
   MIN_SCHEDULE_DURATION_MINUTES,
   AUTOMATION_TEMPLATES,
   agentKindSchema,
-  defaultConfigFor,
   nextScheduleRun,
   scheduleCadenceSchema,
   upcomingScheduleRuns,
@@ -38,6 +37,7 @@ import { cronToHuman } from '../../lib/cron'
 import { deviceTimeZone, formatDayTime, fromLocalInput, toLocalInput } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { TEMPLATE_LABELS } from '../../lib/automations'
+import { startingConfig } from '../../lib/card-launch'
 import { describeCadence, useCreateSchedule, useUpdateSchedule, type ScheduleInput } from '../../lib/schedules'
 import { useUserSettings } from '../../lib/user-settings'
 
@@ -141,10 +141,9 @@ export function ScheduleDialog({
     setTemplate(next)
   }
 
-  // Same precedence as new conversations: project preset then account defaults. Discard
-  // configurations from other CLIs rather than converting.
-  const defaults =
-    project.defaultConfig[agent] ?? userSettings?.agentDefaults[agent] ?? defaultConfigFor(agent)
+  // What a new conversation would start with. Discard configurations from other CLIs rather than
+  // converting.
+  const defaults = startingConfig(project, userSettings, agent)
   const config = edited?.agent === agent ? edited : defaults
   const { groups, catalogError } = useAgentSettings({ config, onConfigChange: setEdited })
 

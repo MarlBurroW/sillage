@@ -31,7 +31,7 @@ async function readAvailability(client: QueryClient, force = false, signal?: Abo
   const previous = client.getQueryData<AgentAvailabilityListDto>(AVAILABILITY_KEY)
   const next = await api.get<AgentAvailabilityListDto>(`/api/agents${force ? '?refresh=1' : ''}`, signal)
   for (const entry of next.agents) {
-    const before = previous?.agents.find((item) => item.agent === entry.agent)
+    const before = availabilityOf(previous?.agents, entry.agent)
     if (before && (before.version !== entry.version || before.path !== entry.path ||
       (entry.install.status === 'idle' && (before.install.status === 'running' || before.install.status === 'queued')))) {
       // Invalidate every account, including inactive queries kept for other conversations.
@@ -60,7 +60,19 @@ export function useAgentAvailability(enabled = true) {
  */
 export function useAgentInstalled(agent: AgentKind, enabled = true): boolean {
   const { data } = useAgentAvailability(enabled)
-  return data?.agents.find((entry) => entry.agent === agent)?.installed === true
+  return availabilityOf(data?.agents, agent)?.installed === true
+}
+
+/**
+ * The entry of `agent` in an availability list (`/api/agents`, or a list filtered from it), or
+ * undefined: the list is still loading, or the server does not list that CLI. Generic over the
+ * entry so a list carrying only part of it (`capabilitiesOf`) reads the same way.
+ */
+export function availabilityOf<T extends { agent: AgentKind }>(
+  list: readonly T[] | undefined,
+  agent: AgentKind | null | undefined,
+): T | undefined {
+  return agent ? list?.find((entry) => entry.agent === agent) : undefined
 }
 
 export function useRefreshAgentAvailability() {
@@ -100,7 +112,7 @@ export function capabilitiesOf(
   if (!agent) return NO_CAPABILITIES
   // `Record` lookups are typed as always present; a kind from a newer server is not.
   const known = AGENT_CAPABILITIES[agent] as AgentCapabilities | undefined
-  const served = agents?.find((entry) => entry.agent === agent)?.capabilities
+  const served = availabilityOf(agents, agent)?.capabilities
   return served ? { ...(known ?? NO_CAPABILITIES), ...served } : (known ?? NO_CAPABILITIES)
 }
 

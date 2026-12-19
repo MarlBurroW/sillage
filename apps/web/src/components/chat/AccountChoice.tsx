@@ -1,7 +1,7 @@
 import { useCliSignInLabel } from '../../lib/account-name'
 import type { CSSProperties } from 'react'
 import { configAccount, type AgentConfig, type AgentUsage, type UsageWindow } from '@sillage/protocol'
-import { isExtraAccountAgent, useAgentAccounts, withAccount, type AccountSummary } from '../../lib/agent-accounts'
+import { ACCOUNT_SOURCES, isExtraAccountAgent, useAgentAccounts, withAccount, type AccountSummary } from '../../lib/agent-accounts'
 import { useAgentCapabilities } from '../../lib/agents'
 import { useTranslate } from '../../lib/i18n'
 import { busiestWindows, useAccountsUsage } from '../../lib/usage'
@@ -162,6 +162,7 @@ export function AccountChoice({
   // The second test only narrows the type: a CLI with accounts names one in its configuration
   // (a protocol test holds them together).
   if (!hasAccounts || !('account' in config)) return null
+  const { quotaFromTurns } = ACCOUNT_SOURCES[config.agent]
 
   const noteFor = (account: AccountSummary | null): string | undefined => {
     if (account?.kind === 'apiKey') return t('draft.account.apiKey')
@@ -170,8 +171,8 @@ export function AccountChoice({
     if (query?.isPending) return t('draft.account.reading')
     const usage = query?.data
     if (!usage) return undefined
-    // Copilot reports its budget only with a model call: no reading yet is not "no limits".
-    if (usage.agent === 'copilot' && !usage.limitsAvailable) return t('draft.account.copilotUnread')
+    // A quota read from model calls (Copilot's budget): no reading yet is not "no limits".
+    if (quotaFromTurns && !usage.limitsAvailable) return t('draft.account.copilotUnread')
     if (usage.limitsUnread) return t('draft.account.limitsUnread')
     if (!usage.limitsAvailable || peakOf(usage) === null) return t('draft.account.noGauge')
     return undefined

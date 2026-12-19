@@ -22,6 +22,9 @@ import { useBranches, useCreateWorktree, useWorktrees } from './worktrees'
  * Starting configuration of a new session: the project preset first, then account defaults.
  * Project MCP servers and extra directories describe that project more precisely than universal
  * account defaults. Protocol defaults cover the round trip before either loads.
+ *
+ * Every surface that opens sessions starts here (drafts, card launches, handoffs, schedules,
+ * automations, board maintenance), so a preset or default applies the same way on each.
  */
 export function startingConfig(
   project: ProjectDto | undefined,

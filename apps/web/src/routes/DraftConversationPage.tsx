@@ -28,6 +28,7 @@ import { startingConfig } from '../lib/card-launch'
 import { offerAgentDefault } from '../lib/agent-defaults'
 import { useMcpServers } from '../lib/mcp'
 import {
+  availabilityOf,
   hiddenAgent,
   useAgentAvailability,
   useAgentCapabilities,
@@ -155,7 +156,7 @@ export function DraftConversationPage() {
   // switching under someone who just selected a CLI would be worse
   // than letting them see it is missing.
   const installed = (kind: AgentKind) =>
-    availability?.agents.find((a) => a.agent === kind)?.installed !== false
+    availabilityOf(availability?.agents, kind)?.installed !== false
   const fallback = availability?.agents.find((a) => a.installed)?.agent
   const agent =
     chosenAgent ?? (requested.success || installed(suggested) ? suggested : (fallback ?? suggested))
@@ -171,7 +172,7 @@ export function DraftConversationPage() {
     return result
   }, [conversations, projectId])
 
-  const selectedAvailability = availability?.agents.find((a) => a.agent === agent)
+  const selectedAvailability = availabilityOf(availability?.agents, agent)
   const capabilities = useAgentCapabilities(agent)
   const blocked = unavailableReason(selectedAvailability)
   // Model and usage probes launch the CLI server-side: wait until it is known to be installed,
@@ -412,7 +413,7 @@ export function DraftConversationPage() {
             <legend className="mb-1.5 text-xs font-medium text-ink-soft">{t('draft.cli.legend')}</legend>
             <AgentTiles
               name="draft-agent"
-              agents={AGENTS.filter((option) => !hiddenRows.some((entry) => entry.agent === option))}
+              agents={AGENTS.filter((option) => !availabilityOf(hiddenRows, option))}
               value={agent}
               onChange={setChosenAgent}
               availability={availability?.agents}
