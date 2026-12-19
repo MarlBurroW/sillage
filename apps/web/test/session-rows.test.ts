@@ -2,9 +2,7 @@ import { resetStorage } from './helpers/storage'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  applySessionRows,
-  currentSessionRows,
-  resolveSessionRows,
+  sessionRows,
   SESSION_ROW_FIELDS,
   SESSION_ROW_PRESETS,
   sessionRowFields,
@@ -13,14 +11,14 @@ import {
 
 test('accounts that never chose keep the standard row, and the default is not stored', () => {
   resetStorage()
-  assert.equal(resolveSessionRows(undefined), 'standard')
-  assert.equal(resolveSessionRows('custom'), 'standard')
-  assert.equal(resolveSessionRows('git'), 'git')
-  applySessionRows('usage')
+  assert.equal(sessionRows.resolve(undefined), 'standard')
+  assert.equal(sessionRows.resolve('custom'), 'standard')
+  assert.equal(sessionRows.resolve('git'), 'git')
+  sessionRows.apply('usage')
   assert.equal(localStorage.getItem('sillage.sessionRows'), 'usage')
-  applySessionRows('standard')
+  sessionRows.apply('standard')
   assert.equal(localStorage.getItem('sillage.sessionRows'), null)
-  assert.equal(currentSessionRows(), 'standard')
+  assert.equal(sessionRows.current(), 'standard')
 })
 
 test('presets go from the least to the most, and the standard one is today\'s row', () => {

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { createPreference } from './preference'
 
 /**
  * Optional Google Fonts, bundled through Fontsource rather than fetched from Google: no request
@@ -65,31 +65,27 @@ const STORAGE_KEYS: Record<FontSlot, string> = { sans: 'sillage.fontSans', mono:
 // index.css puts these first in `--font-sans` / `--font-mono`, ahead of the system stack.
 const PROPERTIES: Record<FontSlot, string> = { sans: '--sg-font-sans', mono: '--sg-font-mono' }
 
-export type FontChoice = Record<FontSlot, string>
-
 function findOption(slot: FontSlot, id: string): FontOption | undefined {
   return FONT_OPTIONS[slot].find((option) => option.id === id)
 }
 
-/** Unknown IDs (a family removed since saving) fall back to the system stack. */
-export function resolveFont(slot: FontSlot, id: string | null | undefined): string {
-  return id && findOption(slot, id) ? id : SYSTEM_FONT
+function fontPreference(slot: FontSlot) {
+  return createPreference({
+    key: STORAGE_KEYS[slot],
+    // Unknown IDs (a family removed since saving) fall back to the system stack.
+    values: FONT_OPTIONS[slot].map((option) => option.id),
+    fallback: SYSTEM_FONT,
+    synced: 'fonts',
+    effect: (id) => {
+      // The property goes on immediately: `font-display: swap` shows the fallback until files arrive.
+      setProperty(slot, id)
+      void loadFont(slot, id)
+    },
+  })
 }
 
-let choice: FontChoice = {
-  sans: resolveFont('sans', localStorage.getItem(STORAGE_KEYS.sans)),
-  mono: resolveFont('mono', localStorage.getItem(STORAGE_KEYS.mono)),
-}
-const listeners = new Set<() => void>()
-
-export function currentFonts(): FontChoice {
-  return choice
-}
-
-export function subscribeFonts(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
+/** The family chosen for each slot, by ID: `SYSTEM_FONT` until chosen. */
+export const fonts = { sans: fontPreference('sans'), mono: fontPreference('mono') }
 
 /**
  * Resolve once the family's files are usable, so a caller that measures glyphs (the terminal)
@@ -114,17 +110,6 @@ function setProperty(slot: FontSlot, id: string): void {
   else root.style.removeProperty(PROPERTIES[slot])
 }
 
-export function applyFont(slot: FontSlot, id: string): void {
-  const next = resolveFont(slot, id)
-  if (next === SYSTEM_FONT) localStorage.removeItem(STORAGE_KEYS[slot])
-  else localStorage.setItem(STORAGE_KEYS[slot], next)
-  choice = { ...choice, [slot]: next }
-  // The property goes on immediately: `font-display: swap` shows the fallback until files arrive.
-  setProperty(slot, next)
-  void loadFont(slot, next)
-  for (const listener of listeners) listener()
-}
-
 /**
  * Apply the cached choice before first render. Waits for the files, capped so a slow network
  * never holds the interface back: past the cap the fonts swap in when they arrive.
@@ -132,18 +117,14 @@ export function applyFont(slot: FontSlot, id: string): void {
 export function restoreFonts(capMs = 400): Promise<void> {
   const pending: Promise<void>[] = []
   for (const slot of ['sans', 'mono'] as const) {
-    if (choice[slot] === SYSTEM_FONT) continue
-    setProperty(slot, choice[slot])
-    pending.push(loadFont(slot, choice[slot]))
+    const id = fonts[slot].current()
+    if (id === SYSTEM_FONT) continue
+    setProperty(slot, id)
+    pending.push(loadFont(slot, id))
   }
   if (pending.length === 0) return Promise.resolve()
   return Promise.race([
     Promise.all(pending).then(() => undefined),
     new Promise<void>((resolve) => setTimeout(resolve, capMs)),
   ])
-}
-
-export function useFonts(): [FontChoice, (slot: FontSlot, id: string) => void] {
-  const fonts = useSyncExternalStore(subscribeFonts, currentFonts)
-  return [fonts, applyFont]
 }

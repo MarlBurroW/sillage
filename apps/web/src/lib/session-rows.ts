@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react'
 import type { MessageKey } from './i18n'
+import { createPreference } from './preference'
 
 /**
  * What each session row says in the navigation, from the least to the most. A preset is a set of
@@ -77,32 +77,10 @@ export function sessionRowLines(fields: readonly SessionRowField[]): number {
   return 1 + [...under].filter((line) => line !== 'excerpt').length + (under.has('excerpt') ? 2 : 0)
 }
 
-const STORAGE_KEY = 'sillage.sessionRows'
-
 /** Accounts that never chose, and values from a newer client, get the standard row. */
-export function resolveSessionRows(value: unknown): SessionRowPreset {
-  return SESSION_ROW_PRESETS.includes(value as SessionRowPreset) ? value as SessionRowPreset : DEFAULT_SESSION_ROWS
-}
-
-let current = resolveSessionRows(localStorage.getItem(STORAGE_KEY))
-const listeners = new Set<() => void>()
-
-export function currentSessionRows(): SessionRowPreset {
-  return current
-}
-
-export function subscribeSessionRows(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-export function applySessionRows(next: SessionRowPreset): void {
-  if (next === DEFAULT_SESSION_ROWS) localStorage.removeItem(STORAGE_KEY)
-  else localStorage.setItem(STORAGE_KEY, next)
-  current = next
-  for (const listener of listeners) listener()
-}
-
-export function useSessionRows(): [SessionRowPreset, (next: SessionRowPreset) => void] {
-  return [useSyncExternalStore(subscribeSessionRows, currentSessionRows), applySessionRows]
-}
+export const sessionRows = createPreference({
+  key: 'sillage.sessionRows',
+  values: SESSION_ROW_PRESETS,
+  fallback: DEFAULT_SESSION_ROWS,
+  synced: 'sessionRows',
+})

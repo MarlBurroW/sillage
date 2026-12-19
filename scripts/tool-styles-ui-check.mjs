@@ -47,13 +47,14 @@ async function mount(page) {
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { buildRows } = await import('/src/lib/tool-rows.ts')
     const { toolOrigin, toolLabel } = await import('/src/lib/tool-presentation.ts')
-    const { resolveToolStyle } = await import('/src/lib/tool-style.ts')
+    const { toolStyle } = await import('/src/lib/tool-style.ts')
     const check = (value, message) => { if (!value) throw Error(message) }
     for (const name of ['mcp__sillage__read_memory', 'sillage/read_memory', 'sillage_read_memory']) check(toolLabel(name) === 'Lire la mémoire du projet', name)
     check(toolOrigin('github/issue_read').kind === 'mcp', 'Codex MCP')
     check(toolOrigin('mcp__git_hub__issue_read').server === 'git_hub', 'Claude MCP')
     check(toolOrigin('apply_patch').kind === 'native', 'Native underscores')
-    check(resolveToolStyle('future-style') === 'inline', 'Unknown style fallback')
+    // An unknown style counts as no choice, which leaves the default in effect.
+    check(toolStyle.choice.resolve('future-style') === null, 'Unknown style fallback')
     const tool = (id, name = 'Read', status = 'done', parentToolCallId = null) => ({ kind: 'tool', id, name, ts: 0, input: { file_path: 'src/App.tsx', file: 'project.md', query: '#58' }, output: 'Output of ' + id, outputBytes: null, status, durationMs: status === 'running' ? null : 120, parentToolCallId })
     const message = (id, text, role = 'assistant') => ({ kind: 'message', id, role, ts: 0, seq: Number(id) || 100, blocks: [{ type: 'text', text }], streamingText: '', streamingThinking: '', parentToolCallId: null })
     const pair = [tool('a'), tool('b')]

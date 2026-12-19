@@ -1,6 +1,3 @@
-import { DEFAULT_TOOL_STYLE, applyToolStyle, chosenToolStyle, knownToolStyle, setToolStyleFallback, subscribeToolStyle } from './tool-style'
-import { DEFAULT_THINKING_DISPLAY, applyThinkingDisplay, chosenThinkingDisplay, knownThinkingDisplay, setThinkingDisplayFallback, subscribeThinkingDisplay } from './thinking-display'
-import { applySessionRows, currentSessionRows, resolveSessionRows, subscribeSessionRows } from './session-rows'
 import { useEffect, useLayoutEffect } from 'react'
 import type { AppearancePrefs, WelcomeProfile } from '@sillage/protocol'
 import {
@@ -11,17 +8,105 @@ import {
   type AppearanceKey,
 } from './appearance'
 import { api } from './api'
-import { applyFont, currentFonts, resolveFont, subscribeFonts } from './fonts'
-import { SYNTAX_THEMES, applySyntaxTheme, currentSyntaxTheme, subscribeSyntaxTheme, type SyntaxTheme } from './syntax-theme'
+import { fonts, type FontSlot } from './fonts'
+import type { Preference } from './preference'
+import { sessionRows } from './session-rows'
+import { syntaxTheme } from './syntax-theme'
 import { THEMES, applyTheme, currentTheme, subscribeTheme, type Theme } from './theme'
+import { DEFAULT_THINKING_DISPLAY, thinkingDisplay } from './thinking-display'
+import { DEFAULT_TOOL_STYLE, toolStyle } from './tool-style'
+import { typingIndicator } from './typing-indicator'
 import { useUserSettings } from './user-settings'
-import { applyTypingIndicator, currentTypingIndicator, resolveTypingIndicator, subscribeTypingIndicator } from './typing-indicator'
 
 /**
- * Theme, code palette, fonts, indicator, session rows and appearance sliders stored on the account. `localStorage`
+ * Display preferences stored on the account, field by field in `SYNCED_APPEARANCE`. `localStorage`
  * remains the pre-hydration cache read by `index.html` to prevent default-color flashes. The
  * account is authoritative: apply its copy when received and send every local change back.
  */
+
+/** How this client reads, adopts and watches one field of the account's appearance. */
+interface SyncedField<V> {
+  read: () => V
+  /** The account's copy: absent on older accounts, or written by another version of the client. */
+  adopt: (stored: unknown) => void
+  subscribe: (listener: () => void) => () => void
+}
+
+/**
+ * Adopt the account's copy of a preference when it differs. Unknown values (removed since, or
+ * from a newer client) resolve like stored ones, to the fallback; `keepUnknown` leaves the local
+ * value instead.
+ */
+function adoptPreference<T>(preference: Preference<T>, stored: unknown, keepUnknown = false): void {
+  const next = keepUnknown ? preference.resolve(stored, preference.current()) : preference.resolve(stored)
+  if (next !== preference.current()) preference.apply(next)
+}
+
+function preferenceField<T>(preference: Preference<T>, keepUnknown = false): SyncedField<T> {
+  return {
+    read: preference.current,
+    adopt: (stored) => adoptPreference(preference, stored, keepUnknown),
+    subscribe: preference.subscribe,
+  }
+}
+
+const FONT_SLOTS: readonly FontSlot[] = ['sans', 'mono']
+
+/**
+ * Every field of `AppearancePrefs`, in the order sent. Typed over the protocol's interface, so a
+ * field added there does not compile until it is listed here; a test holds the list to the schema
+ * the server validates with.
+ */
+export const SYNCED_APPEARANCE: { [K in keyof AppearancePrefs]-?: SyncedField<AppearancePrefs[K]> } = {
+  theme: {
+    read: currentTheme,
+    // Ignore names removed since saving rather than applying them unchanged.
+    adopt: (stored) => {
+      if (THEMES.includes(stored as Theme) && stored !== currentTheme()) applyTheme(stored as Theme)
+    },
+    subscribe: subscribeTheme,
+  },
+  // Like the theme: a palette removed since saving leaves the local one.
+  syntax: preferenceField(syntaxTheme, true),
+  typingIndicator: preferenceField(typingIndicator),
+  // Null until chosen, so the profile's default keeps applying on every device.
+  toolStyle: preferenceField(toolStyle.choice),
+  thinkingDisplay: preferenceField(thinkingDisplay.choice),
+  sessionRows: preferenceField(sessionRows),
+  fonts: {
+    read: () => ({ sans: fonts.sans.current(), mono: fonts.mono.current() }),
+    // A missing or unknown family means the system stack, like a reset on another device.
+    adopt: (stored) => {
+      const ids = stored as Partial<Record<FontSlot, unknown>> | null | undefined
+      for (const slot of FONT_SLOTS) adoptPreference(fonts[slot], ids?.[slot])
+    },
+    subscribe: (listener) => {
+      const stops = FONT_SLOTS.map((slot) => fonts[slot].subscribe(listener))
+      return () => {
+        for (const stop of stops) stop()
+      }
+    },
+  },
+  values: {
+    read: () => ({ ...currentAppearance() }),
+    // Apply all known sliders, including defaults for omitted ones: a reset on another device must
+    // reset this one too.
+    adopt: (stored) => {
+      const values = stored as Record<string, unknown> | undefined
+      const current = currentAppearance()
+      const next: Partial<Record<AppearanceKey, number>> = {}
+      for (const [name, setting] of Object.entries(APPEARANCE_SETTINGS) as [AppearanceKey, typeof APPEARANCE_SETTINGS[AppearanceKey]][]) {
+        const value = values?.[name]
+        const clamped = typeof value === 'number' ? Math.min(setting.max, Math.max(setting.min, value)) : setting.fallback
+        if (clamped !== current[name]) next[name] = clamped
+      }
+      if (Object.keys(next).length > 0) applyAppearance(next)
+    },
+    subscribe: subscribeAppearance,
+  },
+}
+
+const SYNCED_FIELDS = Object.entries(SYNCED_APPEARANCE) as [keyof AppearancePrefs, SyncedField<unknown>][]
 
 /** Sliders move continuously: write only after the gesture settles. */
 const PUSH_DELAY_MS = 500
@@ -31,18 +116,9 @@ let inFlight = 0
 // True while applying the server copy: do not send that back as a local change.
 let adopting = false
 
-function snapshot(): AppearancePrefs {
-  return {
-    theme: currentTheme(),
-    syntax: currentSyntaxTheme(),
-    typingIndicator: currentTypingIndicator(),
-    // Null until chosen, so the profile's default keeps applying on every device.
-    toolStyle: chosenToolStyle(),
-    thinkingDisplay: chosenThinkingDisplay(),
-    sessionRows: currentSessionRows(),
-    fonts: { ...currentFonts() },
-    values: { ...currentAppearance() },
-  }
+/** What the account keeps of this browser's appearance. */
+export function appearanceSnapshot(): AppearancePrefs {
+  return Object.fromEntries(SYNCED_FIELDS.map(([name, field]) => [name, field.read()])) as unknown as AppearancePrefs
 }
 
 function schedulePush(): void {
@@ -59,7 +135,7 @@ function push(): void {
   // Do not update query cache: the reply adds nothing to the sent data and reapplying it could undo
   // a newer gesture.
   void api
-    .patch('/api/me/settings', { appearance: snapshot() })
+    .patch('/api/me/settings', { appearance: appearanceSnapshot() })
     .catch(() => {
       // Offline or expired session: local cache retains settings and the next change retries sending.
     })
@@ -68,45 +144,11 @@ function push(): void {
     })
 }
 
-function adopt(prefs: AppearancePrefs): void {
+/** Apply the account's copy, without sending it back as a local change. */
+export function adoptAppearance(prefs: AppearancePrefs): void {
   adopting = true
   try {
-    const toolStyle = knownToolStyle(prefs.toolStyle)
-    if (toolStyle !== chosenToolStyle()) applyToolStyle(toolStyle)
-    const thinkingDisplay = knownThinkingDisplay(prefs.thinkingDisplay)
-    if (thinkingDisplay !== chosenThinkingDisplay()) applyThinkingDisplay(thinkingDisplay)
-    const sessionRows = resolveSessionRows(prefs.sessionRows)
-    if (sessionRows !== currentSessionRows()) applySessionRows(sessionRows)
-    const typingIndicator = resolveTypingIndicator(prefs.typingIndicator)
-    if (typingIndicator !== currentTypingIndicator()) applyTypingIndicator(typingIndicator)
-    // A missing or unknown family means the system stack, like a reset on another device.
-    for (const slot of ['sans', 'mono'] as const) {
-      const font = resolveFont(slot, prefs.fonts?.[slot])
-      if (font !== currentFonts()[slot]) applyFont(slot, font)
-    }
-    // Ignore names removed since saving rather than applying them unchanged.
-    if (prefs.theme && THEMES.includes(prefs.theme as Theme) && prefs.theme !== currentTheme()) {
-      applyTheme(prefs.theme as Theme)
-    }
-    if (
-      prefs.syntax &&
-      SYNTAX_THEMES.includes(prefs.syntax as SyntaxTheme) &&
-      prefs.syntax !== currentSyntaxTheme()
-    ) {
-      applySyntaxTheme(prefs.syntax as SyntaxTheme)
-    }
-
-    // Apply all known sliders, including defaults for omitted ones: a reset on another device must
-    // reset this one too.
-    const current = currentAppearance()
-    const next: Partial<Record<AppearanceKey, number>> = {}
-    for (const [name, setting] of Object.entries(APPEARANCE_SETTINGS) as [AppearanceKey, typeof APPEARANCE_SETTINGS[AppearanceKey]][]) {
-      const stored = prefs.values[name]
-      const value =
-        typeof stored === 'number' ? Math.min(setting.max, Math.max(setting.min, stored)) : setting.fallback
-      if (value !== current[name]) next[name] = value
-    }
-    if (Object.keys(next).length > 0) applyAppearance(next)
+    for (const [name, field] of SYNCED_FIELDS) field.adopt(prefs[name])
   } finally {
     adopting = false
   }
@@ -120,8 +162,8 @@ function adoptProfile(profile: WelcomeProfile | null): void {
   const novice = profile === 'nonTechnical'
   adopting = true
   try {
-    setToolStyleFallback(novice ? 'sober' : DEFAULT_TOOL_STYLE)
-    setThinkingDisplayFallback(novice ? 'hidden' : DEFAULT_THINKING_DISPLAY)
+    toolStyle.setFallback(novice ? 'sober' : DEFAULT_TOOL_STYLE)
+    thinkingDisplay.setFallback(novice ? 'hidden' : DEFAULT_THINKING_DISPLAY)
   } finally {
     adopting = false
   }
@@ -136,16 +178,7 @@ export function useAppearanceSync(): void {
   useLayoutEffect(() => adoptProfile(profile), [profile])
 
   useEffect(() => {
-    const unsubscribe = [
-      subscribeTheme(schedulePush),
-      subscribeSyntaxTheme(schedulePush),
-      subscribeTypingIndicator(schedulePush),
-      subscribeToolStyle(schedulePush),
-      subscribeThinkingDisplay(schedulePush),
-      subscribeSessionRows(schedulePush),
-      subscribeFonts(schedulePush),
-      subscribeAppearance(schedulePush),
-    ]
+    const unsubscribe = SYNCED_FIELDS.map(([, field]) => field.subscribe(schedulePush))
     return () => {
       for (const stop of unsubscribe) stop()
     }
@@ -162,6 +195,6 @@ export function useAppearanceSync(): void {
     }
     // A pending or in-flight send is newer than this copy.
     if (timer || inFlight > 0) return
-    adopt(appearance)
+    adoptAppearance(appearance)
   }, [appearance])
 }

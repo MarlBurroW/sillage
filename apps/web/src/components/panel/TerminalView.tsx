@@ -8,13 +8,13 @@ import { AArrowDown, AArrowUp, Maximize2, MessageSquarePlus, Search } from 'luci
 import { useEffect, useRef, useState } from 'react'
 import '@xterm/xterm/css/xterm.css'
 import { prefillComposer, useComposerAvailable } from '../../lib/composer-ref'
-import { SYSTEM_FONT, currentFonts, loadFont, subscribeFonts } from '../../lib/fonts'
+import { SYSTEM_FONT, fonts, loadFont } from '../../lib/fonts'
 import { translate, useTranslate } from '../../lib/i18n'
 import { showPreview } from '../../lib/panel'
 import { useOpenPreviewInTab, usePreviews } from '../../lib/previews'
 import { TerminalConnection } from '../../lib/terminal-connection'
 import { isWebLink, loopbackTarget } from '../../lib/terminal-links'
-import { subscribeTerminalFontSize, terminalFontSize, zoomTerminal } from '../../lib/terminal-prefs'
+import { terminalFontSize, zoomTerminal } from '../../lib/terminal-prefs'
 import { subscribeTerminalTheme, terminalColors, terminalFontFamily, terminalTheme } from '../../lib/terminal-theme'
 import { IconButton, InfoHint, cx } from '../ui'
 import { TerminalKeys, controlCode } from './terminal/TerminalKeys'
@@ -143,7 +143,7 @@ export function TerminalView({
     const theme = terminalTheme()
     const terminal = new Terminal({
       fontFamily: terminalFontFamily(),
-      fontSize: terminalFontSize(),
+      fontSize: terminalFontSize.current(),
       // Blinking cursors continuously redraw canvas even when the panel is open but unused.
       cursorBlink: false,
       convertEol: false,
@@ -428,25 +428,25 @@ export function TerminalView({
      */
     let disposed = false
     const refreshFont = () => {
-      if (currentFonts().mono === SYSTEM_FONT) return
-      void loadFont('mono', currentFonts().mono).then(() => {
+      if (fonts.mono.current() === SYSTEM_FONT) return
+      void loadFont('mono', fonts.mono.current()).then(() => {
         if (disposed) return
         terminal.options.fontFamily = 'monospace'
         terminal.options.fontFamily = terminalFontFamily()
         refit()
       })
     }
-    const unsubscribeFonts = subscribeFonts(() => {
+    const unsubscribeFonts = fonts.mono.subscribe(() => {
       // Back to the system font: nothing to wait for.
-      if (currentFonts().mono === SYSTEM_FONT) {
+      if (fonts.mono.current() === SYSTEM_FONT) {
         terminal.options.fontFamily = terminalFontFamily()
         refit()
       } else refreshFont()
     })
     // The cached font may still be loading when the panel opens (the first-render wait is capped).
     refreshFont()
-    const unsubscribeSize = subscribeTerminalFontSize(() => {
-      terminal.options.fontSize = terminalFontSize()
+    const unsubscribeSize = terminalFontSize.subscribe(() => {
+      terminal.options.fontSize = terminalFontSize.current()
       refit()
     })
     const unsubscribeTheme = subscribeTerminalTheme(() => {

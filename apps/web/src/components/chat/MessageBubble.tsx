@@ -12,7 +12,7 @@ import { formatDateTime, formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { sessionHref, useSessionReferences } from '../../lib/session-references'
 import { usePlainThread } from '../../lib/plain-thread'
-import { thinkingDuration, useThinkingDisplay, type ThinkingDisplay } from '../../lib/thinking-display'
+import { thinkingDisplay as thinkingDisplayPreference, thinkingDuration, type ThinkingDisplay } from '../../lib/thinking-display'
 import { cx } from '../ui'
 import { Hint } from '../ui/InfoHint'
 import { CopyButton } from './CopyButton'
@@ -100,7 +100,7 @@ export const MessageBubble = memo(function MessageBubble({
   reveal?: boolean
 }) {
   const t = useTranslate()
-  const [chosenDisplay] = useThinkingDisplay()
+  const chosenDisplay = thinkingDisplayPreference.use()
   // A plain thread (the welcome conversation) keeps the reasoning out, whatever the setting.
   const thinkingDisplay: ThinkingDisplay = usePlainThread() ? 'hidden' : chosenDisplay
   const blocks = renderableBlocks(message.blocks)

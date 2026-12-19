@@ -1,12 +1,12 @@
 import { Check } from 'lucide-react'
 import { useTranslate } from '../lib/i18n'
-import { TYPING_INDICATORS, TYPING_INDICATOR_LABELS, useTypingIndicator } from '../lib/typing-indicator'
+import { TYPING_INDICATORS, TYPING_INDICATOR_LABELS, typingIndicator } from '../lib/typing-indicator'
 import { TypingIndicator } from './chat/TypingIndicator'
 import { TurnActivity } from './chat/TurnActivity'
 import { cx } from './ui'
 
 export function TypingIndicatorControls() {
-  const [selected, setSelected] = useTypingIndicator()
+  const selected = typingIndicator.use()
   const t = useTranslate()
 
   return (
@@ -18,7 +18,7 @@ export function TypingIndicatorControls() {
             type="button"
             aria-label={t(TYPING_INDICATOR_LABELS[option])}
             aria-pressed={selected === option}
-            onClick={() => setSelected(option)}
+            onClick={() => typingIndicator.apply(option)}
             className={cx(
               'relative flex min-w-0 flex-col items-center gap-2 rounded-md border px-2.5 py-3',
               selected === option

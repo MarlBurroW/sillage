@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from 'react'
 import { formatDuration } from './format'
 import type { MessageKey } from './i18n'
+import { createPreference, withProfileDefault } from './preference'
 
 /**
  * How threads show the agent's reasoning. Display only: the CLIs keep sending it, so changing
@@ -16,67 +16,20 @@ export const THINKING_DISPLAY_LABELS: Record<ThinkingDisplay, MessageKey> = {
   live: 'thinkingDisplay.live',
 }
 
-const STORAGE_KEY = 'sillage.thinkingDisplay'
-
-/** A display this client knows, else null: never chosen, or chosen on a newer client. */
-export function knownThinkingDisplay(value: unknown): ThinkingDisplay | null {
-  return THINKING_DISPLAYS.includes(value as ThinkingDisplay) ? value as ThinkingDisplay : null
-}
-
-/** Accounts that never chose, and values from a newer client, get the default. */
-export function resolveThinkingDisplay(value: unknown): ThinkingDisplay {
-  return knownThinkingDisplay(value) ?? DEFAULT_THINKING_DISPLAY
-}
-
-// Null until the person chooses: their profile's default stands in meanwhile (`appearance-sync`).
-let chosen = knownThinkingDisplay(localStorage.getItem(STORAGE_KEY))
-let fallback: ThinkingDisplay = DEFAULT_THINKING_DISPLAY
-const listeners = new Set<() => void>()
-
-function notify(): void {
-  for (const listener of listeners) listener()
-}
-
-/** The display in effect: the one chosen, else the default for this person's profile. */
-export function currentThinkingDisplay(): ThinkingDisplay {
-  return chosen ?? fallback
-}
-
-/** What the account keeps: null until the person chooses. */
-export function chosenThinkingDisplay(): ThinkingDisplay | null {
-  return chosen
-}
-
-export function subscribeThinkingDisplay(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
 /**
- * Kept even when it matches the default, which depends on the profile: someone who picked Folded
- * keeps it whatever their profile says. Null forgets the choice.
+ * The display in effect: the one chosen, else the default for this person's profile. The choice
+ * is null until made, and values from a newer client count as none.
  */
-export function applyThinkingDisplay(next: ThinkingDisplay | null): void {
-  if (next === null) localStorage.removeItem(STORAGE_KEY)
-  else localStorage.setItem(STORAGE_KEY, next)
-  chosen = next
-  notify()
-}
-
-/** The default for someone who has not chosen, from their profile. */
-export function setThinkingDisplayFallback(next: ThinkingDisplay): void {
-  if (next === fallback) return
-  fallback = next
-  notify()
-}
-
-export function useThinkingDisplay(): [ThinkingDisplay, (next: ThinkingDisplay) => void] {
-  return [useSyncExternalStore(subscribeThinkingDisplay, currentThinkingDisplay), applyThinkingDisplay]
-}
+export const thinkingDisplay = withProfileDefault(createPreference({
+  key: 'sillage.thinkingDisplay',
+  values: THINKING_DISPLAYS,
+  fallback: null,
+  synced: 'thinkingDisplay',
+}), DEFAULT_THINKING_DISPLAY)
 
 /** Whether reasoning takes a place in threads at all, for `buildRows`. */
 export function useThinkingShown(): boolean {
-  return useSyncExternalStore(subscribeThinkingDisplay, currentThinkingDisplay) !== 'hidden'
+  return thinkingDisplay.use() !== 'hidden'
 }
 
 /**

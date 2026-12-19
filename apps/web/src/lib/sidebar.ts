@@ -16,6 +16,8 @@ const DETAILED_KEY = 'sillage.sidebarDetailed'
 const MIN_WIDTH = 200
 const MAX_WIDTH = 480
 
+// Written out rather than through `createPreference`, which stores `String(value)`: these flags
+// have always been stored as '1' and '0'.
 let hidden = localStorage.getItem(HIDDEN_KEY) === '1'
 let detailed = localStorage.getItem(DETAILED_KEY) === '1'
 const listeners = new Set<() => void>()

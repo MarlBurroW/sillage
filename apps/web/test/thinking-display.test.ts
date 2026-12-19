@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ChatItem, ToolItem } from '../src/lib/chat-fold'
 import { buildRows } from '../src/lib/tool-rows'
-import { applyThinkingDisplay, currentThinkingDisplay, resolveThinkingDisplay, thinkingDuration } from '../src/lib/thinking-display'
+import { thinkingDisplay, thinkingDuration } from '../src/lib/thinking-display'
 
 function tool(id: string): ToolItem {
   return { kind: 'tool', id, name: 'Read', ts: 0, input: {}, output: null, outputBytes: null, status: 'done', durationMs: 10, parentToolCallId: null } as ToolItem
@@ -27,14 +27,14 @@ test('hidden reasoning no longer splits the calls around it, and a message with 
 
 test('accounts that never chose get folded reasoning', () => {
   resetStorage()
-  assert.equal(resolveThinkingDisplay(undefined), 'folded')
-  assert.equal(resolveThinkingDisplay('expanded'), 'folded')
-  assert.equal(resolveThinkingDisplay('live'), 'live')
-  applyThinkingDisplay('hidden')
+  assert.equal(thinkingDisplay.choice.resolve(undefined), null)
+  assert.equal(thinkingDisplay.choice.resolve('expanded'), null)
+  assert.equal(thinkingDisplay.choice.resolve('live'), 'live')
+  thinkingDisplay.apply('hidden')
   assert.equal(localStorage.getItem('sillage.thinkingDisplay'), 'hidden')
-  applyThinkingDisplay(null)
+  thinkingDisplay.apply(null)
   assert.equal(localStorage.getItem('sillage.thinkingDisplay'), null)
-  assert.equal(currentThinkingDisplay(), 'folded')
+  assert.equal(thinkingDisplay.current(), 'folded')
 })
 
 test('reasoning time reads in whole seconds, then minutes, and nothing under a second', () => {

@@ -1,5 +1,5 @@
 import { useTranslate } from '../lib/i18n'
-import { TOOL_STYLES, TOOL_STYLE_LABELS, useToolStyle } from '../lib/tool-style'
+import { TOOL_STYLES, TOOL_STYLE_LABELS, toolStyle } from '../lib/tool-style'
 import type { ToolItem } from '../lib/chat-fold'
 import { toolActivity } from '../lib/tool-presentation'
 import { ToolCallGroup } from './chat/ToolCall'
@@ -13,13 +13,13 @@ const preview: ToolItem[] = [
   { kind: 'tool', id: 'preview-native', name: 'Read', ts: 0, input: { file_path: 'src/App.tsx' }, output: 'export function App() { … }', outputBytes: null, status: 'running', durationMs: null, parentToolCallId: null },
 ]
 export function ToolStyleControls() {
-  const [style, setStyle] = useToolStyle()
+  const style = toolStyle.use()
   const t = useTranslate()
   return <div className="flex flex-col gap-4">
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label={t('toolStyle.title')}>
       {/* Minimal changes what is shown rather than how: a row of its own under the six looks. */}
       {TOOL_STYLES.map((option) => <button key={option} type="button" aria-pressed={style === option}
-        onClick={() => setStyle(option)} className={cx('rounded-md border px-3 py-2 text-xs', option === 'sober' && 'col-span-2 sm:col-span-3', style === option ? 'border-accent bg-accent-wash' : 'border-line hover:border-line-strong')}>
+        onClick={() => toolStyle.apply(option)} className={cx('rounded-md border px-3 py-2 text-xs', option === 'sober' && 'col-span-2 sm:col-span-3', style === option ? 'border-accent bg-accent-wash' : 'border-line hover:border-line-strong')}>
         {t(TOOL_STYLE_LABELS[option])}
         {option === 'inline' ? <span className="block text-[0.625rem] text-ink-faint">{t('toolStyle.default')}</span> : null}
         {option === 'sober' ? <span className="block text-[0.625rem] text-ink-faint">{t('toolStyle.soberHint')}</span> : null}

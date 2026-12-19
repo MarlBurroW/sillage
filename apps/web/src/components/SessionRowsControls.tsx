@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useAllConversations, useToggleFavorite } from '../lib/conversations'
 import { useTranslate } from '../lib/i18n'
-import { SESSION_ROW_FIELDS, SESSION_ROW_HINTS, SESSION_ROW_LABELS, SESSION_ROW_PRESETS, sessionRowLines, useSessionRows } from '../lib/session-rows'
+import { SESSION_ROW_FIELDS, SESSION_ROW_HINTS, SESSION_ROW_LABELS, SESSION_ROW_PRESETS, sessionRowLines, sessionRows } from '../lib/session-rows'
 import { SessionRow } from './nav/SessionRow'
 import { cx } from './ui'
 
@@ -14,7 +14,7 @@ const PREVIEW_ROWS = 3
  * itself is not in sight while choosing.
  */
 export function SessionRowsControls() {
-  const [preset, setPreset] = useSessionRows()
+  const preset = sessionRows.use()
   const t = useTranslate()
   const { data: conversations } = useAllConversations()
   const toggleFavorite = useToggleFavorite()
@@ -30,7 +30,7 @@ export function SessionRowsControls() {
           const lines = sessionRowLines(SESSION_ROW_FIELDS[option])
           return (
             <button key={option} type="button" aria-pressed={preset === option} data-session-rows-option={option}
-              onClick={() => setPreset(option)}
+              onClick={() => sessionRows.apply(option)}
               className={cx('flex min-h-11 flex-col gap-0.5 rounded-md border px-3 py-2 text-left', preset === option ? 'border-accent bg-accent-wash' : 'border-line hover:border-line-strong')}>
               <span className="flex items-baseline gap-2 text-xs font-medium">
                 <span className="min-w-0 flex-1 truncate">{t(SESSION_ROW_LABELS[option])}</span>

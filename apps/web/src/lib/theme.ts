@@ -12,6 +12,11 @@ export const THEME_LABELS: Record<Theme, MessageKey> = {
   'dark-contrast': 'theme.darkContrast',
 }
 
+/*
+ * Written out rather than declared with `createPreference`: the theme in effect is the `data-theme`
+ * attribute, which index.html derives from the system's appearance until one is chosen and check
+ * pages set directly, not a value read back from storage.
+ */
 const STORAGE_KEY = 'sillage.theme'
 const listeners = new Set<() => void>()
 

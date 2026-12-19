@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
 import { useEffect } from 'react'
-import { FONT_OPTIONS, SYSTEM_FONT, loadFont, previewFamily, useFonts, type FontSlot } from '../lib/fonts'
+import { FONT_OPTIONS, SYSTEM_FONT, fonts, loadFont, previewFamily, type FontSlot } from '../lib/fonts'
 import { useTranslate } from '../lib/i18n'
 import { cx } from './ui'
 
@@ -16,7 +16,7 @@ const SAMPLES: Record<FontSlot, string> = {
  */
 export function FontControls({ slot, active }: { slot: FontSlot; active: boolean }) {
   const t = useTranslate()
-  const [fonts, setFont] = useFonts()
+  const chosen = fonts[slot].use()
 
   useEffect(() => {
     if (!active) return
@@ -33,13 +33,13 @@ export function FontControls({ slot, active }: { slot: FontSlot; active: boolean
     <div className="@container flex flex-col gap-3">
       <div role="group" aria-label={t(`fonts.${slot}.title`)} className="grid grid-cols-2 gap-2 @min-[26rem]:grid-cols-3 @min-[40rem]:grid-cols-4">
         {options.map(({ id, label }) => {
-          const selected = fonts[slot] === id
+          const selected = chosen === id
           return (
             <button
               key={id}
               type="button"
               aria-pressed={selected}
-              onClick={() => setFont(slot, id)}
+              onClick={() => fonts[slot].apply(id)}
               className={cx(
                 'flex min-w-0 flex-col items-stretch gap-1 rounded-md border px-2.5 py-2 text-left transition-colors',
                 selected ? 'border-accent bg-accent-wash text-ink' : 'border-line text-ink-soft hover:border-line-strong hover:text-ink',
