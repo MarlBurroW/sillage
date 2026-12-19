@@ -169,6 +169,33 @@ private even when the new project is shared.
 These capabilities belong to personal sessions. External global MCP clients and
 project-scoped API tokens do not gain access to personal discussions.
 
+## The welcome conversation and feature offers
+
+The first run ends in a welcome conversation: a personal discussion where an agent
+sets Sillage up with the person. Sillage mounts the server there with
+`SILLAGE_MCP_WELCOME=1` as well, which adds three tools no other session gets:
+
+- `show_welcome_card({ card, content? })` posts one settings card (`profile`,
+  `appearance`, `work`, `features`, `instructions`, `address`, `remote`,
+  `projects` or `recap`) under everything the agent writes in that turn. The person
+  chooses on the card, Sillage saves it, and the answer arrives as their next
+  message. `content` carries the agent's draft for `instructions`.
+- `apply_user_setting({ setting, value })` sets what the agent may choose for
+  someone who is not technical: `profile`, `theme`, `ambience`, `permission`
+  (never the mode without safeguards, which only the person picks on the `work`
+  card), `project_instructions` and `project_memory`.
+- `show_interface({ element, caption })` highlights the rail, the column, the
+  composer, the panel, the palette or the phone menu, with a short caption, in the
+  windows where the conversation is open.
+
+Every session, personal or in a project, also has
+`propose_feature({ feature, reason?, asked? })`. With `asked: true`, for a feature
+the person asked for in their own words, it turns the feature on at once and says
+what it still needs. Without it, it offers a feature that the person's profile left
+off, on a card where they accept or decline it. A feature they switched off
+themselves is never offered, and an offer is made once per conversation. Agents
+learn which features they may offer from their context.
+
 ## Installing MCP servers from a session
 
 A session can propose a registry MCP server when a task needs tools Sillage does not
