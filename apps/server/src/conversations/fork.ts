@@ -82,7 +82,8 @@ export async function forkConversation(
     lastExcerpt: null,
     lastExcerptRole: null,
     pinned: false,
-    // Below every conversation of the list, once the copy is done (`reveal`).
+    // First in its list, as a new conversation is: set by `reveal`, which reads the list once the
+    // copy is done.
     position: 0,
     archivedAt: null,
     createdAt: now,

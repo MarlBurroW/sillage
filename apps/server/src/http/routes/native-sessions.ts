@@ -19,6 +19,8 @@ import { requireReadableProject } from '../../projects/access.js'
 
 const accountQuery = z.object({ account: z.string().uuid().optional() })
 
+type ImportServices = Pick<Services, 'events'> & { sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory'> }
+
 /**
  * Sessions begun with a CLI outside Sillage, offered for adoption in a project, for every CLI whose
  * adapter declares `nativeSessions`: `GET /api/projects/:id/<agent>-sessions` lists those of the
@@ -29,8 +31,6 @@ const accountQuery = z.object({ account: z.string().uuid().optional() })
  * Import lists again rather than trusting the ID: only a session the CLI reports for this very
  * folder is adopted, so the native cwd is always checked.
  */
-type ImportServices = Pick<Services, 'events'> & { sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory'> }
-
 export function registerNativeSessionImportRoutes(
   app: FastifyInstance,
   ctx: AppContext,
