@@ -11,13 +11,13 @@ invariants that still hold. Where the product moved on, a dated amendment says h
 the original wording stays when it still explains a choice. Sections 3 to 11 go
 deeper into parts of the daemon. Most of their text dates from when Sillage drove
 Claude Code and Codex only; §3's paragraphs on start and stop, logging and turns are
-kept current. The four other CLIs are described in their own documents
-([OpenCode](OPENCODE.md), [Grok](GROK.md), [Copilot](COPILOT.md),
-[Antigravity](antigravity-integration.md)). Sections 12 to 18 are kept as history:
-they began as the plan, grew with notes, and no longer track the code. Each opens
-with a line saying where the current truth lives. The map of the code is
-[ARCHITECTURE.md](ARCHITECTURE.md). When this document and the code disagree, the
-code is right.
+kept current. The other CLIs are described in their own documents ([Codex](CODEX.md),
+[OpenCode](OPENCODE.md), [Grok](GROK.md), [Copilot](COPILOT.md),
+[Antigravity](antigravity-integration.md)); §6 remains Claude Code's. Sections 12 to
+18 are kept as history: they began as the plan, grew with notes, and no longer track
+the code. Each opens with a line saying where the current truth lives. The map of the
+code is [ARCHITECTURE.md](ARCHITECTURE.md). When this document and the code disagree,
+the code is right.
 
 ---
 
@@ -27,7 +27,7 @@ code is right.
 |---|---|
 | Name | Sillage |
 | Multi-user model | Trusted circle: separate accounts, shareable resources, no system isolation |
-| CLI credentials | Each CLI's own sign-in on the host, shared by all users, which an administrator can renew from the interface for Claude, Codex, Grok and Copilot. Each user can add accounts of their own and pick one per conversation (amended 13 Oct and 3 Dec 2026) |
+| CLI credentials | Each CLI's own sign-in on the host, shared by all users, which an administrator can renew from the interface for Claude, Codex, Grok and Copilot. Each user can add accounts of their own and pick one per conversation (amended 13 Oct, 3 and 4 Dec 2026) |
 | Agent CLIs | Claude Code, Codex, OpenCode, Grok, GitHub Copilot CLI, Antigravity (amended 6 Oct to 27 Nov 2026) |
 | CLI versions | Not bundled. Each release names a target per CLI in `PREFERRED_CLI_RELEASES` (amended 28 Jul 2026) |
 | Backend | Node 22.14 or later + TypeScript + Fastify |
@@ -107,11 +107,11 @@ The resulting rules are nonnegotiable:
 3. No CLI hook forking a process per event.
 4. Frontend built and served statically by Fastify, no frontend Node server.
 5. Configurable concurrent-session limit (default 10 since 13 Sep 2026, was 3). At
-   the limit, a new start stops the oldest idle session, which resumes on its next
-   message. When every session is working, the start is refused
-   (`session_limit_reached`) and the message is held for the user to send again:
-   nothing waits for a free slot. A Claude session costs 400–500 MB, the only
-   significant item.
+   the limit, a new start stops the oldest idle session, preferring one with no
+   background work or loop running; it resumes on its next message. When every
+   session is working, the start is refused (`session_limit_reached`) and the message
+   is held for the user to send again: nothing waits for a free slot. A Claude
+   session costs 400–500 MB, the only significant item.
 
 ---
 
@@ -2188,8 +2188,8 @@ Permission decisions belong to conversation owner; `permission.resolved` records
 > `apps/server/src/config.ts` and `main.ts`. Current truth for the rest:
 > [install.md](install.md) for the installation modes,
 > [ARCHITECTURE.md §7](ARCHITECTURE.md#7-data-directory) for the data directory, and
-> `deploy/config.example.toml` for the configuration file (the example below still
-> shows the old session limit of 3 and two CLIs).
+> `deploy/config.example.toml` for the configuration file. The TOML example below is
+> the original one: it still shows the old session limit of 3 and two CLIs.
 
 ```
 ~/.local/share/sillage/
