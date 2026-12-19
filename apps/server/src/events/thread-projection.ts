@@ -2,7 +2,7 @@ import { setImmediate as yieldLoop } from 'node:timers/promises'
 import { sql } from 'drizzle-orm'
 import { writeTransaction, type Db } from '@sillage/db'
 import {
-  applyEvent, emptyChatState, serializeChatState, deserializeChatState, taskReportId,
+  applyEvent, emptyChatState, serializeChatState, deserializeChatState, eventItemKeys,
   type ChatItem, type ChatState, type SerializedChatState, type ThreadPage,
 } from '@sillage/protocol/chat-state'
 import type { EventLog } from './event-log.js'
@@ -10,7 +10,7 @@ import { coalesceDeltas } from './coalesce.js'
 import { detach } from '../detach.js'
 
 /** Bump whenever fold semantics or the stored projection format change. */
-export const THREAD_PROJECTION_VERSION = 6
+export const THREAD_PROJECTION_VERSION = 7
 const PAGE_ITEMS = 200
 const PAGE_BYTES = 512 * 1024
 const BATCH_ROWS = 256
@@ -84,16 +84,9 @@ export class ThreadProjection {
     if (page.nextAfter <= header.cursor) return true
     const entries = coalesceDeltas(page.entries)
     const keys = new Set<string>()
-    for (const { event } of entries) {
-      for (const key of ['messageId', 'toolCallId', 'requestId', 'taskId', 'id', 'key'] as const) {
-        if (key in event) keys.add(String((event as unknown as Record<string, unknown>)[key]))
-      }
-      if (event.type === 'background.updated') for (const task of event.tasks) keys.add(task.id)
-      // A completion announced twice (a CLI resumed after a restart lists its lost agents again)
-      // is recognized by the report already in the thread: without that row, each later batch
-      // gave the task one more report.
-      if (event.type === 'task.completed') keys.add(taskReportId(event.taskId, event.runId))
-    }
+    // The fold's own list of what each event may look up: a key missing here leaves the stored
+    // thread behind the fold without an error (the auto-review allowance did until version 7).
+    for (const { event } of entries) for (const key of eventItemKeys(event)) keys.add(key)
     let state = deserializeChatState(JSON.parse(header.state) as SerializedChatState)
     if (state.planId) keys.add(state.planId)
     if (state.diffId) keys.add(state.diffId)

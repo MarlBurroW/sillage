@@ -119,6 +119,7 @@ export function ConversationThreadContent({
           revealTools={revealTools}
           conversationId={conversationId}
           canDecide={isOwner}
+          agentSessionId={stream.state.agentSessionId}
           onFork={isOwner && !forking ? onFork : undefined}
           flashedId={flashed}
           anchors={turnAnchors}
