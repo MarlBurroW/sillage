@@ -113,10 +113,10 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', Infinity],
 ]
 
-export function relativeDate(ts: number, now = Date.now()): string {
+export function relativeDate(ts: number): string {
   const format = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' })
 
-  let value = (ts - now) / 1000
+  let value = (ts - Date.now()) / 1000
   for (const [unit, size] of UNITS) {
     if (Math.abs(value) < size) return format.format(Math.round(value), unit)
     value /= size
@@ -125,8 +125,8 @@ export function relativeDate(ts: number, now = Date.now()): string {
 }
 
 /** Narrow list label; full localized dates remain available in session details. */
-export function compactRelativeDate(ts: number, now = Date.now()): string {
-  const minutes = Math.max(1, Math.floor((now - ts) / 60_000))
+export function compactRelativeDate(ts: number): string {
+  const minutes = Math.max(1, Math.floor((Date.now() - ts) / 60_000))
   const [value, unit]: [number, string] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440
     ? [Math.floor(minutes / 60), 'hour'] : [Math.floor(minutes / 1440), 'day']
   return new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'narrow' }).format(value)

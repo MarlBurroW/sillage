@@ -40,8 +40,9 @@ import { Section, useSectionOpen } from './Section'
  */
 export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
   const t = useTranslate()
-  // Dates read as ages, which move with time even when the panel around stays still.
-  const now = useNow()
+  // Ages move with time even when the panel around stays still: the clock only redraws the rows,
+  // which read the time as they draw, since a commit made after its last tick is newer than it.
+  useNow()
   const { scope, notify } = useGitPane()
   const [open, toggle] = useSectionOpen('branches', false)
   const [creating, setCreating] = useState(false)
@@ -163,7 +164,6 @@ export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
         <LocalBranchRow
           key={branch.name}
           branch={branch}
-          now={now}
           current={repo.branch}
           busy={busy}
           onSwitch={() => switchTo(branch.name)}
@@ -192,7 +192,6 @@ export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
                 <RemoteBranchRow
                   key={branch.name}
                   branch={branch}
-                  now={now}
                   current={repo.branch}
                   busy={busy}
                   onSwitch={() => switchTo(branch.name)}
@@ -243,7 +242,6 @@ function Counts({ ahead, behind }: { ahead: number; behind: number }) {
 
 function LocalBranchRow({
   branch,
-  now,
   current,
   busy,
   onSwitch,
@@ -251,7 +249,6 @@ function LocalBranchRow({
   onDelete,
 }: {
   branch: GitBranchDto
-  now: number
   current: string | null
   busy: boolean
   onSwitch: () => void
@@ -276,7 +273,7 @@ function LocalBranchRow({
         {branch.gone ? <Badge tone="caution">{t('git.branches.gone')}</Badge> : null}
         <Counts ahead={branch.ahead} behind={branch.behind} />
         <span className="hidden shrink-0 text-[0.625rem] text-ink-faint @min-[26rem]:inline">
-          {relativeDate(branch.ts, now)}
+          {relativeDate(branch.ts)}
         </span>
       </div>
       <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/branch:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 pointer-coarse:opacity-100">
@@ -324,14 +321,12 @@ function LocalBranchRow({
 
 function RemoteBranchRow({
   branch,
-  now,
   current,
   busy,
   onSwitch,
   onMerge,
 }: {
   branch: GitRemoteBranchDto
-  now: number
   current: string | null
   busy: boolean
   onSwitch: () => void
@@ -346,7 +341,7 @@ function RemoteBranchRow({
           {branch.name}
         </span>
         <span className="hidden shrink-0 text-[0.625rem] text-ink-faint @min-[26rem]:inline">
-          {relativeDate(branch.ts, now)}
+          {relativeDate(branch.ts)}
         </span>
       </div>
       <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/branch:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 pointer-coarse:opacity-100">
