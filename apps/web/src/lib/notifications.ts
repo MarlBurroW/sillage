@@ -6,6 +6,7 @@ import type { DeleteNotificationsBody, DeleteNotificationsResult, MarkNotificati
 import { api } from './api'
 import { useCurrentUser } from './session'
 import { wsClient } from './ws-client'
+import { queryKeys } from './query-keys'
 
 /** Keyed by account: a shared browser that switches accounts must not show the previous one's rows. */
 const notificationsKey = (userId: string | undefined) => ['notifications', userId]
@@ -54,7 +55,7 @@ export function useNotificationAction() {
     mutationFn: ({ id, actionId }: { id: string; actionId: string }) => api.post<NotificationDto>(`/api/notifications/${encodeURIComponent(id)}/actions/${encodeURIComponent(actionId)}`),
     onSuccess: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-      queryClient.invalidateQueries({ queryKey: ['decisions'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.decisions.root() }),
     ]),
   })
 }

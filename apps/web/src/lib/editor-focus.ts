@@ -4,14 +4,14 @@ import { requestReveal, type RevealTarget } from './editor-reveal'
 import { openTab, restoreTabs } from './editor-tabs'
 import { selectExplorerFolder } from './explorer-folders'
 import { setPanelOpen, setPanelTab, setPanelTree } from './panel'
-import { ME_KEY } from './session'
 import { decodeScope, type WorkspaceScope } from './workspace-scope'
+import { queryKeys } from './query-keys'
 
 /** A link or search result belongs to the workspace where its path was resolved. */
 export function useOpenPanelFile() {
   const client = useQueryClient()
   return (scope: WorkspaceScope, path: string, target?: RevealTarget | null) => {
-    const user = client.getQueryData<CurrentUser | null>(ME_KEY)
+    const user = client.getQueryData<CurrentUser | null>(queryKeys.auth.me())
     const { kind } = decodeScope(scope)
     if (user && (kind === 'project' || kind === 'conversation')) selectExplorerFolder(client, user.id, scope, null)
     // The panel may be closed or showing another folder when the link is clicked.

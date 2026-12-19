@@ -473,7 +473,9 @@ try {
   // Inside a frame, where a site could lure the click, the link page shows nothing at all.
   await sillageTab.evaluate(`(() => { const frame = document.createElement('iframe'); frame.src = ${JSON.stringify(`${linkPage}#instance=http://evil.test&ticket=${'a'.repeat(32)}`)}; document.body.append(frame); return true })()`)
   const framed = await tabAt(linkPage, 'iframe')
-  await until('framed link page loaded', async () => framed.evaluate('document.readyState === "complete"'))
+  // Under load the target can still answer from a document before link.html, complete and with a
+  // visible body: wait for one of the page's own elements before reading what it shows.
+  await until('framed link page loaded', async () => framed.evaluate('document.readyState === "complete" && Boolean(document.getElementById("confirm-view"))'))
   assert.equal(await framed.evaluate('document.body.hidden && document.getElementById("confirm-view").hidden'), true, 'nothing to click in a frame')
   log('store install: the popup opens Sillage, whose dialog links the browser through the extension page')
   await ui.close()

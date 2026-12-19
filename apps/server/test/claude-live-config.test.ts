@@ -45,7 +45,7 @@ async function setup(
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
     resolveMcpServers: () => ({ servers, failures: [] }), skillRoots: () => [],
     emit: (event) => events.push(event), setStatus: () => {}, setAgentSessionId: () => {},
-    updateConfig: () => {}, openPermissionRequest: () => 'permission', closePermissionRequest: () => {},
+    updateConfig: () => {},
   }
   const runner = new ClaudeRunner(ctx)
   t.after(async () => { await runner.stop(); await rm(cwd, { recursive: true, force: true }) })

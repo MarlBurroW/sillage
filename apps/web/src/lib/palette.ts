@@ -11,6 +11,7 @@ import {
 } from '@sillage/protocol'
 import { api } from './api'
 import { useDebounced } from './search'
+import { queryKeys } from './query-keys'
 
 /**
  * Search palette: every destination in one ranked list grouped by project. This module only handles
@@ -537,7 +538,7 @@ export const PALETTE_SHORTCUT = `${PALETTE_MODIFIER} K`
  */
 export function usePaletteCatalog(enabled: boolean) {
   return useQuery({
-    queryKey: ['palette', 'catalog'],
+    queryKey: queryKeys.palette.catalog(),
     queryFn: () => api.get<PaletteCatalogDto>('/api/palette/catalog'),
     enabled,
     staleTime: 0,
@@ -556,7 +557,7 @@ export function usePaletteFiles(query: string, conversationId: string | null, sc
   const trimmed = query.trim()
   const settled = useDebounced(trimmed, 150)
   const result = useQuery({
-    queryKey: ['palette', 'files', settled, conversationId, scopeId],
+    queryKey: queryKeys.palette.files(settled, conversationId, scopeId),
     queryFn: () => {
       const params = new URLSearchParams({ q: settled })
       if (conversationId) params.set('conversationId', conversationId)

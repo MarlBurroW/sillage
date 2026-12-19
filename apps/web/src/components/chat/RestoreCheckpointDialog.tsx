@@ -8,6 +8,7 @@ import { forkConversation } from '../../lib/conversations'
 import { useRefreshGit } from '../../lib/git'
 import { useTranslate } from '../../lib/i18n'
 import { Banner, ConfirmDialog } from '../ui'
+import { queryKeys } from '../../lib/query-keys'
 
 /**
  * Confirm restoring workspace state before a turn. Files change without the agent knowing, so offer
@@ -56,7 +57,7 @@ export function RestoreCheckpointDialog({
       if (fork && !undo) {
         // Cut immediately before the turn message, after its preceding before-snapshot.
         const branch = await forkConversation(conversationId, checkpoint.seq)
-        void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
         onClose()
         navigate(conversationPath(branch), { state: { draft: openerText } })
         return

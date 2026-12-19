@@ -23,6 +23,7 @@ import type { SettingGroup, SettingOption } from './ComposerSettings'
 import { isSearchableModels } from './SettingsPanel'
 import { contextMeta } from './agent-settings'
 import { ModelField } from '../schedule/GroupField'
+import { queryKeys } from '../../lib/query-keys'
 
 /**
  * Continue with another CLI using draft-equivalent CLI/model/account choices. Omit current CLI
@@ -120,7 +121,7 @@ export function HandoffDialog({
         config: { ...effective, model: resolvedModel } as AgentConfig,
         budgetTokens: budget,
       })
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
       onOpenChange(false)
       navigate(conversationPath(created))
     } catch (err) {

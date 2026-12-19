@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { DEFAULT_ONBOARDING, type CurrentUser } from '@sillage/protocol'
 import { api } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
-import { ME_KEY } from '../../lib/session'
 import { useUpdateUser } from '../../lib/users'
 import { Banner, Card, CardBody, Field } from '../ui'
 import { StepTitle, Tip, Why, useCommit, useGate, type StepProps } from './shell'
+import { queryKeys } from '../../lib/query-keys'
 
 const MIN_PASSWORD = 8
 
@@ -64,9 +64,9 @@ function SetupForm({ nav, hostname }: StepProps) {
     })
     // Onboarding is due from Welcome for this account: account setup is complete.
     await api.patch('/api/me/settings', { onboarding: { ...DEFAULT_ONBOARDING, pending: true, step: 1 } })
-    queryClient.setQueryData(ME_KEY, user)
+    queryClient.setQueryData(queryKeys.auth.me(), user)
     // Instance setup is complete: reread profile or reloading would return here.
-    await queryClient.invalidateQueries({ queryKey: ['system', 'instance'] })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.system.instance() })
   })
 
   return (
@@ -178,7 +178,7 @@ function MemberForm({ nav, user, hostname }: StepProps) {
       ...(nameChanged ? { displayName: displayName.trim() } : {}),
       ...(changingPassword ? { password, currentPassword: current } : {}),
     })
-    if (nameChanged) queryClient.setQueryData(ME_KEY, { ...user, displayName: displayName.trim() })
+    if (nameChanged) queryClient.setQueryData(queryKeys.auth.me(), { ...user, displayName: displayName.trim() })
   })
 
   return (

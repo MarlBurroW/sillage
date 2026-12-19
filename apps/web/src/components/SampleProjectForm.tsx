@@ -10,6 +10,7 @@ import { useProjectsDirSuggestion } from '../lib/projects-dir'
 import { NewProjectFolders } from './ProjectFolders'
 import { PathField } from './PathField'
 import { Banner, Button, Select, type SelectOption } from './ui'
+import { queryKeys } from '../lib/query-keys'
 
 /**
  * Trial project: Sillage writes a small repository with intentionally failing tests and creates a
@@ -41,7 +42,7 @@ export function SampleProjectForm() {
     setError(null)
     try {
       const project = await api.post<ProjectDto>('/api/projects/sample', { parentDir, folderPaths, visibility })
-      await queryClient.invalidateQueries({ queryKey: ['projects'] })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
       navigate(`/p/${project.id}/c/new`)
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : String(err))

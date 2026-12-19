@@ -1,6 +1,7 @@
 import type { ConversationStatsDto } from '@sillage/protocol'
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * Cost and tool activity of a conversation, fetched when its details open rather than with the
@@ -9,7 +10,7 @@ import { api } from './api'
  */
 export function useConversationStats(conversationId: string, enabled = true) {
   return useQuery({
-    queryKey: ['conversation-stats', conversationId],
+    queryKey: queryKeys.conversationStats.ofConversation(conversationId),
     queryFn: () => api.get<ConversationStatsDto>(`/api/conversations/${encodeURIComponent(conversationId)}/stats`),
     staleTime: 15_000,
     enabled,

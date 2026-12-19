@@ -92,7 +92,7 @@ async function run(t: TestContext, stderr: string[]): Promise<SillageEvent[]> {
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
     resolveMcpServers: () => ({ servers: [], failures: [] }), skillRoots: () => [],
     emit: (event) => events.push(event), setStatus: () => {}, setAgentSessionId: () => {},
-    updateConfig: () => {}, openPermissionRequest: () => 'permission', closePermissionRequest: () => {},
+    updateConfig: () => {},
   }
   const runner = new ClaudeRunner(ctx, (model) => model, async () => null)
   t.after(async () => { await runner.stop(); await rm(cwd, { recursive: true, force: true }) })

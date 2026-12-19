@@ -9,6 +9,7 @@ import type {
 } from '@sillage/protocol'
 import { api } from './api'
 import { workspaceApiBase, type WorkspaceScope } from './workspace-scope'
+import { queryKeys } from './query-keys'
 
 /**
  * Git reads and actions for the Git tab. Every key starts with `['git', scope]`: any action
@@ -70,13 +71,13 @@ export function useRefreshGit(scope: WorkspaceScope): () => void {
   const queryClient = useQueryClient()
   return useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['git', scope] })
-    void queryClient.invalidateQueries({ queryKey: ['commits', scope] })
-    void queryClient.invalidateQueries({ queryKey: ['tree', scope] })
-    void queryClient.invalidateQueries({ queryKey: ['tree-search', scope] })
-    void queryClient.invalidateQueries({ queryKey: ['projects'] })
-    void queryClient.invalidateQueries({ queryKey: ['worktrees'] })
-    void queryClient.invalidateQueries({ queryKey: ['worktree-status'] })
-    void queryClient.invalidateQueries({ queryKey: ['branches'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.commits.ofScope(scope) })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.tree.ofScope(scope) })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.treeSearch.ofScope(scope) })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.worktrees.root() })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.root() })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.branches.root() })
   }, [queryClient, scope])
 }
 

@@ -3,6 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { ConversationDto } from '@sillage/protocol'
 import { api } from './api'
 import { liveSeq, subscribeStatus } from './conversation-status'
+import { queryKeys } from './query-keys'
 
 /**
  * Something happened in this thread since the account's last visit. Take the maximum of the REST
@@ -46,7 +47,7 @@ function applyReadCursor(
   conversationId: string,
   lastReadSeq: number,
 ): void {
-  queryClient.setQueriesData<ConversationDto[]>({ queryKey: ['conversations'] }, (list) =>
+  queryClient.setQueriesData<ConversationDto[]>({ queryKey: queryKeys.conversations.root() }, (list) =>
     list?.map((entry) => (entry.id === conversationId ? { ...entry, lastReadSeq } : entry)),
   )
 }

@@ -4,7 +4,8 @@ import { defaultConfigFor, type AgentConfig, type AgentKind, type McpServer, typ
 import { api } from './api'
 import { useMcpServers } from './mcp'
 import { useProjects } from './projects'
-import { USER_SETTINGS_KEY, useUserSettings } from './user-settings'
+import { useUserSettings } from './user-settings'
+import { queryKeys } from './query-keys'
 
 /**
  * Account CLI defaults saved from a composer: the settings panel's button, and the offer made
@@ -45,10 +46,10 @@ function useSaveAgentDefault() {
     mutationFn: (body: { agentDefault?: AgentConfig; agentDefaultsOffered?: AgentKind[] }) =>
       api.patch<UserSettingsDto>('/api/me/settings', body),
     onMutate: async (body) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
       if (previous) {
-        queryClient.setQueryData<UserSettingsDto>(USER_SETTINGS_KEY, {
+        queryClient.setQueryData<UserSettingsDto>(queryKeys.userSettings.root(), {
           ...previous,
           ...(body.agentDefault ? { agentDefaults: { ...previous.agentDefaults, [body.agentDefault.agent]: body.agentDefault } } : {}),
           ...(body.agentDefaultsOffered ? { agentDefaultsOffered: body.agentDefaultsOffered } : {}),
@@ -57,9 +58,9 @@ function useSaveAgentDefault() {
       return { previous }
     },
     onError: (_error, _body, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 

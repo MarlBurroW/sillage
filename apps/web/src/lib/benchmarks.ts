@@ -31,8 +31,7 @@ import { api } from './api'
 import { liveStatus, subscribeStatus } from './conversation-status'
 import { toCsv } from './download'
 import type { MessageKey } from './i18n'
-
-export const BENCHMARKS_KEY = ['benchmarks']
+import { queryKeys } from './query-keys'
 
 /** Not settled yet: waiting, working, or under its check script. */
 export function isOpenRun(run: BenchmarkRunDto): boolean {
@@ -49,7 +48,7 @@ function hasOpenRuns(benchmarks: BenchmarkDto[] | undefined): boolean {
  */
 export function useBenchmarks() {
   return useQuery({
-    queryKey: BENCHMARKS_KEY,
+    queryKey: queryKeys.benchmarks.root(),
     queryFn: () => api.get<BenchmarkDto[]>('/api/benchmarks'),
     staleTime: 5_000,
     refetchInterval: (query) => (hasOpenRuns(query.state.data) ? 4_000 : false),
@@ -80,9 +79,9 @@ export function useWaitingRuns(benchmarks: BenchmarkDto[] | undefined): WaitingR
 function useInvalidate() {
   const queryClient = useQueryClient()
   return () => {
-    void queryClient.invalidateQueries({ queryKey: BENCHMARKS_KEY })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.benchmarks.root() })
     // Launching or deleting runs changes the discussion list too.
-    void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
   }
 }
 
@@ -103,7 +102,7 @@ export function useUpdateBenchmarkSettings() {
       api.put<BenchmarkDto>(`/api/benchmarks/${id}/settings`, settings),
     onSuccess: (saved) => {
       // The dialog closes on success: show what was saved at once, not the old values until the refetch.
-      queryClient.setQueryData<BenchmarkDto[]>(BENCHMARKS_KEY, (list) => list?.map((benchmark) => (benchmark.id === saved.id ? saved : benchmark)))
+      queryClient.setQueryData<BenchmarkDto[]>(queryKeys.benchmarks.root(), (list) => list?.map((benchmark) => (benchmark.id === saved.id ? saved : benchmark)))
       invalidate()
     },
   })
@@ -125,7 +124,7 @@ export function useDeleteBenchmark() {
     onSuccess: (_, id) => {
       // The index opens the first benchmark of the list: drop this one before the refetch answers,
       // or leaving the deleted page would lead straight back to it.
-      queryClient.setQueryData<BenchmarkDto[]>(BENCHMARKS_KEY, (list) => list?.filter((benchmark) => benchmark.id !== id))
+      queryClient.setQueryData<BenchmarkDto[]>(queryKeys.benchmarks.root(), (list) => list?.filter((benchmark) => benchmark.id !== id))
       invalidate()
     },
   })
@@ -144,7 +143,7 @@ export function useRerunBenchmark() {
 function usePatchBenchmark() {
   const queryClient = useQueryClient()
   return (saved: BenchmarkDto) =>
-    queryClient.setQueryData<BenchmarkDto[]>(BENCHMARKS_KEY, (list) => list?.map((benchmark) => (benchmark.id === saved.id ? saved : benchmark)))
+    queryClient.setQueryData<BenchmarkDto[]>(queryKeys.benchmarks.root(), (list) => list?.map((benchmark) => (benchmark.id === saved.id ? saved : benchmark)))
 }
 
 /**
@@ -219,7 +218,7 @@ export function useDeleteBenchmarkPreset() {
 export function useRateBenchmarkRun(benchmarkId: string) {
   const queryClient = useQueryClient()
   const patch = (runId: string, change: Partial<BenchmarkRunDto>) =>
-    queryClient.setQueryData<BenchmarkDto[]>(BENCHMARKS_KEY, (list) => list?.map((entry) => (entry.id !== benchmarkId ? entry : {
+    queryClient.setQueryData<BenchmarkDto[]>(queryKeys.benchmarks.root(), (list) => list?.map((entry) => (entry.id !== benchmarkId ? entry : {
       ...entry,
       runs: entry.runs.map((run) => (run.id === runId ? { ...run, ...change } : run)),
     })))
@@ -231,7 +230,7 @@ export function useRateBenchmarkRun(benchmarkId: string) {
       const run = updated.runs.find((entry) => entry.id === runId)
       if (run) patch(runId, { rating: run.rating, ratingNote: run.ratingNote })
     },
-    onError: () => void queryClient.invalidateQueries({ queryKey: BENCHMARKS_KEY }),
+    onError: () => void queryClient.invalidateQueries({ queryKey: queryKeys.benchmarks.root() }),
   })
 }
 

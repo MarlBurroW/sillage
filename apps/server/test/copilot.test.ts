@@ -47,7 +47,7 @@ async function fixture(t: TestContext, changes: Partial<RunnerContext> = {}, con
     conversationId: `conversation-${randomUUID()}`, cwd: root, binary, config: { ...DEFAULT_COPILOT_CONFIG, ...config }, attachmentsRoot: root, resumeSessionId: null,
     projectOverview: () => 'Shared instructions and memory', maskedInstructionRoots: () => [], memoryDir: () => null, skillRoots: () => [], resolveMcpServers: () => ({ servers: [], failures: [] }),
     emit: (event, native) => { sillageEventSchema.parse(event); events.push(event); raw.push(native) }, setStatus: (status) => { statuses.push(status) }, setAgentSessionId: () => {},
-    updateConfig: (next) => { configs.push(next as CopilotConfig) }, openPermissionRequest: () => randomUUID(), closePermissionRequest: () => {}, ...changes,
+    updateConfig: (next) => { configs.push(next as CopilotConfig) }, ...changes,
   }
   const runner = new CopilotRunner(ctx, { stateDir, onQuota: (quota, credits) => { quotas.push([quota, credits]) } })
   t.after(() => runner.stop())

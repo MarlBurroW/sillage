@@ -4,13 +4,12 @@ import { DEFAULT_PROJECT_DEFAULTS, DEFAULT_VOICE_PREFS, type AgentConfig, type A
 import { api } from './api'
 import { setDateFormat } from './dates'
 import { useLocale } from './i18n'
-
-export const USER_SETTINGS_KEY = ['user-settings']
+import { queryKeys } from './query-keys'
 
 /** Use `enabled` for screens mounted before login: the route returns 401 without an account. */
 export function useUserSettings(enabled = true) {
   return useQuery({
-    queryKey: USER_SETTINGS_KEY,
+    queryKey: queryKeys.userSettings.root(),
     queryFn: () => api.get<UserSettingsDto>('/api/me/settings'),
     enabled,
   })
@@ -27,7 +26,7 @@ export function useRecordInterfaceLanguage(settings: UserSettingsDto | undefined
   useEffect(() => {
     if (!settings || settings.interfaceLanguage === language) return
     api.patch<UserSettingsDto>('/api/me/settings', { interfaceLanguage: language })
-      .then((next) => queryClient.setQueryData(USER_SETTINGS_KEY, next))
+      .then((next) => queryClient.setQueryData(queryKeys.userSettings.root(), next))
       .catch(() => { /* A later change or the next load tries again; nothing on screen depends on it. */ })
   }, [settings, language, queryClient])
 }
@@ -47,17 +46,17 @@ export function usePatchUserSettings() {
     mutationKey: PATCH_KEY,
     mutationFn: (patch: Partial<Pick<UserSettingsDto, 'voice' | 'timeZone' | 'clock'>>) => api.patch<UserSettingsDto>('/api/me/settings', patch),
     onMutate: async (patch) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, ...patch })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, ...patch })
       return { previous }
     },
     onError: (_error, _patch, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
     onSuccess: (settings) => {
       // A slider moved again meanwhile: an older answer must not pull it back.
-      if (queryClient.isMutating({ mutationKey: PATCH_KEY }) === 1) queryClient.setQueryData(USER_SETTINGS_KEY, settings)
+      if (queryClient.isMutating({ mutationKey: PATCH_KEY }) === 1) queryClient.setQueryData(queryKeys.userSettings.root(), settings)
     },
   })
 }
@@ -68,15 +67,15 @@ export function useUpdateSearchEngine() {
   return useMutation({
     mutationFn: (searchEngine: SearchEngine) => api.patch<UserSettingsDto>('/api/me/settings', { searchEngine }),
     onMutate: async (searchEngine) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, searchEngine })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, searchEngine })
       return { previous }
     },
     onError: (_error, _engine, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 
@@ -88,7 +87,7 @@ export function useVoicePrefs(): [VoicePrefs, (patch: Partial<VoicePrefs>) => vo
   const prefs = data?.voice ?? DEFAULT_VOICE_PREFS
   return [prefs, (patch) => {
     // From the cache rather than the render: two changes may come before the next one.
-    const current = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)?.voice ?? prefs
+    const current = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())?.voice ?? prefs
     mutate({ voice: { ...current, ...patch } })
   }]
 }
@@ -112,15 +111,15 @@ export function useUpdateProjectDefaults() {
   return useMutation({
     mutationFn: (projectDefaults: ProjectDefaults) => api.patch<UserSettingsDto>('/api/me/settings', { projectDefaults }),
     onMutate: async (projectDefaults) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, projectDefaults })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, projectDefaults })
       return { previous }
     },
     onError: (_error, _defaults, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 
@@ -134,17 +133,17 @@ export function useBoardOrder(projectId: string | undefined): [BoardOrder, (orde
   const update = useMutation({
     mutationFn: (order: BoardOrder) => api.patch<UserSettingsDto>('/api/me/settings', { boardOrder: { projectId, order } }),
     onMutate: async (order) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
       if (previous && projectId) {
-        queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, boardOrder: { ...previous.boardOrder, [projectId]: order } })
+        queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, boardOrder: { ...previous.boardOrder, [projectId]: order } })
       }
       return { previous }
     },
     onError: (_error, _order, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
   const order = (projectId && data?.boardOrder[projectId]) || 'manual'
   return [order, (next) => update.mutate(next)]
@@ -159,17 +158,19 @@ export function useUpdateHiddenAgents() {
   return useMutation({
     mutationFn: (hiddenAgents: AgentKind[]) => api.patch<UserSettingsDto>('/api/me/settings', { hiddenAgents }),
     onMutate: async (hiddenAgents) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, hiddenAgents })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, hiddenAgents })
       return { previous }
     },
     onError: (_error, _agents, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
+
+const ONBOARDING_SAVE = ['onboarding-save'] as const
 
 /**
  * Replace onboarding state atomically and apply immediately: show the next step on click instead of
@@ -177,18 +178,26 @@ export function useUpdateHiddenAgents() {
  */
 export function useUpdateOnboarding() {
   const queryClient = useQueryClient()
+  // Each click sends the whole state, built on the one shown. Saves therefore reach the server in
+  // click order, and a save's answer or failure is not applied over a later click: a CLI picked
+  // right after changing step went back to the default when the step's answer came in.
+  const superseded = () => queryClient.isMutating({ mutationKey: ONBOARDING_SAVE }) > 1
   return useMutation({
+    mutationKey: ONBOARDING_SAVE,
+    scope: { id: ONBOARDING_SAVE[0] },
     mutationFn: (onboarding: OnboardingState) => api.patch<UserSettingsDto>('/api/me/settings', { onboarding }),
     onMutate: async (onboarding) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, onboarding })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, onboarding })
       return { previous }
     },
     onError: (_error, _state, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous && !superseded()) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => {
+      if (!superseded()) queryClient.setQueryData(queryKeys.userSettings.root(), settings)
+    },
   })
 }
 
@@ -201,15 +210,15 @@ export function useUpdateWhatsNew() {
   return useMutation({
     mutationFn: (whatsNew: WhatsNewState) => api.patch<UserSettingsDto>('/api/me/settings', { whatsNew }),
     onMutate: async (whatsNew) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, whatsNew })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, whatsNew })
       return { previous }
     },
     onError: (_error, _state, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 
@@ -219,7 +228,7 @@ export function useUpdateAgentDefault() {
   return useMutation({
     mutationFn: (agentDefault: AgentConfig) =>
       api.patch<UserSettingsDto>('/api/me/settings', { agentDefault }),
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 
@@ -236,20 +245,20 @@ export function useUpdateCollapsedProjects() {
       api.patch<UserSettingsDto>('/api/me/settings', { collapsedProjects }),
 
     onMutate: async (collapsedProjects) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
       if (previous) {
-        queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, collapsedProjects })
+        queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, collapsedProjects })
       }
       return { previous }
     },
 
     onError: (_error, _ids, context) => {
       // Server rejected the collapse: restore known state or the project would be closed now and reopen on reload.
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
 
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 
@@ -259,7 +268,7 @@ export function useUpdateUsageLimitResume() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (usageLimitResume: UsageLimitResumePrefs) => api.patch<UserSettingsDto>('/api/me/settings', { usageLimitResume }),
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 
@@ -268,15 +277,15 @@ export function useUpdateNotificationPrefs() {
   return useMutation({
     mutationFn: (notifications: NotificationPrefs) => api.patch<UserSettingsDto>('/api/me/settings', { notifications }),
     onMutate: async (notifications) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, notifications })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, notifications })
       return { previous }
     },
     onError: (_error, _prefs, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 
@@ -286,15 +295,15 @@ export function useUpdateToastPrefs() {
   return useMutation({
     mutationFn: (toasts: NotificationPrefs) => api.patch<UserSettingsDto>('/api/me/settings', { toasts }),
     onMutate: async (toasts) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, toasts })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, toasts })
       return { previous }
     },
     onError: (_error, _prefs, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 
@@ -307,14 +316,14 @@ export function useUpdateComposerLayout() {
   return useMutation({
     mutationFn: (composerLayout: ComposerLayout) => api.patch<UserSettingsDto>('/api/me/settings', { composerLayout }),
     onMutate: async (composerLayout) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, composerLayout })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, composerLayout })
       return { previous }
     },
     onError: (_error, _layout, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }

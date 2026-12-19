@@ -14,8 +14,7 @@ import type {
 import { api } from './api'
 import { formatDayTime } from './dates'
 import { locale, translate, type MessageKey } from './i18n'
-
-export const SCHEDULES_KEY = ['schedules']
+import { queryKeys } from './query-keys'
 
 /**
  * All visible scheduled tasks across projects: sidebar and scheduling page share this list filtered
@@ -25,7 +24,7 @@ export const SCHEDULES_KEY = ['schedules']
  */
 export function useSchedules() {
   return useQuery({
-    queryKey: SCHEDULES_KEY,
+    queryKey: queryKeys.schedules.root(),
     queryFn: () => api.get<ScheduledTaskDto[]>('/api/schedules'),
     staleTime: 10_000,
     refetchInterval: 20_000,
@@ -53,9 +52,9 @@ export interface ScheduleInput {
 function useInvalidate() {
   const queryClient = useQueryClient()
   return () => {
-    void queryClient.invalidateQueries({ queryKey: SCHEDULES_KEY })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() })
     // Starting a run or deleting a task also changes the thread list.
-    void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
   }
 }
 

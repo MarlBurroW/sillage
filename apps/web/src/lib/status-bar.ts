@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AgentKind, StatusBarFormat, StatusBarItem, StatusBarWindows, UserSettingsDto } from '@sillage/protocol'
 import { api } from './api'
-import { USER_SETTINGS_KEY, useUserSettings } from './user-settings'
+import { useUserSettings } from './user-settings'
+import { queryKeys } from './query-keys'
 
 /**
  * The status line under the composer: what it can show, the default line, and the account's
@@ -142,15 +143,15 @@ export function useLineSetting<K extends string>(field: LineField, catalog: read
   const mutation = useMutation({
     mutationFn: (line: StatusBarItem[] | null) => api.patch<UserSettingsDto>('/api/me/settings', { [field]: line }),
     onMutate: async (line) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, [field]: line })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, [field]: line })
       return { previous }
     },
     onError: (_error, _items, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
   const stored = data?.[field] ?? null
   return {

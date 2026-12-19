@@ -107,3 +107,67 @@ test('metrics carry usage only when it was priced', () => {
   assert.deepEqual(conversationMetrics({ ...row, contextUsedTokens: 100, contextMaxTokens: 400 }).context, { usedTokens: 100, maxTokens: 400 })
   assert.deepEqual(conversationMetrics({ ...row, contextUsedTokens: 100, contextMaxTokens: 400, contextCompactTokens: 367 }).context, { usedTokens: 100, maxTokens: 400, autoCompactTokens: 367 })
 })
+
+const turnEnd = (costUsd: number, inputTokens: number, outputTokens: number): SillageEvent =>
+  ({ type: 'turn.completed', stopReason: 'end_turn', outcome: 'completed', costUsd, inputTokens, outputTokens, cacheCreationTokens: 0, cacheReadTokens: 0 })
+
+test('the append itself writes what an event means for the row: model, context, cost, tokens and turns', (t) => {
+  const db = database(t)
+  conversation(db, 'c')
+  const log = new EventLog(db)
+  const row = () => db.select().from(conversations).where(eq(conversations.id, 'c')).get()!
+
+  log.append('c', { type: 'session.started', agent: 'claude', agentSessionId: 's', model: 'opus', cwd: '/', tools: [] })
+  log.append('c', { type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, context: { usedTokens: 1200, maxTokens: 200_000, ratio: 0.006, autoCompactTokens: 180_000 } })
+  // An update without the context window keeps the last known one.
+  log.append('c', { type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0 })
+  log.append('c', message('user', 'first'))
+  log.append('c', { type: 'usage.consumed', model: 'mini', costUsd: 0.25, inputTokens: 10, outputTokens: 5, cacheCreationTokens: 0, cacheReadTokens: 0 })
+  log.append('c', turnEnd(1, 100, 50))
+  assert.deepEqual(
+    (({ model, contextUsedTokens, contextMaxTokens, contextCompactTokens, costUsd, inputTokens, outputTokens, turnCount }) => ({ model, contextUsedTokens, contextMaxTokens, contextCompactTokens, costUsd, inputTokens, outputTokens, turnCount }))(row()),
+    { model: 'opus', contextUsedTokens: 1200, contextMaxTokens: 200_000, contextCompactTokens: 180_000, costUsd: 1.25, inputTokens: 110, outputTokens: 55, turnCount: 1 },
+  )
+  // A live model change announces the session again.
+  log.append('c', { type: 'session.started', agent: 'claude', agentSessionId: 's', model: 'sonnet', cwd: '/', tools: [] })
+  assert.equal(row().model, 'sonnet')
+
+  // Imports go through the same step; their turns are counted once, at the end of the batch.
+  log.appendBatch('c', [
+    { ts: 10, event: message('user', 'second') },
+    { ts: 11, event: turnEnd(0.5, 1, 2) },
+    { ts: 12, event: message('user', 'the third') },
+    { ts: 13, event: turnEnd(0.5, 1, 2) },
+  ])
+  assert.equal(row().costUsd, 2.25)
+  assert.equal(row().outputTokens, 59)
+  assert.equal(row().turnCount, 3)
+})
+
+test('a usage counter a CLI garbled costs the row that figure, never the journal its event', (t) => {
+  const db = database(t)
+  conversation(db, 'c')
+  const log = new EventLog(db)
+  const row = () => db.select().from(conversations).where(eq(conversations.id, 'c')).get()!
+
+  log.append('c', message('user', 'go'))
+  // What a field a CLI left out becomes once a runner sums it, and the field left out itself.
+  log.append('c', { type: 'usage.consumed', model: null, costUsd: Number.NaN, inputTokens: 4, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0 })
+  log.append('c', turnEnd(1, undefined as unknown as number, 5))
+  log.appendBatch('c', [{ ts: 1, event: turnEnd(Number.POSITIVE_INFINITY, 1, 1) }])
+  assert.deepEqual((({ lastSeq, costUsd, inputTokens, outputTokens, turnCount }) => ({ lastSeq, costUsd, inputTokens, outputTokens, turnCount }))(row()),
+    { lastSeq: 4, costUsd: 1, inputTokens: 5, outputTokens: 8, turnCount: 1 })
+})
+
+test('a journal write that fails leaves the row as it was', (t) => {
+  const db = database(t)
+  conversation(db, 'c')
+  const log = new EventLog(db)
+  const row = () => db.select().from(conversations).where(eq(conversations.id, 'c')).get()!
+  const failing = () => { throw new Error('checkpoint refused') }
+
+  assert.throws(() => log.append('c', { type: 'session.started', agent: 'claude', agentSessionId: 's', model: 'opus', cwd: '/', tools: [] }, undefined, undefined, failing), /checkpoint refused/)
+  assert.throws(() => log.appendBatch('c', [{ ts: 1, event: turnEnd(3, 30, 40) }], undefined, failing), /checkpoint refused/)
+  assert.deepEqual((({ model, costUsd, inputTokens, outputTokens, lastSeq }) => ({ model, costUsd, inputTokens, outputTokens, lastSeq }))(row()),
+    { model: null, costUsd: 0, inputTokens: 0, outputTokens: 0, lastSeq: 0 })
+})

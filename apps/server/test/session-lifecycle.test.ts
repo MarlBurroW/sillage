@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
-import { attachments, conversations, messageDeliveries, openDatabase, permissionRequests, runMigrations, users } from '@sillage/db'
+import { attachments, conversations, messageDeliveries, openDatabase, runMigrations, users } from '@sillage/db'
 import { defaultConfigFor, type ConversationStatus, type SillageEvent } from '@sillage/protocol'
 import type { AgentRunner, RunnerContext } from '../src/agents/types.js'
 import type { RunnerPool } from '../src/sessions/runner-pool.js'
@@ -122,7 +122,6 @@ test('restart recovery interrupts open turns, closes what they left open, and sp
   h.log.append('run', { type: 'message.queued', queueId: 'q1', text: 'later', attachmentCount: 0 })
   h.log.append('run', { type: 'background.updated', tasks: [task] })
   h.log.append('wait', { type: 'permission.requested', requestId: 'p1', toolName: 'Bash', input: { command: 'ls' }, suggestions: [] })
-  h.db.insert(permissionRequests).values({ id: 'p1', conversationId: 'wait', seq: 1, toolName: 'Bash', input: '{}', status: 'pending', decisionScope: null, decidedBy: null, createdAt: 1, decidedAt: null }).run()
   h.log.append('bg', { type: 'background.updated', tasks: [task] })
   h.db.update(conversations).set({ backgroundCount: 1 }).where(eq(conversations.id, 'bg')).run()
 
@@ -136,7 +135,6 @@ test('restart recovery interrupts open turns, closes what they left open, and sp
   assert.ok(h.events('run').some((event) => event.type === 'message.dequeued' && event.queueId === 'q1' && event.reason === 'expired'))
   assert.ok(h.events('run').some((event) => event.type === 'task.completed' && event.taskId === 'dev-server'))
   assert.ok(h.events('wait').some((event) => event.type === 'permission.resolved' && event.decision === 'expired'))
-  assert.equal(h.db.select().from(permissionRequests).get()?.status, 'expired')
 
   // The dev server died with the daemon, but its conversation was not interrupted mid-turn.
   assert.equal(h.row('bg').status, 'idle')
@@ -693,4 +691,17 @@ test('a forced stop frees a conversation whose CLI never answers at once, withou
       assert.equal(h.delivery('c', 'm2'), 'done')
     })
   }
+})
+
+test('a runner\'s usage reaches the row once, through the journal write', async (t) => {
+  const h = await harness(t, { c: 'idle' })
+  await h.run('c', 'm-1')
+  const { ctx } = h.runners.get('c')!
+  ctx.emit({ type: 'session.started', agent: 'codex', agentSessionId: 's', model: 'gpt-6', cwd: '/', tools: [] })
+  ctx.emit({ type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, context: { usedTokens: 900, maxTokens: 400_000, ratio: 0.002 } })
+  ctx.emit({ type: 'usage.consumed', model: 'gpt-6-mini', costUsd: 0.5, inputTokens: 4, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0 })
+  ctx.emit({ type: 'turn.completed', stopReason: 'completed', outcome: 'completed', costUsd: 1.5, inputTokens: 40, outputTokens: 20, cacheCreationTokens: 0, cacheReadTokens: 0 })
+  const row = h.row('c')
+  assert.deepEqual({ model: row.model, context: row.contextUsedTokens, cost: row.costUsd, input: row.inputTokens, output: row.outputTokens, turns: row.turnCount },
+    { model: 'gpt-6', context: 900, cost: 2, input: 44, output: 22, turns: 1 })
 })

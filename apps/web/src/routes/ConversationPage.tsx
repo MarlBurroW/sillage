@@ -59,6 +59,7 @@ import { scrollToBottom, useThreadPlacement } from './conversation/use-thread-pl
 import { useThreadPositioning } from './conversation/use-thread-positioning'
 import { useThreadWindow } from './conversation/use-thread-window'
 import { useTurnNavigation } from './conversation/use-turn-navigation'
+import { queryKeys } from '../lib/query-keys'
 
 const VoiceMode = lazyWithReload(() => import('../components/voice/VoiceMode'))
 
@@ -99,8 +100,14 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     // Old project URLs and agent-triggered moves follow the same stable conversation ID.
     if (!inForeground) navigate(place + location.search + location.hash, { replace: true })
     refreshFileLinks(conversation.id)
-    for (const key of ['tree', 'tree-search', 'tree-content', 'git', 'commits']) {
-      void queryClient.invalidateQueries({ queryKey: [key, conversation.id] })
+    // A conversation's own scope is its bare id (`encodeScope`).
+    const scope = conversation.id
+    for (const queryKey of [
+      queryKeys.tree.ofScope(scope), queryKeys.treeSearch.ofScope(scope), queryKeys.commits.ofScope(scope),
+      // Read by a single module each, so not shared families.
+      ['tree-content', scope], ['git', scope],
+    ]) {
+      void queryClient.invalidateQueries({ queryKey })
     }
   }, [inForeground, conversation, location.pathname, location.search, location.hash, navigate, queryClient])
   const stream = useChatStream(conversationId, conversation?.status ?? 'idle')
@@ -229,7 +236,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // when the CLI may have suggested one.
   useEffect(() => {
     if (!stream.state.turnRunning && conversationId) {
-      void queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(conversationId) })
     }
   }, [stream.state.turnRunning, conversationId, queryClient])
 
@@ -239,8 +246,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   const turnWasRunning = useRef(false)
   useEffect(() => {
     if (turnWasRunning.current && !stream.state.turnRunning) {
-      void queryClient.invalidateQueries({ queryKey: ['projects'] })
-      void queryClient.invalidateQueries({ queryKey: ['worktrees'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.worktrees.root() })
     }
     turnWasRunning.current = stream.state.turnRunning
   }, [stream.state.turnRunning, queryClient])

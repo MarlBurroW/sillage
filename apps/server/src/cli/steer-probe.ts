@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { DEFAULT_CLAUDE_CONFIG, type SillageEvent } from '@sillage/protocol'
 import { ClaudeRunner } from '../agents/claude/runner.js'
@@ -70,8 +69,6 @@ async function main(): Promise<void> {
     },
     setAgentSessionId: () => {},
     updateConfig: () => {},
-    openPermissionRequest: () => randomUUID(),
-    closePermissionRequest: () => {},
   }
 
   const runner = new ClaudeRunner(ctx)

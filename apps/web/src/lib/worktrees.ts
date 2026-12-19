@@ -13,9 +13,7 @@ import type {
   WorktreeStatusListDto,
 } from '@sillage/protocol'
 import { api } from './api'
-
-const worktreesKey = (projectId: string) => ['worktrees', projectId]
-const statusKey = (projectId: string) => ['worktree-status', projectId]
+import { queryKeys } from './query-keys'
 
 /**
  * Project worktree progress: each tree compared with the default branch plus its associated
@@ -25,7 +23,7 @@ const statusKey = (projectId: string) => ['worktree-status', projectId]
  */
 export function worktreeStatusQuery(projectId: string | null | undefined) {
   return {
-    queryKey: statusKey(projectId ?? ''),
+    queryKey: queryKeys.worktreeStatus.ofProject(projectId ?? ''),
     queryFn: () => api.get<WorktreeStatusListDto>(`/api/projects/${projectId}/worktrees/status`),
     enabled: Boolean(projectId),
     staleTime: 15_000,
@@ -101,7 +99,7 @@ export function worktreeCounts(list: WorktreeStatusListDto | undefined): Record<
 
 export function useWorktrees(projectId: string | null | undefined) {
   return useQuery({
-    queryKey: worktreesKey(projectId ?? ''),
+    queryKey: queryKeys.worktrees.ofProject(projectId ?? ''),
     queryFn: () => api.get<WorktreeDto[]>(`/api/projects/${projectId}/worktrees`),
     enabled: Boolean(projectId),
     staleTime: 15_000,
@@ -114,15 +112,15 @@ export function useCreateWorktree(projectId: string) {
     mutationFn: (input: { name: string; baseRef: string }) =>
       api.post<WorktreeDto>(`/api/projects/${projectId}/worktrees`, input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: worktreesKey(projectId) })
-      void queryClient.invalidateQueries({ queryKey: statusKey(projectId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.worktrees.ofProject(projectId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.ofProject(projectId) })
     },
   })
 }
 
 export function useBranches(projectId: string | null | undefined) {
   return useQuery({
-    queryKey: ['branches', projectId],
+    queryKey: queryKeys.branches.ofProject(projectId),
     queryFn: () =>
       api.get<{ branches: string[]; current: string | null }>(
         `/api/projects/${projectId}/branches`,
@@ -139,7 +137,7 @@ export function useKeepWorktreeFiles(projectId: string) {
     mutationFn: (input: { path: string; fingerprint: string }) =>
       api.post<void>(`/api/projects/${projectId}/worktrees/keep`, input),
     // Refused or not, the list shown is outdated or settled: reread it either way.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: statusKey(projectId) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.ofProject(projectId) }),
   })
 }
 
@@ -148,7 +146,7 @@ export function useForgetKeptFiles(projectId: string) {
   return useMutation({
     mutationFn: (path: string) =>
       api.delete<void>(`/api/projects/${projectId}/worktrees/keep?path=${encodeURIComponent(path)}`),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: statusKey(projectId) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.ofProject(projectId) }),
   })
 }
 
@@ -171,11 +169,11 @@ export function useCleanWorktree(projectId: string) {
     mutationFn: (input: { path: string; deleteBranch: boolean; archiveSessions: boolean; stopServices: boolean }) =>
       api.post<WorktreeCleanupResultDto>(`/api/projects/${projectId}/worktrees/cleanup`, input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: worktreesKey(projectId) })
-      void queryClient.invalidateQueries({ queryKey: statusKey(projectId) })
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      void queryClient.invalidateQueries({ queryKey: ['branches'] })
-      void queryClient.invalidateQueries({ queryKey: ['services'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.worktrees.ofProject(projectId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.ofProject(projectId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.branches.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.services.root() })
     },
   })
 }
@@ -214,11 +212,11 @@ export function useBulkCleanWorktrees(projectId: string) {
       } finally {
         setItems(gathered)
         setProgress(null)
-        void queryClient.invalidateQueries({ queryKey: worktreesKey(projectId) })
-        void queryClient.invalidateQueries({ queryKey: statusKey(projectId) })
-        void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-        void queryClient.invalidateQueries({ queryKey: ['branches'] })
-        void queryClient.invalidateQueries({ queryKey: ['services'] })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.worktrees.ofProject(projectId) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.ofProject(projectId) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.branches.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.services.root() })
       }
     },
     [projectId, queryClient],

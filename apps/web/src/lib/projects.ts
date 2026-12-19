@@ -7,12 +7,11 @@ import {
 } from '@sillage/protocol'
 import { ApiRequestError, api } from './api'
 import { translate, translateError } from './i18n'
-
-const PROJECTS_KEY = ['projects']
+import { queryKeys } from './query-keys'
 
 export function useProjects() {
   return useQuery({
-    queryKey: PROJECTS_KEY,
+    queryKey: queryKeys.projects.root(),
     queryFn: () => api.get<ProjectDto[]>('/api/projects'),
     staleTime: 30_000,
   })
@@ -24,7 +23,7 @@ export function useProjects() {
  * Best effort: the project exists either way, and the rail's own entry adds it later.
  */
 async function keepCreatedInRail(queryClient: QueryClient, id: string): Promise<void> {
-  if (!queryClient.getQueryData<ProjectDto[]>(PROJECTS_KEY)?.some((entry) => entry.pinned)) return
+  if (!queryClient.getQueryData<ProjectDto[]>(queryKeys.projects.root())?.some((entry) => entry.pinned)) return
   await api.put(`/api/projects/${id}/pin`, {}).catch(() => undefined)
 }
 
@@ -43,10 +42,10 @@ export function useCreateProject() {
       return project
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
       // The server remembers the parent directory for newly created projects: the next form should
       // offer it without requiring reload.
-      void queryClient.invalidateQueries({ queryKey: ['user-settings'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.userSettings.root() })
     },
   })
 }
@@ -84,7 +83,7 @@ export function useCloneJob(id: string | null) {
         // Once, when the clone lands: a later refetch must not bring back a project taken off the rail.
         const landed = queryClient.getQueryData<CloneJobDto>(['clone', id])?.status !== 'done'
         if (landed && job.projectId) await keepCreatedInRail(queryClient, job.projectId)
-        void queryClient.invalidateQueries({ queryKey: PROJECTS_KEY })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
       }
       return job
     },
@@ -104,23 +103,23 @@ export function useReorderProjects() {
     mutationFn: (ids: string[]) => api.post<{ ok: true }>('/api/projects/order', { ids }),
 
     onMutate: async (ids) => {
-      await queryClient.cancelQueries({ queryKey: PROJECTS_KEY })
-      const previous = queryClient.getQueryData<ProjectDto[]>(PROJECTS_KEY)
+      await queryClient.cancelQueries({ queryKey: queryKeys.projects.root() })
+      const previous = queryClient.getQueryData<ProjectDto[]>(queryKeys.projects.root())
       if (!previous) return { previous }
 
       const byId = new Map(previous.map((entry) => [entry.id, entry]))
       const next = ids.map((id) => byId.get(id)).filter((entry) => entry !== undefined)
-      queryClient.setQueryData(PROJECTS_KEY, next)
+      queryClient.setQueryData(queryKeys.projects.root(), next)
 
       return { previous }
     },
 
     onError: (_error, _ids, context) => {
       // Server rejection: restore the server-known order.
-      if (context?.previous) queryClient.setQueryData(PROJECTS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.projects.root(), context.previous)
     },
 
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() }),
   })
 }
 
@@ -141,10 +140,10 @@ export function useSetPins() {
           : api.delete<{ pinned: boolean }>(`/api/projects/${id}/pin`))),
 
     onMutate: async (pins) => {
-      await queryClient.cancelQueries({ queryKey: PROJECTS_KEY })
-      const previous = queryClient.getQueryData<ProjectDto[]>(PROJECTS_KEY)
+      await queryClient.cancelQueries({ queryKey: queryKeys.projects.root() })
+      const previous = queryClient.getQueryData<ProjectDto[]>(queryKeys.projects.root())
       const next = new Map(pins.map((pin) => [pin.id, pin.pinned]))
-      queryClient.setQueryData<ProjectDto[]>(PROJECTS_KEY, (current) =>
+      queryClient.setQueryData<ProjectDto[]>(queryKeys.projects.root(), (current) =>
         current?.map((entry) => (next.has(entry.id) ? { ...entry, pinned: next.get(entry.id)! } : entry)),
       )
       return { previous }
@@ -153,12 +152,12 @@ export function useSetPins() {
     onError: (_error, pins, context) => {
       // Roll back only the pins: Git status or counters may have changed meanwhile.
       const before = new Map(context?.previous?.map((entry) => [entry.id, entry.pinned]))
-      queryClient.setQueryData<ProjectDto[]>(PROJECTS_KEY, (current) =>
+      queryClient.setQueryData<ProjectDto[]>(queryKeys.projects.root(), (current) =>
         current?.map((entry) => (pins.some((pin) => pin.id === entry.id) && before.has(entry.id) ? { ...entry, pinned: before.get(entry.id)! } : entry)),
       )
     },
 
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() }),
   })
 }
 
@@ -167,7 +166,7 @@ export function useUpdateProject() {
   return useMutation({
     mutationFn: ({ id, ...patch }: { id: string } & Record<string, unknown>) =>
       api.patch<{ ok: true }>(`/api/projects/${id}`, patch),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() }),
   })
 }
 
@@ -236,7 +235,7 @@ export function useSetProjectImage() {
         )
       }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() }),
   })
 }
 
@@ -244,7 +243,7 @@ export function useRemoveProjectImage() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/api/projects/${id}/image`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() }),
   })
 }
 
@@ -252,6 +251,6 @@ export function useDeleteProject() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/api/projects/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() }),
   })
 }

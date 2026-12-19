@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { HostLoginAgent, HostLoginDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * The host sign-in of Codex, Grok and Copilot (Claude's lives in `claude-accounts.ts`). Polled
@@ -17,7 +18,7 @@ export function useHostLogin(agent: HostLoginAgent, enabled = true) {
     queryKey: hostLoginKey(agent),
     queryFn: async () => {
       const status = await api.get<HostLoginDto>(url(agent))
-      if (status.login.state === 'done') void queryClient.invalidateQueries({ queryKey: ['usage'] })
+      if (status.login.state === 'done') void queryClient.invalidateQueries({ queryKey: queryKeys.usage.root() })
       return status
     },
     enabled,

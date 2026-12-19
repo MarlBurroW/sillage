@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
 import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,7 +30,7 @@ async function runnerFixture(t: TestContext, overrides: Partial<RunnerContext> =
     resolveMcpServers: () => ({ servers: [], failures: [] }), skillRoots: () => [],
     emit: (event, native) => { events.push(event); raw.push(native) },
     setStatus: (status) => { statuses.push(status) }, setAgentSessionId: () => {},
-    updateConfig: () => {}, openPermissionRequest: () => randomUUID(), closePermissionRequest: () => {},
+    updateConfig: () => {},
     ...overrides,
   }
   const runner = new GrokRunner(ctx)

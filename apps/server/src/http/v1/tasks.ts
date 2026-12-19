@@ -28,6 +28,7 @@ import { deliverMessage } from '../../conversations/send.js'
 import type { EventLog } from '../../events/event-log.js'
 import { readableProjectsFilter } from '../../projects/access.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
+import { replyToPrompt, type PromptReply } from '../../sessions/prompt-replies.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, notFound } from '../errors.js'
@@ -385,57 +386,30 @@ export function registerTaskRoutes(
     const target = loadTaskForToken(ctx, token, user.id, id)
     assertTokenExecution(token, parseAgentConfig(target.config))
 
-    const pending = log.openPrompts(id).find((prompt) => prompt.requestId === requestId)
-    if (!pending) {
-      throw notFound('reply_request_not_found', 'No open request with this id on this task.')
-    }
-    if (pending.kind !== body.kind) {
-      throw badRequest('reply_kind_mismatch', 'This request is a {kind}, not a {sent}.', {
-        kind: pending.kind,
-        sent: body.kind,
-      })
-    }
-
-    // Use the user ID, as an interface click would: `permission_requests` references
-    // `users.id`, and tokens borrow their owner's identity rather than create another.
-    // The task origin marker already records that an agent is driving it.
+    // Use the user ID, as an interface click would: the journal's `decidedBy` names an account,
+    // and tokens borrow their owner's identity rather than create another. The task origin marker
+    // already records that an agent is driving it.
     const decidedBy = user.id
-    let resolved: boolean
-    switch (body.kind) {
-      case 'permission':
-        resolved = sessions.resolvePermission(id, requestId, {
-          decision: body.decision,
-          scope: body.scope,
-          decidedBy,
-        })
-        break
-      case 'question':
-        resolved = await sessions.answerQuestion(id, requestId, {
-          status: body.status,
-          answers: body.answers,
-          decidedBy,
-        })
-        break
-      case 'plan':
-        resolved = sessions.reviewPlan(id, requestId, {
-          decision: body.decision,
-          followUpMode: body.followUpMode,
-          decidedBy,
-        })
-        break
-      case 'elicitation':
-        resolved = sessions.resolveElicitation(id, requestId, {
-          action: body.action,
-          content: body.content,
-          decidedBy,
-        })
-        break
-    }
+    const reply = ((): PromptReply => {
+      switch (body.kind) {
+        case 'permission': return { kind: 'permission', decision: { decision: body.decision, scope: body.scope, decidedBy } }
+        case 'question': return { kind: 'question', answer: { status: body.status, answers: body.answers, decidedBy } }
+        case 'plan': return { kind: 'plan', review: { decision: body.decision, followUpMode: body.followUpMode, decidedBy } }
+        case 'elicitation': return { kind: 'elicitation', answer: { action: body.action, content: body.content, decidedBy } }
+      }
+    })()
 
-    if (!resolved) {
-      // The journal still says open but the runner has died: use the same response
-      // as the interface routes.
-      throw badRequest('reply_expired', 'This request has expired, the session has ended.')
+    const outcome = await replyToPrompt(log, sessions, id, requestId, reply)
+    if (!outcome.answered) {
+      switch (outcome.reason) {
+        case 'not_open':
+          throw notFound('reply_request_not_found', 'No open request with this id on this task.')
+        case 'other_kind':
+          throw badRequest('reply_kind_mismatch', 'This request is a {kind}, not a {sent}.', { kind: outcome.kind, sent: body.kind })
+        case 'gone':
+          // The journal still says open but the runner has died.
+          throw badRequest('reply_expired', 'This request has expired, the session has ended.')
+      }
     }
     return { ok: true }
   })

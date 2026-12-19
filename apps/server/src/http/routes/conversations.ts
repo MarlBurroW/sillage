@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { readableConversation, readableConversationFilter } from '../../conversations/access.js'
 import { createHash } from 'node:crypto'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
   cards,
@@ -59,7 +59,7 @@ import {
 } from '../../conversations/handoff.js'
 import { conversationMetrics, type UsageSummary } from '../../conversations/metrics.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
-import { conversationsUsage } from '../../pricing/conversation-usage.js'
+import { conversationsUsage, usageSummary } from '../../pricing/conversation-usage.js'
 import type { WebhookService } from '../../webhooks/service.js'
 import { assertWorktreeBelongs } from '../v1/access.js'
 import { advanceCardOnLaunch, assertCardInProject, readCardLink } from '../../board/cards.js'
@@ -68,6 +68,7 @@ import { readWorkflowAgentThread } from '../../agents/claude/workflow-threads.js
 import { resolveConversationCwd } from '../../workspace.js'
 import type { EventLog } from '../../events/event-log.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
+import { replyToPrompt, type PromptReply } from '../../sessions/prompt-replies.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { lenientQueryText, parseQuery, queryFlag } from '../query.js'
@@ -130,7 +131,6 @@ export function conversationToDto(
     lastSeq: row.lastSeq,
     lastNotableSeq: row.lastNotableSeq,
     lastReadSeq,
-    costUsd: row.costUsd,
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
     metrics: conversationMetrics(row, listed.usage),
@@ -558,12 +558,14 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     const conversation = await loadReadable(id, user.id)
+    // Priced like a list row, so the conversation's only cost field says the same in both reads.
     return conversationToDto(
       conversation,
       user.id,
       readCursor(id, user.id),
       readCardLink(ctx, conversation.cardId),
       isFavorite(id, user.id),
+      { ownerName: null, usage: prices ? usageSummary(ctx.db, prices, id) : null },
     )
   })
 
@@ -925,46 +927,35 @@ export function registerConversationRoutes(
     return reply.status(204).send()
   })
 
-  app.post('/api/conversations/:id/permissions/:requestId', async (request) => {
+  /**
+   * The four prompt kinds share one answer path (`replyToPrompt`) and one refusal: a prompt that is
+   * no longer pending, whatever the reason (never opened, answered, expired with its session, of
+   * another kind, or refused by the CLI), is 400 `prompt_expired`. They used to differ: a
+   * permission answered 404 `permission_request_not_found` or 400 `permission_expired`, the others
+   * 400 with a code of their own. Sessions may stop between rendering and clicking: the card then
+   * says so rather than wait for a response that will never arrive.
+   */
+  const answerPrompt = async (request: FastifyRequest, reply: (userId: string) => PromptReply): Promise<{ ok: true }> => {
     const user = requireUser(request)
     const { id, requestId } = request.params as { id: string; requestId: string }
+    const answer = reply(user.id)
+    await loadWritable(id, user.id)
+
+    const outcome = await replyToPrompt(log, sessions, id, requestId, answer)
+    if (!outcome.answered) throw badRequest('prompt_expired', 'This request is no longer awaiting an answer.', { kind: answer.kind })
+    return { ok: true }
+  }
+
+  app.post('/api/conversations/:id/permissions/:requestId', async (request) => answerPrompt(request, (decidedBy) => {
     const body = permissionDecisionBodySchema.parse(request.body)
-    await loadWritable(id, user.id)
+    return { kind: 'permission', decision: { decision: body.decision, scope: body.scope, decidedBy } }
+  }))
 
-    if (!sessions.hasPendingPermission(id, requestId)) {
-      throw notFound('permission_request_not_found', 'Permission request not found.')
-    }
-
-    const resolved = sessions.resolvePermission(id, requestId, {
-      decision: body.decision,
-      scope: body.scope,
-      decidedBy: user.id,
-    })
-    if (!resolved) {
-      // Sessions may stop between rendering and clicking: say so explicitly rather
-      // than leave the UI waiting for a response that will never arrive.
-      throw badRequest('permission_expired', 'This request has expired, the session has ended.')
-    }
-    return { ok: true }
-  })
-
-  /** Answers an agent question. Unlike permissions, state lives only in the runner: the journal retains its trace, and requests no longer pending there have nobody listening. */
-  app.post('/api/conversations/:id/questions/:requestId', async (request) => {
-    const user = requireUser(request)
-    const { id, requestId } = request.params as { id: string; requestId: string }
+  /** Answers an agent question, including one that does not block the turn and outlives it. */
+  app.post('/api/conversations/:id/questions/:requestId', async (request) => answerPrompt(request, (decidedBy) => {
     const body = questionAnswerBodySchema.parse(request.body)
-    await loadWritable(id, user.id)
-
-    const answered = await sessions.answerQuestion(id, requestId, {
-      status: body.status,
-      answers: body.answers,
-      decidedBy: user.id,
-    })
-    if (!answered) {
-      throw badRequest('question_expired', 'This question is no longer awaiting an answer.')
-    }
-    return { ok: true }
-  })
+    return { kind: 'question', answer: { status: body.status, answers: body.answers, decidedBy } }
+  }))
 
   /** Removes a queued message not yet sent to the CLI. */
   app.delete('/api/conversations/:id/queue/:queueId', async (request, reply) => {
@@ -1007,37 +998,13 @@ export function registerConversationRoutes(
     return reply.status(202).send({ accepted: true })
   })
 
-  app.post('/api/conversations/:id/elicitations/:requestId', async (request) => {
-    const user = requireUser(request)
-    const { id, requestId } = request.params as { id: string; requestId: string }
+  app.post('/api/conversations/:id/elicitations/:requestId', async (request) => answerPrompt(request, (decidedBy) => {
     const body = elicitationAnswerBodySchema.parse(request.body)
-    await loadWritable(id, user.id)
+    return { kind: 'elicitation', answer: { action: body.action, content: body.content, decidedBy } }
+  }))
 
-    const resolved = sessions.resolveElicitation(id, requestId, {
-      action: body.action,
-      content: body.content,
-      decidedBy: user.id,
-    })
-    if (!resolved) {
-      throw badRequest('elicitation_expired', 'This request is no longer awaiting an answer.')
-    }
-    return { ok: true }
-  })
-
-  app.post('/api/conversations/:id/plans/:requestId', async (request) => {
-    const user = requireUser(request)
-    const { id, requestId } = request.params as { id: string; requestId: string }
+  app.post('/api/conversations/:id/plans/:requestId', async (request) => answerPrompt(request, (decidedBy) => {
     const body = planDecisionBodySchema.parse(request.body)
-    await loadWritable(id, user.id)
-
-    const reviewed = sessions.reviewPlan(id, requestId, {
-      decision: body.decision,
-      followUpMode: body.followUpMode,
-      decidedBy: user.id,
-    })
-    if (!reviewed) {
-      throw badRequest('plan_expired', 'This plan is no longer awaiting a decision.')
-    }
-    return { ok: true }
-  })
+    return { kind: 'plan', review: { decision: body.decision, followUpMode: body.followUpMode, decidedBy } }
+  }))
 }

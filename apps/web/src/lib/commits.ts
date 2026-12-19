@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { CommitDiffDto, CommitListDto } from '@sillage/protocol'
 import { api } from './api'
 import { workspaceApiBase, type WorkspaceScope } from './workspace-scope'
+import { queryKeys } from './query-keys'
 
 /** Initial commit batch size and subsequent load step. */
 export const COMMIT_PAGE = 30
@@ -13,7 +14,7 @@ export const COMMIT_PAGE = 30
  */
 export function useCommits(scope: WorkspaceScope, limit: number, all = false) {
   return useQuery({
-    queryKey: ['commits', scope, limit, all],
+    queryKey: queryKeys.commits.list(scope, limit, all),
     // Loading more must neither empty the graph nor lose reading position.
     placeholderData: (previous, query) =>
       query?.queryKey[1] === scope && query.queryKey[3] === all ? previous : undefined,

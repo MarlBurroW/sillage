@@ -83,8 +83,9 @@ export function AgentsStep({ nav, profile, isAdmin, state, setAnswers }: StepPro
         {availability && rows.length === 0 ? <p className="text-sm text-ink-faint">{t('onboarding.agents.none')}</p> : null}
       </div>
 
-      {/* The step's button opens the welcome conversation with one of them: which, when there is a choice. */}
-      {welcome.agent && welcome.agents.length > 1 ? (
+      {/* The step's button opens the welcome conversation with one of them: which, when there is a
+          choice. Shown once the sign-in readings are in, since they reorder the list and its default. */}
+      {welcome.ready && welcome.agent && welcome.agents.length > 1 ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-4 py-3" data-onboarding-welcome-agent>
           <span className="flex min-w-0 flex-1 basis-48 items-center gap-1 text-sm font-semibold text-ink">
             {t('onboarding.agents.welcome')}

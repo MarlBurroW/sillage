@@ -241,8 +241,8 @@ export class WebhookService {
 
   /** Nobody answered before the deadline: reject requests, interrupt to release session capacity, and notify callers. 'As long as needed' suits humans returning to screens; machine callers may never return. */
   private async expireReply(conversationId: string, requestId: string): Promise<void> {
-    // Null like `expireAll`: nobody decided, and `permission_requests.decided_by`
-    // references `users.id`, so any other value violates its constraint.
+    // Null like `expireAll`: nobody decided, and the journal's `decidedBy` names an account,
+    // never a deadline.
     const decidedBy = null
     const refused =
       this.sessions.resolvePermission(conversationId, requestId, {

@@ -79,8 +79,8 @@ export interface ContractFixture {
   announcedTurns?: boolean
 }
 
-/** Where the runner's journal, status and permission cards go: the contract records them. */
-export type ContractContext = Pick<RunnerContext, 'conversationId' | 'emit' | 'setStatus' | 'openPermissionRequest' | 'closePermissionRequest'>
+/** Where the runner's journal and status go: the contract records them. */
+export type ContractContext = Pick<RunnerContext, 'conversationId' | 'emit' | 'setStatus'>
 
 /** Starts a kind's runner on its fixture with the contract's context merged into its own. */
 export type ContractDrive = (ctx: ContractContext, t: TestContext) => Promise<ContractFixture>
@@ -151,8 +151,6 @@ export function runnerContract(kind: RunnerKind, drive: ContractDrive): (t: Test
         status = next
         if (next === 'idle' && queue.length > 0) setImmediate(flush)
       },
-      openPermissionRequest: () => randomUUID(),
-      closePermissionRequest: () => {},
     }
 
     const graceCap = TurnLifecycle.graceCapMs

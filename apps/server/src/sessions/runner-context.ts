@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import { eq, sql } from 'drizzle-orm'
-import { conversationBrowserProfiles, conversationHandoffs, conversations, permissionRequests, projects, scheduledTasks, users, type ConversationRow, type Db } from '@sillage/db'
+import { eq } from 'drizzle-orm'
+import { conversationBrowserProfiles, conversationHandoffs, conversations, projects, scheduledTasks, users, type ConversationRow, type Db } from '@sillage/db'
 import {
   disabledSillageTools,
   featureOn,
@@ -398,6 +397,9 @@ export class RunnerContextFactory {
       workTrees: () => conversation.projectId ? linkedWorktreePaths(this.db, conversationId, conversation.projectId) : [],
       resumeSessionId: conversation.agentSessionId,
 
+      // What an event means for the conversation row (model, context, cost, tokens, turn count) is
+      // written by the append itself, in the journal's transaction (`projectConversationRow`).
+      // What remains here are effects on processes and services that live outside the database.
       emit: (event: SillageEvent, raw?: unknown, rawFormat?: string) => {
         if (superseded()) return
         const entry = this.log.append(conversationId, event, raw, rawFormat ?? adapter.rawFormat)
@@ -415,28 +417,6 @@ export class RunnerContextFactory {
         if (event.type === 'loops.updated') {
           this.hooks.setActivity(conversationId, { loops: event.loops.length })
         }
-        // CLIs reemit initialization on live model changes:
-        // retain the latest value for reads after sessions cool.
-        if (event.type === 'session.started') {
-          this.db
-            .update(conversations)
-            .set({ model: event.model })
-            .where(eq(conversations.id, conversationId))
-            .run()
-        }
-        // Not every usage update includes context: without this guard, the first missing
-        // value would erase the only known figure.
-        if (event.type === 'usage.updated' && event.context) {
-          this.db
-            .update(conversations)
-            .set({
-              contextUsedTokens: event.context.usedTokens,
-              contextMaxTokens: event.context.maxTokens,
-              contextCompactTokens: event.context.autoCompactTokens ?? null,
-            })
-            .where(eq(conversations.id, conversationId))
-            .run()
-        }
         if (event.type === 'file.edited') {
           this.hooks.markEdited(conversationId, event.path)
         }
@@ -445,33 +425,10 @@ export class RunnerContextFactory {
         if (event.type === 'turn.completed' || event.type === 'session.ended') {
           this.hooks.closeCheckpoint(conversationId)
         }
-        if (event.type === 'usage.consumed') {
-          this.db
-            .update(conversations)
-            .set({
-              costUsd: sql`${conversations.costUsd} + ${event.costUsd}`,
-              inputTokens: sql`${conversations.inputTokens} + ${event.inputTokens}`,
-              outputTokens: sql`${conversations.outputTokens} + ${event.outputTokens}`,
-            })
-            .where(eq(conversations.id, conversationId))
-            .run()
-        }
         if (event.type === 'turn.completed') {
-          this.log.refreshTurnCount(conversationId)
           // CLIs summarize sessions only after turns finish,
           // the first moment useful titles exist.
           detach(this.hooks.adoptSuggestedTitle(conversationId), 'title adoption')
-          // SQL increments rather than memory additions: `conversation` was read at runner
-          // creation, so reusing it would overwrite previous turns.
-          this.db
-            .update(conversations)
-            .set({
-              costUsd: sql`${conversations.costUsd} + ${event.costUsd}`,
-              inputTokens: sql`${conversations.inputTokens} + ${event.inputTokens}`,
-              outputTokens: sql`${conversations.outputTokens} + ${event.outputTokens}`,
-            })
-            .where(eq(conversations.id, conversationId))
-            .run()
         }
       },
 
@@ -499,45 +456,6 @@ export class RunnerContextFactory {
 
       // The welcome conversation never asks: Sillage's tools run, the rest is refused.
       ...(conversation.welcome ? { autoPermission: welcomeToolDecision } : {}),
-
-      openPermissionRequest: (toolName, input) => {
-        const id = randomUUID()
-        const current = this.db
-          .select({ lastSeq: conversations.lastSeq })
-          .from(conversations)
-          .where(eq(conversations.id, conversationId))
-          .get()
-
-        this.db
-          .insert(permissionRequests)
-          .values({
-            id,
-            conversationId,
-            seq: (current?.lastSeq ?? 0) + 1,
-            toolName,
-            input: JSON.stringify(input),
-            status: 'pending',
-            decisionScope: null,
-            decidedBy: null,
-            createdAt: Date.now(),
-            decidedAt: null,
-          })
-          .run()
-        return id
-      },
-
-      closePermissionRequest: (requestId, decision) => {
-        this.db
-          .update(permissionRequests)
-          .set({
-            status: decision.decision === 'allowed' ? 'allowed' : 'denied',
-            decisionScope: decision.scope,
-            decidedBy: decision.decidedBy,
-            decidedAt: Date.now(),
-          })
-          .where(eq(permissionRequests.id, requestId))
-          .run()
-      },
     }
   }
 }

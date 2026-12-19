@@ -21,7 +21,6 @@ const runner = new CodexRunner({
     sandbox: 'read-only', askForApproval: 'never', sillageMcp: false },
   projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null, resolveMcpServers: () => ({ servers: [], failures: [] }), skillRoots: () => [],
   setAgentSessionId: () => {}, updateConfig: () => {},
-  openPermissionRequest: () => 'probe-permission', closePermissionRequest: () => {},
   setStatus: (status) => { console.log(`status: ${status}`) },
   emit: (event) => {
     events.push(event)

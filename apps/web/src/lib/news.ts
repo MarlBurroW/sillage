@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { foldForMatch, type NewsArticle, type NewsDto, type NewsFeed, type NewsPreferences, type UserSettingsDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 export function useNews(enabled = true) {
   return useQuery({
-    queryKey: ['news'],
+    queryKey: queryKeys.news.root(),
     queryFn: () => api.get<NewsDto>('/api/news'),
     enabled,
     refetchInterval: (query) => query.state.data?.sources.some((s) => s.checkedAt === null) ? 5000 : 60000,
@@ -16,8 +17,8 @@ export function useUpdateNews() {
   return useMutation({
     mutationFn: (prefs: NewsPreferences) => api.put<UserSettingsDto>('/api/me/news', prefs),
     onSuccess: (settings) => {
-      client.setQueryData(['user-settings'], settings)
-      void client.invalidateQueries({ queryKey: ['news'] })
+      client.setQueryData(queryKeys.userSettings.root(), settings)
+      void client.invalidateQueries({ queryKey: queryKeys.news.root() })
     },
   })
 }

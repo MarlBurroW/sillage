@@ -4,13 +4,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { AgentConfig, ConversationStatus, SillageEvent } from '@sillage/protocol'
 import { applyEvent, emptyChatState, isAwaitingUser, type ChatState } from './chat-fold'
 import { fetchJournal, type JournalPage } from './conversations'
-import { agentAccountsKey } from './agent-accounts'
 import { wsClient } from './ws-client'
 import { translate } from './i18n'
 import { ApiRequestError } from './api'
 import { fetchThreadPage, mergeThreadPage } from './thread-pages'
 import { retainedBytes, JOURNAL_CACHE_BYTES, JOURNAL_CACHE_IDLE_MS } from './cache-budget'
 import { atNextBeat, leaveBeat } from './thread-beat'
+import { queryKeys } from './query-keys'
 
 interface JournalSnapshot {
   state: ChatState
@@ -237,9 +237,9 @@ export function useChatStream(
           // and `mergeThreadPage` drops the rare duplicate when an omitted old message reappears.
           pending.push({ seq, ts, event })
           if (event.type === 'agent.notice' && event.code === 'antigravity_account_signed_out') {
-            void queryClient.invalidateQueries({ queryKey: agentAccountsKey('antigravity') })
-            void queryClient.invalidateQueries({ queryKey: ['agents', 'antigravity'] })
-            void queryClient.invalidateQueries({ queryKey: ['usage', 'antigravity'] })
+            void queryClient.invalidateQueries({ queryKey: queryKeys.agentAccounts.ofAgent('antigravity') })
+            void queryClient.invalidateQueries({ queryKey: queryKeys.agents.ofAgent('antigravity') })
+            void queryClient.invalidateQueries({ queryKey: queryKeys.usage.ofAgent('antigravity') })
           }
           atNextBeat(flush)
         },
@@ -252,8 +252,8 @@ export function useChatStream(
         onTitle: () => {
           if (!live.active || signal.aborted) return
           // The title belongs to the conversation row, not the log: reread both sidebar and header.
-          void queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] })
-          void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(conversationId) })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
         },
         onCatchupNeeded: () => {
           if (live.active) void loadFromRest()

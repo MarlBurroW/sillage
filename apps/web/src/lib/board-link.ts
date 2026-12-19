@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BoardLinkSettings, BoardLinkStateDto, CardDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 const linkKey = (projectId: string) => ['board-link', projectId]
 
@@ -20,9 +21,9 @@ export function useBoardLink(projectId: string | undefined) {
 
 /** Data synchronization may change: cards, threads, and counts. */
 function invalidateBoard(queryClient: ReturnType<typeof useQueryClient>, projectId: string) {
-  void queryClient.invalidateQueries({ queryKey: ['cards', projectId] })
-  void queryClient.invalidateQueries({ queryKey: ['card-notes'] })
-  void queryClient.invalidateQueries({ queryKey: ['projects'] })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.cardNotes.root() })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
 }
 
 export function useSaveBoardLink(projectId: string) {

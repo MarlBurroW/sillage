@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AgentKind, ClaudeSessionsDto, ClaudeSyncDto, ConversationDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * Claude Code disk sessions for the project directory not yet linked to conversations. CLI and
@@ -21,7 +22,7 @@ export function useImportCliSession(projectId: string, agent: AgentKind = 'claud
     mutationFn: (sessionId: string) =>
       api.post<ConversationDto>(`/api/projects/${projectId}/${agent}-sessions/${sessionId}/import${account ? `?account=${encodeURIComponent(account)}` : ''}`),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
       void queryClient.invalidateQueries({ queryKey: ['cli-sessions', projectId, agent, account] })
     },
   })

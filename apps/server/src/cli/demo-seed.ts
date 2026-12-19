@@ -14,7 +14,6 @@ import {
   conversations,
   conversationReads,
   events,
-  permissionRequests,
   mcpServers,
   scheduledRuns,
   scheduledTasks,
@@ -494,7 +493,6 @@ async function main(): Promise<void> {
   // Idempotent: recreate from scratch each run because instances are disposable.
   await db.delete(events)
   await db.delete(turnUsage)
-  await db.delete(permissionRequests)
   await db.delete(conversationReads)
   await db.delete(cardNotes)
   await db.delete(cardRefs)
@@ -1902,21 +1900,6 @@ Check the installed CLIs against their latest releases: run \`claude --version\`
       summary: null,
     })),
   )
-
-  // Pending permission request in server-produced form.
-  const settingsConversation = await db.select().from(conversations)
-  const settingsRow = settingsConversation.find((c) => c.title === 'Refactor settings storage')
-  if (settingsRow) {
-    await db.insert(permissionRequests).values({
-      id: permissionRequestId,
-      conversationId: settingsRow.id,
-      seq: settingsRow.lastSeq,
-      toolName: 'Bash',
-      input: JSON.stringify({ command: 'node scripts/migrate-settings.mjs --dry-run' }),
-      status: 'pending',
-      createdAt: now - 16000,
-    })
-  }
 
   // Session note on the active work card.
   await db.insert(cardNotes).values({

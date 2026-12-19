@@ -4,6 +4,7 @@ import { setting, type SettingChoice } from '../ComposerSettings'
 import {
   CLI_DEFAULT_CHOICE,
   accountGroups,
+  accountSegments,
   effortGroups,
   effortSegments,
   modelGroup,
@@ -98,6 +99,7 @@ export function copilotSettings(ctx: SettingsContext<CopilotConfig>): SettingsMo
     modelSegment(ctx),
     ...effortSegments(ctx),
     ...(routed && config.autoTier ? [segment(t, 'autoTier', tierList, config.autoTier)] : []),
+    ...accountSegments(ctx),
     ...(config.mode !== 'agent' ? [segment(t, 'mode', modeList, config.mode)] : []),
     segment(t, 'permission', permissionList, config.allowAll),
   ]

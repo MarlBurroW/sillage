@@ -6,10 +6,10 @@ import { IconButton } from '../ui'
 import { UsagePanel } from '../chat/UsagePanel'
 import { StatusLine } from '../chat/status-bar/StatusBar'
 import { useTranslate } from '../../lib/i18n'
-import { QUOTAS_KEY } from '../../lib/quotas'
 import { useWallIndicators } from '../../lib/wall-indicators'
 import { useIndicatorPieces, type IndicatorPlace } from './indicator-pieces'
 import { WallIndicatorSettings } from './WallIndicatorSettings'
+import { queryKeys } from '../../lib/query-keys'
 
 /**
  * The band of indicators above the wall: what the account can still spend and what the machine
@@ -43,7 +43,7 @@ export function WallIndicators() {
             if (next) return
             setUsage(null)
             // The panel may just have read the account: the band shows it without waiting for its poll.
-            void queryClient.invalidateQueries({ queryKey: QUOTAS_KEY })
+            void queryClient.invalidateQueries({ queryKey: queryKeys.quotas.root() })
           }} />
       ) : null}
       <WallIndicatorSettings open={configuring} onOpenChange={setConfiguring} />

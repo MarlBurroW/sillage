@@ -3,12 +3,10 @@ import type { ProjectContributors, ReleaseHistory, UpdateStatus, VersionInfo } f
 import { api } from './api'
 import { useDesktopUpdate } from './desktop-updates'
 import { useCurrentUser } from './session'
-
-const VERSION_KEY = ['system', 'version']
-const UPDATE_KEY = ['system', 'update']
+import { queryKeys } from './query-keys'
 
 const versionQuery = {
-  queryKey: VERSION_KEY,
+  queryKey: queryKeys.system.version(),
   queryFn: () => api.get<VersionInfo>('/api/system/version'),
   // The server already caches GitHub replies for an hour: avoid requesting on every settings navigation.
   staleTime: 30 * 60 * 1000,
@@ -21,7 +19,7 @@ export function useVersionInfo() {
 /** Every recent release with its notes, for the release notes page only: the payload is the bodies. */
 export function useReleaseHistory() {
   return useQuery({
-    queryKey: ['system', 'releases'],
+    queryKey: queryKeys.system.releases(),
     queryFn: () => api.get<ReleaseHistory>('/api/system/releases'),
     staleTime: versionQuery.staleTime,
   })
@@ -51,7 +49,7 @@ export function useRefreshVersionInfo() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.get<VersionInfo>('/api/system/version?refresh=1'),
-    onSuccess: (info) => queryClient.setQueryData(VERSION_KEY, info),
+    onSuccess: (info) => queryClient.setQueryData(queryKeys.system.version(), info),
   })
 }
 
@@ -59,14 +57,14 @@ export function useStartUpdate() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.post<UpdateStatus>('/api/system/update'),
-    onSuccess: (status) => queryClient.setQueryData(UPDATE_KEY, status),
+    onSuccess: (status) => queryClient.setQueryData(queryKeys.system.update(), status),
   })
 }
 
 /** Poll an ongoing update: server restart severs persistent connections, while polling naturally survives. */
 export function useUpdateStatus(enabled: boolean) {
   return useQuery({
-    queryKey: UPDATE_KEY,
+    queryKey: queryKeys.system.update(),
     queryFn: () => api.get<UpdateStatus>('/api/system/update/status'),
     enabled,
     refetchInterval: 1000,
@@ -78,7 +76,7 @@ export function useUpdateStatus(enabled: boolean) {
 
 export function useProjectContributors() {
   return useQuery({
-    queryKey: ['system', 'contributors'],
+    queryKey: queryKeys.system.contributors(),
     queryFn: () => api.get<ProjectContributors>('/api/system/contributors'),
     staleTime: versionQuery.staleTime,
   })

@@ -35,7 +35,7 @@ async function harness(t: TestContext) {
   t.after(() => board.stop())
   const told = (conversationId: string, rateLimit: Extract<SillageEvent, { type: 'usage.updated' }>['rateLimit']) =>
     log.append(conversationId, { type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, rateLimit })
-  return { db, board, told }
+  return { db, log, board, told }
 }
 
 const read = (agent: AgentUsage['agent'], fetchedAt: number, windows: AgentUsage['windows']): AgentUsage =>
@@ -149,4 +149,11 @@ test('the route lists the CLI logins and only the asker’s own subscriptions', 
     ['codex', 'work', 'Travail', 'free'],
   ])
   assert.equal(subjects[2]?.usage?.windows[0]?.utilization, 0.5)
+})
+
+test('an imported transcript tells the board nothing: its rate limits are history', async (t) => {
+  const { board, log } = await harness(t)
+  log.appendBatch('on-pro', [{ ts: Date.now(), event: { type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0,
+    rateLimit: { type: 'five_hour', status: 'rejected', utilization: 1, resetsAt: 9_000_000_000_000 } } }])
+  assert.equal(board.reading('claude', 'pro').usage, null)
 })

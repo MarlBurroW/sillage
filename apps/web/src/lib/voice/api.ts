@@ -16,11 +16,11 @@ import {
   type VoiceTarget,
 } from '@sillage/protocol'
 import { api, ApiRequestError } from '../api'
-import { APP_SETTINGS_KEY, useAppSettings } from '../app-settings'
+import { useAppSettings } from '../app-settings'
 import { locale, translate, translateError } from '../i18n'
-import { SECRETS_KEY } from '../secrets'
 import { useSpokenLanguage, useUserSettings } from '../user-settings'
 import type { SpeechRequest, SpeechSink } from './speaker'
+import { queryKeys } from '../query-keys'
 
 /** Everything a voice conversation runs on: the account's preferences over the instance's providers. */
 export interface VoiceSetup {
@@ -133,8 +133,8 @@ export function useUpdateVoice() {
       }
     },
     onSuccess: (voice) => {
-      queryClient.setQueryData<AppSettingsDto>(APP_SETTINGS_KEY, (previous) => previous && { ...previous, voice })
-      return Promise.all([SECRETS_KEY, ['voices']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+      queryClient.setQueryData<AppSettingsDto>(queryKeys.appSettings.root(), (previous) => previous && { ...previous, voice })
+      return Promise.all([queryKeys.secrets.root(), ['voices']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
     },
   })
 }

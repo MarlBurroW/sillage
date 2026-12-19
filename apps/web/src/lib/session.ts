@@ -2,12 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CurrentUser } from '@sillage/protocol'
 import { ApiRequestError, api } from './api'
 import { forgetDrafts } from './editor-documents'
-
-export const ME_KEY = ['auth', 'me']
+import { queryKeys } from './query-keys'
 
 export function useCurrentUser() {
   return useQuery({
-    queryKey: ME_KEY,
+    queryKey: queryKeys.auth.me(),
     queryFn: async () => {
       try {
         return await api.get<CurrentUser>('/api/auth/me')
@@ -28,9 +27,9 @@ export function useLogin() {
     mutationFn: (credentials: { username: string; password: string }) =>
       api.post<CurrentUser>('/api/auth/login', credentials),
     onSuccess: (user) => {
-      queryClient.setQueryData(ME_KEY, user)
+      queryClient.setQueryData(queryKeys.auth.me(), user)
       // Loaded anonymously for the login page, the instance lacks fields reserved for signed-in users.
-      void queryClient.invalidateQueries({ queryKey: ['system', 'instance'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.system.instance() })
     },
   })
 }
@@ -40,7 +39,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api.post<void>('/api/auth/logout'),
     onSuccess: () => {
-      const user = queryClient.getQueryData<CurrentUser | null>(ME_KEY)
+      const user = queryClient.getQueryData<CurrentUser | null>(queryKeys.auth.me())
       if (user) forgetDrafts(user.id)
       /*
        * Set logged-out state on the still-live session query. `queryClient.clear()` would remove it
@@ -49,8 +48,8 @@ export function useLogout() {
        * everything else so logging into another account cannot briefly show the previous account's
        * projects and conversations.
        */
-      queryClient.setQueryData(ME_KEY, null)
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] })
+      queryClient.setQueryData(queryKeys.auth.me(), null)
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== queryKeys.auth.root()[0] })
     },
   })
 }

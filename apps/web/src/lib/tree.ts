@@ -4,6 +4,7 @@ import type { ContentSearchDto, TreeListingDto, TreeSearchDto } from '@sillage/p
 import { api } from './api'
 import { workspaceApiBase, type WorkspaceScope } from './workspace-scope'
 import { wsClient } from './ws-client'
+import { queryKeys } from './query-keys'
 
 /**
  * One workspace tree level. Query per expanded directory rather than the entire tree:
@@ -20,7 +21,7 @@ export function useTreeLevel(scope: WorkspaceScope, path: string, enabled: boole
   }, [scope, path, enabled])
 
   return useQuery({
-    queryKey: ['tree', scope, path],
+    queryKey: queryKeys.tree.directory(scope, path),
     queryFn: () =>
       api.get<TreeListingDto>(`${workspaceApiBase(scope)}/tree?path=${encodeURIComponent(path)}`),
     enabled,
@@ -46,7 +47,7 @@ export function useTreeSync(scope: WorkspaceScope): void {
         if (changed !== scope) return
         const parts = path ? path.split('/') : []
         for (let depth = parts.length; depth >= 0; depth -= 1) {
-          void queryClient.invalidateQueries({ queryKey: ['tree', scope, parts.slice(0, depth).join('/')], exact: true })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.tree.directory(scope, parts.slice(0, depth).join('/')), exact: true })
         }
       }),
     [queryClient, scope],
@@ -65,7 +66,7 @@ export function useFileSearch(scope: WorkspaceScope, query: string, { keepPrevio
   const trimmed = query.trim()
   return useQuery({
     placeholderData: keepPrevious ? keepPreviousData : undefined,
-    queryKey: ['tree-search', scope, trimmed],
+    queryKey: queryKeys.treeSearch.query(scope, trimmed),
     queryFn: () =>
       api.get<TreeSearchDto>(
         `${workspaceApiBase(scope)}/tree/search?q=${encodeURIComponent(trimmed)}`,
@@ -92,9 +93,9 @@ export function useContentSearch(scope: WorkspaceScope, query: string) {
 export function useRefreshTree(scope: WorkspaceScope): () => void {
   const queryClient = useQueryClient()
   return useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: ['tree', scope] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.tree.ofScope(scope) })
     // Search has a separate query and expiry: otherwise refresh leaves deleted files in results.
-    void queryClient.invalidateQueries({ queryKey: ['tree-search', scope] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.treeSearch.ofScope(scope) })
     void queryClient.invalidateQueries({ queryKey: ['tree-content', scope] })
   }, [queryClient, scope])
 }

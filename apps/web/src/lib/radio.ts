@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { RadioStationDto, UserSettingsDto } from '@sillage/protocol'
 import { useSyncExternalStore } from 'react'
 import { api } from './api'
-import { USER_SETTINGS_KEY } from './user-settings'
+import { queryKeys } from './query-keys'
 
 /**
  * - tuning: switched on, the stream has not started yet;
@@ -53,7 +53,7 @@ export function useUpdateRadioUrl() {
   return useMutation({
     mutationFn: (radioUrl: string | null) => api.patch<UserSettingsDto>('/api/me/settings', { radioUrl }),
     onSuccess: (settings) => {
-      queryClient.setQueryData(USER_SETTINGS_KEY, settings)
+      queryClient.setQueryData(queryKeys.userSettings.root(), settings)
       void queryClient.invalidateQueries({ queryKey: STATION_KEY })
     },
   })

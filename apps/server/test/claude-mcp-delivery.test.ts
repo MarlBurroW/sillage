@@ -42,7 +42,7 @@ async function setup(t: TestContext, options: { cliVersion?: string | null; env?
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
     resolveMcpServers: () => ({ servers: [server], failures: [] }), skillRoots: () => [],
     emit: (event) => events.push(event), setStatus: () => {}, setAgentSessionId: () => {},
-    updateConfig: () => {}, openPermissionRequest: () => 'permission', closePermissionRequest: () => {},
+    updateConfig: () => {},
   }
   const runner = new ClaudeRunner(ctx, (model) => model, async () => options.cliVersion ?? null)
   t.after(async () => { await runner.stop(); await rm(cwd, { recursive: true, force: true }) })

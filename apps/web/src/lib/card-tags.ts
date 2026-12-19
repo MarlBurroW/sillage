@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CardTagCatalogDto } from '@sillage/protocol'
 import { api } from './api'
-
-const tagsKey = (projectId: string) => ['card-tags', projectId]
+import { queryKeys } from './query-keys'
 
 /**
  * Project tag catalog. Agents add tags while working, so it refreshes like the board does rather
@@ -10,7 +9,7 @@ const tagsKey = (projectId: string) => ['card-tags', projectId]
  */
 export function useCardTags(projectId: string | undefined) {
   return useQuery({
-    queryKey: tagsKey(projectId ?? ''),
+    queryKey: queryKeys.cardTags.ofProject(projectId ?? ''),
     queryFn: () => api.get<CardTagCatalogDto>(`/api/projects/${projectId}/card-tags`),
     enabled: Boolean(projectId),
     staleTime: 15_000,
@@ -26,8 +25,8 @@ function useCatalogMutation<T>(projectId: string, request: (input: T) => Promise
   return useMutation({
     mutationFn: request,
     onSuccess: (catalog) => {
-      queryClient.setQueryData(tagsKey(projectId), catalog)
-      void queryClient.invalidateQueries({ queryKey: ['cards', projectId] })
+      queryClient.setQueryData(queryKeys.cardTags.ofProject(projectId), catalog)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
     },
   })
 }

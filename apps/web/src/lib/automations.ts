@@ -13,7 +13,7 @@ import type {
 } from '@sillage/protocol'
 import { api } from './api'
 import type { MessageKey, MessageParams } from './i18n'
-import { SCHEDULES_KEY } from './schedules'
+import { queryKeys } from './query-keys'
 
 /**
  * Automation webhook: call log, settings, and secret. Task details (name, CLI, prompt) use
@@ -54,7 +54,7 @@ export function useRotateWebhook(taskId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.post<{ webhook: WebhookAutomationDto; secret: string }>(`/api/schedules/${taskId}/webhook/rotate`),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: SCHEDULES_KEY }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() }),
   })
 }
 
@@ -62,7 +62,7 @@ export function useUpdateWebhook(taskId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (patch: Partial<WebhookSettings>) => api.patch<WebhookAutomationDto>(`/api/schedules/${taskId}/webhook`, patch),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: SCHEDULES_KEY }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() }),
   })
 }
 
@@ -73,7 +73,7 @@ export function useReplayDelivery(taskId: string) {
       api.post<{ delivery?: string; verdict: string }>(`/api/schedules/${taskId}/webhook/replay`, { deliveryId }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: deliveriesKey(taskId) })
-      void queryClient.invalidateQueries({ queryKey: SCHEDULES_KEY })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() })
     },
   })
 }

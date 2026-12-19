@@ -1,6 +1,7 @@
 import { ThreadProjection } from './thread-projection.js'
 import { EventEmitter } from 'node:events'
 import { and, asc, desc, eq, gt, inArray, lte, notInArray, sql } from 'drizzle-orm'
+import type { SQLiteUpdateSetSource } from 'drizzle-orm/sqlite-core'
 import { LIFECYCLE_EVENT_TYPES, conversationPaths, conversations, events, journalMedia, lifecycleEvents, writeTransaction, type Db, type Tx } from '@sillage/db'
 import {
   sillageEventSchema,
@@ -22,7 +23,7 @@ import { touchedPaths } from './touched-paths.js'
 import { restoreMedia, type JournalMedia } from './journal-media.js'
 import { messageExcerpt, plainExcerpt } from '../conversations/excerpt.js'
 
-/** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. `seq` strictly increases per conversation but may have gaps after delta compaction: always read `seq > cursor`, never assume increments. */
+/** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. Stored `seq` runs from 1 without gaps: every write below takes `lastSeq + 1` onward in the transaction that inserts the rows, and nothing deletes a single event. Replay pages may skip numbers (superseded events left out, deltas merged), so readers ask for `seq > cursor` and never assume increments. */
 function isLifecycle(type: string): boolean {
   return (LIFECYCLE_EVENT_TYPES as readonly string[]).includes(type)
 }
@@ -57,7 +58,7 @@ const RESOLUTIONS: Record<PromptKind, string> = {
 
 export type PromptKind = 'permission' | 'question' | 'plan' | 'elicitation'
 
-/** Main-conversation turn count from journals. One per user message, matching web `buildTurns` markers; counting agent messages would count tool steps instead. Message-based rather than `turn.started`: turns may start without user input (resume, loops, plan continuation), while steering adds messages without new turns. Nearly half measured conversations differed. Displayed counts must match navigable markers, not runner lifecycle. Count distinct `messageId` because responses span multiple `message.completed`; exclude subagents with `parentToolCallId`. Recount at turn end rather than maintain extra state detecting first completions: one query suffices. */
+/** Main-conversation turn count from journals. One per user message, matching web `buildTurns` markers; counting agent messages would count tool steps instead. Message-based rather than `turn.started`: turns may start without user input (resume, loops, plan continuation), while steering adds messages without new turns. Nearly half measured conversations differed. Displayed counts must match navigable markers, not runner lifecycle. Count distinct `messageId` because responses span multiple `message.completed`; exclude subagents with `parentToolCallId`. Recount at turn end rather than maintain extra state detecting first completions: one query suffices. It walks every row of the conversation, yet measured on copies of marldev's journals (19 Dec 2026, warm cache) it took 0.3 ms on a median journal and about 30 ms on the largest (222,400 rows), once per turn: not enough to justify counting incrementally (card:201). */
 const TURN_COUNT = sql<number>`(
   select count(distinct ${events.payload} ->> '$.messageId')
   from ${events}
@@ -200,6 +201,7 @@ export class EventLog {
       // or omit committed ones.
       if (event.type === 'message.completed') indexMessage(tx, conversationId, seq)
       recordTouchedPaths(tx, conversationId, event, ts)
+      projectConversationRow(tx, conversationId, event, { recountTurns: true })
       checkpoint?.(tx)
 
       return { conversationId, seq, ts, event }
@@ -211,7 +213,19 @@ export class EventLog {
     return entry
   }
 
-  /** Appends translated CLI transcript events (imports/resynchronization) with original dates in one transaction. Hundreds of individual transactions would multiply fsyncs and partial failure would silently truncate history. Broadcast per event like `append` so subscribed tabs see resynchronization live. */
+  /**
+   * Appends translated CLI transcript events (imports/resynchronization) with original dates in one transaction. Hundreds of individual transactions would multiply fsyncs and partial failure would silently truncate history. Broadcast per event like `append` so subscribed tabs see resynchronization live.
+   *
+   * Never on the cross-conversation channel (`subscribeAll`), and with no "historical" flag for
+   * its listeners to check instead: an imported turn happened elsewhere, earlier, and every one of
+   * them reacts to the present. Webhooks would report days-old turns as `task.completed` and arm
+   * reply deadlines on requests nobody can answer; the usage-limit resume would resume a turn a
+   * rejected quota once stopped; the quota board would take an old rate limit for the current
+   * one; the mockup store would freeze today's file under a message written before it changed;
+   * worktree status would schedule a refresh for each imported turn. A flag would have to be
+   * honoured by each of them, and by every later listener: leaving imports out keeps the safe
+   * answer the default.
+   */
   appendBatch(
     conversationId: string,
     batch: { ts: number; event: SillageEvent; raw?: unknown }[],
@@ -255,6 +269,8 @@ export class EventLog {
           .run()
         if (item.event.type === 'message.completed') indexMessage(tx, conversationId, seq)
         recordTouchedPaths(tx, conversationId, item.event, item.ts)
+        // Turns are recounted once below, for the whole batch.
+        projectConversationRow(tx, conversationId, item.event, { recountTurns: false })
         return { conversationId, seq, ts: item.ts, event: item.event }
       })
 
@@ -541,15 +557,6 @@ export class EventLog {
       if (text) return text
     }
     return null
-  }
-
-  /** Reconciles turn counts with journals at turn completion, when all messages are persisted. Once per turn suffices for sidebar rows. */
-  refreshTurnCount(conversationId: string): void {
-    this.db
-      .update(conversations)
-      .set({ turnCount: TURN_COUNT })
-      .where(eq(conversations.id, conversationId))
-      .run()
   }
 
   /** Counts events by type without loading them. */
@@ -839,7 +846,7 @@ export class EventLog {
     return () => this.bus.off(conversationId, listener)
   }
 
-  /** All conversations for cross-cutting consumers such as webhooks. Deliberately excluded from `appendBatch`: transcript replay is not activity, and per-import notifications would flood callers with days-old turns. */
+  /** Live events of all conversations, for cross-cutting consumers such as webhooks. Imports (`appendBatch`) never come through here: see there why. */
   subscribeAll(listener: (entry: JournalEntry) => void): () => void {
     this.bus.on(ALL_EVENTS, listener)
     return () => this.bus.off(ALL_EVENTS, listener)
@@ -848,6 +855,51 @@ export class EventLog {
 
 /** Bus channel for cross-conversation subscribers, unreachable by conversation IDs. */
 const ALL_EVENTS = Symbol('all-events')
+
+/**
+ * Conversation-row columns that follow from one journaled event: model, context window, cost and
+ * token totals, turn count. Written in the transaction that journals the event, so the row never
+ * describes an event that was not committed nor misses one that was, whoever writes it (a runner,
+ * Sillage closing a turn, an import). The runner's emit hook used to write them in separate
+ * statements after the append. `recountTurns` is off in batches, which recount once at their end:
+ * a streaming import recounting the whole journal at each of its turns would be quadratic.
+ */
+function projectConversationRow(tx: Tx, conversationId: string, event: SillageEvent, options: { recountTurns: boolean }): void {
+  const set = rowProjection(event, options.recountTurns)
+  if (set) tx.update(conversations).set(set).where(eq(conversations.id, conversationId)).run()
+}
+
+function rowProjection(event: SillageEvent, recountTurns: boolean): SQLiteUpdateSetSource<typeof conversations> | null {
+  // SQL increments rather than sums kept in memory: the row is the only running total. A counter a
+  // CLI left out or garbled (NaN once a runner sums it) adds nothing: SQLite binds it as NULL, the
+  // NOT NULL column refuses it, and here that would roll back the event itself with the append. An
+  // infinite one would stick to the total for good.
+  const counted = (value: number) => (Number.isFinite(value) ? value : 0)
+  const totals = (usage: { costUsd: number; inputTokens: number; outputTokens: number }) => ({
+    costUsd: sql`${conversations.costUsd} + ${counted(usage.costUsd)}`,
+    inputTokens: sql`${conversations.inputTokens} + ${counted(usage.inputTokens)}`,
+    outputTokens: sql`${conversations.outputTokens} + ${counted(usage.outputTokens)}`,
+  })
+  switch (event.type) {
+    // CLIs announce their session again on live model changes: the row keeps the latest, for
+    // reads after the session cools.
+    case 'session.started':
+      return { model: event.model }
+    // Not every usage update carries the context window: without this guard, the first one
+    // missing it would erase the only known figure.
+    case 'usage.updated':
+      return event.context
+        ? { contextUsedTokens: event.context.usedTokens, contextMaxTokens: event.context.maxTokens, contextCompactTokens: event.context.autoCompactTokens ?? null }
+        : null
+    case 'usage.consumed':
+      return totals(event)
+    // A turn's end is when all its messages are journaled: once per turn suffices for list rows.
+    case 'turn.completed':
+      return { ...totals(event), ...(recountTurns ? { turnCount: TURN_COUNT } : {}) }
+    default:
+      return null
+  }
+}
 
 /** Stores outside-cwd paths exposed by events (see `touched-paths.ts`) within journal transactions. Worktree views read these instead of rescanning events and cannot observe paths absent from journals. */
 function recordTouchedPaths(

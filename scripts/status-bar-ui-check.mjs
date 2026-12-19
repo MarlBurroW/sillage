@@ -192,7 +192,10 @@ try {
     assert.ok(saved.at(-1).some((item) => item.key === 'context' && item.on), 'context switched on')
     // Formats: the quota as a ring; every window instead of the busiest.
     await dialog.locator('[data-status-item="quota"]').getByRole('radio', { name: 'Anneau' }).click()
+    const beforeWindows = saved.length
     await dialog.locator('[data-status-item="quota"]').getByRole('radio', { name: 'Toutes' }).click()
+    // The PATCH leaves after the click resolves: wait for it rather than read the previous save.
+    for (let i = 0; i < 50 && saved.length === beforeWindows; i++) await delay(100)
     assert.deepEqual(saved.at(-1).find((item) => item.key === 'quota'), { key: 'quota', on: true, format: 'ring', windows: 'all' })
     // The preview tells what another CLI leaves out.
     await dialog.getByRole('radio', { name: 'OpenCode' }).click()

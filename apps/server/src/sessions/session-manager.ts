@@ -6,9 +6,9 @@ import { isUnder } from '../agents/paths.js'
 import { detach } from '../detach.js'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { statusPatch } from '../conversations/status-change.js'
-import { conversations, permissionRequests, type ConversationRow, type Db } from '@sillage/db'
+import { conversations, type ConversationRow, type Db } from '@sillage/db'
 import {
   AUTO_REVIEW_ALLOWED_NOTICE,
   AUTO_REVIEW_DENIED_NOTICE,
@@ -947,23 +947,6 @@ export class SessionManager {
     const reviewed = managed.runner.reviewPlan(requestId, review)
     if (reviewed) this.pool.touch(conversationId)
     return reviewed
-  }
-
-  hasPendingPermission(conversationId: string, requestId: string): boolean {
-    const row = this.db
-      .select({ id: permissionRequests.id })
-      .from(permissionRequests)
-      .where(
-        and(
-          eq(permissionRequests.id, requestId),
-          eq(permissionRequests.conversationId, conversationId),
-          // Resolved requests are no longer pending: otherwise callers would incorrectly
-          // reply 'expired' to already answered requests.
-          eq(permissionRequests.status, 'pending'),
-        ),
-      )
-      .get()
-    return row !== undefined
   }
 
   /** Native summaries are a fallback; explicit human and agent titles take precedence. */
