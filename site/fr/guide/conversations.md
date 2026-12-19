@@ -68,7 +68,7 @@ Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre
 
 Quand l'agent a besoin de toi, la conversation affiche **Attente de réponse** et la même demande apparaît dans Activité. Vois [activité et notifications](activity-and-notifications.md).
 
-- **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur **Autoriser**, **Autoriser pour la session** ou **Refuser**. **Autoriser pour la session** n’apparaît que si le CLI sait garder l’autorisation pour le reste de la session : Claude Code, par exemple, ne le fait pas pour la modification d’un fichier.
+- **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur **Autoriser**, **Autoriser pour la session** ou **Refuser**. **Autoriser pour la session** n’apparaît que si le CLI sait garder cette autorisation pour le reste de la session. Pour la modification d’un fichier, Claude Code propose plutôt d’accepter toutes les modifications, ce que cette carte n’applique pas : pour ne plus être sollicité, règle **Permissions** sur **Éditions acceptées** dans **Réglages de la conversation**.
 - **Question** : choisis une option ou écris ta propre réponse, puis envoie. Certaines questions ne suspendent pas le tour : tu réponds pendant que l'agent continue, et rien n'est choisi à ta place. **Ne pas répondre** refuse de répondre.
 - **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), lis le plan, puis valide-le en choisissant la liberté laissée à l'agent (**Valider et laisser écrire** ou **Valider et demander**), ou **Continuer à planifier**.
 - **Saisie d'un service** : un serveur MCP peut demander une information ; réponds ou **Refuser**.

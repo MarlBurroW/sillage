@@ -96,8 +96,8 @@ export class PendingInteractions {
     if (!pending) return false
     this.permissions.delete(requestId)
     const { respond, widerScope } = pending
-    // A scope the request did not offer (an API client, an old tab) is recorded as what the CLI
-    // will actually apply: the journal and the CLI must not disagree on how long an approval lasts.
+    // A wider scope the request did not offer (an API client, an old tab) is recorded as the once
+    // the CLI will actually apply, so the journal does not promise an approval that lasts longer.
     const decision = answer.decision === 'allowed' && answer.scope !== 'once' && !widerScope ? { ...answer, scope: 'once' as const } : answer
 
     this.ctx.closePermissionRequest(requestId, decision)
