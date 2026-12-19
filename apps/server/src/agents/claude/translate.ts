@@ -2,7 +2,7 @@ import { ADVISOR_TOOL, type AdvisorOutcome, type ContentBlock } from '@sillage/p
 import { advisorCallId, advisorResult } from './advisor.js'
 
 /**
- * What the live runner (`ClaudeRunner.translate`, SDK messages) and the transcript import
+ * What the live runner (`ClaudeStreamTranslator.translate`, SDK messages) and the transcript import
  * (`transcriptTranslator`, saved JSONL entries) read the same way. Both see the same API content
  * blocks, but each kept its own reading and they drifted: an `idle` compaction was journaled as
  * such live and as `unknown` once imported. The state around them differs (durations measured

@@ -88,3 +88,20 @@ test('a dead process forgets its turn without journaling an end', async () => {
   f.turn.settleWithoutTurn()
   assert.deepEqual(f.log.slice(-2), ['expire', 'status:idle'])
 })
+
+test('a prompt kept past the turn leaves the conversation awaiting input when the runner asks for it', () => {
+  const log: string[] = []
+  const ctx = { emit: (event: SillageEvent) => { log.push(event.type) }, setStatus: (status: ConversationStatus) => { log.push(`status:${status}`) } }
+  // A background sub-agent's question, still waiting when the main turn ends (Codex).
+  const interactions = { hasBlocking: true, expireAll: () => { log.push('expire') } }
+  const kept = new TurnLifecycle(ctx, interactions, { promptsOutliveTurn: true, awaitPromptsAfterTurn: true })
+  kept.begin({ announced: true })
+  kept.end({ stopReason: 'completed' })
+  assert.deepEqual(log, ['status:awaiting_input', 'turn.completed', 'status:awaiting_input'])
+  // Without the option, the same turn ends idle: what the other runners do.
+  log.length = 0
+  const idle = new TurnLifecycle(ctx, interactions, { promptsOutliveTurn: true })
+  idle.begin()
+  idle.end({ stopReason: 'completed' })
+  assert.deepEqual(log, ['turn.started', 'status:awaiting_input', 'turn.completed', 'status:idle'])
+})

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { test } from 'node:test'
 import { DEFAULT_CLAUDE_CONFIG, type SillageEvent } from '@sillage/protocol'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
+import { sdkMessage } from './claude-stream.js'
 import type { RunnerContext } from '../src/agents/types.js'
 
 /** A runner never started: `translate` is fed SDK messages directly, as the consumption loop would. */
@@ -17,7 +18,7 @@ function runner() {
   }
   const instance = new ClaudeRunner(ctx)
   const translate = (message: Record<string, unknown>) =>
-    (instance as unknown as { translate(message: unknown): void }).translate({ uuid: 'u', session_id: 's', ...message })
+    instance.stream.translate(sdkMessage(message))
   return { instance, events, translate }
 }
 
@@ -44,6 +45,22 @@ test('a stopped session refuses a message rather than opening a turn nothing wou
   await f.instance.stop()
   await assert.rejects(f.instance.send('hello', [], [], []), /stopped before receiving/)
   assert.equal(count(f.events, 'turn.started'), 0)
+})
+
+test('a message handed over opens the turn without journaling it again: the session layer announced it', async (t) => {
+  const f = runner()
+  t.after(() => f.instance.stop())
+  const statuses: string[] = []
+  ;(f.instance as unknown as { ctx: RunnerContext }).ctx.setStatus = (status) => statuses.push(status)
+  await f.instance.send('hello', [], [], [])
+  assert.equal(count(f.events, 'turn.started'), 0)
+  assert.deepEqual(statuses, ['running'])
+  f.translate(ping(null))
+  f.translate({ type: 'result', subtype: 'success', is_error: false, result: 'Hi.', num_turns: 1, total_cost_usd: 0, permission_denials: [],
+    usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } })
+  assert.equal(count(f.events, 'turn.started'), 0)
+  assert.equal(count(f.events, 'turn.completed'), 1)
+  assert.deepEqual(statuses, ['running', 'idle'])
 })
 
 test('a sub-agent still talking neither keeps an interrupted turn open nor opens another', async (t) => {

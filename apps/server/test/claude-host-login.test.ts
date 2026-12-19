@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import type { ClaudeLoginStatusDto } from '@sillage/protocol'
 import { ClaudeLoginService } from '../src/claude-accounts/login.js'
 import type { ClaudeAccountStore } from '../src/claude-accounts/store.js'
-import { authFailureCode } from '../src/agents/claude/runner.js'
+import { authFailureCode } from '../src/agents/claude/stream-translate.js'
 
 const fakeCli = fileURLToPath(new URL('./fixtures/claude-auth-login.mjs', import.meta.url))
 

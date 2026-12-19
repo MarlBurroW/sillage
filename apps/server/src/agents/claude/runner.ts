@@ -5,16 +5,12 @@ import {
   query,
   type CanUseTool,
   type ElicitationResult,
-  type FastModeDisabledReason,
-  type FastModeState,
   type HookCallback,
   type McpServerConfig,
   type OnElicitation,
   type PermissionMode,
   type PermissionResult,
-  type SDKPermissionDenial,
   type Query,
-  type SDKMessage,
   type SDKUserMessage,
   type SlashCommand,
 } from '@anthropic-ai/claude-agent-sdk'
@@ -24,12 +20,10 @@ import {
   type AgentConfig,
   type BackgroundTaskOutput,
   type ClaudeConfig,
-  type AdvisorOutcome,
   type ContentBlock,
   type McpServerStatus,
   type PermissionOption,
   type PlanFollowUpOption,
-  type TurnOutcome,
 } from '@sillage/protocol'
 import { failedStatuses } from '../mcp-registry.js'
 import { BUILTIN_MCP_SERVER_ID } from '../mcp-builtin.js'
@@ -39,13 +33,9 @@ import { agentProcessEnv } from '../process-env.js'
 import { PendingInteractions } from '../interactions.js'
 import { describeOutgoingMessage } from '../outgoing.js'
 import { journalDeath } from '../session-close.js'
-import { toWorkspacePath } from '../paths.js'
-import { ToolDurations } from '../tool-durations.js'
-import { parseWorkflowProgress } from './workflow-progress.js'
-import { advisorIterations } from './advisor.js'
-import { assistantPart, compactTrigger, toolResult } from './translate.js'
 import { mcpServersDelivery, settingsDelivery, type McpServersDelivery } from './mcp-delivery.js'
 import { LiveShellOutput } from './live-output.js'
+import { ClaudeStreamTranslator, isAbortReason } from './stream-translate.js'
 import type {
   AgentRunner,
   ElicitationAnswer,
@@ -59,7 +49,6 @@ import type {
   SteerOptions,
 } from '../types.js'
 import { toDto as toCommandDtos } from './command-catalog.js'
-import { editedPath, fileExists } from './file-edits.js'
 import { fromSdkMcpStatus, toSdkMcpServers } from './mcp.js'
 import { skillLibraryLaunchOptions } from './skill-library.js'
 import { claudeMdExcludes } from '../../instructions/store.js'
@@ -74,29 +63,10 @@ import {
   toUpdatedInput,
   UNANSWERED_CAPABILITY,
 } from './prompts.js'
-import { describeConfigDamage, describeFastMode, describePluginErrors, translateSignal } from './signals.js'
+import { describeConfigDamage } from './signals.js'
 import { ConfigDamageWatch } from './config-damage.js'
-import { claudeTurnCost, claudeTurnTokens } from '../../consumption/turn-usage.js'
-import { sandboxFailureReason } from './sandbox-support.js'
 import { detach } from '../../detach.js'
 import { claudeCredentialOfEnv } from './credential.js'
-
-/**
- * Native messages intentionally ignored: internal progress (session state changes, a side
- * question's `control_request_progress`) adds nothing to thread. Named list instead of silent
- * `default:` keeps unknown new types visible. Others pass through `translateSignal`.
- */
-const IGNORED_SUBTYPES = new Set(['session_state_changed', 'control_request_progress'])
-
-/**
- * Thinking-counter step, in estimated tokens.
- *
- * CLI publishes once per received chunk, several times per second. Journaling each would grow
- * history for visually indistinguishable values. This step keeps sustained thinking animated
- * several times per second while writing only a handful of rows for short thinking.
- */
-const THINKING_TOKENS_STEP = 100
-
 
 /**
  * Plan-approval continuations. IDs are Claude permission modes proposed/revalidated by this
@@ -177,64 +147,13 @@ interface SideQuestionAsker {
   ): Promise<{ response?: unknown; synthetic?: unknown } | null>
 }
 
-/** `terminal_reason` values of a turn cut short by an interrupt. */
-function isAbortReason(reason: string | undefined): boolean {
-  return reason === 'aborted_streaming' || reason === 'aborted_tools'
-}
-
-/**
- * Start-up refusals (2.1.334) whose fix is up to the person, not a retry. They become the error's
- * code so the thread can title them in the reader's language; the CLI's text, which carries the
- * claude.ai URL for the terms, stays below the title.
- */
-const TITLED_STARTUP_FAILURES = new Set(['resume_target_not_found', 'consumer_terms_review_in_terminal', 'consumer_terms_accept_on_web'])
-
-export function titledStartupFailure(reason: string | undefined): string | undefined {
-  return reason !== undefined && TITLED_STARTUP_FAILURES.has(reason) ? reason : undefined
-}
-
-/** The CLI's words for a sign-in it cannot use (2.1.334), for results that come without the assistant's `authentication_failed`. */
-const AUTH_FAILURE = /Failed to authenticate|OAuth (?:session expired|token (?:has expired|revoked))|Not logged in|Please run \/login|Invalid API key|Could not resolve authentication method/i
-
-/**
- * A turn refused for its sign-in gets a code of its own, so the thread can offer the fix: sign the
- * host CLI in again (admins, from Sillage) or replace the account's token. Which one depends on
- * what the session ran on, known here and not from the conversation's settings: a deleted account
- * falls back to the host sign-in.
- */
-export function authFailureCode(
-  assistantError: string | null,
-  text: string,
-  hostLogin: boolean,
-  startupFailureReason?: string,
-): string | undefined {
-  // `org_signin_ended` (2.1.336): the CLI already removed the ended organization sign-in, and its
-  // fix is a new sign-in, worded in text the pattern does not know.
-  if (assistantError !== 'authentication_failed' && startupFailureReason !== 'org_signin_ended' && !AUTH_FAILURE.test(text)) return undefined
-  return hostLogin ? 'claude_host_auth_failed' : 'claude_account_auth_failed'
-}
-
-/**
- * Calls auto mode refused because its safety check gave no verdict or does not run for the session
- * (2.1.337), as opposed to calls it judged unsafe. A missing list (old CLIs) reads as none.
- */
-export function uncheckedAutoDenials(denials: readonly SDKPermissionDenial[] | undefined): SDKPermissionDenial[] {
-  return (denials ?? []).filter((denial) => denial.auto_mode_unchecked !== undefined)
-}
-
 export class ClaudeRunner implements AgentRunner {
-  /** Time allowed for CLI to close turns suspected of producing no `result`; tests shorten it. See `armTurnWatchdog`. */
+  /** Time allowed for CLI to close turns suspected of producing no `result`; tests shorten it. See `ClaudeStreamTranslator.armTurnWatchdog`. */
   static turnCloseGraceMs = 15_000
   readonly conversationId: string
 
   private readonly input = new AsyncQueue<SDKUserMessage>()
   private readonly interactions: PendingInteractions
-  private readonly durations = new ToolDurations()
-  /**
-   * Pending writes per call: target path and pre-call existence. Tool results contain neither, so
-   * retain them.
-   */
-  private readonly pendingEdits = new Map<string, { path: string; existed: boolean }>()
   private readonly abort = new AbortController()
   private session: Query | null = null
   /** Foreground Bash commands whose output is read while they run; see live-output.ts. */
@@ -242,52 +161,18 @@ export class ClaudeRunner implements AgentRunner {
     (taskId) => this.readBackgroundTaskOutput(taskId),
     (toolCallId, chunk) => this.ctx.emit({ type: 'tool.output_delta', toolCallId, chunk }),
   )
-  /** Incoming message per author: main agent (null) and each subagent. */
-  private readonly streamingMessageIds = new Map<string | null, string>()
-  /**
-   * Spawning call of each sub-agent, by the task id its messages carry as `agent_id`. Recorded on
-   * the first run only: a resumed run is launched by the call that resumed it, not the one whose
-   * thread it continues.
-   */
-  private readonly agentSpawns = new Map<string, string>()
-  /**
-   * Advisor answers waiting for their usage. It only arrives with the `message_delta` closing the
-   * API message, after the answer block, so their completion waits for it.
-   */
-  private pendingAdvice: { messageId: string; toolCallId: string; outcome: AdvisorOutcome; durationMs: number }[] = []
-  /** Last forwarded thinking count, limiting events to one per `THINKING_TOKENS_STEP`. */
-  private thinkingTokensSent = 0
+  /** The CLI stream read as journal events; public so tests feed it SDK messages as `consume` does. */
+  readonly stream: ClaudeStreamTranslator
   /** Native ID required to read session summary. */
   private sessionId: string | null = null
-  /** Session/model from last journaled `session.started`, preventing per-turn repetition. */
-  private initSignature: string | null = null
-  /** Last init `plugin_errors`, reported only on change. */
-  private pluginErrorsSignature = '[]'
-  /**
-   * The CLI swapped the session model after a refusal: init then names the fallback, which says
-   * nothing about where the configured alias resolves. Cleared when the user picks a model again.
-   */
-  private modelSwapped = false
   /**
    * Protocol capabilities from the latest init. The CLI asks hosts to feature-detect rather than
    * sniff versions, and a strict host refuses a whole answer carrying a field it does not know.
    */
   private capabilities: readonly string[] = []
-  /** Latest CLI Fast state, journaling changes only. */
-  private fastMode: { state: FastModeState; reason: FastModeDisabledReason | null } | null = null
   private stopped = false
-  /** True from turn opening until closing `result`. */
-  private turnOpen = false
-  /** Sillage asked the CLI to interrupt the open turn; cleared when that turn closes. */
-  private interruptRequested = false
-  /** `error` of the turn's last assistant message, which names an authentication failure; cleared at `result`. */
-  private assistantError: string | null = null
   /** What stderr says about a damaged `.claude.json`: the result that follows carries no text. */
   private readonly configDamage = new ConfigDamageWatch()
-  /** Last `total_cost_usd` the CLI process reported. */
-  private processCostUsd = 0
-  /** Forced-closure deadline armed when no `result` is expected. */
-  private turnWatchdog: ReturnType<typeof setTimeout> | null = null
   /** Tracks live changes unlike frozen `ctx.config`. */
   private config: ClaudeConfig
   /**
@@ -328,9 +213,33 @@ export class ClaudeRunner implements AgentRunner {
     private readonly cliVersion: () => Promise<string | null> = async () => null,
   ) {
     this.conversationId = ctx.conversationId
+    this.interactions = new PendingInteractions(ctx)
+    this.stream = new ClaudeStreamTranslator({
+      get cwd() { return ctx.cwd },
+      // Through `this.ctx` at call time: tests swap the context's callbacks after construction.
+      emit: (...args) => this.ctx.emit(...args),
+      setStatus: (status) => this.ctx.setStatus(status),
+      interactions: this.interactions,
+      config: () => this.config,
+      hostLogin: () => claudeCredentialOfEnv(this.ctx.processEnv) === undefined,
+      turnCloseGraceMs: () => ClaudeRunner.turnCloseGraceMs,
+      liveOutput: this.liveOutput,
+      sessionInit: (init, first) => {
+        this.reportPermissionMode(toPermissionMode(this.config.permissionMode), init.permissionMode, init.claude_code_version)
+        this.capabilities = init.capabilities ?? []
+        this.sessionId = init.session_id
+        this.ctx.setAgentSessionId(init.session_id)
+        // Init `slash_commands` has names only. Completion needs descriptions/argument shapes,
+        // supplied only by this request.
+        if (first) detach(this.publishSupportedCommands(), 'slash command publication')
+        if (first) detach(this.checkMcpDelivery(), 'MCP delivery check')
+      },
+      publishCommands: (commands) => this.publishCommands(commands),
+      reportConfigDamage: (raw) => this.reportConfigDamage(raw),
+      publishContextUsage: () => this.emitContextUsage(),
+    })
     this.config = ctx.config as ClaudeConfig
     this.launchedWithBypass = this.config.permissionMode === 'bypassPermissions'
-    this.interactions = new PendingInteractions(ctx)
   }
 
   async start(): Promise<void> {
@@ -481,8 +390,8 @@ export class ClaudeRunner implements AgentRunner {
       for await (const message of this.session) {
         // An interrupt also ends empty, and must not be delayed.
         if (message.type === 'result' && message.subtype !== 'success' && !message.errors.join('').trim()
-          && !this.interruptRequested && !isAbortReason(message.terminal_reason)) await this.configDamage.settle()
-        this.translate(message)
+          && !this.stream.interruptRequested && !isAbortReason(message.terminal_reason)) await this.configDamage.settle()
+        this.stream.translate(message)
       }
       this.ctx.emit({ type: 'session.ended', reason: this.stopped ? 'interrupted' : 'completed' })
       this.ctx.setStatus('idle')
@@ -507,587 +416,10 @@ export class ClaudeRunner implements AgentRunner {
             },
       )
     } finally {
-      this.clearTurnWatchdog()
+      this.stream.streamEnded()
       this.liveOutput.forgetAll()
-      this.turnOpen = false
       this.interactions.expireAll()
     }
-  }
-
-  /**
-   * Record upcoming tool write.
-   *
-   * Check existence synchronously now: only moment distinguishing creation/rewrite. Deferred reads
-   * may resolve after write and observe changed disk.
-   */
-  private trackEdit(toolCallId: string, name: string, input: unknown): void {
-    const path = editedPath(name, input)
-    if (path === null) return
-
-    this.pendingEdits.set(toolCallId, { path, existed: fileExists(path) })
-  }
-
-  /**
-   * Open turn if none exists.
-   *
-   * Unlike Codex, Claude announces `result` at end but no start. Sillage-uninitiated turns (resume,
-   * restart after live settings) skipped `setStatus('running')`, leaving database idle throughout
-   * work. Open thread recovered by folding journal; conversation list has no journal and showed
-   * nothing.
-   */
-  private openTurn(): void {
-    if (this.turnOpen) return
-
-    this.turnOpen = true
-    this.ctx.emit({ type: 'turn.started' })
-    this.ctx.setStatus('running')
-  }
-
-  /**
-   * Force-close turn if CLI stops responding.
-   *
-   * `openTurn` establishes opening, but closing requires `result`, sometimes absent. Local slash
-   * commands (`/model`) emit output without model turns; interruption with no real turn also emits
-   * nothing. Conversation stayed busy: `isBusy` queued all following messages, idle reaper rearmed,
-   * web indicator stayed because `turnRunning` resets only on `turn.completed`.
-   *
-   * Any CLI message disarms deadline: speaking implies active turn whose result will follow. Codex
-   * has same interruption fallback for same reason.
-   */
-  private armTurnWatchdog(stopReason: 'local_command' | 'interrupted'): void {
-    this.clearTurnWatchdog()
-    this.turnWatchdog = setTimeout(() => {
-      this.turnWatchdog = null
-      if (!this.turnOpen) return
-
-      this.turnOpen = false
-      this.interruptRequested = false
-      this.ctx.emit({
-        type: 'turn.completed',
-        stopReason,
-        // A slash command the CLI answered itself did what was asked.
-        outcome: stopReason === 'interrupted' ? 'interrupted' : 'completed',
-        costUsd: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        cacheCreationTokens: 0,
-        cacheReadTokens: 0,
-      })
-      this.ctx.setStatus('idle')
-    }, ClaudeRunner.turnCloseGraceMs)
-    this.turnWatchdog.unref()
-  }
-
-  private clearTurnWatchdog(): void {
-    if (this.turnWatchdog) clearTimeout(this.turnWatchdog)
-    this.turnWatchdog = null
-  }
-
-  /**
-   * Sub-agent thread a message belongs to: its spawning call, null on the main thread. The CLI
-   * names it with `parent_tool_use_id`, kept across resumes on 2.1.332; `agent_id` (the sub-agent's
-   * task id) recovers it on a message that carries only that.
-   */
-  private threadOf(message: SDKMessage): string | null {
-    const parent = 'parent_tool_use_id' in message ? message.parent_tool_use_id : null
-    if (parent != null) return parent
-    const agentId = 'agent_id' in message && typeof message.agent_id === 'string' ? message.agent_id : null
-    return agentId ? this.agentSpawns.get(agentId) ?? null : null
-  }
-
-  private translate(message: SDKMessage): void {
-    // A sub-agent speaking says nothing about the main turn: a background agent keeps streaming
-    // after the main `result`, and once interrupted a sub-agent can still flush. Opening a turn for
-    // it left one that no `result` would close; disarming the watchdog for it kept an interrupted
-    // turn open as long as the sub-agent talked.
-    const subAgent = this.threadOf(message) !== null
-    if (!subAgent) {
-      this.clearTurnWatchdog()
-      // Any CLI work message opens a turn: these three types carry agent text, tools, results.
-      if (message.type === 'stream_event' || message.type === 'assistant' || message.type === 'user') {
-        this.openTurn()
-      }
-    }
-
-    switch (message.type) {
-      case 'system': {
-        if (message.subtype === 'thinking_tokens') {
-          // Counter resets each thinking block: lower values signal a new block, not regression.
-          const estimated = message.estimated_tokens
-          if (estimated < this.thinkingTokensSent) this.thinkingTokensSent = 0
-          if (estimated - this.thinkingTokensSent < THINKING_TOKENS_STEP) return
-          this.thinkingTokensSent = estimated
-          this.ctx.emit({ type: 'thinking.progress', estimatedTokens: estimated })
-          return
-        }
-        if (message.subtype === 'compact_boundary') {
-          const meta = message.compact_metadata
-          this.ctx.emit(
-            {
-              type: 'context.compacted',
-              trigger: compactTrigger(meta.trigger),
-              preTokens: meta.pre_tokens,
-              postTokens: meta.post_tokens ?? null,
-            },
-            message,
-          )
-          return
-        }
-        if (message.subtype === 'status') {
-          // CLI announces compaction whether requested through Sillage or automatic threshold.
-          if (message.status === 'compacting') {
-            this.ctx.emit({ type: 'context.compaction_started' }, message)
-          }
-          // Failure produces no compaction boundary: without forwarding, context stays full
-          // silently.
-          if (message.compact_result === 'failed') {
-            this.ctx.emit(
-              {
-                type: 'error',
-                code: 'compact_failed',
-                message: message.compact_error ?? 'Context compaction failed.',
-                recoverable: true,
-              },
-              message,
-            )
-          }
-          return
-        }
-        // Only signal for work outside turn: workflows, background commands, backgrounded
-        // subagents. Absent from message stream and `parentToolCallId`: workflow orchestration sits
-        // above SDK subagent exposure.
-        if (message.subtype === 'background_tasks_changed') {
-          this.ctx.emit(
-            {
-              type: 'background.updated',
-              tasks: message.tasks.map((task) => ({
-                id: task.task_id,
-                kind: task.task_type,
-                description: task.description,
-                parentTaskId: task.parent_task_id,
-                subagentType: task.subagent_type,
-                runId: task.run_id,
-              })),
-            },
-            message,
-          )
-          return
-        }
-        if (message.subtype === 'task_started') {
-          if (message.tool_use_id && (message.task_type ?? 'local_agent') === 'local_agent' && !this.agentSpawns.has(message.task_id)) {
-            this.agentSpawns.set(message.task_id, message.tool_use_id)
-          }
-          // A command the call waits on: its output fills the call's card while it runs. A
-          // background one returns at once, and the Agents pane reads its output on request.
-          if (message.task_type === 'local_bash' && message.is_backgrounded === false && message.tool_use_id) {
-            this.liveOutput.follow(message.task_id, message.tool_use_id)
-          }
-          this.ctx.emit(
-            {
-              type: 'task.started',
-              taskId: message.task_id,
-              toolCallId: message.tool_use_id ?? null,
-              // `task_type` absent for Task-launched subagents described by agent type. Fallback
-              // keeps same family as top-level list.
-              kind: message.task_type ?? 'local_agent',
-              description: message.description,
-              workflowName: message.workflow_name ?? null,
-              parentTaskId: message.parent_task_id,
-              subagentType: message.subagent_type,
-              runId: message.run_id,
-            },
-            message,
-          )
-          return
-        }
-        if (message.subtype === 'task_progress') {
-          this.ctx.emit(
-            {
-              type: 'task.progress',
-              taskId: message.task_id,
-              activity: message.description,
-              lastTool: message.last_tool_name ?? null,
-              toolUses: message.usage.tool_uses,
-              totalTokens: message.usage.total_tokens,
-              durationMs: message.usage.duration_ms,
-              summary: message.summary ?? null,
-              // Undocumented in the SDK types: read through `unknown`, see parseWorkflowProgress.
-              workflow: parseWorkflowProgress((message as { workflow_progress?: unknown }).workflow_progress),
-              runId: message.run_id,
-            },
-            message,
-          )
-          return
-        }
-        if (message.subtype === 'task_notification') {
-          // The output file reads empty from here on.
-          this.liveOutput.forgetTask(message.task_id)
-          this.ctx.emit(
-            {
-              type: 'task.completed',
-              taskId: message.task_id,
-              status: message.status,
-              summary: message.summary,
-              // `usage` belongs to agent tasks; a background shell reports its run time as
-              // `duration_ms` (2.1.334), so its card can show how long the command ran.
-              durationMs: message.usage?.duration_ms ?? message.duration_ms ?? null,
-              ambient: message.skip_transcript ?? false,
-              runId: message.run_id,
-            },
-            message,
-          )
-          return
-        }
-        if (message.subtype === 'commands_changed') {
-          this.publishCommands(message.commands)
-          return
-        }
-        if (message.subtype === 'init') {
-          this.reportPermissionMode(toPermissionMode(this.config.permissionMode), message.permissionMode, message.claude_code_version)
-          this.capabilities = message.capabilities ?? []
-          const first = this.sessionId === null
-          this.sessionId = message.session_id
-          this.ctx.setAgentSessionId(message.session_id)
-          // Init `slash_commands` has names only. Completion needs descriptions/argument shapes,
-          // supplied only by this request.
-          if (first) detach(this.publishSupportedCommands(), 'slash command publication')
-          if (first) detach(this.checkMcpDelivery(), 'MCP delivery check')
-          // CLI emits init every turn, not just launch: database counted equal `session.started`
-          // and turns. Only first is startup; later journaled only on session/model changes,
-          // revealing typed `/model`, fallback, `/clear` opening another session.
-          const signature = `${message.session_id}\n${message.model}`
-          if (signature !== this.initSignature) {
-            this.initSignature = signature
-            this.ctx.emit(
-              {
-                type: 'session.started',
-                agent: 'claude',
-                agentSessionId: message.session_id,
-                model: message.model,
-                cwd: message.cwd,
-                tools: message.tools,
-                // Init repeats per turn, but the version cannot change within one process: the
-                // first init of each process (a new runner) is enough to carry it.
-                cliVersion: message.claude_code_version ?? null,
-                // What `model` was resolved from ('' is the CLI default, which the catalog calls
-                // `default`), so the thread can tell an alias that moved from a chosen switch.
-                requestedModel: this.modelSwapped ? null : this.config.model || 'default',
-              },
-              message,
-            )
-          }
-          this.publishFastMode(message.fast_mode_state, message.fast_mode_disabled_reason)
-          // Like `session.started`: init repeats per turn, notice only when failure list changes.
-          const pluginErrors = JSON.stringify(message.plugin_errors ?? [])
-          if (pluginErrors !== this.pluginErrorsSignature) {
-            this.pluginErrorsSignature = pluginErrors
-            const notice = describePluginErrors(message.plugin_errors)
-            if (notice) this.ctx.emit(notice, message)
-          }
-          return
-        }
-        // A session-wide swap persists until the model is set again; 'local' (a subagent, a side
-        // question) leaves the session model alone. Older CLIs omit the scope: session.
-        if (message.subtype === 'model_refusal_fallback' && message.scope !== 'local') this.modelSwapped = true
-        // A command moved to the background or ended has returned from its call: its card is final.
-        if (message.subtype === 'task_updated' && (message.patch.is_backgrounded === true || message.patch.end_time !== undefined)) {
-          this.liveOutput.forgetTask(message.task_id)
-        }
-        // Other system messages are signals or noise; `signals.ts` decides.
-        this.emitSignal(message)
-        return
-      }
-
-      case 'stream_event': {
-        const event = message.event
-
-        // `message.uuid` identifies stream event, not message: messageId would differ per token.
-        // Only stable API ID arrives in message_start and final assistant message.
-        //
-        // Main/subagent streams interleave on same channel, so retain current ID per author. One ID
-        // sufficed for one speaker, but subagent `message_start` overwrote it and subsequent main
-        // text appended to subagent.
-        const parentToolCallId = message.parent_tool_use_id
-        if (event.type === 'message_start') {
-          this.streamingMessageIds.set(parentToolCallId, event.message.id)
-          return
-        }
-        if (event.type === 'message_delta') {
-          const messageId = this.streamingMessageIds.get(parentToolCallId)
-          if (messageId) this.settleAdvice(messageId, advisorIterations(event.usage))
-          return
-        }
-        if (event.type !== 'content_block_delta') return
-
-        const messageId = this.streamingMessageIds.get(parentToolCallId)
-        if (!messageId) return
-
-        const delta = event.delta
-        if (delta.type === 'text_delta') {
-          this.ctx.emit({ type: 'message.delta', messageId, text: delta.text, parentToolCallId })
-        } else if (delta.type === 'thinking_delta') {
-          this.ctx.emit({ type: 'thinking.delta', messageId, text: delta.thinking, parentToolCallId })
-        }
-        return
-      }
-
-      case 'assistant': {
-        if (message.error) this.assistantError = message.error
-        const blocks: ContentBlock[] = []
-        const parentToolCallId = this.threadOf(message)
-
-        // Sent by the CLI but missing from the SDK's types.
-        const narration = (message as { narration_block_indexes?: number[] }).narration_block_indexes
-
-        for (const [index, block] of message.message.content.entries()) {
-          // Advisor blocks are missing from the SDK's content types.
-          const part = assistantPart(block as unknown as Record<string, unknown>, narration?.includes(index))
-          if (!part) continue
-          if (part.kind === 'content') {
-            blocks.push(part.block)
-          } else if (part.kind === 'advice') {
-            this.pendingAdvice.push({ messageId: message.message.id, toolCallId: part.toolCallId, outcome: part.outcome, durationMs: this.durations.stop(part.toolCallId) })
-          } else {
-            this.durations.start(part.toolCallId)
-            if (part.kind === 'tool') this.trackEdit(part.toolCallId, part.name, part.input)
-            blocks.push({ type: 'tool_use', toolCallId: part.toolCallId, name: part.name, input: part.input })
-            this.ctx.emit({ type: 'tool.started', toolCallId: part.toolCallId, name: part.name, input: part.input, parentToolCallId }, block)
-          }
-        }
-
-        if (blocks.length > 0) {
-          this.ctx.emit(
-            {
-              type: 'message.completed',
-              messageId: message.message.id,
-              role: 'assistant',
-              blocks,
-              parentToolCallId,
-            },
-            message,
-          )
-        }
-        return
-      }
-
-      case 'user': {
-        // CLI user messages carry tool results; actual user input is journaled by send().
-        const content = message.message.content
-        if (typeof content === 'string') {
-          // Remaining plain text comes from neither: CLI-reinjected instructions, typically due
-          // loops or locally handled slash-command output.
-          this.ctx.emit({ type: 'prompt.injected', text: content }, message)
-          this.armTurnWatchdog('local_command')
-          return
-        }
-
-        for (const block of content) {
-          const result = toolResult(block as unknown as Record<string, unknown>)
-          if (!result) continue
-
-          // Before the result, so a read still in flight cannot append to the final output.
-          this.liveOutput.forgetCall(result.toolCallId)
-          this.ctx.emit({ type: 'tool.completed', ...result, durationMs: this.durations.stop(result.toolCallId) }, block)
-
-          const edit = this.pendingEdits.get(result.toolCallId)
-          this.pendingEdits.delete(result.toolCallId)
-          // Failed calls wrote nothing: journaling edits would show nonexistent disk changes.
-          if (edit && !result.isError) {
-            this.ctx.emit({
-              type: 'file.edited',
-              toolCallId: result.toolCallId,
-              path: toWorkspacePath(this.ctx.cwd, edit.path),
-              action: edit.existed ? 'modified' : 'created',
-            })
-          }
-        }
-        return
-      }
-
-      case 'result': {
-        // An interrupt closes the turn as an execution error whose only cause is an internal
-        // `[ede_diagnostic] …` line (2.1.332): shown as a red error after a plain Stop, and counted
-        // in error filters. `terminal_reason` names the abort; Sillage's own request covers CLIs
-        // that do not send it.
-        const interrupted = message.subtype === 'error_during_execution'
-          && (isAbortReason(message.terminal_reason) || this.interruptRequested)
-        this.interruptRequested = false
-        const assistantError = this.assistantError
-        this.assistantError = null
-        const authFailure = (text: string, startupFailureReason?: string) =>
-          authFailureCode(assistantError, text, claudeCredentialOfEnv(this.ctx.processEnv) === undefined, startupFailureReason)
-        const unchecked = uncheckedAutoDenials(message.permission_denials)
-        // An `is_error` success did not finish either (exhausted quota, an API error, calls auto
-        // mode could not check): only a clean success completed the turn.
-        const outcome: TurnOutcome = interrupted ? 'interrupted' : message.subtype === 'success' && !message.is_error ? 'completed' : 'failed'
-        // Failed turns explain before closing. CLI emits either error subtype with causes or
-        // `is_error` “success” containing error text, such as exhausted quota. Without forwarding
-        // both ended silently.
-        if (interrupted) {
-          // Nothing to explain: the user stopped it.
-        } else if (message.subtype !== 'success' && message.startup_failure_reason === 'sandbox_required_unavailable') {
-          // A code the thread can title in the reader's language, and the CLI's cause without
-          // its advice to run unconfined.
-          this.ctx.emit(
-            {
-              type: 'error',
-              code: 'sandbox_required_unavailable',
-              message: sandboxFailureReason(message.errors) ?? message.errors.join('\n'),
-              recoverable: true,
-            },
-            message,
-          )
-        } else if (message.subtype !== 'success' && !message.errors.join('').trim() && this.reportConfigDamage(message)) {
-          // Said in a notice with the files named: the result itself has nothing to show.
-        } else if (message.subtype !== 'success') {
-          const text = message.errors.join('\n')
-          this.ctx.emit(
-            {
-              type: 'error',
-              code: titledStartupFailure(message.startup_failure_reason) ?? authFailure(text, message.startup_failure_reason) ?? message.subtype,
-              message: text || `The turn stopped: ${message.subtype}.`,
-              recoverable: true,
-            },
-            message,
-          )
-        } else if (message.is_error && unchecked.length > 0 && !message.api_error_status) {
-          // Since 2.1.337 a turn whose auto mode could not check some calls ends `is_error`, but
-          // `result` is then Claude's final reply, already shown: titled by a code and naming the
-          // refused tools, it does not repeat the reply as a failure.
-          const tools = [...new Set(unchecked.map((denial) => denial.tool_name))]
-          // `nobody_to_ask` (2.1.346): the call needed a person in place of the check, and the run
-          // had nobody to ask (a scheduled task). Titled apart: choosing another mode for an
-          // unattended run, not retrying, is what lets such calls through.
-          const nobodyToAsk = unchecked.every((denial) => denial.auto_mode_unchecked === 'nobody_to_ask')
-          this.ctx.emit(
-            {
-              type: 'error',
-              code: nobodyToAsk ? 'approval_nobody_to_ask' : 'auto_mode_unchecked',
-              message: nobodyToAsk
-                ? `Refused with nobody to approve: ${tools.join(', ')}.`
-                : `Refused without a safety check: ${tools.join(', ')}.`,
-              recoverable: true,
-            },
-            message,
-          )
-        } else if (message.is_error) {
-          this.ctx.emit(
-            {
-              type: 'error',
-              code: authFailure(message.result ?? '') ?? 'turn_failed',
-              message: message.result || 'The turn failed without an explanation from the CLI.',
-              recoverable: true,
-            },
-            message,
-          )
-        }
-        // A stream that never closed its message still owes the advisor calls their outcome.
-        this.settleAdvice(null, [])
-        // The CLI's total covers its whole process: the journal wants this turn's share.
-        const turnCost = claudeTurnCost(message, this.processCostUsd)
-        this.processCostUsd = message.total_cost_usd
-        this.ctx.emit(
-          {
-            type: 'turn.completed',
-            stopReason: interrupted ? 'interrupted' : message.subtype,
-            outcome,
-            costUsd: turnCost,
-            // Sub-agents and advisor included, like the cost. Cache fields too: CLI context mostly
-            // uses cache, and totals without them do not reflect usage.
-            ...claudeTurnTokens(message),
-          },
-          message,
-        )
-        this.turnOpen = false
-        this.ctx.setStatus('idle')
-        // Each `result` carries Fast state including rate-limit cooldown, revealing mid-turn
-        // changes.
-        this.publishFastMode(message.fast_mode_state, message.fast_mode_disabled_reason)
-        // Context requires CLI query; `result` omits it. Query afterward to avoid delaying turn
-        // completion.
-        detach(this.emitContextUsage(), 'context usage publication')
-        return
-      }
-
-      case 'rate_limit_event': {
-        const info = message.rate_limit_info
-        this.ctx.emit(
-          {
-            type: 'usage.updated',
-            costUsd: 0,
-            inputTokens: 0,
-            outputTokens: 0,
-            rateLimit: {
-              type: info.rateLimitType ?? 'unknown',
-              status: info.status,
-              // CLI `resetsAt` uses seconds, Sillage milliseconds: conversion prevents UI dates in
-              // 1970.
-              utilization: info.utilization ?? null,
-              // Says whether reaching the limit will cut the session or bill extra usage.
-              overageEnabled: info.overageEnabled ?? null,
-              resetsAt: info.resetsAt === undefined ? null : info.resetsAt * 1000,
-            },
-          },
-          message,
-        )
-        return
-      }
-
-      default: {
-        const subtype = 'subtype' in message ? String(message.subtype) : message.type
-        if (IGNORED_SUBTYPES.has(subtype)) return
-        // Untranslated types are not journaled: journal drives display (I2), so unrenderable events
-        // only add unread volume. Missing visible content belongs in translated `signals.ts`, not
-        // another raw row.
-        this.emitSignal(message)
-        return
-      }
-    }
-  }
-
-  /** Forward CLI signals (see `signals.ts`); ignore nonsignals. */
-  /**
-   * Completes the advisor calls of a finished API message, giving each the usage of its run.
-   * `messageId` null settles every call still waiting, without usage when none was reported.
-   */
-  private settleAdvice(messageId: string | null, runs: Pick<AdvisorOutcome, 'model' | 'usage'>[]): void {
-    const settled = this.pendingAdvice.filter((advice) => messageId === null || advice.messageId === messageId)
-    if (settled.length === 0) return
-    this.pendingAdvice = this.pendingAdvice.filter((advice) => !settled.includes(advice))
-    settled.forEach((advice, index) => {
-      this.ctx.emit({
-        type: 'tool.completed',
-        toolCallId: advice.toolCallId,
-        output: { ...advice.outcome, ...runs[index] },
-        isError: advice.outcome.status === 'unavailable',
-        durationMs: advice.durationMs,
-      })
-    })
-  }
-
-  private emitSignal(message: SDKMessage): void {
-    const event = translateSignal(message)
-    if (event) this.ctx.emit(event, message)
-  }
-
-  /**
-   * Journal Fast state only on change.
-   *
-   * CLI repeats on every init/result; one notice per turn says same thing twenty times. `undefined`
-   * means CLI does not know feature.
-   */
-  private publishFastMode(
-    state: FastModeState | undefined,
-    reason: FastModeDisabledReason | undefined,
-  ): void {
-    if (state === undefined) return
-    const current = { state, reason: reason ?? null }
-    if (this.fastMode?.state === current.state && this.fastMode.reason === current.reason) return
-
-    const previous = this.fastMode?.state ?? null
-    this.fastMode = current
-    const event = describeFastMode(state, current.reason, this.config.fastMode, previous)
-    if (event) this.ctx.emit(event)
   }
 
   /** Context occupancy through control request. Errors must break nothing: indicator, not turn step. */
@@ -1451,11 +783,12 @@ export class ClaudeRunner implements AgentRunner {
     _mentions: OutgoingMention[],
     _skills: string[],
   ): Promise<void> {
-    // The manager journaled the message before starting this runner; only steering echoes here.
+    // The manager journaled the message before starting this runner, and the `turn.started` it
+    // opens: only steering echoes here, and the runner opens its own side of the turn.
     const { prompt } = await buildUserMessage(text, attachments, this.ctx.sessionReferenceContext?.(text, this.appliedConfig))
     // A stopped session has no process left to close the turn `openTurn` would open.
     if (this.stopped) throw new Error('The Claude session stopped before receiving the message.')
-    this.openTurn()
+    this.stream.openTurn({ announced: true })
     this.retryFailedMcpServers()
 
     this.input.push({
@@ -1493,7 +826,7 @@ export class ClaudeRunner implements AgentRunner {
     skills: string[],
     options: SteerOptions = {},
   ): Promise<boolean> {
-    if (!this.session || !this.turnOpen) return false
+    if (!this.session || !this.stream.turnOpen) return false
 
     // Claude reads `@path` in the text itself; the mentions only mark the journaled message.
     const { blocks, prompt } = await buildUserMessage(text, attachments, this.ctx.sessionReferenceContext?.(text, this.appliedConfig), { mentions, skills })
@@ -1530,7 +863,8 @@ export class ClaudeRunner implements AgentRunner {
   async compact(): Promise<boolean> {
     if (!this.session) return false
 
-    this.openTurn()
+    // Unlike `send`, nothing announced this turn: the manager journals no message for it.
+    this.stream.openTurn()
     this.input.push({
       type: 'user',
       message: { role: 'user', content: [{ type: 'text', text: '/compact' }] },
@@ -1637,7 +971,7 @@ export class ClaudeRunner implements AgentRunner {
     // The CLI default is stored as '': 2.1.312 rejects it as an unknown model id, which made every
     // live change fail and fall back to a restart. Undefined is the SDK's way to ask for the default.
     await this.session.setModel(this.cliModel(config.model) || undefined)
-    this.modelSwapped = false
+    this.stream.modelChosen()
     await this.session.applyFlagSettings(liveFlagSettings(this.config, config))
     // Since 2.1.332 the answer names the mode now in effect, which the CLI may adjust (an auto mode
     // the model refuses, for instance); older CLIs answer with no payload.
@@ -1727,20 +1061,17 @@ export class ClaudeRunner implements AgentRunner {
 
   async interrupt(): Promise<void> {
     // Before the request: the closing `result` can arrive before `interrupt()` resolves.
-    if (this.turnOpen) this.interruptRequested = true
+    const turn = this.stream.requestInterrupt()
     await this.session?.interrupt()
-    this.ctx.setStatus('idle')
-
     // Do not close turn here: CLI interruption of live turn returns result, carrying turn.completed
     // to reset web indicator. Closing early changes status without thread knowing, leaving
-    // activity/Stop visible and action apparently ineffective. Without real active turn no result
-    // arrives; fallback closes it.
-    this.armTurnWatchdog('interrupted')
+    // activity/Stop visible and action apparently ineffective. Nor idle: see `interruptAnswered`.
+    this.stream.interruptAnswered(turn)
   }
 
   async stop(): Promise<void> {
     this.stopped = true
-    this.clearTurnWatchdog()
+    this.stream.dispose()
     this.liveOutput.forgetAll()
     this.input.close()
     this.abort.abort()

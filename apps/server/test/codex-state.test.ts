@@ -51,8 +51,10 @@ test('le CLI peut omettre turn/started et finir avant sa réponse RPC', async (t
   await f.runner.send(`fixture:${JSON.stringify({ silentStart: true, notifications: [
     itemEvent({ ...asyncMessage, questions: null, text: 'Done' }), done(),
   ] })}`, [], [], [])
-  assert.equal(f.events.filter((event) => event.type === 'turn.started').length, 1)
+  // The manager journals a sent message's `turn.started` with it: the runner writes none.
+  assert.equal(f.events.filter((event) => event.type === 'turn.started').length, 0)
   assert.equal(f.events.filter((event) => event.type === 'turn.completed').length, 1)
+  // The late response does not reopen the turn.
   assert.equal(f.statuses.at(-1), 'idle')
 })
 

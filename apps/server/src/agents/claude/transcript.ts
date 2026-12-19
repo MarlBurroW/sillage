@@ -13,7 +13,7 @@ import { CLI_HOME_DIRS } from '../cli-homes.js'
  *
  * CLI saves JSONL under `$CLAUDE_CONFIG_DIR/projects/<cwd-slug>/<sessionId>.jsonl`. Importing
  * externally started sessions reconstructs journal from this file (I2: only display source),
- * matching live ClaudeRunner.translate.
+ * matching live ClaudeStreamTranslator.translate.
  *
  * Not a copy: CLI still rereads full file on resume, Sillage derives display only. `raw` retains
  * entries including uuid for later fork cuts (I3).
@@ -169,7 +169,7 @@ export interface TranscriptTranslationState {
 /**
  * Translate transcript entries into journal events.
  *
- * Mirrors ClaudeRunner.translate except persisted format: turn boundaries from system/turn_duration
+ * Mirrors ClaudeStreamTranslator.translate except persisted format: turn boundaries from system/turn_duration
  * (stream result not written), no token totals because transcript lacks per-turn counts.
  *
  * `sidechains` holds call-indexed subagent threads. Merge events by timestamp: separate CLI files

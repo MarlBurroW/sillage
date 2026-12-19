@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import type { Query } from '@anthropic-ai/claude-agent-sdk'
 import { DEFAULT_CLAUDE_CONFIG, type SillageEvent } from '@sillage/protocol'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
+import { sdkMessage } from './claude-stream.js'
 import { ClaudeSandboxSupport, readSandboxSupport, sandboxFailureReason } from '../src/agents/claude/sandbox-support.js'
 import type { RunnerContext } from '../src/agents/types.js'
 
@@ -58,11 +59,11 @@ test('a session refused for its sandbox reports a translatable code with the cau
   }
   const runner = new ClaudeRunner(ctx)
   t.after(() => runner.stop())
-  ;(runner as unknown as { translate(message: unknown): void }).translate({
-    uuid: 'u', session_id: 's', type: 'result', subtype: 'error_during_execution', is_error: true, num_turns: 0, total_cost_usd: 0,
+  runner.stream.translate(sdkMessage({
+    type: 'result', subtype: 'error_during_execution', is_error: true, num_turns: 0, total_cost_usd: 0,
     errors: [REFUSAL], startup_failure_reason: 'sandbox_required_unavailable',
     usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
-  })
+  }))
   const error = events.find((event) => event.type === 'error')
   assert.ok(error?.type === 'error')
   assert.equal(error.code, 'sandbox_required_unavailable')

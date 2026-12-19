@@ -699,12 +699,24 @@ test('/review starts the native review, whose turn closes under its root id', as
   const records = await f.records()
   assert.equal(records.some(record => record.method === 'turn/start'), false)
   assert.deepEqual(records.find(record => record.method === 'review/start').params, { threadId: 'root', target: { type: 'baseBranch', branch: 'main' } })
-  // One turn, started and completed: the inner id did not open a second one that never ends.
-  assert.equal(f.events.filter(event => event.type === 'turn.started').length, 1)
+  // One turn, completed: the inner id did not open a second one that never ends. Its start is the
+  // manager's, journaled with the message.
+  assert.equal(f.events.filter(event => event.type === 'turn.started').length, 0)
   assert.equal(f.events.filter(event => event.type === 'turn.completed').length, 1)
   assert.equal(f.statuses.at(-1), 'idle')
   // The review reads as the agent's answer.
   assert.ok(f.events.some(event => event.type === 'message.completed' && event.role === 'assistant'))
+})
+
+test('a sent message’s turn starts in the manager’s journal; one Codex starts on its own, in the runner’s', async t => {
+  const f = await runnerFixture(t)
+  // A goal starts turns by itself once the sent message's turn is over (probed on 0.172.0).
+  const goal = { method: 'turn/started', params: { threadId: 'root', turn: { id: 'goal-turn' } } }
+  await f.runner.send(`fixture:${JSON.stringify({ notifications: [done('turn-1')], later: { delay: 20, notifications: [goal, done('goal-turn')] } })}`, [], [], [])
+  const markers = () => f.events.flatMap(event => (event.type === 'turn.started' || event.type === 'turn.completed' ? [event.type] : []))
+  for (let i = 0; i < 100 && markers().length < 3; i++) await new Promise(resolve => setTimeout(resolve, 10))
+  assert.deepEqual(markers(), ['turn.completed', 'turn.started', 'turn.completed'])
+  assert.equal(f.statuses.at(-1), 'idle')
 })
 
 test('a side question samples the latest turn, journals only its tokens, and reaches no turn', async (t) => {

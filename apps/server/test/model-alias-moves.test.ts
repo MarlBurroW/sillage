@@ -6,6 +6,7 @@ import { conversations, openDatabase, projects, runMigrations, scheduledRuns, sc
 import { DEFAULT_CLAUDE_CONFIG, type AgentKind, type SillageEvent } from '@sillage/protocol'
 import { applyEvent, emptyChatState, type ChatState, type NoticeItem } from '@sillage/protocol/chat-state'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
+import { sdkMessage } from './claude-stream.js'
 import type { RunnerContext } from '../src/agents/types.js'
 import { aliasMoves, tasksToDto } from '../src/scheduler/tasks.js'
 
@@ -26,7 +27,7 @@ function runner(model: string) {
   }
   const instance = new ClaudeRunner(ctx)
   const translate = (message: Record<string, unknown>) =>
-    (instance as unknown as { translate(message: unknown): void }).translate({ uuid: 'u', session_id: 's', ...message })
+    instance.stream.translate(sdkMessage(message))
   const requested = () => events.flatMap((event) => event.type === 'session.started' ? [event.requestedModel] : [])
   return { translate, requested }
 }

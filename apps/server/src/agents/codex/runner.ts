@@ -5,10 +5,7 @@ import { denialOf, guardianAssessmentEvent, readDenial } from './guardian-denial
 import {
   AUTO_REVIEW_DENIED_NOTICE,
   CLI_DEFAULT,
-  parseElicitationFields,
   type AgentConfig,
-  type AgentQuestion,
-  type BackgroundTask,
   type AgentSkillDto,
   type CodexConfig,
   type ContentBlock,
@@ -18,7 +15,7 @@ import {
   type TurnOutcome,
 } from '@sillage/protocol'
 import { autoReviewNoticeId } from '@sillage/protocol/chat-state'
-import type { CollaborationMode, RequestId } from '@sillage/codex-bindings'
+import type { CollaborationMode } from '@sillage/codex-bindings'
 import type {
   AccountRateLimitsUpdatedNotification,
   ApprovalsReviewer,
@@ -35,17 +32,9 @@ import type {
   ThreadGoalSetResponse,
   ThreadGoalUpdatedNotification,
   CommandExecutionOutputDeltaNotification,
-  CommandExecutionRequestApprovalParams,
-  CommandExecutionRequestApprovalResponse,
   ErrorNotification,
-  FileChangeRequestApprovalParams,
-  FileChangeRequestApprovalResponse,
   ListMcpServerStatusResponse,
-  McpServerElicitationRequestParams,
   McpServerStatusUpdatedNotification,
-  McpServerElicitationRequestResponse,
-  PermissionsRequestApprovalParams,
-  PermissionsRequestApprovalResponse,
   ReasoningTextDeltaNotification,
   SandboxPolicy,
   SkillsExtraRootsSetResponse,
@@ -56,8 +45,6 @@ import type {
   ThreadStartResponse,
   ThreadTokenUsageUpdatedNotification,
   ThreadTurnsListResponse,
-  ToolRequestUserInputParams,
-  ToolRequestUserInputResponse,
   TurnCompletedNotification,
   TurnPlanUpdatedNotification,
   ThreadStartedNotification,
@@ -96,16 +83,18 @@ import type {
 import { PendingInteractions } from '../interactions.js'
 import { describeOutgoingMessage } from '../outgoing.js'
 import { journalDeath } from '../session-close.js'
-import { ToolDurations } from '../tool-durations.js'
+import { TurnLifecycle } from '../turn-lifecycle.js'
 import { failedStatuses } from '../mcp-registry.js'
 import { badRequest } from '../../http/errors.js'
 import { CodexAppServerClient, CodexRpcError } from './app-server-client.js'
 import { CodexAsyncQuestions } from './async-questions.js'
-import { startedItem, completedItem } from './item-events.js'
+import { CodexItemStream } from './item-stream.js'
 import { notificationShapeError, NOTIFICATION_POLICY } from './notification-policy.js'
-import { CodexSubAgentUsage, CodexTurnUsage } from './turn-usage.js'
+import { CodexServerRequests } from './server-requests.js'
+import { CodexSubAgents } from './sub-agents.js'
+import { CodexTurnUsage } from './turn-usage.js'
 import { CLIENT_INFO } from './client-info.js'
-import { codexErrorCode, describeTurnError } from './errors.js'
+import { describeTurnError } from './errors.js'
 import { fromCodexMcpStatus, toCodexThreadConfig, type CodexMcpStartup } from './mcp.js'
 import { describeWindow } from './quota.js'
 import { detach } from '../../detach.js'
@@ -124,18 +113,6 @@ import { sideQuestionPrompt } from '../side-question.js'
  */
 type ExperimentalTurnStartParams = TurnStartParams & {
   collaborationMode?: CollaborationMode | null
-}
-
-/**
- * Input of the synthetic `Agent` call standing for a Codex sub-agent. Model and effort use the
- * keys of Claude's Agent tool input (`model`, `effort`), so both CLIs show them the same way; they
- * stay absent until Codex names them rather than reading as null.
- */
-interface SubAgentInput {
-  description: string
-  prompt: string
-  model?: string
-  effort?: string
 }
 
 /** config.toml values Sillage applies for settings left to the CLI. */
@@ -175,29 +152,6 @@ export function codexReviewTarget(text: string): ReviewTarget | null {
 
 /** Background-task id of the thread's goal: one per thread, never a thread id. */
 const GOAL_TASK_ID = 'codex-goal'
-
-interface ChildThread {
-  toolId: string
-  parent: string | null
-  description: string
-  input: SubAgentInput
-  startedAt: number
-  running: boolean
-}
-
-/** What a sub-agent runs on, as far as one Codex record knows. */
-interface SubAgentRunsOn {
-  model?: string
-  reasoningEffort?: string
-}
-
-function runsOn(source: { model?: string | null; reasoningEffort?: string | null }): SubAgentRunsOn {
-  return { model: source.model ?? undefined, reasoningEffort: source.reasoningEffort ?? undefined }
-}
-
-function subAgentInput(description: string, prompt: string, { model, reasoningEffort }: SubAgentRunsOn): SubAgentInput {
-  return { description, prompt, ...(model ? { model } : {}), ...(reasoningEffort ? { effort: reasoningEffort } : {}) }
-}
 
 /**
  * Deliberately ignored internal or redundant notifications already covered by item/completed. Keep
@@ -255,28 +209,6 @@ interface CodexSample {
 /** A side question waits on the model with the whole context as input: far beyond a control call's 30 s. */
 const SIDE_QUESTION_TIMEOUT_MS = 5 * 60_000
 
-/**
- * Normalize item/tool/requestUserInput questions. Codex lacks Claude multiSelect: responses are
- * arrays but nothing says questions accept multiple answers. Keep multiSelect false rather than
- * inventing support. Questions with null options expect free-text answers.
- */
-function toQuestions(params: ToolRequestUserInputParams): AgentQuestion[] {
-  return params.questions.map((question) => ({
-    id: question.id,
-    header: question.header,
-    question: question.question,
-    multiSelect: false,
-    allowOther: question.isOther || !question.options?.length,
-    secret: question.isSecret,
-    options: (question.options ?? []).map((option) => ({
-      label: option.label,
-      description: option.description,
-      // Unlike Claude, Codex supplies no option previews.
-      preview: null,
-    })),
-  }))
-}
-
 export class CodexRunner implements AgentRunner {
   /** Time allowed for an interrupted turn to close before it is closed for the CLI; tests shorten it. */
   static interruptGraceMs = 15_000
@@ -299,22 +231,14 @@ export class CodexRunner implements AgentRunner {
   private config: CodexConfig
   private readonly interactions: PendingInteractions
   private readonly asyncQuestions: CodexAsyncQuestions
-  private readonly serverRequests = new Map<RequestId, string>()
-  private readonly requestScopes = new Map<RequestId, { threadId: string | null; turnId: string | null }>()
-  private readonly childThreads = new Map<string, ChildThread>()
+  /** Approvals, questions and elicitations app-server waits on; see server-requests.ts. */
+  private readonly requests: CodexServerRequests
+  /** Sub-agents, their threads and their tokens; see sub-agents.ts. */
+  private readonly subAgents: CodexSubAgents
   private readonly turnUsage = new CodexTurnUsage()
-  private readonly subAgentUsage = new CodexSubAgentUsage()
   private readonly warnedNotificationShapes = new Set<string>()
-  private readonly startedItems = new Set<string>()
-  private readonly completedItems = new Set<string>()
-  private readonly durations = new ToolDurations()
-  /**
-   * Streamed main-thread reply text not yet completed, per item. Since 0.162.1 instant_interrupt
-   * defaults on: turn/steer interrupts replies. Probed on 0.163.0, agentMessage receives deltas but
-   * never item/completed, and thread/read drops it too. Without this buffer interrupted replies
-   * exist only as deltas, invisible to search, CLI handoffs, and read_conversation.
-   */
-  private readonly streamedAnswers = new Map<string, string>()
+  /** Items started and completed once each; see item-stream.ts. */
+  private readonly items: CodexItemStream
   /**
    * Steered message awaiting journaling. Write on CLI echo or otherwise turn/steer response:
    * notifications arriving in the same stdout chunk precede await continuation, which would
@@ -323,10 +247,23 @@ export class CodexRunner implements AgentRunner {
   private pendingSteer: { blocks: ContentBlock[] } | null = null
   /** Codex thread name reported by thread/name/updated. */
   private suggested: string | null = null
-  /** Current turn required by turn/interrupt, unlike Claude SDK. */
+  /**
+   * The main thread's turn, kept as every runner keeps it. What Codex does apart, on purpose:
+   * - prompts outlive the turn: its end expires only its own (`CodexServerRequests.expireTurn`),
+   *   and a background sub-agent's prompt still waiting keeps the conversation awaiting input;
+   * - a sent message's turn was journaled by the session manager at Enter, so it opens without a
+   *   second `turn.started` (`handOver`);
+   * - a reply cut mid-stream closes with the text already shown, inside the turn, and when the
+   *   process dies mid-turn that text and the turn's tokens are journaled all the same
+   *   (`onProcessExit`; see card:202 for the daemon stopping);
+   * - Codex names its turns: that id is what turn/steer and turn/interrupt require, and a
+   *   completion repeated under an id already closed is ignored (`completedTurns`).
+   */
+  private readonly turn: TurnLifecycle
+  /** Codex's id for the turn in progress, required by turn/interrupt unlike Claude SDK; null between turns. */
   private turnId: string | null = null
-  /** Interruption fallback forces idle if the CLI never closes the turn. */
-  private interruptWatchdog: NodeJS.Timeout | null = null
+  /** A sent message is being handed over: the turn it opens was announced by the session manager. */
+  private announced = false
   /**
    * Turn whose failure is already logged. CLI reports twice, through error then closing
    * turn/completed; show one banner.
@@ -363,6 +300,34 @@ export class CodexRunner implements AgentRunner {
     this.config = ctx.config as CodexConfig
     this.interactions = new PendingInteractions(ctx)
     this.asyncQuestions = new CodexAsyncQuestions(ctx)
+    this.turn = new TurnLifecycle(ctx, this.interactions, { promptsOutliveTurn: true, awaitPromptsAfterTurn: true })
+    // Through `this.ctx` at call time, as everywhere else in this runner.
+    const emit: RunnerContext['emit'] = (...args) => this.ctx.emit(...args)
+    const notice = (code: string, message: string, level: 'info' | 'warning', details?: unknown) => this.notice(code, message, level, details)
+    const runner = this
+    this.items = new CodexItemStream({
+      get cwd() { return ctx.cwd },
+      emit,
+      userEcho: () => this.flushPendingSteer(),
+      completed: (item, raw, parent) => this.afterItemCompleted(item, raw, parent),
+    })
+    this.requests = new CodexServerRequests(this.interactions, {
+      get threadId() { return runner.threadId },
+      notice,
+    })
+    this.subAgents = new CodexSubAgents({
+      get threadId() { return runner.threadId },
+      emit,
+      notice,
+      items: this.items,
+      requests: this.requests,
+      childTurnEnded: () => {
+        if (!this.turn.open) this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'idle')
+      },
+      goalTask: () => this.goal?.status === 'active'
+        ? { id: GOAL_TASK_ID, kind: 'goal', description: this.goal.objective, stoppable: true }
+        : null,
+    })
   }
 
   /** CLI_DEFAULT maps to null, meaning apply CLI-configured policy, exactly the sentinel's intent. */
@@ -462,7 +427,7 @@ export class CodexRunner implements AgentRunner {
           this.notice('codex_translation_failed', `Sillage cannot read Codex event ${method}: ${reason}`, 'warning', { method, reason, params })
         }
       },
-      onServerRequest: (method, params, id) => this.handleServerRequest(method, params, id),
+      onServerRequest: (method, params, id) => this.requests.handle(method, params, id),
       onExit: (code) => this.onProcessExit(code),
     })
 
@@ -593,7 +558,7 @@ export class CodexRunner implements AgentRunner {
       { objective: shown.objective, status: goal?.status ?? 'cleared', tokensUsed: shown.tokensUsed, tokenBudget: shown.tokenBudget,
         timeUsedSeconds: shown.timeUsedSeconds },
       `codex-goal:${this.threadId ?? 'thread'}`)
-    this.publishSubAgents()
+    this.subAgents.publish()
   }
 
   /**
@@ -700,12 +665,11 @@ export class CodexRunner implements AgentRunner {
    * message resumes the thread.
    */
   private onProcessExit(code: number | null): void {
-    // Sub-agents cut off mid-turn still consumed what they reported.
-    for (const id of this.subAgentUsage.unsettled()) this.settleSubAgent(id)
+    this.subAgents.settleAll()
     this.client = null
-    const cut = this.turnId !== null
+    const cut = this.turn.open
+    this.turn.abandon()
     this.turnId = null
-    this.clearInterruptWatchdog()
 
     // Death during startup means no session existed. Pending initialize or
     // thread/start rejects, start fails, and session management cleans up and
@@ -716,7 +680,7 @@ export class CodexRunner implements AgentRunner {
     if (cut) {
       // What was streamed stays readable, and what the dead turn consumed is still counted:
       // `session.ended` closes the turn but carries neither.
-      this.closeCutAnswers(null)
+      this.items.closeCutAnswers(null)
       const usage = this.turnUsage.finish()
       if (usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheCreationTokens > 0) {
         this.ctx.emit({ type: 'usage.consumed', model: this.config.model ?? null, costUsd: 0, ...usage })
@@ -746,36 +710,23 @@ export class CodexRunner implements AgentRunner {
       return
     }
     if (method === 'thread/started') {
-      const { thread } = params as ThreadStartedNotification
-      if (thread.parentThreadId) {
-        this.subAgentUsage.setModel(thread.id, thread.model)
-        const parent = this.childThreads.get(thread.parentThreadId)?.toolId ?? null
-        this.ensureSubAgent(thread.id, thread.agentNickname ?? thread.name ?? 'Codex', parent, thread.preview, runsOn(thread))
-      }
+      this.subAgents.threadStarted((params as ThreadStartedNotification).thread)
       return
     }
     const threadId = (params as { threadId?: string } | null)?.threadId
-    const child = threadId && threadId !== this.threadId ? this.childThreads.get(threadId) : undefined
     // Subagent turns must never close the main thread's turn.
     if (this.threadId && threadId && threadId !== this.threadId) {
-      // Counted for every sub-agent thread, including one Sillage never saw start: its tokens
-      // were consumed all the same.
-      if (method === 'thread/tokenUsage/updated') {
-        this.subAgentUsage.update(params as ThreadTokenUsageUpdatedNotification)
-        return
-      }
-      if (method === 'turn/completed') this.settleSubAgent(threadId)
-      if (child) this.translateChild(method, params, threadId, child.toolId)
+      this.subAgents.notification(method, params, threadId)
       return
     }
     const nativeTurnId = (params as { turnId?: string } | null)?.turnId
-    if (nativeTurnId && !this.turnId && method.startsWith('item/')) this.beginTurn(nativeTurnId)
+    if (nativeTurnId && !this.turn.open && method.startsWith('item/')) this.beginTurn(nativeTurnId)
     switch (method) {
       case 'item/plan/delta':
       case 'item/agentMessage/delta': {
         const p = params as AgentMessageDeltaNotification
         if (method === 'item/agentMessage/delta') {
-          this.streamedAnswers.set(p.itemId, (this.streamedAnswers.get(p.itemId) ?? '') + p.delta)
+          this.items.answerDelta(p.itemId, p.delta)
         }
         this.ctx.emit({ type: 'message.delta', messageId: p.itemId, text: p.delta, parentToolCallId: null })
         return
@@ -841,11 +792,8 @@ export class CodexRunner implements AgentRunner {
 
       case 'serverRequest/resolved': {
         const p = params as ServerRequestResolvedNotification
-        const requestId = this.serverRequests.get(p.requestId)
-        if (requestId) {
-          this.interactions.expire(requestId)
-          this.serverRequests.delete(p.requestId)
-          if (this.turnId) this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'running')
+        if (this.requests.resolved(p.requestId) && this.turn.open) {
+          this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'running')
         }
         return
       }
@@ -939,13 +887,13 @@ export class CodexRunner implements AgentRunner {
 
       case 'item/started': {
         const { item } = params as { item: ThreadItem }
-        this.onItemStarted(item, params)
+        this.items.started(item, params)
         return
       }
 
       case 'item/completed': {
         const { item } = params as { item: ThreadItem }
-        this.onItemCompleted(item, params)
+        this.items.completed(item, params)
         return
       }
 
@@ -976,9 +924,13 @@ export class CodexRunner implements AgentRunner {
       case 'turn/completed': {
         const p = params as TurnCompletedNotification
         if (this.completedTurns.has(p.turn.id)) return
-        this.completedTurns.add(p.turn.id)
-        if (this.completedTurns.size > 64) this.completedTurns.delete(this.completedTurns.values().next().value!)
-        if (this.turnId && this.turnId !== p.turn.id) return
+        if (this.turnId && this.turnId !== p.turn.id) {
+          this.rememberCompleted(p.turn.id)
+          return
+        }
+        // A completion can be the first word of its turn (a version that announces none, answering
+        // turn/start after the end): opened here, so it closes like any other.
+        this.beginTurn(p.turn.id)
         // Failed turns carry causes. Exhausted quota previously stopped conversations
         // silently because turn.completed alone says no more
         // than a successful completion.
@@ -986,12 +938,8 @@ export class CodexRunner implements AgentRunner {
           this.ctx.emit(describeTurnError(p.turn.error, !this.ctx.processEnv?.CODEX_HOME), p)
         }
         this.reportedErrorTurn = null
-        // Once turns finish nobody awaits answers: remaining prompts died with them.
-        // Leaving them open blocked approval-interrupted conversations: later Allow
-        // clicks restored running state for nonexistent turns,
-        // with no subsequent event capable of clearing it.
-        // Close those prompts when the turn ends.
-        this.expireTurnRequests(p.threadId, p.turn.id)
+        // The turn's own prompts die with it; a background sub-agent's wait for their answer.
+        this.requests.expireTurn(p.threadId, p.turn.id)
         if (p.turn.status !== 'completed') this.asyncQuestions.expireAll()
         this.endTurn(p.turn.status, p)
         return
@@ -1133,342 +1081,49 @@ export class CodexRunner implements AgentRunner {
   /**
    * The one way a turn ends, whether Codex reports it or the interrupt fallback gives up on it:
    * replies cut mid-stream are kept as messages, usage is counted, `turn.completed` is journaled.
+   * Prompts are the caller's to expire first: which ones die depends on how the turn ended.
    */
   private endTurn(status: TurnStatus, raw: unknown): void {
-    if (this.turnId) this.completedTurns.add(this.turnId)
-    if (this.completedTurns.size > 64) this.completedTurns.delete(this.completedTurns.values().next().value!)
+    if (this.turnId) this.rememberCompleted(this.turnId)
     this.turnId = null
-    this.clearInterruptWatchdog()
-    // Interrupted replies without steering close before the turn's completion event,
-    // preserving their position within the same logged turn.
-    this.closeCutAnswers(raw)
     // A completion still `inProgress` would be an anomaly: like any end short of finishing, a failure.
     const outcome: TurnOutcome = status === 'completed' ? 'completed' : status === 'interrupted' ? 'interrupted' : 'failed'
-    // App-server reports no cost, unbilled on subscriptions anyway: inventing one is worse than omission.
-    this.ctx.emit({ type: 'turn.completed', stopReason: status, outcome, costUsd: 0, ...this.turnUsage.finish() }, raw)
-    this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'idle')
+    this.turn.end({
+      stopReason: status,
+      outcome,
+      // App-server reports no cost, unbilled on subscriptions anyway: inventing one is worse than omission.
+      usage: { costUsd: 0, ...this.turnUsage.finish() },
+      raw,
+      // Interrupted replies without steering close before the turn's completion event,
+      // preserving their position within the same logged turn.
+      close: () => this.items.closeCutAnswers(raw),
+    })
   }
 
+  /**
+   * Opens the turn Codex names. Already open under another id, it follows the new one, which
+   * turn/interrupt and the completion will name, without journaling a second start: a turn
+   * started over an open one would never be closed in the thread.
+   */
   private beginTurn(id: string): void {
     if (this.turnId === id || this.completedTurns.has(id)) return
     this.turnId = id
     this.turnUsage.start(id)
-    this.ctx.emit({ type: 'turn.started' })
-    this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'running')
+    if (this.turn.open) return
+    this.turn.begin({ announced: this.announced })
+    this.announced = false
   }
 
-  private settleSubAgent(threadId: string): void {
-    const usage = this.subAgentUsage.settle(threadId)
-    if (usage) this.ctx.emit({ type: 'usage.consumed', costUsd: 0, ...usage })
+  /** Codex can repeat a completion, or send one for a turn the interrupt fallback already closed. */
+  private rememberCompleted(id: string): void {
+    this.completedTurns.add(id)
+    if (this.completedTurns.size > 64) this.completedTurns.delete(this.completedTurns.values().next().value!)
   }
 
-  private ensureSubAgent(threadId: string, label: string, parent: string | null, prompt = '', known: SubAgentRunsOn = {}): string {
-    const previous = this.childThreads.get(threadId)
-    if (previous?.running) {
-      this.describeSubAgent(previous, known)
-      return previous.toolId
-    }
-    // consumption/codex-subagent-history.ts reads the thread back from this id: keep its shape.
-    const toolId = `codex-agent-${threadId}-${randomUUID()}`
-    // A restarted agent keeps the model it was created with: later activities carry none.
-    const input = subAgentInput(label, prompt || label, { model: known.model ?? previous?.input.model,
-      reasoningEffort: known.reasoningEffort ?? previous?.input.effort })
-    this.childThreads.set(threadId, { toolId, parent, description: label, input, startedAt: Date.now(), running: true })
-    this.ctx.emit({ type: 'tool.started', toolCallId: toolId, name: 'Agent', input, parentToolCallId: parent })
-    this.ctx.emit({ type: 'task.started', taskId: threadId, toolCallId: toolId, kind: 'agent', description: label, workflowName: null })
-    this.publishSubAgents()
-    return toolId
-  }
-
-  /**
-   * Model and effort learned after the call started (a spawning call seen after the agent's first
-   * event) reach the row through its input, the journal's only per-call record.
-   */
-  private describeSubAgent(agent: ChildThread, known: SubAgentRunsOn): void {
-    const model = known.model ?? agent.input.model
-    const reasoningEffort = known.reasoningEffort ?? agent.input.effort
-    if (model === agent.input.model && reasoningEffort === agent.input.effort) return
-    agent.input = subAgentInput(agent.input.description, agent.input.prompt, { model, reasoningEffort })
-    this.ctx.emit({ type: 'tool.input_updated', toolCallId: agent.toolId, input: agent.input })
-  }
-
-  private completeSubAgent(threadId: string, output: unknown, isError = false): void {
-    const agent = this.childThreads.get(threadId)
-    if (!agent?.running) return
-    agent.running = false
-    this.publishSubAgents()
-    this.ctx.emit({ type: 'tool.completed', toolCallId: agent.toolId, output, isError,
-      durationMs: Date.now() - agent.startedAt })
-    this.ctx.emit({ type: 'task.completed', taskId: threadId, status: isError ? 'failed' : 'completed',
-      summary: typeof output === 'string' ? output : JSON.stringify(output), durationMs: Date.now() - agent.startedAt, ambient: false })
-  }
-
-  /** Running sub-agents, plus an active goal: the full list, as `background.updated` replaces it. */
-  private publishSubAgents(): void {
-    const tasks: BackgroundTask[] = [...this.childThreads]
-      .filter(([, agent]) => agent.running)
-      .map(([id, agent]) => ({ id, kind: 'agent', description: agent.description }))
-    if (this.goal?.status === 'active') {
-      tasks.push({ id: GOAL_TASK_ID, kind: 'goal', description: this.goal.objective, stoppable: true })
-    }
-    this.ctx.emit({ type: 'background.updated', tasks })
-  }
-
-  private subAgentActivity(item: Extract<ThreadItem, { type: 'subAgentActivity' }>, parent: string | null): void {
-    // interacted means message delivery rather than activity: Codex TUI ignores it
-    // for the same reason. If delivery restarts the agent, its thread's turn/started
-    // re-adds it. Counting delivery as startup left finished subagents running
-    // forever after messages, or marked the main thread active when subagents
-    // wrote to /root, with no later event closing them.
-    if (item.kind === 'interacted' || item.agentThreadId === this.threadId) return
-    this.subAgentUsage.setModel(item.agentThreadId, item.model)
-    if (item.kind === 'started') {
-      // Probed on 0.172.0: `started` carries the resolved model and effort (the parent's when the
-      // spawn named none), `completed` carries null for both.
-      this.ensureSubAgent(item.agentThreadId, item.agentPath, parent, '', runsOn(item))
-    } else {
-      this.completeSubAgent(item.agentThreadId, { agent: item.agentPath, status: item.kind })
-    }
-  }
-
-  private translateChild(method: string, params: unknown, threadId: string, parent: string): void {
-    switch (method) {
-      case 'turn/started': {
-        const child = this.childThreads.get(threadId)!
-        this.ensureSubAgent(threadId, child.description, child.parent)
-        return
-      }
-      case 'item/started': {
-        const { item } = params as { item: ThreadItem }
-        this.onItemStarted(item, params, parent)
-        return
-      }
-      case 'item/completed': {
-        const { item } = params as { item: ThreadItem }
-        this.onItemCompleted(item, params, parent)
-        return
-      }
-      case 'item/agentMessage/delta':
-      case 'item/plan/delta':
-      case 'item/reasoning/textDelta':
-      case 'item/reasoning/summaryTextDelta': {
-        const p = params as AgentMessageDeltaNotification
-        this.ctx.emit({ type: method.includes('/reasoning/') ? 'thinking.delta' : 'message.delta',
-          messageId: p.itemId, text: p.delta, parentToolCallId: parent })
-        return
-      }
-      case 'item/commandExecution/outputDelta':
-      case 'item/fileChange/outputDelta': {
-        const p = params as CommandExecutionOutputDeltaNotification
-        this.ctx.emit({ type: 'tool.output_delta', toolCallId: p.itemId, chunk: p.delta })
-        return
-      }
-      case 'turn/completed': {
-        const p = params as TurnCompletedNotification
-        this.expireTurnRequests(threadId, p.turn.id)
-        this.completeSubAgent(threadId, p.turn.items.filter((item) => item.type === 'agentMessage')
-          .map((item) => item.text).join('\n\n') || p.turn.error?.message || p.turn.status, p.turn.status === 'failed')
-        if (!this.turnId) this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'idle')
-        return
-      }
-      case 'serverRequest/resolved': {
-        const p = params as ServerRequestResolvedNotification
-        const requestId = this.serverRequests.get(p.requestId)
-        if (requestId) this.interactions.expire(requestId)
-        return
-      }
-      default:
-        if (method === 'error' || method === 'warning') this.childProblem(method, params, threadId)
-    }
-  }
-
-  /**
-   * A sub-agent's warning or error, with its own text: the generic line used instead hid usage
-   * limits behind "a sub-agent reports a problem". Same split as the main thread: a retry is
-   * information, anything else a warning. Not an `error` event, which would fail the parent turn.
-   */
-  private childProblem(method: 'error' | 'warning', params: unknown, threadId: string): void {
-    const agent = this.childThreads.get(threadId)?.description || 'Codex'
-    if (method === 'warning') {
-      const { message } = params as WarningNotification
-      this.notice('codex_subagent_warning', `${agent}: ${message}`, 'warning', { agent, message })
-      return
-    }
-    const p = params as ErrorNotification
-    const message = p.error.additionalDetails ? `${p.error.message}\n${p.error.additionalDetails}` : p.error.message
-    if (p.willRetry) {
-      this.notice('codex_retry', `${agent} is retrying after an interruption: ${message}`, 'info', { agent, message })
-    } else {
-      this.notice('codex_subagent_error', `${agent}: ${message}`, 'warning',
-        { agent, message, code: codexErrorCode(p.error.codexErrorInfo) })
-    }
-  }
-
-  private onItemStarted(item: ThreadItem, raw: unknown, parent: string | null = null): void {
-    if (this.startedItems.has(item.id) || this.completedItems.has(item.id)) return
-    // Steered-message echoes signal the current reply was interrupted:
-    // no other event says so and no further reply output arrives.
-    // Journal steered messages before closing replies, matching ordering when
-    // steer acknowledgments arrive alone before notifications.
-    if (item.type === 'userMessage' && parent === null) {
-      this.flushPendingSteer()
-      this.closeCutAnswers(raw)
-    }
-    this.startedItems.add(item.id)
-    this.durations.start(item.id)
-    for (const event of startedItem(item, parent)) this.ctx.emit(event, raw)
-  }
-
-  /**
-   * Close abandoned replies with already displayed text and mark IDs completed. Otherwise late
-   * item/completed events would append blocks again because the client fold concatenates matching
-   * IDs.
-   */
-  private closeCutAnswers(raw: unknown): void {
-    for (const [itemId, text] of this.streamedAnswers) {
-      this.completedItems.add(itemId)
-      this.startedItems.delete(itemId)
-      this.durations.stop(itemId)
-      if (text) {
-        this.ctx.emit({ type: 'message.completed', messageId: itemId, role: 'assistant', blocks: [{ type: 'text', text }], parentToolCallId: null }, raw)
-      }
-    }
-    this.streamedAnswers.clear()
-  }
-
-  private onItemCompleted(item: ThreadItem, raw: unknown, parent: string | null = null): void {
-    if (this.completedItems.has(item.id)) return
-    this.streamedAnswers.delete(item.id)
-    if (!this.startedItems.has(item.id)) this.onItemStarted(item, raw, parent)
-    this.completedItems.add(item.id)
-    this.startedItems.delete(item.id)
-    if (this.completedItems.size > 4096) this.completedItems.delete(this.completedItems.values().next().value!)
-    for (const event of completedItem(item, this.ctx.cwd, this.durations.stop(item.id), parent)) {
-      // The native completion already retains the full payload, including large images/output.
-      this.ctx.emit(event, event.type === 'tool.input_updated' ? undefined : raw)
-    }
+  /** What an item's completion means beyond its own events: a question asked in text, sub-agent work. */
+  private afterItemCompleted(item: ThreadItem, raw: unknown, parent: string | null): void {
     if (item.type === 'agentMessage') this.asyncQuestions.request(item, raw)
-    if (item.type === 'subAgentActivity') this.subAgentActivity(item, parent)
-    if (item.type === 'collabAgentToolCall') {
-      for (const threadId of item.receiverThreadIds) {
-        if (threadId === this.threadId) continue
-        // Probed on 0.169.0: the child's thread/started carries no model, the spawning call does.
-        if (item.tool === 'spawnAgent') this.subAgentUsage.setModel(threadId, item.model)
-        const state = item.agentsStates[threadId]
-        if (['spawnAgent', 'resumeAgent', 'sendInput', 'followupTask'].includes(item.tool) && item.status !== 'failed') {
-          this.ensureSubAgent(threadId, threadId, parent, item.prompt ?? '', item.tool === 'spawnAgent' ? runsOn(item) : {})
-        }
-        if (state && ['completed', 'errored', 'shutdown', 'interrupted', 'notFound'].includes(state.status)) {
-          this.completeSubAgent(threadId, state.message ?? state.status, state.status === 'errored' || state.status === 'notFound')
-        }
-      }
-    }
-  }
-
-  /**
-   * All three Codex approval requests map to the same event as Claude canUseTool, sharing one
-   * permission UI.
-   */
-  private async handleServerRequest(method: string, params: unknown, rpcId: RequestId): Promise<unknown> {
-    const scope = params as { threadId?: string; turnId?: string } | null
-    this.requestScopes.set(rpcId, { threadId: scope?.threadId ?? this.threadId, turnId: scope?.turnId ?? null })
-    try { return await this.dispatchServerRequest(method, params, rpcId) }
-    finally { this.requestScopes.delete(rpcId) }
-  }
-
-  private expireTurnRequests(threadId: string, turnId: string): void {
-    for (const [rpcId, requestId] of this.serverRequests) {
-      const scope = this.requestScopes.get(rpcId)
-      if (scope?.threadId === threadId && (scope.turnId === null || scope.turnId === turnId)) {
-        this.interactions.expire(requestId)
-      }
-    }
-  }
-
-  private dispatchServerRequest(method: string, params: unknown, rpcId: RequestId): Promise<unknown> {
-    switch (method) {
-      case 'item/commandExecution/requestApproval': {
-        const p = params as CommandExecutionRequestApprovalParams
-        // The reason is the card's only clue when Codex asks twice for one command: since 0.179.0
-        // a command the sandbox blocked needs a fresh approval to rerun outside it, with the same
-        // itemId, an `approvalId` of its own and the reason "command failed; retry without sandbox?".
-        return this.askPermission(
-          rpcId, 'Bash',
-          { command: p.command, cwd: p.cwd, reason: p.reason, kind: p.kind, network: p.networkApprovalContext },
-          p.reason,
-          (allowed, scope): CommandExecutionRequestApprovalResponse => ({
-            decision: allowed ? (scope === 'session' ? 'acceptForSession' : 'accept') : 'decline',
-          }),
-        )
-      }
-
-      case 'item/fileChange/requestApproval': {
-        const p = params as FileChangeRequestApprovalParams
-        return this.askPermission(
-          rpcId, 'Edit',
-          { reason: p.reason, grantRoot: p.grantRoot },
-          p.reason,
-          (allowed, scope): FileChangeRequestApprovalResponse => ({
-            decision: allowed ? (scope === 'session' ? 'acceptForSession' : 'accept') : 'decline',
-          }),
-        )
-      }
-
-      case 'item/permissions/requestApproval': {
-        const p = params as PermissionsRequestApprovalParams
-        return this.askPermission(
-          rpcId, 'Permissions',
-          { reason: p.reason, cwd: p.cwd, permissions: p.permissions },
-          p.reason,
-          (allowed, scope): PermissionsRequestApprovalResponse => ({
-            // Denying grants no permissions: the protocol has no denial variant,
-            // only the actually granted profile.
-            //
-            // Granting copies the requested profile except unrequested sections:
-            // null sections must become absent in granted profiles.
-            permissions: allowed
-              ? {
-                  network: p.permissions.network ?? undefined,
-                  fileSystem: p.permissions.fileSystem ?? undefined,
-                }
-              : {},
-            scope: scope === 'session' ? 'session' : 'turn',
-          }),
-        )
-      }
-
-      case 'item/tool/requestUserInput': {
-        const p = params as ToolRequestUserInputParams
-        return this.askQuestion(p, rpcId)
-      }
-
-      case 'mcpServer/elicitation/request': {
-        const p = params as McpServerElicitationRequestParams
-        return this.askElicitation(p, rpcId)
-      }
-
-      default:
-        this.notice('codex_unsupported_request', `Codex asks for an interaction Sillage does not support: ${method}.`, 'warning', { method, params })
-        return Promise.reject(new CodexRpcError(`Unhandled server request: ${method}`, -32601))
-    }
-  }
-
-  private askQuestion(params: ToolRequestUserInputParams, rpcId: RequestId): Promise<ToolRequestUserInputResponse> {
-    return new Promise<ToolRequestUserInputResponse>((resolve) => {
-      const requestId = this.interactions.requestQuestion(toQuestions(params), (answer) => {
-        this.serverRequests.delete(rpcId)
-        // Cancellation/expiry returns empty answers because the protocol has no
-        // no-answer variant and leaving RPC requests unanswered
-        // would freeze turns.
-        const answers = answer === null || answer.status === 'cancelled' ? {} : answer.answers
-        resolve({
-          answers: Object.fromEntries(
-            Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
-          ),
-        })
-      }, params.isBlocking !== false)
-      this.serverRequests.set(rpcId, requestId)
-    })
+    this.subAgents.itemCompleted(item, parent)
   }
 
   async answerQuestion(requestId: string, answer: QuestionAnswer): Promise<boolean> {
@@ -1476,52 +1131,11 @@ export class CodexRunner implements AgentRunner {
     return this.asyncQuestions.answer(requestId, answer, async (text, clientMessageId, threadId) => {
       if (!this.client || !this.threadId) throw new Error('The Codex session is closed.')
       const input: UserInput[] = [{ type: 'text', text, text_elements: [] }]
-      const child = threadId && threadId !== this.threadId ? this.childThreads.get(threadId) : null
+      const child = threadId && threadId !== this.threadId ? this.subAgents.toolCallOf(threadId) : null
       if (child && threadId) await this.client.call('turn/start', { threadId, input, clientUserMessageId: clientMessageId })
       else await this.startTurn(input, clientMessageId)
       this.ctx.emit({ type: 'message.completed', messageId: clientMessageId, role: 'user',
-        blocks: [{ type: 'text', text }], parentToolCallId: child?.toolId ?? null })
-    })
-  }
-
-  /**
-   * MCP elicitation. Previously default rejection made input-requesting MCP servers fail entire
-   * turns. This was the only missing interaction channel causing failures rather than merely lost
-   * functionality.
-   */
-  private askElicitation(
-    params: McpServerElicitationRequestParams,
-    rpcId: RequestId,
-  ): Promise<McpServerElicitationRequestResponse> {
-    return new Promise<McpServerElicitationRequestResponse>((resolve) => {
-      const requestId = this.interactions.requestElicitation(
-        {
-          serverName: params.serverName,
-          // openai/form schemas are untyped by the protocol: use the same parser,
-          // tolerant of shapes it does not
-          // recognize.
-          mode: params.mode === 'url' ? 'url' : 'form',
-          message: params.message,
-          url: params.mode === 'url' ? params.url : null,
-          fields: params.mode === 'url' ? [] : parseElicitationFields(params.requestedSchema),
-          title: null,
-        },
-        (answer) => {
-          this.serverRequests.delete(rpcId)
-          if (answer === null) {
-            // Use cancel rather than decline: MCP distinguishes explicit refusal
-            // from requests never delivered to anyone.
-            resolve({ action: 'cancel', content: null, _meta: null })
-            return
-          }
-          resolve({
-            action: answer.action,
-            content: answer.action === 'accept' ? answer.content : null,
-            _meta: null,
-          })
-        },
-      )
-      this.serverRequests.set(rpcId, requestId)
+        blocks: [{ type: 'text', text }], parentToolCallId: child || null })
     })
   }
 
@@ -1535,25 +1149,6 @@ export class CodexRunner implements AgentRunner {
    */
   reviewPlan(_requestId: string, _review: PlanReview): boolean {
     return false
-  }
-
-  private askPermission<T>(
-    rpcId: RequestId,
-    toolName: string,
-    input: unknown,
-    reason: string | null | undefined,
-    buildResponse: (allowed: boolean, scope: PermissionDecision['scope']) => T,
-  ): Promise<T> {
-    return new Promise<T>((resolve) => {
-      const requestId = this.interactions.requestPermission({ toolName, input, description: reason || null }, (decision) => {
-        this.serverRequests.delete(rpcId)
-        // Expiry means one-time refusal: send the same response as no because
-        // the CLI has no unanswered variant.
-        const allowed = decision !== null && decision.decision === 'allowed'
-        resolve(buildResponse(allowed, decision?.scope ?? 'once'))
-      })
-      this.serverRequests.set(rpcId, requestId)
-    })
   }
 
   resolvePermission(requestId: string, decision: PermissionDecision): boolean {
@@ -1570,26 +1165,30 @@ export class CodexRunner implements AgentRunner {
 
     // A review takes no attachments: with any, the message is an ordinary one.
     const review = attachments.length === 0 && mentions.length === 0 ? codexReviewTarget(text) : null
-    if (review) {
-      this.ctx.setStatus('running')
-      try {
-        await this.startReview(review)
-      } catch (error) {
-        if (!this.turnId && this.client) this.ctx.setStatus('idle')
-        throw error
-      }
-      return
-    }
+    if (review) return this.handOver(() => this.startReview(review))
 
     // The manager journaled the message before starting this runner; only steering echoes here.
     const { input } = buildUserInput(text, attachments, mentions, this.resolveSkills(skills), this.ctx.sessionReferenceContext?.(text, this.appliedConfig))
-    this.ctx.setStatus('running')
+    return this.handOver(() => this.startTurn(input))
+  }
 
+  /**
+   * Starts the turn of a sent message. The session manager journaled its `turn.started` with the
+   * message (`MessageDelivery.announce`), so the turn opens without another, whichever comes first:
+   * the request's response or a notification of the turn.
+   */
+  private async handOver(start: () => Promise<void>): Promise<void> {
+    this.ctx.setStatus('running')
+    this.announced = true
     try {
-      await this.startTurn(input)
+      await start()
     } catch (error) {
-      if (!this.turnId && this.client) this.ctx.setStatus('idle')
+      if (!this.turn.open && this.client) this.ctx.setStatus('idle')
       throw error
+    } finally {
+      // Answered, the request has opened its turn already, or never will: a turn the CLI starts
+      // on its own later (a goal's) announces itself.
+      this.announced = false
     }
   }
 
@@ -1860,11 +1459,13 @@ export class CodexRunner implements AgentRunner {
     // Still provide an escape: returning silently when conversation state is busy
     // without an open turn would leave it busy permanently.
     if (!this.client || !this.threadId || !this.turnId) {
+      // Prompts outlive turns here (`promptsOutliveTurn`), but not a Stop: everything waiting goes.
       this.interactions.expireAll()
-      this.ctx.setStatus('idle')
+      this.turn.settleWithoutTurn()
       return
     }
     const interrupted = this.turnId
+    const token = this.turn.token
     const client = this.client
 
     // Do not set idle on the reply: app-server sends authoritative turn/completed.
@@ -1874,14 +1475,7 @@ export class CodexRunner implements AgentRunner {
     // would stay busy until idle timeout and subsequent messages
     // would queue needlessly. Armed before asking: the request itself can
     // go unanswered, and nothing else would close the turn.
-    this.clearInterruptWatchdog()
-    this.interruptWatchdog = setTimeout(() => {
-      this.interruptWatchdog = null
-      if (this.turnId !== interrupted) return
-      this.interactions.expireAll()
-      this.endTurn('interrupted', null)
-    }, CodexRunner.interruptGraceMs)
-    this.interruptWatchdog.unref()
+    this.turn.armWatchdog(CodexRunner.interruptGraceMs, () => this.closeInterrupted())
 
     try {
       await client.call('turn/interrupt', { threadId: this.threadId, turnId: interrupted })
@@ -1891,24 +1485,22 @@ export class CodexRunner implements AgentRunner {
       // No answer within the request timeout: the app-server is wedged and would hang the next
       // turn/start the same way. Close the turn, then retire the process like a crash, so the
       // next message starts a fresh one on the same thread.
-      if (this.turnId === interrupted) {
-        this.interactions.expireAll()
-        this.endTurn('interrupted', null)
-      }
+      if (this.turn.token === token) this.closeInterrupted()
       client.close()
       this.onProcessExit(null)
     }
   }
 
-  private clearInterruptWatchdog(): void {
-    if (this.interruptWatchdog) clearTimeout(this.interruptWatchdog)
-    this.interruptWatchdog = null
+  /** Closes for the CLI a turn it was asked to stop and never closed: everything still asked goes with it. */
+  private closeInterrupted(): void {
+    this.interactions.expireAll()
+    this.endTurn('interrupted', null)
   }
 
   async stop(): Promise<void> {
-    for (const id of this.subAgentUsage.unsettled()) this.settleSubAgent(id)
+    this.subAgents.settleAll()
     this.asyncQuestions.expireAll()
-    this.clearInterruptWatchdog()
+    this.turn.dispose()
     this.interactions.expireAll()
     this.client?.close()
     this.client = null

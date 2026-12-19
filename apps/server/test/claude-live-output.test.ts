@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { DEFAULT_CLAUDE_CONFIG, type BackgroundTaskOutput, type SillageEvent } from '@sillage/protocol'
 import { freshOutput, readDelay } from '../src/agents/claude/live-output.js'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
+import { sdkMessage } from './claude-stream.js'
 import type { RunnerContext } from '../src/agents/types.js'
 
 /**
@@ -129,7 +130,7 @@ function runner(reads: Map<string, BackgroundTaskOutput[]>) {
     },
   }
   const translate = (message: Record<string, unknown>) =>
-    (instance as unknown as { translate(message: unknown): void }).translate({ uuid: 'u', session_id: 's', ...message })
+    instance.stream.translate(sdkMessage(message))
   return { instance, events, asked, translate }
 }
 

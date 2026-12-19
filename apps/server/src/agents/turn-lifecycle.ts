@@ -31,6 +31,22 @@ export interface TurnEnd {
   close?: () => void
 }
 
+/** What a runner's turns do differently on purpose, declared where the lifecycle is built. */
+export interface TurnLifecycleOptions {
+  /**
+   * Prompts are not the turn's: neither its end nor a Stop with no turn open expires them, and the
+   * runner closes each one when its CLI withdraws it. Claude: a background sub-agent keeps asking
+   * after the main `result`, and the CLI aborts a main-thread prompt itself when it stops waiting.
+   */
+  promptsOutliveTurn?: boolean
+  /**
+   * A blocking prompt still waiting once the turn is over (a background sub-agent's, which
+   * `promptsOutliveTurn` kept) leaves the conversation awaiting input rather than idle: someone
+   * still has an answer to give. Codex.
+   */
+  awaitPromptsAfterTurn?: boolean
+}
+
 /**
  * The turn bookkeeping every runner needs, written once. Each runner had its own `beginTurn`,
  * `endTurn` and interrupt watchdog, and they had drifted: a stale completion closed the next turn
@@ -39,6 +55,13 @@ export interface TurnEnd {
  * resolving after the next one started) are ignored instead of closing the turn in progress.
  */
 export class TurnLifecycle {
+  /**
+   * Upper bound on every runner's watchdog grace, whatever it asks for: the runner contract
+   * shortens it to see the watchdog close a turn without waiting the 15 s a CLI is given, as
+   * `ClaudeRunner.turnCloseGraceMs` does for Claude.
+   */
+  static graceCapMs = Number.POSITIVE_INFINITY
+
   private current: number | null = null
   private counter = 0
   private watchdog: NodeJS.Timeout | null = null
@@ -46,6 +69,7 @@ export class TurnLifecycle {
   constructor(
     private readonly ctx: Pick<RunnerContext, 'emit' | 'setStatus'>,
     private readonly interactions: { readonly hasBlocking: boolean; expireAll(): void },
+    private readonly options: TurnLifecycleOptions = {},
   ) {}
 
   get open(): boolean {
@@ -59,19 +83,21 @@ export class TurnLifecycle {
 
   /**
    * Opens a turn unless one is open; returns its token either way. `status: false` journals the
-   * turn without showing the conversation as working (history being imported).
+   * turn without showing the conversation as working (history being imported). `announced: true`
+   * opens the runner's side of a turn the session layer already journaled with the user's message
+   * (`MessageDelivery.announce`): written twice, its `turn.started` came once from each layer.
    */
-  begin(options: { status?: boolean } = {}): number {
+  begin(options: { status?: boolean; announced?: boolean } = {}): number {
     if (this.current !== null) return this.current
     this.current = ++this.counter
-    this.ctx.emit({ type: 'turn.started' })
+    if (options.announced !== true) this.ctx.emit({ type: 'turn.started' })
     if (options.status !== false) this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'running')
     return this.current
   }
 
   /**
    * Closes the turn: runner-specific closing, prompts expired (nobody can answer them once the turn
-   * is over), `turn.completed` journaled, conversation idle. With `token`, only that turn closes.
+   * is over; see `promptsOutliveTurn`), `turn.completed` journaled, conversation idle. With `token`, only that turn closes.
    * Returns whether it closed anything.
    */
   end(end: TurnEnd, token?: number): boolean {
@@ -80,10 +106,10 @@ export class TurnLifecycle {
     this.current = null
     this.clearWatchdog()
     end.close?.()
-    this.interactions.expireAll()
+    if (!this.options.promptsOutliveTurn) this.interactions.expireAll()
     const outcome = end.outcome ?? stopReasonOutcome(end.stopReason)
     this.ctx.emit({ type: 'turn.completed', stopReason: end.stopReason, outcome, ...(end.usage ?? NO_USAGE) }, end.raw)
-    this.ctx.setStatus('idle')
+    this.ctx.setStatus(this.options.awaitPromptsAfterTurn && this.interactions.hasBlocking ? 'awaiting_input' : 'idle')
     return true
   }
 
@@ -98,7 +124,7 @@ export class TurnLifecycle {
     this.watchdog = setTimeout(() => {
       this.watchdog = null
       if (this.current === token) onExpire(token)
-    }, graceMs)
+    }, Math.min(graceMs, TurnLifecycle.graceCapMs))
     this.watchdog.unref()
   }
 
@@ -112,7 +138,7 @@ export class TurnLifecycle {
    * would otherwise stay busy, so expire what waits and return to idle.
    */
   settleWithoutTurn(): void {
-    this.interactions.expireAll()
+    if (!this.options.promptsOutliveTurn) this.interactions.expireAll()
     this.ctx.setStatus('idle')
   }
 

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { test } from 'node:test'
 import { DEFAULT_CLAUDE_CONFIG, type SillageEvent } from '@sillage/protocol'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
+import { sdkMessage } from './claude-stream.js'
 import type { RunnerContext } from '../src/agents/types.js'
 
 /**
@@ -20,7 +21,7 @@ function runner() {
   }
   const instance = new ClaudeRunner(ctx)
   const translate = (message: Record<string, unknown>) =>
-    (instance as unknown as { translate(message: unknown): void }).translate({ uuid: 'u', session_id: 's', ...message })
+    instance.stream.translate(sdkMessage(message))
   return { instance, events, translate }
 }
 
