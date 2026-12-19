@@ -1,11 +1,11 @@
 ---
-source: e5102bb1046a
+source: d8766906d5c1
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title}}", "{{ui:tour.step.column.title}}", "{{ui:tour.step.panel.title}}", "{{ui:tour.step.palette.title}}"]
-keywords: [disposition, navigation, barre latérale, menu, raccourcis, clavier, téléphone, mobile, recherche, plan, où est]
+keywords: [disposition, navigation, barre latérale, menu, raccourcis, clavier, téléphone, mobile, recherche, plan, où est, barre d’outils, épingler, personnaliser, masquer des boutons, supervision]
 features: [command-palette, onboarding]
 related: [getting-started, conversations, composer-and-status-line, projects, find-your-work, activity-and-notifications, files-editor-git, appearance-and-preferences]
 ---
@@ -22,20 +22,28 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 | {{ui:shell.overview.heading}} | Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions ([session-wall](session-wall.md)). |
 | {{ui:notifications.page.title}} | Les messages de Sillage et de tes automatisations, lus ou non. |
 | {{ui:discussions.title}} | Les conversations tenues hors de tout projet. |
-| {{ui:benchmark.title}} | Les comparaisons de modèles. |
 | Tes projets | Une pastille par projet. Clic droit sur une pastille pour {{ui:shell.project.settings}} et {{ui:shell.rail.remove}}. Glisse les pastilles pour les réordonner. |
 | {{ui:shell.rail.add}} | Choisir les projets que garde le rail, ou en créer un ({{ui:projects.create.title}}). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
-| {{ui:radio.title}} | Un interrupteur pour le lecteur radio, pas un espace. |
-| {{ui:settings.appearance.title}} | Un panneau par-dessus la page avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). |
-| {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} | Des pages d’outils en pleine largeur : [services-and-resources](services-and-resources.md) et [consumption](consumption.md). |
+| {{ui:toolbar.more}} | Les entrées que tu gardes hors de vue (tableau ci-dessous). Un point signale du nouveau dedans, comme la radio qui joue ou un benchmark qui attend, et l’entrée est marquée comme courante quand une de ses pages est ouverte. |
 | {{ui:shell.settings.label}} | Tous les réglages (voir plus bas). Un point signale une mise à jour disponible. |
 | Ton initiale | Sur Server, le menu du compte avec {{ui:shell.logout}}. Desktop n’a pas de compte dont se déconnecter. |
+
+Par défaut, {{ui:toolbar.more}} contient ces entrées :
+
+| Entrée | Ce qu’elle ouvre |
+| --- | --- |
+| {{ui:benchmark.title}} | Les comparaisons de modèles : [benchmarks](benchmarks.md). |
+| {{ui:radio.title}} | Un interrupteur pour le lecteur radio, pas un espace. |
+| {{ui:supervision.title}} | Une seule page en pleine largeur, avec un onglet pour {{ui:consumption.title}}, un pour {{ui:resources.title}} et un pour {{ui:services.title}} : [consumption](consumption.md) et [services-and-resources](services-and-resources.md). |
+| {{ui:settings.appearance.title}} | Un panneau avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). Choisi dans {{ui:toolbar.more}}, il s’ouvre à côté du menu. |
+
+Ces quatre entrées et {{ui:discussions.title}} peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, {{ui:discussions.title}} et {{ui:benchmark.title}} se placent sous {{ui:notifications.page.title}} ; {{ui:radio.title}}, {{ui:supervision.title}} et {{ui:settings.appearance.title}} au-dessus de {{ui:toolbar.more}}.
 
 Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ; appuie encore pour la rouvrir. Le raccourci est <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> sur Mac). On peut aussi élargir ou rétrécir la colonne en la faisant glisser.
 
 ## La colonne
 
-La colonne liste ce que contient l’espace choisi. {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} et {{ui:shell.settings.label}} n’en ont pas : ils prennent toute la largeur.
+La colonne liste ce que contient l’espace choisi. {{ui:supervision.title}} et {{ui:shell.settings.label}} n’en ont pas : ils prennent toute la largeur.
 
 - **{{ui:shell.overview.heading}}** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
 - **{{ui:notifications.page.title}}** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
@@ -62,18 +70,30 @@ Sous la barre, {{ui:shell.project.sessions}} liste les conversations du projet, 
 
 Une conversation a trois parties.
 
-**L’en-tête** porte le titre et, à droite, une barre d’actions. Selon la conversation, elle contient :
+**L’en-tête** porte le titre et, à droite, une barre d’outils. Les boutons proposés dépendent de la conversation. Par défaut, ceux-ci restent visibles :
 
-- {{ui:conversation.usage.title}}, les consignes du projet (ou {{ui:discussions.context}} dans une conversation personnelle) et {{ui:conversation.search}}.
-- {{ui:export.title}} (réservé au propriétaire de la conversation), {{ui:conversation.compact.action}} et {{ui:conversation.meta.details}}.
-- {{ui:discussions.project.create}} dans une conversation personnelle, {{ui:conversation.handoff.menu}} pour la passer à un autre agent ([switch-agents](switch-agents.md)), et {{ui:conversation.move.title}} là où le déplacement est permis.
+- {{ui:conversation.search}} et {{ui:conversation.aside.open}} ([conversations](conversations.md#poser-une-question-en-aparte)).
 - Dans une conversation de projet, {{ui:conversation.card.link}} (ou, une fois une carte liée, un bouton qui l’affiche ou la masque dans le panneau), et {{ui:actions.launcher.label}} pour les actions du projet ([terminals-and-actions](terminals-and-actions.md)).
+- {{ui:discussions.project.create}} dans une conversation personnelle.
 - {{ui:concentration.enter}}, qui ne garde que la conversation à l’écran ([appearance-and-preferences](appearance-and-preferences.md)).
-- Dans le coin tout à droite, {{ui:conversation.panel.open}} ou {{ui:conversation.panel.close}}.
+
+{{ui:toolbar.more}}, le bouton `…` qui les suit, contient le reste : {{ui:conversation.meta.details}}, {{ui:conversation.usage.title}}, les consignes du projet (ou {{ui:discussions.context}} dans une conversation personnelle), {{ui:conversation.compact.action}}, {{ui:export.title}} (réservé au propriétaire de la conversation), {{ui:conversation.handoff.menu}} pour la passer à un autre agent ([switch-agents](switch-agents.md)), et {{ui:conversation.move.title}} là où le déplacement est permis. Dans le coin tout à droite, {{ui:conversation.panel.open}} ou {{ui:conversation.panel.close}} ne bouge jamais.
 
 **Le fil** montre les messages, les appels d’outils et ce que l’agent a modifié.
 
 **Le composeur** est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir [composer-and-status-line](composer-and-status-line.md). Dans une nouvelle conversation, tu choisis d’abord l’agent, sous {{ui:draft.cli.legend}}.
+
+## Choisir ce qui reste visible
+
+Le rail et la barre d’outils de la conversation ont chacun un menu {{ui:toolbar.more}}, et tu choisis lesquels de leurs boutons restent visibles. Ce choix appartient à ton compte : il te suit sur tous tes appareils.
+
+- Dans {{ui:toolbar.more}}, survole une ligne et clique sur son épingle pour faire passer ce bouton dans la barre. Sur un écran tactile, l’épingle est affichée sur chaque ligne.
+- Fais un clic droit sur un bouton visible pour {{ui:toolbar.unpin}} ou {{ui:toolbar.customize}}. Les écrans tactiles n’ont pas de clic droit : passe par l’épingle ou par {{ui:toolbar.customize}}.
+- {{ui:toolbar.customize}}, à la fin de {{ui:toolbar.more}}, ouvre {{ui:toolbar.settings.title.conversation}} ou {{ui:toolbar.settings.title.rail}} : un interrupteur par bouton le garde visible ou non ; fais glisser les poignées pour changer l’ordre. {{ui:statusBar.settings.reset}} ramène les choix par défaut. Les changements s’appliquent tout de suite.
+
+Certains boutons ne bougent jamais : dans le rail, {{ui:shell.search}}, {{ui:shell.overview.heading}}, {{ui:notifications.page.title}}, tes projets, {{ui:shell.settings.label}} et, sur Server, ton compte ; dans une conversation, le bouton du panneau. Un bouton que la conversation ne propose pas reste caché où que tu le ranges, comme la carte dans une discussion personnelle.
+
+Un bouton qui a un état continue de le montrer depuis le menu : {{ui:actions.launcher.label}} avec une action en cours ou en attente de relecture met un point sur {{ui:toolbar.more}}. Dans une conversation étroite, comme sur un téléphone, les boutons visibles qui ne tiennent pas passent en tête de {{ui:toolbar.more}} au lieu de défiler. La palette de commandes liste les actions de la conversation, où que soit leur bouton.
 
 ## Le panneau
 

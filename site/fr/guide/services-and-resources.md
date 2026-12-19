@@ -2,16 +2,18 @@
 
 > La page Services liste les processus lancés par Sillage, avec leurs ports, et permet de les arrêter ; la page Ressources montre processeur, mémoire, disque et réseau, et quelles sessions les utilisent.
 
-- Où : **Services** (adresse dans Sillage `/services`)
-- Où : **Ressources** (adresse dans Sillage `/resources`)
+- Où : **Supervision › Services** (adresse dans Sillage `/services`)
+- Où : **Supervision › Ressources** (adresse dans Sillage `/resources`)
 - Qui : Chaque compte voit et arrête les entrées des projets qu’il peut ouvrir (les siens et les partagés) et de ses discussions personnelles. Les entrées d’origine inconnue, les processus hors Sillage et la taille des dossiers sont réservés aux administrateurs.
 - Éditions : Desktop et Server
 
-Les agents lancent des serveurs de dev, des séries de tests et des commandes d’arrière-plan, et certains survivent à leur conversation. Deux entrées en bas du rail montrent ce que ça coûte : **Services** pour les processus et leurs ports, **Ressources** pour la charge de la machine et ce qui la cause. Les deux lisent l’hôte, donc elles sont complètes sous Linux. Ailleurs, Services affiche **La détection des services est disponible sous Linux.** et Ressources montre les chiffres de la machine que l’hôte fournit, sans le détail par session.
+Les agents lancent des serveurs de dev, des séries de tests et des commandes d’arrière-plan, et certains survivent à leur conversation. Deux onglets de la page **Supervision** montrent ce que ça coûte : **Services** pour les processus et leurs ports, **Ressources** pour la charge de la machine et ce qui la cause. Les deux lisent l’hôte, donc ils sont complets sous Linux. Ailleurs, Services affiche **La détection des services est disponible sous Linux.** et Ressources montre les chiffres de la machine que l’hôte fournit, sans le détail par session.
+
+**Supervision** attend dans le menu **Plus** du rail, sauf si tu la gardes visible ([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)). L’entrée rouvre l’onglet que tu as regardé en dernier dans le même onglet du navigateur. Le troisième onglet, **Consommation**, est décrit dans [consumption](consumption.md). Un onglet n’apparaît que si sa fonctionnalité est allumée dans **Réglages › Fonctionnalités**, et quand les trois sont éteintes, l’entrée quitte le rail. Chaque page garde son adresse (`/services`, `/resources`, `/consumption`), et la palette de commandes l’ouvre directement.
 
 ## Voir et arrêter ce que Sillage a lancé
 
-Ouvre **Services** dans le rail. La page se rafraîchit toutes les cinq secondes (**Actualiser les services** force la mise à jour) et a un filtre de projet, sur **Tous les projets** par défaut. L’onglet **Processus** contient trois listes :
+Ouvre l’onglet **Services** de **Supervision**. La page se rafraîchit toutes les cinq secondes (**Actualiser les services** force la mise à jour) et a un filtre de projet, sur **Tous les projets** par défaut. L’onglet **Processus** contient trois listes :
 
 - ****Apps permanentes**** : des unités utilisateur systemd nommées `sillage-app-*`, que les agents créent pour ce qui doit rester en ligne. Elles survivent aux conversations et aux redémarrages de Sillage. Chacune affiche son état (en marche, en démarrage, en échec avec sa cause, arrêtée), ses ports, son dossier, sa mémoire, son heure de démarrage et si elle démarre avec la machine.
 - ****Agents et terminaux**** : chaque agent et chaque terminal que Sillage fait tourner, avec les commandes que chacun a lancées. Une commande forme une seule entrée avec tout son arbre de processus replié (`npm run dev` et ses dix workers font une ligne), avec le nombre de processus, les ports d’écoute et la mémoire. Les serveurs MCP d’un agent sont comptés comme des outils, jamais listés comme commandes et jamais arrêtables ici.
@@ -37,7 +39,7 @@ La vue suit la filiation des processus, pas les dossiers : seuls les descendants
 
 ## Voir ce que fait la machine
 
-Ouvre **Ressources** dans le rail. Une ligne indique que les chiffres sont en direct, avec leur intervalle, ou prévient que la connexion est perdue et que les chiffres peuvent être périmés.
+Ouvre l’onglet **Ressources** de **Supervision**. Une ligne indique que les chiffres sont en direct, avec leur intervalle, ou prévient que la connexion est perdue et que les chiffres peuvent être périmés.
 
 - ****Machine**** : des jauges pour **Processeur**, **Mémoire** (utilisée, cache, libre, swap), disque et **Réseau** (reçu et envoyé), chacune avec deux minutes d’historique. Survole un graphique pour lire la valeur sous le pointeur.
 - ****Sillage et ses sessions**** : le serveur, les CLI et tout ce qu’ils lancent partagent une même enveloppe de mémoire. Quand elle approche de son plafond, le système ralentit tout ce qui est dedans, shells des agents compris. Un bandeau prévient quand le plafond est proche.

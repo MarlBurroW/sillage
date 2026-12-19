@@ -1,5 +1,5 @@
 ---
-source: b71b172c5efc
+source: ba46abbe580e
 title: Donner aux agents des consignes partagées et une mémoire de projet
 nav: Consignes et mémoire
 summary: Écris les règles que suivent tous les agents, pour toi, pour tout le monde et par projet, et relis ce que les agents ont appris sur un projet.
@@ -55,11 +55,11 @@ personne ou une session.
 
 Les consignes d’un projet s’ajoutent aux globales, pour ce projet seulement.
 
-1. Ouvre {{ui:project.settings.title > project.section.instructions}}, ou clique sur le bouton
-   {{ui:conversation.instructions}} de l’en-tête d’une conversation, qui ouvre le même texte dans une
-   boîte de dialogue avec les trois cartes : {{ui:instructions.tab.global}},
-   {{ui:instructions.tab.personal}} et {{ui:instructions.tab.project}}. Dans les réglages, la troisième
-   carte, {{ui:instructions.tab.projects}}, ne fait que renvoyer ici.
+1. Ouvre {{ui:project.settings.title > project.section.instructions}}, ou choisis
+   {{ui:conversation.instructions}} dans le menu {{ui:toolbar.more}} de l’en-tête d’une conversation,
+   qui ouvre le même texte dans une boîte de dialogue avec les trois cartes :
+   {{ui:instructions.tab.global}}, {{ui:instructions.tab.personal}} et {{ui:instructions.tab.project}}.
+   Dans les réglages, la troisième carte, {{ui:instructions.tab.projects}}, ne fait que renvoyer ici.
 2. Écris les consignes et clique sur {{ui:instructions.save}}.
 
 Seul le propriétaire du projet peut les modifier. Les membres les lisent.

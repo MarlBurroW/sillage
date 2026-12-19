@@ -4,7 +4,7 @@ nav: Export and share
 summary: Build a self-contained copy of a conversation, check it for credentials and personal data, then download it or publish a public link.
 who: The conversation's owner exports and publishes. Public links exist on Server only and need a public address, set by an administrator.
 editions: [desktop, server]
-where: ["{{ui:export.title}}", "{{ui:export.title > export.tab.links}}"]
+where: ["{{ui:toolbar.more > export.title}}", "{{ui:toolbar.more > export.title > export.tab.links}}"]
 keywords: [share, export, html, download, offline, redact, mask, privacy, secrets, public link, publish, revoke, pseudonym]
 features: [conversation-export, export-review, public-links]
 related: [conversations, secrets-and-git, remote-access, find-your-work]
@@ -16,7 +16,7 @@ An export is a single HTML page that contains the conversation you selected, wit
 
 ## Prepare an export
 
-1. Open the conversation and click {{ui:export.title}} in the header (also in the palette). The dialog opens on {{ui:export.tab.prepare}}, in three steps: {{ui:export.step.content}}, {{ui:export.step.privacy}} and {{ui:export.step.preview}}.
+1. Open the conversation and click {{ui:export.title}} in the header's {{ui:toolbar.more}} menu (in the header itself if you keep it in view; also in the palette). The dialog opens on {{ui:export.tab.prepare}}, in three steps: {{ui:export.step.content}}, {{ui:export.step.privacy}} and {{ui:export.step.preview}}.
 2. In {{ui:export.step.content}}, fill {{ui:export.document.title}} (required), then if you like an {{ui:export.document.introduction}} and a {{ui:export.document.author}} to sign your messages (without one they are signed "Author"; your account name never appears). Choose the {{ui:export.document.language}}.
 3. Choose the range. Uncheck any message you want to leave out, and use {{ui:export.range.beginHere}} and {{ui:export.range.endHere}} to share a shorter passage; {{ui:export.range.reset}} restores the whole conversation. {{ui:export.search}} only filters the list: it does not change what is shared.
 4. Under {{ui:export.tools}}, choose {{ui:export.tools.summary}} (the kind of action, without commands, paths, inputs or outputs), {{ui:export.tools.hidden}} or {{ui:export.tools.details}} with {{ui:export.tools.input}} and {{ui:export.tools.output}}. {{ui:export.tools.override}} adjusts one call.

@@ -1,11 +1,11 @@
 ---
-source: 1172bbaa1d4f
+source: 0c2a6109a791
 title: Comprendre la consommation de tokens et le coût
 nav: Consommation
 summary: Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.
 who: Chacun voit la page de consommation, qui couvre toute l’instance. Seul un administrateur actualise la liste des prix.
 editions: [desktop, server]
-where: ["{{ui:consumption.title}} | /consumption", "{{ui:statusBar.configure}}"]
+where: ["{{ui:supervision.title > consumption.title}} | /consumption", "{{ui:statusBar.configure}}"]
 keywords: [dépensé, dépenses, tokens, coût, prix, dépense, usage, cache, dollars, budget, prix api, cher, survol, détails, entrée, sortie]
 features: [consumption, session-details]
 related: [usage-limits, agent-accounts, composer-and-status-line, find-your-work, appearance-and-preferences]
@@ -18,7 +18,7 @@ Les agents tournent sur des abonnements ou des clés d’API, et ni les uns ni l
 
 ## Ouvrir la page de consommation
 
-Clique sur {{ui:consumption.title}} dans le rail, ou passe par la palette de commandes. La page montre toute l’instance, pour tous les comptes : elle répond à « que consomme cette machine », et elle nomme les projets sans les ouvrir. Desktop n’a qu’un compte : elle ne montre alors que ta propre consommation.
+Ouvre {{ui:supervision.title}} dans le rail (dans son menu {{ui:toolbar.more}} sauf si tu la gardes visible) et choisis l’onglet {{ui:consumption.title}}, ou passe par la palette de commandes. La page montre toute l’instance, pour tous les comptes : elle répond à « que consomme cette machine », et elle nomme les projets sans les ouvrir. Desktop n’a qu’un compte : elle ne montre alors que ta propre consommation.
 
 Choisis la {{ui:consumption.period.label}} en haut : {{ui:consumption.period.7d}}, {{ui:consumption.period.30d}} (par défaut), {{ui:consumption.period.90d}}, {{ui:consumption.period.12m}} ou {{ui:consumption.period.all}}. Le choix est gardé dans l’adresse : tu peux la mettre en favori ou la partager.
 

@@ -1,11 +1,11 @@
 ---
-source: 00b1fb09a82c
+source: 686918776b4b
 title: Exporter et partager une conversation
 nav: Exporter et partager
 summary: Construis une copie autonome d'une conversation, vérifie qu'elle ne contient ni identifiants ni données personnelles, puis télécharge-la ou publie un lien public.
 who: Le propriétaire de la conversation exporte et publie. Les liens publics n'existent que sur Server et demandent une adresse publique, définie par un administrateur.
 editions: [desktop, server]
-where: ["{{ui:export.title}}", "{{ui:export.title > export.tab.links}}"]
+where: ["{{ui:toolbar.more > export.title}}", "{{ui:toolbar.more > export.title > export.tab.links}}"]
 keywords: [partager, exporter, html, télécharger, hors ligne, masquer, confidentialité, secrets, lien public, publier, révoquer, pseudonyme]
 features: [conversation-export, export-review, public-links]
 related: [conversations, secrets-and-git, remote-access, find-your-work]
@@ -17,7 +17,7 @@ Un export est une page HTML unique qui contient la conversation que tu as sélec
 
 ## Préparer un export
 
-1. Ouvre la conversation et clique sur {{ui:export.title}} dans l'en-tête (aussi dans la palette). La fenêtre s'ouvre sur {{ui:export.tab.prepare}}, en trois étapes : {{ui:export.step.content}}, {{ui:export.step.privacy}} et {{ui:export.step.preview}}.
+1. Ouvre la conversation et clique sur {{ui:export.title}} dans le menu {{ui:toolbar.more}} de l'en-tête (dans l'en-tête même si tu le gardes visible ; aussi dans la palette). La fenêtre s'ouvre sur {{ui:export.tab.prepare}}, en trois étapes : {{ui:export.step.content}}, {{ui:export.step.privacy}} et {{ui:export.step.preview}}.
 2. Dans {{ui:export.step.content}}, remplis {{ui:export.document.title}} (obligatoire), puis si tu veux une {{ui:export.document.introduction}} et un {{ui:export.document.author}} pour signer tes messages (sans pseudonyme, ils sont signés « Auteur » ; le nom de ton compte n'apparaît jamais). Choisis la {{ui:export.document.language}}.
 3. Choisis la plage. Décoche tout message à laisser de côté, et utilise {{ui:export.range.beginHere}} et {{ui:export.range.endHere}} pour partager un passage plus court ; {{ui:export.range.reset}} rétablit toute la conversation. {{ui:export.search}} ne fait que filtrer la liste : cela ne change pas ce qui est partagé.
 4. Sous {{ui:export.tools}}, choisis {{ui:export.tools.summary}} (le type d'action, sans commandes, chemins, entrées ni sorties), {{ui:export.tools.hidden}} ou {{ui:export.tools.details}} avec {{ui:export.tools.input}} et {{ui:export.tools.output}}. {{ui:export.tools.override}} règle un appel isolé.

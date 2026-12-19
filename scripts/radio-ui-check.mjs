@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { pinRailEntries } from './checks/toolbar.mjs'
 
 // Claude FM end to end on the desktop profile (no password, so no account to create): the rail
 // switch opens the player, the player survives navigation, the palette stops it, and the phone
@@ -78,6 +79,8 @@ try {
   const request = (await open({ width: 800, height: 600 })).context().request
   // Past the first-run tour: the check is about the shell it leads to.
   const settled = await request.patch(`${origin}/api/me/settings`, { headers: { origin }, data: { onboarding: { pending: false } } })
+  // The check is about the radio's switch, kept in view here, and Monitoring is a page to go to.
+  await pinRailEntries(request, ['radio', 'supervision'], { base: origin, headers: { origin } })
   assert.ok(settled.ok(), await settled.text())
   const station = await (await request.get(`${origin}/api/radio`)).json()
   assert.match(station.videoId, /^[\w-]{6,20}$/)
@@ -112,8 +115,8 @@ try {
 
   // Navigation keeps the same iframe, hence the sound.
   await frame.evaluate((node) => { node.dataset.marker = 'kept' })
-  await page.locator('[data-nav-space=services]').click()
-  await page.waitForURL(/\/services$/)
+  await page.locator('[data-nav-space=supervision]').click()
+  await page.waitForURL(/\/consumption$/)
   assert.equal(await frame.getAttribute('data-marker'), 'kept')
 
   // The palette offers the opposite of the current state.

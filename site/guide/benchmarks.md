@@ -2,7 +2,7 @@
 
 > Run one prompt across agents, models and effort levels, compare measurements and outputs side by side, follow up and comment on runs, then share the result or present it as a slideshow.
 
-- Where: **The rail: your spaces › Benchmarks** (address in Sillage `/benchmarks`)
+- Where: **The rail: your spaces › More › Benchmarks** (address in Sillage `/benchmarks`)
 - Where: **New benchmark** (address in Sillage `/benchmarks/new`)
 - Who: Each account runs and sees its own benchmarks, and its own presets. Public links need a public address, so they exist on Server only; the archive download and the slideshow work in both editions.
 - Editions: Desktop and Server
@@ -18,7 +18,8 @@ times runs per variant.
 
 ## Launch a benchmark
 
-1. Choose **Benchmarks** in the rail, then **New benchmark**.
+1. Choose **Benchmarks** in the rail (in its **More** menu unless you keep it in
+   view), then **New benchmark**.
 2. Give it a **Name** and write the **Prompt**: the same request
    every variant receives. Say what to produce and where.
 3. Optionally add **Starting files**: files every run receives with the prompt, as

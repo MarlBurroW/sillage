@@ -5,7 +5,7 @@ import { ArrowUpRight, Bot, Play, RefreshCw, RotateCw, Server, Square, SquareTer
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { ServiceAppAction, ServiceAppDto, ServiceDto, ServicesDto } from '@sillage/protocol'
-import { MobileNavigationButton } from '../components/MobileNavigation'
+import { SupervisionHeader } from '../components/supervision/SupervisionHeader'
 import { PortBadge } from '../components/PortBadge'
 import { Badge, Banner, Button, EmptyState, IconButton, InfoHint, Tabs } from '../components/ui'
 import { BrowsersList } from '../components/browser/BrowsersList'
@@ -76,18 +76,14 @@ export function ServicesPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
-        <MobileNavigationButton />
-        <Server size={19} className="shrink-0 text-ink-faint" />
-        <h1 className="text-base font-semibold">{t('services.title')}</h1>
-        {query.data?.supported ? <Badge>{total}</Badge> : null}
+      <SupervisionHeader current="services" count={query.data?.supported ? total : undefined}>
         <InfoHint label={t('common.about', { name: t('services.title') })}>{t('services.description')}</InfoHint>
         <div className="ml-auto">
           <IconButton label={t('services.refresh')} disabled={query.isFetching} onClick={() => { void query.refetch() }}>
             <RefreshCw size={17} />
           </IconButton>
         </div>
-      </header>
+      </SupervisionHeader>
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mx-auto flex max-w-5xl flex-col gap-6">
           <div className="flex sm:justify-end">

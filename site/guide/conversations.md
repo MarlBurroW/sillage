@@ -110,7 +110,7 @@ An administrator can also have inactive conversations archived on a schedule, in
 
 ## What the header offers
 
-The bar at the top of a conversation holds **Account usage**, instructions, **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), **Export and share** for the owner (see [export and share](export-and-share.md)), **Compact the context** for CLIs that support it (only between turns), **Session details**, **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project actions. The panel button opens the side panel beside the thread.
+The bar at the top of a conversation keeps in view **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project buttons. Its **More** menu holds **Session details**, **Account usage**, instructions, **Compact the context** for CLIs that support it (only between turns), **Export and share** for the owner (see [export and share](export-and-share.md)), **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)). You choose which buttons stay in view: see [the interface](interface-tour.md#choose-what-stays-in-view). The panel button opens the side panel beside the thread.
 
 > [!NOTE]
 > Settings changed during a turn that need a restart apply when the turn ends; the line **Setting not in force yet** says so.

@@ -37,11 +37,12 @@ A switch changes your interface only: agents keep their tools. Three switches ar
 
 | Feature | When it is off |
 | --- | --- |
-| **Benchmarks**, **Consumption**, **Services**, **Resources** | Their entry leaves the rail, and their commands leave the palette. |
-| **Radio** | Its button leaves the rail and the music stops. |
+| **Benchmarks** | Its entry leaves the rail (or its **More** menu), and its commands leave the palette. |
+| **Consumption**, **Services**, **Resources** | Their tab leaves the **Monitoring** page, and their commands leave the palette. With all three off, **Monitoring** leaves the rail. |
+| **Radio** | Its button leaves the rail (or its **More** menu) and the music stops. |
 | **Voice** | The composer loses dictation and voice mode. |
 | **AI news** | No more headlines while an agent works. |
-| **Export and share**, **Continue in another CLI**, **Side questions**, **Compact the context** | The conversation header and the palette no longer offer them. |
+| **Export and share**, **Continue in another CLI**, **Side questions**, **Compact the context** | The conversation header, its **More** menu included, and the palette no longer offer them. |
 | **MCP servers**, **Skills** | Their controls leave the composer, the panel and the palette. |
 | **Board** | The board leaves the project column, and cards leave conversations and the palette. |
 | **Automations**, **Worktrees** | Their view leaves the project column. A new conversation no longer offers a worktree. |

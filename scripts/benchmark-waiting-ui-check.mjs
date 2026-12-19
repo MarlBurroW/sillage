@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { pinRailEntries } from './checks/toolbar.mjs'
 
 // A benchmark run blocked on a permission must be visible wherever the user is: in Activity, on
 // the rail, in the benchmark list and at the top of its page. Disposable Server and Desktop
@@ -171,6 +172,8 @@ try {
     await context.addInitScript((origin) => { if (location.origin === origin) localStorage.setItem('sillage.locale', 'fr') }, new URL(base).origin)
     const login = await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
     assert.ok(login.ok())
+    // The check is about the entry's signals, wherever the account keeps it.
+    await pinRailEntries(context.request, ['benchmarks'], { base })
     const page = await context.newPage()
     page.on('pageerror', (error) => errors.push(`server ${phone ? 'phone' : 'wide'}: ${error.message}`))
     await check(page, base, 'server', phone)
@@ -201,6 +204,7 @@ try {
   await desktopContext.addInitScript(() => { if (window === window.top) localStorage.setItem('sillage.locale', 'fr') })
   await desktopContext.addCookies([{ name: 'sillage_session', value: handshake.session, url: desktopOrigin }])
   const settings = await desktopContext.request.patch(desktopOrigin + '/api/me/settings', { data: { onboarding: { pending: false } } })
+  await pinRailEntries(desktopContext.request, ['benchmarks'], { base: desktopOrigin })
   assert.ok(settings.ok(), await settings.text())
   const desk = await desktopContext.newPage()
   desk.on('pageerror', (error) => errors.push(`desktop: ${error.message}`))

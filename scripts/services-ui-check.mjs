@@ -136,7 +136,7 @@ try {
     await route.fulfill({ json: projects.map(entry => entry.id === project.id ? { ...entry, image: { url: logo } } : entry) })
   })
   await page.goto(`${base}/services`)
-  await page.getByRole('heading', { name: 'Services', exact: true }).waitFor()
+  await page.locator('[data-supervision-tab="services"][aria-current="page"]').waitFor()
   const appCard = page.locator('li').filter({ hasText: appName })
   await appCard.getByText(`:${appPort}`, { exact: true }).waitFor()
   await appCard.getByText('En marche', { exact: true }).waitFor()

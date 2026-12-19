@@ -2,8 +2,8 @@
 
 > Construis une copie autonome d'une conversation, vérifie qu'elle ne contient ni identifiants ni données personnelles, puis télécharge-la ou publie un lien public.
 
-- Où : **Exporter et partager**
-- Où : **Exporter et partager › Liens partagés**
+- Où : **Plus › Exporter et partager**
+- Où : **Plus › Exporter et partager › Liens partagés**
 - Qui : Le propriétaire de la conversation exporte et publie. Les liens publics n'existent que sur Server et demandent une adresse publique, définie par un administrateur.
 - Éditions : Desktop et Server
 
@@ -13,7 +13,7 @@ Un export est une page HTML unique qui contient la conversation que tu as sélec
 
 ## Préparer un export
 
-1. Ouvre la conversation et clique sur **Exporter et partager** dans l'en-tête (aussi dans la palette). La fenêtre s'ouvre sur **Préparer un export**, en trois étapes : **Contenu**, **Confidentialité** et **Aperçu**.
+1. Ouvre la conversation et clique sur **Exporter et partager** dans le menu **Plus** de l'en-tête (dans l'en-tête même si tu le gardes visible ; aussi dans la palette). La fenêtre s'ouvre sur **Préparer un export**, en trois étapes : **Contenu**, **Confidentialité** et **Aperçu**.
 2. Dans **Contenu**, remplis **Titre** (obligatoire), puis si tu veux une **Introduction (facultative)** et un **Pseudonyme (facultatif)** pour signer tes messages (sans pseudonyme, ils sont signés « Auteur » ; le nom de ton compte n'apparaît jamais). Choisis la **Langue de la page**.
 3. Choisis la plage. Décoche tout message à laisser de côté, et utilise **Commencer ici** et **Terminer ici** pour partager un passage plus court ; **Réinitialiser la plage** rétablit toute la conversation. **Retrouver un échange** ne fait que filtrer la liste : cela ne change pas ce qui est partagé.
 4. Sous **Activité des outils**, choisis **Activité résumée** (le type d'action, sans commandes, chemins, entrées ni sorties), **Aucun outil** ou **Détails choisis** avec **Inclure les entrées** et **Inclure les sorties**. **Personnaliser cet appel** règle un appel isolé.

@@ -37,11 +37,12 @@ Un interrupteur ne change que ton interface : les agents gardent leurs outils. T
 
 | Fonctionnalité | Quand elle est éteinte |
 | --- | --- |
-| **Benchmarks**, **Consommation**, **Services**, **Ressources** | Leur entrée quitte le rail, et leurs commandes quittent la palette. |
-| **Radio** | Son bouton quitte le rail et la musique s’arrête. |
+| **Benchmarks** | Son entrée quitte le rail (ou son menu **Plus**), et ses commandes quittent la palette. |
+| **Consommation**, **Services**, **Ressources** | Leur onglet quitte la page **Supervision**, et leurs commandes quittent la palette. Quand les trois sont éteintes, **Supervision** quitte le rail. |
+| **Radio** | Son bouton quitte le rail (ou son menu **Plus**) et la musique s’arrête. |
 | **Voix** | Le composeur perd la dictée et le mode vocal. |
 | **Veille IA** | Plus de titres pendant qu’un agent travaille. |
-| **Exporter et partager**, **Continuer dans un autre CLI**, **Questions en aparté**, **Compacter le contexte** | L’en-tête de la conversation et la palette ne les proposent plus. |
+| **Exporter et partager**, **Continuer dans un autre CLI**, **Questions en aparté**, **Compacter le contexte** | L’en-tête de la conversation, son menu **Plus** compris, et la palette ne les proposent plus. |
 | **Serveurs MCP**, **Skills** | Leurs contrôles quittent le composeur, le panneau et la palette. |
 | **Board** | Le board quitte la colonne du projet, et les cartes quittent les conversations et la palette. |
 | **Automatisations**, **Worktrees** | Leur vue quitte la colonne du projet. Une nouvelle conversation ne propose plus de worktree. |

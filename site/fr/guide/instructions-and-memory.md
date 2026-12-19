@@ -54,11 +54,11 @@ personne ou une session.
 
 Les consignes d’un projet s’ajoutent aux globales, pour ce projet seulement.
 
-1. Ouvre **Réglages du projet › Consignes**, ou clique sur le bouton
-   **Consignes** de l’en-tête d’une conversation, qui ouvre le même texte dans une
-   boîte de dialogue avec les trois cartes : **Tous les projets**,
-   **Pour toi** et **Ce projet**. Dans les réglages, la troisième
-   carte, **Chaque projet**, ne fait que renvoyer ici.
+1. Ouvre **Réglages du projet › Consignes**, ou choisis
+   **Consignes** dans le menu **Plus** de l’en-tête d’une conversation,
+   qui ouvre le même texte dans une boîte de dialogue avec les trois cartes :
+   **Tous les projets**, **Pour toi** et **Ce projet**.
+   Dans les réglages, la troisième carte, **Chaque projet**, ne fait que renvoyer ici.
 2. Écris les consignes et clique sur **Enregistrer**.
 
 Seul le propriétaire du projet peut les modifier. Les membres les lisent.

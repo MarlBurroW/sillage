@@ -1,11 +1,11 @@
 ---
-source: 78315957fa6f
+source: ba0bd5bfd22d
 title: Comparer des agents et des modèles sur le même prompt
 nav: Benchmarks
 summary: Lance un même prompt sur plusieurs agents, modèles et niveaux d’effort, compare mesures et productions côte à côte, relance et commente les exécutions, puis partage le résultat ou présente-le en diaporama.
 who: Chaque compte lance et voit ses propres benchmarks et ses propres préréglages. Les liens publics demandent une adresse publique : ils n’existent que sur Server ; le téléchargement de l’archive et le diaporama fonctionnent dans les deux éditions.
 editions: [desktop, server]
-where: ["{{ui:tour.step.rail.title > benchmark.title}} | /benchmarks", "{{ui:benchmark.new}} | /benchmarks/new"]
+where: ["{{ui:tour.step.rail.title > toolbar.more > benchmark.title}} | /benchmarks", "{{ui:benchmark.new}} | /benchmarks/new"]
 keywords: [évaluation, comparaison, modèles, effort, expérience, composition, préréglage, médiane, note, à l’aveugle, diaporama, podium, csv, json, relancer, variantes]
 features: [benchmarks, benchmark-outputs, benchmark-follow-ups, benchmark-sharing, benchmark-slideshow]
 related: [switch-agents, consumption, connect-agents, agent-accounts, export-and-share]
@@ -23,7 +23,8 @@ autre. Les coûts se multiplient : variantes fois exécutions par variante.
 
 ## Lancer un benchmark
 
-1. Choisis {{ui:benchmark.title}} dans le rail, puis {{ui:benchmark.new}}.
+1. Choisis {{ui:benchmark.title}} dans le rail (dans son menu {{ui:toolbar.more}} sauf si tu le gardes
+   visible), puis {{ui:benchmark.new}}.
 2. Donne-lui un {{ui:benchmark.form.name}} et écris le {{ui:benchmark.form.prompt}} : la même demande
    que reçoit chaque variante. Dis quoi produire et où.
 3. Ajoute si tu veux des {{ui:benchmark.form.inputs}} : des fichiers que chaque exécution reçoit

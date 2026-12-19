@@ -277,6 +277,13 @@ export function writeWallIndicators(db: Db, userId: string, wallIndicators: Stat
     .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
 }
 
+/** The rail's or the conversation toolbar's layout in display order; `null` returns to the default. */
+export function writeToolbarLayout(db: Db, userId: string, field: 'railEntries' | 'conversationToolbar', items: StatusBarItem[] | null): void {
+  const data = JSON.stringify({ ...readUserSettings(db, userId), [field]: items })
+  db.insert(userSettings).values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
+}
+
 /** The interface language a browser applied, kept for agent tools that answer in it. */
 export function writeInterfaceLanguage(db: Db, userId: string, interfaceLanguage: InterfaceLanguage): void {
   const data = JSON.stringify({ ...readUserSettings(db, userId), interfaceLanguage })

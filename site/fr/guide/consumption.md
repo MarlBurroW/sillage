@@ -2,7 +2,7 @@
 
 > Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.
 
-- Où : **Consommation** (adresse dans Sillage `/consumption`)
+- Où : **Supervision › Consommation** (adresse dans Sillage `/consumption`)
 - Où : **Personnaliser la barre d’état**
 - Qui : Chacun voit la page de consommation, qui couvre toute l’instance. Seul un administrateur actualise la liste des prix.
 - Éditions : Desktop et Server
@@ -14,7 +14,7 @@ Les agents tournent sur des abonnements ou des clés d’API, et ni les uns ni l
 
 ## Ouvrir la page de consommation
 
-Clique sur **Consommation** dans le rail, ou passe par la palette de commandes. La page montre toute l’instance, pour tous les comptes : elle répond à « que consomme cette machine », et elle nomme les projets sans les ouvrir. Desktop n’a qu’un compte : elle ne montre alors que ta propre consommation.
+Ouvre **Supervision** dans le rail (dans son menu **Plus** sauf si tu la gardes visible) et choisis l’onglet **Consommation**, ou passe par la palette de commandes. La page montre toute l’instance, pour tous les comptes : elle répond à « que consomme cette machine », et elle nomme les projets sans les ouvrir. Desktop n’a qu’un compte : elle ne montre alors que ta propre consommation.
 
 Choisis la **Période** en haut : **7 jours**, **30 jours** (par défaut), **90 jours**, **12 mois** ou **Tout**. Le choix est gardé dans l’adresse : tu peux la mettre en favori ou la partager.
 

@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { hasToolbarAction } from './checks/toolbar.mjs'
 
 // Google account, composer, native wire, fork and handoff journeys on both editions.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -127,7 +128,7 @@ try {
       await page.getByText(/reprendre une session.*Antigravity/).click()
       await page.getByRole('button', { name: /Imported Google session/ }).click()
       await page.getByText('Imported native answer', { exact: true }).waitFor()
-      assert.equal(await page.getByRole('button', { name: 'Compacter le contexte' }).count(), 0)
+      assert.equal(await hasToolbarAction(page, 'Compacter le contexte'), false)
       await delay(400) // Let the conversation's reveal animation settle for the screenshot.
       await page.screenshot({ path: `/var/tmp/sillage-antigravity-${profile}-import.png` })
       await rm(join(data, 'sessions.json'))

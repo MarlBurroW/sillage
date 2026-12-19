@@ -26,9 +26,9 @@ Open {{ui:settings.title > settings.section.appearance}}. Six tabs split the pag
 
 ### From the rail
 
-The {{ui:settings.appearance.title}} entry in the rail, above {{ui:shell.settings.label}}, opens a short panel over the page, so you see each change on the conversation behind it. It holds the theme, the {{ui:appearance.hue.title}}, {{ui:appearance.tint.title}} and {{ui:appearance.lift.title}}, the {{ui:appearance.readingSize.title}} and {{ui:appearance.conversationWidth.title}}, the tool display, the thinking display and the activity indicator. {{ui:quickAppearance.all}} opens the full page for the rest.
+The {{ui:settings.appearance.title}} entry of the rail opens a short panel over the page, so you see each change on the conversation behind it. It waits in the rail's {{ui:toolbar.more}} menu, just above {{ui:shell.settings.label}}, unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)); chosen from the menu, the panel opens beside it. It holds the theme, the {{ui:appearance.hue.title}}, {{ui:appearance.tint.title}} and {{ui:appearance.lift.title}}, the {{ui:appearance.readingSize.title}} and {{ui:appearance.conversationWidth.title}}, the tool display, the thinking display and the activity indicator. {{ui:quickAppearance.all}} opens the full page for the rest.
 
-On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with {{ui:common.close}}.
+On a phone, the rail is in the drawer: the entry, or its row in {{ui:toolbar.more}}, closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with {{ui:common.close}}.
 
 ### Interface: theme and session list
 
@@ -68,7 +68,7 @@ Sounds play for what happens away from the conversation you are looking at. {{ui
 
 ## Radio
 
-The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open {{ui:settings.title > radio.settings.title}}, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. {{ui:radio.settings.reset}} brings Claude FM back. To remove the radio from the rail, turn it off in [features](features.md).
+The radio switch of the rail, in its {{ui:toolbar.more}} menu unless you keep it in view, plays Claude FM, a live music stream, until you switch it off. While the radio plays from the menu, a dot marks {{ui:toolbar.more}}. To play something else, open {{ui:settings.title > radio.settings.title}}, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. {{ui:radio.settings.reset}} brings Claude FM back. To remove the radio altogether, turn it off in [features](features.md).
 
 ## News while agents work
 

@@ -1,5 +1,5 @@
 ---
-source: 30ade18da2bb
+source: a55b8d2fdcf4
 title: Choisir les fonctionnalités de ton interface
 nav: Fonctionnalités
 summary: Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.
@@ -41,11 +41,12 @@ Un interrupteur ne change que ton interface : les agents gardent leurs outils. T
 
 | Fonctionnalité | Quand elle est éteinte |
 | --- | --- |
-| {{ui:features.benchmarks}}, {{ui:features.consumption}}, {{ui:features.services}}, {{ui:features.resources}} | Leur entrée quitte le rail, et leurs commandes quittent la palette. |
-| {{ui:features.radio}} | Son bouton quitte le rail et la musique s’arrête. |
+| {{ui:features.benchmarks}} | Son entrée quitte le rail (ou son menu {{ui:toolbar.more}}), et ses commandes quittent la palette. |
+| {{ui:features.consumption}}, {{ui:features.services}}, {{ui:features.resources}} | Leur onglet quitte la page {{ui:supervision.title}}, et leurs commandes quittent la palette. Quand les trois sont éteintes, {{ui:supervision.title}} quitte le rail. |
+| {{ui:features.radio}} | Son bouton quitte le rail (ou son menu {{ui:toolbar.more}}) et la musique s’arrête. |
 | {{ui:features.voice}} | Le composeur perd la dictée et le mode vocal. |
 | {{ui:features.news}} | Plus de titres pendant qu’un agent travaille. |
-| {{ui:features.sharing}}, {{ui:features.handoff}}, {{ui:features.sideQuestion}}, {{ui:features.compact}} | L’en-tête de la conversation et la palette ne les proposent plus. |
+| {{ui:features.sharing}}, {{ui:features.handoff}}, {{ui:features.sideQuestion}}, {{ui:features.compact}} | L’en-tête de la conversation, son menu {{ui:toolbar.more}} compris, et la palette ne les proposent plus. |
 | {{ui:features.mcp}}, {{ui:features.skills}} | Leurs contrôles quittent le composeur, le panneau et la palette. |
 | {{ui:features.board}} | Le board quitte la colonne du projet, et les cartes quittent les conversations et la palette. |
 | {{ui:features.schedules}}, {{ui:features.worktrees}} | Leur vue quitte la colonne du projet. Une nouvelle conversation ne propose plus de worktree. |

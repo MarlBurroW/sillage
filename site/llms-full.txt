@@ -115,20 +115,28 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | **Activity** | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | **Notifications** | Messages from Sillage and from your automations, read or not. |
 | **Discussions** | Conversations held outside any project. |
-| **Benchmarks** | Model comparisons. |
 | Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them. |
 | **Add to the rail** | Choose which projects the rail keeps, or create one (**New project**). A project opened this way and not kept stays in the rail until you pick another space. |
-| **Radio** | A switch for the radio player, not a space. |
-| **Appearance** | A panel over the page with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). |
-| **Services**, **Resources**, **Consumption** | Full-width tool pages: [services-and-resources](services-and-resources.md) and [consumption](consumption.md). |
+| **More** | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
 | **Settings** | All settings (see below). A dot shows an available update. |
 | Your initial | On Server, the account menu with **Log out**. Desktop has no account to sign out of. |
+
+By default, **More** holds these entries:
+
+| Entry | What it opens |
+| --- | --- |
+| **Benchmarks** | Model comparisons: [benchmarks](benchmarks.md). |
+| **Radio** | A switch for the radio player, not a space. |
+| **Monitoring** | One full-width page with a tab each for **Consumption**, **Resources** and **Services**: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
+| **Appearance** | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from **More**, it opens beside the menu. |
+
+These four and **Discussions** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions** and **Benchmarks** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
 ### The column
 
-The column lists what the selected space holds. **Services**, **Resources**, **Consumption** and **Settings** have none: they use the full width.
+The column lists what the selected space holds. **Monitoring** and **Settings** have none: they use the full width.
 
 - ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
@@ -155,18 +163,30 @@ Under the bar, **Sessions** lists the project's conversations, grouped under top
 
 A conversation has three parts.
 
-**The header** carries the title and, on the right, an action bar. Depending on the conversation, it holds:
+**The header** carries the title and, on the right, a toolbar. Which buttons it offers depends on the conversation. By default, these stay in view:
 
-- **Account usage**, the project instructions (or **Memory and instructions** in a personal conversation) and **Search the conversation**.
-- **Export and share** (the conversation's owner only), **Compact the context** and **Session details**.
-- **Create a project** in a personal conversation, **Continue in another CLI...** to hand it to another agent ([switch-agents](switch-agents.md)), and **Move to another project** where moving is allowed.
+- **Search the conversation** and **Ask a side question** ([conversations](conversations.md#ask-a-side-question)).
 - In a project conversation, **Link to a card** (or, once a card is linked, a button that shows or hides it in the panel), and **Actions** for the project's actions ([terminals-and-actions](terminals-and-actions.md)).
+- **Create a project** in a personal conversation.
 - **Enter focus mode**, which keeps only the conversation on screen ([appearance-and-preferences](appearance-and-preferences.md)).
-- At the far right corner, **Open the panel** or **Close the panel**.
+
+**More**, the `…` button after them, holds the rest: **Session details**, **Account usage**, the project instructions (or **Memory and instructions** in a personal conversation), **Compact the context**, **Export and share** (the conversation's owner only), **Continue in another CLI...** to hand it to another agent ([switch-agents](switch-agents.md)), and **Move to another project** where moving is allowed. At the far right corner, **Open the panel** or **Close the panel** never moves.
 
 **The thread** shows messages, tool calls and what the agent changed.
 
 **The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, you choose the agent first, under **Agent**.
+
+### Choose what stays in view
+
+The rail and the conversation's toolbar each have a **More** menu, and you choose which of their buttons stay in view. The choice belongs to your account: it follows you to every device.
+
+- In **More**, hover a row and click its pin to bring that button into view. On a touch screen, the pin shows on every row.
+- Right-click a button in view for **Move to More** or **Customize…**. Touch screens have no right-click: use the pin or **Customize…**.
+- **Customize…**, at the end of **More**, opens **Conversation toolbar** or **Rail**: one switch per button keeps it in view or not; drag the handles to reorder them. **Restore defaults** brings back the defaults. Changes apply at once.
+
+Some buttons never move: in the rail, **Search**, **Activity**, **Notifications**, your projects, **Settings** and, on Server, your account; in a conversation, the panel button. A button the conversation does not offer stays hidden wherever you put it, such as the card in a personal discussion.
+
+A button with a state keeps showing it from inside the menu: **Actions** with an action running or awaiting review puts a dot on **More**. On a narrow conversation, as on a phone, the buttons in view that do not fit go to the top of **More** instead of scrolling. The command palette lists the conversation's actions wherever their button is.
 
 ### The panel
 
@@ -922,7 +942,7 @@ An administrator can also have inactive conversations archived on a schedule, in
 
 ### What the header offers
 
-The bar at the top of a conversation holds **Account usage**, instructions, **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), **Export and share** for the owner (see [export and share](export-and-share.md)), **Compact the context** for CLIs that support it (only between turns), **Session details**, **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project actions. The panel button opens the side panel beside the thread.
+The bar at the top of a conversation keeps in view **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project buttons. Its **More** menu holds **Session details**, **Account usage**, instructions, **Compact the context** for CLIs that support it (only between turns), **Export and share** for the owner (see [export and share](export-and-share.md)), **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)). You choose which buttons stay in view: see [the interface](interface-tour.md#choose-what-stays-in-view). The panel button opens the side panel beside the thread.
 
 > [!NOTE]
 > Settings changed during a turn that need a restart apply when the turn ends; the line **Setting not in force yet** says so.
@@ -1225,8 +1245,8 @@ Under a turn that changed files, a line reads "N files changed in this turn" wit
 
 > Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.
 
-- Where: **Continue in another CLI...**
-- Where: **Move to another project**
+- Where: **More › Continue in another CLI...**
+- Where: **More › Move to another project**
 - Where: **Fork**
 - Where: **Shortcuts › Session**
 - Who: Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.
@@ -1240,7 +1260,7 @@ Each conversation stays with the CLI that started it. To switch agents, open a l
 
 For example, ask Codex to review a change Claude Code just made, or pick up the work when Claude Code hits its limit.
 
-1. Open the conversation and click **Continue in another CLI...** in the header.
+1. Open the conversation and click **Continue in another CLI...** in the header's **More** menu (in the header itself if you keep it in view).
 2. Under **Continue with**, pick a CLI. The one in use is not offered.
 3. Pick its **Model** and, if you have several, its **Account**.
 4. Under **Context carried over**, keep the default budget of 16k tokens or choose 8k, 32k or 64k.
@@ -1258,7 +1278,7 @@ The agent does not get a summary. It receives a selection of the old thread, in 
 
 What does not fit is replaced by a reference saying which messages are missing, and the agent can read them back with the Sillage MCP server's `read_conversation` tool. Reasoning, attachments and each CLI's native tool state are not transferred. The budget is counted conservatively, one token per byte, so a larger budget leaves less room for the work ahead.
 
-The block stays in the new conversation's instructions for its whole life. **Session details** in the header shows the exact text under **Context carried over from the source**, with a chip that links back to the source.
+The block stays in the new conversation's instructions for its whole life. **Session details**, in the header's **More** menu, shows the exact text under **Context carried over from the source**, with a chip that links back to the source.
 
 Project memory is shared between CLIs and can contradict the transferred thread when an earlier session wrote something else: the agent is told the continued thread takes precedence.
 
@@ -1283,7 +1303,7 @@ In a project, the picker offers **Sessions in this project**. If the project has
 
 Use it when a session was started in the wrong project.
 
-1. Click **Move to another project** in the header.
+1. Click **Move to another project** in the header's **More** menu.
 2. Choose the **Destination project** (any project you own or that is shared, unless archived) and click **Move session**.
 
 The conversation keeps its id, title, history, attachments and favorite mark, and its old link still opens it. If the agent is working, the move waits for the turn and background work to end. The next message starts a new native thread in the destination folder, with that project's instructions, memory, skills and MCP servers; the agent receives selected past messages and can reread the rest. Files and project memory are not moved. The card, topic and worktree are detached, and earlier revert points no longer apply. Moving into a shared project makes the conversation readable to its members (**This project is shared: its members will be able to read this conversation.**).
@@ -1392,7 +1412,7 @@ On Server these files live on the host; on Desktop, on your machine.
 
 All your discussions share one personal memory: notes where the agent keeps lasting preferences and decisions. It is separate from every project's memory.
 
-1. Open **Personal memory** in the column, or click **Memory and instructions** in a discussion's header (its **Personal memory** card, next to the cards of your personal and global instructions).
+1. Open **Personal memory** in the column, or choose **Memory and instructions** in the **More** menu of a discussion's header (its **Personal memory** card, next to the cards of your personal and global instructions).
 2. Read and edit the notes. **Add a memory** creates one: give it a **Note filename** and write **What to remember**.
 3. **Recent changes** lists the last 100 changes, agents' included, with the text **Before** and **After**.
 
@@ -1920,16 +1940,18 @@ Leave the domain empty to turn previews off. Until it is set, members see a mess
 
 > The Services page lists the processes Sillage started, with their ports, and lets you stop them; the Resources page shows processor, memory, disk and network, and which sessions use them.
 
-- Where: **Services** (address in Sillage `/services`)
-- Where: **Resources** (address in Sillage `/resources`)
+- Where: **Monitoring › Services** (address in Sillage `/services`)
+- Where: **Monitoring › Resources** (address in Sillage `/resources`)
 - Who: Every account sees and stops the entries of the projects it can open (its own and shared ones) and of its personal discussions. Entries of unknown origin, processes outside Sillage and folder sizes are for administrators.
 - Editions: Desktop and Server
 
-Agents start dev servers, test runs and background commands, and some outlive their conversation. Two entries at the bottom of the rail show what that costs: **Services** for the processes and their ports, **Resources** for the machine's load and who causes it. Both read the host, so they are complete on Linux. Elsewhere, Services shows **Service discovery is available on Linux.** and Resources shows the machine figures the host provides, without the per-session breakdown.
+Agents start dev servers, test runs and background commands, and some outlive their conversation. Two tabs of the **Monitoring** page show what that costs: **Services** for the processes and their ports, **Resources** for the machine's load and who causes it. Both read the host, so they are complete on Linux. Elsewhere, Services shows **Service discovery is available on Linux.** and Resources shows the machine figures the host provides, without the per-session breakdown.
+
+**Monitoring** waits in the rail's **More** menu unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)). The entry reopens the tab you viewed last in the same browser tab. The third tab, **Consumption**, is described in [consumption](consumption.md). A tab shows only while its feature is on in **Settings › Features**, and with all three off the entry leaves the rail. Each page keeps its address (`/services`, `/resources`, `/consumption`), and the command palette opens it directly.
 
 ### See and stop what Sillage started
 
-Open **Services** in the rail. The page refreshes every five seconds (**Refresh services** forces it) and has a project filter, set to **All projects** by default. The **Processes** tab holds three lists:
+Open the **Services** tab of **Monitoring**. The page refreshes every five seconds (**Refresh services** forces it) and has a project filter, set to **All projects** by default. The **Processes** tab holds three lists:
 
 - ****Permanent apps****: systemd user units named `sillage-app-*`, which agents create for what must stay online. They survive conversations and Sillage restarts. Each shows its state (running, starting, failed with its cause, stopped), ports, folder, memory, start time and whether it starts with the machine.
 - ****Agents and terminals****: every agent and terminal Sillage runs, with the commands each started. A command is one entry with its whole process tree folded in (`npm run dev` and its ten workers make one line), with the number of processes, listening ports and memory. An agent's MCP servers are counted as tools, never listed as commands and never stopped here.
@@ -1955,7 +1977,7 @@ The view follows process ancestry, not folders: only descendants of the Sillage 
 
 ### See what the machine is doing
 
-Open **Resources** in the rail. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
+Open the **Resources** tab of **Monitoring**. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
 
 - ****Machine****: gauges for **Processor**, **Memory** (used, cache, free, swap), disk and **Network** (received and sent), each with two minutes of history. Hover a graph for the value under the pointer.
 - ****Sillage and its sessions****: the server, the CLIs and everything they start share one memory envelope. When it nears its ceiling, the system slows everything inside, agent shells included. A banner warns when the ceiling is close.
@@ -2345,11 +2367,11 @@ a session.
 
 A project's instructions come on top of the global ones, for that project only.
 
-1. Open **Project settings › Instructions**, or click the
-   **Instructions** button in a conversation's header, which opens the same text in a
-   dialog with the three cards: **All projects**, **For you** and
-   **This project**. In settings, the third card, **Each project**,
-   only points here.
+1. Open **Project settings › Instructions**, or choose
+   **Instructions** in the **More** menu of a conversation's header, which
+   opens the same text in a dialog with the three cards: **All projects**,
+   **For you** and **This project**. In settings, the third card,
+   **Each project**, only points here.
 2. Write the instructions and click **Save**.
 
 Only the project's owner can edit them. Members read them.
@@ -3788,7 +3810,7 @@ sessions waiting for you is marked, and views are reachable by name from the com
 
 > See the tokens and API-equivalent cost of your agents by period, CLI, model, project, Sillage account and session, and what a single session used.
 
-- Where: **Consumption** (address in Sillage `/consumption`)
+- Where: **Monitoring › Consumption** (address in Sillage `/consumption`)
 - Where: **Customize the status line**
 - Who: Anyone sees the consumption page, which covers the whole instance. Only an administrator refreshes the price list.
 - Editions: Desktop and Server
@@ -3800,7 +3822,7 @@ Agents run on subscriptions or API keys, and neither tells you much about what a
 
 ### Open the consumption page
 
-Click **Consumption** in the rail, or use the command palette. The page shows the whole instance, for every account: it answers "what does this machine consume", and it names projects without opening them. Desktop has one account, so it shows only your own use.
+Open **Monitoring** in the rail (in its **More** menu unless you keep it in view) and choose the **Consumption** tab, or use the command palette. The page shows the whole instance, for every account: it answers "what does this machine consume", and it names projects without opening them. Desktop has one account, so it shows only your own use.
 
 Choose the **Period** at the top: **7 days**, **30 days** (the default), **90 days**, **12 months** or **All time**. The choice is kept in the address, so you can bookmark or share it.
 
@@ -3858,7 +3880,7 @@ For subscription quotas rather than cost, see [usage-limits](usage-limits.md).
 
 > Run one prompt across agents, models and effort levels, compare measurements and outputs side by side, follow up and comment on runs, then share the result or present it as a slideshow.
 
-- Where: **The rail: your spaces › Benchmarks** (address in Sillage `/benchmarks`)
+- Where: **The rail: your spaces › More › Benchmarks** (address in Sillage `/benchmarks`)
 - Where: **New benchmark** (address in Sillage `/benchmarks/new`)
 - Who: Each account runs and sees its own benchmarks, and its own presets. Public links need a public address, so they exist on Server only; the archive download and the slideshow work in both editions.
 - Editions: Desktop and Server
@@ -3874,7 +3896,8 @@ times runs per variant.
 
 ### Launch a benchmark
 
-1. Choose **Benchmarks** in the rail, then **New benchmark**.
+1. Choose **Benchmarks** in the rail (in its **More** menu unless you keep it in
+   view), then **New benchmark**.
 2. Give it a **Name** and write the **Prompt**: the same request
    every variant receives. Say what to produce and where.
 3. Optionally add **Starting files**: files every run receives with the prompt, as
@@ -3986,8 +4009,8 @@ sharing.
 
 > Build a self-contained copy of a conversation, check it for credentials and personal data, then download it or publish a public link.
 
-- Where: **Export and share**
-- Where: **Export and share › Shared links**
+- Where: **More › Export and share**
+- Where: **More › Export and share › Shared links**
 - Who: The conversation's owner exports and publishes. Public links exist on Server only and need a public address, set by an administrator.
 - Editions: Desktop and Server
 
@@ -3997,7 +4020,7 @@ An export is a single HTML page that contains the conversation you selected, wit
 
 ### Prepare an export
 
-1. Open the conversation and click **Export and share** in the header (also in the palette). The dialog opens on **Prepare an export**, in three steps: **Content**, **Privacy** and **Preview**.
+1. Open the conversation and click **Export and share** in the header's **More** menu (in the header itself if you keep it in view; also in the palette). The dialog opens on **Prepare an export**, in three steps: **Content**, **Privacy** and **Preview**.
 2. In **Content**, fill **Title** (required), then if you like an **Introduction (optional)** and a **Pseudonym (optional)** to sign your messages (without one they are signed "Author"; your account name never appears). Choose the **Page language**.
 3. Choose the range. Uncheck any message you want to leave out, and use **Start here** and **End here** to share a shorter passage; **Reset the range** restores the whole conversation. **Find an exchange** only filters the list: it does not change what is shared.
 4. Under **Tool activity**, choose **Summarized activity** (the kind of action, without commands, paths, inputs or outputs), **No tools** or **Selected details** with **Include inputs** and **Include outputs**. **Customize this call** adjusts one call.
@@ -4140,9 +4163,9 @@ Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Read
 
 #### From the rail
 
-The **Appearance** entry in the rail, above **Settings**, opens a short panel over the page, so you see each change on the conversation behind it. It holds the theme, the **Hue**, **Tint** and **Brightness**, the **Text size** and **Conversation width**, the tool display, the thinking display and the activity indicator. **All appearance settings** opens the full page for the rest.
+The **Appearance** entry of the rail opens a short panel over the page, so you see each change on the conversation behind it. It waits in the rail's **More** menu, just above **Settings**, unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)); chosen from the menu, the panel opens beside it. It holds the theme, the **Hue**, **Tint** and **Brightness**, the **Text size** and **Conversation width**, the tool display, the thinking display and the activity indicator. **All appearance settings** opens the full page for the rest.
 
-On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
+On a phone, the rail is in the drawer: the entry, or its row in **More**, closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
 
 #### Interface: theme and session list
 
@@ -4182,7 +4205,7 @@ Sounds play for what happens away from the conversation you are looking at. **Mu
 
 ### Radio
 
-The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open **Settings › Radio**, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. **Back to Claude FM** brings Claude FM back. To remove the radio from the rail, turn it off in [features](features.md).
+The radio switch of the rail, in its **More** menu unless you keep it in view, plays Claude FM, a live music stream, until you switch it off. While the radio plays from the menu, a dot marks **More**. To play something else, open **Settings › Radio**, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. **Back to Claude FM** brings Claude FM back. To remove the radio altogether, turn it off in [features](features.md).
 
 ### News while agents work
 
@@ -4238,11 +4261,12 @@ A switch changes your interface only: agents keep their tools. Three switches ar
 
 | Feature | When it is off |
 | --- | --- |
-| **Benchmarks**, **Consumption**, **Services**, **Resources** | Their entry leaves the rail, and their commands leave the palette. |
-| **Radio** | Its button leaves the rail and the music stops. |
+| **Benchmarks** | Its entry leaves the rail (or its **More** menu), and its commands leave the palette. |
+| **Consumption**, **Services**, **Resources** | Their tab leaves the **Monitoring** page, and their commands leave the palette. With all three off, **Monitoring** leaves the rail. |
+| **Radio** | Its button leaves the rail (or its **More** menu) and the music stops. |
 | **Voice** | The composer loses dictation and voice mode. |
 | **AI news** | No more headlines while an agent works. |
-| **Export and share**, **Continue in another CLI**, **Side questions**, **Compact the context** | The conversation header and the palette no longer offer them. |
+| **Export and share**, **Continue in another CLI**, **Side questions**, **Compact the context** | The conversation header, its **More** menu included, and the palette no longer offer them. |
 | **MCP servers**, **Skills** | Their controls leave the composer, the panel and the palette. |
 | **Board** | The board leaves the project column, and cards leave conversations and the palette. |
 | **Automations**, **Worktrees** | Their view leaves the project column. A new conversation no longer offers a worktree. |

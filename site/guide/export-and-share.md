@@ -2,8 +2,8 @@
 
 > Build a self-contained copy of a conversation, check it for credentials and personal data, then download it or publish a public link.
 
-- Where: **Export and share**
-- Where: **Export and share › Shared links**
+- Where: **More › Export and share**
+- Where: **More › Export and share › Shared links**
 - Who: The conversation's owner exports and publishes. Public links exist on Server only and need a public address, set by an administrator.
 - Editions: Desktop and Server
 
@@ -13,7 +13,7 @@ An export is a single HTML page that contains the conversation you selected, wit
 
 ## Prepare an export
 
-1. Open the conversation and click **Export and share** in the header (also in the palette). The dialog opens on **Prepare an export**, in three steps: **Content**, **Privacy** and **Preview**.
+1. Open the conversation and click **Export and share** in the header's **More** menu (in the header itself if you keep it in view; also in the palette). The dialog opens on **Prepare an export**, in three steps: **Content**, **Privacy** and **Preview**.
 2. In **Content**, fill **Title** (required), then if you like an **Introduction (optional)** and a **Pseudonym (optional)** to sign your messages (without one they are signed "Author"; your account name never appears). Choose the **Page language**.
 3. Choose the range. Uncheck any message you want to leave out, and use **Start here** and **End here** to share a shorter passage; **Reset the range** restores the whole conversation. **Find an exchange** only filters the list: it does not change what is shared.
 4. Under **Tool activity**, choose **Summarized activity** (the kind of action, without commands, paths, inputs or outputs), **No tools** or **Selected details** with **Include inputs** and **Include outputs**. **Customize this call** adjusts one call.

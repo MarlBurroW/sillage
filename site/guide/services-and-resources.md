@@ -2,16 +2,18 @@
 
 > The Services page lists the processes Sillage started, with their ports, and lets you stop them; the Resources page shows processor, memory, disk and network, and which sessions use them.
 
-- Where: **Services** (address in Sillage `/services`)
-- Where: **Resources** (address in Sillage `/resources`)
+- Where: **Monitoring › Services** (address in Sillage `/services`)
+- Where: **Monitoring › Resources** (address in Sillage `/resources`)
 - Who: Every account sees and stops the entries of the projects it can open (its own and shared ones) and of its personal discussions. Entries of unknown origin, processes outside Sillage and folder sizes are for administrators.
 - Editions: Desktop and Server
 
-Agents start dev servers, test runs and background commands, and some outlive their conversation. Two entries at the bottom of the rail show what that costs: **Services** for the processes and their ports, **Resources** for the machine's load and who causes it. Both read the host, so they are complete on Linux. Elsewhere, Services shows **Service discovery is available on Linux.** and Resources shows the machine figures the host provides, without the per-session breakdown.
+Agents start dev servers, test runs and background commands, and some outlive their conversation. Two tabs of the **Monitoring** page show what that costs: **Services** for the processes and their ports, **Resources** for the machine's load and who causes it. Both read the host, so they are complete on Linux. Elsewhere, Services shows **Service discovery is available on Linux.** and Resources shows the machine figures the host provides, without the per-session breakdown.
+
+**Monitoring** waits in the rail's **More** menu unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)). The entry reopens the tab you viewed last in the same browser tab. The third tab, **Consumption**, is described in [consumption](consumption.md). A tab shows only while its feature is on in **Settings › Features**, and with all three off the entry leaves the rail. Each page keeps its address (`/services`, `/resources`, `/consumption`), and the command palette opens it directly.
 
 ## See and stop what Sillage started
 
-Open **Services** in the rail. The page refreshes every five seconds (**Refresh services** forces it) and has a project filter, set to **All projects** by default. The **Processes** tab holds three lists:
+Open the **Services** tab of **Monitoring**. The page refreshes every five seconds (**Refresh services** forces it) and has a project filter, set to **All projects** by default. The **Processes** tab holds three lists:
 
 - ****Permanent apps****: systemd user units named `sillage-app-*`, which agents create for what must stay online. They survive conversations and Sillage restarts. Each shows its state (running, starting, failed with its cause, stopped), ports, folder, memory, start time and whether it starts with the machine.
 - ****Agents and terminals****: every agent and terminal Sillage runs, with the commands each started. A command is one entry with its whole process tree folded in (`npm run dev` and its ten workers make one line), with the number of processes, listening ports and memory. An agent's MCP servers are counted as tools, never listed as commands and never stopped here.
@@ -37,7 +39,7 @@ The view follows process ancestry, not folders: only descendants of the Sillage 
 
 ## See what the machine is doing
 
-Open **Resources** in the rail. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
+Open the **Resources** tab of **Monitoring**. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
 
 - ****Machine****: gauges for **Processor**, **Memory** (used, cache, free, swap), disk and **Network** (received and sent), each with two minutes of history. Hover a graph for the value under the pointer.
 - ****Sillage and its sessions****: the server, the CLIs and everything they start share one memory envelope. When it nears its ceiling, the system slows everything inside, agent shells included. A banner warns when the ceiling is close.

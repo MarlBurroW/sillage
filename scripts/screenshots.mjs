@@ -27,6 +27,7 @@ import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { toolbarAction } from './checks/toolbar.mjs'
 
 const BASE_URL = process.env.SILLAGE_URL ?? 'http://127.0.0.1:7517'
 const USERNAME = process.env.SILLAGE_DEMO_USER ?? 'alex'
@@ -131,7 +132,7 @@ function buildShots(t) {
       path: `/p/${t.nimbus.id}/c/${t.hero.id}`,
       waitFor: 'text=Offline fallback is in place',
       interact: async (page) => {
-        await page.getByRole('button', { name: french ? 'Continuer dans un autre CLI...' : 'Continue in another CLI...' }).click()
+        await (await toolbarAction(page, french ? 'Continuer dans un autre CLI...' : 'Continue in another CLI...')).click()
         const dialog = page.getByRole('dialog')
         await dialog.getByText(french ? 'Contexte transmis' : 'Context carried over').waitFor({ timeout: 10000 })
         await dialog.getByRole('button', { name: french ? /^Continuer avec / : /^Continue with / }).waitFor({ timeout: 10000 })
@@ -145,7 +146,7 @@ function buildShots(t) {
       path: `/p/${t.nimbus.id}/c/${t.hero.id}`,
       waitFor: 'text=Offline fallback is in place',
       interact: async (page) => {
-        await page.getByRole('button', { name: 'Export and share' }).click()
+        await (await toolbarAction(page, 'Export and share')).click()
         const dialog = page.getByRole('dialog')
         await dialog.getByRole('button', { name: 'Check private information' }).click()
         await dialog.getByRole('button', { name: 'Open the final preview' }).click()

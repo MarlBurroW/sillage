@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { hasToolbarAction, toolbarAction } from './checks/toolbar.mjs'
 
 // GitHub Copilot journeys on both editions, against the fixture agent: defaults, adoption of a
 // native session, a scripted conversation (tools, sub-agent, question, permission, schedules,
@@ -153,7 +154,7 @@ try {
     await page.getByRole('button', { name: /Fix the login form/ }).click()
     await page.getByText('Second answer', { exact: true }).first().waitFor()
     await page.getByText('Earlier question', { exact: true }).first().waitFor()
-    assert.equal(await page.getByRole('button', { name: 'Compacter le contexte' }).count(), 1, 'Copilot compacts through /compact')
+    assert.ok(await hasToolbarAction(page, 'Compacter le contexte'), 'Copilot compacts through /compact')
     assert.equal((await json(await context.request.get(base + `/api/projects/${project.id}/copilot-sessions`))).sessions.length, 1, 'An adopted session is no longer offered')
     await delay(400) // Let the conversation's reveal animation settle for the screenshot.
     await page.screenshot({ path: `/var/tmp/sillage-copilot-${profile}-import.png` })
@@ -232,7 +233,7 @@ try {
     await page.getByText('GitHub Copilot a exécuté un hook sessionStart de sa propre configuration.').first().waitFor()
 
     // 6. Manual compaction goes through Copilot's slash command.
-    await page.getByRole('button', { name: 'Compacter le contexte' }).click()
+    await (await toolbarAction(page, 'Compacter le contexte')).click()
     for (let attempt = 0; attempt < 100 && !(await rpc()).some((entry) => entry.method === 'session/prompt' && entry.params.prompt[0].text === '/compact'); attempt++) await delay(100)
     assert.ok((await rpc()).some((entry) => entry.method === 'session/prompt' && entry.params.prompt[0].text === '/compact'), 'The compact button sends /compact')
     assert.equal(await page.getByText('Compacted conversation history').count(), 0, "Copilot's confirmation line is not a reply")

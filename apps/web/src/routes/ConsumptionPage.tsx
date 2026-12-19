@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
 import { ConsumptionChart, Swatch, type ChartMetric } from '../components/consumption/ConsumptionChart'
-import { MobileNavigationButton } from '../components/MobileNavigation'
+import { SupervisionHeader } from '../components/supervision/SupervisionHeader'
 import { Banner, Button, Card, EmptyState, Segmented, Select, Tabs } from '../components/ui'
 import { CONSUMPTION_PERIODS, PERIOD_LABELS, formatCount, formatUsd, totalTokens, useConsumption, useRefreshPrices, type ConsumptionPeriod } from '../lib/consumption'
 import { formatDate, formatDateTime } from '../lib/dates'
@@ -51,16 +51,13 @@ export function ConsumptionPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-consumption-page>
-      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
-        <MobileNavigationButton />
-        <ChartColumn size={19} className="shrink-0 text-ink-faint" />
-        <h1 className="text-base font-semibold">{t('consumption.title')}</h1>
+      <SupervisionHeader current="consumption">
         <div className="ml-auto">
           {/* Five choices do not fit a phone header beside the title. */}
           <div className="hidden md:block"><Segmented label={t('consumption.period.label')} value={period} onChange={setPeriod} options={periods} /></div>
           <Select className="w-36 md:hidden" placeholder={t('consumption.period.label')} value={period} onChange={setPeriod} options={periods} />
         </div>
-      </header>
+      </SupervisionHeader>
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mx-auto flex max-w-5xl flex-col gap-6">
           {query.error ? <Banner>{t('consumption.loadError')} {query.error.message}</Banner> : null}

@@ -30,7 +30,7 @@ On Server these files live on the host; on Desktop, on your machine.
 
 All your discussions share one personal memory: notes where the agent keeps lasting preferences and decisions. It is separate from every project's memory.
 
-1. Open {{ui:discussions.memory}} in the column, or click {{ui:discussions.context}} in a discussion's header (its {{ui:discussions.memory}} card, next to the cards of your personal and global instructions).
+1. Open {{ui:discussions.memory}} in the column, or choose {{ui:discussions.context}} in the {{ui:toolbar.more}} menu of a discussion's header (its {{ui:discussions.memory}} card, next to the cards of your personal and global instructions).
 2. Read and edit the notes. {{ui:discussions.memory.add}} creates one: give it a {{ui:discussions.memory.filename}} and write {{ui:discussions.memory.content}}.
 3. {{ui:discussions.memory.history}} lists the last 100 changes, agents' included, with the text {{ui:discussions.memory.before}} and {{ui:discussions.memory.after}}.
 

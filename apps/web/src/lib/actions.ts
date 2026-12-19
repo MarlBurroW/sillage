@@ -71,6 +71,19 @@ export function useActions() {
   })
 }
 
+/**
+ * What a project's launcher shows on its button: services running, and actions an agent proposed
+ * that wait for review. The same wherever the launcher stands, in the toolbar or in its « More » menu.
+ */
+export function useActionsSummary(projectId: string): { running: number; proposed: boolean } {
+  const { data } = useActions()
+  const actions = (data ?? []).filter((action) => action.projectId === projectId)
+  return {
+    running: actions.filter((action) => action.kind === 'service' && actionView(action).live).length,
+    proposed: actions.some((action) => action.status === 'proposed'),
+  }
+}
+
 function useInvalidate() {
   const queryClient = useQueryClient()
   return (projectId?: string) => {

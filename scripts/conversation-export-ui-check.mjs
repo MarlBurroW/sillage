@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
+import { toolbarAction } from './checks/toolbar.mjs'
 
 // Runs the production bundles and their worker, including PWA routing and Desktop's handshake.
 // Every account, conversation and credential below belongs to a disposable fixture.
@@ -127,7 +128,7 @@ try {
       if (profile === 'server') {
         // An existing hosted instance may never have saved a public URL during onboarding.
         assert.ok((await context.request.patch(base + '/api/settings', { data: { publicUrl: '' } })).ok())
-        await page.getByRole('button', { name: 'Exporter et partager', exact: true }).click()
+        await (await toolbarAction(page, 'Exporter et partager')).click()
         const unconfigured = page.getByRole('dialog', { name: 'Exporter et partager', exact: true })
         const notice = unconfigured.getByRole('status').filter({ hasText: 'Une URL publique est nécessaire pour partager un lien' })
         await notice.waitFor()
@@ -156,7 +157,7 @@ try {
           await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'fixture_unavailable', message: 'Fixture connection interruption' } }) })
         } else await route.continue()
       })
-      await page.getByRole('button', { name: 'Exporter et partager', exact: true }).click()
+      await (await toolbarAction(page, 'Exporter et partager')).click()
       const dialog = page.getByRole('dialog', { name: 'Exporter et partager', exact: true })
       await dialog.getByText('Éléments inclus : 8 sur 8', { exact: true }).waitFor()
       assert.equal(await dialog.getByText('Une URL publique est nécessaire pour partager un lien', { exact: true }).count(), 0)

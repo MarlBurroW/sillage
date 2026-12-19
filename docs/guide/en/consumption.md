@@ -4,7 +4,7 @@ nav: Consumption
 summary: See the tokens and API-equivalent cost of your agents by period, CLI, model, project, Sillage account and session, and what a single session used.
 who: Anyone sees the consumption page, which covers the whole instance. Only an administrator refreshes the price list.
 editions: [desktop, server]
-where: ["{{ui:consumption.title}} | /consumption", "{{ui:statusBar.configure}}"]
+where: ["{{ui:supervision.title > consumption.title}} | /consumption", "{{ui:statusBar.configure}}"]
 keywords: [spent, spending, tokens, cost, price, spend, usage, cache, dollars, budget, api price, expensive, hover, details, input, output]
 features: [consumption, session-details]
 related: [usage-limits, agent-accounts, composer-and-status-line, find-your-work, appearance-and-preferences]
@@ -17,7 +17,7 @@ Agents run on subscriptions or API keys, and neither tells you much about what a
 
 ## Open the consumption page
 
-Click {{ui:consumption.title}} in the rail, or use the command palette. The page shows the whole instance, for every account: it answers "what does this machine consume", and it names projects without opening them. Desktop has one account, so it shows only your own use.
+Open {{ui:supervision.title}} in the rail (in its {{ui:toolbar.more}} menu unless you keep it in view) and choose the {{ui:consumption.title}} tab, or use the command palette. The page shows the whole instance, for every account: it answers "what does this machine consume", and it names projects without opening them. Desktop has one account, so it shows only your own use.
 
 Choose the {{ui:consumption.period.label}} at the top: {{ui:consumption.period.7d}}, {{ui:consumption.period.30d}} (the default), {{ui:consumption.period.90d}}, {{ui:consumption.period.12m}} or {{ui:consumption.period.all}}. The choice is kept in the address, so you can bookmark or share it.
 

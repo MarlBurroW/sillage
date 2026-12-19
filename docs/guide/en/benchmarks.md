@@ -4,7 +4,7 @@ nav: Benchmarks
 summary: Run one prompt across agents, models and effort levels, compare measurements and outputs side by side, follow up and comment on runs, then share the result or present it as a slideshow.
 who: Each account runs and sees its own benchmarks, and its own presets. Public links need a public address, so they exist on Server only; the archive download and the slideshow work in both editions.
 editions: [desktop, server]
-where: ["{{ui:tour.step.rail.title > benchmark.title}} | /benchmarks", "{{ui:benchmark.new}} | /benchmarks/new"]
+where: ["{{ui:tour.step.rail.title > toolbar.more > benchmark.title}} | /benchmarks", "{{ui:benchmark.new}} | /benchmarks/new"]
 keywords: [evaluation, comparison, models, effort, experiment, lineup, preset, median, rating, blind, slideshow, podium, csv, json, rerun, variants]
 features: [benchmarks, benchmark-outputs, benchmark-follow-ups, benchmark-sharing, benchmark-slideshow]
 related: [switch-agents, consumption, connect-agents, agent-accounts, export-and-share]
@@ -21,7 +21,8 @@ times runs per variant.
 
 ## Launch a benchmark
 
-1. Choose {{ui:benchmark.title}} in the rail, then {{ui:benchmark.new}}.
+1. Choose {{ui:benchmark.title}} in the rail (in its {{ui:toolbar.more}} menu unless you keep it in
+   view), then {{ui:benchmark.new}}.
 2. Give it a {{ui:benchmark.form.name}} and write the {{ui:benchmark.form.prompt}}: the same request
    every variant receives. Say what to produce and where.
 3. Optionally add {{ui:benchmark.form.inputs}}: files every run receives with the prompt, as

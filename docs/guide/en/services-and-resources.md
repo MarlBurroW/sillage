@@ -4,17 +4,19 @@ nav: Services and resources
 summary: The Services page lists the processes Sillage started, with their ports, and lets you stop them; the Resources page shows processor, memory, disk and network, and which sessions use them.
 who: Every account sees and stops the entries of the projects it can open (its own and shared ones) and of its personal discussions. Entries of unknown origin, processes outside Sillage and folder sizes are for administrators.
 editions: [desktop, server]
-where: ["{{ui:services.title}} | /services", "{{ui:resources.title}} | /resources"]
+where: ["{{ui:supervision.title > services.title}} | /services", "{{ui:supervision.title > resources.title}} | /resources"]
 keywords: [process, port, kill, stop, systemd, sillage-app, memory, cpu, processor, disk, network, load, swap, monitoring, out of memory, ceiling, detached]
 features: [services, resources]
 related: [terminals-and-actions, previews, storage-and-backup, consumption, worktrees]
 ---
 
-Agents start dev servers, test runs and background commands, and some outlive their conversation. Two entries at the bottom of the rail show what that costs: {{ui:services.title}} for the processes and their ports, {{ui:resources.title}} for the machine's load and who causes it. Both read the host, so they are complete on Linux. Elsewhere, Services shows {{ui:services.unsupported}} and Resources shows the machine figures the host provides, without the per-session breakdown.
+Agents start dev servers, test runs and background commands, and some outlive their conversation. Two tabs of the {{ui:supervision.title}} page show what that costs: {{ui:services.title}} for the processes and their ports, {{ui:resources.title}} for the machine's load and who causes it. Both read the host, so they are complete on Linux. Elsewhere, Services shows {{ui:services.unsupported}} and Resources shows the machine figures the host provides, without the per-session breakdown.
+
+{{ui:supervision.title}} waits in the rail's {{ui:toolbar.more}} menu unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)). The entry reopens the tab you viewed last in the same browser tab. The third tab, {{ui:consumption.title}}, is described in [consumption](consumption.md). A tab shows only while its feature is on in {{ui:settings.title > features.title}}, and with all three off the entry leaves the rail. Each page keeps its address (`/services`, `/resources`, `/consumption`), and the command palette opens it directly.
 
 ## See and stop what Sillage started
 
-Open {{ui:services.title}} in the rail. The page refreshes every five seconds ({{ui:services.refresh}} forces it) and has a project filter, set to {{ui:services.allProjects}} by default. The {{ui:services.tab.processes}} tab holds three lists:
+Open the {{ui:services.title}} tab of {{ui:supervision.title}}. The page refreshes every five seconds ({{ui:services.refresh}} forces it) and has a project filter, set to {{ui:services.allProjects}} by default. The {{ui:services.tab.processes}} tab holds three lists:
 
 - **{{ui:services.apps.title}}**: systemd user units named `sillage-app-*`, which agents create for what must stay online. They survive conversations and Sillage restarts. Each shows its state (running, starting, failed with its cause, stopped), ports, folder, memory, start time and whether it starts with the machine.
 - **{{ui:services.launchers.title}}**: every agent and terminal Sillage runs, with the commands each started. A command is one entry with its whole process tree folded in (`npm run dev` and its ten workers make one line), with the number of processes, listening ports and memory. An agent's MCP servers are counted as tools, never listed as commands and never stopped here.
@@ -40,7 +42,7 @@ The view follows process ancestry, not folders: only descendants of the Sillage 
 
 ## See what the machine is doing
 
-Open {{ui:resources.title}} in the rail. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
+Open the {{ui:resources.title}} tab of {{ui:supervision.title}}. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
 
 - **{{ui:resources.machine}}**: gauges for {{ui:resources.cpu.title}}, {{ui:resources.memory.title}} (used, cache, free, swap), disk and {{ui:resources.network.title}} (received and sent), each with two minutes of history. Hover a graph for the value under the pointer.
 - **{{ui:resources.envelope.title}}**: the server, the CLIs and everything they start share one memory envelope. When it nears its ceiling, the system slows everything inside, agent shells included. A banner warns when the ceiling is close.

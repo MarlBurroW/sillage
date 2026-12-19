@@ -53,11 +53,11 @@ a session.
 
 A project's instructions come on top of the global ones, for that project only.
 
-1. Open **Project settings › Instructions**, or click the
-   **Instructions** button in a conversation's header, which opens the same text in a
-   dialog with the three cards: **All projects**, **For you** and
-   **This project**. In settings, the third card, **Each project**,
-   only points here.
+1. Open **Project settings › Instructions**, or choose
+   **Instructions** in the **More** menu of a conversation's header, which
+   opens the same text in a dialog with the three cards: **All projects**,
+   **For you** and **This project**. In settings, the third card,
+   **Each project**, only points here.
 2. Write the instructions and click **Save**.
 
 Only the project's owner can edit them. Members read them.

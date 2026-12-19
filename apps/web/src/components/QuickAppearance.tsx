@@ -22,15 +22,18 @@ const THEME_ICONS: Record<Theme, ReactNode> = {
  * they change. What needs a preview of its own (fonts, code palette, session rows) stays in
  * Settings. On a phone the rail sits in a drawer that covers the page: the entry puts it away first.
  */
-export function QuickAppearance({ trigger, wide, onLeaveDrawer }: {
+export function QuickAppearance({ trigger, wide, onLeaveDrawer, open, onOpenChange }: {
   trigger: ReactElement<{ onClick?: () => void }>
   wide: boolean
   /** Puts the phone drawer away, so the page shows behind the sheet. */
   onLeaveDrawer: () => void
+  /** Opened from elsewhere, as `QuickPanel` says. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const t = useTranslate()
   return (
-    <QuickPanel trigger={trigger} wide={wide} title={t('settings.appearance.title')} side="right" className="w-80" onOpen={onLeaveDrawer}
+    <QuickPanel trigger={trigger} wide={wide} title={t('settings.appearance.title')} side="right" className="w-80" onOpen={onLeaveDrawer} open={open} onOpenChange={onOpenChange}
       more={{ label: t('quickAppearance.all'), to: '/settings/apparence' }}>
       <Controls wide={wide} />
     </QuickPanel>

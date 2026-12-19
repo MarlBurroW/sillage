@@ -72,6 +72,7 @@
     "test:board-launch-ui": "node scripts/board-launch-ui-check.mjs",
     "test:board-worktrees-ui": "node scripts/board-worktrees-ui-check.mjs",
     "test:cli-updates-ui": "node scripts/cli-updates-ui-check.mjs",
+    "test:toolbars-ui": "node scripts/toolbars-ui-check.mjs",
     "test:concentration-ui": "node scripts/concentration-ui-check.mjs",
     "test:composer-ui": "node scripts/composer-ui-check.mjs",
     "test:composer-picker-ui": "node scripts/composer-picker-ui-check.mjs",

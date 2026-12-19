@@ -4,7 +4,7 @@ nav: The interface
 summary: The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title}}", "{{ui:tour.step.column.title}}", "{{ui:tour.step.panel.title}}", "{{ui:tour.step.palette.title}}"]
-keywords: [layout, navigation, sidebar, menu, shortcuts, keyboard, phone, mobile, search, map, where is]
+keywords: [layout, navigation, sidebar, menu, shortcuts, keyboard, phone, mobile, search, map, where is, toolbar, pin, customize, hide buttons, monitoring]
 features: [command-palette, onboarding]
 related: [getting-started, conversations, composer-and-status-line, projects, find-your-work, activity-and-notifications, files-editor-git, appearance-and-preferences]
 ---
@@ -21,20 +21,28 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | {{ui:shell.overview.heading}} | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | {{ui:notifications.page.title}} | Messages from Sillage and from your automations, read or not. |
 | {{ui:discussions.title}} | Conversations held outside any project. |
-| {{ui:benchmark.title}} | Model comparisons. |
 | Your projects | One mark per project. Right-click a mark for {{ui:shell.project.settings}} and {{ui:shell.rail.remove}}. Drag marks to reorder them. |
 | {{ui:shell.rail.add}} | Choose which projects the rail keeps, or create one ({{ui:projects.create.title}}). A project opened this way and not kept stays in the rail until you pick another space. |
-| {{ui:radio.title}} | A switch for the radio player, not a space. |
-| {{ui:settings.appearance.title}} | A panel over the page with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). |
-| {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} | Full-width tool pages: [services-and-resources](services-and-resources.md) and [consumption](consumption.md). |
+| {{ui:toolbar.more}} | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
 | {{ui:shell.settings.label}} | All settings (see below). A dot shows an available update. |
 | Your initial | On Server, the account menu with {{ui:shell.logout}}. Desktop has no account to sign out of. |
+
+By default, {{ui:toolbar.more}} holds these entries:
+
+| Entry | What it opens |
+| --- | --- |
+| {{ui:benchmark.title}} | Model comparisons: [benchmarks](benchmarks.md). |
+| {{ui:radio.title}} | A switch for the radio player, not a space. |
+| {{ui:supervision.title}} | One full-width page with a tab each for {{ui:consumption.title}}, {{ui:resources.title}} and {{ui:services.title}}: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
+| {{ui:settings.appearance.title}} | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from {{ui:toolbar.more}}, it opens beside the menu. |
+
+These four and {{ui:discussions.title}} can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, {{ui:discussions.title}} and {{ui:benchmark.title}} sit under {{ui:notifications.page.title}}; {{ui:radio.title}}, {{ui:supervision.title}} and {{ui:settings.appearance.title}} sit above {{ui:toolbar.more}}.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
 ## The column
 
-The column lists what the selected space holds. {{ui:services.title}}, {{ui:resources.title}}, {{ui:consumption.title}} and {{ui:shell.settings.label}} have none: they use the full width.
+The column lists what the selected space holds. {{ui:supervision.title}} and {{ui:shell.settings.label}} have none: they use the full width.
 
 - **{{ui:shell.overview.heading}}**: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - **{{ui:notifications.page.title}}**: the messages, with buttons to mark all read, delete read ones and open the notification settings.
@@ -61,18 +69,30 @@ Under the bar, {{ui:shell.project.sessions}} lists the project's conversations, 
 
 A conversation has three parts.
 
-**The header** carries the title and, on the right, an action bar. Depending on the conversation, it holds:
+**The header** carries the title and, on the right, a toolbar. Which buttons it offers depends on the conversation. By default, these stay in view:
 
-- {{ui:conversation.usage.title}}, the project instructions (or {{ui:discussions.context}} in a personal conversation) and {{ui:conversation.search}}.
-- {{ui:export.title}} (the conversation's owner only), {{ui:conversation.compact.action}} and {{ui:conversation.meta.details}}.
-- {{ui:discussions.project.create}} in a personal conversation, {{ui:conversation.handoff.menu}} to hand it to another agent ([switch-agents](switch-agents.md)), and {{ui:conversation.move.title}} where moving is allowed.
+- {{ui:conversation.search}} and {{ui:conversation.aside.open}} ([conversations](conversations.md#ask-a-side-question)).
 - In a project conversation, {{ui:conversation.card.link}} (or, once a card is linked, a button that shows or hides it in the panel), and {{ui:actions.launcher.label}} for the project's actions ([terminals-and-actions](terminals-and-actions.md)).
+- {{ui:discussions.project.create}} in a personal conversation.
 - {{ui:concentration.enter}}, which keeps only the conversation on screen ([appearance-and-preferences](appearance-and-preferences.md)).
-- At the far right corner, {{ui:conversation.panel.open}} or {{ui:conversation.panel.close}}.
+
+{{ui:toolbar.more}}, the `…` button after them, holds the rest: {{ui:conversation.meta.details}}, {{ui:conversation.usage.title}}, the project instructions (or {{ui:discussions.context}} in a personal conversation), {{ui:conversation.compact.action}}, {{ui:export.title}} (the conversation's owner only), {{ui:conversation.handoff.menu}} to hand it to another agent ([switch-agents](switch-agents.md)), and {{ui:conversation.move.title}} where moving is allowed. At the far right corner, {{ui:conversation.panel.open}} or {{ui:conversation.panel.close}} never moves.
 
 **The thread** shows messages, tool calls and what the agent changed.
 
 **The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, you choose the agent first, under {{ui:draft.cli.legend}}.
+
+## Choose what stays in view
+
+The rail and the conversation's toolbar each have a {{ui:toolbar.more}} menu, and you choose which of their buttons stay in view. The choice belongs to your account: it follows you to every device.
+
+- In {{ui:toolbar.more}}, hover a row and click its pin to bring that button into view. On a touch screen, the pin shows on every row.
+- Right-click a button in view for {{ui:toolbar.unpin}} or {{ui:toolbar.customize}}. Touch screens have no right-click: use the pin or {{ui:toolbar.customize}}.
+- {{ui:toolbar.customize}}, at the end of {{ui:toolbar.more}}, opens {{ui:toolbar.settings.title.conversation}} or {{ui:toolbar.settings.title.rail}}: one switch per button keeps it in view or not; drag the handles to reorder them. {{ui:statusBar.settings.reset}} brings back the defaults. Changes apply at once.
+
+Some buttons never move: in the rail, {{ui:shell.search}}, {{ui:shell.overview.heading}}, {{ui:notifications.page.title}}, your projects, {{ui:shell.settings.label}} and, on Server, your account; in a conversation, the panel button. A button the conversation does not offer stays hidden wherever you put it, such as the card in a personal discussion.
+
+A button with a state keeps showing it from inside the menu: {{ui:actions.launcher.label}} with an action running or awaiting review puts a dot on {{ui:toolbar.more}}. On a narrow conversation, as on a phone, the buttons in view that do not fit go to the top of {{ui:toolbar.more}} instead of scrolling. The command palette lists the conversation's actions wherever their button is.
 
 ## The panel
 

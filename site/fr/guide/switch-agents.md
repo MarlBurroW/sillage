@@ -2,8 +2,8 @@
 
 > Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.
 
-- Où : **Continuer dans un autre CLI...**
-- Où : **Déplacer vers un autre projet**
+- Où : **Plus › Continuer dans un autre CLI...**
+- Où : **Plus › Déplacer vers un autre projet**
 - Où : **Forker**
 - Où : **Raccourcis › Session**
 - Qui : Toute personne qui peut lire une conversation peut la continuer dans un autre CLI ou copier sa référence ; la nouvelle conversation lui appartient. Forker et déplacer reviennent au propriétaire de la conversation.
@@ -17,7 +17,7 @@ Chaque conversation reste liée au CLI qui l'a démarrée. Pour changer d'agent,
 
 Tu peux par exemple demander à Codex de relire une modification de Claude Code ou de reprendre le travail quand Claude Code atteint sa limite.
 
-1. Ouvre la conversation et clique sur **Continuer dans un autre CLI...** dans l'en-tête.
+1. Ouvre la conversation et clique sur **Continuer dans un autre CLI...** dans le menu **Plus** de l'en-tête (dans l'en-tête même si tu le gardes visible).
 2. Sous **Continuer avec**, choisis un CLI. Celui en cours n'est pas proposé.
 3. Choisis son **Modèle** et, si tu en as plusieurs, son **Compte**.
 4. Sous **Contexte transmis**, garde le budget par défaut de 16k jetons ou choisis 8k, 32k ou 64k jetons.
@@ -35,7 +35,7 @@ L'agent ne reçoit pas de résumé. Il reçoit une sélection de l'ancien fil, e
 
 Ce qui ne tient pas est remplacé par une référence qui dit quels messages manquent, et l'agent peut les relire avec l'outil `read_conversation` du serveur MCP de Sillage. La réflexion, les pièces jointes et l'état natif des outils de chaque CLI ne sont pas transférés. Le budget est compté de façon prudente, un token par octet : un budget plus grand laisse moins de place au travail à venir.
 
-Ce bloc reste dans les consignes de la nouvelle conversation pendant toute sa vie. **Détails de la session**, dans l'en-tête, montre le texte exact sous **Contexte transmis depuis la source**, avec une pastille qui renvoie à la source.
+Ce bloc reste dans les consignes de la nouvelle conversation pendant toute sa vie. **Détails de la session**, dans le menu **Plus** de l'en-tête, montre le texte exact sous **Contexte transmis depuis la source**, avec une pastille qui renvoie à la source.
 
 La mémoire du projet est partagée entre les CLI et peut contredire le fil transféré quand une session antérieure a écrit autre chose : l'agent est prévenu que le fil continué prime.
 
@@ -60,7 +60,7 @@ Dans un projet, le sélecteur propose **Sessions de ce projet**. Si le projet a 
 
 Utilise-le quand une session a été démarrée dans le mauvais projet.
 
-1. Clique sur **Déplacer vers un autre projet** dans l'en-tête.
+1. Clique sur **Déplacer vers un autre projet** dans le menu **Plus** de l'en-tête.
 2. Choisis le **Projet de destination** (tout projet qui t'appartient ou qui est partagé, sauf s'il est archivé) et clique sur **Déplacer la session**.
 
 La conversation garde son identifiant, son titre, son historique, ses pièces jointes et sa marque de favori, et son ancien lien l'ouvre toujours. Si l'agent travaille, le déplacement attend la fin du tour et du travail de fond. Le message suivant démarre un nouveau fil natif dans le dossier de destination, avec les consignes, la mémoire, les skills et les serveurs MCP de ce projet ; l'agent reçoit une sélection de messages passés et peut relire le reste. Les fichiers et la mémoire du projet ne sont pas déplacés. La carte, le sujet et le worktree sont détachés, et les anciens points de retour en arrière ne s'appliquent plus. Déplacer vers un projet partagé rend la conversation lisible par ses membres (**Ce projet est partagé : ses membres pourront lire cette conversation.**).

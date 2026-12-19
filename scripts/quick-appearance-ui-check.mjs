@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { pinRailEntries } from './checks/toolbar.mjs'
 
 // Appearance panel opened from the rail: a popover beside the page, a sheet on a phone. Each
 // control acts on the app behind and reaches the account. Server and Desktop, desktop and phone.
@@ -101,6 +102,8 @@ try {
         const { session } = await handshake
         await context.addCookies([{ name: 'sillage_session', value: session, url: base, httpOnly: true, sameSite: 'Lax' }])
       } else assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
+      // The check is about the panel from its own entry; the rail's « More » is toolbars-ui's.
+      await pinRailEntries(context.request, ['appearance'], { base, headers: { origin: base } })
       const api = async (method, url, body) => {
         const response = await context.request.fetch(`${base}${url}`, { method, ...(body ? { data: body } : {}) })
         assert.ok(response.ok(), `${method} ${url}: ${response.status()} ${await response.text()}`)

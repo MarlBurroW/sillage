@@ -3,7 +3,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { NOTIFICATION_INBOX_SIZE, type ProjectDto } from '@sillage/protocol'
-import { Activity, Bell, ChartColumn, FlaskConical, Gauge, LogOut, MessageSquare, Minus, Palette, Plus, Radio, Search, Server, Settings, SlidersHorizontal } from 'lucide-react'
+import { Activity, Bell, FlaskConical, Gauge, LogOut, MessageSquare, Minus, MoreHorizontal, Palette, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { useTranslate } from '../../lib/i18n'
@@ -21,6 +21,10 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator, Menu, MenuItem, Men
 import { useNavChrome } from './chrome'
 import { countsLabel, swallowNextClick, useContextMenuEnabled, useDragSensors } from './shared'
 import { tourAnchor } from '../tour/anchors'
+import { MoreMenu, PinnedButton, type ToolbarEntry } from '../toolbar/MoreMenu'
+import { ToolbarSettings } from '../toolbar/ToolbarSettings'
+import { isSupervisionSpace, supervisionTarget } from '../../lib/supervision'
+import { RAIL_ENTRY_GROUP, setPinned, splitToolbar, useRailEntries, type RailEntryKey } from '../../lib/toolbars'
 
 /** Longest fade at an end of the scrolled projects, in pixels. */
 const FADE = 22
@@ -68,6 +72,10 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
   const { data: station } = useRadioStation()
   const { wide, onNavigate } = useNavChrome()
   const features = useFeatures()
+  const { items: railItems, save: saveRail } = useRailEntries()
+  const [customizing, setCustomizing] = useState(false)
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const supervision = supervisionTarget(features)
 
   const onDragEnd = (event: DragEndEvent) => {
     // Dragging ends with mouseup on the mark, causing a click: suppress it or reordering opens the project.
@@ -84,6 +92,111 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
     onSettings: () => onProjectSettings(project.id),
   })
 
+  /**
+   * The entries the account may keep in view or put in « More »: each as the rail shows it, and as
+   * a menu row. A state worth a look follows the entry into the menu and onto its button.
+   */
+  // `current`: the open page is this entry's space, which « More » then marks while it holds it.
+  const movable = new Map<RailEntryKey, { entry: ToolbarEntry<RailEntryKey>; tone: ReturnType<typeof activityTone>; current?: boolean; pinned: ReactElement }>()
+  const dot = (tone: ReturnType<typeof activityTone>) => (tone ? <span className={cx('nav-inline-dot', `nav-tone-${tone}`)} /> : undefined)
+  const personalTone = activityTone(personal)
+  movable.set('discussions', {
+    entry: {
+      key: 'discussions', label: t('discussions.title'), icon: <MessageSquare size={16} />, run: () => onSpace('discussions'),
+      pressed: space === 'discussions', indicator: dot(personalTone),
+      indicatorLabel: personalTone ? `${t('discussions.title')} · ${countsLabel(personal, t)}` : undefined,
+    },
+    tone: personalTone,
+    current: space === 'discussions',
+    pinned: (
+      <RailEntry data-rail-entry="discussions" label={t('discussions.title')} detail={countsLabel(personal, t) || t('shell.rail.discussionsHint')} current={space === 'discussions'} onClick={() => onSpace('discussions')} data-nav-space="discussions">
+        <MessageSquare size={18} />
+        {personalTone ? <span className={cx('nav-rail-dot', `nav-tone-${personalTone}`)} /> : null}
+      </RailEntry>
+    ),
+  })
+  if (features('benchmarks')) {
+    const tone = activityTone(benchmarks)
+    movable.set('benchmarks', {
+      entry: {
+        key: 'benchmarks', label: t('benchmark.title'), icon: <FlaskConical size={16} />, run: () => onSpace('benchmarks'),
+        pressed: space === 'benchmarks', indicator: dot(tone),
+        indicatorLabel: tone ? `${t('benchmark.title')} · ${countsLabel(benchmarks, t)}` : undefined,
+      },
+      tone,
+      current: space === 'benchmarks',
+      pinned: (
+        <RailEntry data-rail-entry="benchmarks" label={t('benchmark.title')} detail={countsLabel(benchmarks, t) || undefined} current={space === 'benchmarks'} onClick={() => onSpace('benchmarks')} data-nav-space="benchmarks">
+          <FlaskConical size={18} />
+          {tone ? <span className={cx('nav-rail-dot', `nav-tone-${tone}`)} /> : null}
+        </RailEntry>
+      ),
+    })
+  }
+  if (features('radio')) {
+    // A switch rather than a space: the radio follows every page, so the entry opens no column.
+    const tone = radio === 'playing' ? 'running' : radio === 'blocked' ? 'awaiting' : null
+    const title = station?.title ?? t('radio.title')
+    movable.set('radio', {
+      entry: {
+        key: 'radio', label: title, icon: <Radio size={16} className={cx(radio === 'tuning' && 'animate-pulse')} />, run: toggleRadio,
+        pressed: radio !== 'off', indicator: dot(tone), indicatorLabel: tone ? `${title} · ${t(`radio.rail.${radio}`)}` : undefined,
+      },
+      tone,
+      pinned: (
+        <RailEntry data-rail-entry="radio" label={title} detail={t(`radio.rail.${radio}`)} aria-pressed={radio !== 'off'} onClick={toggleRadio} data-radio-toggle={radio}>
+          <Radio size={18} className={cx(radio !== 'off' && 'text-accent', radio === 'tuning' && 'animate-pulse')} />
+          {tone ? <span className={cx('nav-rail-dot', `nav-tone-${tone}`)} /> : null}
+        </RailEntry>
+      ),
+    })
+  }
+  if (supervision) {
+    movable.set('supervision', {
+      entry: { key: 'supervision', label: t('supervision.title'), icon: <Gauge size={16} />, run: () => onSpace(supervision), pressed: isSupervisionSpace(space) },
+      tone: null,
+      current: isSupervisionSpace(space),
+      pinned: (
+        <RailEntry data-rail-entry="supervision" label={t('supervision.title')} detail={t('supervision.rail.hint')} current={isSupervisionSpace(space)} onClick={() => onSpace(supervision)} data-nav-space="supervision">
+          <Gauge size={18} />
+        </RailEntry>
+      ),
+    })
+  }
+  movable.set('appearance', {
+    // From the menu, the panel opens beside « More », once the menu has closed.
+    entry: { key: 'appearance', label: t('settings.appearance.title'), icon: <Palette size={16} />, afterClose: true, run: () => { if (!wide) onNavigate(); setAppearanceOpen(true) } },
+    tone: null,
+    // Like the radio, a control rather than a space: it opens a panel over the page, not a column.
+    pinned: <QuickAppearance wide={wide} onLeaveDrawer={onNavigate} trigger={
+      <RailEntry data-rail-entry="appearance" label={t('settings.appearance.title')} detail={t('quickAppearance.rail.detail')} data-quick-appearance><Palette size={18} /></RailEntry>
+    } />,
+  })
+  const { shown, more } = splitToolbar(railItems, (key) => movable.has(key))
+  const inside = more.map((key) => movable.get(key)!)
+  const signals = inside.flatMap(({ entry }) => (entry.indicatorLabel ? [entry.indicatorLabel] : []))
+  const tones = inside.map(({ tone }) => tone)
+  const moreTone = tones.includes('awaiting') ? 'awaiting' : tones.includes('unread') ? 'unread' : tones.includes('running') ? 'running' : null
+  const pinnedIn = (group: 'spaces' | 'tools') => shown.filter((key) => RAIL_ENTRY_GROUP[key] === group).map((key) => (
+    <PinnedButton key={key} onUnpin={() => saveRail(setPinned(railItems, key, false))} onCustomize={() => setCustomizing(true)}>
+      {movable.get(key)!.pinned}
+    </PinnedButton>
+  ))
+  const railNames: Record<RailEntryKey, string> = {
+    discussions: t('discussions.title'),
+    benchmarks: t('benchmark.title'),
+    radio: t('radio.title'),
+    supervision: t('supervision.title'),
+    appearance: t('settings.appearance.title'),
+  }
+  const railIcons: Record<RailEntryKey, ReactNode> = {
+    discussions: <MessageSquare size={18} />,
+    benchmarks: <FlaskConical size={18} />,
+    radio: <Radio size={18} />,
+    supervision: <Gauge size={18} />,
+    appearance: <Palette size={18} />,
+  }
+
   return (
     <TooltipProvider delayDuration={120}>
       <div className="nav-rail" data-nav-rail {...tourAnchor('rail')}>
@@ -98,16 +211,7 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
           <Bell size={18} />
           {notifications > 0 ? <span className="nav-rail-dot nav-tone-unread" /> : null}
         </RailEntry>
-        <RailEntry label={t('discussions.title')} detail={countsLabel(personal, t) || t('shell.rail.discussionsHint')} current={space === 'discussions'} onClick={() => onSpace('discussions')} data-nav-space="discussions">
-          <MessageSquare size={18} />
-          {activityTone(personal) ? <span className={cx('nav-rail-dot', `nav-tone-${activityTone(personal)}`)} /> : null}
-        </RailEntry>
-        {features('benchmarks') ? (
-          <RailEntry label={t('benchmark.title')} detail={countsLabel(benchmarks, t) || undefined} current={space === 'benchmarks'} onClick={() => onSpace('benchmarks')} data-nav-space="benchmarks">
-            <FlaskConical size={18} />
-            {activityTone(benchmarks) ? <span className={cx('nav-rail-dot', `nav-tone-${activityTone(benchmarks)}`)} /> : null}
-          </RailEntry>
-        ) : null}
+        {pinnedIn('spaces')}
         <span className="nav-rail-rule" />
         {addProject(
           <RailEntry label={t('shell.rail.add')} detail={hiddenTone ? t('shell.rail.hidden', { state: countsLabel(hidden, t) }) : t('shell.rail.addHint')} data-nav-add-project>
@@ -132,20 +236,32 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
         )}
         <span className="nav-rail-rule" />
         <div className="sidebar-utilities">
-          {/* A switch rather than a space: the radio follows every page, so the entry opens no column. */}
-          {features('radio') ? (
-            <RailEntry label={station?.title ?? t('radio.title')} detail={t(`radio.rail.${radio}`)} aria-pressed={radio !== 'off'} onClick={toggleRadio} data-radio-toggle={radio}>
-              <Radio size={18} className={cx(radio !== 'off' && 'text-accent', radio === 'tuning' && 'animate-pulse')} />
-              {radio === 'playing' ? <span className="nav-rail-dot nav-tone-running" /> : radio === 'blocked' ? <span className="nav-rail-dot nav-tone-awaiting" /> : null}
-            </RailEntry>
-          ) : null}
-          {features('services') ? <RailEntry label={t('services.title')} current={space === 'services'} onClick={() => onSpace('services')} data-nav-space="services"><Server size={18} /></RailEntry> : null}
-          {features('resources') ? <RailEntry label={t('resources.title')} detail={t('resources.rail.hint')} current={space === 'resources'} onClick={() => onSpace('resources')} data-nav-space="resources"><Gauge size={18} /></RailEntry> : null}
-          {features('consumption') ? <RailEntry label={t('consumption.title')} detail={t('consumption.rail.hint')} current={space === 'consumption'} onClick={() => onSpace('consumption')} data-nav-space="consumption"><ChartColumn size={18} /></RailEntry> : null}
-          {/* Like the radio, a control rather than a space: it opens a panel over the page, not a column. */}
-          <QuickAppearance wide={wide} onLeaveDrawer={onNavigate} trigger={
-            <RailEntry label={t('settings.appearance.title')} detail={t('quickAppearance.rail.detail')} data-quick-appearance><Palette size={18} /></RailEntry>
-          } />
+          {pinnedIn('tools')}
+          <div className="relative">
+            <MoreMenu side="right" align="end"
+              trigger={
+                <RailEntry label={t('toolbar.more')} detail={signals.length > 0 ? t('toolbar.more.signals', { items: signals.join(', ') }) : undefined}
+                  current={inside.some((item) => item.current)} data-rail-more data-more-holds={more.join(' ')}>
+                  <MoreHorizontal size={18} />
+                  {moreTone ? <span className={cx('nav-rail-dot', `nav-tone-${moreTone}`)} /> : null}
+                </RailEntry>
+              }
+              entries={inside.map(({ entry }) => entry)}
+              nameOf={(key) => railNames[key]}
+              onPin={(key) => saveRail(setPinned(railItems, key, true))}
+              onCustomize={() => setCustomizing(true)}
+            />
+            {/* Opened from « More »: an invisible mark over that entry places the panel beside it. */}
+            {shown.includes('appearance') ? null : (
+              <QuickAppearance wide={wide} onLeaveDrawer={onNavigate} open={appearanceOpen} onOpenChange={setAppearanceOpen}
+                trigger={<span aria-hidden="true" className="pointer-events-none absolute inset-0" />} />
+            )}
+          </div>
+          <ToolbarSettings open={customizing} onOpenChange={setCustomizing}
+            title={t('toolbar.settings.title.rail')} fixed={t('toolbar.settings.fixed.rail')}
+            items={railItems.filter((item) => movable.has(item.key))}
+            describe={(key) => ({ name: railNames[key], icon: railIcons[key] })}
+            save={(next) => saveRail(next ? [...next, ...railItems.filter((item) => !movable.has(item.key))] : null)} />
           <RailEntry label={t('shell.settings.label')} detail={updateNotice} current={space === 'settings'} onClick={() => onSpace('settings')} data-nav-space="settings">
             <span className="relative"><Settings size={18} />{updateNotice ? <UpdateDot /> : null}</span>
           </RailEntry>

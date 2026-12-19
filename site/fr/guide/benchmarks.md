@@ -2,7 +2,7 @@
 
 > Lance un même prompt sur plusieurs agents, modèles et niveaux d’effort, compare mesures et productions côte à côte, relance et commente les exécutions, puis partage le résultat ou présente-le en diaporama.
 
-- Où : **Le rail : tes espaces › Benchmarks** (adresse dans Sillage `/benchmarks`)
+- Où : **Le rail : tes espaces › Plus › Benchmarks** (adresse dans Sillage `/benchmarks`)
 - Où : **Nouveau benchmark** (adresse dans Sillage `/benchmarks/new`)
 - Qui : Chaque compte lance et voit ses propres benchmarks et ses propres préréglages. Les liens publics demandent une adresse publique : ils n’existent que sur Server ; le téléchargement de l’archive et le diaporama fonctionnent dans les deux éditions.
 - Éditions : Desktop et Server
@@ -19,7 +19,8 @@ autre. Les coûts se multiplient : variantes fois exécutions par variante.
 
 ## Lancer un benchmark
 
-1. Choisis **Benchmarks** dans le rail, puis **Nouveau benchmark**.
+1. Choisis **Benchmarks** dans le rail (dans son menu **Plus** sauf si tu le gardes
+   visible), puis **Nouveau benchmark**.
 2. Donne-lui un **Nom** et écris le **Prompt** : la même demande
    que reçoit chaque variante. Dis quoi produire et où.
 3. Ajoute si tu veux des **Fichiers de départ** : des fichiers que chaque exécution reçoit

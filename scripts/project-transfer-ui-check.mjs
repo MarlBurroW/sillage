@@ -12,6 +12,7 @@ import { chromium } from 'playwright'
 import { conversations, openDatabase } from '../packages/db/src/index.ts'
 import { defaultConfigFor } from '../packages/protocol/src/index.ts'
 import { EventLog } from '../apps/server/src/events/event-log.ts'
+import { toolbarAction } from './checks/toolbar.mjs'
 
 // Run with node --import ./apps/server/node_modules/tsx/dist/loader.mjs.
 // Real Server/Desktop APIs and journals; all CLIs disabled, no native agent or credentials used.
@@ -98,7 +99,7 @@ try {
       page.on('pageerror', error => errors.push(error.message))
       await page.goto(origin + '/p/' + source.id + '/c/' + id)
       await page.getByText('Garde le beige chaud dans le bureau.', { exact: true }).waitFor()
-      await page.getByRole('button', { name: 'Déplacer vers un autre projet', exact: true }).click()
+      await (await toolbarAction(page, 'Déplacer vers un autre projet')).click()
       const dialog = page.getByRole('dialog', { name: 'Déplacer vers un autre projet', exact: true })
       await dialog.waitFor()
       assert.ok(await dialog.getByRole('button', { name: 'Déplacer la session', exact: true }).isDisabled())

@@ -53,11 +53,11 @@ a session.
 
 A project's instructions come on top of the global ones, for that project only.
 
-1. Open {{ui:project.settings.title > project.section.instructions}}, or click the
-   {{ui:conversation.instructions}} button in a conversation's header, which opens the same text in a
-   dialog with the three cards: {{ui:instructions.tab.global}}, {{ui:instructions.tab.personal}} and
-   {{ui:instructions.tab.project}}. In settings, the third card, {{ui:instructions.tab.projects}},
-   only points here.
+1. Open {{ui:project.settings.title > project.section.instructions}}, or choose
+   {{ui:conversation.instructions}} in the {{ui:toolbar.more}} menu of a conversation's header, which
+   opens the same text in a dialog with the three cards: {{ui:instructions.tab.global}},
+   {{ui:instructions.tab.personal}} and {{ui:instructions.tab.project}}. In settings, the third card,
+   {{ui:instructions.tab.projects}}, only points here.
 2. Write the instructions and click {{ui:instructions.save}}.
 
 Only the project's owner can edit them. Members read them.

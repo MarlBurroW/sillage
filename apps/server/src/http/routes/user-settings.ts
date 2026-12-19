@@ -25,6 +25,7 @@ import {
   writeUserAgentDefault,
   writeVoicePrefs,
   writeWallIndicators,
+  writeToolbarLayout,
   writeWhatsNew,
 } from '../../settings/user-settings.js'
 import type { AppContext } from '../context.js'
@@ -75,6 +76,8 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.interfaceLanguage) writeInterfaceLanguage(ctx.db, user.id, body.interfaceLanguage)
     if (body.statusBar !== undefined) writeStatusBar(ctx.db, user.id, body.statusBar)
     if (body.wallIndicators !== undefined) writeWallIndicators(ctx.db, user.id, body.wallIndicators)
+    if (body.railEntries !== undefined) writeToolbarLayout(ctx.db, user.id, 'railEntries', body.railEntries)
+    if (body.conversationToolbar !== undefined) writeToolbarLayout(ctx.db, user.id, 'conversationToolbar', body.conversationToolbar)
     if (body.searchEngine) writeSearchEngine(ctx.db, user.id, body.searchEngine)
     if (body.voice) writeVoicePrefs(ctx.db, user.id, body.voice)
     if (body.timeZone !== undefined) writeDateFormat(ctx.db, user.id, { timeZone: body.timeZone })

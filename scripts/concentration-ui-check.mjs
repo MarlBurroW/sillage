@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { hasToolbarAction } from './checks/toolbar.mjs'
 
 // Focus mode: real shell and thread, isolated database, Server and Desktop profiles.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -107,15 +108,14 @@ try {
       const exit = () => page.getByRole('button', { name: 'Quitter le mode concentration', exact: true })
       const composer = page.locator('textarea').last()
       await enter().waitFor()
-      // The merged toolbar keeps every action reachable alongside concentration mode.
+      // Every action stays reachable alongside focus mode: in the row, or in its « More ».
       const toolbar = page.locator('[data-conversation-toolbar]')
       await toolbar.waitFor()
-      assert.equal(await toolbar.locator('svg.lucide-ellipsis').count(), 0)
-      for (const name of ['Rechercher dans la conversation', 'Détails de la session']) {
-        const action = toolbar.getByRole('button', { name, exact: true })
-        await action.scrollIntoViewIfNeeded()
-        assert.ok(await action.isVisible())
-      }
+      const search = toolbar.getByRole('button', { name: 'Rechercher dans la conversation', exact: true })
+      await search.scrollIntoViewIfNeeded()
+      assert.ok(await search.isVisible())
+      assert.ok(await toolbar.locator('[data-toolbar-more]').isVisible())
+      assert.ok(await hasToolbarAction(page, 'Détails de la session'))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await page.screenshot({ path: join(shots, `${profile}-${size}-toolbar.png`) })
 

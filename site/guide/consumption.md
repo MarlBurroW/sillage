@@ -2,7 +2,7 @@
 
 > See the tokens and API-equivalent cost of your agents by period, CLI, model, project, Sillage account and session, and what a single session used.
 
-- Where: **Consumption** (address in Sillage `/consumption`)
+- Where: **Monitoring › Consumption** (address in Sillage `/consumption`)
 - Where: **Customize the status line**
 - Who: Anyone sees the consumption page, which covers the whole instance. Only an administrator refreshes the price list.
 - Editions: Desktop and Server
@@ -14,7 +14,7 @@ Agents run on subscriptions or API keys, and neither tells you much about what a
 
 ## Open the consumption page
 
-Click **Consumption** in the rail, or use the command palette. The page shows the whole instance, for every account: it answers "what does this machine consume", and it names projects without opening them. Desktop has one account, so it shows only your own use.
+Open **Monitoring** in the rail (in its **More** menu unless you keep it in view) and choose the **Consumption** tab, or use the command palette. The page shows the whole instance, for every account: it answers "what does this machine consume", and it names projects without opening them. Desktop has one account, so it shows only your own use.
 
 Choose the **Period** at the top: **7 days**, **30 days** (the default), **90 days**, **12 months** or **All time**. The choice is kept in the address, so you can bookmark or share it.
 

@@ -1,5 +1,5 @@
 ---
-source: 0cc4e9197a13
+source: fdad9c7323e2
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -112,7 +112,7 @@ Un administrateur peut aussi faire archiver les conversations inactives selon un
 
 ## Ce que propose l'en-tête
 
-La barre en haut d'une conversation contient {{ui:conversation.usage.title}}, les consignes, {{ui:conversation.search}}, {{ui:conversation.aside.open}} (vois [plus haut](#poser-une-question-en-aparte)), {{ui:export.title}} pour le propriétaire (vois [exporter et partager](export-and-share.md)), {{ui:conversation.compact.action}} pour les CLI qui le gèrent (seulement entre deux tours), {{ui:conversation.meta.details}}, {{ui:conversation.handoff.menu}} et {{ui:conversation.move.title}} (vois [changer d'agent](switch-agents.md)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose {{ui:discussions.project.create}} à la place des actions du projet. Le bouton du panneau ouvre le panneau latéral à côté du fil.
+La barre en haut d'une conversation garde visibles {{ui:conversation.search}}, {{ui:conversation.aside.open}} (vois [plus haut](#poser-une-question-en-aparte)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose {{ui:discussions.project.create}} à la place des boutons du projet. Son menu {{ui:toolbar.more}} contient {{ui:conversation.meta.details}}, {{ui:conversation.usage.title}}, les consignes, {{ui:conversation.compact.action}} pour les CLI qui le gèrent (seulement entre deux tours), {{ui:export.title}} pour le propriétaire (vois [exporter et partager](export-and-share.md)), {{ui:conversation.handoff.menu}} et {{ui:conversation.move.title}} (vois [changer d'agent](switch-agents.md)). C'est toi qui choisis les boutons qui restent visibles : vois [l'interface](interface-tour.md#choisir-ce-qui-reste-visible). Le bouton du panneau ouvre le panneau latéral à côté du fil.
 
 > [!NOTE]
 > Un réglage modifié pendant un tour et qui exige un redémarrage s'applique à la fin du tour ; la ligne {{ui:signal.pending}} l'indique.

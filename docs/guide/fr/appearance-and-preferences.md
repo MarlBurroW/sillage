@@ -1,5 +1,5 @@
 ---
-source: 9c593584022a
+source: ef4659b96915
 title: Régler ton apparence et tes préférences personnelles
 nav: Apparence et préférences
 summary: Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.
@@ -27,9 +27,9 @@ Ouvre {{ui:settings.title > settings.section.appearance}}. Six onglets découpen
 
 ### Depuis le rail
 
-L’entrée {{ui:settings.appearance.title}} du rail, au-dessus de {{ui:shell.settings.label}}, ouvre un court panneau par-dessus la page : tu vois chaque changement sur la conversation derrière. On y trouve le thème, la {{ui:appearance.hue.title}}, l’{{ui:appearance.tint.title}} et la {{ui:appearance.lift.title}}, la {{ui:appearance.readingSize.title}} et la {{ui:appearance.conversationWidth.title}}, l’affichage des outils, celui de la réflexion et l’indicateur d’activité. {{ui:quickAppearance.all}} ouvre la page complète pour le reste.
+L’entrée {{ui:settings.appearance.title}} du rail ouvre un court panneau par-dessus la page : tu vois chaque changement sur la conversation derrière. Elle attend dans le menu {{ui:toolbar.more}} du rail, juste au-dessus de {{ui:shell.settings.label}}, sauf si tu la gardes visible ([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)) ; choisie dans le menu, elle ouvre le panneau à côté. On y trouve le thème, la {{ui:appearance.hue.title}}, l’{{ui:appearance.tint.title}} et la {{ui:appearance.lift.title}}, la {{ui:appearance.readingSize.title}} et la {{ui:appearance.conversationWidth.title}}, l’affichage des outils, celui de la réflexion et l’indicateur d’activité. {{ui:quickAppearance.all}} ouvre la page complète pour le reste.
 
-Sur un téléphone, l’entrée se trouve dans le rail du tiroir : elle ferme le tiroir et ouvre le panneau en bas de l’écran, la conversation restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec {{ui:common.close}}.
+Sur un téléphone, le rail est dans le tiroir : l’entrée, ou sa ligne dans {{ui:toolbar.more}}, ferme le tiroir et ouvre le panneau en bas de l’écran, la conversation restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec {{ui:common.close}}.
 
 ### Interface : thème et liste des sessions
 
@@ -69,7 +69,7 @@ Les sons jouent pour ce qui se passe loin de la conversation que tu regardes. {{
 
 ## Radio
 
-L’interrupteur de la radio dans le rail joue Claude FM, un flux de musique en direct, jusqu’à ce que tu l’arrêtes. Pour jouer autre chose, ouvre {{ui:settings.title > radio.settings.title}}, colle le lien d’une vidéo ou d’un direct YouTube (youtube.com/watch, youtube.com/live ou youtu.be) et enregistre. {{ui:radio.settings.reset}} ramène Claude FM. Pour retirer la radio du rail, éteins-la dans les [fonctionnalités](features.md).
+L’interrupteur de la radio du rail, dans son menu {{ui:toolbar.more}} sauf si tu le gardes visible, joue Claude FM, un flux de musique en direct, jusqu’à ce que tu l’arrêtes. Quand la radio joue depuis le menu, un point marque {{ui:toolbar.more}}. Pour jouer autre chose, ouvre {{ui:settings.title > radio.settings.title}}, colle le lien d’une vidéo ou d’un direct YouTube (youtube.com/watch, youtube.com/live ou youtu.be) et enregistre. {{ui:radio.settings.reset}} ramène Claude FM. Pour retirer complètement la radio, éteins-la dans les [fonctionnalités](features.md).
 
 ## L’actualité pendant que les agents travaillent
 

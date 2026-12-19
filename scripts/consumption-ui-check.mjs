@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { pinRailEntries } from './checks/toolbar.mjs'
 
 // Disposable database and servers. Consumption is written straight to `turn_usage`, as the
 // recorder would: the page is what is checked here, the recording has its own server tests.
@@ -96,6 +97,8 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: 'block' })
   await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
   assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
+  // Consumption is a Monitoring tab: its rail entry, kept in view here, opens the first tab.
+  await pinRailEntries(context.request, ['supervision'], { base })
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -108,7 +111,7 @@ try {
   const lists = new Promise((resolve) => { releaseLists = resolve })
   await page.route(/\/api\/conversations$/, async (route) => { await lists; await route.fallback() })
   await page.goto(base)
-  const rail = page.locator('[data-nav-space="consumption"]')
+  const rail = page.locator('[data-nav-space="supervision"]')
   await rail.waitFor()
   const cdp = await context.newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 })
@@ -116,10 +119,10 @@ try {
   await page.waitForURL(/\/consumption$/)
   releaseLists()
   const view = page.locator('[data-consumption-page]')
-  await view.getByRole('heading', { level: 1, name: 'Consommation' }).waitFor()
+  await view.locator('[data-supervision-tab="consumption"][aria-current="page"]').waitFor()
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   assert.match(page.url(), /\/consumption$/)
-  assert.equal(await page.locator('[data-nav-space="consumption"]').getAttribute('aria-current'), 'page')
+  assert.equal(await page.locator('[data-nav-space="supervision"]').getAttribute('aria-current'), 'page')
   assert.equal(await page.locator('[data-nav-column]').count(), 0)
 
   // Thirty days by default: three Opus days, one Codex turn; the unpriced model adds tokens only.

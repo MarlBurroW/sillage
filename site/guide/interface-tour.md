@@ -20,20 +20,28 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | **Activity** | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | **Notifications** | Messages from Sillage and from your automations, read or not. |
 | **Discussions** | Conversations held outside any project. |
-| **Benchmarks** | Model comparisons. |
 | Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them. |
 | **Add to the rail** | Choose which projects the rail keeps, or create one (**New project**). A project opened this way and not kept stays in the rail until you pick another space. |
-| **Radio** | A switch for the radio player, not a space. |
-| **Appearance** | A panel over the page with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). |
-| **Services**, **Resources**, **Consumption** | Full-width tool pages: [services-and-resources](services-and-resources.md) and [consumption](consumption.md). |
+| **More** | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
 | **Settings** | All settings (see below). A dot shows an available update. |
 | Your initial | On Server, the account menu with **Log out**. Desktop has no account to sign out of. |
+
+By default, **More** holds these entries:
+
+| Entry | What it opens |
+| --- | --- |
+| **Benchmarks** | Model comparisons: [benchmarks](benchmarks.md). |
+| **Radio** | A switch for the radio player, not a space. |
+| **Monitoring** | One full-width page with a tab each for **Consumption**, **Resources** and **Services**: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
+| **Appearance** | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from **More**, it opens beside the menu. |
+
+These four and **Discussions** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions** and **Benchmarks** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
 ## The column
 
-The column lists what the selected space holds. **Services**, **Resources**, **Consumption** and **Settings** have none: they use the full width.
+The column lists what the selected space holds. **Monitoring** and **Settings** have none: they use the full width.
 
 - ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
@@ -60,18 +68,30 @@ Under the bar, **Sessions** lists the project's conversations, grouped under top
 
 A conversation has three parts.
 
-**The header** carries the title and, on the right, an action bar. Depending on the conversation, it holds:
+**The header** carries the title and, on the right, a toolbar. Which buttons it offers depends on the conversation. By default, these stay in view:
 
-- **Account usage**, the project instructions (or **Memory and instructions** in a personal conversation) and **Search the conversation**.
-- **Export and share** (the conversation's owner only), **Compact the context** and **Session details**.
-- **Create a project** in a personal conversation, **Continue in another CLI...** to hand it to another agent ([switch-agents](switch-agents.md)), and **Move to another project** where moving is allowed.
+- **Search the conversation** and **Ask a side question** ([conversations](conversations.md#ask-a-side-question)).
 - In a project conversation, **Link to a card** (or, once a card is linked, a button that shows or hides it in the panel), and **Actions** for the project's actions ([terminals-and-actions](terminals-and-actions.md)).
+- **Create a project** in a personal conversation.
 - **Enter focus mode**, which keeps only the conversation on screen ([appearance-and-preferences](appearance-and-preferences.md)).
-- At the far right corner, **Open the panel** or **Close the panel**.
+
+**More**, the `…` button after them, holds the rest: **Session details**, **Account usage**, the project instructions (or **Memory and instructions** in a personal conversation), **Compact the context**, **Export and share** (the conversation's owner only), **Continue in another CLI...** to hand it to another agent ([switch-agents](switch-agents.md)), and **Move to another project** where moving is allowed. At the far right corner, **Open the panel** or **Close the panel** never moves.
 
 **The thread** shows messages, tool calls and what the agent changed.
 
 **The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, you choose the agent first, under **Agent**.
+
+## Choose what stays in view
+
+The rail and the conversation's toolbar each have a **More** menu, and you choose which of their buttons stay in view. The choice belongs to your account: it follows you to every device.
+
+- In **More**, hover a row and click its pin to bring that button into view. On a touch screen, the pin shows on every row.
+- Right-click a button in view for **Move to More** or **Customize…**. Touch screens have no right-click: use the pin or **Customize…**.
+- **Customize…**, at the end of **More**, opens **Conversation toolbar** or **Rail**: one switch per button keeps it in view or not; drag the handles to reorder them. **Restore defaults** brings back the defaults. Changes apply at once.
+
+Some buttons never move: in the rail, **Search**, **Activity**, **Notifications**, your projects, **Settings** and, on Server, your account; in a conversation, the panel button. A button the conversation does not offer stays hidden wherever you put it, such as the card in a personal discussion.
+
+A button with a state keeps showing it from inside the menu: **Actions** with an action running or awaiting review puts a dot on **More**. On a narrow conversation, as on a phone, the buttons in view that do not fit go to the top of **More** instead of scrolling. The command palette lists the conversation's actions wherever their button is.
 
 ## The panel
 

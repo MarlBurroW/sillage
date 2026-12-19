@@ -469,8 +469,10 @@ export function placesIn(content: HTMLElement): Places | null {
   }
   for (const chip of content.querySelectorAll<HTMLElement>('[data-signals] > *')) drawn.set(signalKey(chip), { ...inWindow(chip), row: chip })
   composerSeen = { scale: devicePixelRatio, height: inWindow(composer).height }
+  const end = origin.width - heading.x - heading.width
+  if (aroundThread(origin.width) === WIDE) headEndSeen = end
   return {
-    head: { height: inWindow(head).height, start: start.x, gap: heading.x - start.x - start.width, end: origin.width - heading.x - heading.width },
+    head: { height: inWindow(head).height, start: start.x, gap: heading.x - start.x - start.width, end },
     thread: { top: seen.y, bottom: seen.y + seen.height, scrollbar: thread.offsetWidth > thread.clientWidth },
     composer: inWindow(composer),
     drawn,
@@ -482,7 +484,9 @@ export function placesIn(content: HTMLElement): Places | null {
  * draw it. Only a first guess, for a conversation not drawn yet: a difference with the real one is
  * made up for when that one takes over.
  */
-const WIDE = { head: 52, start: 16, gap: 12, end: 630, composer: 100, under: 56, above: 4, bar: 36 }
+// `end` is the title's room given up to the default toolbar (four buttons and « More », toolbars.ts)
+// and to the panel and close buttons.
+const WIDE = { head: 52, start: 16, gap: 12, end: 400, composer: 100, under: 56, above: 4, bar: 36 }
 /** The header's buttons take a line of their own, then its edges come closer. */
 const MEDIUM = { ...WIDE, head: 108, end: 160 }
 const NARROW = { ...MEDIUM, head: 102, start: 8, gap: 6, end: 148 }
@@ -495,6 +499,8 @@ const aroundThread = (width: number) => phone() ? PHONE : width >= 896 ? WIDE : 
 
 /** An empty composer, as the last window had it: the height of its lines of text depends on the screen's scale. */
 let composerSeen: { scale: number; height: number } | null = null
+/** Beside the title, the toolbar the account chose (toolbars.ts), as the last wide window had it. */
+let headEndSeen: number | null = null
 
 export function expectedPlaces(card: HTMLElement, { width, height }: { width: number; height: number }): Places {
   const around = aroundThread(width)
@@ -502,7 +508,7 @@ export function expectedPlaces(card: HTMLElement, { width, height }: { width: nu
   const head = around.head + hairline()
   const tall = composerSeen?.scale === devicePixelRatio && Math.abs(composerSeen.height - around.composer) < 1 ? composerSeen.height : around.composer
   return {
-    head: { height: head, start: around.start, gap: around.gap, end: around.end },
+    head: { height: head, start: around.start, gap: around.gap, end: around === WIDE ? headEndSeen ?? around.end : around.end },
     thread: {
       top: head + (card.querySelector('.wall-tile-tree') ? around.bar : 0),
       bottom: height - around.under - tall - around.above - (card.querySelector('.wall-tile-done') ? 0 : SIGNALS),

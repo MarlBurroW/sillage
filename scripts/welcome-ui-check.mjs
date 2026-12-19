@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { hasToolbarAction, railOffers } from './checks/toolbar.mjs'
 
 // The welcome conversation (card 285) on a disposable server. Claude is a fake CLI written below:
 // it answers each message with one line and asks to run a shell command, which the welcome policy
@@ -170,17 +171,18 @@ try {
   assert.deepEqual(await sentToCli(), [], 'no turn before the first answer')
   assert.equal(row.status, 'idle')
 
-  // Without a profile, everything is on; the answer presets the interface without a word.
-  await page.locator('[data-radio-toggle]').waitFor()
-  await page.locator('[data-nav-space="benchmarks"]').waitFor()
+  // Without a profile, everything is on; the answer presets the interface without a word. The rail
+  // offers them in view or in its « More », as the account keeps them.
+  await railOffers(page, 'radio').waitFor()
+  await railOffers(page, 'benchmarks').waitFor()
 
   // One click answers: the person's words go to the agent, which starts.
   await profile.getByText('Je suis à l’aise avec la technique', { exact: true }).click()
   await page.getByText('Je suis à l’aise avec la technique : je ne code pas, mais les réglages ne me font pas peur.').first().waitFor()
   await profile.getByText('Fait', { exact: true }).waitFor()
   // A technical person's preset leaves the radio and the benchmarks out.
-  await page.locator('[data-radio-toggle]').waitFor({ state: 'detached' })
-  await page.locator('[data-nav-space="benchmarks"]').waitFor({ state: 'detached' })
+  await railOffers(page, 'radio').waitFor({ state: 'detached' })
+  await railOffers(page, 'benchmarks').waitFor({ state: 'detached' })
   await page.getByText('Parfait, on continue.').first().waitFor({ timeout: 30000 })
   const refusal = await until('the shell request to be answered', async () => (await readFile(traceFile, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
     .find((message) => message.type === 'control_response' && message.response?.request_id === 'shell-1'))
@@ -204,7 +206,7 @@ try {
   const toolbar = page.locator('[data-conversation-toolbar]')
   await toolbar.getByRole('button', { name: 'Créer un projet' }).waitFor()
   for (const label of ['Exporter et partager', 'Continuer dans un autre CLI...', 'Compacter le contexte']) {
-    assert.equal(await toolbar.getByRole('button', { name: label }).count(), 0, label)
+    assert.equal(await hasToolbarAction(page, label), false, label)
   }
   const headerPage = await context.newPage()
   headerPage.on('pageerror', (error) => errors.push(error.message))
@@ -381,7 +383,7 @@ try {
   const benchmarksCard = page.locator('[data-feature-proposal="benchmarks"]')
   await benchmarksCard.locator('[data-feature-proposal-accept]').click()
   await benchmarksCard.getByText('Activée', { exact: true }).waitFor()
-  await page.locator('[data-nav-space="benchmarks"]').waitFor()
+  await railOffers(page, 'benchmarks').waitFor()
   await until('every answer saved', async () => {
     const { features } = await (await context.request.get(`${base}/api/me/settings`)).json()
     return features?.radio === false && features?.voice === true && features?.benchmarks === true
@@ -565,9 +567,9 @@ try {
   await page.goto(`${base}/settings/fonctionnalites`)
   const pageSwitch = (id) => page.locator(`[data-feature-switch="${id}"] [role="switch"]`)
   await pageSwitch('benchmarks').click()
-  await page.locator('[data-nav-space="benchmarks"]').waitFor({ state: 'detached' })
+  await railOffers(page, 'benchmarks').waitFor({ state: 'detached' })
   await pageSwitch('radio').click()
-  await page.locator('[data-radio-toggle]').waitFor()
+  await railOffers(page, 'radio').waitFor()
   await delay(400)
   await page.screenshot({ path: join(shots, 'desktop-11-features-page.png') })
   await page.getByRole('tab', { name: 'Arrière-plan' }).click()
@@ -691,7 +693,7 @@ try {
   assert.equal(await page.locator('.sg-thinking').count(), 0, 'no reasoning')
   assert.equal(await page.getByRole('button', { name: /^Réglages de la conversation/ }).count(), 0, 'no model or effort')
   // Not the welcome conversation's header: sharing is theirs here.
-  await page.locator('[data-conversation-toolbar]').getByRole('button', { name: 'Exporter et partager' }).waitFor()
+  assert.ok(await hasToolbarAction(page, 'Exporter et partager'))
   await delay(300)
   await page.screenshot({ path: join(shots, 'desktop-14-novice-thread.png') })
   // A choice made in Appearance wins, even one matching everyone else's default.

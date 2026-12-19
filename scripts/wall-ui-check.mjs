@@ -324,7 +324,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.wall-foreground').length === 1)
   await expectSearch(`?tile=${busy.id}`)
   // A tooltip does not use up the key that closes the window.
-  await front(busy).getByRole('button', { name: 'Exporter et partager' }).hover()
+  await front(busy).getByRole('button', { name: 'Rechercher dans la conversation' }).hover()
   await page.getByRole('tooltip').waitFor({ state: 'attached' })
   await page.keyboard.press('Escape')
   await noFront()

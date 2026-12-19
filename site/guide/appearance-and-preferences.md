@@ -26,9 +26,9 @@ Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Read
 
 ### From the rail
 
-The **Appearance** entry in the rail, above **Settings**, opens a short panel over the page, so you see each change on the conversation behind it. It holds the theme, the **Hue**, **Tint** and **Brightness**, the **Text size** and **Conversation width**, the tool display, the thinking display and the activity indicator. **All appearance settings** opens the full page for the rest.
+The **Appearance** entry of the rail opens a short panel over the page, so you see each change on the conversation behind it. It waits in the rail's **More** menu, just above **Settings**, unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)); chosen from the menu, the panel opens beside it. It holds the theme, the **Hue**, **Tint** and **Brightness**, the **Text size** and **Conversation width**, the tool display, the thinking display and the activity indicator. **All appearance settings** opens the full page for the rest.
 
-On a phone, the entry sits in the drawer's rail: it closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
+On a phone, the rail is in the drawer: the entry, or its row in **More**, closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
 
 ### Interface: theme and session list
 
@@ -68,7 +68,7 @@ Sounds play for what happens away from the conversation you are looking at. **Mu
 
 ## Radio
 
-The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open **Settings › Radio**, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. **Back to Claude FM** brings Claude FM back. To remove the radio from the rail, turn it off in [features](features.md).
+The radio switch of the rail, in its **More** menu unless you keep it in view, plays Claude FM, a live music stream, until you switch it off. While the radio plays from the menu, a dot marks **More**. To play something else, open **Settings › Radio**, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. **Back to Claude FM** brings Claude FM back. To remove the radio altogether, turn it off in [features](features.md).
 
 ## News while agents work
 

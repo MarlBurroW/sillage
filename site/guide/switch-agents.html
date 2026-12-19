@@ -69,7 +69,7 @@
         <aside class="guide-card" aria-label="Where to find it">
           <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Where to find it</span><span>Desktop and Server</span></button>
           <div id="guide-facts">
-          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Continue in another CLI...</span></span></li><li><span class="ui-path"><span class="ui">Move to another project</span></span></li><li><span class="ui-path"><span class="ui">Fork</span></span></li><li><span class="ui-path"><span class="ui">Shortcuts</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Session</span></span></li></ul></div>
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">More</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Continue in another CLI...</span></span></li><li><span class="ui-path"><span class="ui">More</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Move to another project</span></span></li><li><span class="ui-path"><span class="ui">Fork</span></span></li><li><span class="ui-path"><span class="ui">Shortcuts</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Session</span></span></li></ul></div>
           <dl class="guide-card-meta"><div><dt>Who</dt><dd>Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
           </div>
         </aside>
@@ -89,7 +89,7 @@
 <h2 id="continue-in-another-cli" data-alternate="continuer-dans-un-autre-cli">Continue in another CLI<a class="anchor" href="#continue-in-another-cli" aria-label="Link to this section">#</a></h2>
 <p>For example, ask Codex to review a change Claude Code just made, or pick up the work when Claude Code hits its limit.</p>
 <ol>
-<li>Open the conversation and click <span class="ui-path"><span class="ui">Continue in another CLI...</span></span> in the header.</li>
+<li>Open the conversation and click <span class="ui-path"><span class="ui">Continue in another CLI...</span></span> in the header's <span class="ui-path"><span class="ui">More</span></span> menu (in the header itself if you keep it in view).</li>
 <li>Under <span class="ui-path"><span class="ui">Continue with</span></span>, pick a CLI. The one in use is not offered.</li>
 <li>Pick its <span class="ui-path"><span class="ui">Model</span></span> and, if you have several, its <span class="ui-path"><span class="ui">Account</span></span>.</li>
 <li>Under <span class="ui-path"><span class="ui">Context carried over</span></span>, keep the default budget of 16k tokens or choose 8k, 32k or 64k.</li>
@@ -104,7 +104,7 @@
 <li>the tool calls inside that window, most recent first, with long inputs and outputs truncated.</li>
 </ol>
 <p>What does not fit is replaced by a reference saying which messages are missing, and the agent can read them back with the Sillage MCP server's <code>read_conversation</code> tool. Reasoning, attachments and each CLI's native tool state are not transferred. The budget is counted conservatively, one token per byte, so a larger budget leaves less room for the work ahead.</p>
-<p>The block stays in the new conversation's instructions for its whole life. <span class="ui-path"><span class="ui">Session details</span></span> in the header shows the exact text under <span class="ui-path"><span class="ui ui-long">Context carried over from the source</span></span>, with a chip that links back to the source.</p>
+<p>The block stays in the new conversation's instructions for its whole life. <span class="ui-path"><span class="ui">Session details</span></span>, in the header's <span class="ui-path"><span class="ui">More</span></span> menu, shows the exact text under <span class="ui-path"><span class="ui ui-long">Context carried over from the source</span></span>, with a chip that links back to the source.</p>
 <p>Project memory is shared between CLIs and can contradict the transferred thread when an earlier session wrote something else: the agent is told the continued thread takes precedence.</p>
 <h2 id="fork-from-a-message" data-alternate="forker-depuis-un-message">Fork from a message<a class="anchor" href="#fork-from-a-message" aria-label="Link to this section">#</a></h2>
 <p>A fork starts a new conversation with the same CLI that continues the history up to the message before the one you chose.</p>
@@ -120,7 +120,7 @@
 <h2 id="move-a-conversation-to-another-project" data-alternate="deplacer-une-conversation-vers-un-autre-projet">Move a conversation to another project<a class="anchor" href="#move-a-conversation-to-another-project" aria-label="Link to this section">#</a></h2>
 <p>Use it when a session was started in the wrong project.</p>
 <ol>
-<li>Click <span class="ui-path"><span class="ui">Move to another project</span></span> in the header.</li>
+<li>Click <span class="ui-path"><span class="ui">Move to another project</span></span> in the header's <span class="ui-path"><span class="ui">More</span></span> menu.</li>
 <li>Choose the <span class="ui-path"><span class="ui">Destination project</span></span> (any project you own or that is shared, unless archived) and click <span class="ui-path"><span class="ui">Move session</span></span>.</li>
 </ol>
 <p>The conversation keeps its id, title, history, attachments and favorite mark, and its old link still opens it. If the agent is working, the move waits for the turn and background work to end. The next message starts a new native thread in the destination folder, with that project's instructions, memory, skills and MCP servers; the agent receives selected past messages and can reread the rest. Files and project memory are not moved. The card, topic and worktree are detached, and earlier revert points no longer apply. Moving into a shared project makes the conversation readable to its members (<span class="ui-path"><span class="ui ui-long">This project is shared: its members will be able to read this conversation.</span></span>).</p>

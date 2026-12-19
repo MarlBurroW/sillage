@@ -4,7 +4,7 @@ nav: Handoff and forks
 summary: Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.
 who: Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.
 editions: [desktop, server]
-where: ["{{ui:conversation.handoff.menu}}", "{{ui:conversation.move.title}}", "{{ui:message.fork.action}}", "{{ui:composer.insert.trigger > composer.insert.session}}"]
+where: ["{{ui:toolbar.more > conversation.handoff.menu}}", "{{ui:toolbar.more > conversation.move.title}}", "{{ui:message.fork.action}}", "{{ui:composer.insert.trigger > composer.insert.session}}"]
 keywords: [hand over, switch from Claude to Codex, handoff, continue, another CLI, claude to codex, branch, fork, context, transfer, @@, session reference, move project]
 features: [handoff, session-references]
 related: [conversations, agent-accounts, projects, personal-discussions, coordinate-sessions]
@@ -18,7 +18,7 @@ Each conversation stays with the CLI that started it. To switch agents, open a l
 
 For example, ask Codex to review a change Claude Code just made, or pick up the work when Claude Code hits its limit.
 
-1. Open the conversation and click {{ui:conversation.handoff.menu}} in the header.
+1. Open the conversation and click {{ui:conversation.handoff.menu}} in the header's {{ui:toolbar.more}} menu (in the header itself if you keep it in view).
 2. Under {{ui:conversation.handoff.agent}}, pick a CLI. The one in use is not offered.
 3. Pick its {{ui:composer.setting.model}} and, if you have several, its {{ui:draft.account.legend}}.
 4. Under {{ui:conversation.handoff.budget.label}}, keep the default budget of 16k tokens or choose 8k, 32k or 64k.
@@ -36,7 +36,7 @@ The agent does not get a summary. It receives a selection of the old thread, in 
 
 What does not fit is replaced by a reference saying which messages are missing, and the agent can read them back with the Sillage MCP server's `read_conversation` tool. Reasoning, attachments and each CLI's native tool state are not transferred. The budget is counted conservatively, one token per byte, so a larger budget leaves less room for the work ahead.
 
-The block stays in the new conversation's instructions for its whole life. {{ui:conversation.meta.details}} in the header shows the exact text under {{ui:conversation.meta.handoff}}, with a chip that links back to the source.
+The block stays in the new conversation's instructions for its whole life. {{ui:conversation.meta.details}}, in the header's {{ui:toolbar.more}} menu, shows the exact text under {{ui:conversation.meta.handoff}}, with a chip that links back to the source.
 
 Project memory is shared between CLIs and can contradict the transferred thread when an earlier session wrote something else: the agent is told the continued thread takes precedence.
 
@@ -61,7 +61,7 @@ In a project, the picker offers {{ui:sessionRef.picker}}. If the project has {{u
 
 Use it when a session was started in the wrong project.
 
-1. Click {{ui:conversation.move.title}} in the header.
+1. Click {{ui:conversation.move.title}} in the header's {{ui:toolbar.more}} menu.
 2. Choose the {{ui:conversation.move.project}} (any project you own or that is shared, unless archived) and click {{ui:conversation.move.action}}.
 
 The conversation keeps its id, title, history, attachments and favorite mark, and its old link still opens it. If the agent is working, the move waits for the turn and background work to end. The next message starts a new native thread in the destination folder, with that project's instructions, memory, skills and MCP servers; the agent receives selected past messages and can reread the rest. Files and project memory are not moved. The card, topic and worktree are detached, and earlier revert points no longer apply. Moving into a shared project makes the conversation readable to its members ({{ui:conversation.move.shared}}).

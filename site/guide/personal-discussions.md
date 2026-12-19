@@ -28,7 +28,7 @@ On Server these files live on the host; on Desktop, on your machine.
 
 All your discussions share one personal memory: notes where the agent keeps lasting preferences and decisions. It is separate from every project's memory.
 
-1. Open **Personal memory** in the column, or click **Memory and instructions** in a discussion's header (its **Personal memory** card, next to the cards of your personal and global instructions).
+1. Open **Personal memory** in the column, or choose **Memory and instructions** in the **More** menu of a discussion's header (its **Personal memory** card, next to the cards of your personal and global instructions).
 2. Read and edit the notes. **Add a memory** creates one: give it a **Note filename** and write **What to remember**.
 3. **Recent changes** lists the last 100 changes, agents' included, with the text **Before** and **After**.
 

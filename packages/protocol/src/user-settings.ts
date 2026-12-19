@@ -179,6 +179,14 @@ export interface UserSettingsDto {
    */
   wallIndicators: StatusBarItem[] | null
   /**
+   * The rail's movable entries in display order, stored like `statusBar`: `on` keeps an entry in
+   * the rail, off puts it in the rail's « More » menu. `null` until changed. Account-level: what one
+   * wants within reach follows them to every device.
+   */
+  railEntries: StatusBarItem[] | null
+  /** The conversation toolbar's buttons, under the same rules as `railEntries`. */
+  conversationToolbar: StatusBarItem[] | null
+  /**
    * Where text typed in a browser's address bar is searched, and new profiles' default home page.
    * Account-level: which search engine one uses is a personal habit, like the radio.
    */
@@ -482,6 +490,8 @@ export const storedUserSettingsSchema = z
     interfaceLanguage: interfaceLanguageSchema.nullable().default(null).catch(null),
     statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
     wallIndicators: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
+    railEntries: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
+    conversationToolbar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().default(null).catch(null),
     searchEngine: searchEngineSchema.default(DEFAULT_SEARCH_ENGINE).catch(DEFAULT_SEARCH_ENGINE),
     voice: voicePrefsSchema.default(DEFAULT_VOICE_PREFS).catch(DEFAULT_VOICE_PREFS),
     timeZone: timeZoneSchema.nullable().default(null).catch(null),
@@ -510,6 +520,8 @@ export const storedUserSettingsSchema = z
     interfaceLanguage: null,
     statusBar: null,
     wallIndicators: null,
+    railEntries: null,
+    conversationToolbar: null,
     searchEngine: DEFAULT_SEARCH_ENGINE,
     voice: DEFAULT_VOICE_PREFS,
     timeZone: null,
@@ -563,6 +575,10 @@ export const updateUserSettingsBodySchema = z.object({
   statusBar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
   /** Whole band in display order; `null` goes back to the default band. */
   wallIndicators: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
+  /** Whole list in display order; `null` goes back to the default rail. */
+  railEntries: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
+  /** Whole list in display order; `null` goes back to the default toolbar. */
+  conversationToolbar: z.array(statusBarItemSchema).max(MAX_STATUS_BAR_ITEMS).nullable().optional(),
   searchEngine: searchEngineSchema.optional(),
   /** Replaced wholesale: one small panel edits them all. */
   voice: voicePrefsSchema.optional(),

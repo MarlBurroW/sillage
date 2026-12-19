@@ -20,20 +20,28 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 | **Activité** | Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions ([session-wall](session-wall.md)). |
 | **Notifications** | Les messages de Sillage et de tes automatisations, lus ou non. |
 | **Discussions** | Les conversations tenues hors de tout projet. |
-| **Benchmarks** | Les comparaisons de modèles. |
 | Tes projets | Une pastille par projet. Clic droit sur une pastille pour **Réglages du projet** et **Retirer du rail**. Glisse les pastilles pour les réordonner. |
 | **Ajouter au rail** | Choisir les projets que garde le rail, ou en créer un (**Nouveau projet**). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
-| **Radio** | Un interrupteur pour le lecteur radio, pas un espace. |
-| **Apparence** | Un panneau par-dessus la page avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). |
-| **Services**, **Ressources**, **Consommation** | Des pages d’outils en pleine largeur : [services-and-resources](services-and-resources.md) et [consumption](consumption.md). |
+| **Plus** | Les entrées que tu gardes hors de vue (tableau ci-dessous). Un point signale du nouveau dedans, comme la radio qui joue ou un benchmark qui attend, et l’entrée est marquée comme courante quand une de ses pages est ouverte. |
 | **Paramètres** | Tous les réglages (voir plus bas). Un point signale une mise à jour disponible. |
 | Ton initiale | Sur Server, le menu du compte avec **Se déconnecter**. Desktop n’a pas de compte dont se déconnecter. |
+
+Par défaut, **Plus** contient ces entrées :
+
+| Entrée | Ce qu’elle ouvre |
+| --- | --- |
+| **Benchmarks** | Les comparaisons de modèles : [benchmarks](benchmarks.md). |
+| **Radio** | Un interrupteur pour le lecteur radio, pas un espace. |
+| **Supervision** | Une seule page en pleine largeur, avec un onglet pour **Consommation**, un pour **Ressources** et un pour **Services** : [consumption](consumption.md) et [services-and-resources](services-and-resources.md). |
+| **Apparence** | Un panneau avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). Choisi dans **Plus**, il s’ouvre à côté du menu. |
+
+Ces quatre entrées et **Discussions** peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, **Discussions** et **Benchmarks** se placent sous **Notifications** ; **Radio**, **Supervision** et **Apparence** au-dessus de **Plus**.
 
 Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ; appuie encore pour la rouvrir. Le raccourci est <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> sur Mac). On peut aussi élargir ou rétrécir la colonne en la faisant glisser.
 
 ## La colonne
 
-La colonne liste ce que contient l’espace choisi. **Services**, **Ressources**, **Consommation** et **Paramètres** n’en ont pas : ils prennent toute la largeur.
+La colonne liste ce que contient l’espace choisi. **Supervision** et **Paramètres** n’en ont pas : ils prennent toute la largeur.
 
 - ****Activité**** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications**** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
@@ -60,18 +68,30 @@ Sous la barre, **Sessions** liste les conversations du projet, regroupées par t
 
 Une conversation a trois parties.
 
-**L’en-tête** porte le titre et, à droite, une barre d’actions. Selon la conversation, elle contient :
+**L’en-tête** porte le titre et, à droite, une barre d’outils. Les boutons proposés dépendent de la conversation. Par défaut, ceux-ci restent visibles :
 
-- **Consommation du compte**, les consignes du projet (ou **Mémoire et consignes** dans une conversation personnelle) et **Rechercher dans la conversation**.
-- **Exporter et partager** (réservé au propriétaire de la conversation), **Compacter le contexte** et **Détails de la session**.
-- **Créer un projet** dans une conversation personnelle, **Continuer dans un autre CLI...** pour la passer à un autre agent ([switch-agents](switch-agents.md)), et **Déplacer vers un autre projet** là où le déplacement est permis.
+- **Rechercher dans la conversation** et **Poser une question en aparté** ([conversations](conversations.md#poser-une-question-en-aparte)).
 - Dans une conversation de projet, **Lier à une carte** (ou, une fois une carte liée, un bouton qui l’affiche ou la masque dans le panneau), et **Actions** pour les actions du projet ([terminals-and-actions](terminals-and-actions.md)).
+- **Créer un projet** dans une conversation personnelle.
 - **Activer le mode concentration**, qui ne garde que la conversation à l’écran ([appearance-and-preferences](appearance-and-preferences.md)).
-- Dans le coin tout à droite, **Ouvrir le panneau** ou **Fermer le panneau**.
+
+**Plus**, le bouton `…` qui les suit, contient le reste : **Détails de la session**, **Consommation du compte**, les consignes du projet (ou **Mémoire et consignes** dans une conversation personnelle), **Compacter le contexte**, **Exporter et partager** (réservé au propriétaire de la conversation), **Continuer dans un autre CLI...** pour la passer à un autre agent ([switch-agents](switch-agents.md)), et **Déplacer vers un autre projet** là où le déplacement est permis. Dans le coin tout à droite, **Ouvrir le panneau** ou **Fermer le panneau** ne bouge jamais.
 
 **Le fil** montre les messages, les appels d’outils et ce que l’agent a modifié.
 
 **Le composeur** est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir [composer-and-status-line](composer-and-status-line.md). Dans une nouvelle conversation, tu choisis d’abord l’agent, sous **Agent**.
+
+## Choisir ce qui reste visible
+
+Le rail et la barre d’outils de la conversation ont chacun un menu **Plus**, et tu choisis lesquels de leurs boutons restent visibles. Ce choix appartient à ton compte : il te suit sur tous tes appareils.
+
+- Dans **Plus**, survole une ligne et clique sur son épingle pour faire passer ce bouton dans la barre. Sur un écran tactile, l’épingle est affichée sur chaque ligne.
+- Fais un clic droit sur un bouton visible pour **Ranger dans « Plus »** ou **Personnaliser…**. Les écrans tactiles n’ont pas de clic droit : passe par l’épingle ou par **Personnaliser…**.
+- **Personnaliser…**, à la fin de **Plus**, ouvre **Barre de la conversation** ou **Rail** : un interrupteur par bouton le garde visible ou non ; fais glisser les poignées pour changer l’ordre. **Rétablir les défauts** ramène les choix par défaut. Les changements s’appliquent tout de suite.
+
+Certains boutons ne bougent jamais : dans le rail, **Rechercher**, **Activité**, **Notifications**, tes projets, **Paramètres** et, sur Server, ton compte ; dans une conversation, le bouton du panneau. Un bouton que la conversation ne propose pas reste caché où que tu le ranges, comme la carte dans une discussion personnelle.
+
+Un bouton qui a un état continue de le montrer depuis le menu : **Actions** avec une action en cours ou en attente de relecture met un point sur **Plus**. Dans une conversation étroite, comme sur un téléphone, les boutons visibles qui ne tiennent pas passent en tête de **Plus** au lieu de défiler. La palette de commandes liste les actions de la conversation, où que soit leur bouton.
 
 ## Le panneau
 

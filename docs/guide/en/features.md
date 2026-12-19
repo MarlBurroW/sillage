@@ -40,11 +40,12 @@ A switch changes your interface only: agents keep their tools. Three switches ar
 
 | Feature | When it is off |
 | --- | --- |
-| {{ui:features.benchmarks}}, {{ui:features.consumption}}, {{ui:features.services}}, {{ui:features.resources}} | Their entry leaves the rail, and their commands leave the palette. |
-| {{ui:features.radio}} | Its button leaves the rail and the music stops. |
+| {{ui:features.benchmarks}} | Its entry leaves the rail (or its {{ui:toolbar.more}} menu), and its commands leave the palette. |
+| {{ui:features.consumption}}, {{ui:features.services}}, {{ui:features.resources}} | Their tab leaves the {{ui:supervision.title}} page, and their commands leave the palette. With all three off, {{ui:supervision.title}} leaves the rail. |
+| {{ui:features.radio}} | Its button leaves the rail (or its {{ui:toolbar.more}} menu) and the music stops. |
 | {{ui:features.voice}} | The composer loses dictation and voice mode. |
 | {{ui:features.news}} | No more headlines while an agent works. |
-| {{ui:features.sharing}}, {{ui:features.handoff}}, {{ui:features.sideQuestion}}, {{ui:features.compact}} | The conversation header and the palette no longer offer them. |
+| {{ui:features.sharing}}, {{ui:features.handoff}}, {{ui:features.sideQuestion}}, {{ui:features.compact}} | The conversation header, its {{ui:toolbar.more}} menu included, and the palette no longer offer them. |
 | {{ui:features.mcp}}, {{ui:features.skills}} | Their controls leave the composer, the panel and the palette. |
 | {{ui:features.board}} | The board leaves the project column, and cards leave conversations and the palette. |
 | {{ui:features.schedules}}, {{ui:features.worktrees}} | Their view leaves the project column. A new conversation no longer offers a worktree. |

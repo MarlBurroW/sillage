@@ -1,38 +1,18 @@
 import { Skeleton } from '../../components/ui/Loading'
-import { Link, useNavigate } from 'react-router-dom'
-import {
-  ArrowLeft,
-  ArrowRightLeft,
-  FileText,
-  FlaskConical,
-  FolderInput,
-  FolderPlus,
-  GaugeCircle,
-  Info,
-  Maximize2,
-  MessageCircleQuestion,
-  Search,
-  Share2,
-  Shrink,
-  SquareKanban,
-  X,
-} from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, FlaskConical, Maximize2, SquareKanban, X } from 'lucide-react'
 import { benchmarkPath, conversationPath, type ConversationDto, type ProjectDto, type WorktreeDto } from '@sillage/protocol'
-import { ActionsLauncher } from '../../components/actions/ActionsLauncher'
 import { AGENT_LABELS, AgentIcon } from '../../components/AgentIcon'
 import { columnLabel } from '../../components/board/columns'
-import { ConcentrationButton } from '../../components/chat/ConcentrationButton'
 import { SignalRow } from '../../components/chat/Signals'
 import { WorkspaceLabel } from '../../components/chat/WorkspaceLabel'
-import { InstructionsButton } from '../../components/instructions/InstructionsPlace'
 import { MobileNavigationButton } from '../../components/MobileNavigation'
 import { PanelToggle } from '../../components/panel/PanelToggle'
 import { Tooltip, TooltipProvider } from '../../components/ui/Tooltip'
 import { IconButton, cx } from '../../components/ui'
-import { useFeatures } from '../../lib/features'
 import { useTranslate } from '../../lib/i18n'
-import { setPanelOpen } from '../../lib/panel'
 import type { Signal, SignalKind } from '../../lib/signals'
+import { ConversationToolbar } from './ConversationToolbar'
 import type { ConversationDialogState } from './use-conversation-dialogs'
 
 /** Header-retained states indicating that displayed content is no longer current. */
@@ -87,11 +67,6 @@ export function ConversationHeader({
   onClose?: () => void
 }) {
   const t = useTranslate()
-  const features = useFeatures()
-  const navigate = useNavigate()
-  // The welcome conversation keeps to its path (card 285): nothing to share, summarize or hand
-  // over, and its first project starts from the recap's short form, not from this discussion.
-  const welcome = conversation.welcome
 
   return (
     <header
@@ -176,85 +151,21 @@ export function ConversationHeader({
        * that row below the panel toggle, which stays in the heading's corner.
        */}
       <TooltipProvider delayDuration={120}>
-        <div className="order-last flex w-full shrink-0 items-center justify-start gap-0.5 overflow-x-auto @min-[56rem]/thread:order-none @min-[56rem]/thread:justify-end @min-[56rem]/thread:w-auto" data-conversation-toolbar>
-          <IconButton label={t('conversation.usage.title')} onClick={() => dialogs.setUsageOpen(true)}>
-            <GaugeCircle size={18} />
-          </IconButton>
-          {conversation.projectId ? <InstructionsButton projectId={conversation.projectId} onOpen={() => dialogs.setInstructionsOpen(true)} /> : (
-            <IconButton label={t('discussions.context')} onClick={() => dialogs.setInstructionsOpen(true)}>
-              <FileText size={18} />
-            </IconButton>
-          )}
-          <IconButton label={t('conversation.search')} onClick={() => dialogs.setFindOpen(true)}>
-            <Search size={18} />
-          </IconButton>
-          {/* Usable mid-turn, unlike compaction: asking without interrupting is the point. */}
-          {canAskAside ? (
-            <IconButton
-              label={t(dialogs.sideQuestionOpen ? 'conversation.aside.close' : 'conversation.aside.open')}
-              aria-pressed={dialogs.sideQuestionOpen}
-              onClick={() => dialogs.setSideQuestionOpen(!dialogs.sideQuestionOpen)}
-            >
-              <MessageCircleQuestion size={18} className={cx(dialogs.sideQuestionOpen && 'text-accent')} />
-            </IconButton>
-          ) : null}
-          {isOwner && features('sharing') && !welcome ? (
-            <IconButton label={t('export.title')} onClick={() => dialogs.setExportOpen(true)}>
-              <Share2 size={18} />
-            </IconButton>
-          ) : null}
-          {canCompact && !welcome ? (
-            <IconButton
-              label={compactBusy
-                ? t('conversation.compact.running')
-                : t('conversation.compact.action')}
-              // Summarizing during a turn would discard context still being changed.
-              disabled={compactBusy || !idle}
-              onClick={() => void compact()}
-            >
-              <Shrink size={18} />
-            </IconButton>
-          ) : null}
-          <IconButton label={t('conversation.meta.details')} onClick={() => dialogs.setMetaOpen(true)}>
-            <Info size={18} />
-          </IconButton>
-          {!conversation.projectId ? (
-            <IconButton label={t('discussions.project.create')} onClick={() => welcome ? navigate('/projects/new') : dialogs.setCreateProjectOpen(true)}>
-              <FolderPlus size={18} />
-            </IconButton>
-          ) : null}
-          {features('handoff') && !welcome ? (
-            <IconButton label={t('conversation.handoff.menu')} onClick={() => dialogs.setHandoffOpen(true)}>
-              <ArrowRightLeft size={18} />
-            </IconButton>
-          ) : null}
-          {canMove ? (
-            <IconButton label={t('conversation.move.title')} onClick={() => dialogs.setMoveProjectOpen(true)}>
-              <FolderInput size={18} />
-            </IconButton>
-          ) : null}
-          {/*
-           * Direct access to the card: with one, it toggles the panel's Card tab; without,
-           * it attaches the session to one. Readers who cannot attach only see it with a card.
-           */}
-          {conversation.projectId && (conversation.card || isOwner) && features('board') ? (
-            <IconButton
-              label={conversation.card
-                ? t(cardShown ? 'conversation.card.hide' : 'conversation.card.show', { number: conversation.card.number })
-                : t('conversation.card.link')}
-              onClick={() => {
-                if (!conversation.card) dialogs.setCardLinkOpen(true)
-                else if (cardShown) setPanelOpen(false)
-                else showCard()
-              }}
-            >
-              <SquareKanban size={18} className={cx(cardShown && 'text-accent')} />
-            </IconButton>
-          ) : null}
-
-          {conversation.projectId && features('terminals') ? <ActionsLauncher projectId={conversation.projectId} conversationId={conversationId} /> : null}
-          {onClose ? null : <ConcentrationButton />}
-        </div>
+        <ConversationToolbar
+          conversation={conversation}
+          conversationId={conversationId}
+          isOwner={isOwner}
+          canCompact={canCompact}
+          compactBusy={compactBusy}
+          canMove={canMove}
+          canAskAside={canAskAside}
+          idle={idle}
+          cardShown={cardShown}
+          showCard={showCard}
+          compact={compact}
+          dialogs={dialogs}
+          windowed={Boolean(onClose)}
+        />
         {/*
          * Outside the scrolling row and last: the far right corner, where the panel opens,
          * whatever the width. The panel belongs to the conversation and reads this thread's

@@ -13,7 +13,7 @@ import { IconButton, Popover } from './ui'
  * Beside its trigger where there is room. On a phone it would cover everything, so it opens as a
  * sheet over the lower half, what it changes still visible above.
  */
-export function QuickPanel({ trigger, title, wide, side, align = 'end', className, onOpen, more, children }: {
+export function QuickPanel({ trigger, title, wide, side, align = 'end', className, onOpen, more, open: shown, onOpenChange, children }: {
   trigger: ReactElement<{ onClick?: () => void }>
   title: string
   wide: boolean
@@ -25,11 +25,19 @@ export function QuickPanel({ trigger, title, wide, side, align = 'end', classNam
   onOpen?: () => void
   /** The whole page. */
   more: { label: string; hint?: string; to: string }
+  /**
+   * Opened from elsewhere, such as the rail's « More » menu: the trigger then only marks where the
+   * panel stands beside the page.
+   */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   children: ReactNode
 }) {
   const t = useTranslate()
   const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = shown ?? ownOpen
+  const setOpen = onOpenChange ?? setOwnOpen
 
   const panel = (
     <>

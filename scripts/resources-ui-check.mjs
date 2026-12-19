@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { pinRailEntries } from './checks/toolbar.mjs'
 
 // The Resources space on a disposable demo instance, read from the real machine. The
 // server's HOME is a small folder of the run, so measuring the disk walks it and not the account.
@@ -82,18 +83,17 @@ try {
     const context = await browser.newContext({ viewport, locale: 'fr-FR', serviceWorkers: 'block', hasTouch: viewport.width < 640, isMobile: viewport.width < 640 })
     await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
     assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username, password: 'sillage-demo' } })).ok())
+    await pinRailEntries(context.request, ['supervision'], { base })
     const page = await context.newPage()
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto(`${base}/services`)
-    // A rail space of its own, opened full width: no column names another space beside it.
-    // On a phone the rail sits in the drawer.
-    if (viewport.width < 640) await page.locator('[data-navigation-trigger]').first().click()
-    await page.locator('[data-nav-space="resources"]').click()
+    // A Monitoring tab, opened full width: no column names another space beside it.
+    await page.locator('[data-supervision-tab="resources"]').click()
     await page.waitForURL(/\/resources$/)
-    await page.getByRole('heading', { level: 1, name: 'Ressources' }).waitFor()
-    // Beside the page the rail marks it; a phone drawer keeps the last space that has a list.
+    await page.locator('[data-supervision-tab="resources"][aria-current="page"]').waitFor()
+    // Beside the page the rail marks Monitoring; a phone drawer keeps the last space that has a list.
     if (viewport.width >= 640) {
-      assert.equal(await page.locator('[data-nav-space="resources"]').getAttribute('aria-current'), 'page')
+      assert.equal(await page.locator('[data-nav-space="supervision"]').getAttribute('aria-current'), 'page')
       assert.equal(await page.locator('[data-nav-column]').count(), 0)
     }
     await page.getByRole('heading', { name: 'Qui consomme quoi' }).waitFor()

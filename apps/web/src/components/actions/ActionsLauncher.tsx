@@ -1,6 +1,6 @@
 import { PanelRight, Plus, Zap } from 'lucide-react'
 import { useState } from 'react'
-import { actionView, useActions } from '../../lib/actions'
+import { useActions, useActionsSummary } from '../../lib/actions'
 import { useTranslate } from '../../lib/i18n'
 import { setPanelOpen, setPanelTab } from '../../lib/panel'
 import { Banner, Button, Popover, cx } from '../ui'
@@ -28,8 +28,7 @@ export function ActionsLauncher({ projectId, conversationId, size = 'md' }: {
     onDelete: (action) => { setOpen(false); handlers.onDelete(action) },
   }
   const actions = (data ?? []).filter((action) => action.projectId === projectId)
-  const running = actions.filter((action) => action.kind === 'service' && actionView(action).live).length
-  const proposed = actions.some((action) => action.status === 'proposed')
+  const { running, proposed } = useActionsSummary(projectId)
 
   const label = running > 0 ? t('actions.launcher.labelRunning', { count: running }) : t('actions.launcher.label')
 
