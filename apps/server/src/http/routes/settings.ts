@@ -5,7 +5,7 @@ import {
   type ArchiveRunDto,
 } from '@sillage/protocol'
 import { runArchivePass } from '../../conversations/auto-archive.js'
-import type { AppEvents } from '../../events/app-events.js'
+import type { ListEvents } from '../../events/app-events.js'
 import { ARCHIVE_JOB } from '../../scheduler/jobs.js'
 import type { Scheduler } from '../../scheduler/scheduler.js'
 import { readAppSettings, writeAppSettings } from '../../settings/app-settings.js'
@@ -23,7 +23,7 @@ export function registerSettingsRoutes(
   app: FastifyInstance,
   ctx: AppContext,
   scheduler: Scheduler,
-  events: Pick<AppEvents, 'listsChanged'>,
+  events: ListEvents,
 ): void {
   app.get('/api/settings', async (request): Promise<AppSettingsDto> => {
     requireUser(request)

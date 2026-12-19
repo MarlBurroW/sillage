@@ -28,7 +28,7 @@ import {
 } from '@sillage/protocol'
 import { webhookToDto } from '../automations/webhooks.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import { scheduleChange } from './schedule-change.js'
 import { removeMutes, resolveNotifications } from '../notifications/store.js'
 import { createPersonalWorkspace, personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
@@ -261,8 +261,7 @@ export type TaskOwner =
   | { projectId: string; userId: string; conversationId?: string }
   | { personal: { dataDir: string }; userId: string; conversationId?: string }
 
-/** Every change below is announced here: from the interface and from an agent's tools alike. */
-type ListEvents = Pick<AppEvents, 'listsChanged'>
+// Every change below is announced here: from the interface and from an agent's tools alike.
 
 export function createScheduledTask(
   db: Db,

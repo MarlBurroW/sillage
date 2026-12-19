@@ -38,6 +38,9 @@ interface AppEventMap {
 
 export type AppEventName = keyof AppEventMap
 
+/** What a domain function that changes a list takes: it announces the change, and nothing else. */
+export type ListEvents = Pick<AppEvents, 'listsChanged'>
+
 /**
  * What the daemon announces to whoever presents it: today the WebSocket hub, and the notifications
  * for statuses. Built once by the composition root and handed to what changes the state, through

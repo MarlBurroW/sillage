@@ -5,7 +5,7 @@ import type { Notifications } from '../notifications/dispatcher.js'
 import { purgeIdempotencyKeys } from '../auth/api-tokens.js'
 import { purgeExpiredSessions } from '../auth/sessions.js'
 import type { Config } from '../config.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import type { StorageService } from '../storage/service.js'
 import { runArchivePass } from '../conversations/auto-archive.js'
 import { readAppSettings } from '../settings/app-settings.js'
@@ -17,7 +17,7 @@ export const ARCHIVE_JOB = 'archive-stale-conversations'
 /** Housekeeping also performed by `createServices` at startup, registered here for repetition. Offset schedules: simultaneous deletions would serialize behind SQLite's sole writer precisely when active turns need it. */
 export function registerMaintenanceJobs(
   scheduler: Scheduler,
-  deps: { db: Db; events: Pick<AppEvents, 'listsChanged'>; attachments: AttachmentStore; log: FastifyBaseLogger; config: Config; storage: StorageService; notifications: Notifications },
+  deps: { db: Db; events: ListEvents; attachments: AttachmentStore; log: FastifyBaseLogger; config: Config; storage: StorageService; notifications: Notifications },
 ): void {
   scheduler.register({
     name: 'purge-expired-sessions',

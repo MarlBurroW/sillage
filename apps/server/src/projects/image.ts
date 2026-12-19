@@ -4,9 +4,7 @@ import { eq } from 'drizzle-orm'
 import { projectImages, type Db } from '@sillage/db'
 import { MAX_PROJECT_IMAGE_BYTES, type ProjectImageDto } from '@sillage/protocol'
 import { Refusal } from '../errors.js'
-import type { AppEvents } from '../events/app-events.js'
-
-type ListEvents = Pick<AppEvents, 'listsChanged'>
+import type { ListEvents } from '../events/app-events.js'
 
 /** Project image type detected from content, or null for nonimages. */
 export function sniffProjectImage(buffer: Buffer): string | null {

@@ -6,7 +6,7 @@ import { assertCardInProject } from '../board/cards.js'
 import type { AppContext } from '../context.js'
 import { detach } from '../detach.js'
 import { badRequest } from '../errors.js'
-import { conversationChange, type AppEvents } from '../events/app-events.js'
+import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 
 /**
@@ -15,7 +15,7 @@ import type { SessionManager } from '../sessions/session-manager.js'
  */
 export async function updateConversation(
   ctx: AppContext,
-  { sessions, events }: { sessions: Pick<SessionManager, 'dropCheckpoints' | 'reloadConfig'>; events: Pick<AppEvents, 'listsChanged'> },
+  { sessions, events }: { sessions: Pick<SessionManager, 'dropCheckpoints' | 'reloadConfig'>; events: ListEvents },
   conversation: ConversationRow,
   body: z.infer<typeof updateConversationBodySchema>,
 ): Promise<void> {

@@ -4,7 +4,7 @@ import { projectFolders, writeTransaction, type Db, type UserRow } from '@sillag
 import type { ProjectFolderDto } from '@sillage/protocol'
 import type { AppContext } from '../context.js'
 import { notFound } from '../errors.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import { assertScopeWriter } from '../http/scope-access.js'
 import { assertAdditionalFolder, canonicalExplorerFolder, canonicalMainFolder } from './folder-path.js'
 
@@ -14,7 +14,7 @@ export function listProjectFolders(db: Db, projectId: string): ProjectFolderDto[
 }
 
 /** Attaching a folder already attached returns its entry and announces nothing. */
-export async function attachProjectFolder(ctx: AppContext, events: Pick<AppEvents, 'listsChanged'>, user: UserRow, projectId: string, input: string): Promise<ProjectFolderDto> {
+export async function attachProjectFolder(ctx: AppContext, events: ListEvents, user: UserRow, projectId: string, input: string): Promise<ProjectFolderDto> {
   assertScopeWriter(ctx, user, projectId)
   const path = await canonicalExplorerFolder(input)
   const { folder, added } = writeTransaction(ctx.db, tx => {
@@ -31,7 +31,7 @@ export async function attachProjectFolder(ctx: AppContext, events: Pick<AppEvent
 }
 
 /** Removes the entry only: the files stay on disk. */
-export function detachProjectFolder(ctx: AppContext, events: Pick<AppEvents, 'listsChanged'>, user: UserRow, projectId: string, folderId: string): void {
+export function detachProjectFolder(ctx: AppContext, events: ListEvents, user: UserRow, projectId: string, folderId: string): void {
   assertScopeWriter(ctx, user, projectId)
   const removed = ctx.db.delete(projectFolders)
     .where(and(eq(projectFolders.projectId, projectId), eq(projectFolders.id, folderId))).run()

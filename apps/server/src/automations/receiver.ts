@@ -11,7 +11,7 @@ import {
 import { schedulePath, type AutomationEvent, type DeliveryReason, type DeliveryVerdict, type WebhookSettings } from '@sillage/protocol'
 import type { AppContext } from '../context.js'
 import { detach } from '../detach.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { subsystemLogger, type Logger } from '../logging/logger.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
@@ -44,7 +44,7 @@ export class AutomationReceiver {
     /** Encryption key for signature secrets, shared with routes. */
     readonly key: Buffer,
     private readonly tasks: TaskScheduler,
-    private readonly events: Pick<AppEvents, 'listsChanged'>,
+    private readonly events: ListEvents,
     private readonly notifications: Pick<Notifications, 'dispatch'>,
     private readonly logger: Logger = subsystemLogger('automations'),
   ) {}

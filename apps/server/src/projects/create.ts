@@ -7,7 +7,7 @@ import { createProjectBodySchema, type InstructionsMode, type MemoryMode } from 
 import { readUserSettings } from '../settings/user-settings.js'
 import { repoInstructionFiles } from '../instructions/store.js'
 import type { AppContext } from '../context.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import { assertUsableWorkspace, resolveProjectFolderPaths } from './folder-path.js'
 import { badRequest, conflict } from '../errors.js'
 
@@ -54,7 +54,7 @@ export async function assertFreeDestination(parentDir: string, directory: string
  */
 export const insertProject = async (
   ctx: AppContext,
-  events: Pick<AppEvents, 'listsChanged'>,
+  events: ListEvents,
   ownerId: string,
   fields: {
     name: string
@@ -104,7 +104,7 @@ export const insertProject = async (
 }
 
 /** Shared with the interface to keep validation and initial values consistent. */
-export async function createProject(ctx: AppContext, events: Pick<AppEvents, 'listsChanged'>, ownerId: string, input: unknown) {
+export async function createProject(ctx: AppContext, events: ListEvents, ownerId: string, input: unknown) {
   const body = createProjectBodySchema.parse(input)
   const workspacePath = 'workspacePath' in body
     ? await assertUsableWorkspace(body.workspacePath)

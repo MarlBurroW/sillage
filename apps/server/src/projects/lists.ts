@@ -1,10 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import { projectPins, projects, writeTransaction, type Db } from '@sillage/db'
 import { notFound } from '../errors.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import { readableProjectsFilter } from './access.js'
-
-type ListEvents = Pick<AppEvents, 'listsChanged'>
 
 /**
  * Manual project order. Clients send the entire displayed list; rewriting positions together

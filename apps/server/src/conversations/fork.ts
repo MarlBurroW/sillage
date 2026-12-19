@@ -9,7 +9,7 @@ import {
 } from '@sillage/db'
 import { AGENT_CAPABILITIES } from '@sillage/protocol'
 import { ForkError } from '../agents/registry.js'
-import { conversationChange, type AppEvents } from '../events/app-events.js'
+import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import { badRequest } from '../errors.js'
 import type { SessionManager } from '../sessions/session-manager.js'
@@ -26,7 +26,7 @@ import { buildHandoff, clampHandoffTokens, HandoffError, readHandoffItems } from
  * the portable notice) sets them, with the excerpt, from the retained prefix.
  */
 export async function forkConversation(
-  { db, log, sessions, events }: { db: Db; log: EventLog; sessions: Pick<SessionManager, 'forkSession' | 'inheritCheckpoints'>; events: Pick<AppEvents, 'listsChanged'> },
+  { db, log, sessions, events }: { db: Db; log: EventLog; sessions: Pick<SessionManager, 'forkSession' | 'inheritCheckpoints'>; events: ListEvents },
   source: ConversationRow,
   userId: string,
   options: { throughSeq: number; title?: string },

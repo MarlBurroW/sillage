@@ -1,10 +1,6 @@
 import type { SillageEvent } from '@sillage/protocol'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
-import type { EventLog } from '../events/event-log.js'
-
-/** Bounds of one commit, those of Claude transcript imports: neither one transaction for the whole history nor one per event. */
-const BATCH_EVENTS = 128
-const BATCH_BYTES = 1024 * 1024
+import { IMPORT_BATCH, type EventLog } from '../events/event-log.js'
 
 /**
  * The journal of a native session being adopted (`SessionManager.importNativeHistory`). What the
@@ -31,7 +27,7 @@ export class HistoryImport {
     // after the last: the batch is never left empty for `flush`, whose commit recounts turns. So
     // does the batch before a session start: the turn usage of its events, observed once it is
     // written, reads the model from the row, which the start would already have changed.
-    if (this.batch.length && (this.batch.length >= BATCH_EVENTS || this.bytes >= BATCH_BYTES || rawFormat !== this.format || event.type === 'session.started')) this.write(false)
+    if (this.batch.length && (this.batch.length >= IMPORT_BATCH.events || this.bytes >= IMPORT_BATCH.bytes || rawFormat !== this.format || event.type === 'session.started')) this.write(false)
     this.format = rawFormat
     const item = { ts: Date.now(), event, raw }
     this.batch.push(item)

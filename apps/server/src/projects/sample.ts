@@ -1,7 +1,7 @@
 import { mkdir, readdir, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import type { AppContext } from '../context.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import { badRequest } from '../errors.js'
 import { runGit } from '../platform/git-runner.js'
 import { resolveProjectFolderPaths } from './folder-path.js'
@@ -130,7 +130,7 @@ async function initRepository(path: string): Promise<void> {
 
 export async function createSampleProject(
   ctx: AppContext,
-  events: Pick<AppEvents, 'listsChanged'>,
+  events: ListEvents,
   ownerId: string,
   input: { parentDir: string; visibility: 'private' | 'shared'; folderPaths?: string[] | undefined },
 ) {

@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, min } from 'drizzle-orm'
 import { cards, conversations, topics, writeTransaction, type Db, type TopicRow, type Tx } from '@sillage/db'
 import { NO_TOPIC, TOPIC_COLORS, TOPIC_NAME_MAX, normalizeTopicName, topicKey, type TopicDto, type TopicRefDto } from '@sillage/protocol'
 import { badRequest, conflict, notFound } from '../errors.js'
-import { conversationChange, type AppEvents } from '../events/app-events.js'
+import { conversationChange, type ListEvents } from '../events/app-events.js'
 
 /**
  * Topics: a project's named groups of sessions and cards.
@@ -13,8 +13,6 @@ import { conversationChange, type AppEvents } from '../events/app-events.js'
  * is announced here too: other members' session lists and boards follow without a reload, whether
  * a person or an agent filed the session.
  */
-
-type ListEvents = Pick<AppEvents, 'listsChanged'>
 
 /** Who creates a topic: a person, or an agent session acting for its account. */
 export interface TopicAuthor {

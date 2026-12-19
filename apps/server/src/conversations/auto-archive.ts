@@ -5,9 +5,7 @@ import type { Config } from '../config.js'
 import { readAppSettings } from '../settings/app-settings.js'
 import { resolveConversationCwd } from '../workspace.js'
 import { detach } from '../detach.js'
-import { conversationChange, type AppEvents } from '../events/app-events.js'
-
-type ListEvents = Pick<AppEvents, 'listsChanged'>
+import { conversationChange, type ListEvents } from '../events/app-events.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

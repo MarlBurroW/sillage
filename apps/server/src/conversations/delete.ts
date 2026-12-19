@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { conversations, sessionMessages, sessionWatches, turnUsage, writeTransaction, type Db } from '@sillage/db'
 import type { AttachmentStore } from '../attachments/store.js'
 import { dropConversation } from '../search/search-index.js'
-import { conversationChange, type AppEvents } from '../events/app-events.js'
+import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 
 /**
@@ -15,7 +15,7 @@ export async function deleteConversation(
     db: Db
     sessions: Pick<SessionManager, 'terminate' | 'dropCheckpoints'>
     attachments: Pick<AttachmentStore, 'removeForConversations'>
-    events: Pick<AppEvents, 'listsChanged'>
+    events: ListEvents
   },
   id: string,
 ): Promise<void> {

@@ -11,13 +11,13 @@ import { readProjectAgentTools } from '../agents/agent-tools.js'
 import { samePath } from '../agents/paths.js'
 import type { AppContext } from '../context.js'
 import { conflict } from '../errors.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import { assertUsableWorkspace, canonicalMainFolder } from './folder-path.js'
 
 /** The owner's edits to a project's settings. The caller has checked that `project` is the owner's. */
 export async function updateProject(
   ctx: AppContext,
-  events: Pick<AppEvents, 'listsChanged'>,
+  events: ListEvents,
   project: ProjectRow,
   body: z.infer<typeof updateProjectBodySchema>,
 ): Promise<void> {

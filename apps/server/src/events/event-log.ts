@@ -942,6 +942,12 @@ export class EventLog {
 /** Bus channel for cross-conversation subscribers, unreachable by conversation IDs. */
 const ALL_EVENTS = Symbol('all-events')
 
+/**
+ * Bounds of one `appendBatch` commit for an import that streams a history in (a Claude transcript,
+ * an adopted session): neither one transaction for the whole history nor one per event.
+ */
+export const IMPORT_BATCH = { events: 128, bytes: 1024 * 1024 } as const
+
 /** Bounds of one transaction of a fork's copy. */
 export interface CopySlice { rows: number; bytes: number }
 

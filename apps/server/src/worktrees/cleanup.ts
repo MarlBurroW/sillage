@@ -10,7 +10,7 @@ import type {
 } from '@sillage/protocol'
 import { GitError, removeWorktree } from '../git.js'
 import { deleteBranch } from '../git-workflow.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import { controlServiceApp, scanServiceApps, serviceAppsAvailable } from '../services/apps.js'
 import { processOrigins, type ProcessOrigins } from '../services/origins.js'
 import { readProcessHost } from '../services/ownership.js'
@@ -27,7 +27,7 @@ export class WorktreeCleanup {
 
   constructor(
     private readonly db: Db,
-    private readonly events: Pick<AppEvents, 'listsChanged'>,
+    private readonly events: ListEvents,
     dataDirectory: string,
     private readonly status: WorktreeStatusService,
     private readonly terminals: TerminalManager,

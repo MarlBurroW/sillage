@@ -4,7 +4,7 @@ import { and, eq, isNull, min } from 'drizzle-orm'
 import { conversationHandoffs, conversations, type ConversationRow, type Db } from '@sillage/db'
 import type { AgentConfig, AgentKind } from '@sillage/protocol'
 import type { OutgoingAttachment } from '../agents/types.js'
-import { conversationChange, type AppEvents } from '../events/app-events.js'
+import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { assertTopicInProject } from '../topics/topics.js'
 
@@ -69,7 +69,7 @@ export interface CreateConversationInput {
 export interface CreateConversationDeps {
   db: Db
   sessions: Pick<SessionManager, 'sendMessage'>
-  events: Pick<AppEvents, 'listsChanged'>
+  events: ListEvents
 }
 
 /** Creates conversations and sends their first message. Shared by interface and API: terminology differs but the action is identical, and duplicated code would diverge at the first added field. */

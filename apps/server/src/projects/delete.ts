@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { cards, conversations, projects } from '@sillage/db'
 import type { AttachmentStore } from '../attachments/store.js'
 import type { AppContext } from '../context.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import { forbidden, notFound } from '../errors.js'
 import { dropConversation } from '../search/search-index.js'
 import type { SessionManager } from '../sessions/session-manager.js'
@@ -19,7 +19,7 @@ export async function deleteProject(
     attachments: Pick<AttachmentStore, 'removeForConversations' | 'removeForCards'>
     terminals: Pick<TerminalManager, 'closeForProject'>
     sessions?: Pick<SessionManager, 'terminate'>
-    events: Pick<AppEvents, 'listsChanged'>
+    events: ListEvents
   },
   id: string,
   userId: string,

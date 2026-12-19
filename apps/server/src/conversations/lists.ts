@@ -1,9 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { conversationFavorites, conversations, writeTransaction, type Db } from '@sillage/db'
 import { badRequest } from '../errors.js'
-import type { AppEvents } from '../events/app-events.js'
-
-type ListEvents = Pick<AppEvents, 'listsChanged'>
+import type { ListEvents } from '../events/app-events.js'
 
 /**
  * Manual order of a project's conversations, or of an account's personal discussions. Clients

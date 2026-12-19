@@ -16,7 +16,7 @@ import {
 } from '@sillage/protocol'
 import type { Config } from '../config.js'
 import { conflict, notFound } from '../errors.js'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import {
   controlServiceApp,
   scanServiceApps,
@@ -55,11 +55,10 @@ export function loadAction(db: Db, actionId: string): ProjectActionRow {
   return row
 }
 
-/** Null `agentConversationId` means interface-created and implicitly reviewed. */
 /** Every change below is announced here: from the interface and from an agent's tools alike. */
-type ListEvents = Pick<AppEvents, 'listsChanged'>
 const ACTIONS = { reach: 'shared', kinds: ['actions'] } as const
 
+/** Null `agentConversationId` means interface-created and implicitly reviewed. */
 export function createAction(
   db: Db,
   events: ListEvents,

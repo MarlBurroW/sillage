@@ -30,7 +30,7 @@ import {
   type WebhookSettings,
   type WebhookVerification,
 } from '@sillage/protocol'
-import type { AppEvents } from '../events/app-events.js'
+import type { ListEvents } from '../events/app-events.js'
 import { scheduleChangeOf } from '../scheduler/schedule-change.js'
 import { decryptValue, encryptValue, type EncryptedValue } from '../secrets/cipher.js'
 import { runAutomationScript, type ScriptOutcome } from './script.js'
@@ -106,7 +106,7 @@ export function createWebhook(
 }
 
 /** Its settings show in the task's row of the schedules list, so other tabs reread it. */
-export function updateWebhook(db: Db, events: Pick<AppEvents, 'listsChanged'>, row: AutomationWebhookRow, patch: Partial<WebhookSettings>): AutomationWebhookRow {
+export function updateWebhook(db: Db, events: ListEvents, row: AutomationWebhookRow, patch: Partial<WebhookSettings>): AutomationWebhookRow {
   const next = { ...row, ...settingsColumns({ ...readSettings(row), ...patch }) }
   db.update(automationWebhooks).set(next).where(eq(automationWebhooks.taskId, row.taskId)).run()
   events.listsChanged(scheduleChangeOf(db, row.taskId))
@@ -118,7 +118,7 @@ export function revealSecret(key: Buffer, row: AutomationWebhookRow): string {
 }
 
 /** New secret and new URL: leaked secrets are often leaked together with their address. */
-export function rotateWebhook(db: Db, events: Pick<AppEvents, 'listsChanged'>, key: Buffer, row: AutomationWebhookRow): AutomationWebhookRow {
+export function rotateWebhook(db: Db, events: ListEvents, key: Buffer, row: AutomationWebhookRow): AutomationWebhookRow {
   const next = {
     ...row,
     token: randomBytes(24).toString('base64url'),

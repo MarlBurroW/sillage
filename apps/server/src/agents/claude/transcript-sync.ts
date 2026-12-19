@@ -2,7 +2,7 @@ import { createHash, type Hash } from 'node:crypto'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { claudeTranscriptCursors, conversations, type Db } from '@sillage/db'
-import type { EventLog } from '../../events/event-log.js'
+import { IMPORT_BATCH, type EventLog } from '../../events/event-log.js'
 import {
   entryTs, spawnedAgents, transcriptPath, transcriptTranslator, TRANSCRIPT_RAW_FORMAT,
   type TranslatedEvent, type TranscriptTranslationState,
@@ -234,7 +234,7 @@ export async function importPreparedTranscript(options: {
       }
       records++
       // A single transcript record remains atomic even when larger than the budget.
-      if (batch.length >= 128 || bytes >= 1024 * 1024 || records >= 512) await flush()
+      if (batch.length >= IMPORT_BATCH.events || bytes >= IMPORT_BATCH.bytes || records >= 512) await flush()
       heads[selected] = await iterators[selected]!.next()
     }
     if (lastEvent && lastEvent.event.type !== 'turn.completed' && lastEvent.event.type !== 'session.ended') {
