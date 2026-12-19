@@ -188,11 +188,17 @@ establish Google's access grant for a particular subscription.
 - `apps/server/src/agents/antigravity/`: distribution/install, catalog, tools,
   history discovery and runner.
 - `apps/server/src/antigravity-accounts/`: homes, login, storage and identity.
-- `apps/server/src/http/routes/antigravity-*.ts`: owned accounts/history import.
+- `apps/server/src/agents/account-kits.ts` (`ANTIGRAVITY_ACCOUNT_RULES`) and
+  `apps/server/src/http/routes/home-accounts.ts` (`antigravityAccountRoutes`, with
+  the callback relay): owned accounts, on the providers shared with the other CLIs.
+- The adapter's `nativeSessions`, served by the shared
+  `apps/server/src/http/routes/native-sessions.ts`: history import.
 - `packages/protocol/src/antigravity-accounts.ts`, shared config/capabilities and
   migration `0054_perpetual_black_panther.sql`: contracts/storage.
-- `apps/web/src/routes/AntigravityAccountsSettingsPage.tsx` and shared composer:
-  account flow and native options, in English/French.
+- `apps/web/src/lib/agent-accounts.ts` (`ACCOUNT_SOURCES`), the accounts page
+  shared with the other CLIs (`routes/AgentAccountsSettingsPage.tsx`), its Google
+  form in `components/AccountLogin.tsx` and shared composer: account flow and
+  native options, in English/French.
 - `apps/server/test/antigravity*.test.ts` and
   `scripts/antigravity-ui-check.mjs`: checks without Google credentials.
 

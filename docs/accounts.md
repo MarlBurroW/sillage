@@ -155,7 +155,12 @@ without `auth.json` would refuse the turn.
 
 ## OpenCode
 
-Not covered: OpenCode has no account notion in Sillage.
+Not covered: OpenCode has no account notion in Sillage. It signs in per model provider
+(API keys, OAuth) in its single auth store, which an administrator manages for the whole
+instance on the providers page, so nothing there belongs to one person. The server still
+registers an account provider for it, one with no accounts (`NoAccountProvider` in
+`apps/server/src/agents/accounts.ts`): its configuration has no `account` field, and a usage,
+catalog or command read naming an account answers 404.
 
 ## Grok Build
 

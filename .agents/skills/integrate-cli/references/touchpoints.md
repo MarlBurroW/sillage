@@ -2,7 +2,8 @@
 
 Lists like this go out of date. Treat the greps below as the source of truth, and use the
 lists as a map of what each place does. Last checked against `main` at 572a0391b
-(November 2026).
+(November 2026); the account and native-session rows in December 2026, when they became
+providers.
 
 ```sh
 # Every place a kind is named. Antigravity was the last CLI added, so it shows the full surface.
@@ -38,9 +39,10 @@ First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Th
 | `apps/server/src/conversations/handoff.ts` | `AGENT_NAMES` | Display name used in handoff context. |
 | `apps/server/src/exports/render.ts` | `agents` | Name in HTML exports. |
 | `apps/server/src/sessions/agent-requests.ts` | `effortOf` | How to read the effort. |
+| `apps/server/src/agents/account-kits.ts` | `createAccountKits` (`satisfies Record<AgentKind, AccountProvider>`) | The CLI's account provider, even without accounts (`NoAccountProvider`); a home per account is in `platform.md` § Accounts. `AccountProviders.get` throws for a kind without one rather than lending it another CLI's accounts. |
 | `apps/web/src/components/AgentIcon.tsx` | `BRAND`, `AGENT_META` | Brand color, label, vendor, blurb key and SVG mark. Put new entries after an entry's doc comment, not inside it. |
 | `apps/web/src/lib/onboarding.ts` | `withPermissionChoice` | Mapping of the onboarding permission choice. |
-| `apps/web/src/components/onboarding/AgentsStep.tsx` | `CLI_LOGIN`, `EXTRA_LABEL` (+ `ExtraAccountAgent`) | Login hint, and the extra-accounts label. |
+| `apps/web/src/components/onboarding/AgentsStep.tsx` | `CLI_LOGIN` | Login hint. Its `EXTRA_LABEL` follows once the kind has accounts (§3). |
 
 **Silent: no type error.** Each item below compiles even if you forget it.
 
@@ -63,16 +65,20 @@ Server:
 - `config.ts`:
   - `agents.<kind>{binary, enabled}`, and `Paths.<kind>Accounts` if the CLI has accounts;
   - add the same block to `deploy/config.example.toml`.
-- `sessions/session-manager.ts`:
-  - `accountEnv`. Anything it doesn't match **falls through to the Codex account store**.
-  - a `<kind>Home()` helper, `modelsFor`, the memory appendix branches, and constructor
-    wiring.
-- `http/routes/agents.ts`, `accountCredential`. Without a branch the route returns
-  `404 agent_account_not_found`.
+- `agents/account-kits.ts`, for a CLI with a home per account: typecheck takes a
+  `NoAccountProvider` as readily as the real one. Build a `HomeAccountProvider` on the
+  store, homes and login, with the CLI's `HomeAccountRules`, and add the kind to
+  `HomeAccountAgent`. Sessions (`accountEnv`), catalogs (`modelsFor`), quotas, usage reads,
+  host sign-ins and the shutdown reach the account from there, with no branch to add.
+  `account-providers.test.ts` holds each CLI's variables and codes.
+- `sessions/session-manager.ts`: the memory appendix branches.
 - `http/routes/conversations.ts`: the portable fork follows the `nativeFork` capability.
-- `http/routes/<kind>-sessions.ts` when `cliSessions` is true: the web calls
-  `/api/projects/:id/<kind>-sessions` by kind (`lib/claude-sessions.ts`), so the route
-  name is part of the contract. Register it in `http/app.ts`.
+- The adapter's `nativeSessions` when `cliSessions` is true: `sessionId` (the ID shape),
+  `perAccount` (sessions live in each account's home) and `list(workspace, home)`.
+  `http/routes/native-sessions.ts` then serves `/api/projects/:id/<kind>-sessions` and its
+  `/import`, the paths the web builds by kind (`lib/claude-sessions.ts`). There is no route
+  to write; `native-session-import.test.ts` fails while `cliSessions` and `nativeSessions`
+  disagree.
 - `sessions/agent-requests.ts`:
   - `withEffort`, which falls back to `variant`;
   - `describePermissions`, which has no Antigravity case yet.
@@ -86,8 +92,11 @@ Server:
   - It is plain JS outside the module graph, so neither typecheck nor lint checks it.
   - The constants it duplicates from `packages/protocol` must stay in agreement, as its
     comments say.
-- `http/app.ts`, `main.ts`: register the account routes, wire them in, and close the login
-  service in the shutdown (`daemon-shutdown.test.ts` fails until its `closeAll` is there).
+- `http/routes/home-accounts.ts`: a `<kind>AccountRoutes` spec, added to
+  `registerAllHomeAccountRoutes`, serves `/api/<kind>-accounts`, the paths the web builds
+  by kind. The shutdown closes every kit's login through `AccountProviders.closeAll`. A
+  device-code renewal of the host sign-in goes in `HOST_LOGIN_AGENTS` and the kit's
+  `hostLogin`.
 - `http/v1/config.ts`, `discovery.ts`, `tasks.ts`, `execution-policy.ts`,
   `routes/api-tokens.ts`: mostly generic through `EFFORT_FIELD`, but read them. Budget
   handling is Claude only.
@@ -99,7 +108,9 @@ Web:
 - `components/onboarding/WelcomeStep.tsx` and `WorkStep.tsx`: the literal `ALL_AGENTS`
   arrays. Also check the per-kind exclusions in `AgentsStep.tsx`, for example opencode has
   no extra accounts.
-- `lib/usage.ts` `usageAccountOf`, `lib/extra-accounts.ts`, `components/chat/AccountChoice.tsx`.
+- `components/chat/AccountChoice.tsx`: the rows come from `useAgentAccounts`, but OpenCode's
+  exclusion, Copilot's unread-gauge note and Antigravity's model reset on an account change
+  are still comparisons by name.
 - `components/chat/Composer.tsx` `combinedCommands` and `SkillsControl.tsx`
   `listsSkillsAsCommands`: both are `claude || grok` today. This matters if the CLI lists
   skills as slash commands.
@@ -108,7 +119,8 @@ Web:
 - `routes/ApiTokensSettingsPage.tsx`, `components/ApiTokenPermissionsEditor.tsx`,
   `ApiExecutionPolicyEditor.tsx`: the permission select for each CLI, and the
   `tasks:autonomous` auto-scope.
-- `routes/SettingsPage.tsx` sections and `App.tsx` routes, for the accounts page.
+- `routes/SettingsPage.tsx` sections and `App.tsx` routes (`comptes-<kind>`), for the
+  accounts page (§3).
 - `lib/chat-fold.ts` `noticeText`: notice codes that need a translation.
 - `lib/consumption.ts` `SERIES_AGENTS` **and** `styles/consumption.css`: one
   `--series-<kind>` variable per CLI, light and dark, taken in order from the reference
@@ -159,7 +171,8 @@ Tests and scripts that count CLIs:
 
 - its `const <kind> = config.agent === '<kind>' ? config : null` line;
 - an entry in `effortSetting` if it uses `reasoningEffort`;
-- its `accountOptions`, and the matching `useMemo` dependencies;
+- an `account` group and summary segment on `accountOptions`, which every kind in
+  `ExtraAccountAgent` gets from its accounts;
 - its permission options, labeled in the native vocabulary;
 - a branch that builds `groups`, `summary` and `mcp`.
 
@@ -181,11 +194,34 @@ Tests and scripts that count CLIs:
 - hidden agents (`hiddenAgent` in `lib/agents.ts`);
 - the disabled-CLI handling (`reason: 'disabled'`).
 
-**Per-CLI pages and components:**
-- `routes/<Kind>AccountsSettingsPage.tsx`. It exports `LoginControls` so onboarding can reuse
-  it.
-- `lib/<kind>-accounts.ts`.
-- The onboarding login step.
+**Accounts**, for a CLI with a home per account. There is no page or hook to write: one
+source per CLI drives them all, and each screen keeps its own presentation. Add the kind to
+`HomeAccountAgent` in `lib/agent-accounts.ts`, and typecheck asks for every table below.
+- `lib/agent-accounts.ts`: its entries in `Accounts`, `StartBodies` and `LoginStatuses`, and
+  its `ACCOUNT_SOURCES` row:
+  - `cli`, the name shared texts take as `{cli}`;
+  - `signIn`, the methods in the order offered, and `deviceCodeBody` when its route reads no
+    `type` (Copilot);
+  - `modelsFollowSignIn`, when a sign-in changes the model list;
+  - `toSummary`: whether the account is ready, and whether it has a plan to gauge.
+
+  The composer, drafts, the session's account name and onboarding read the accounts through
+  `useAgentAccounts` and these summaries.
+- `components/AccountLogin.tsx` `DEVICE_CODE_TEXT`: the device-code texts, or `null`.
+  `LoginControls`, shared by settings and onboarding, offers what `signIn` lists. A sign-in
+  that is neither a device code nor an API key needs its own form there, as Antigravity's
+  Google one.
+- `routes/AgentAccountsSettingsPage.tsx` `PAGES`: the page's texts and the identity line of
+  a signed-in account. The `comptes-<kind>` route and its settings section are not forced:
+  they are in the Web list of §1.
+- `AgentsStep.tsx` `EXTRA_LABEL`, the name of an account added during onboarding.
+- i18n: the shared `accounts.*` texts take `{cli}`. Only what differs gets a
+  `<kind>Accounts.*` key: section, banner, empty state, delete warning, identity, device-code
+  instructions and hint, the API key's hint.
+
+Claude stays apart: its form (`routes/ClaudeAccountsSettingsPage.tsx`,
+`lib/claude-accounts.ts`) creates an account from a token already in hand, and only its list
+goes through `useAgentAccounts`.
 
 **i18n**, in `apps/web/src/lib/i18n`. `catalog-en.ts` is the reference for types, and
 `catalog-fr.ts` needs the same keys. Antigravity added about 52 keys:

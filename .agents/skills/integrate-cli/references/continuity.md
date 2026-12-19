@@ -87,6 +87,9 @@ correctly after a restart. Inject on creation only, never on resume, and keep th
 
 ## Import of native sessions (`cliSessions`)
 
+- The adapter declares `nativeSessions`: the listing of one folder's sessions, newest first,
+  and the ID shape. The shared routes (`http/routes/native-sessions.ts`) list again on
+  import, so only a session the CLI reports for that folder is adopted.
 - `importHistory` replays a native session into a new journal, without a model request.
 - Antigravity sets `replaying`, emits `session.started`, then turns each user chunk into
   `endTurn`, a user `message.completed` and `turn.started`. Permission requests are

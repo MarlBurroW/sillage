@@ -113,20 +113,24 @@ The model is Codex, Grok and Antigravity: one private home per account. Read
     credentials (`stopAntigravityAccount`).
   - A native `/logout` inside a conversation calls `ctx.accountSignedOut()` and emits a
     notice. The web invalidates its queries when it sees that notice.
-- **Wiring.** Routes copy `http/routes/grok-accounts.ts`: owner checks, and secrets never
-  returned. Register them in `http/app.ts` and `main.ts`. Also add:
-  - the `accountEnv` branch, with a visible error when the account is missing or not ready;
-  - `<kind>Home()` and `modelsFor`;
-  - `accountCredential`.
+- **Wiring.** A row in `agents/account-kits.ts`: a `HomeAccountProvider` on the store,
+  homes and login, with the CLI's `HomeAccountRules`:
+  - the variable pointing the CLI at the home;
+  - the notice when the account is missing or not signed in, or `fallback: null` to refuse
+    the start as Antigravity does.
 
-**Web side**
-- `routes/<Kind>AccountsSettingsPage.tsx`, which exports `LoginControls`.
-- `lib/<kind>-accounts.ts`, `lib/extra-accounts.ts`, `AccountChoice.tsx`.
-- The onboarding step.
-- The account choice in drafts.
+  Sessions, catalogs, quotas, usage reads and the shutdown then reach the account with no
+  branch to add. Routes are a `<kind>AccountRoutes` spec in `http/routes/home-accounts.ts`:
+  owner checks, and secrets never returned.
+
+**Web side.** An `ACCOUNT_SOURCES` row in `lib/agent-accounts.ts` says how the CLI's
+accounts sign in and what they pay with. The settings page, `LoginControls` in onboarding,
+the composer and the draft's account choice all read it, so there is no page or hook to
+write: the texts and tables to fill are in [touchpoints](touchpoints.md) §3.
 
 **No accounts at all.** OpenCode delegates authentication to its providers. Write that down
-in the coverage doc, and keep the kind out of `ExtraAccountAgent`.
+in the coverage doc, register a `NoAccountProvider` in `agents/account-kits.ts`, and keep the
+kind out of `ExtraAccountAgent`.
 
 ## Usage, quotas, cost
 
