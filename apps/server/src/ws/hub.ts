@@ -1,5 +1,6 @@
 import type { Socket } from 'node:net'
 import type { FastifyInstance } from 'fastify'
+import type { WebsocketPluginOptions } from '@fastify/websocket'
 import type { WebSocket } from 'ws'
 import {
   CATCHUP_THRESHOLD,
@@ -382,13 +383,25 @@ class Connection {
   }
 }
 
+/**
+ * How long a socket the server closes waits for the client's own closing frame before it is
+ * dropped; `ws` waits 30 s. A tab on a laptop gone to sleep, or a phone that lost its network,
+ * never answers, the heartbeat drops it 50 to 100 s later, and a stopping server waits for
+ * every connection: the shutdown ran into its 12 s deadline and exited with the database still
+ * open. A client that is there answers within a round trip.
+ */
+export const CLOSE_HANDSHAKE_MS = 1_000
+
 export async function registerWebSocketHub(
   app: FastifyInstance,
   ctx: AppContext,
   { log, sessions, presence }: Pick<Services, 'log' | 'sessions' | 'presence'>,
 ): Promise<void> {
   const { default: websocket } = await import('@fastify/websocket')
-  await app.register(websocket)
+  // Read by the `ws` server (8.21) for every socket it upgrades: this hub's, the terminals',
+  // dictation's, the browsers' screencasts and the extension's. @types/ws 8.18 lacks it.
+  const options: NonNullable<WebsocketPluginOptions['options']> & { closeTimeout: number } = { closeTimeout: CLOSE_HANDSHAKE_MS }
+  await app.register(websocket, { options })
 
   // The plugin closes the connection of an upgrade answered in plain HTTP, but only for a
   // request its own `onRequest` hook has seen. One refused by a hook declared before it

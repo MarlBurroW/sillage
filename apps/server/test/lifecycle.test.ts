@@ -76,8 +76,36 @@ test('a stop that throws is logged with its step and the rest still stop', async
   assert.deepEqual(lines.map((line) => [line.level, (line.fields as { step: string }).step, line.message]), [
     ['error', 'relay', 'shutdown step failed'],
     ['error', 'board', 'shutdown step failed'],
+    ['info', 'database', 'shutdown step done'],
   ])
   assert.throws(() => registry.add({ name: 'board', stop: () => {} }), /registered twice: board/)
+})
+
+test('each step logs its end and duration, and the steps still stopping can be named', async () => {
+  const { log, lines } = recorder()
+  let release = () => {}
+  const registry = new LifecycleRegistry(log)
+    .add({ name: 'database', stop: () => {} })
+    .together([
+      { name: 'sessions', stop: () => new Promise<void>((resolve) => { release = resolve }) },
+      { name: 'browsers', stop: () => delay(20) },
+    ])
+  assert.deepEqual(registry.unfinished(), [])
+  const stopping = registry.stop()
+  // What the shutdown deadline reports when a step never ends.
+  await until(() => lines.length === 1)
+  assert.deepEqual(registry.unfinished(), ['sessions'])
+  release()
+  assert.deepEqual(await stopping, [])
+  assert.deepEqual(registry.unfinished(), [])
+  const done = lines.map((line) => ({ level: line.level, message: line.message, ...(line.fields as { step: string; ms: number }) }))
+  assert.deepEqual(done.map(({ level, message, step }) => [level, step, message]), [
+    ['info', 'browsers', 'shutdown step done'],
+    ['info', 'sessions', 'shutdown step done'],
+    ['info', 'database', 'shutdown step done'],
+  ])
+  assert.ok(done.every(({ ms }) => Number.isInteger(ms) && ms >= 0))
+  assert.ok(done[0]!.ms >= 15, `browsers took ${done[0]!.ms} ms`)
 })
 
 test('a periodic task never overlaps its passes, and kicks during one run once after it', async (t) => {

@@ -34,6 +34,8 @@ export class LifecycleRegistry {
   /** One slot per `add`, several entries for `together`. */
   private readonly slots: Lifecycle[][] = []
   private readonly names = new Set<string>()
+  /** Entries whose stop has begun and not ended. */
+  private readonly stopping = new Set<string>()
 
   /** Logs the steps that fail, by name. */
   constructor(private readonly logger: Logger) {}
@@ -72,19 +74,37 @@ export class LifecycleRegistry {
   /** Stops in reverse registration order. Returns the steps that failed, already logged; `failed` collects across registries. */
   async stop(failed: string[] = []): Promise<string[]> {
     for (const slot of [...this.slots].reverse()) {
-      await Promise.all(slot.map((entry) => stopStep(this.logger, failed, entry.name, () => entry.stop())))
+      await Promise.all(slot.map(async (entry) => {
+        this.stopping.add(entry.name)
+        await stopStep(this.logger, failed, entry.name, () => entry.stop())
+        this.stopping.delete(entry.name)
+      }))
     }
     return failed
   }
+
+  /**
+   * The entries still stopping, in the order they began. The shutdown deadline (`main.ts`) names
+   * them: without it, a stop that never ends leaves only "did not finish in time" in the log.
+   */
+  unfinished(): string[] {
+    return [...this.stopping]
+  }
 }
 
-/** One shutdown step: a failure is logged and named in `failed`, never thrown, so the next step still runs. */
+/**
+ * One shutdown step: a failure is logged and named in `failed`, never thrown, so the next step
+ * still runs. Each step logs its end and how long it took, so a slow stop shows where its time went.
+ */
 export async function stopStep(log: Logger, failed: string[], name: string, run: () => unknown): Promise<void> {
+  const started = performance.now()
+  const ms = () => Math.round(performance.now() - started)
   try {
     await run()
+    log.info({ step: name, ms: ms() }, 'shutdown step done')
   } catch (err) {
     failed.push(name)
-    log.error({ err, step: name }, 'shutdown step failed')
+    log.error({ err, step: name, ms: ms() }, 'shutdown step failed')
   }
 }
 

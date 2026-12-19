@@ -192,7 +192,12 @@ jobs); the HTTP application's registry starts after it and stops after it, the
 server first, then what only HTTP uses. Producers stop together, before the runners.
 A periodic pass in progress, a background batch (history import, backfills, image
 move) or a housekeeping job is waited for at most 2 s, its signal aborted so it ends
-at its next row; the whole stop keeps its 12 s deadline.
+at its next row; the whole stop keeps its 12 s deadline. Each step logs `shutdown step
+done` with its `step` and `ms`; when the deadline is reached, its line lists the steps
+still stopping (`unfinished`). A WebSocket the server closes, at shutdown or otherwise,
+gets 1 s for the client's closing frame and is then dropped: a tab on a sleeping laptop
+or a phone gone offline never answers, and the server stops only once every connection
+has ended (`CLOSE_HANDSHAKE_MS`, `apps/server/src/ws/hub.ts`).
 A check script (scheduled task, benchmark, a form's trial) runs in a process group of
 its own, and under a user systemd in a scope of its own, outside the daemon's cgroup,
 so nothing else ends it with the daemon: its owner's stop sends the group SIGTERM, then

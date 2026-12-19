@@ -112,9 +112,9 @@ async function main(): Promise<void> {
     log.info({ signal }, 'shutting down')
     // A step that hangs (a client socket that never closes, a CLI that ignores its signal) must
     // not keep the process alive until systemd kills it: the Desktop launcher gives it 15 s.
-    // pino writes what it holds as the process exits.
+    // pino writes what it holds as the process exits. The steps still stopping are what held it.
     setTimeout(() => {
-      log.error('shutdown did not finish in time, exiting')
+      log.error({ unfinished: [...services.lifecycle.unfinished(), ...app.lifecycle.unfinished()] }, 'shutdown did not finish in time, exiting')
       process.exit(code || 1)
     }, SHUTDOWN_DEADLINE_MS).unref()
     // Producers of work, then runners and browsers, then HTTP and what only it used, the database
