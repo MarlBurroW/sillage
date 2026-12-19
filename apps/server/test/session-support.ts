@@ -1,5 +1,10 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { Db } from '@sillage/db'
 import type { AgentKind } from '@sillage/protocol'
+import { createAccountKits } from '../src/agents/account-kits.js'
+import { AccountProviders } from '../src/agents/accounts.js'
 import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
 import type { AgentRunner, RunnerContext } from '../src/agents/types.js'
 import type { Config } from '../src/config.js'
@@ -44,9 +49,11 @@ export function fakeAdapter(kind: AgentKind, managedDir: string, createRunner: (
 }
 
 /**
- * A real SessionManager. Dependencies are named: the constructor takes ten positional ones, and
- * tests passing a row of `{} as never` silently shifted when one was inserted. Absent account
- * stores and secrets are left empty, as tests without accounts never reach them.
+ * A real SessionManager. Dependencies are named: the constructor takes eight positional ones, and
+ * tests passing a row of `{} as never` silently shifted when one was inserted. Absent secrets are
+ * left empty, as tests without them never reach them. Absent accounts are every agent type's real
+ * providers on the test database, with no account in them and homes under the test's data
+ * directory: sessions ask their provider even without an account.
  */
 export function makeSessionManager(deps: {
   db: Db
@@ -55,18 +62,30 @@ export function makeSessionManager(deps: {
 } & ({ adapters: AgentAdapter[] } | { registry: AgentRegistry }) & Partial<SessionManagerDeps>): SessionManager {
   return new SessionManager(
     deps.db, deps.log, deps.config, 'registry' in deps ? deps.registry : new AgentRegistry(deps.adapters),
-    deps.secrets ?? ({} as never), deps.claudeAccounts ?? ({} as never), deps.codexAccounts ?? ({} as never),
-    deps.grokAccounts ?? ({} as never), deps.antigravityAccounts ?? ({} as never), deps.copilotAccounts ?? ({} as never), deps.usage ?? null,
+    deps.secrets ?? ({} as never), deps.accounts ?? testAccounts(deps.db, deps.config), deps.usage ?? null,
   )
+}
+
+/** Account providers with nothing signed in, whose homes would land under the test's own data directory. */
+export function testAccounts(db: Db, config: Config): AccountProviders {
+  const root = join(config.paths?.data ?? join(tmpdir(), `sillage-test-${randomUUID()}`), 'test-accounts')
+  return new AccountProviders(createAccountKits({
+    db,
+    key: randomBytes(32),
+    paths: {
+      codexAccounts: join(root, 'codex'),
+      grokAccounts: join(root, 'grok'),
+      copilotAccounts: join(root, 'copilot'),
+      antigravityAccounts: join(root, 'antigravity'),
+    },
+    executable: async (agent) => { throw new Error(`No ${agent} CLI in tests.`) },
+    stopAntigravityAccount: async () => {},
+  }))
 }
 
 type Params = ConstructorParameters<typeof SessionManager>
 interface SessionManagerDeps {
   secrets: Params[4]
-  claudeAccounts: Params[5]
-  codexAccounts: Params[6]
-  grokAccounts: Params[7]
-  antigravityAccounts: Params[8]
-  copilotAccounts: Params[9]
-  usage: Params[10]
+  accounts: Params[5]
+  usage: Params[6]
 }

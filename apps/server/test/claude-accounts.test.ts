@@ -10,12 +10,15 @@ import { eq } from 'drizzle-orm'
 import { claudeAccounts, openDatabase, runMigrations, users } from '@sillage/db'
 import type { AgentUsage, ClaudeAccount } from '@sillage/protocol'
 import { ClaudeAccountStore } from '../src/claude-accounts/store.js'
+import { ClaudeAccountProvider } from '../src/claude-accounts/provider.js'
 import { CodexAccountHomes } from '../src/codex-accounts/homes.js'
 import { CodexAccountStore } from '../src/codex-accounts/store.js'
 import { GrokAccountHomes } from '../src/grok-accounts/homes.js'
 import { GrokAccountStore } from '../src/grok-accounts/store.js'
 import { AntigravityAccountHomes } from '../src/antigravity-accounts/homes.js'
 import { AntigravityAccountStore } from '../src/antigravity-accounts/store.js'
+import { AccountProviders, HomeAccountProvider } from '../src/agents/accounts.js'
+import { ANTIGRAVITY_ACCOUNT_RULES, CODEX_ACCOUNT_RULES, GROK_ACCOUNT_RULES } from '../src/agents/account-kits.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerAgentRoutes } from '../src/http/routes/agents.js'
 import { registerClaudeAccountRoutes } from '../src/http/routes/claude-accounts.js'
@@ -56,7 +59,13 @@ async function harness(t: TestContext) {
   })
   registerErrorHandler(app)
   registerClaudeAccountRoutes(app, store, {} as never)
-  registerAgentRoutes(app, { db } as AppContext, registry, {} as CliInstaller, store, { store: new CodexAccountStore(db), homes: new CodexAccountHomes(join(dir, 'codex')) }, { store: new GrokAccountStore(db), homes: new GrokAccountHomes(join(dir, 'grok')) }, { store: new AntigravityAccountStore(db), homes: new AntigravityAccountHomes(join(dir, 'antigravity')) }, {} as never)
+  const accounts = new AccountProviders({
+    claude: new ClaudeAccountProvider(store, {} as never),
+    codex: new HomeAccountProvider(CODEX_ACCOUNT_RULES, { store: new CodexAccountStore(db), homes: new CodexAccountHomes(join(dir, 'codex')), login: null }),
+    grok: new HomeAccountProvider(GROK_ACCOUNT_RULES, { store: new GrokAccountStore(db), homes: new GrokAccountHomes(join(dir, 'grok')), login: null }),
+    antigravity: new HomeAccountProvider(ANTIGRAVITY_ACCOUNT_RULES, { store: new AntigravityAccountStore(db), homes: new AntigravityAccountHomes(join(dir, 'antigravity')), login: null }),
+  })
+  registerAgentRoutes(app, { db } as AppContext, registry, {} as CliInstaller, accounts)
   t.after(() => app.close())
   return { db, store, app, seen }
 }

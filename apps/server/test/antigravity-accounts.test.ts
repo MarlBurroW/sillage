@@ -10,7 +10,7 @@ import { openDatabase, runMigrations, users } from '@sillage/db'
 import { AntigravityAccountHomes } from '../src/antigravity-accounts/homes.js'
 import { AntigravityAccountStore } from '../src/antigravity-accounts/store.js'
 import { AntigravityLoginService } from '../src/antigravity-accounts/login.js'
-import { registerAntigravityAccountRoutes } from '../src/http/routes/antigravity-accounts.js'
+import { antigravityAccountRoutes, registerHomeAccountRoutes } from '../src/http/routes/home-accounts.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 
 test('Google account routes enforce ownership, relay OAuth and redact failed API-key authentication', async (t) => {
@@ -27,7 +27,7 @@ test('Google account routes enforce ownership, relay OAuth and redact failed API
   const app = Fastify()
   app.addHook('preHandler', async (request) => { request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get() })
   registerErrorHandler(app)
-  registerAntigravityAccountRoutes(app, store, login)
+  registerHomeAccountRoutes(app, antigravityAccountRoutes(store, login))
   t.after(async () => { await login.closeAll(); await app.close(); sqlite.close(); await rm(root, { recursive: true, force: true }) })
   const wait = async (check: () => boolean) => {
     const until = Date.now() + 5000

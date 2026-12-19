@@ -7,9 +7,11 @@ import type {
   AgentModelsDto,
   AgentUsage,
   UsageResetOutcome,
+  ClaudeSessionDto,
   EditDiffDto,
   ProjectCommandsDto,
 } from '@sillage/protocol'
+import type { ZodType } from 'zod'
 import type { Config } from '../config.js'
 import type { EventLog } from '../events/event-log.js'
 import { ClaudeAdapter } from './claude/adapter.js'
@@ -34,6 +36,28 @@ export interface DescribeEditArgs {
   toolCallId: string
   cwd: string
   path: string
+}
+
+/**
+ * Sessions begun with a CLI outside Sillage, which `registerNativeSessionImportRoutes` lists for a
+ * project and adopts into conversations whose runner replays the native history
+ * (`AgentRunner.importHistory`).
+ */
+export interface NativeSessionSource {
+  /** Shape of the CLI's session IDs: an import URL carrying anything else is refused before the CLI runs. */
+  readonly sessionId: ZodType<string>
+  /**
+   * The CLI keeps its sessions in each account's home: the listing reads the account the request
+   * names and the adopted conversation keeps it. Otherwise every account of the instance shares one
+   * store, and the request's account is not even read.
+   */
+  readonly perAccount: boolean
+  /**
+   * Sessions kept for `workspace` and only there, newest first: one begun in another directory could
+   * not resume in this one. `home` is the folder the CLI keeps for the request's account, as
+   * `models` takes it; undefined for the CLI's own sign-in and whenever `perAccount` is false.
+   */
+  list(workspace: string, home: string | undefined): Promise<ClaudeSessionDto[]>
 }
 
 /** Single interface for everything CLIs provide (invariant I3). Other server code never branches by agent type: request adapters from registries. Add CLIs by implementing this interface and registering in `createAgentRegistry`, without changing routes, session managers or journals. */
@@ -73,6 +97,12 @@ export interface AgentAdapter {
   resolveDefaults(config: AgentConfig): Promise<AgentConfig>
   /** File effects reconstructed from native tool payloads. */
   describeEdit(args: DescribeEditArgs): EditDiffDto
+  /**
+   * Sessions begun with this CLI outside Sillage, offered for adoption; a CLI without it gets no
+   * import routes. Claude does not declare it: its import rebuilds the journal from the transcript
+   * without a runner and resyncs it later, in `routes/claude-sessions.ts`.
+   */
+  readonly nativeSessions?: NativeSessionSource
 }
 
 export class AgentRegistry {

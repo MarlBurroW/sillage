@@ -1,15 +1,17 @@
 import { AGENT_CAPABILITIES, type AgentConfig, type AgentModelsDto, type AgentUsage, type ProjectCommandsDto } from '@sillage/protocol'
+import { z } from 'zod'
 import type { Config } from '../../config.js'
 import { AcpClient } from '../acp/client.js'
 import { describeEdit } from '../acp/content.js'
 import { CliBinary } from '../cli-binary.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
-import { ForkError, type AgentAdapter, type DescribeEditArgs } from '../registry.js'
+import { ForkError, type AgentAdapter, type DescribeEditArgs, type NativeSessionSource } from '../registry.js'
 import type { AgentRunner, RunnerContext } from '../types.js'
 import { antigravityEnv, userAntigravityHome } from '../../antigravity-accounts/homes.js'
 import { AntigravityCatalog } from './catalog.js'
 import { antigravityArgs } from './launch.js'
 import { AntigravityRunner } from './runner.js'
+import { listAntigravitySessions } from './sessions.js'
 
 export class AntigravityAdapter implements AgentAdapter {
   readonly kind = 'antigravity' as const
@@ -43,5 +45,11 @@ export class AntigravityAdapter implements AgentAdapter {
   async resolveDefaults(config: AgentConfig): Promise<AgentConfig> { return config }
   describeEdit({ log, conversationId, toolCallId, cwd, path }: DescribeEditArgs) {
     return describeEdit(log.rawOfTool(conversationId, toolCallId).completed, cwd, path)
+  }
+  /** Sessions live in each account's home, so they belong to the account they were begun on. */
+  readonly nativeSessions: NativeSessionSource = {
+    sessionId: z.string().uuid(),
+    perAccount: true,
+    list: async (workspace, home) => (await listAntigravitySessions(await this.cli.executable(), workspace, home)).sessions,
   }
 }

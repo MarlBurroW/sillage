@@ -13,7 +13,7 @@ import { CodexAccountHomes } from '../src/codex-accounts/homes.js'
 import type { CodexLoginService } from '../src/codex-accounts/login.js'
 import { CodexAccountStore } from '../src/codex-accounts/store.js'
 import { registerErrorHandler } from '../src/http/errors.js'
-import { registerCodexAccountRoutes } from '../src/http/routes/codex-accounts.js'
+import { codexAccountRoutes, registerHomeAccountRoutes } from '../src/http/routes/home-accounts.js'
 
 async function harness(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-codex-accounts-'))
@@ -56,7 +56,7 @@ async function harness(t: TestContext) {
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
   })
   registerErrorHandler(app)
-  registerCodexAccountRoutes(app, store, login)
+  registerHomeAccountRoutes(app, codexAccountRoutes(store, login))
   t.after(() => app.close())
   return { dir, store, homes, app, calls }
 }

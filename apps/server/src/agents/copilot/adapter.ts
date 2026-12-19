@@ -1,13 +1,15 @@
 import { AGENT_CAPABILITIES, CLI_DEFAULT, type AgentConfig, type AgentModelsDto, type AgentUsage, type ProjectCommandsDto } from '@sillage/protocol'
 import { join } from 'node:path'
+import { z } from 'zod'
 import type { Config } from '../../config.js'
 import { describeEdit } from '../acp/content.js'
 import { CliBinary, probeVersion } from '../cli-binary.js'
-import { ForkError, type AgentAdapter, type DescribeEditArgs } from '../registry.js'
+import { ForkError, type AgentAdapter, type DescribeEditArgs, type NativeSessionSource } from '../registry.js'
 import type { AgentRunner, RunnerContext } from '../types.js'
 import { CopilotCatalog } from './catalog.js'
 import { COPILOT_ISOLATION_ENV, copilotProcessEnv } from './launch.js'
 import { CopilotRunner } from './runner.js'
+import { listCopilotSessions } from './sessions.js'
 import { copilotUsage, readObservedQuotas, saveObservedQuotas, type ObservedQuota } from './usage.js'
 
 export class CopilotAdapter implements AgentAdapter {
@@ -93,5 +95,15 @@ export class CopilotAdapter implements AgentAdapter {
 
   describeEdit({ log, conversationId, toolCallId, cwd, path }: DescribeEditArgs) {
     return describeEdit(log.rawOfTool(conversationId, toolCallId).completed, cwd, path)
+  }
+
+  /**
+   * Sessions started in a terminal belong to the machine's Copilot login, which every account of
+   * the instance shares: the listing reads no account's `COPILOT_HOME`.
+   */
+  readonly nativeSessions: NativeSessionSource = {
+    sessionId: z.string().uuid(),
+    perAccount: false,
+    list: async (workspace) => (await listCopilotSessions(await this.cli.executable(), workspace)).sessions,
   }
 }

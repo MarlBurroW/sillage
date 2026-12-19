@@ -123,7 +123,7 @@ test('versions : Sillage installe la 2.x et reconnaît encore la 1.x', () => {
 
 test('OpenCode 2 : sessions natives listées puis importées sans requête au modèle', async (t) => {
   const { adapter, cwd, binary, records } = await adapterFixture(t)
-  assert.deepEqual(await adapter.nativeSessions(cwd), [
+  assert.deepEqual(await adapter.nativeSessions.list(cwd, undefined), [
     // Not titled yet: named by its first prompt rather than its ID.
     { sessionId: 'ses_untitled', title: 'Draft the release notes', firstPrompt: 'Draft the release notes', gitBranch: null, lastModified: 18 },
     { sessionId: 'ses_native', title: 'Native work', firstPrompt: null, gitBranch: null, lastModified: 17 },

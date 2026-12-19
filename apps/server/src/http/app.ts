@@ -76,39 +76,22 @@ import { GitAccessRequests } from '../git-credentials/access-requests.js'
 import { registerClaudeAccountRoutes } from './routes/claude-accounts.js'
 import { registerClaudeSandboxRoutes } from './routes/claude-sandbox.js'
 import { ClaudeSandboxSupport } from '../agents/claude/sandbox-support.js'
-import { registerCodexAccountRoutes } from './routes/codex-accounts.js'
-import { registerGrokAccountRoutes } from './routes/grok-accounts.js'
-import { registerAntigravityAccountRoutes } from './routes/antigravity-accounts.js'
+import { registerAllHomeAccountRoutes } from './routes/home-accounts.js'
 import { CloneJobs } from '../clone-jobs.js'
 import { detach } from '../detach.js'
 import { GitHubRepoCatalog } from '../git-credentials/github.js'
 import type { GitCredentialStore } from '../git-credentials/store.js'
-import type { ClaudeAccountStore } from '../claude-accounts/store.js'
-import type { ClaudeLoginService } from '../claude-accounts/login.js'
 import { ClaudeHostStatus } from '../claude-accounts/host-status.js'
-import type { CodexAccountHomes } from '../codex-accounts/homes.js'
-import type { CodexLoginService } from '../codex-accounts/login.js'
-import type { CodexAccountStore } from '../codex-accounts/store.js'
-import type { GrokAccountHomes } from '../grok-accounts/homes.js'
-import type { AntigravityAccountHomes } from '../antigravity-accounts/homes.js'
-import type { GrokLoginService } from '../grok-accounts/login.js'
-import type { AntigravityLoginService } from '../antigravity-accounts/login.js'
-import type { GrokAccountStore } from '../grok-accounts/store.js'
-import type { CopilotAccountHomes } from '../copilot-accounts/homes.js'
-import type { CopilotLoginService } from '../copilot-accounts/login.js'
-import type { CopilotAccountStore } from '../copilot-accounts/store.js'
-import { registerCopilotAccountRoutes } from './routes/copilot-accounts.js'
+import type { AccountProviders } from '../agents/accounts.js'
+import type { AccountKits } from '../agents/account-kits.js'
 import { registerHostLoginRoutes } from './routes/host-logins.js'
 import { HostLogins } from '../host-logins.js'
 import { registerOpencodeProviderRoutes } from './routes/opencode-providers.js'
 import { OpencodeCustomProviders } from '../agents/opencode/custom-providers.js'
 import { OpencodeModelFilter } from '../agents/opencode/model-filter.js'
-import type { AntigravityAccountStore } from '../antigravity-accounts/store.js'
 import { registerAttachmentRoutes } from './routes/attachments.js'
 import { registerAuthRoutes } from './routes/auth.js'
-import { registerAntigravitySessionRoutes } from './routes/antigravity-sessions.js'
-import { registerOpencodeSessionRoutes } from './routes/opencode-sessions.js'
-import { registerCopilotSessionRoutes } from './routes/copilot-sessions.js'
+import { registerNativeSessionImportRoutes } from './routes/native-sessions.js'
 import { registerClaudeSessionRoutes } from './routes/claude-sessions.js'
 import { registerCardRoutes } from './routes/cards.js'
 import { registerTopicRoutes } from './routes/topics.js'
@@ -185,16 +168,8 @@ export async function buildApp(
   push: PushService,
   secrets: SecretStore,
   gitCredentials: GitCredentialStore,
-  claudeAccounts: ClaudeAccountStore,
-  claudeLogin: ClaudeLoginService,
-  codexAccounts: { store: CodexAccountStore; homes: CodexAccountHomes },
-  codexLogin: CodexLoginService,
-  grokAccounts: { store: GrokAccountStore; homes: GrokAccountHomes },
-  antigravityAccounts: { store: AntigravityAccountStore; homes: AntigravityAccountHomes },
-  grokLogin: GrokLoginService,
-  antigravityLogin: AntigravityLoginService,
-  copilotAccounts: { store: CopilotAccountStore; homes: CopilotAccountHomes },
-  copilotLogin: CopilotLoginService,
+  /** Every agent type's extra accounts, with the stores and logins their own routes need. */
+  accounts: AccountProviders<AccountKits>,
   webhooks: WebhookService,
   scheduler: Scheduler,
   relay: SessionRelay,
@@ -308,9 +283,7 @@ export async function buildApp(
   registerCheckpointRoutes(app, ctx, sessions)
   registerSessionMessageRoutes(app, ctx, relay)
   registerClaudeSessionRoutes(app, ctx, log, sessions, registry)
-  registerAntigravitySessionRoutes(app, ctx, sessions, registry)
-  registerOpencodeSessionRoutes(app, ctx, sessions, registry)
-  registerCopilotSessionRoutes(app, ctx, sessions, registry)
+  registerNativeSessionImportRoutes(app, ctx, sessions, registry)
   registerFsRoutes(app, ctx)
   const cliInstaller = new CliInstaller(ctx.config.paths.agents, {
     acquire: async (kind) => {
@@ -350,21 +323,11 @@ export async function buildApp(
     ctx,
     registry,
     cliInstaller,
-    claudeAccounts,
-    codexAccounts,
-    grokAccounts,
-    antigravityAccounts,
-    copilotAccounts,
+    accounts,
     prices,
     quotas,
   )
-  registerQuotaRoutes(app, ctx, quotas, {
-    claude: claudeAccounts,
-    codex: codexAccounts.store,
-    grok: grokAccounts.store,
-    copilot: copilotAccounts.store,
-    antigravity: antigravityAccounts.store,
-  })
+  registerQuotaRoutes(app, ctx, quotas, accounts)
   registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions }, oauth)
   await registerMcpOAuthRoutes(app, ctx, oauth, secrets, (serverId) => sessions.reloadMcpServer(serverId))
   // Sources read the library to install skills; the library reads source catalogs
@@ -389,15 +352,13 @@ export async function buildApp(
   app.addHook('onReady', async () => { claudeHostStatus.start(app.log) })
   app.addHook('onClose', async () => { claudeHostStatus.stop() })
   // A renewed host sign-in must show at once, not after the five-minute cache.
-  claudeLogin.onHostSignedIn(async () => { await claudeHostStatus.read(true) })
-  registerClaudeAccountRoutes(app, claudeAccounts, claudeLogin, claudeHostStatus)
+  const claude = accounts.kits.claude
+  claude.login.onHostSignedIn(async () => { await claudeHostStatus.read(true) })
+  registerClaudeAccountRoutes(app, claude.store, claude.login, claudeHostStatus)
   // Disabled Claude launches nothing, a sandbox check included.
   registerClaudeSandboxRoutes(app, ctx.config.agents.claude.enabled ? new ClaudeSandboxSupport(() => registry.adapter('claude').cli.executable()) : null)
-  registerCodexAccountRoutes(app, codexAccounts.store, codexLogin)
-  registerGrokAccountRoutes(app, grokAccounts.store, grokLogin)
-  registerAntigravityAccountRoutes(app, antigravityAccounts.store, antigravityLogin)
-  registerCopilotAccountRoutes(app, copilotAccounts.store, copilotLogin)
-  registerHostLoginRoutes(app, new HostLogins({ codex: codexLogin, grok: grokLogin, copilot: copilotLogin }))
+  registerAllHomeAccountRoutes(app, accounts.kits)
+  registerHostLoginRoutes(app, HostLogins.of(accounts))
   const opencode = registry.adapter('opencode') as OpencodeAdapter
   const opencodeCustomProviders = new OpencodeCustomProviders(ctx.db, () => {
     opencode.providers.reset()

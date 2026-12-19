@@ -15,7 +15,7 @@ import { CopilotAccountHomes, copilotIdentity } from '../src/copilot-accounts/ho
 import { CopilotLoginService } from '../src/copilot-accounts/login.js'
 import { CopilotAccountStore } from '../src/copilot-accounts/store.js'
 import { registerErrorHandler } from '../src/http/errors.js'
-import { registerCopilotAccountRoutes } from '../src/http/routes/copilot-accounts.js'
+import { copilotAccountRoutes, registerHomeAccountRoutes } from '../src/http/routes/home-accounts.js'
 import { registerHostLoginRoutes } from '../src/http/routes/host-logins.js'
 import { HOST_LOGIN_KEY, HostLogins } from '../src/host-logins.js'
 
@@ -149,7 +149,7 @@ test('Copilot account routes: per user, unique labels, sign-in and sign-out', as
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
   })
   registerErrorHandler(app)
-  registerCopilotAccountRoutes(app, store, login)
+  registerHomeAccountRoutes(app, copilotAccountRoutes(store, login))
 
   const created = await app.inject({ method: 'POST', url: '/api/copilot-accounts', payload: { label: ' Work ' } })
   assert.equal(created.statusCode, 201)

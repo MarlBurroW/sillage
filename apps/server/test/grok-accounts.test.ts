@@ -15,7 +15,7 @@ import { GrokAccountHomes } from '../src/grok-accounts/homes.js'
 import { GrokLoginService } from '../src/grok-accounts/login.js'
 import { GrokAccountStore } from '../src/grok-accounts/store.js'
 import { registerErrorHandler } from '../src/http/errors.js'
-import { registerGrokAccountRoutes } from '../src/http/routes/grok-accounts.js'
+import { grokAccountRoutes, registerHomeAccountRoutes } from '../src/http/routes/home-accounts.js'
 
 async function harness(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-grok-accounts-'))
@@ -138,7 +138,7 @@ test('routes des comptes Grok : par utilisateur, libellés uniques, aucune clé 
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
   })
   registerErrorHandler(app)
-  registerGrokAccountRoutes(app, store, login)
+  registerHomeAccountRoutes(app, grokAccountRoutes(store, login))
   t.after(() => app.close())
 
   const created = await app.inject({ method: 'POST', url: '/api/grok-accounts', payload: { label: ' Boulot ' } })

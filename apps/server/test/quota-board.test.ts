@@ -8,7 +8,10 @@ import Fastify from 'fastify'
 import { conversations, openDatabase, projects, runMigrations, users, type UserRow } from '@sillage/db'
 import type { AgentUsage, QuotasDto, SillageEvent } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
-import { registerQuotaRoutes, type QuotaAccountStores } from '../src/http/routes/quotas.js'
+import { registerQuotaRoutes } from '../src/http/routes/quotas.js'
+import { AccountProviders, HomeAccountProvider } from '../src/agents/accounts.js'
+import { ANTIGRAVITY_ACCOUNT_RULES, CODEX_ACCOUNT_RULES, COPILOT_ACCOUNT_RULES, GROK_ACCOUNT_RULES } from '../src/agents/account-kits.js'
+import { ClaudeAccountProvider } from '../src/claude-accounts/provider.js'
 import type { AppContext } from '../src/http/context.js'
 import { QuotaBoard } from '../src/quotas/board.js'
 
@@ -123,11 +126,19 @@ test('the route lists the CLI logins and only the asker’s own subscriptions', 
     claude: { list: (ownerId: string) => claude.filter((account) => account.ownerId === ownerId) },
     codex: { list: (ownerId: string) => codex.filter((account) => account.ownerId === ownerId) },
     grok: none, copilot: none, antigravity: none,
-  } as unknown as QuotaAccountStores
+  } as unknown as Record<'claude' | 'codex' | 'grok' | 'copilot' | 'antigravity', never>
+  const kit = (store: never) => ({ store, homes: {} as never, login: null })
+  const accounts = new AccountProviders({
+    claude: new ClaudeAccountProvider(stores.claude, {} as never),
+    codex: new HomeAccountProvider(CODEX_ACCOUNT_RULES, kit(stores.codex)),
+    grok: new HomeAccountProvider(GROK_ACCOUNT_RULES, kit(stores.grok)),
+    copilot: new HomeAccountProvider(COPILOT_ACCOUNT_RULES, kit(stores.copilot)),
+    antigravity: new HomeAccountProvider(ANTIGRAVITY_ACCOUNT_RULES, kit(stores.antigravity)),
+  })
   const agents = { claude: { enabled: true }, codex: { enabled: true }, copilot: { enabled: false }, grok: { enabled: false }, antigravity: { enabled: false }, opencode: { enabled: true } }
   const app = Fastify()
   app.addHook('onRequest', async (request) => { request.user = owner })
-  registerQuotaRoutes(app, { db, config: { agents } } as unknown as AppContext, board, stores)
+  registerQuotaRoutes(app, { db, config: { agents } } as unknown as AppContext, board, accounts)
   t.after(() => app.close())
 
   const { subjects } = (await app.inject({ method: 'GET', url: '/api/quotas' })).json<QuotasDto>()

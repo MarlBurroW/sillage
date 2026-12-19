@@ -13,6 +13,7 @@ import {
   AGENT_CAPABILITIES,
   AUTO_REVIEW_ALLOWED_NOTICE,
   AUTO_REVIEW_DENIED_NOTICE,
+  configAccount,
   type AgentConfig,
   type AgentKind,
   type BackgroundTaskOutput,
@@ -25,15 +26,7 @@ import type { AgentRegistry } from '../agents/registry.js'
 import { adoptSessionTitle } from '../conversations/title.js'
 import { checkpointBeforeProjectMove } from '../conversations/project-transfer.js'
 import type { SecretStore } from '../secrets/store.js'
-import type { ClaudeAccountStore } from '../claude-accounts/store.js'
-import type { CodexAccountHomes } from '../codex-accounts/homes.js'
-import type { CodexAccountStore } from '../codex-accounts/store.js'
-import type { GrokAccountHomes } from '../grok-accounts/homes.js'
-import type { AntigravityAccountHomes } from '../antigravity-accounts/homes.js'
-import type { GrokAccountStore } from '../grok-accounts/store.js'
-import type { CopilotAccountHomes } from '../copilot-accounts/homes.js'
-import type { CopilotAccountStore } from '../copilot-accounts/store.js'
-import type { AntigravityAccountStore } from '../antigravity-accounts/store.js'
+import type { AccountProviders } from '../agents/accounts.js'
 import type {
   ElicitationAnswer,
   OutgoingAttachment,
@@ -128,11 +121,8 @@ export class SessionManager {
     config: Config,
     private readonly registry: AgentRegistry,
     secrets: SecretStore,
-    claudeAccounts: ClaudeAccountStore,
-    codexAccounts: { store: CodexAccountStore; homes: CodexAccountHomes },
-    grokAccounts: { store: GrokAccountStore; homes: GrokAccountHomes },
-    antigravityAccounts: { store: AntigravityAccountStore; homes: AntigravityAccountHomes },
-    copilotAccounts: { store: CopilotAccountStore; homes: CopilotAccountHomes },
+    /** Every agent type's extra accounts: what a session's account resolves to. */
+    accounts: AccountProviders,
     /** Absent in tests that do not look at consumption. */
     usage: TurnUsageRecorder | null = null,
     /** Prices status pushes' cost like list rows; absent in tests, where pushes carry none. */
@@ -140,7 +130,7 @@ export class SessionManager {
   ) {
     this.statusBus.setMaxListeners(200)
     this.cliGate = new CliGate(registry)
-    this.accounts = new SessionAccounts(log, claudeAccounts, codexAccounts, grokAccounts, antigravityAccounts, copilotAccounts)
+    this.accounts = new SessionAccounts(log, accounts)
     this.queue = new MessageQueue(db, log)
     this.pool = new RunnerPool(db, log, config, registry, usage, {
       isQuiescent: (conversationId) => this.isQuiescent(conversationId),
@@ -509,16 +499,9 @@ export class SessionManager {
     return this.queue.cancel(conversationId, queueId)
   }
 
-  antigravityHome(userId: string, accountId: string | null): string | undefined {
-    return this.accounts.antigravityHome(userId, accountId)
-  }
-
-  codexHome(userId: string, accountId: string | null): string | undefined {
-    return this.accounts.codexHome(userId, accountId)
-  }
-
-  grokHome(userId: string, accountId: string | null): string | undefined {
-    return this.accounts.grokHome(userId, accountId)
+  /** Home an extra account keeps for its CLI, undefined for the CLI's own sign-in; 404 for an account the person has not signed in. */
+  accountHome(agent: AgentKind, userId: string, accountId: string | null): string | undefined {
+    return this.accounts.home(agent, userId, accountId)
   }
 
   /** Catalog for the account the configuration names: plans differ in which models they list. */
@@ -544,10 +527,10 @@ export class SessionManager {
    * costs nothing. Busy ones keep running, as `releaseRunner` decides; a turn they fail is resent
    * by the user.
    */
-  async releaseHostRunners(agent: 'claude' | 'codex' | 'grok' | 'copilot'): Promise<void> {
+  async releaseHostRunners(agent: AgentKind): Promise<void> {
     for (const [id, managed] of [...this.runners]) {
       const config = managed.runner.appliedConfig
-      if (config.agent !== agent || config.account) continue
+      if (config.agent !== agent || configAccount(config)) continue
       await this.releaseRunner(id).catch(() => false)
     }
   }

@@ -6,18 +6,9 @@ import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RE
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
 import type { AgentAdapter, AgentRegistry } from '../../agents/registry.js'
-import { claudeCredential } from '../../agents/claude/credential.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
 import type { QuotaBoard } from '../../quotas/board.js'
-import type { ClaudeAccountStore } from '../../claude-accounts/store.js'
-import type { CodexAccountHomes } from '../../codex-accounts/homes.js'
-import type { CodexAccountStore } from '../../codex-accounts/store.js'
-import type { GrokAccountHomes } from '../../grok-accounts/homes.js'
-import type { AntigravityAccountHomes } from '../../antigravity-accounts/homes.js'
-import type { GrokAccountStore } from '../../grok-accounts/store.js'
-import type { CopilotAccountHomes } from '../../copilot-accounts/homes.js'
-import type { CopilotAccountStore } from '../../copilot-accounts/store.js'
-import type { AntigravityAccountStore } from '../../antigravity-accounts/store.js'
+import type { AccountProviders } from '../../agents/accounts.js'
 import { assertWorkingDirectory, projectCwd } from '../../workspace.js'
 import { bringForwardUsageLimitResumes } from '../../usage-limits/resume-service.js'
 import type { AppContext } from '../context.js'
@@ -49,11 +40,7 @@ export function registerAgentRoutes(
   ctx: AppContext,
   registry: AgentRegistry,
   installer: CliInstaller,
-  claudeAccounts: ClaudeAccountStore,
-  codexAccounts: { store: CodexAccountStore; homes: CodexAccountHomes },
-  grokAccounts: { store: GrokAccountStore; homes: GrokAccountHomes },
-  antigravityAccounts: { store: AntigravityAccountStore; homes: AntigravityAccountHomes },
-  copilotAccounts: { store: CopilotAccountStore; homes: CopilotAccountHomes },
+  accounts: AccountProviders,
   /** Absent in tests that do not look at prices: models are then listed as the CLI reports them. */
   prices: PriceCatalog | null = null,
   /** Told every read, so the wall's quotas need not read again. Absent in tests that do not look. */
@@ -61,30 +48,8 @@ export function registerAgentRoutes(
 ): void {
   /** CLI names come from requests: unknown names return 404 rather than silently defaulting. */
   /** Resolves additional account references with their owner: browser-provided IDs belonging to someone else must reveal neither tokens nor usage. Null for unknown accounts or CLIs without accounts. */
-  const accountCredential = (agent: string, userId: string, accountId: string): string | null => {
-    if (agent === 'claude') {
-      // Kind and token together: the catalog probes under either, the usage probe only under tokens.
-      const resolved = claudeAccounts.resolveToken(userId, accountId)
-      return resolved ? claudeCredential(resolved.kind, resolved.token) : null
-    }
-    if (agent === 'codex') {
-      const account = codexAccounts.store.find(userId, accountId)
-      return account && account.status === 'ready' ? codexAccounts.homes.ensure(accountId) : null
-    }
-    if (agent === 'grok') {
-      const account = grokAccounts.store.find(userId, accountId)
-      return account && account.status === 'ready' ? grokAccounts.homes.ensure(accountId) : null
-    }
-    if (agent === 'copilot') {
-      const account = copilotAccounts.store.find(userId, accountId)
-      return account && account.status === 'ready' ? copilotAccounts.homes.ensure(accountId) : null
-    }
-    if (agent === 'antigravity') {
-      const account = antigravityAccounts.store.find(userId, accountId)
-      return account && account.status === 'ready' ? antigravityAccounts.homes.ensure(accountId) : null
-    }
-    return null
-  }
+  const accountCredential = (agent: AgentKind, userId: string, accountId: string): string | null =>
+    accounts.get(agent).credential(userId, accountId)
   const resolveAdapter = (agent: string): AgentAdapter => {
     const adapter = registry.find(agent)
     if (!adapter) throw new HttpError(404, 'unknown_agent', 'Unknown CLI: {agent}.', { agent })

@@ -57,20 +57,9 @@ import { SessionRelay } from './sessions/session-relay.js'
 import { GitCredentialStore } from './git-credentials/store.js'
 import { installCredentialLauncher } from './git-credential/helper.js'
 import { upgradeCredentialHelpers } from './git-credential/migrate.js'
-import { ClaudeAccountStore } from './claude-accounts/store.js'
-import { ClaudeLoginService } from './claude-accounts/login.js'
-import { CodexAccountHomes } from './codex-accounts/homes.js'
-import { CodexLoginService } from './codex-accounts/login.js'
-import { CodexAccountStore } from './codex-accounts/store.js'
-import { GrokAccountHomes } from './grok-accounts/homes.js'
-import { AntigravityAccountHomes, userAntigravityHome } from './antigravity-accounts/homes.js'
-import { GrokLoginService } from './grok-accounts/login.js'
-import { AntigravityLoginService } from './antigravity-accounts/login.js'
-import { GrokAccountStore } from './grok-accounts/store.js'
-import { AntigravityAccountStore } from './antigravity-accounts/store.js'
-import { CopilotAccountHomes } from './copilot-accounts/homes.js'
-import { CopilotLoginService } from './copilot-accounts/login.js'
-import { CopilotAccountStore } from './copilot-accounts/store.js'
+import { userAntigravityHome } from './antigravity-accounts/homes.js'
+import { AccountProviders } from './agents/accounts.js'
+import { createAccountKits } from './agents/account-kits.js'
 import { McpOAuthService } from './mcp-oauth/service.js'
 import { loadOrCreateKey } from './secrets/cipher.js'
 import { SecretStore } from './secrets/store.js'
@@ -142,27 +131,22 @@ async function main(): Promise<void> {
   // Second Claude logins once kept here for usage gauges are unused now that the account
   // token reads usage itself: remove their credentials rather than leave refresh tokens behind.
   rmSync(config.paths.claudeAccounts, { recursive: true, force: true })
-  const claudeAccounts = new ClaudeAccountStore(db, encryptionKey)
-  // Guided login drives the CLI resolved identically to conversations.
-  const claudeLogin = new ClaudeLoginService(claudeAccounts, () => registry.adapter('claude').cli.executable())
-  const codexAccounts = { store: new CodexAccountStore(db), homes: new CodexAccountHomes(config.paths.codexAccounts) }
-  // Codex account login starts the CLI app-server using conversation resolution:
+  // Every agent type's extra accounts. Logins drive the CLI resolved as conversations do:
   // Sillage-managed binaries take precedence over PATH binaries.
-  const codexLogin = new CodexLoginService(codexAccounts.homes, codexAccounts.store, () => registry.adapter('codex').cli.executable())
-  const grokAccounts = { store: new GrokAccountStore(db), homes: new GrokAccountHomes(config.paths.grokAccounts) }
-  const antigravityStore = new AntigravityAccountStore(db)
-  const antigravityAccounts = { store: antigravityStore, homes: new AntigravityAccountHomes(config.paths.antigravityAccounts, (id) => antigravityStore.ownerOf(id)) }
-  const grokLogin = new GrokLoginService(grokAccounts.homes, grokAccounts.store, () => registry.adapter('grok').cli.executable())
-  const copilotAccounts = { store: new CopilotAccountStore(db), homes: new CopilotAccountHomes(config.paths.copilotAccounts) }
-  const copilotLogin = new CopilotLoginService(copilotAccounts.homes, copilotAccounts.store, () => registry.adapter('copilot').cli.executable())
+  const accounts = new AccountProviders(createAccountKits({
+    db,
+    key: encryptionKey,
+    paths: config.paths,
+    executable: (agent) => registry.adapter(agent).cli.executable(),
+    // Called once a sign-in changes, long after `sessions` exists.
+    stopAntigravityAccount: (accountId): Promise<void> => sessions.stopAntigravityAccount(accountId),
+  }))
   // What each turn consumed, and the public prices the dashboard applies to it.
   const turnUsage = new TurnUsageRecorder(db, undefined, { accounts: config.paths.antigravityAccounts, user: userAntigravityHome() })
   const prices = new PriceCatalog(db)
-  const sessions = new SessionManager(db, log, config, registry, secrets, claudeAccounts, codexAccounts, grokAccounts, antigravityAccounts, copilotAccounts, turnUsage, prices)
-  claudeLogin.onHostSignedIn(() => sessions.releaseHostRunners('claude'))
-  codexLogin.onHostSignedIn(() => sessions.releaseHostRunners('codex'))
-  grokLogin.onHostSignedIn(() => sessions.releaseHostRunners('grok'))
-  copilotLogin.onHostSignedIn(() => sessions.releaseHostRunners('copilot'))
+  const sessions = new SessionManager(db, log, config, registry, secrets, accounts, turnUsage, prices)
+  // A renewed host sign-in restarts the idle sessions still running on the old one.
+  for (const provider of accounts.all()) provider.login?.onHostSignedIn?.(() => sessions.releaseHostRunners(provider.agent))
   // Agent browsers (tool family `browser`): launched on the agent's first use, closed when idle.
   const browsers = new BrowserManager(db, config)
   detach(browsers.recover(), 'browser recovery')
@@ -182,7 +166,6 @@ async function main(): Promise<void> {
   sessions.setGitCredentials(gitCredentials)
   // Dev-server previews on their own loopback listener (Server only; Desktop opens ports directly).
   const previews = INSTANCE_PROFILE === 'desktop' ? null : new PreviewService(db, config)
-  const antigravityLogin = new AntigravityLoginService(antigravityAccounts.homes, antigravityAccounts.store, () => registry.adapter('antigravity').cli.executable(), (id) => sessions.stopAntigravityAccount(id))
   const attachments = new AttachmentStore(db, config.paths.attachments, conversationOutputsRoot(config.paths.data), mockupsRoot(config.paths.data), browserOutputRoot(config.paths.data))
   const mockups = new MockupStore(db, config.paths.data)
   log.subscribeAll((entry) => mockups.observe(entry))
@@ -275,16 +258,7 @@ async function main(): Promise<void> {
     push,
     secrets,
     gitCredentials,
-    claudeAccounts,
-    claudeLogin,
-    codexAccounts,
-    codexLogin,
-    grokAccounts,
-    antigravityAccounts,
-    grokLogin,
-    antigravityLogin,
-    copilotAccounts,
-    copilotLogin,
+    accounts,
     webhooks,
     scheduler,
     relay,
@@ -429,10 +403,7 @@ async function main(): Promise<void> {
     }
     // Ended through a signal or a restart, a sign-in still waiting (`grok login --device-auth`
     // ignores stdin) would outlive the daemon on Desktop or launchd, its half-made account home left.
-    for (const [name, login] of [['claudeLogin', claudeLogin], ['codexLogin', codexLogin], ['grokLogin', grokLogin],
-      ['antigravityLogin', antigravityLogin], ['copilotLogin', copilotLogin]] as const) {
-      await step(name, () => login.closeAll())
-    }
+    await step('accountLogins', () => accounts.closeAll())
     // Together: sessions slow to stop must not leave browsers to the deadline, their profiles unsaved.
     await Promise.all([step('sessions', () => sessions.stopAll()), step('browsers', () => browsers.shutdown())])
     await step('terminals', () => terminals.shutdown())

@@ -8,7 +8,6 @@ import {
   type AgentModelDto,
   type AgentModelsDto,
   type AgentUsage,
-  type ClaudeSessionDto,
   type EditDiffDto,
   type OpencodeProviderModelsDto,
   type OpencodeShownModels,
@@ -16,10 +15,11 @@ import {
 } from '@sillage/protocol'
 import type { Message, Session } from '@sillage/opencode-bindings'
 import type { MessageInfo, SessionInfo } from '@sillage/opencode-bindings/v2'
+import { z } from 'zod'
 import type { Config } from '../../config.js'
 import type { EventLog } from '../../events/event-log.js'
 import { CliBinary, resolveBinary } from '../cli-binary.js'
-import { ForkError, type AgentAdapter, type DescribeEditArgs, type ForkTarget } from '../registry.js'
+import { ForkError, type AgentAdapter, type DescribeEditArgs, type ForkTarget, type NativeSessionSource } from '../registry.js'
 import type { AgentRunner, RunnerContext } from '../types.js'
 import { OpencodeCatalog } from './model-catalog.js'
 import { offeredListing, providerModels } from './model-filter.js'
@@ -174,9 +174,12 @@ export class OpencodeAdapter implements AgentAdapter {
   /**
    * Root sessions OpenCode keeps for a directory, newest first, for adoption into Sillage. 2.x
    * only: it stores structured history the runner can replay; on 1.x the list stays empty.
+   * OpenCode has no Sillage accounts.
    */
-  async nativeSessions(cwd: string): Promise<ClaudeSessionDto[]> {
-    return withProbeServer(await this.cli.executable(), cwd, async (server, generation) => {
+  readonly nativeSessions: NativeSessionSource = {
+    sessionId: z.string().regex(/^ses_[A-Za-z0-9]+$/),
+    perAccount: false,
+    list: async (cwd) => withProbeServer(await this.cli.executable(), cwd, async (server, generation) => {
       if (generation !== 2) return []
       const query = new URLSearchParams({ directory: cwd, parentID: 'null', archived: 'false', order: 'desc', limit: '100' })
       const { data } = await server.get<{ data: SessionInfo[] }>(`/api/session?${query}`)
@@ -193,7 +196,7 @@ export class OpencodeAdapter implements AgentAdapter {
           lastModified: session.time.updated,
         }
       }))
-    })
+    }),
   }
 
   async models(_credential?: string, force = false): Promise<AgentModelsDto> {

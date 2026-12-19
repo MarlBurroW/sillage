@@ -56,7 +56,7 @@ export class OpencodeRunnerSwitch implements AgentRunner {
 
   /**
    * Adopting a native session needs the 2.x server, which keeps structured history. 1.x lists no
-   * sessions to adopt (see opencode-sessions route), so reaching here on 1.x is a misuse.
+   * sessions to adopt (see `OpencodeAdapter.nativeSessions`), so reaching here on 1.x is a misuse.
    */
   async importHistory(): Promise<void> {
     if ((await opencodeGeneration(this.ctx.binary)) !== 2) throw new Error('Importing an OpenCode session requires OpenCode 2.')

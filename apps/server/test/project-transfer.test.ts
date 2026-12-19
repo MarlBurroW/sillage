@@ -61,7 +61,7 @@ async function harness(t: TestContext) {
     },
   } as unknown as AgentAdapter)))
   const log = new EventLog(db)
-  const manager = () => makeSessionManager({ db, log, config, registry, antigravityAccounts: { homes: { sessions: () => join(root, 'antigravity') } } as never })
+  const manager = () => makeSessionManager({ db, log, config, registry })
   const sessions = manager()
   const create = (id = 'session', userId = 'owner', agent = 'codex' as typeof agentKindSchema.options[number]) => {
     db.insert(conversations).values({ id, projectId: 'source', userId, agent, config: JSON.stringify(defaultConfigFor(agent)), title: id, status: 'idle', createdAt: 1, updatedAt: 1 }).run()

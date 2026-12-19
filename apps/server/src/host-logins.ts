@@ -1,4 +1,5 @@
-import type { DeviceLoginStatusDto, HostLoginAgent, HostLoginDto } from '@sillage/protocol'
+import { HOST_LOGIN_AGENTS, type DeviceLoginStatusDto, type HostLoginAgent, type HostLoginDto } from '@sillage/protocol'
+import type { AccountProviders } from './agents/accounts.js'
 
 /**
  * Key under which a login service tracks the host sign-in next to its accounts. Account ids are
@@ -31,6 +32,16 @@ export class HostSignInListeners {
 /** Host sign-in of every CLI that has one, for the routes. */
 export class HostLogins {
   constructor(private readonly providers: Record<HostLoginAgent, HostLoginProvider>) {}
+
+  /** From the account providers: each CLI the protocol lists renews its sign-in through its login service. */
+  static of(accounts: AccountProviders): HostLogins {
+    const providers = Object.fromEntries(HOST_LOGIN_AGENTS.map((agent) => {
+      const login = accounts.get(agent).hostLogin
+      if (!login) throw new Error(`The CLI "${agent}" has no host sign-in to renew.`)
+      return [agent, login]
+    }))
+    return new HostLogins(providers as Record<HostLoginAgent, HostLoginProvider>)
+  }
 
   async read(agent: HostLoginAgent): Promise<HostLoginDto> {
     const provider = this.providers[agent]

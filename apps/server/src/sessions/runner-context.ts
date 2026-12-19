@@ -229,9 +229,9 @@ export class RunnerContextFactory {
       accountSignedOut: async () => {
         if (config.agent !== 'antigravity') return
         if (config.account) await this.hooks.stopAntigravityAccount(config.account, conversationId)
-        const home = this.accounts.antigravityHome(conversation.userId, config.account) ?? userAntigravityHome()
+        const home = this.accounts.home('antigravity', conversation.userId, config.account) ?? userAntigravityHome()
         await logoutAntigravity(await adapter.cli.executable(), home)
-        if (config.account) this.accounts.antigravityAccounts.store.setIdentity(config.account, { authMode: null, email: null, plan: null })
+        if (config.account) this.accounts.signedOut('antigravity', config.account)
       },
       processEnv: {
         ...processOrigins(this.config.paths.data).environment(conversation.projectId, conversationId, conversation.projectId === null ? conversation.userId : undefined),
