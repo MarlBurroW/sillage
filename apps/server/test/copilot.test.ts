@@ -830,7 +830,12 @@ test('Copilot interrupts the turn through session/cancel', async (t) => {
 test('Copilot quota comes from what each model call reports', async (t) => {
   // A plan billed in premium requests, as the CLI's schema describes it.
   const quota = { premium_interactions: { entitlementRequests: 300, usedRequests: 285, resetDate: '2026-12-01T00:00:00.000Z', overageAllowedWithExhaustedQuota: false }, chat: { isUnlimitedEntitlement: true, entitlementRequests: 0, usedRequests: 12 }, completions: { hasQuota: false } }
-  assert.deepEqual(copilotUsage(null), { agent: 'copilot', plan: null, limitsAvailable: false, windows: [], credits: null, fetchedAt: copilotUsage(null).fetchedAt })
+  // Nothing observed yet: read now. One call, timed from both sides; two calls could straddle a
+  // millisecond.
+  const before = Date.now()
+  const unread = copilotUsage(null)
+  assert.ok(unread.fetchedAt >= before && unread.fetchedAt <= Date.now(), String(unread.fetchedAt))
+  assert.deepEqual({ ...unread, fetchedAt: 0 }, { agent: 'copilot', plan: null, limitsAvailable: false, windows: [], credits: null, fetchedAt: 0 })
   assert.deepEqual(copilotUsage({ quota, credits: false, at: 42 }), { agent: 'copilot', plan: null, limitsAvailable: true, windows: [{ id: 'premium_interactions', label: 'Premium requests', utilization: 0.95, resetsAt: Date.parse('2026-12-01T00:00:00.000Z') }], credits: null, fetchedAt: 42 })
   // A full quota warns; only a refused request stops the account.
   const full = quotaLimit({ premium_interactions: { entitlementRequests: 300, usedRequests: 320, resetDate: '2026-12-01T00:00:00.000Z' } })!
