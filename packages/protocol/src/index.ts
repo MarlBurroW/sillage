@@ -1,6 +1,7 @@
 export * from './events.js'
 export * from './turn-outcome.js'
 export * from './agent-config.js'
+export * from './config-descriptors.js'
 export * from './capabilities.js'
 export * from './cli-versions.js'
 export * from './tools.js'

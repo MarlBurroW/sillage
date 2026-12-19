@@ -1,6 +1,7 @@
 import type { ApiTokenRow, ProjectRow } from '@sillage/db'
 import {
   EFFORT_FIELD,
+  effortOf,
   hasBudgetCap,
   mergeAgentConfig,
   parseAgentConfig,
@@ -73,7 +74,7 @@ export async function resolveTaskConfig(
       })
     }
     override[effortField] = effort
-  } else if (requestedModel && model?.defaultEffort && !model.efforts.some((entry) => entry.value === (modelConfig as unknown as Record<string, unknown>)[effortField])) {
+  } else if (requestedModel && model?.defaultEffort && !model.efforts.some((entry) => entry.value === effortOf(modelConfig))) {
     override[effortField] = model.defaultEffort
   }
   let merged: AgentConfig

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { agentConfigSchema, type AgentConfig } from './agent-config.js'
 import { MAX_ATTACHMENTS_PER_MESSAGE, VIEWABLE_IMAGE_TYPES, VIEWABLE_MEDIA_TYPES, isAudioType } from './api.js'
+import { effortOf } from './config-descriptors.js'
 import type { ModelListPrice } from './consumption.js'
 import type { AgentKind } from './events.js'
 import { MAX_CHECK_SCRIPT_CHARS, checkScriptSchema, checkTimeoutSchema, DEFAULT_CHECK_TIMEOUT_SECONDS } from './schedules.js'
@@ -371,24 +372,9 @@ export interface BenchmarkDto {
   runs: BenchmarkRunDto[]
 }
 
-/** The effort field differs per CLI; benchmarks only need to display it. Null when the CLI has none set. */
-export function variantEffort(config: AgentConfig): string | null {
-  switch (config.agent) {
-    case 'claude':
-      return config.effort
-    case 'opencode':
-      return config.variant || null
-    case 'codex':
-    case 'grok':
-    case 'antigravity':
-    case 'copilot':
-      return config.reasoningEffort || null
-  }
-}
-
 /** Default label: what distinguishes variants in practice, without repeating the CLI shown by its icon. */
 export function defaultVariantLabel(config: AgentConfig): string {
-  const effort = variantEffort(config)
+  const effort = effortOf(config)
   const model = config.model || 'default'
   return effort ? `${model} · ${effort}` : model
 }
@@ -432,13 +418,13 @@ export function variantDisplayLabel(
 ): string {
   if (isCustomVariantLabel(variant)) return variant.label
   if (!publicName) return technicalLabel
-  const effort = variantEffort(variant.config)
+  const effort = effortOf(variant.config)
   return effortsDiffer && effort ? `${shortModelName(publicName)} · ${effort}` : shortModelName(publicName)
 }
 
 /** Whether a lineup mixes efforts, which is when names must carry them. */
 export function lineupEffortsDiffer(configs: AgentConfig[]): boolean {
-  return new Set(configs.map((config) => variantEffort(config) ?? '')).size > 1
+  return new Set(configs.map(effortOf)).size > 1
 }
 
 /**

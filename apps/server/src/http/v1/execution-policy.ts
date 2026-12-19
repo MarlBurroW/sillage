@@ -1,5 +1,5 @@
 import type { ApiTokenRow } from '@sillage/db'
-import { EFFORT_FIELD, hasBudgetCap, isPermissiveConfig, type AgentConfig, type AgentKind, type AgentModelDto, type ApiExecutionPolicy } from '@sillage/protocol'
+import { effortOf, hasBudgetCap, isPermissiveConfig, type AgentConfig, type AgentKind, type AgentModelDto, type ApiExecutionPolicy } from '@sillage/protocol'
 import { readExecutionPolicy } from '../../auth/api-tokens.js'
 import { forbidden } from '../errors.js'
 
@@ -19,10 +19,10 @@ export function assertExecutionAllowed(policy: ApiExecutionPolicy | null, config
       model: config.model || '(CLI default)', allowed: rule.models.join(', '),
     })
   }
-  const effort = (config as unknown as Record<string, unknown>)[EFFORT_FIELD[config.agent]]
-  if (rule.efforts && !rule.efforts.includes(String(effort))) {
+  const effort = effortOf(config)
+  if (rule.efforts && !rule.efforts.includes(effort)) {
     throw forbidden('token_effort_denied', 'Effort {effort} is not allowed by this token. Allowed: {allowed}.', {
-      effort: String(effort || '(CLI default)'), allowed: rule.efforts.join(', '),
+      effort: effort || '(CLI default)', allowed: rule.efforts.join(', '),
     })
   }
   if (checkBudget && hasBudgetCap(config) && rule.maxBudgetUsd !== null &&

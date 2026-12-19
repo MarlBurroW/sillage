@@ -1,0 +1,127 @@
+import type {
+  AgentConfig,
+  AntigravityPermissionMode,
+  ClaudePermissionMode,
+  GrokPermissionMode,
+} from './agent-config.js'
+import type { AgentKind } from './events.js'
+
+/**
+ * Notions every CLI's configuration carries under its own vocabulary: the effort, and how far a
+ * session goes without asking a person.
+ *
+ * Configurations keep each CLI's native terms (`agent-config.ts`). These tables say where a
+ * shared notion lives in each vocabulary, so readers ask the table instead of branching on the
+ * CLI's name. They are exhaustive: a new CLI fails compilation until it has a row, rather than
+ * falling silently into another CLI's case.
+ */
+
+/** One CLI's configuration. */
+export type AgentConfigOf<K extends AgentKind> = Extract<AgentConfig, { agent: K }>
+
+/** Fields of a CLI's configuration that hold a string. */
+type StringFieldOf<K extends AgentKind> = {
+  [F in keyof AgentConfigOf<K>]-?: AgentConfigOf<K>[F] extends string ? F : never
+}[keyof AgentConfigOf<K>]
+
+/**
+ * Effort field name in each CLI's configuration.
+ *
+ * Named, not translated: Claude's `effort` is an enum, OpenCode's `variant` and the others'
+ * `reasoningEffort` are catalog strings where `CLI_DEFAULT` lets the CLI choose. The `satisfies`
+ * clause checks that each name is a string field of that CLI's configuration, which
+ * `effortOf` and `withEffort` rely on.
+ */
+export const EFFORT_FIELD = {
+  claude: 'effort',
+  codex: 'reasoningEffort',
+  opencode: 'variant',
+  grok: 'reasoningEffort',
+  antigravity: 'reasoningEffort',
+  copilot: 'reasoningEffort',
+} as const satisfies { [K in AgentKind]: StringFieldOf<K> }
+
+/** The effort a configuration asks for, in its CLI's words; empty when the CLI chooses (`CLI_DEFAULT`). */
+export function effortOf(config: AgentConfig): string {
+  return (config as Record<string, unknown>)[EFFORT_FIELD[config.agent]] as string
+}
+
+/**
+ * The configuration with another effort. A level Claude's enum does not know passes through:
+ * validation (`agentConfigSchema`) refuses it where the configuration is checked, which is where
+ * the caller can say why.
+ */
+export function withEffort<C extends AgentConfig>(config: C, effort: string): C {
+  return { ...config, [EFFORT_FIELD[config.agent]]: effort }
+}
+
+/**
+ * Who stands between a session and its actions, read from its configuration:
+ * - `asks`: the session pauses for a person before writing or running what its CLI guards;
+ * - `autonomous`: nothing waits for a person. The mode allows everything, a model judges in a
+ *   person's place, or there is no sandbox and the policy alone decides what runs unasked;
+ * - `mixed`: neither. Some actions go through while others still ask or are refused, or the
+ *   CLI's own settings decide and Sillage cannot read them.
+ *
+ * The task API requires the `tasks:autonomous` scope for `autonomous` (`isPermissiveConfig`), and
+ * an agent that launches a session is told when it will ask (`describePermissions` on the
+ * server). Both read this one table, so they cannot drift apart.
+ */
+export type PermissionPosture = 'asks' | 'autonomous' | 'mixed'
+
+/**
+ * Tables over the permission modes, rather than comparisons: a mode a CLI adds fails compilation
+ * here until someone decides its posture.
+ */
+const CLAUDE_POSTURE: Record<ClaudePermissionMode, PermissionPosture> = {
+  manual: 'asks',
+  // Claude decides and asks when unsure.
+  auto: 'mixed',
+  acceptEdits: 'mixed',
+  // Analysis only, then a plan the user approves.
+  plan: 'mixed',
+  // Refuses, without asking, whatever no rule allows.
+  dontAsk: 'mixed',
+  bypassPermissions: 'autonomous',
+}
+
+const GROK_POSTURE: Record<GrokPermissionMode, PermissionPosture> = {
+  default: 'asks',
+  plan: 'asks',
+  // A classifier decides without asking, which an unattended caller cannot tell from no guard.
+  auto: 'autonomous',
+  bypassPermissions: 'autonomous',
+}
+
+const ANTIGRAVITY_POSTURE: Record<AntigravityPermissionMode, PermissionPosture> = {
+  default: 'asks',
+  // Writes go through without asking; commands still ask.
+  auto_edit: 'mixed',
+  yolo: 'autonomous',
+}
+
+export const PERMISSION_POSTURE: { [K in AgentKind]: (config: AgentConfigOf<K>) => PermissionPosture } = {
+  claude: (config) => CLAUDE_POSTURE[config.permissionMode],
+  codex: ({ askForApproval, sandbox }) => {
+    // Without a sandbox, the approval policy alone decides what runs unasked (`on-request` leaves
+    // it to the model): the task API counts that as shell access, whatever the policy.
+    if (askForApproval === 'never' || sandbox === 'danger-full-access') return 'autonomous'
+    // `CLI_DEFAULT` sends no policy: config.toml's applies, which Sillage does not read here.
+    return askForApproval === '' ? 'mixed' : 'asks'
+  },
+  opencode: ({ permissions: { edit, bash } }) => {
+    if (edit === 'ask' || bash === 'ask') return 'asks'
+    // No Sillage rule (`CLI_DEFAULT`) counts as allowing: opencode allows unless machine
+    // settings, which cannot be known here, say otherwise.
+    return edit !== 'deny' && bash !== 'deny' ? 'autonomous' : 'mixed'
+  },
+  grok: (config) => GROK_POSTURE[config.permissionMode],
+  antigravity: (config) => ANTIGRAVITY_POSTURE[config.permissionMode],
+  // Autopilot turns `allow_all` on by itself; its `auto` is a model judge, not a person.
+  copilot: ({ mode, allowAll }) => (allowAll === 'off' && mode !== 'autopilot' ? 'asks' : 'autonomous'),
+}
+
+export function permissionPosture(config: AgentConfig): PermissionPosture {
+  // TypeScript cannot tie the row to the configuration's own CLI; the mapped type above does.
+  return (PERMISSION_POSTURE[config.agent] as (config: AgentConfig) => PermissionPosture)(config)
+}

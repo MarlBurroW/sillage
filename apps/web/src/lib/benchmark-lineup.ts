@@ -3,10 +3,11 @@ import { useMemo } from 'react'
 import {
   claudeEffortSchema,
   configAccount,
+  effortOf,
   isPermissiveConfig,
   shortModelName,
   validComparisonDraft,
-  variantEffort,
+  withEffort,
   type AgentConfig,
   type AgentKind,
   type AgentModelDto,
@@ -127,7 +128,7 @@ export function rowFacts(config: AgentConfig, models: AgentModelDto[] | undefine
     price: entry?.listPrice ?? fallback?.price ?? null,
     // Where the server resolves a CLI default effort, it picks what the catalog says here: names
     // and the "efforts differ" rule must read the same value the server will store.
-    effort: variantEffort(config) || (EFFORT_RESOLVED_AT_LAUNCH.has(config.agent) ? entry?.defaultEffort : null) || null,
+    effort: effortOf(config) || (EFFORT_RESOLVED_AT_LAUNCH.has(config.agent) ? entry?.defaultEffort : null) || null,
     unlisted: models !== undefined && config.model !== '' && entry === undefined,
     mayAsk: !isPermissiveConfig(config),
   }
@@ -141,13 +142,13 @@ export function rowFacts(config: AgentConfig, models: AgentModelDto[] | undefine
 export function rowTitle(row: LineupRow, facts: LineupFacts | undefined, effortsDiffer: boolean, fallback: string): string {
   if (row.label) return row.label
   const name = facts?.publicName ?? facts?.catalogName ?? facts?.modelId ?? (row.config?.model || fallback)
-  const effort = facts?.effort ?? (row.config ? variantEffort(row.config) : null)
+  const effort = facts?.effort ?? (row.config ? effortOf(row.config) : null)
   return effortsDiffer && effort ? `${name} · ${effort}` : name
 }
 
 /** Whether names must carry efforts, read from the efforts the rows will actually run with. */
 export function rowsEffortsDiffer(rows: LineupRow[], facts: Map<string, LineupFacts>): boolean {
-  const efforts = rows.flatMap((row) => (row.config ? [facts.get(row.key)?.effort ?? variantEffort(row.config) ?? ''] : []))
+  const efforts = rows.flatMap((row) => (row.config ? [facts.get(row.key)?.effort ?? effortOf(row.config)] : []))
   return new Set(efforts).size > 1
 }
 
@@ -226,19 +227,19 @@ export function arrangeRows(
 ): LineupRow[] {
   if (key === 'reverse') return [...rows].reverse()
   const position = new Map(rows.map((row, index) => [row.key, index]))
-  const effortOf = (row: LineupRow) => effortRank(facts.get(row.key)?.effort ?? (row.config ? variantEffort(row.config) : null))
+  const rankOf = (row: LineupRow) => effortRank(facts.get(row.key)?.effort ?? (row.config ? effortOf(row.config) : null))
   const compare = (a: LineupRow, b: LineupRow): number => {
     const fa = facts.get(a.key)
     const fb = facts.get(b.key)
     switch (key) {
       case 'priceAsc':
-        return byPrice(fa, fb, 1) || effortOf(a) - effortOf(b)
+        return byPrice(fa, fb, 1) || rankOf(a) - rankOf(b)
       case 'priceDesc':
-        return byPrice(fa, fb, -1) || effortOf(b) - effortOf(a)
+        return byPrice(fa, fb, -1) || rankOf(b) - rankOf(a)
       case 'effortAsc':
-        return (effortOf(a) - effortOf(b) || 0) || byPrice(fa, fb, 1)
+        return (rankOf(a) - rankOf(b) || 0) || byPrice(fa, fb, 1)
       case 'cli':
-        return AGENT_ORDER.indexOf(a.agent) - AGENT_ORDER.indexOf(b.agent) || byPrice(fa, fb, 1) || effortOf(a) - effortOf(b)
+        return AGENT_ORDER.indexOf(a.agent) - AGENT_ORDER.indexOf(b.agent) || byPrice(fa, fb, 1) || rankOf(a) - rankOf(b)
       case 'name':
         return collator.compare(titles.get(a.key) ?? '', titles.get(b.key) ?? '')
       case 'durationAsc':
@@ -363,23 +364,18 @@ export function presetNamed(presets: BenchmarkPresetDto[] | undefined, name: str
  * on another.
  */
 export function withCatalogModel(config: AgentConfig, entry: AgentModelDto): AgentConfig {
-  const current = variantEffort(config)
+  const current = effortOf(config)
   const offered = entry.efforts.map((effort) => effort.value)
-  const effort = current && (offered.length === 0 || offered.includes(current)) ? current : (entry.defaultEffort ?? current ?? '')
-  switch (config.agent) {
-    case 'claude': {
-      const parsed = claudeEffortSchema.safeParse(effort)
-      return {
-        ...config,
-        model: entry.value,
-        effort: parsed.success ? parsed.data : config.effort,
-        fastMode: config.fastMode && entry.supportsFastMode,
-        ultracode: config.ultracode && entry.value === config.model,
-      }
-    }
-    case 'opencode':
-      return { ...config, model: entry.value, variant: effort }
-    default:
-      return { ...config, model: entry.value, reasoningEffort: effort }
+  const effort = current && (offered.length === 0 || offered.includes(current)) ? current : (entry.defaultEffort ?? current)
+  if (config.agent !== 'claude') return withEffort({ ...config, model: entry.value }, effort)
+  // Claude's levels are an enum: a level it does not know keeps the current one. Fast mode and
+  // Ultracode exist only there.
+  const parsed = claudeEffortSchema.safeParse(effort)
+  return {
+    ...config,
+    model: entry.value,
+    effort: parsed.success ? parsed.data : config.effort,
+    fastMode: config.fastMode && entry.supportsFastMode,
+    ultracode: config.ultracode && entry.value === config.model,
   }
 }

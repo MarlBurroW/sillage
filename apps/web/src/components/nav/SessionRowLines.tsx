@@ -1,4 +1,4 @@
-import { agentConfigSchema, worktreeDisplayState, type ConversationDto, type ConversationMetrics, type WorktreeStatusDto } from '@sillage/protocol'
+import { agentConfigSchema, effortOf, worktreeDisplayState, type ConversationDto, type ConversationMetrics, type WorktreeStatusDto } from '@sillage/protocol'
 import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, CircleCheck, CircleX, Clock, GitFork, GitMerge, GitPullRequest, KeyRound, TriangleAlert, Zap } from 'lucide-react'
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { formatCount, formatUsd } from '../../lib/consumption'
@@ -160,10 +160,7 @@ const CHECKS = {
 /** The effort a conversation runs at, as its CLI names it; null for the CLI's own default. */
 function configEffort(config: unknown): string | null {
   const parsed = agentConfigSchema.safeParse(config)
-  if (!parsed.success) return null
-  const value = parsed.data
-  const effort = value.agent === 'claude' ? value.effort : value.agent === 'opencode' ? value.variant : value.reasoningEffort
-  return effort || null
+  return parsed.success ? effortOf(parsed.data) || null : null
 }
 
 function initials(name: string): string {

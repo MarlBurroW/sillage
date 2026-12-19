@@ -3,7 +3,6 @@ import { and, asc, count, eq, isNotNull } from 'drizzle-orm'
 import { automationWebhooks, scheduledTasks, type ProjectRow, type ScheduledTaskRow } from '@sillage/db'
 import {
   AUTOMATION_TEMPLATES,
-  EFFORT_FIELD,
   DEFAULT_CHECK_TIMEOUT_SECONDS,
   DEFAULT_SCHEDULE_DURATION_MINUTES,
   MAX_CHECK_SCRIPT_CHARS,
@@ -16,6 +15,7 @@ import {
   ALL_WEEK_DAYS,
   automationConditionsSchema,
   effectiveMinGapMinutes,
+  effortOf,
   isTimeZone,
   newScheduleSeed,
   upcomingScheduleRuns,
@@ -24,7 +24,7 @@ import {
   checkTimeoutSchema,
   parseAgentConfig,
   scheduleCadenceSchema,
-  type AgentConfig,
+  withEffort,
   type ScheduleCadence,
   type ScheduleOverlapPolicy,
   type ScheduleWindowRule,
@@ -252,11 +252,10 @@ export class ScheduleRequests {
       const resolved = await this.configs.launchConfig(agent, project, requester.userId, { model: payload.model, effort: payload.effort }, requester.apiToken)
       if (agent === task.agent) {
         // Only what was asked moves: the task's permissions and other settings stay.
-        const next = { ...parseAgentConfig(task.config) } as Record<string, unknown>
-        const source = resolved as Record<string, unknown>
-        if (given('model')) next.model = source.model
-        if (given('effort')) next[EFFORT_FIELD[agent]] = source[EFFORT_FIELD[agent]]
-        patch.config = next as AgentConfig
+        let next = parseAgentConfig(task.config)
+        if (given('model')) next = { ...next, model: resolved.model }
+        if (given('effort')) next = withEffort(next, effortOf(resolved))
+        patch.config = next
       } else {
         patch.agent = agent
         patch.config = resolved

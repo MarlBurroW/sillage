@@ -7,6 +7,7 @@ import {
   configAccount,
   codexModeSchema,
   DEFAULT_CLAUDE_CONFIG,
+  effortOf,
   type AgentConfig,
   type AgentModelDto,
   type AgentServiceTierDto,
@@ -548,8 +549,7 @@ export function useAgentSettings({
 
     // Likewise keep saved effort levels readable and selectable if no longer declared, but only
     // when the model supports effort; otherwise omit the selector.
-    const current =
-      config.agent === 'claude' ? config.effort : config.agent === 'opencode' ? config.variant : config.reasoningEffort
+    const current = effortOf(config)
     if (known.length > 0 && current && !known.some((option) => option.value === current)) {
       known.unshift({ value: current, label: effortLabel(t, { value: current, label: current, hint: null }), hint: t('composer.select.saved') })
     }

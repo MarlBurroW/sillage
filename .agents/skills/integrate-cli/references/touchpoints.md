@@ -33,12 +33,13 @@ First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Th
 | `packages/protocol/src/cli-versions.ts` | `PREFERRED_CLI_RELEASES` | `{package, version}`. Compatibility uses caret rules, and a newer install is never downgraded. |
 | `packages/protocol/src/agent-config.ts` | `DEFAULT_CONFIGS` | Default config (see §2). |
 | `packages/protocol/src/user-settings.ts` | `ComposerLayout`, `AgentDefaults` interfaces | Composer layout and the user's defaults. |
-| `packages/protocol/src/v1.ts` | `EFFORT_FIELD`, `OVERRIDABLE_CONFIG_FIELDS`, `isPermissiveConfig` | The effort field name, which fields API callers may override, and which modes count as permissive for `tasks:autonomous`. |
+| `packages/protocol/src/config-descriptors.ts` | `EFFORT_FIELD`, `PERMISSION_POSTURE` | The effort field name, which `effortOf` and `withEffort` read and write for every caller. Whether a configuration `asks`, runs `autonomous` or is `mixed`: `isPermissiveConfig` (the `tasks:autonomous` scope, also in the token form) and `describePermissions` both derive from it. Permission modes go through tables, so a mode added to an enum fails compilation too. |
+| `packages/protocol/src/v1.ts` | `OVERRIDABLE_CONFIG_FIELDS`, `LOWER_ONLY_CONFIG_FIELDS` | Which fields API callers may override, and which of those are caps a request may only lower (a `budgetCap` CLI lists `maxBudgetUsd`). |
 | `apps/server/src/agents/cli-binary.ts` | `names` in `installable` | Default executable name. |
 | `apps/server/src/agents/cli-homes.ts` | `CLI_HOME_DIRS` | The sign-in directory under HOME. Then add it to the `mkdir` of `Dockerfile`, the volumes of `deploy/docker-compose.example.yml` and the `home` subPath mounts of `deploy/helm/sillage/templates/deployment.yaml` (plus the comment in `values.yaml` and the chart README): `deploy-mounts.test.ts` fails until all three mount it. |
 | `apps/server/src/conversations/handoff.ts` | `AGENT_NAMES` | Display name used in handoff context. |
 | `apps/server/src/exports/render.ts` | `agents` | Name in HTML exports. |
-| `apps/server/src/sessions/agent-requests.ts` | `effortOf` | How to read the effort. |
+| `apps/server/src/sessions/agent-requests-models.ts` | `ASKS_BEFORE` | The sentence a launching agent reads when the session will ask (`asks` posture). |
 | `apps/server/src/agents/account-kits.ts` | `createAccountKits` (`satisfies Record<AgentKind, AccountProvider>`) | The CLI's account provider, even without accounts (`NoAccountProvider`); a home per account is in `platform.md` § Accounts. `AccountProviders.get` throws for a kind without one rather than lending it another CLI's accounts. |
 | `apps/web/src/components/AgentIcon.tsx` | `BRAND`, `AGENT_META` | Brand color, label, vendor, blurb key and SVG mark. Put new entries after an entry's doc comment, not inside it. |
 | `apps/web/src/lib/onboarding.ts` | `withPermissionChoice` | Mapping of the onboarding permission choice. |
@@ -83,9 +84,6 @@ Server:
   `/import`, the paths the web builds by kind (`lib/claude-sessions.ts`). There is no route
   to write; `native-session-import.test.ts` fails while `cliSessions` and `nativeSessions`
   disagree.
-- `sessions/agent-requests.ts`:
-  - `withEffort`, which falls back to `variant`;
-  - `describePermissions`, which has no Antigravity case yet.
 - `instructions/store.ts`: the string that lists the CLIs.
 - `memory/store.ts`: `memoryAppendixForCodex(…, nativeFileAccess)` and how the runner gets
   the appendix.
@@ -118,8 +116,8 @@ Web:
 - `routes/DraftConversationPage.tsx`: the account argument to `useProjectCommands`, set for
   Antigravity only today.
 - `routes/ApiTokensSettingsPage.tsx`, `components/ApiTokenPermissionsEditor.tsx`,
-  `ApiExecutionPolicyEditor.tsx`: the permission select for each CLI, and the
-  `tasks:autonomous` auto-scope.
+  `ApiExecutionPolicyEditor.tsx`: the permission select for each CLI. The `tasks:autonomous`
+  auto-scope follows `isPermissiveConfig`.
 - `routes/SettingsPage.tsx` sections and `App.tsx` routes (`comptes-<kind>`), for the
   accounts page (§3).
 - `lib/chat-fold.ts` `noticeText`: notice codes that need a translation.
