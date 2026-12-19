@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { AgentConfig, ConversationDto } from '@sillage/protocol'
 import { appliedPermissionLabel } from '../../components/chat/agent-settings'
 import { buildBackground, type BackgroundWork } from '../../lib/background'
 import { useClaudeAccounts } from '../../lib/claude-accounts'
 import { useTranslate } from '../../lib/i18n'
 import { buildLoops, type ArmedLoop } from '../../lib/loops'
+import { useNow } from '../../lib/now'
 import { buildSignals } from '../../lib/signals'
 import { buildSubAgents, type SubAgent } from '../../lib/subagents'
 import { buildRows } from '../../lib/tool-rows'
@@ -22,18 +23,6 @@ const NO_LOOPS: ArmedLoop[] = []
 
 /** Infrequent enough for minute-level age display, frequent enough to stay truthful. */
 const TICK_MS = 30_000
-
-function useTicker(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => clearInterval(timer)
-  }, [active])
-
-  return now
-}
 
 /**
  * Everything the screen derives from the folded journal: rows, turns, agents and running work. A
@@ -82,7 +71,7 @@ export function useThreadModel(stream: ChatStream, plain = false) {
    * Periodic wakeup keeps last-loop-wakeup age current. Without armed loops no signal depends
    * on time, so the timer stays stopped.
    */
-  const now = useTicker(loops.length > 0)
+  const now = useNow(TICK_MS, loops.length > 0)
 
   return { turns, rows, subAgents, workflowTasks, runningSubAgents, background, loops, now }
 }

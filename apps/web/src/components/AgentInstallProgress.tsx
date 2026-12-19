@@ -1,21 +1,11 @@
-import { useEffect, useState } from 'react'
 import { useTranslate } from '../lib/i18n'
+import { useNow } from '../lib/now'
 import { cx } from './ui'
 
 export interface InstallProgress {
   startedAt: number
   fetched: number
   current: string | null
-}
-
-/** Elapsed time since startedAt refreshed every second. */
-function useElapsed(startedAt: number): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return Math.max(0, Math.round((now - startedAt) / 1000))
 }
 
 /**
@@ -35,7 +25,9 @@ export function AgentInstallProgress({
   className?: string
 }) {
   const t = useTranslate()
-  const elapsed = useElapsed(progress.startedAt)
+  // Whole seconds since the start, refreshed every second.
+  const now = useNow(1000)
+  const elapsed = Math.max(0, Math.round((now - progress.startedAt) / 1000))
   const minutes = Math.floor(elapsed / 60)
   const seconds = elapsed % 60
   const duration = minutes > 0

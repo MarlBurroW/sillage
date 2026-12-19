@@ -1,10 +1,11 @@
 import { zoneOffset } from '@sillage/protocol'
 import { Clock, Earth, Languages, Loader } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { PickerButton, PickerDialog, Segmented, type PickerChoice } from '../components/ui'
 import { deviceTimeZone, formatDate, formatTime } from '../lib/dates'
 import { LOCALES, LOCALE_LABELS, setLocale, useLocale, usePendingLocale, useTranslate } from '../lib/i18n'
+import { useNow } from '../lib/now'
 import { usePatchUserSettings, useUserSettings } from '../lib/user-settings'
 
 /** The interface's language, which each device keeps for itself, and how the account reads dates. */
@@ -52,11 +53,7 @@ export function GeneralSection() {
 
 /** The time it is, as every other date of the app will read. */
 function Now() {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1_000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useNow(1_000)
   useTranslate()
   return <time dateTime={new Date(now).toISOString()}>{formatDate(now, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTime(now)}</time>
 }
