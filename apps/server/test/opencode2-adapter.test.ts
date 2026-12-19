@@ -3,16 +3,16 @@ import { test } from 'node:test'
 import { DEFAULT_OPENCODE_CONFIG, PREFERRED_CLI_RELEASES, isCompatibleCliVersion } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import type { EventLog } from '../src/events/event-log.js'
-import { OpencodeAdapter } from '../src/agents/opencode/adapter.js'
+import { OpencodeAdapter, type OpencodeStores } from '../src/agents/opencode/adapter.js'
 import { agentMentions } from '../src/agents/opencode/v2/mentions.js'
 import { SessionGrants, matchesPattern } from '../src/agents/opencode/v2/permissions.js'
 import { describeTool } from '../src/agents/opencode/v2/tools.js'
 import { fixture2 } from './opencode2-support.js'
 
-async function adapterFixture(t: Parameters<typeof fixture2>[0]) {
+async function adapterFixture(t: Parameters<typeof fixture2>[0], stores: OpencodeStores = {}) {
   const transport = await fixture2(t)
   const config = { agents: { opencode: { binary: transport.binary, enabled: true } }, paths: { agents: transport.cwd } } as unknown as Config
-  return { ...transport, adapter: new OpencodeAdapter(config) }
+  return { ...transport, adapter: new OpencodeAdapter(config, stores) }
 }
 
 function logWith(raws: Record<string, unknown>, tool: unknown = null): EventLog {
@@ -46,9 +46,8 @@ test('OpenCode 2 : catalogue des modèles utilisables, variantes, agents par ide
 })
 
 test('OpenCode 2 : seuls les modèles choisis d’un fournisseur sont proposés, le défaut caché cède sa place', async (t) => {
-  const { adapter } = await adapterFixture(t)
   let shown: Record<string, string[]> = { fixture: [], 'github-copilot': ['github-copilot/claude', 'github-copilot/gone'] }
-  adapter.useShownModels(() => shown)
+  const { adapter } = await adapterFixture(t, { shownModels: () => shown })
   const listing = await adapter.models()
   assert.deepEqual(listing.models.map((model) => [model.value, model.isDefault]), [['github-copilot/claude', true]])
   // A new conversation does not start on the hidden default.

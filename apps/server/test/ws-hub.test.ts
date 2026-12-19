@@ -13,7 +13,7 @@ import { conversations, openDatabase, projects, runMigrations, users } from '@si
 import type { ServerMessage } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import type { EventLog } from '../src/events/event-log.js'
-import type { Notifications } from '../src/notifications/dispatcher.js'
+import { PresencePort } from '../src/notifications/presence.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import type { AttachmentStore } from '../src/attachments/store.js'
@@ -62,7 +62,7 @@ function authenticate(app: FastifyInstance, db: Awaited<ReturnType<typeof databa
 function stubSessions(warm: string[] = []) {
   return {
     statusBus: new EventEmitter(),
-    setNotifier: () => {},
+   
     warmConversationIds: () => warm,
     isWarm: (id: string) => warm.includes(id),
     backgroundCount: () => 2,
@@ -83,7 +83,7 @@ async function hub(t: TestContext, warm: string[] = []) {
   app.put('/api/conversations/:id/favorite', async () => ({ favorite: true }))
   app.post('/api/conversations/:id/read', async () => ({ lastReadSeq: 1 }))
 
-  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, notifications: { setPresence: () => {} } as unknown as Notifications })
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, presence: new PresencePort() })
   await app.ready()
   // Terminate both ends abruptly: graceful closure awaits peer replies that
   // `injectWS` simulated streams do not forward, making `ws` wait 30 s.
@@ -186,7 +186,7 @@ test('une montée en WebSocket refusée avant le hub voit sa connexion fermée p
   app.addHook('onRequest', async () => {
     throw Object.assign(new Error('forbidden'), { statusCode: 403 })
   })
-  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions: stubSessions(), notifications: { setPresence: () => {} } as unknown as Notifications })
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions: stubSessions(), presence: new PresencePort() })
   await app.listen({ port: 0, host: '127.0.0.1' })
   const { port } = app.server.address() as AddressInfo
   const socket = connect(port, '127.0.0.1')

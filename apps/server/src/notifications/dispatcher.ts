@@ -20,12 +20,12 @@ import {
   type NotificationKind,
   type NotificationMuteDto,
   type NotificationPageDto,
-  type NotificationRecordRef,
   type NotificationSource,
   type PushPayload,
 } from '@sillage/protocol'
 import type { AttachmentStore } from '../attachments/store.js'
 import type { PushService } from '../push/push-service.js'
+import { PresencePort, type Presence } from './presence.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import {
   countFromSource,
@@ -74,26 +74,6 @@ export function checkNotificationContent(content: { markdown?: string; attachmen
   }
 }
 
-/** Open-tab state known only by the WebSocket hub: visibility, viewed content and the push subscription corresponding to each device. */
-export interface Presence {
-  /** Push subscriptions for devices where this account's application is visible. */
-  visibleEndpoints(userId: string): Set<string>
-  /** A visible tab belonging to this account is viewing this conversation. */
-  watchesVisibly(conversationId: string, userId: string): boolean
-  /** One toast per visible tab belonging to this account, with the record its buttons act on. */
-  toast(userId: string, notification: InAppNotification, record?: NotificationRecordRef): void
-  /** This account's decisions changed: its tabs reload the list. */
-  decisionsChanged(userId: string): void
-  /** This account's notification history changed: its tabs reload Activity's rows and the history. */
-  notificationsChanged?(userId: string): void
-  /** Every tab of this account, visible or not: each device decides whether to play a sound. */
-  chime?(userId: string, kind: NotificationKind, conversationId: string | null): void
-  /** This account's settings changed outside its tabs: every tab rereads them. */
-  settingsChanged?(userId: string): void
-  /** Highlights a part of the interface in this account's tabs showing the conversation; returns how many. */
-  highlight?(userId: string, conversationId: string, landmark: InterfaceLandmark, caption: string): number
-}
-
 export interface OutgoingNotification {
   kind: NotificationKind
   push: PushPayload
@@ -118,37 +98,41 @@ export interface OutgoingNotification {
 
 /** Routes notifications: toast on devices with the app visible, system notification on others, never both on the same device, and nothing when the conversation is being viewed. Accounts may disable each kind. Filter here rather than in the service worker: Safari requires every push to display a notification and unsubscribes apps that suppress them. */
 export class Notifications {
-  private presence: Presence | null = null
+  /** Where notification files go; without it (tests), files are dropped and the text still goes. */
+  private readonly attachments?: Pick<AttachmentStore, 'save' | 'removeForNotification'>
+  private readonly presence: Presence
 
   constructor(
     private readonly db: Db,
     private readonly push: PushService,
-    /** Where notification files go; without it (tests), files are dropped and the text still goes. */
-    private readonly attachments?: Pick<AttachmentStore, 'save' | 'removeForNotification'>,
-  ) {}
-
-  setPresence(presence: Presence): void {
-    this.presence = presence
+    options: {
+      attachments?: Pick<AttachmentStore, 'save' | 'removeForNotification'>
+      /** Open tabs, which the WebSocket hub fills (`PresencePort`); absent in tests, where nobody is present. */
+      presence?: Presence
+    } = {},
+  ) {
+    this.attachments = options.attachments
+    this.presence = options.presence ?? new PresencePort()
   }
 
   decisionsChanged(userId: string): void {
-    this.presence?.decisionsChanged(userId)
+    this.presence.decisionsChanged(userId)
   }
 
   settingsChanged(userId: string): void {
-    this.presence?.settingsChanged?.(userId)
+    this.presence.settingsChanged?.(userId)
   }
 
   /** Tabs that showed it: zero when the person has no window on the conversation. */
   highlight(userId: string, conversationId: string, landmark: InterfaceLandmark, caption: string): number {
-    return this.presence?.highlight?.(userId, conversationId, landmark, caption) ?? 0
+    return this.presence.highlight?.(userId, conversationId, landmark, caption) ?? 0
   }
 
   async dispatch(userId: string, notification: OutgoingNotification): Promise<void> {
     checkNotificationContent(notification)
     const presence = this.presence
     // Someone watching the conversation was told nothing, so there is nothing to keep either.
-    if (notification.conversationId && presence?.watchesVisibly(notification.conversationId, userId)) return
+    if (notification.conversationId && presence.watchesVisibly(notification.conversationId, userId)) return
     // Kept before the account's switches: they decide what interrupts, not what the history holds.
     const kept = notification.source ? await this.keep(userId, notification, notification.source) : null
     // A source the account silenced is kept for the history and interrupts nothing, sound included.
@@ -156,10 +140,10 @@ export class Notifications {
     const id = kept?.id ?? null
     const actions = id ? notification.actions ?? [] : []
     // Before the account's notification switches: sounds have their own, per device.
-    presence?.chime?.(userId, notification.kind, notification.conversationId ?? null)
+    presence.chime?.(userId, notification.kind, notification.conversationId ?? null)
     // Two switches per kind: the toast in the open app, and the push on the account's other devices.
     const settings = readUserSettings(this.db, userId)
-    if (notification.toast && toastPrefs(settings)[notification.kind]) presence?.toast(userId, notification.toast, kept ? { id: kept.id, actions, attachments: kept.attachments } : undefined)
+    if (notification.toast && toastPrefs(settings)[notification.kind]) presence.toast(userId, notification.toast, kept ? { id: kept.id, actions, attachments: kept.attachments } : undefined)
     // The account switched its devices' notifications off altogether (`features.ts`).
     if (!settings.notifications[notification.kind] || !featureOn(settings, 'phoneNotifications')) return
     // A push stays plain text: the service worker has no session to fetch a file with. A message
@@ -174,13 +158,13 @@ export class Notifications {
           ...(actions.length ? { actions: pushActions(actions) } : {}),
         }
       : notification.push
-    await this.push.notify(userId, push, { except: presence?.visibleEndpoints(userId) })
+    await this.push.notify(userId, push, { except: presence.visibleEndpoints(userId) })
   }
 
   /** The source was settled: its open notifications leave Activity and show as resolved in the history. */
   resolve(source: NotificationSource, kind?: NotificationKind): void {
     try {
-      for (const userId of resolveNotifications(this.db, source, kind)) this.presence?.notificationsChanged?.(userId)
+      for (const userId of resolveNotifications(this.db, source, kind)) this.presence.notificationsChanged?.(userId)
     } catch (err) {
       process.stderr.write(`[notifications] ${source.type} ${source.id} not resolved: ${err instanceof Error ? err.message : String(err)}\n`)
     }
@@ -221,18 +205,18 @@ export class Notifications {
     const ids = notificationsToDelete(this.db, userId, target)
     for (const id of ids) await this.attachments?.removeForNotification(id)
     const deleted = deleteNotificationRows(this.db, userId, ids)
-    if (deleted > 0) this.presence?.notificationsChanged?.(userId)
+    if (deleted > 0) this.presence.notificationsChanged?.(userId)
     return deleted
   }
 
   /** A button acted: its result replaces the buttons on every tab of the account. */
   acted(userId: string, id: string, result: NotificationActionResult): void {
     recordActionResult(this.db, userId, id, result)
-    this.presence?.notificationsChanged?.(userId)
+    this.presence.notificationsChanged?.(userId)
   }
 
   markRead(userId: string, ids: string[] | 'all'): void {
-    if (markNotificationsRead(this.db, userId, ids)) this.presence?.notificationsChanged?.(userId)
+    if (markNotificationsRead(this.db, userId, ids)) this.presence.notificationsChanged?.(userId)
   }
 
   purge(): number {
@@ -245,7 +229,7 @@ export class Notifications {
 
   /** Silences or restores a source; Activity rereads, since its rows follow the mutes. */
   setMute(userId: string, source: NotificationSource, muted: boolean): void {
-    if (setMute(this.db, userId, source, muted)) this.presence?.notificationsChanged?.(userId)
+    if (setMute(this.db, userId, source, muted)) this.presence.notificationsChanged?.(userId)
   }
 
   private async keep(userId: string, notification: OutgoingNotification, source: NotificationSource): Promise<{ id: string; attachments: AttachmentDto[]; tag: string } | null> {
@@ -276,7 +260,7 @@ export class Notifications {
     const { id, tag } = recorded
     // The same message sent again keeps the files it already has: a check repeating itself costs no disk.
     if (recorded.merged === 'content') {
-      this.presence?.notificationsChanged?.(userId)
+      this.presence.notificationsChanged?.(userId)
       return { id, tag, attachments: getNotification(this.db, userId, id)?.attachments ?? [] }
     }
     const saved: AttachmentDto[] = []
@@ -289,7 +273,7 @@ export class Notifications {
         process.stderr.write(`[notifications] file ${file.filename} not kept for ${userId}: ${err instanceof Error ? err.message : String(err)}\n`)
       }
     }
-    this.presence?.notificationsChanged?.(userId)
+    this.presence.notificationsChanged?.(userId)
     return { id, tag, attachments: saved }
   }
 }

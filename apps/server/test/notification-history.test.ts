@@ -30,13 +30,14 @@ async function harness(t: TestContext) {
   const push = { notify: async (_userId: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService
   const changed: string[] = []
   let watching = false
-  const notifications = new Notifications(db, push)
-  notifications.setPresence({
-    visibleEndpoints: () => new Set(),
-    watchesVisibly: () => watching,
-    toast: () => {},
-    decisionsChanged: () => {},
-    notificationsChanged: (userId) => { changed.push(userId) },
+  const notifications = new Notifications(db, push, {
+    presence: {
+      visibleEndpoints: () => new Set(),
+      watchesVisibly: () => watching,
+      toast: () => {},
+      decisionsChanged: () => {},
+      notificationsChanged: (userId) => { changed.push(userId) },
+    },
   })
   const watch = (value: boolean) => { watching = value }
   const rows = () => db.select().from(notificationRecords).all()

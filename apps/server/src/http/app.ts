@@ -65,8 +65,6 @@ import { ClaudeHostStatus } from '../claude-accounts/host-status.js'
 import { registerHostLoginRoutes } from './routes/host-logins.js'
 import { HostLogins } from '../host-logins.js'
 import { registerOpencodeProviderRoutes } from './routes/opencode-providers.js'
-import { OpencodeCustomProviders } from '../agents/opencode/custom-providers.js'
-import { OpencodeModelFilter } from '../agents/opencode/model-filter.js'
 import { registerAttachmentRoutes } from './routes/attachments.js'
 import { registerAuthRoutes } from './routes/auth.js'
 import { registerNativeSessionImportRoutes } from './routes/native-sessions.js'
@@ -289,18 +287,12 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerClaudeSandboxRoutes(app, ctx.config.agents.claude.enabled ? new ClaudeSandboxSupport(() => registry.adapter('claude').cli.executable()) : null)
   registerAllHomeAccountRoutes(app, accounts.kits)
   registerHostLoginRoutes(app, HostLogins.of(accounts))
+  // The adapter reads both stores from `createServices` on: these routes only write them.
   const opencode = registry.adapter('opencode') as OpencodeAdapter
-  const opencodeCustomProviders = new OpencodeCustomProviders(ctx.db, () => {
-    opencode.providers.reset()
-    opencode.invalidateCatalogs()
-  })
-  opencode.useDeclaredProviders(() => opencodeCustomProviders.config())
-  const opencodeModelFilter = new OpencodeModelFilter(ctx.db)
-  opencode.useShownModels(() => opencodeModelFilter.read())
   app.addHook('onClose', async () => { opencode.providers.close() })
-  registerOpencodeProviderRoutes(app, opencode.providers, opencodeCustomProviders, {
+  registerOpencodeProviderRoutes(app, opencode.providers, services.opencodeProviders, {
     list: (force) => opencode.providerModels(force),
-    set: (provider, shown) => opencodeModelFilter.set(provider, shown),
+    set: (provider, shown) => services.opencodeModels.set(provider, shown),
   })
   registerWorktreeRoutes(app, ctx, worktreeStatus, worktreeCleanup)
   registerCardRoutes(app, ctx, attachments, board)
@@ -353,7 +345,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   // After the hub, which registers the websocket plugin required by terminals.
   registerTerminalHub(app, ctx, terminals)
   registerListenHub(app, ctx, secrets)
-  registerBrowserRoutes(app, ctx, browsers, sessions)
+  registerBrowserRoutes(app, ctx, { browsers, browserSignins: services.browserSignins, sessions })
   registerUserBrowserRoutes(app, userBrowsers)
   registerUserBrowserSettingsRoutes(app, ctx, userBrowsers, userBrowserOffers)
 

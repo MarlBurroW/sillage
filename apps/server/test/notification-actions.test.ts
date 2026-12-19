@@ -43,12 +43,13 @@ async function harness(t: TestContext) {
   const pushed: PushPayload[] = []
   const push = { notify: async (_userId: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService
   const toasts: Array<{ notification: InAppNotification; record?: NotificationRecordRef }> = []
-  const notifications = new Notifications(db, push)
-  notifications.setPresence({
-    visibleEndpoints: () => new Set(),
-    watchesVisibly: () => false,
-    toast: (_userId, notification, record) => { toasts.push({ notification, record }) },
-    decisionsChanged: () => {},
+  const notifications = new Notifications(db, push, {
+    presence: {
+      visibleEndpoints: () => new Set(),
+      watchesVisibly: () => false,
+      toast: (_userId, notification, record) => { toasts.push({ notification, record }) },
+      decisionsChanged: () => {},
+    },
   })
   const sent: string[] = []
   const sessions = { sendMessage: async (_to: string, _id: string, text: string) => { sent.push(text) } } as unknown as SessionManager

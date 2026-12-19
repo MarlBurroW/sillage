@@ -18,11 +18,11 @@ import { registerErrorHandler, unauthorized } from '../src/http/errors.js'
 import { registerIdentityHook } from '../src/http/identity.js'
 import { registerLocalOriginGuard } from '../src/http/local-origin.js'
 import { registerServerOriginGuard } from '../src/http/server-origin.js'
-import type { Notifications } from '../src/notifications/dispatcher.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { publicUrlOf, writeAppSettings } from '../src/settings/app-settings.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
 import { registerWebSocketHub } from '../src/ws/hub.js'
+import { PresencePort } from '../src/notifications/presence.js'
 import { registerTerminalHub } from '../src/ws/terminal-hub.js'
 
 const PUBLIC_HOST = 'sillage.example.test'
@@ -44,7 +44,7 @@ async function harness(t: TestContext, profile: 'server' | 'desktop' = 'server')
   const config = { server: { publicUrl: '' }, paths: { data: dir } } as Config
   const ctx = { db, config }
   const sessions = {
-    statusBus: new EventEmitter(), setNotifier: () => {}, warmConversationIds: () => [],
+    statusBus: new EventEmitter(), warmConversationIds: () => [],
   } as unknown as SessionManager
   let attachments = 0
   const terminals = {
@@ -69,7 +69,7 @@ async function harness(t: TestContext, profile: 'server' | 'desktop' = 'server')
   })
   app.get('/api/health', () => ({ ok: true }))
   app.get('/api/benchmark-previews/run/index.html', () => 'preview')
-  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, notifications: { setPresence: () => {} } as unknown as Notifications })
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, presence: new PresencePort() })
   registerTerminalHub(app, ctx, terminals)
   await app.listen({ host: '127.0.0.1', port: 0 })
   const { port } = app.server.address() as AddressInfo

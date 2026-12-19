@@ -54,6 +54,8 @@ export interface HubOptions {
    * every call: a session started before the switch went off keeps its tools, not the access.
    */
   allowed?: (userId: string) => boolean
+  /** An account linked a new browser: conversations waiting on an offer go on. */
+  linked?: (userId: string, label: string) => void
 }
 
 /** Told to an agent whose owner switched their browser off in Sillage. */
@@ -163,7 +165,7 @@ export class UserBrowserHub implements RelayHost {
     }
     const device = this.devices.create(userId, this.freeLabel(userId, params.label))
     socket.send(JSON.stringify({ event: 'enrolled', params: { deviceId: device.id, secret: device.secret } }))
-    this.onLinked?.(userId, device.label)
+    this.options.linked?.(userId, device.label)
     // The extension reconnects with its new credentials and closes this socket; this is a backstop.
     setTimeout(() => socket.close(1000, 'enrolled'), HANDSHAKE_TIMEOUT_MS).unref()
   }
@@ -195,9 +197,6 @@ export class UserBrowserHub implements RelayHost {
       }
     }
   }
-
-  /** Called when an account links a new browser: conversations waiting on an offer go on. */
-  onLinked: ((userId: string, label: string) => void) | null = null
 
   /** An account's connected browsers. */
   browsers(userId: string): { deviceId: string; label: string; version: string; enabled: boolean; held: number }[] {

@@ -77,7 +77,7 @@ async function harness(t: TestContext) {
   }
   const ctx = { db, config: {} as Config }
   const service = new DecisionService(ctx, sessions, notifications)
-  const requests = new AgentRequests(ctx, sessions, {} as AgentRegistry, undefined, undefined, undefined, service)
+  const requests = new AgentRequests(ctx, { sessions, registry: {} as AgentRegistry, decisions: service })
   const ask = async (conversationId: string, kind: 'request_decision' | 'withdraw_decision', payload: object) => {
     const id = randomUUID()
     db.insert(agentRequests).values({ id, projectId: 'project', conversationId, kind, payload: JSON.stringify(payload), createdAt: Date.now() }).run()
@@ -214,13 +214,14 @@ test('notifications: toast where the app is visible, push elsewhere, nothing whe
   const toasts: InAppNotification[] = []
   const chimes: Array<{ kind: string; conversationId: string | null }> = []
   let watching = false
-  const notifications = new Notifications(db, push)
-  notifications.setPresence({
-    visibleEndpoints: () => new Set(['https://web.push.apple.com/mac']),
-    watchesVisibly: () => watching,
-    toast: (_userId, notification) => { toasts.push(notification) },
-    decisionsChanged: () => {},
-    chime: (_userId, kind, conversationId) => { chimes.push({ kind, conversationId }) },
+  const notifications = new Notifications(db, push, {
+    presence: {
+      visibleEndpoints: () => new Set(['https://web.push.apple.com/mac']),
+      watchesVisibly: () => watching,
+      toast: (_userId, notification) => { toasts.push(notification) },
+      decisionsChanged: () => {},
+      chime: (_userId, kind, conversationId) => { chimes.push({ kind, conversationId }) },
+    },
   })
   const request = {
     kind: 'cliRequest' as const,

@@ -18,7 +18,7 @@ import { registerBrowserRoutes } from '../src/browser/routes.js'
 import type { Config } from '../src/config.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
-import type { Notifications, OutgoingNotification } from '../src/notifications/dispatcher.js'
+import type { OutgoingNotification } from '../src/notifications/dispatcher.js'
 
 /**
  * What `BrowserManager` makes of its browsers' lives (card #253): one Chromium per directory
@@ -41,9 +41,14 @@ async function harness(t: TestContext) {
   // Without systemd's scope: the test's processes stay the test's.
   delete process.env.XDG_RUNTIME_DIR
   const config = { paths: { data: dir }, server: { host: '127.0.0.1', port: 7400 } } as unknown as Config
-  const browsers = new BrowserManager(db, config)
   const sent: OutgoingNotification[] = []
   const resolved: string[] = []
+  const browsers = new BrowserManager(db, config, {
+    notifications: {
+      dispatch: async (_userId: string, notification: OutgoingNotification) => { sent.push(notification) },
+      resolve: (source: { id: string }) => { resolved.push(source.id) },
+    },
+  })
   /** Directories where a browser was taken for one an earlier daemon left. */
   const reclaimed: string[] = []
   const write = process.stderr.write.bind(process.stderr)
@@ -52,10 +57,6 @@ async function harness(t: TestContext) {
     if (left) reclaimed.push(left)
     return left ? true : write(text)
   })
-  browsers.sites.setNotifications({
-    dispatch: async (_userId: string, notification: OutgoingNotification) => { sent.push(notification) },
-    resolve: (source: { id: string }) => { resolved.push(source.id) },
-  } as unknown as Notifications)
   t.after(async () => {
     await browsers.shutdown()
     assert.deepEqual(await directoriesInUse(dir), [], 'the test left no browser running')
@@ -356,7 +357,7 @@ describe('browsers', { skip: process.platform === 'win32' ? 'the stand-in is a s
     app.addHook('preHandler', async (request) => { request.user = db.select().from(users).get() })
     registerErrorHandler(app)
     await app.register(websocket)
-    registerBrowserRoutes(app, { db, config } as AppContext, browsers, { isWarm: () => false, reloadConfig: async () => {} })
+    registerBrowserRoutes(app, { db, config } as AppContext, { browsers, sessions: { isWarm: () => false, reloadConfig: async () => {} } })
     process.env.FAKE_CHROMIUM = 'no-sandbox'
     for (const [method, url, payload] of [
       ['PUT', '/api/conversations/c1/browser/profile', { profileId: 'perso', open: true }],

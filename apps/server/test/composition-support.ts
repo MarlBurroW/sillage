@@ -103,19 +103,32 @@ export async function assertNothingRunning(intervals: () => string[]): Promise<v
   assert.deepEqual(holding(), [], 'a timer or a listener keeps the process alive')
 }
 
-/** Opens `/api/ws` over a real upgrade and checks the hub answers a ping, then closes the socket. */
-export async function assertWebSocket(port: number, cookie: string): Promise<void> {
+/**
+ * Opens `/api/ws` over a real upgrade and checks the hub answers a ping, then that the
+ * notifications built in `createServices` reach the tab through the presence port the hub
+ * filled, and closes the socket.
+ */
+export async function assertWebSocket(port: number, cookie: string, services: Services): Promise<void> {
+  const me = await fetch(`http://127.0.0.1:${port}/api/auth/me`, { headers: { cookie } })
+  assert.equal(me.status, 200)
+  const { id: userId } = await me.json() as { id: string }
   // Node's client takes headers, as a browser would send its cookie; it sends no Origin, like
   // other non-browser clients.
   const socket = new WebSocket(`ws://127.0.0.1:${port}/api/ws`, { headers: { cookie } })
+  let waiting: NodeJS.Timeout | undefined
   await new Promise<void>((resolve, reject) => {
+    // A port the hub never filled tells nobody: fail rather than wait for the test runner.
+    waiting = setTimeout(() => reject(new Error('no pong and settings change within 5 s')), 5000)
     socket.addEventListener('open', () => socket.send(JSON.stringify({ t: 'ping' })))
     socket.addEventListener('message', (event) => {
-      if ((JSON.parse(String(event.data)) as { t: string }).t === 'pong') resolve()
+      const { t } = JSON.parse(String(event.data)) as { t: string }
+      // Answered, the connection is registered: settings changed outside the tabs reach it.
+      if (t === 'pong') services.notifications.settingsChanged(userId)
+      if (t === 'settings-changed') resolve()
     })
-    socket.addEventListener('close', (event) => reject(new Error(`socket closed before the pong: ${event.code} ${event.reason}`)))
+    socket.addEventListener('close', (event) => reject(new Error(`socket closed before the pong and the settings change: ${event.code} ${event.reason}`)))
     socket.addEventListener('error', () => reject(new Error('WebSocket upgrade failed')))
-  })
+  }).finally(() => clearTimeout(waiting))
   const closed = once(socket, 'close')
   socket.close()
   await closed

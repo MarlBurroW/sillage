@@ -88,12 +88,11 @@ async function harness(t: TestContext) {
   const pushed: PushPayload[] = []
   const toasts: InAppNotification[] = []
   const store = new AttachmentStore(db, join(dir, 'attachments'))
-  const notifications = new Notifications(db, { notify: async (_user: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService, store)
-  notifications.setPresence({ visibleEndpoints: () => new Set(), watchesVisibly: () => false, toast: (_user, notification) => { toasts.push(notification) }, decisionsChanged: () => {} })
+  const notifications = new Notifications(db, { notify: async (_user: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService, { attachments: store, presence: { visibleEndpoints: () => new Set(), watchesVisibly: () => false, toast: (_user, notification) => { toasts.push(notification) }, decisionsChanged: () => {} } })
   const ctx = { db, config: {} as Config }
   const sessions = { sendMessage: async () => {} } as unknown as SessionManager
   const decisions = new DecisionService(ctx, sessions, notifications)
-  const requests = new AgentRequests(ctx, sessions, {} as AgentRegistry, undefined, undefined, undefined, decisions, undefined, undefined, store, undefined, undefined, undefined, notifications)
+  const requests = new AgentRequests(ctx, { sessions, registry: {} as AgentRegistry, decisions, attachments: store, notifications })
   const ask = async (conversationId: string, payload: object) => {
     const id = randomUUID()
     db.insert(agentRequests).values({ id, projectId: 'project', conversationId, kind: 'notify_user', payload: JSON.stringify(payload), createdAt: Date.now() }).run()

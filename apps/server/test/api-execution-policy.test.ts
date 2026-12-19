@@ -68,7 +68,7 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
   const log = new EventLog(db)
   registerV1Routes(app, ctx, { log, sessions, registry, webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService })
   registerApiTokenRoutes(app, ctx, registry)
-  const requests = new AgentRequests(ctx, sessions, registry, undefined, Buffer.alloc(32, 1), undefined, undefined, log)
+  const requests = new AgentRequests(ctx, { sessions, registry, encryptionKey: Buffer.alloc(32, 1), log })
   requests.start(app.log)
   t.after(async () => { requests.stop(); await app.close(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
   const headers = { authorization: `Bearer ${secret}` }

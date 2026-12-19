@@ -75,7 +75,7 @@ async function harness(t: TestContext) {
   registerErrorHandler(app)
   registerConversationRoutes(app, ctx, { log, sessions, registry, attachments: {} as never, webhooks: {} as never })
   registerFileRoutes(app, ctx)
-  const requests = new AgentRequests(ctx, sessions, registry, undefined, undefined, undefined, undefined, log)
+  const requests = new AgentRequests(ctx, { sessions, registry, log })
   const row = (id = 'session') => db.select().from(conversations).where(eq(conversations.id, id)).get()!
   const mcp = async (name: string, args = {}) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {

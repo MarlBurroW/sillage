@@ -70,6 +70,20 @@ function configuredBinary(binary: string, managedDir: string): string {
   }
 }
 
+/**
+ * What Settings › OpenCode providers keeps in Sillage's database, which adapters are not built on:
+ * read through these at every use. Absent in tests: no declared provider, every model offered.
+ */
+export interface OpencodeStores {
+  /**
+   * Providers declared in Sillage, as OpenCode's `providers` configuration: every conversation,
+   * catalog and providers-page server receives them in its launch configuration.
+   */
+  declaredProviders?: () => Record<string, unknown>
+  /** Models offered per provider (its Models tab), read at each listing: a change shows in the next picker without probing OpenCode again. */
+  shownModels?: () => OpencodeShownModels
+}
+
 export class OpencodeAdapter implements AgentAdapter {
   readonly kind = 'opencode' as const
   readonly label = 'OpenCode'
@@ -93,33 +107,16 @@ export class OpencodeAdapter implements AgentAdapter {
   readonly cli: CliBinary
   /** Model providers connected to OpenCode 2 (Settings › OpenCode providers). */
   readonly providers: OpencodeProviders
-  /** Providers declared in Sillage, as OpenCode's `providers` configuration; none until the app wires its store. */
-  private declared: () => Record<string, unknown> = () => ({})
-  /** Models offered per provider (Settings › OpenCode providers › Models); all until the app wires its store. */
-  private shown: () => OpencodeShownModels = () => ({})
+  private readonly declared: () => Record<string, unknown>
+  private readonly shown: () => OpencodeShownModels
 
-  constructor(config: Config) {
+  constructor(config: Config, stores: OpencodeStores = {}) {
+    this.declared = stores.declaredProviders ?? (() => ({}))
+    this.shown = stores.shownModels ?? (() => ({}))
     this.binary = configuredBinary(config.agents.opencode.binary, config.paths.agents)
     this.cli = new CliBinary('opencode', this.label, this.binary, config.agents.opencode.enabled, config.paths.agents)
     this.catalog = new OpencodeCatalog(() => this.cli.executable(), () => this.declared())
     this.providers = new OpencodeProviders(() => this.cli.executable(), () => this.invalidateCatalogs(), () => this.declared())
-  }
-
-  /**
-   * Where declared providers come from. They live in Sillage's database, which adapters are built
-   * without: every conversation, catalog and providers-page server started from here on receives
-   * them in its launch configuration.
-   */
-  useDeclaredProviders(read: () => Record<string, unknown>): void {
-    this.declared = read
-  }
-
-  /**
-   * Where the models offered per provider come from, read at each listing: a change shows in the
-   * next picker without probing OpenCode again.
-   */
-  useShownModels(read: () => OpencodeShownModels): void {
-    this.shown = read
   }
 
   invalidateCatalogs(): void { this.catalog.invalidate() }

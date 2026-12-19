@@ -43,8 +43,7 @@ async function harness(t: TestContext, { profile = 'server' as InstanceProfile, 
   const proposals = new FeatureProposals(db, log, profile, { settingsChanged: (userId) => settingsPushed.push(userId), newsOn: () => { newsFetched++ }, setupReady })
   const ctx = { db, config: { paths: { data: dir, memory: join(dir, 'memory') } } } as unknown as AppContext
   const sessions = { notifyRequest() {} } as unknown as SessionManager
-  const requests = new AgentRequests(ctx, sessions, {} as AgentRegistry, undefined, undefined, undefined, undefined, log)
-  requests.setFeatureProposals(proposals)
+  const requests = new AgentRequests(ctx, { sessions, registry: {} as AgentRegistry, log, featureProposals: proposals })
 
   const app = Fastify()
   app.addHook('preHandler', async (request) => {

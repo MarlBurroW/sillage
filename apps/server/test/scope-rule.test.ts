@@ -138,7 +138,7 @@ async function harness(t: TestContext) {
   // No CLI runs: handing the browser tools to a session is checked for who may ask. The live view
   // is a WebSocket route: the plugin goes first.
   await app.register((await import('@fastify/websocket')).default)
-  registerBrowserRoutes(app, ctx, browsers, { isWarm: () => false, reloadConfig: async () => {} })
+  registerBrowserRoutes(app, ctx, { browsers, sessions: { isWarm: () => false, reloadConfig: async () => {} } })
   t.after(() => browsers.shutdown())
   t.after(() => app.close())
 

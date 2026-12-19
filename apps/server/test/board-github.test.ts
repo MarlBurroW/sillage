@@ -287,14 +287,7 @@ test('linked board: import, local cards, two-way columns, comments, publishing, 
   assert.match(agentComment, /^Could you share your config\?\n\n_Written by an AI agent\._\n<!-- sillage:session=11111111/)
   assert.equal(github.comments.filter((comment) => comment.body.includes('loader.ts')).length, 0, 'Work notes stay local')
 
-  const requests = new AgentRequests(
-    { db, config: {} as Config },
-    {} as SessionManager,
-    {} as AgentRegistry,
-    undefined,
-    undefined,
-    board,
-  )
+  const requests = new AgentRequests({ db, config: {} as Config }, { sessions: {} as SessionManager, registry: {} as AgentRegistry, board })
   const ask = async (payload: object) => {
     const id = crypto.randomUUID()
     db.insert(agentRequests).values({ id, projectId: 'project', conversationId: session, kind: 'create_card', payload: JSON.stringify(payload), createdAt: Date.now() }).run()

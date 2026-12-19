@@ -50,19 +50,14 @@ export const MIN_AGENT_SCHEDULE_MINUTES = 15
 export const MAX_AGENT_SCHEDULES_PER_PROJECT = 20
 
 export class ScheduleRequests {
-  /** Fires runs; built after the agent requests, so set later. Absent means `run_schedule` is rejected. */
-  private scheduler?: Pick<TaskScheduler, 'runNow'>
-
   constructor(
     private readonly ctx: AppContext,
     private readonly configs: LaunchConfigs,
     /** Webhook signing-secret key; absent means `create_automation` is rejected. */
     private readonly encryptionKey?: Buffer,
+    /** Fires runs; absent means `run_schedule` is rejected. */
+    private readonly scheduler?: Pick<TaskScheduler, 'runNow'>,
   ) {}
-
-  setScheduler(scheduler: Pick<TaskScheduler, 'runNow'>): void {
-    this.scheduler = scheduler
-  }
 
   /** Where « 9:00 » is 9:00 for the person asking: the zone they chose, else the server's. */
   private homeTimeZone(requester: Requester): string {

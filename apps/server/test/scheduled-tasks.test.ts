@@ -407,8 +407,7 @@ test('schedule_task creates a task from a session, within the agent guard rails'
     id: 'scheduled', projectId: 'project', userId: 'owner', title: 'Tir', agent: 'claude', config: '{}', status: 'running',
     scheduleId: 'some-task', createdAt: 1, updatedAt: Date.now(),
   }).run()
-  const requests = new AgentRequests({ db, config }, sessions, registry)
-  requests.setTaskScheduler(scheduler)
+  const requests = new AgentRequests({ db, config }, { sessions, registry, tasks: scheduler })
 
   const mcp = async (from: string, args: object, tool = 'schedule_task') => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
@@ -778,7 +777,7 @@ test('schedule_task can propose a check, which waits for the user', async (t) =>
     id: 'parent', projectId: 'project', userId: 'owner', title: 'Session', agent: 'claude', config: '{}', status: 'running',
     createdAt: 1, updatedAt: Date.now(),
   }).run()
-  const requests = new AgentRequests({ db, config }, sessions, registry)
+  const requests = new AgentRequests({ db, config }, { sessions, registry })
   const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
     env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: 'parent' },
   })

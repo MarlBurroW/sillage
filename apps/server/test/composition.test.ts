@@ -28,7 +28,7 @@ test('the Server daemon builds every service, answers health and the hub, and st
   assert.equal(setup.status, 201, await setup.clone().text())
   const cookie = setup.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
   assert.match(cookie, /sillage_session=/)
-  await assertWebSocket(port, cookie)
+  await assertWebSocket(port, cookie, services)
 
   assert.deepEqual(await stop(), [], 'every shutdown step succeeds')
   await assertNothingRunning(intervals)

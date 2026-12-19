@@ -224,7 +224,6 @@ export class BrowserSiteRefusal extends Error {
  */
 export class BrowserSiteKeeper {
   private timer: NodeJS.Timeout | null = null
-  private notifications: Notifications | null = null
   private readonly chains = new Map<string, Promise<unknown>>()
   private readonly refreshing = new Set<string>()
   /** Failed visits in a row, per site. */
@@ -234,12 +233,12 @@ export class BrowserSiteKeeper {
   private ticking = false
   private stopped = false
 
-  constructor(private readonly db: Db, private readonly browsers: BrowserManager) {}
-
-  /** Where change notifications go; without it (tests), statuses still update. */
-  setNotifications(notifications: Notifications): void {
-    this.notifications = notifications
-  }
+  constructor(
+    private readonly db: Db,
+    private readonly browsers: BrowserManager,
+    /** Where change notifications go; without it (tests), statuses still update. */
+    private readonly notifications: Pick<Notifications, 'dispatch' | 'resolve'> | null = null,
+  ) {}
 
   start(): void {
     if (this.timer) return

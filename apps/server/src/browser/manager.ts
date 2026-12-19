@@ -26,7 +26,7 @@ import { FaviconStore } from './favicons.js'
 import { BrowserHistory } from './history.js'
 import { profileReachable } from './profile-agents.js'
 import { BrowserSiteKeeper, signedInHosts } from './sites.js'
-import type { BrowserSigninRequests } from './signin-requests.js'
+import type { Notifications } from '../notifications/dispatcher.js'
 
 /** Each browser costs a few hundred MB; past this, one nobody uses any more makes room, or the new one is refused with an explanation. */
 const MAX_BROWSERS = 6
@@ -415,17 +415,24 @@ export class BrowserManager {
   private readonly toolsReadyListeners = new Set<() => void>()
   /** When Sillage's own installation of the MCP server last failed: retried hourly, not each minute. */
   private autoInstallFailedAt = 0
-  /** Whether some project or the instance has the family on; set by `createServices`, absent in tests. */
-  familyWanted: (() => boolean) | null = null
-  /** Agents' requests that the user sign in to a site; set by `createServices`, absent in tests. */
-  signins: BrowserSigninRequests | null = null
+  /** Whether some project or the instance has the family on; absent in tests, which never install it by themselves. */
+  private readonly familyWanted: (() => boolean) | null
 
-  constructor(private readonly db: Db, private readonly config: Config) {
+  constructor(
+    private readonly db: Db,
+    private readonly config: Config,
+    options: {
+      familyWanted?: () => boolean
+      /** Where followed sites' changes are announced; absent in tests, where statuses still update. */
+      notifications?: Pick<Notifications, 'dispatch' | 'resolve'>
+    } = {},
+  ) {
+    this.familyWanted = options.familyWanted ?? null
     const root = join(config.paths.data, 'browser')
     this.install = new BrowserInstall(root, () => {
       for (const listener of this.toolsReadyListeners) listener()
     })
-    this.sites = new BrowserSiteKeeper(db, this)
+    this.sites = new BrowserSiteKeeper(db, this, options.notifications ?? null)
     this.history = new BrowserHistory(db)
     this.favicons = new FaviconStore(join(root, 'favicons'))
     this.key = loadKey(join(root, 'key'))

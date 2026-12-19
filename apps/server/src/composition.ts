@@ -10,6 +10,9 @@ import { BrowserManager, browserOutputRoot } from './browser/manager.js'
 import { handToolsToWarmSessions } from './browser/agent-access.js'
 import { BrowserSigninRequests } from './browser/signin-requests.js'
 import { GitAccessRequests } from './git-credentials/access-requests.js'
+import type { OpencodeAdapter } from './agents/opencode/adapter.js'
+import { OpencodeCustomProviders } from './agents/opencode/custom-providers.js'
+import { OpencodeModelFilter } from './agents/opencode/model-filter.js'
 import { familyWantedAnywhere } from './agents/agent-tools.js'
 import { createAgentRegistry, type AgentRegistry } from './agents/registry.js'
 import { purgeIdempotencyKeys } from './auth/api-tokens.js'
@@ -39,6 +42,7 @@ import { CURRENT_VERSION } from './update/version.js'
 import { migrationsFolder, runPendingMigrations } from './migrations.js'
 import { PushService } from './push/push-service.js'
 import { Notifications } from './notifications/dispatcher.js'
+import { PresencePort } from './notifications/presence.js'
 import { DecisionService } from './decisions/service.js'
 import { UsageLimitResumeService } from './usage-limits/resume-service.js'
 import { registerMaintenanceJobs } from './scheduler/jobs.js'
@@ -90,6 +94,10 @@ export interface Services {
   journalMediaStore: JournalMedia
   log: EventLog
   journalMedia: JournalMediaMaintenance
+  /** Providers declared in Settings › OpenCode providers, which the OpenCode adapter reads. */
+  opencodeProviders: OpencodeCustomProviders
+  /** Models offered per OpenCode provider (its Models tab), which the adapter reads too. */
+  opencodeModels: OpencodeModelFilter
   /** Adapters own catalog and quota caches, which must exist only once. */
   registry: AgentRegistry
   secrets: SecretStore
@@ -101,6 +109,8 @@ export interface Services {
   sessions: SessionManager
   /** Agent browsers (tool family `browser`). */
   browsers: BrowserManager
+  /** Agents asking the user to sign in to a site in their browser, answered from a card. */
+  browserSignins: BrowserSigninRequests
   /** The user's own browsers (tool family `userBrowser`), driven through the Sillage extension. */
   userBrowsers: UserBrowserHub
   /** Agents' offers to set up the user's browser. */
@@ -115,6 +125,8 @@ export interface Services {
   webhooks: WebhookService
   relay: SessionRelay
   push: PushService
+  /** Open tabs as the notifications see them: filled by the WebSocket hub, empty until it registers. */
+  presence: PresencePort
   notifications: Notifications
   worktreeStatus: WorktreeStatusService
   decisions: DecisionService
@@ -182,9 +194,19 @@ export async function createServices(config: Config): Promise<{ services: Servic
   const journalMediaStore = new JournalMedia(join(config.paths.data, 'journal-media'))
   const log = new EventLog(db, journalMediaStore)
   const journalMedia = new JournalMediaMaintenance(db, journalMediaStore)
+  // Settings › OpenCode providers, read by the OpenCode adapter at every launch and listing. A
+  // change restarts what runs without it, through the adapter built just below.
+  const opencodeProviders = new OpencodeCustomProviders(db, () => {
+    const opencode = registry.adapter('opencode') as OpencodeAdapter
+    opencode.providers.reset()
+    opencode.invalidateCatalogs()
+  })
+  const opencodeModels = new OpencodeModelFilter(db)
   // Shared by session managers and routes: adapters own catalog and quota caches,
   // which must exist only once.
-  const registry = createAgentRegistry(config)
+  const registry = createAgentRegistry(config, {
+    opencode: { declaredProviders: () => opencodeProviders.config(), shownModels: () => opencodeModels.read() },
+  })
   // Keys live beside databases rather than inside them, so copying databases alone
   // does not reveal their secrets.
   const encryptionKey = loadOrCreateKey(config.paths.data)
@@ -206,36 +228,50 @@ export async function createServices(config: Config): Promise<{ services: Servic
   // What each turn consumed, and the public prices the dashboard applies to it.
   const turnUsage = new TurnUsageRecorder(db, undefined, { accounts: config.paths.antigravityAccounts, user: userAntigravityHome() })
   const prices = new PriceCatalog(db)
-  const sessions = new SessionManager(db, log, config, registry, secrets, accounts, turnUsage, prices)
-  // A renewed host sign-in restarts the idle sessions still running on the old one.
-  for (const provider of accounts.all()) provider.login?.onHostSignedIn?.(() => sessions.releaseHostRunners(provider.agent))
-  // Agent browsers (tool family `browser`): launched on the agent's first use, closed when idle.
-  const browsers = new BrowserManager(db, config)
-  detach(browsers.recover(), 'browser recovery')
-  sessions.setBrowsers(browsers)
-  // The MCP server installs by itself once a project or the instance turns the family on, and
-  // running sessions that started without it get it as soon as it is there (card #234).
-  browsers.familyWanted = () => familyWantedAnywhere(db, config, 'browser')
-  browsers.onToolsReady(() => handToolsToWarmSessions(db, config, browsers, sessions))
-  // Agents asking the user to sign in to a site, answered from a card in the conversation.
-  browsers.signins = new BrowserSigninRequests(log, sessions, browsers)
-  // The user's own browsers (tool family `userBrowser`), driven through the Sillage extension.
-  const userBrowsers = createUserBrowserHub(db, config)
-  sessions.setUserBrowsers(userBrowsers)
-  // Sign-ins to OAuth MCP servers, encrypted with the secrets key; sessions reach them through its relay.
-  const mcpOAuth = new McpOAuthService(db, encryptionKey, secrets)
-  sessions.setMcpOAuth(mcpOAuth)
-  sessions.setGitCredentials(gitCredentials)
-  // Dev-server previews on their own loopback listener (Server only; Desktop opens ports directly).
-  const previews = INSTANCE_PROFILE === 'desktop' ? null : new PreviewService(db, config)
   const attachments = new AttachmentStore(db, config.paths.attachments, {
     outputs: conversationOutputsRoot(config.paths.data),
     mockups: mockupsRoot(config.paths.data),
     browserOutput: browserOutputRoot(config.paths.data),
   })
+  const push = new PushService(db, config.paths.data, config.server.publicUrl)
+  // Toast on visible-app devices; system notifications elsewhere; every one kept in the history.
+  // Built before the sessions that route to it: open tabs come later, when the WebSocket hub
+  // fills the presence port, and until then nobody counts as present.
+  const presence = new PresencePort()
+  const notifications = new Notifications(db, push, { attachments, presence })
+  // Agent browsers (tool family `browser`): launched on the agent's first use, closed when idle.
+  // The MCP server installs by itself once a project or the instance turns the family on, and
+  // running sessions that started without it get it as soon as it is there (card #234).
+  // Followed sites of browser profiles notify when one signs out.
+  const browsers = new BrowserManager(db, config, {
+    familyWanted: () => familyWantedAnywhere(db, config, 'browser'),
+    notifications,
+  })
+  detach(browsers.recover(), 'browser recovery')
+  // The user's own browsers (tool family `userBrowser`), driven through the Sillage extension.
+  // Linking one lets the conversations waiting on an offer go on: the offers need the sessions,
+  // which need this hub, so the call reaches them once both exist (a link needs a listening server).
+  const userBrowsers = createUserBrowserHub(db, config, {
+    linked: (userId, label) => {
+      userBrowserOffers.linked(userId, label).catch((err: unknown) => process.stderr.write(`[user-browser] offers not resumed: ${String(err)}\n`))
+    },
+  })
+  // Sign-ins to OAuth MCP servers, encrypted with the secrets key; sessions reach them through its relay.
+  const mcpOAuth = new McpOAuthService(db, encryptionKey, secrets)
+  const sessions = new SessionManager(db, log, config, registry, secrets, accounts, {
+    usage: turnUsage, prices, notifier: notifications, browsers, userBrowsers, mcpOAuth, gitCredentials,
+  })
+  // A renewed host sign-in restarts the idle sessions still running on the old one.
+  for (const provider of accounts.all()) provider.login?.onHostSignedIn?.(() => sessions.releaseHostRunners(provider.agent))
+  browsers.onToolsReady(() => handToolsToWarmSessions(db, config, browsers, sessions))
+  // Agents asking the user to sign in to a site, answered from a card in the conversation.
+  const browserSignins = new BrowserSigninRequests(log, sessions, browsers)
+  // Dev-server previews on their own loopback listener (Server only; Desktop opens ports directly).
+  const previews = INSTANCE_PROFILE === 'desktop' ? null : new PreviewService(db, config)
   const mockups = new MockupStore(db, config.paths.data)
   log.subscribeAll((entry) => mockups.observe(entry))
-  const terminals = new TerminalManager(config)
+  // A terminal's bell while nobody watches it.
+  const terminals = new TerminalManager(config, { bell: notifyTerminalBells(ctx, notifications) })
   // Project buttons execute commands in terminals or systemd units.
   const actions = new ActionRunner(db, config, terminals)
   const recovered = sessions.recoverInterrupted()
@@ -243,11 +279,6 @@ export async function createServices(config: Config): Promise<{ services: Servic
   // Construct before the application whose routes deliver or dismiss held messages,
   // but start afterward because the logger does not exist earlier.
   const relay = new SessionRelay(db, sessions, log)
-  const push = new PushService(db, config.paths.data, config.server.publicUrl)
-  // Toast on visible-app devices; system notifications elsewhere; every one kept in the history.
-  const notifications = new Notifications(db, push, attachments)
-  // A terminal's bell while nobody watches it.
-  terminals.onBell(notifyTerminalBells(ctx, notifications))
   // A session's requests and usage limits settle with its status, whoever answered and wherever.
   sessions.statusBus.on('status', (update: StatusBroadcast) => notifications.conversationStatus(update.conversationId, update.status))
   // Human decisions requested by autonomous sessions without blocking.
@@ -264,35 +295,32 @@ export async function createServices(config: Config): Promise<{ services: Servic
   // GitHub issue-linked board reads repositories, publishes local changes,
   // and opens maintenance sessions triggered by issues or comments.
   const board = new BoardSync(ctx, gitCredentials, fetch, new BoardResponder(ctx, sessions, registry))
-  // Session launches and cards requested by agents through MCP.
   // Shared by the skills page and agents' skill proposals.
   const skills = createSkillLibrary(ctx, sessions)
-  const agentRequests = new AgentRequests(ctx, sessions, registry, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals, worktreeCleanup, skills, notifications)
   // Agents' offers to set up the user's browser; linking one lets the waiting conversations go on.
   const userBrowserOffers = new UserBrowserOffers(log, sessions)
-  agentRequests.setUserBrowserOffers(userBrowserOffers)
-  agentRequests.setBrowsers(browsers)
-  // Agents whose git command failed for want of a token ask for one from a card.
-  agentRequests.setGitAccess(new GitAccessRequests(log, sessions, gitCredentials))
-  // Agents offer features the person's profile left out, and turn one on when the person asks;
-  // the news then fetches its feeds at once, as from its settings page.
   const news = new NewsService(db)
-  agentRequests.setFeatureProposals(new FeatureProposals(db, log, INSTANCE_PROFILE, {
-    settingsChanged: (userId) => notifications.settingsChanged(userId),
-    newsOn: () => detach(news.refreshSubscribed(), 'news refresh'),
-    setupReady: setupReadiness({ db, config, gitCredentials, push, userBrowsers }),
-  }))
-  // The welcome conversation's agent: cards, settings applied in the person's place, highlights.
-  agentRequests.setWelcome(new WelcomeConversations(ctx, log, sessions, registry, INSTANCE_PROFILE), (userId) => userBrowsers.themeChanged(userId))
   // Followed sites of browser profiles: scheduled visits, and a notification when one signs out.
-  browsers.sites.setNotifications(notifications)
   browsers.sites.start()
-  userBrowsers.onLinked = (userId, label) => {
-    userBrowserOffers.linked(userId, label).catch((err: unknown) => process.stderr.write(`[user-browser] offers not resumed: ${String(err)}\n`))
-  }
   // User- or agent-scheduled tasks executed in fresh sessions.
   const tasks = new TaskScheduler(ctx, sessions, registry, log, notifications)
-  agentRequests.setTaskScheduler(tasks)
+  // Session launches and cards requested by agents through MCP, built once everything they reach exists.
+  const agentRequests = new AgentRequests(ctx, {
+    sessions, registry, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals,
+    worktreeCleanup, skills, notifications, userBrowserOffers, browsers, browserSignins, tasks,
+    // Agents whose git command failed for want of a token ask for one from a card.
+    gitAccess: new GitAccessRequests(log, sessions, gitCredentials),
+    // Agents offer features the person's profile left out, and turn one on when the person asks;
+    // the news then fetches its feeds at once, as from its settings page.
+    featureProposals: new FeatureProposals(db, log, INSTANCE_PROFILE, {
+      settingsChanged: (userId) => notifications.settingsChanged(userId),
+      newsOn: () => detach(news.refreshSubscribed(), 'news refresh'),
+      setupReady: setupReadiness({ db, config, gitCredentials, push, userBrowsers }),
+    }),
+    // The welcome conversation's agent: cards, settings applied in the person's place, highlights.
+    welcome: new WelcomeConversations(ctx, log, sessions, registry, INSTANCE_PROFILE),
+    appearanceChanged: (userId) => userBrowsers.themeChanged(userId),
+  })
   // Model benchmarks: fresh personal sessions measured from their journals.
   const benchmarkRunner = new BenchmarkRunner(ctx, sessions, registry, log, attachments, prices)
 
@@ -317,10 +345,11 @@ export async function createServices(config: Config): Promise<{ services: Servic
 
   return {
     services: {
-      config, db, sqlite, lock, journalMediaStore, log, journalMedia, registry, secrets, gitCredentials, accounts,
-      turnUsage, prices, sessions, browsers, userBrowsers, userBrowserOffers, mcpOAuth, previews, attachments,
-      mockups, terminals, actions, webhooks, relay, push, notifications, worktreeStatus, decisions, usageLimits,
-      worktreeCleanup, board, skills, agentRequests, news, tasks, benchmarkRunner, storage, automations, scheduler,
+      config, db, sqlite, lock, journalMediaStore, log, journalMedia, opencodeProviders, opencodeModels, registry,
+      secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers,
+      userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
+      worktreeStatus, decisions, usageLimits, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
+      agentRequests, benchmarkRunner, storage, automations, scheduler,
     },
     boot: { heapReport, recovered, orphans, orphanOutputs },
   }

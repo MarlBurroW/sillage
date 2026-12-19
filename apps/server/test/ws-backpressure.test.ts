@@ -9,10 +9,10 @@ import { conversations, openDatabase, projects, runMigrations, users } from '@si
 import { HEARTBEAT_INTERVAL_MS, type ServerMessage, type SillageEvent } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import { registerWebSocketHub } from '../src/ws/hub.js'
+import { PresencePort } from '../src/notifications/presence.js'
 import { LAG_HIGH_WATER } from '../src/ws/backpressure.js'
 import type { AppContext } from '../src/http/context.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
-import type { Notifications } from '../src/notifications/dispatcher.js'
 
 /** A quarter-mebibyte message: a few of them fill the high water mark. */
 const FRAME_TEXT_BYTES = 256 * 1024
@@ -40,8 +40,8 @@ async function server(t: TestContext, options: { mockHeartbeat?: boolean } = {})
     const id = request.headers['x-user']
     if (typeof id === 'string') request.user = db.select().from(users).where(eq(users.id, id)).get()
   })
-  const sessions = { statusBus: new EventEmitter(), setNotifier() {}, warmConversationIds: () => [], isWarm: () => false, backgroundCount: () => 0, loopCount: () => 0, appliedConfig: () => null } as unknown as SessionManager
-  await registerWebSocketHub(app, ctx, { log, sessions, notifications: { setPresence() {} } as unknown as Notifications })
+  const sessions = { statusBus: new EventEmitter(), warmConversationIds: () => [], isWarm: () => false, backgroundCount: () => 0, loopCount: () => 0, appliedConfig: () => null } as unknown as SessionManager
+  await registerWebSocketHub(app, ctx, { log, sessions, presence: new PresencePort() })
   await app.ready()
   t.after(async () => { for (const socket of app.websocketServer.clients) socket.terminate(); await app.close() })
 

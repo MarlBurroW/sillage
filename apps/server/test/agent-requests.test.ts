@@ -118,7 +118,7 @@ async function harness(t: TestContext) {
   } as unknown as AgentRegistry
   const config = { paths: { worktrees: join(dir, 'worktrees'), data: join(dir, 'data') }, server: { port: 7317 } } as unknown as Config
   const log = new EventLog(db)
-  const requests = new AgentRequests({ db, config }, sessions, registry, undefined, undefined, undefined, undefined, log)
+  const requests = new AgentRequests({ db, config }, { sessions, registry, log })
 
   /** Calls the real MCP server while the daemon sweeps. Empty `from` uses global mode as `owner`, with the project passed explicitly. */
   const mcp = async (from: string, name: string, args: object, project = 'project') => {

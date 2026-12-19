@@ -385,7 +385,7 @@ class Connection {
 export async function registerWebSocketHub(
   app: FastifyInstance,
   ctx: AppContext,
-  { log, sessions, notifications }: Pick<Services, 'log' | 'sessions' | 'notifications'>,
+  { log, sessions, presence }: Pick<Services, 'log' | 'sessions' | 'presence'>,
 ): Promise<void> {
   const { default: websocket } = await import('@fastify/websocket')
   await app.register(websocket)
@@ -402,8 +402,9 @@ export async function registerWebSocketHub(
   const connections = new Set<Connection>()
 
   // Only the hub knows visible tabs and their viewed conversations:
-  // this determines whether to toast, push a system notification or do nothing.
-  notifications.setPresence({
+  // this determines whether to toast, push a system notification or do nothing. The
+  // notifications and the sessions routing to them were built with the port, before the hub.
+  presence.fill({
     visibleEndpoints: (userId) =>
       new Set([...connections].map((connection) => connection.visibleEndpoint(userId)).filter((endpoint): endpoint is string => endpoint !== null)),
     watchesVisibly: (conversationId, userId) =>
@@ -445,7 +446,6 @@ export async function registerWebSocketHub(
       return shown
     },
   })
-  sessions.setNotifier(notifications)
 
   sessions.statusBus.on('status', (update: StatusBroadcast) => {
     for (const connection of connections) connection.notifyStatus(update)

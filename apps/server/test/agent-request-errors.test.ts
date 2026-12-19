@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm'
 import { agentRequests, cards, conversations, openDatabase, projects, runMigrations, userSettings, users } from '@sillage/db'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import type { BrowserManager } from '../src/browser/manager.js'
-import { BrowserSigninRefusal } from '../src/browser/signin-requests.js'
+import { BrowserSigninRefusal, type BrowserSigninRequests } from '../src/browser/signin-requests.js'
 import type { Config } from '../src/config.js'
 import { DecisionRefusal, type DecisionService } from '../src/decisions/service.js'
 import { EventLog } from '../src/events/event-log.js'
@@ -60,18 +60,15 @@ async function harness(t: TestContext, dispatchError?: Error) {
   const notifications = {
     dispatch: async () => { if (dispatchError) throw dispatchError },
   } as unknown as Notifications
-  const requests = new AgentRequests(
-    { db, config }, sessions, {} as AgentRegistry, undefined, undefined, undefined, decisions, new EventLog(db),
-    undefined, undefined, undefined, undefined, {} as never, notifications,
-  )
-  requests.setFeatureProposals({ propose: () => { throw new FeatureProposalRefusal('No feature named “{feature}”.') } } as unknown as FeatureProposals)
-  requests.setGitAccess({ request: () => { throw new GitAccessRefusal('`remote` is an SSH address: ask for an https one.') } } as unknown as GitAccessRequests)
-  requests.setUserBrowserOffers({ offer: () => { throw new UserBrowserOfferRefusal('An offer is already waiting for the person.') } } as unknown as UserBrowserOffers)
-  requests.setWelcome({ post: () => '' } as unknown as WelcomeConversations)
-  requests.setBrowsers({
-    agentToolsGiven: () => true,
-    signins: { request: async () => { throw new BrowserSigninRefusal('`url` must be an http or https address.') } },
-  } as unknown as BrowserManager)
+  const requests = new AgentRequests({ db, config }, {
+    sessions, registry: {} as AgentRegistry, decisions, log: new EventLog(db), skills: {} as never, notifications,
+    featureProposals: { propose: () => { throw new FeatureProposalRefusal('No feature named “{feature}”.') } } as unknown as FeatureProposals,
+    gitAccess: { request: () => { throw new GitAccessRefusal('`remote` is an SSH address: ask for an https one.') } } as unknown as GitAccessRequests,
+    userBrowserOffers: { offer: () => { throw new UserBrowserOfferRefusal('An offer is already waiting for the person.') } } as unknown as UserBrowserOffers,
+    welcome: { post: () => '' } as unknown as WelcomeConversations,
+    browsers: { agentToolsGiven: () => true } as unknown as BrowserManager,
+    browserSignins: { request: async () => { throw new BrowserSigninRefusal('`url` must be an http or https address.') } } as unknown as BrowserSigninRequests,
+  })
 
   let next = 0
   const ask = async (conversationId: string, kind: string, payload: Record<string, unknown>, projectId: string | null = 'project') => {

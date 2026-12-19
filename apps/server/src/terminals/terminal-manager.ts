@@ -154,20 +154,22 @@ export class TerminalManager {
   private readonly terminals = new Map<string, ManagedTerminal>()
   private readonly storeDir: string
   private readonly flushTimer: NodeJS.Timeout
-  private bellListener: ((bell: TerminalBell) => void) | null = null
+  private readonly bellListener: ((bell: TerminalBell) => void) | null
 
-  constructor(private readonly config: Config) {
+  constructor(
+    private readonly config: Config,
+    options: {
+      /** Who hears a bell from a terminal nobody is watching (the notifications); absent in tests. */
+      bell?: (bell: TerminalBell) => void
+    } = {},
+  ) {
+    this.bellListener = options.bell ?? null
     this.storeDir = join(config.paths.data, 'terminals')
     mkdirSync(this.storeDir, { recursive: true })
     this.restore()
 
     this.flushTimer = setInterval(() => this.persistDirty(), FLUSH_INTERVAL_MS)
     this.flushTimer.unref()
-  }
-
-  /** Who hears a bell from a terminal nobody is watching (notifications, wired in `createServices`). */
-  onBell(listener: (bell: TerminalBell) => void): void {
-    this.bellListener = listener
   }
 
   private touch(terminalId: string): void {

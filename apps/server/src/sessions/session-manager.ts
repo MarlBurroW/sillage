@@ -1,6 +1,3 @@
-import type { McpOAuthService } from '../mcp-oauth/service.js'
-import type { UserBrowserHub } from '../user-browser/hub.js'
-import type { BrowserManager } from '../browser/manager.js'
 import { canonicalMainFolder } from '../projects/folder-path.js'
 import { isUnder } from '../agents/paths.js'
 import { detach } from '../detach.js'
@@ -43,8 +40,7 @@ import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import { notifyIfAway, type ConversationNotifier } from './session-notifications.js'
 import { closeInterruptedTurn, closeOpenTurn, expireOpenPrompts, recoverInterrupted, statusSnapshot } from './session-journal.js'
 import { SessionAccounts } from './session-accounts.js'
-import type { GitCredentialStore } from '../git-credentials/store.js'
-import { RunnerContextFactory } from './runner-context.js'
+import { RunnerContextFactory, type RunnerTools } from './runner-context.js'
 import { hasMessageReceipt, identity, MessageQueue } from './message-queue.js'
 import { TurnCheckpoints, type RestoreResult } from './turn-checkpoints.js'
 import { ProjectMoves } from './project-moves.js'
@@ -90,6 +86,19 @@ export interface StatusBroadcast {
   metrics: ConversationMetrics
 }
 
+/** What a session manager is built with besides its core dependencies, by name. */
+export interface SessionManagerOptions extends RunnerTools {
+  /** What each turn consumed; absent in tests that do not look at consumption. */
+  usage?: TurnUsageRecorder | null
+  /** Prices status pushes' cost like list rows; absent in tests, where pushes carry none. */
+  prices?: PriceCatalog | null
+  /**
+   * Notifications of requests and turn ends for an absent owner. Absent in tests, which notify
+   * nobody; the daemon's routing exists before the WebSocket hub, which only fills its presence.
+   */
+  notifier?: ConversationNotifier | null
+}
+
 export class SessionManager {
   private readonly pool: RunnerPool
   private readonly cliGate: CliGate
@@ -108,8 +117,9 @@ export class SessionManager {
   private readonly liveConfig: LiveConfig
   /** Set by `stopAll`: the daemon is going away, nothing new starts and stopped runners write nothing more. */
   private closing = false
-  /** Set later because the WebSocket hub tracking viewers does not exist when managers are constructed. */
-  private notifier: ConversationNotifier | null = null
+  private readonly notifier: ConversationNotifier | null
+  /** Prices status pushes' cost like list rows; the hub's snapshots read them too. */
+  readonly prices: PriceCatalog | null
   readonly statusBus = new EventEmitter()
   private readonly accounts: SessionAccounts
   private readonly contexts: RunnerContextFactory
@@ -122,11 +132,10 @@ export class SessionManager {
     secrets: SecretStore,
     /** Every agent type's extra accounts: what a session's account resolves to. */
     accounts: AccountProviders,
-    /** Absent in tests that do not look at consumption. */
-    usage: TurnUsageRecorder | null = null,
-    /** Prices status pushes' cost like list rows; absent in tests, where pushes carry none. */
-    readonly prices: PriceCatalog | null = null,
+    { usage = null, prices = null, notifier = null, ...tools }: SessionManagerOptions = {},
   ) {
+    this.prices = prices
+    this.notifier = notifier
     this.statusBus.setMaxListeners(200)
     this.cliGate = new CliGate(registry)
     this.accounts = new SessionAccounts(log, accounts)
@@ -173,7 +182,7 @@ export class SessionManager {
       closeCheckpoint: (conversationId) => this.turnCheckpoints.close(conversationId),
       adoptSuggestedTitle: (conversationId) => this.adoptSuggestedTitle(conversationId),
       stopAntigravityAccount: (accountId, exceptId) => this.stopAntigravityAccount(accountId, exceptId),
-    })
+    }, tools)
   }
 
   /** Live runners, owned by the pool. */
@@ -189,23 +198,6 @@ export class SessionManager {
   /** Conversations whose announced message has not reached the CLI yet, owned by the delivery. */
   private get pendingDeliveries() {
     return this.delivery.pending
-  }
-
-  /** Agent browsers, wired after construction like other optional services; absent in tests. */
-  setUserBrowsers(hub: UserBrowserHub): void {
-    this.contexts.userBrowsers = hub
-  }
-
-  setBrowsers(browsers: BrowserManager): void {
-    this.contexts.browsers = browsers
-  }
-
-  setMcpOAuth(oauth: McpOAuthService): void {
-    this.contexts.mcpOAuth = oauth
-  }
-
-  setGitCredentials(credentials: Pick<GitCredentialStore, 'resolve'>): void {
-    this.contexts.gitCredentials = credentials
   }
 
   /** At startup no conversations can legitimately run: runners died with the previous process. Leaving `running` would misrepresent state and block messages. */
@@ -328,10 +320,6 @@ export class SessionManager {
     } finally {
       release()
     }
-  }
-
-  setNotifier(notifier: ConversationNotifier): void {
-    this.notifier = notifier
   }
 
   /** Same notification as runner events, for journal entries written elsewhere, such as an agent's MCP proposal posted by `AgentRequests`. */

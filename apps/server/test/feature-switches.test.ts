@@ -108,13 +108,14 @@ test('notifications on the devices switched off: the open app still shows its to
   const { db } = await harness(t)
   const pushed: PushPayload[] = []
   const toasts: string[] = []
-  const notifications = new Notifications(db, { notify: async (_user: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService)
-  notifications.setPresence({
-    visibleEndpoints: () => new Set(),
-    watchesVisibly: () => false,
-    toast: (userId) => { toasts.push(userId) },
-    chime: () => {},
-    decisionsChanged: () => {},
+  const notifications = new Notifications(db, { notify: async (_user: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService, {
+    presence: {
+      visibleEndpoints: () => new Set(),
+      watchesVisibly: () => false,
+      toast: (userId) => { toasts.push(userId) },
+      chime: () => {},
+      decisionsChanged: () => {},
+    },
   })
   const failed = () => notifications.dispatch('owner', {
     kind: 'scheduleFailed',

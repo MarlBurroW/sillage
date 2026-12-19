@@ -14,7 +14,7 @@ test('the Desktop daemon builds every service but previews, answers health and t
 
   // No password on Desktop: the launcher receives the sole account's session, as `main.ts` announces it.
   const { openDesktopSession } = await import('../src/instance/desktop.js')
-  await assertWebSocket(port, `sillage_session=${await openDesktopSession(services.db)}`)
+  await assertWebSocket(port, `sillage_session=${await openDesktopSession(services.db)}`, services)
 
   assert.deepEqual(await stop(), [], 'every shutdown step succeeds')
   await assertNothingRunning(intervals)

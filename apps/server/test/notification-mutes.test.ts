@@ -38,13 +38,14 @@ async function harness(t: TestContext) {
   const pushed: PushPayload[] = []
   const toasts: string[] = []
   const chimes: string[] = []
-  const notifications = new Notifications(db, { notify: async (_user: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService)
-  notifications.setPresence({
-    visibleEndpoints: () => new Set(),
-    watchesVisibly: () => false,
-    toast: (userId) => { toasts.push(userId) },
-    chime: (userId) => { chimes.push(userId) },
-    decisionsChanged: () => {},
+  const notifications = new Notifications(db, { notify: async (_user: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService, {
+    presence: {
+      visibleEndpoints: () => new Set(),
+      watchesVisibly: () => false,
+      toast: (userId) => { toasts.push(userId) },
+      chime: (userId) => { chimes.push(userId) },
+      decisionsChanged: () => {},
+    },
   })
   const app = Fastify()
   app.addHook('preHandler', async (request) => { request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get() })
