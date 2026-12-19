@@ -84,6 +84,9 @@ Envoie le jeton dans `Authorization: Bearer <jeton>`. Les chemins sont sous `/ap
 | Interrompre | `POST /tasks/:id/interrupt` |
 | Répondre à une permission ou une question | `POST /tasks/:id/replies/:requestId` |
 
+Un message ou une inflexion écrit en ton nom, comme si tu le tapais : la tâche remonte en tête de la
+liste de son projet, et une tâche archivée sort des archives.
+
 Plutôt que d’attendre en boucle, donne au jeton une **URL de webhook** et reçois un
 appel quand le travail se termine ou demande une réponse.
 

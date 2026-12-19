@@ -112,8 +112,9 @@ export class QuotaBoard {
       .from(conversations).where(eq(conversations.id, conversationId)).get()
     if (!row) return null
     // Only the account is wanted: every CLI stores it at the top, and a full parse per figure would
-    // cost more than the read itself.
+    // cost more than the read itself. The type check stands in for the schema's default (null).
     try {
+      // eslint-disable-next-line no-restricted-syntax -- one field, checked below, on the journal's hot path
       const { account } = JSON.parse(row.config) as { account?: unknown }
       return { agent: row.agent, account: typeof account === 'string' ? account : null }
     } catch {

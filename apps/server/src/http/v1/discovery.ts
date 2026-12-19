@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { projects, worktrees } from '@sillage/db'
 import {
   EFFORT_FIELD,
-  type AgentConfig,
+  parseAgentConfig,
   type TaskAgentDto,
   type TaskProjectDto,
 } from '@sillage/protocol'
@@ -45,7 +45,7 @@ export function registerDiscoveryRoutes(
       .orderBy(asc(projects.position))
       .all()
 
-    const tokenConfig = JSON.parse(token.config) as AgentConfig
+    const tokenConfig = parseAgentConfig(token.config)
 
     return Promise.all(
       rows.map(async (project): Promise<TaskProjectDto> => {
@@ -98,7 +98,7 @@ export function registerDiscoveryRoutes(
         }
 
         try {
-          const config = token.agent === adapter.kind ? JSON.parse(token.config) as AgentConfig : readUserSettings(ctx.db, user.id).agentDefaults[adapter.kind]
+          const config = token.agent === adapter.kind ? parseAgentConfig(token.config) : readUserSettings(ctx.db, user.id).agentDefaults[adapter.kind]
           const catalog = await sessions.modelsFor(user.id, config)
           return {
             ...base,
@@ -117,6 +117,6 @@ export function registerDiscoveryRoutes(
       }),
     )
 
-    return { agents, executionPolicy: policy, defaults: { agent: token.agent, config: JSON.parse(token.config) as AgentConfig } }
+    return { agents, executionPolicy: policy, defaults: { agent: token.agent, config: parseAgentConfig(token.config) } }
   })
 }

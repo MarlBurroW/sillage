@@ -3608,6 +3608,9 @@ Send the token as `Authorization: Bearer <token>`. The paths are under `/api/v1`
 | Interrupt | `POST /tasks/:id/interrupt` |
 | Answer a permission or a question | `POST /tasks/:id/replies/:requestId` |
 
+A message or a steer writes as you, as if you typed it: the task moves to the top of its project's
+list, and an archived task comes back out of the archive.
+
 Instead of waiting in a loop, give the token a **Webhook URL** and receive a call
 when work finishes or needs an answer.
 

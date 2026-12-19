@@ -7,15 +7,7 @@ import {
 import { TerminalError, type TerminalManager, type TerminalSubscriber } from '../terminals/terminal-manager.js'
 import type { AppContext } from '../http/context.js'
 import { visibleProject } from '../http/routes/projects.js'
-
-/**
- * Output queued on a socket past which its viewer is behind (a slow link, a phone in a pocket).
- * Its output is dropped rather than buffered without end, and once the queue drains it redraws
- * from a snapshot: a viewer skips ahead instead of slowing the shell everyone else uses.
- */
-const LAG_HIGH_WATER = 2 * 1024 * 1024
-const LAG_LOW_WATER = 256 * 1024
-const LAG_CHECK_MS = 200
+import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
 
 /** WebSocket ping cadence: a peer that misses two is gone and its socket closed. */
 const HEARTBEAT_MS = 30 * 1000
@@ -50,6 +42,8 @@ export function registerTerminalHub(
       // creating terminals on socket attachment would open another on every reconnect.
       const terminalId = request.query.terminalId ?? ''
 
+      // A lagging viewer's output is dropped rather than buffered without end, and once the queue
+      // drains it redraws from a snapshot: it skips ahead instead of slowing the shell everyone uses.
       let lagging = false
       let lagTimer: NodeJS.Timeout | null = null
       let watching = false

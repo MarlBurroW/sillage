@@ -41,6 +41,14 @@ compatibility; it grants those actions through **both** transports. It includes
 session launches, even without `tasks:write`. `tasks:*` scopes cover the structured
 task endpoints/tools; `projects:read` covers project and CLI discovery.
 
+A key writes as its user, the task's owner. `POST /tasks/:id/messages` and a
+delivered `POST /tasks/:id/steer` (steered, or sent with `onMissedTurn: "queue"`)
+therefore act like a message typed in the interface: the task moves to the top of
+its project's list and, if archived, leaves the "Archived" section. A steer
+refused with `onMissedTurn: "fail"` wrote nothing and leaves the task in place.
+The MCP session tools (`message_session`, `steer_session`) and messages between
+sessions never reach an archived session: unarchive it, or use the task endpoints.
+
 ## Session choices and key permissions
 
 In **Settings → API and MCP**, each key defines:
@@ -95,7 +103,10 @@ access until the owner edits them. This migration does not expand their scopes.
 Failures use `token_agent_denied`, `token_model_denied`, `token_effort_denied` or
 `token_budget_denied`. Permission/sandbox settings remain fixed; model choice
 cannot enable unattended execution without `tasks:autonomous`. Claude budget and
-turn caps may be lowered by a request but cannot be raised or erased.
+turn caps may be lowered by a request but cannot be raised or erased. Messages,
+steering and replies check the task's stored settings the same way: a Claude task
+saved before budgets existed has none, so a key with a budget cap refuses it with
+`token_budget_denied`.
 
 Server and Desktop use the same checks. Desktop still listens only on loopback;
 its keys connect clients on that computer and do not expose the app remotely.

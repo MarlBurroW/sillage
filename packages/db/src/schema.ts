@@ -31,8 +31,13 @@ import {
 
 /**
  * The schema covers the full spec, including tables needed by later batches, so only one
- * initial migration is required. JSON columns are typed through `$type<>` and serialized by the
- * access layer.
+ * initial migration is required.
+ *
+ * `$type<>`, or the `enum` option, only narrows text columns that hold an enum (status, kind,
+ * agent). JSON columns, `card_notes.move` aside, are plain `text` typed `string`: most name their
+ * shape in a comment, and the access layer serializes and parses them. Nothing here checks that
+ * shape, so stored agent configurations are read with `parseAgentConfig`, whose defaults cover
+ * rows saved before a setting existed (the server's lint rejects `JSON.parse(row.config)`).
  */
 
 const timestamp = (name: string) => integer(name, { mode: 'number' })

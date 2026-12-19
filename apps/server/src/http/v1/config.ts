@@ -2,6 +2,7 @@ import type { ApiTokenRow, ProjectRow } from '@sillage/db'
 import {
   EFFORT_FIELD,
   mergeAgentConfig,
+  parseAgentConfig,
   readProjectDefaults,
   type AgentConfig,
   type AgentDefaults,
@@ -106,7 +107,7 @@ function baseConfigFor(
   project: ProjectRow,
   defaults: AgentDefaults,
 ): AgentConfig {
-  if (agent === token.agent) return JSON.parse(token.config) as AgentConfig
+  if (agent === token.agent) return parseAgentConfig(token.config)
 
   return readProjectDefaults(project.defaultConfig)[agent] ?? defaults[agent]
 }

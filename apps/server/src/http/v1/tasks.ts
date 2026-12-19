@@ -13,6 +13,7 @@ import {
   DEFAULT_REPLY_DEADLINE_SEC,
   V1_NOISY_EVENT_TYPES,
   createTaskBodySchema,
+  parseAgentConfig,
   taskEventsQuerySchema,
   taskListQuerySchema,
   taskMessageBodySchema,
@@ -23,6 +24,7 @@ import {
 import type { WebhookService } from '../../webhooks/service.js'
 import type { AgentRegistry } from '../../agents/registry.js'
 import { createConversation } from '../../conversations/create.js'
+import { deliverMessage } from '../../conversations/send.js'
 import type { EventLog } from '../../events/event-log.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { readUserSettings } from '../../settings/user-settings.js'
@@ -55,6 +57,7 @@ export function registerTaskRoutes(
 ): void {
   const view = (request: FastifyRequest, row: ConversationRow) =>
     taskToDto(log, row, publicBaseUrl(ctx, request))
+  const deps = { db: ctx.db, sessions }
 
   /**
    * Lists apply both token filters, never just one.
@@ -292,16 +295,20 @@ export function registerTaskRoutes(
     return payload
   })
 
-  /** Restarts a task or resumes it after stopping, restoring the CLI context. */
+  /**
+   * Restarts a task or resumes it after stopping, restoring the CLI context. The key writes as the
+   * task's owner, so an archived task comes back to its list like a message typed in the interface
+   * (conversations/send.ts).
+   */
   app.post('/api/v1/tasks/:id/messages', async (request, reply) => {
     const { token, user } = requireScope(request, 'tasks:write')
     const { id } = request.params as { id: string }
     const body = taskMessageBodySchema.parse(request.body)
     const target = loadTaskForToken(ctx, token, user.id, id)
-    assertTokenExecution(token, JSON.parse(target.config))
+    assertTokenExecution(token, parseAgentConfig(target.config))
 
     const clientMessageId = randomUUID()
-    await sessions.sendMessage(id, clientMessageId, body.prompt, [], [])
+    await deliverMessage(deps, target, { clientMessageId, text: body.prompt }, { origin: 'api', mode: 'send' })
     // Return this to the caller AND retain it for correlation: the next turn's
     // `task.completed` webhook carries the same identifier.
     webhooks.trackMessage(id, clientMessageId)
@@ -313,17 +320,20 @@ export function registerTaskRoutes(
    *
    * Steering only exists during a turn, and machine callers can lose the race:
    * they read `running`, send, and the turn has just ended. `onMissedTurn: queue`
-   * then falls back to an ordinary message so the text is not lost.
+   * then falls back to an ordinary message so the text is not lost. Either delivery
+   * brings an archived task back, as a message does; a missed steer with `fail`
+   * wrote nothing and leaves it archived.
    */
   app.post('/api/v1/tasks/:id/steer', async (request, reply) => {
     const { token, user } = requireScope(request, 'tasks:write')
     const { id } = request.params as { id: string }
     const body = taskSteerBodySchema.parse(request.body)
     const target = loadTaskForToken(ctx, token, user.id, id)
-    assertTokenExecution(token, JSON.parse(target.config))
+    assertTokenExecution(token, parseAgentConfig(target.config))
 
     const clientMessageId = randomUUID()
-    const steered = await sessions.steer(id, clientMessageId, body.prompt, [], [])
+    const message = { clientMessageId, text: body.prompt }
+    const steered = await deliverMessage(deps, target, message, { origin: 'api', mode: 'steer' })
     if (steered) {
       webhooks.trackMessage(id, clientMessageId)
       return reply.status(202).send({ accepted: true, applied: 'steer', clientMessageId })
@@ -336,7 +346,7 @@ export function registerTaskRoutes(
       )
     }
 
-    await sessions.sendMessage(id, clientMessageId, body.prompt, [], [])
+    await deliverMessage(deps, target, message, { origin: 'api', mode: 'send' })
     webhooks.trackMessage(id, clientMessageId)
     return reply.status(202).send({ accepted: true, applied: 'message', clientMessageId })
   })
@@ -369,7 +379,7 @@ export function registerTaskRoutes(
     const { id, requestId } = request.params as { id: string; requestId: string }
     const body = taskReplyBodySchema.parse(request.body)
     const target = loadTaskForToken(ctx, token, user.id, id)
-    assertTokenExecution(token, JSON.parse(target.config))
+    assertTokenExecution(token, parseAgentConfig(target.config))
 
     const pending = log.openPrompts(id).find((prompt) => prompt.requestId === requestId)
     if (!pending) {

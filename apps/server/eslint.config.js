@@ -21,6 +21,13 @@ export default [
       'no-restricted-syntax': ['error', {
         selector: "ArrowFunctionExpression > UnaryExpression.body[operator='void']",
         message: 'Use detach(promise, label), or a block body ending the promise in .catch.',
+      }, {
+        // A cast skips the schema's defaults: a setting added after the row was stored reads as
+        // `undefined`, and the v1 token checks let a Claude config older than `maxBudgetUsd` past
+        // the token's budget cap. Any `.config` inside the call counts, so `row?.config ?? '{}'` or
+        // `row.config as string` cannot slip past; `ctx.config.dataDir` (the app's settings) does not.
+        selector: "CallExpression[callee.object.name='JSON'][callee.property.name='parse'] :matches(MemberExpression[property.name='config'], MemberExpression[property.value='config']):not(MemberExpression > MemberExpression.object)",
+        message: 'Read stored agent configurations with parseAgentConfig(), whose defaults cover rows saved before a setting existed.',
       }],
     },
   },

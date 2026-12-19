@@ -159,8 +159,11 @@ export type ServerMessage =
    */
   | { t: 'tree-changed'; scope: TreeScope; id: string; path: string }
   /**
-   * Lag exceeds CATCHUP_THRESHOLD: the client must reload through paginated REST instead of
-   * receiving socket deltas.
+   * The client must reload through paginated REST from its cursor instead of receiving socket
+   * deltas: on subscribing it missed more than CATCHUP_THRESHOLD events, or its socket fell so far
+   * behind on sending that the server withheld events until the queue drained. `fromSeq` is the
+   * cursor it subscribed from or the last `seq` sent before the server held back, `toSeq` the
+   * latest it knows was missed.
    */
   | { t: 'catchup'; conversationId: string; fromSeq: number; toSeq: number }
   /**

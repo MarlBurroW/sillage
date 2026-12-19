@@ -1,5 +1,5 @@
 ---
-source: a2e8c8f29233
+source: f0b8cf4df4c5
 title: Piloter Sillage depuis tes propres outils
 nav: API et MCP externe
 summary: Crée des jetons d’API, appelle l’API des tâches ou le catalogue d’outils partagé depuis des scripts, et connecte un CLI ou une application externe au serveur MCP de Sillage.
@@ -88,6 +88,9 @@ Envoie le jeton dans `Authorization: Bearer <jeton>`. Les chemins sont sous `/ap
 | Infléchir un tour en cours | `POST /tasks/:id/steer` |
 | Interrompre | `POST /tasks/:id/interrupt` |
 | Répondre à une permission ou une question | `POST /tasks/:id/replies/:requestId` |
+
+Un message ou une inflexion écrit en ton nom, comme si tu le tapais : la tâche remonte en tête de la
+liste de son projet, et une tâche archivée sort des archives.
 
 Plutôt que d’attendre en boucle, donne au jeton une {{ui:apiTokens.webhook.label}} et reçois un
 appel quand le travail se termine ou demande une réponse.

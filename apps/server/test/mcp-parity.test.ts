@@ -14,13 +14,19 @@ import {
   CARD_TAGS_PER_CARD_MAX,
   CHECK_NOTIFY_EXIT_CODE,
   CHECK_SKIP_EXIT_CODE,
+  DEFAULT_ACTION_OUTPUT_LINES,
   DEFAULT_CHECK_TIMEOUT_SECONDS,
   DEFAULT_SCHEDULE_DURATION_MINUTES,
   FEATURE_IDS,
   MAX_FEATURE_PROPOSAL_REASON_CHARS,
+  MAX_ACTION_COMMAND_CHARS,
+  MAX_ACTION_LABEL_CHARS,
+  MAX_ACTION_OUTPUT_LINES,
+  MAX_ACTION_OUTPUT_WAIT_SECONDS,
   MAX_CHECK_SCRIPT_CHARS,
   MAX_INSTRUCTIONS_CHARS,
   MAX_MEMORY_FILE_CHARS,
+  MAX_PREVIEW_TITLE_CHARS,
   MAX_PROJECT_IMAGE_BYTES,
   NOTIFICATION_MAX_ATTACHMENT_BYTES,
   NOTIFICATION_MAX_ATTACHMENTS,
@@ -35,8 +41,12 @@ import {
   MAX_SCHEDULE_PROMPT_CHARS,
   MAX_SESSION_TITLE_CHARS,
   MEMORY_INDEX_FILE,
+  NO_TOPIC,
   REPO_INSTRUCTION_FILES,
   PERSONAL_INSTRUCTIONS_PREFIX,
+  TOPIC_NAME_MAX,
+  agentKindSchema,
+  cardColumnSchema,
   cardRelationKindSchema,
   memoryFileSchema,
   sessionReference,
@@ -44,6 +54,8 @@ import {
 import { MAX_LAUNCH_PROMPT_CHARS, MIN_AGENT_SCHEDULE_MINUTES } from '../src/sessions/agent-requests.js'
 import { MAX_HOPS, WAKES_PER_HOUR } from '../src/sessions/session-relay.js'
 import { TOOL_FAMILY_OFF } from '../src/agents/agent-tools.js'
+import { CROSS_PROJECTS_OFF } from '../src/projects/cross-projects.js'
+import { DIGEST_TYPES, DIGEST_WINDOW, PROMPT_KIND_BY_TYPE, RESOLVED_TYPES } from '../src/http/v1/task-view.js'
 
 /**
  * `sillage-mcp.mjs` runs as a standalone process, outside the module graph: it cannot import
@@ -60,18 +72,41 @@ function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   ts.forEachChild(node, (child) => walk(child, visit))
 }
 
+/** Names of the script's top-level declarations, which a constant may build on. */
+const TOP_LEVEL = new Set(source.statements.flatMap((statement) => !ts.isVariableStatement(statement) ? []
+  : statement.declarationList.declarations.flatMap((declaration) => ts.isIdentifier(declaration.name) ? [declaration.name.text] : [])))
+
+/** Value of a literal expression (numbers, strings, regexes, arrays, objects, arithmetic), with the top-level constants it names resolved first. */
+function evaluate(node: ts.Expression): unknown {
+  const names = new Set<string>()
+  walk(node, (inner) => {
+    if (!ts.isIdentifier(inner) || !TOP_LEVEL.has(inner.text)) return
+    // A property key or a member name is not a reference.
+    if ((ts.isPropertyAssignment(inner.parent) || ts.isPropertyAccessExpression(inner.parent)) && inner.parent.name === inner) return
+    names.add(inner.text)
+  })
+  return new Function(...names, `return (${node.getText()})`)(...[...names].map(topLevel))
+}
+
 /** Value of a top-level `const NAME = <literal expression>`. */
 function topLevel(name: string): unknown {
   for (const statement of source.statements) {
     if (!ts.isVariableStatement(statement)) continue
     for (const declaration of statement.declarationList.declarations) {
-      if (ts.isIdentifier(declaration.name) && declaration.name.text === name && declaration.initializer) {
-        // Literals only (numbers, strings, regexes, arrays, arithmetic): no identifiers to resolve.
-        return new Function(`return (${declaration.initializer.getText()})`)()
-      }
+      if (ts.isIdentifier(declaration.name) && declaration.name.text === name && declaration.initializer) return evaluate(declaration.initializer)
     }
   }
   throw new Error(`No top-level const ${name} in sillage-mcp.mjs`)
+}
+
+/** Every array literal of strings that contains `marker`: the enums of tool schemas, written once per tool. */
+function literalArraysWith(marker: string): string[][] {
+  const arrays: string[][] = []
+  walk(source, (node) => {
+    if (!ts.isArrayLiteralExpression(node) || !node.elements.some((element) => ts.isStringLiteral(element) && element.text === marker)) return
+    arrays.push(node.elements.map((element) => (element as ts.StringLiteral).text))
+  })
+  return arrays
 }
 
 test('constants copied by the MCP server agree with the protocol and the daemon', () => {
@@ -105,6 +140,15 @@ test('constants copied by the MCP server agree with the protocol and the daemon'
     ['NOTIFICATION_MAX_BUTTON_CHARS', NOTIFICATION_MAX_BUTTON_CHARS],
     ['DEFAULT_TERMINAL_READ_LINES', DEFAULT_TERMINAL_READ_LINES],
     ['MAX_TERMINAL_READ_LINES', MAX_TERMINAL_READ_LINES],
+    ['MAX_ACTION_LABEL_CHARS', MAX_ACTION_LABEL_CHARS],
+    ['MAX_ACTION_COMMAND_CHARS', MAX_ACTION_COMMAND_CHARS],
+    ['DEFAULT_ACTION_OUTPUT_LINES', DEFAULT_ACTION_OUTPUT_LINES],
+    ['MAX_ACTION_OUTPUT_LINES', MAX_ACTION_OUTPUT_LINES],
+    ['MAX_ACTION_OUTPUT_WAIT_SECONDS', MAX_ACTION_OUTPUT_WAIT_SECONDS],
+    ['MAX_PREVIEW_TITLE_CHARS', MAX_PREVIEW_TITLE_CHARS],
+    ['MAX_TOPIC_NAME_CHARS', TOPIC_NAME_MAX],
+    ['NO_TOPIC', NO_TOPIC],
+    ['CROSS_PROJECTS_OFF', CROSS_PROJECTS_OFF],
   ]
   for (const [name, expected] of copies) assert.deepEqual(topLevel(name), expected, name)
 
@@ -131,12 +175,9 @@ function findArrow(name: string): string {
 
 test('card relation kinds and labels in the MCP server agree with the protocol', () => {
   const kinds = cardRelationKindSchema.options as readonly string[]
-  const enums: string[][] = []
+  const enums = literalArraysWith('blocked_by')
   let labels: Record<string, [string, string]> | null = null
   walk(source, (node) => {
-    if (ts.isArrayLiteralExpression(node) && node.elements.some((element) => ts.isStringLiteral(element) && element.text === 'blocked_by')) {
-      enums.push(node.elements.map((element) => (element as ts.StringLiteral).text))
-    }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'labels' && node.initializer?.getText().includes('Blocked by')) {
       labels = new Function(`return (${node.initializer!.getText()})`)() as Record<string, [string, string]>
     }
@@ -151,6 +192,25 @@ test('card relation kinds and labels in the MCP server agree with the protocol',
   }
   const covered = new Set(Object.keys(labels).flatMap((kind) => [kind, CARD_RELATION_INVERSE[kind as keyof typeof CARD_RELATION_INVERSE]]))
   assert.deepEqual([...covered].sort(), [...kinds].sort())
+})
+
+test('CLI and board column enums in the MCP server list the protocol values', () => {
+  // Each tool schema writes its own copy: one stale copy refuses a CLI or a column in that tool only.
+  const agents = literalArraysWith('claude')
+  assert.ok(agents.length > 0)
+  for (const values of agents) assert.deepEqual(values, [...agentKindSchema.options])
+  const columns = literalArraysWith('in_progress')
+  assert.ok(columns.length > 0)
+  for (const values of columns) assert.deepEqual(values, [...cardColumnSchema.options])
+  // `move_card` and `list_cards` accept a column only when it has a label.
+  assert.deepEqual(Object.keys(topLevel('COLUMN_LABELS') as object), [...cardColumnSchema.options])
+})
+
+test('read_session folds the journal like the v1 task view', () => {
+  assert.deepEqual(topLevel('DIGEST_TYPES'), DIGEST_TYPES)
+  assert.equal(topLevel('DIGEST_WINDOW'), DIGEST_WINDOW)
+  assert.deepEqual(topLevel('PROMPT_KINDS'), PROMPT_KIND_BY_TYPE)
+  assert.deepEqual(topLevel('RESOLVED_TYPES'), RESOLVED_TYPES)
 })
 
 /** Kinds the MCP server can deposit in `agent_requests`: literal arguments of `requestDaemon`, or the tool names its enclosing condition admits. */
@@ -201,6 +261,12 @@ test('every request kind the MCP server sends is one the daemon handles, and non
   // Written by the scheduler, already settled: never sent by the MCP server.
   known.delete('webhook_launch')
   for (const kind of known) assert.ok(sent.has(kind), `agent_requests.kind lists “${kind}”, which sillage-mcp.mjs never sends`)
+
+  // A kind without a wait gives a NaN deadline: the request is withdrawn before the daemon sees it.
+  // Tests set SILLAGE_MCP_REQUEST_WAIT_MS, which overrides every wait and would hide the omission.
+  const waits = topLevel('REQUEST_WAIT_MS') as Record<string, unknown>
+  assert.deepEqual(Object.keys(waits).sort(), [...known].sort())
+  for (const [kind, wait] of Object.entries(waits)) assert.ok(typeof wait === 'number' && Number.isFinite(wait) && wait > 0, `${kind}: ${String(wait)}`)
 })
 
 /**
