@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test, type TestContext } from 'node:test'
@@ -956,4 +956,29 @@ test('a decision reads the tree as git has it now, not as cached before a commit
   git(repo, 'merge', '--ff-only', 'fix/second')
   await running
   assert.equal(state(await status.fresh(project), second), 'merged')
+})
+
+// card:309. `stash create` refreshes and rewrites the index it works on even with
+// GIT_OPTIONAL_LOCKS=0: run on the worktree's own, each assessment of a dirty tree took its
+// index.lock from under an agent's commit, and failed itself while the agent held it.
+test('assessing a dirty tree never touches its index, even while an agent holds the lock', async (t) => {
+  const { repo, trees } = repository(t)
+  const path = addTree(repo, trees, 'feat/busy')
+  write(path, 'src/app.ts', 'export const app = 2\n')
+  const index = git(path, 'rev-parse', '--path-format=absolute', '--git-path', 'index')
+  // A stale stat cache: a refresh on the real index would rewrite it.
+  const past = new Date(Date.now() - 60_000)
+  utimesSync(index, past, past)
+  const before = statSync(index).mtimeMs
+  assert.equal((await assess(repo, path)).state, 'dirty')
+  assert.equal(statSync(index).mtimeMs, before, 'the real index was rewritten')
+  assert.equal(existsSync(`${index}.lock`), false)
+
+  // The same work committed to main: the uncommitted change is known to the base. With an agent's
+  // lock on the index, the assessment still sees it rather than failing to stash.
+  write(repo, 'src/app.ts', 'export const app = 2\n')
+  commitAll(repo, 'same change on main')
+  writeFileSync(`${index}.lock`, '')
+  t.after(() => rmSync(`${index}.lock`, { force: true }))
+  assert.equal((await assess(repo, path)).state, 'merged')
 })

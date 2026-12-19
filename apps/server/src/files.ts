@@ -1,9 +1,6 @@
-import { execFile } from 'node:child_process'
 import { readdir } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
-import { promisify } from 'node:util'
-
-const exec = promisify(execFile)
+import { runGit } from './platform/git-runner.js'
 
 /** Working-directory file listings behind every file search (`search/search-files.ts`): mentions, the palette, the explorer. Listed here rather than asked of CLIs: both Claude and Codex can search, but completion would require dedicated processes and offer nothing before conversations start. */
 
@@ -37,16 +34,18 @@ const SKIPPED = new Set([
  */
 async function gitFiles(cwd: string): Promise<string[] | null> {
   try {
-    const { stdout } = await exec(
-      'git',
+    const { code, stdout } = await runGit(
+      cwd,
       ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
       // Unignored directories with millions of files would stall completion indefinitely:
       // after this timeout, switch to bounded traversal.
-      { cwd, maxBuffer: 32 * 1024 * 1024, timeout: 10_000 },
+      { mode: 'read', maxBuffer: 32 * 1024 * 1024, timeout: 10_000 },
     )
+    // Outside git: use fallback traversal.
+    if (code !== 0) return null
     return stdout.split('\0').filter((entry) => entry.length > 0)
   } catch {
-    // Outside git, or when git is missing, use fallback traversal.
+    // Git missing, too slow or too verbose: use fallback traversal.
     return null
   }
 }
@@ -57,11 +56,12 @@ async function gitFiles(cwd: string): Promise<string[] | null> {
  */
 async function gitIgnoredFiles(cwd: string): Promise<string[]> {
   try {
-    const { stdout } = await exec(
-      'git',
+    const { code, stdout } = await runGit(
+      cwd,
       ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
-      { cwd, maxBuffer: 32 * 1024 * 1024, timeout: 10_000 },
+      { mode: 'read', maxBuffer: 32 * 1024 * 1024, timeout: 10_000 },
     )
+    if (code !== 0) return []
     return stdout.split('\0').filter((entry) => entry.length > 0 && !entry.endsWith('/'))
   } catch {
     return []
