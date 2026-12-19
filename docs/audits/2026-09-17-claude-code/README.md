@@ -904,3 +904,35 @@ another program starts the CLI and stops it right after its first answer during 
 message with empty `content`; very long transcripts growing by gigabytes at each compaction; Bash
 commands that set a variable (`X=1; ls`) briefly asking for permission early in a session
 (regression in 2.1.333); removing a worktree deleting files of a mount inside it.
+
+## December 19, 2026 addendum: target 2.1.353
+
+Card #294 bumps the target from 2.1.352 to 2.1.353 and the SDK to `^0.3.353`. The host's native
+binary is still **2.1.334**; the managed prefix is 2.1.341. Probe: downloaded binary 2.1.353 under
+`/var/tmp`, SDK 0.3.353, empty `CLAUDE_CONFIG_DIR`, a local fake Messages API, `permissionMode:
+'default'` with a `canUseTool` callback: `echo $HOME` reaches the callback (`decisionReasonType:
+'other'`, the call's `description`, no `decisionReason`), the turn completes. The
+`mcpServersDelivery` and `settingsDelivery` floors are unchanged (2.1.326 and 2.1.327).
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| Sandbox settings reshaped: the per-section `default` gives way to `filesystem.allow`/`deny` lists, network `limits` (`all`/`network`) and `covers` | Nothing to change: Sillage sends only `enabled`, `autoAllowBashIfSandboxed` and `failIfUnavailable` | Type diff, `grep` |
+| `TerminalReason` gains `conversation_ended` | Nothing to change: Sillage only singles out the two abort reasons | Type diff |
+| Capabilities `rewind_refuse_if_open_elsewhere_v1`, `rewind_if_unanswered_v1` | Not used: Sillage sends no `rewind_conversation` request | Type diff, `grep` |
+| Skills from MCP servers generally available | Already listed: the composer reads `supportedCommands()` | Changelog |
+| `earlier_results` in `claude -p --output-format json` | `-p` only; SDK sessions stream every turn's result | Changelog |
+| Permission prompts now say why auto mode asked about a file, Chrome or a workflow | Arrives through the `title`/`description` Sillage already shows; the auto-mode path could not be probed without a real classifier | Changelog, probe |
+| `x-api-key` no longer sent with `ANTHROPIC_AUTH_TOKEN` and a custom base URL | No effect: Sillage strips `ANTHROPIC_AUTH_TOKEN` and sets no base URL | `grep` |
+| MCP sign-in links now need a confirmation; sessions that cannot ask are sent to `/mcp` | No effect: Sillage signs MCP servers in through its own relay | Changelog |
+
+Fixes that explain behaviour seen in Sillage: the SDK returning an empty result when a reply
+switched to a fallback model partway through; Stop not ending a Bash command still running after a
+message interrupted the turn in SDK sessions; subagents starting in an empty folder after the
+session's folder was renamed or removed (regression in 2.1.348); idle compaction repeating after
+every pause while freeing almost nothing (card #188); every later message failing after a tool
+call with very deeply nested input; tool calls placed after a short `sleep` or Playwright's
+`browser_wait_for` running before the wait ended; MCP tool calls failing with "transport dropped
+mid-call" when only an HTTP server's notification stream dropped, or running twice after a
+credential refusal; HTTP MCP servers not reconnecting after "Invalid session ID"; `find` with
+`-prune` and `-delete` deleting pruned files (now refused); Bash never running where a login file
+`exec`s another shell.
