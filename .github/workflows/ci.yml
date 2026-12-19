@@ -4,7 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
-  # The desktop update check runs on pushes that touch the app, and every night.
+  # The nightly run also takes the jobs that otherwise wait for a change to their paths: the
+  # desktop update check and the UI smoke checks.
   schedule:
     - cron: '17 3 * * *'
   # The release runs these checks before publishing anything. `quick` keeps only the main
@@ -33,6 +34,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       desktop: ${{ steps.changes.outputs.desktop }}
+      ui: ${{ steps.changes.outputs.ui }}
     steps:
       - uses: actions/checkout@v4
       # pnpm must precede setup-node because store cache key depends on it.
@@ -46,6 +48,9 @@ jobs:
       - run: pnpm runtime:lock:check
       # Scripts are plain JavaScript outside every build and lint: they must at least parse.
       - run: find scripts -name '*.mjs' -print0 | xargs -0 -n1 node --check
+      # Every `test:*` UI check has a tier in scripts/checks/manifest.mjs, and every check script
+      # is reached by one: a check outside the list is a check no sweep or CI job ever runs.
+      - run: node scripts/ui-checks.mjs --verify
       # Bindings of the very versions Sillage installs (cli-versions.ts), so a bump that forgets
       # to regenerate them fails here. Each script starts the CLI's own server to read its schema.
       - name: Codex bindings
@@ -60,19 +65,25 @@ jobs:
           pnpm opencode:types:check
           npm install --prefix "$RUNNER_TEMP/opencode2" "$(node scripts/cli-release.mjs opencode)"
           OPENCODE_BIN="$RUNNER_TEMP/opencode2/node_modules/.bin/opencode" pnpm opencode:types:check
-      # The desktop update check takes over ten minutes on Windows: run it when the app, its
-      # scripts or its workflow change, and on the nightly run. Unknown history counts as changed.
-      - name: Desktop changes
+      # Long jobs run only for the paths they exercise, and on the nightly run. The desktop update
+      # check takes over ten minutes on Windows: the app, its scripts or its workflow. The UI smoke
+      # checks: the web, the server, the packages, the scripts, the root package.json (the
+      # `test:*` commands they run), the lockfile or this workflow.
+      # Unknown history, or a diff that fails, counts as changed.
+      - name: Changed areas
         id: changes
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          changed=true
-          if { [ "$EVENT" = push ] || [ "$EVENT" = pull_request ]; } && git fetch --quiet --depth=1 origin "$BASE"; then
-            git diff --name-only "$BASE" HEAD | grep -qE '^(apps/desktop/|scripts/desktop-|\.github/workflows/desktop\.yml$)' || changed=false
+          desktop=true
+          ui=true
+          if { [ "$EVENT" = push ] || [ "$EVENT" = pull_request ]; } && git fetch --quiet --depth=1 origin "$BASE" && changed=$(git diff --name-only "$BASE" HEAD); then
+            grep -qE '^(apps/desktop/|scripts/desktop-|\.github/workflows/desktop\.yml$)' <<< "$changed" || desktop=false
+            grep -qE '^(apps/web/|apps/server/src/|packages/|scripts/|package\.json$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$)' <<< "$changed" || ui=false
           fi
-          echo "desktop=$changed" >> "$GITHUB_OUTPUT"
+          echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
+          echo "ui=$ui" >> "$GITHUB_OUTPUT"
 
   ci:
     runs-on: ubuntu-latest
@@ -94,6 +105,41 @@ jobs:
       - run: pnpm build
       # Warns, naming the heaviest sources, before the web outgrows the precache limit.
       - run: node scripts/bundle-budget.mjs
+
+  ui-smoke:
+    # The web is mostly tested by its UI checks: each starts a server, Vite and Chromium on a
+    # temporary database. The `ci` tier of scripts/checks/manifest.mjs is the few that need
+    # nothing a runner lacks, a couple per surface; the others stay in local sweeps
+    # (node scripts/ui-checks.mjs). Pull requests that touch what they exercise (see preflight),
+    # and the nightly run.
+    if: ${{ needs.preflight.outputs.ui == 'true' && (github.event_name == 'pull_request' || github.event_name == 'schedule') }}
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The web build copies the file icons the checks' Vite serves (git ignores them), and a check
+      # may serve apps/web/dist.
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      # Ubuntu 24.04 lets AppArmor refuse unprivileged user namespaces, which Chromium's sandbox
+      # is built on. The checks keep the sandbox the product runs with; the runner lifts the rule.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # --retry reruns a failure once, alone: two checks at a time can starve one on a small runner.
+      # --timeout stops a hung check early enough for its log to reach the artifact.
+      - run: node scripts/ui-checks.mjs --tier ci --jobs 2 --retry --timeout 300 --out "$RUNNER_TEMP/ui-checks"
+      - name: Check logs, on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-checks
+          path: ${{ runner.temp }}/ui-checks
 
   macos:
     # End-to-end macOS installation, impossible to try from Linux: release-style
