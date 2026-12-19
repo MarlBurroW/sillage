@@ -5,6 +5,7 @@ import type {
   PermissionOption,
   PlanFollowUpOption,
 } from '@sillage/protocol'
+import { offeredApprovals } from '@sillage/protocol'
 import type {
   ElicitationAnswer,
   PermissionDecision,
@@ -43,7 +44,8 @@ export interface ElicitationDetails {
 
 /** Pending user requests and their shared lifecycle. Permissions, questions, elicitations and plans emit `*.requested`, enter `awaiting_input` when blocking, retain native response callbacks, then emit `*.resolved`, respond and return to `running` once no blocking requests remain. Runner shutdown expires everything so CLIs never await impossible answers. Runners previously duplicated this except response payloads; now each supplies only `respond`. Null responses mean expiry without decisions. */
 export class PendingInteractions {
-  private readonly permissions = new Map<string, (decision: PermissionDecision | null) => void>()
+  /** Native callbacks, and whether the request offered an approval wider than once. */
+  private readonly permissions = new Map<string, { respond: (decision: PermissionDecision | null) => void; widerScope: boolean }>()
   private readonly questions = new Map<string, (answer: QuestionAnswer | null) => void>()
   private readonly nonBlocking = new Set<string>()
   private readonly questionDefinitions = new Map<string, AgentQuestion[]>()
@@ -73,7 +75,8 @@ export class PendingInteractions {
       return randomUUID()
     }
     const requestId = this.ctx.openPermissionRequest(details.toolName, details.input)
-    this.permissions.set(requestId, respond)
+    const suggestions = details.suggestions ?? PERMISSION_SUGGESTIONS
+    this.permissions.set(requestId, { respond, widerScope: offeredApprovals(suggestions).session })
     this.ctx.setStatus('awaiting_input')
     this.ctx.emit({
       type: 'permission.requested',
@@ -83,15 +86,19 @@ export class PendingInteractions {
       title: details.title ?? null,
       description: details.description ?? null,
       displayName: details.displayName ?? null,
-      suggestions: details.suggestions ?? PERMISSION_SUGGESTIONS,
+      suggestions,
     })
     return requestId
   }
 
-  resolvePermission(requestId: string, decision: PermissionDecision): boolean {
-    const respond = this.permissions.get(requestId)
-    if (!respond) return false
+  resolvePermission(requestId: string, answer: PermissionDecision): boolean {
+    const pending = this.permissions.get(requestId)
+    if (!pending) return false
     this.permissions.delete(requestId)
+    const { respond, widerScope } = pending
+    // A scope the request did not offer (an API client, an old tab) is recorded as what the CLI
+    // will actually apply: the journal and the CLI must not disagree on how long an approval lasts.
+    const decision = answer.decision === 'allowed' && answer.scope !== 'once' && !widerScope ? { ...answer, scope: 'once' as const } : answer
 
     this.ctx.closePermissionRequest(requestId, decision)
     this.ctx.emit({
@@ -251,7 +258,7 @@ export class PendingInteractions {
       this.permissions.delete(requestId)
       this.ctx.closePermissionRequest(requestId, { decision: 'denied', scope: 'once', decidedBy: null })
       this.ctx.emit({ type: 'permission.resolved', requestId, decision: 'expired', scope: 'once', decidedBy: null })
-      permission(null)
+      permission.respond(null)
       return true
     }
     return false

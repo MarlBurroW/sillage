@@ -28,7 +28,7 @@ import {
 } from '@sillage/protocol'
 import { TextLanes } from '../acp/text-lanes.js'
 import { AcpClient, AcpRpcError } from '../acp/client.js'
-import { AcpSessionRunner, permissionAnswer, promptAttachments } from '../acp/session-runner.js'
+import { AcpSessionRunner, permissionAnswer, permissionSuggestions, promptAttachments } from '../acp/session-runner.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
 import { failedStatuses } from '../mcp-registry.js'
 import { describeOutgoingMessage } from '../outgoing.js'
@@ -724,7 +724,8 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
     const described = describeTool(nativeToolName(call._meta, call.title, call.name), call.rawInput)
     return new Promise((resolve) => {
       this.interactions.requestPermission(
-        { toolName: described.name, input: described.input, title: typeof call.title === 'string' ? call.title : null },
+        // Grok's own options, so the card offers "for the session" only when Grok can keep it.
+        { toolName: described.name, input: described.input, title: typeof call.title === 'string' ? call.title : null, suggestions: permissionSuggestions(request.options) },
         (decision) => resolve(permissionAnswer(request.options, decision)),
       )
     })

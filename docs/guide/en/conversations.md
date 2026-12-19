@@ -69,7 +69,7 @@ To ask « where are you at? » or « why this choice? » without interrupting th
 
 When the agent needs you, the conversation shows {{ui:signal.awaiting}} and the same request appears in Activity. See [activity and notifications](activity-and-notifications.md).
 
-- **Permission**: a card titled "… is requesting a permission" shows the command or path. Click {{ui:permission.allow}}, {{ui:permission.allowSession}} or {{ui:permission.deny}}.
+- **Permission**: a card titled "… is requesting a permission" shows the command or path. Click {{ui:permission.allow}}, {{ui:permission.allowSession}} or {{ui:permission.deny}}. {{ui:permission.allowSession}} appears only when the CLI can keep the approval for the rest of the session: Claude Code, for instance, does not for a file edit.
 - **Question**: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. {{ui:question.skip}} declines.
 - **Plan**: for CLIs that submit plans (Claude Code and Grok Build), read the plan, then approve it, choosing how freely the agent may act ({{ui:plan.followUp.acceptEdits}} or {{ui:plan.followUp.ask}}), or {{ui:plan.review.continuePlanning}}.
 - **Service input**: an MCP server may ask for information; answer or {{ui:request.decline}}.

@@ -1,5 +1,5 @@
 ---
-source: 06e3a3c211c0
+source: 151e2b444cf1
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -70,7 +70,7 @@ Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre
 
 Quand l'agent a besoin de toi, la conversation affiche {{ui:signal.awaiting}} et la même demande apparaît dans Activité. Vois [activité et notifications](activity-and-notifications.md).
 
-- **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur {{ui:permission.allow}}, {{ui:permission.allowSession}} ou {{ui:permission.deny}}.
+- **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur {{ui:permission.allow}}, {{ui:permission.allowSession}} ou {{ui:permission.deny}}. {{ui:permission.allowSession}} n’apparaît que si le CLI sait garder l’autorisation pour le reste de la session : Claude Code, par exemple, ne le fait pas pour la modification d’un fichier.
 - **Question** : choisis une option ou écris ta propre réponse, puis envoie. Certaines questions ne suspendent pas le tour : tu réponds pendant que l'agent continue, et rien n'est choisi à ta place. {{ui:question.skip}} refuse de répondre.
 - **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), lis le plan, puis valide-le en choisissant la liberté laissée à l'agent ({{ui:plan.followUp.acceptEdits}} ou {{ui:plan.followUp.ask}}), ou {{ui:plan.review.continuePlanning}}.
 - **Saisie d'un service** : un serveur MCP peut demander une information ; réponds ou {{ui:request.decline}}.

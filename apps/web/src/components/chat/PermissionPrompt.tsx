@@ -1,4 +1,5 @@
 import { ShieldQuestion } from 'lucide-react'
+import { offeredApprovals } from '@sillage/protocol'
 import type { PermissionItem } from '../../lib/chat-fold'
 import { decidePermission } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
@@ -19,6 +20,8 @@ export function PermissionPrompt({
   const { answer, button, error } = useRequestAnswer<'once' | 'session' | 'deny'>()
   const pending = permission.status === 'pending'
   const summary = summarizeInput(permission.input)
+  // Only the approvals the CLI can keep: a session button it would apply once misleads.
+  const offered = offeredApprovals(permission.suggestions)
 
   const STATUS_LABEL: Record<Exclude<PermissionItem['status'], 'pending'>, string> = {
     allowed: t('permission.status.allowed'),
@@ -42,12 +45,16 @@ export function PermissionPrompt({
       ) : null}
       {pending && canDecide ? (
         <RequestActions>
-          <Button size="sm" {...button('once')} onClick={() => void answer('once', () => decidePermission(conversationId, permission.id, 'allowed', 'once'))}>
-            {t('permission.allow')}
-          </Button>
-          <Button size="sm" variant="secondary" aria-label={t('permission.allowSession')} {...button('session')} onClick={() => void answer('session', () => decidePermission(conversationId, permission.id, 'allowed', 'session'))}>
-            <NarrowLabel wide={t('permission.allowSession')} narrow={t('permission.allowSession.narrow')} />
-          </Button>
+          {offered.once ? (
+            <Button size="sm" {...button('once')} onClick={() => void answer('once', () => decidePermission(conversationId, permission.id, 'allowed', 'once'))}>
+              {t('permission.allow')}
+            </Button>
+          ) : null}
+          {offered.session ? (
+            <Button size="sm" variant={offered.once ? 'secondary' : 'primary'} aria-label={t('permission.allowSession')} {...button('session')} onClick={() => void answer('session', () => decidePermission(conversationId, permission.id, 'allowed', 'session'))}>
+              <NarrowLabel wide={t('permission.allowSession')} narrow={t('permission.allowSession.narrow')} />
+            </Button>
+          ) : null}
           <Button size="sm" variant="danger" {...button('deny')} onClick={() => void answer('deny', () => decidePermission(conversationId, permission.id, 'denied', 'once'))}>
             {t('permission.deny')}
           </Button>

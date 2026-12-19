@@ -95,6 +95,18 @@ export const permissionOptionSchema = z.object({
 })
 export type PermissionOption = z.infer<typeof permissionOptionSchema>
 
+/**
+ * Approvals a permission request can honour, read from the options its runner sent. A scope the
+ * CLI cannot retain must not be offered: Claude, for instance, proposes only a mode switch for a
+ * file edit, which a tool approval does not apply, so "for the session" would silently mean "once".
+ * Refusing stays possible whatever the options; allowing once is the fallback when none is listed.
+ */
+export function offeredApprovals(options: readonly PermissionOption[]): { once: boolean; session: boolean } {
+  const allow = options.filter((option) => option.behavior === 'allow')
+  const session = allow.some((option) => option.scope !== 'once')
+  return { once: allow.some((option) => option.scope === 'once') || !session, session }
+}
+
 /** A choice offered for an agent question. */
 export const questionOptionSchema = z.object({
   label: z.string(),

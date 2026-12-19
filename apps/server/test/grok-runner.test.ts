@@ -211,6 +211,10 @@ test('permission : la décision devient l’option de Grok du même genre', asyn
     assert.ok(request.type === 'permission.requested')
     assert.equal(request.toolName, 'Edit')
     assert.equal(request.title, 'Edit `a.txt`')
+    // The card offers Grok's own choices, the session one included because Grok lists it.
+    assert.deepEqual(request.suggestions.map((option) => [option.id, option.scope, option.behavior]), [
+      ['allow-edits-session', 'session', 'allow'], ['allow-once', 'once', 'allow'], ['reject-once', 'once', 'deny'],
+    ])
     assert.ok(f.runner.resolvePermission(request.requestId, { ...decision, decidedBy: 'me' }))
   }
   await until(() => f.count('turn.completed') > 0)

@@ -55,8 +55,9 @@ const skill = '---\nname: pdf\ndescription: Read, fill and merge PDF files.\n---
 
 /** `exit` is the way out each card offers last; seven refuse, a question is left unanswered, a plan goes on. */
 const CARDS = [
-  { key: 'permission', exit: 'Refuser',
-    request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'pnpm build && rsync -a dist/ deploy@nimbus.example:/srv/app' }, suggestions: [], title: null, description: 'Construire puis publier le site', displayName: null },
+  // A request whose CLI cannot keep an approval for the session (Claude on a file edit) offers none.
+  { key: 'permission', exit: 'Refuser', answers: ['Autoriser', 'Refuser'],
+    request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'pnpm build && rsync -a dist/ deploy@nimbus.example:/srv/app' }, suggestions: [{ id: 'allow-once', label: 'Allow once', scope: 'once', behavior: 'allow' }, { id: 'deny', label: 'Deny', scope: 'once', behavior: 'deny' }], title: null, description: 'Construire puis publier le site', displayName: null },
     answer: { type: 'permission.resolved', decision: 'allowed', scope: 'once', decidedBy: null },
     refusal: { type: 'permission.resolved', decision: 'denied', scope: 'once', decidedBy: null } },
   { key: 'question', exit: 'Ne pas répondre',
@@ -108,6 +109,11 @@ const CARDS = [
     request: { type: 'mcp_install.requested', name: 'slack_notes', transport: { type: 'stdio', command: 'npx', args: ['-y', 'slack-mcp', '--channel', 'équipe web'], env: { SLACK_TOKEN: '{{secret.SLACK_TOKEN}}' } }, purpose: 'Poster le résumé de la semaine.', scope: 'global', secretHints: {} } },
   { key: 'git-forge', exit: 'Refuser',
     request: { type: 'git.access_requested', host: 'git.example.org', reason: 'git fetch refusé', replace: false } },
+  // The approvals shown are the ones the CLI listed: all three, or only "always" (an ACP agent's choice).
+  { key: 'permission-session', exit: 'Refuser', answers: ['Autoriser', 'Autoriser pour la session', 'Refuser'],
+    request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'pnpm test' }, suggestions: [{ id: 'allow-once', label: 'Allow once', scope: 'once', behavior: 'allow' }, { id: 'allow-session', label: 'Allow for session', scope: 'session', behavior: 'allow' }, { id: 'deny', label: 'Deny', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
+  { key: 'permission-always', exit: 'Refuser', answers: ['Autoriser pour la session', 'Refuser'],
+    request: { type: 'permission.requested', toolName: 'Edit', input: { file_path: 'src/app.ts' }, suggestions: [{ id: 'allow_always', label: 'Always allow', scope: 'session', behavior: 'allow' }, { id: 'reject_once', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
 ]
 const fixtures = CARDS.flatMap((card, index) => ['pending', ...(card.answer ? ['answer', 'refusal'] : [])].map((state, place) => ({
   card, state, id: `00000000-0000-4000-8000-${String(index).padStart(6, '0')}${String(place).padStart(6, '0')}`,
@@ -245,6 +251,11 @@ try {
         assert.equal(seen.badge, null, name)
         assert.deepEqual(seen.buttons.map((button) => button.primary), seen.buttons.map((_, index) => index === 0), `${name}: one main answer, first`)
         assert.equal(seen.buttons.at(-1).label, fixture.card.exit, `${name}: way out last`)
+        // Phones shorten "for the session": the count holds everywhere, the wording on wide screens.
+        if (fixture.card.answers) {
+          assert.equal(seen.buttons.length, fixture.card.answers.length, `${name}: ${seen.buttons.map((button) => button.label)}`)
+          if (view === 'desktop') assert.deepEqual(seen.buttons.map((button) => button.label), fixture.card.answers, name)
+        }
         assert.deepEqual(seen.buttons.map((button) => button.danger), seen.buttons.map((button) => button.label === 'Refuser'), `${name}: refusing is the only red`)
         assert.ok(seen.buttons.every((button) => button.height === (view === 'phone' ? 44 : 36)), `${name}: button heights`)
         // Narrow cards: each line of answers spans the card, so none is left alone in a corner.
