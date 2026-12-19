@@ -23,7 +23,10 @@ polls GitHub itself.
 
 ## Create a webhook automation
 
-1. Open the project's {{ui:schedule.sidebar.heading}} and click {{ui:schedule.new}}.
+1. Open the project's {{ui:schedule.sidebar.heading}} and click {{ui:schedule.new}}. From
+   {{ui:schedule.title}} in the rail you can also choose {{ui:schedule.new.personal}}: the automation
+   then belongs to no project and only you see it (see
+   [personal automations](scheduled-tasks.md#personal-automations)).
 2. Under {{ui:automation.form.trigger}}, choose {{ui:automation.form.trigger.webhook}}.
 3. Pick a {{ui:automation.form.template}}: {{ui:automation.template.generic}}, or a preset for
    GitHub (an issue labelled "sillage", a "/sillage" comment, a new pull request, a failed CI run)
@@ -117,7 +120,8 @@ once you answer. This is separate from a CLI's permission requests.
 
 1. Switch on {{ui:decision.settings.enable}}: in the {{ui:schedule.form.section.safeguards}} section
    of a scheduled task or of a webhook automation, or in the board's
-   {{ui:board.github.tab.maintenance}} tab.
+   {{ui:board.github.tab.maintenance}} tab. Personal automations do not offer it: questions wait
+   in a project's Activity.
 2. Set the {{ui:decision.settings.maxHours}} (1 to 168). After that, the question's default choice
    applies, or the agent is told nobody answered.
 

@@ -2,10 +2,10 @@
 title: Run agent tasks on a schedule
 nav: Scheduled tasks
 summary: Start an agent on an interval, in time windows at varying times, on a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.
-who: Anyone working in the project (owner or member) creates tasks. A task is edited, run, paused or deleted by its creator or the project's owner; other members see it and its run history. Agents can create tasks themselves when the schedules tool family is on.
+who: Anyone working in the project (owner or member) creates tasks. A task is edited, run, paused or deleted by its creator or the project's owner; other members see it and its run history. A personal task, outside every project, is its creator's alone, administrators included. Agents can create tasks themselves when the schedules tool family is on.
 editions: [desktop, server]
 where: ["{{ui:shell.project.views > schedule.sidebar.heading}} | /p/:project/schedules", "{{ui:tour.step.rail.title > toolbar.more > schedule.title}} | /automations"]
-keywords: [every morning, automate, schedule a task, cron, recurring, interval, time window, random, any time, times a day, jitter, unattended, watch, routine, timer, once, check script, token savings]
+keywords: [every morning, automate, schedule a task, cron, recurring, interval, time window, random, any time, times a day, jitter, unattended, watch, routine, timer, once, check script, token savings, personal, without a project, outside projects]
 features: [schedules, check-scripts]
 related: [webhooks-and-issues, agent-tools, activity-and-notifications, usage-limits, projects]
 ---
@@ -27,20 +27,23 @@ project's tasks, with when each runs, its next and last run, and its limits. The
 runs open stay out of the project's session list: they are grouped under their task, in its run
 history.
 
-To see every project's automations at once, open {{ui:schedule.title}} in the rail: it waits in
+To see all your automations at once, open {{ui:schedule.title}} in the rail: it waits in
 {{ui:toolbar.more}} until you pin it ([interface-tour](interface-tour.md#choose-what-stays-in-view)),
-and {{ui:schedule.all}} on a project's page leads there too. Its column lists the tasks under
-their project, with a dot for their state and when they run next; the page beside it shows their
-cards grouped the same way. A project's name, in the column or on the page, shows only that
-project's tasks, and the {{ui:schedule.filter.all}} filter brings the others back.
+and {{ui:schedule.all}} on a project's page leads there too. Its column lists your
+[personal automations](#personal-automations) under {{ui:schedule.personal}}, then every project's
+tasks under their project, with a dot for their state and when they run next; the page beside it
+shows their cards grouped the same way. A group's name, in the column or on the page, shows only
+its tasks, and the {{ui:schedule.filter.all}} filter brings the others back.
 
 Each task has its own page, with its run history open: choose it in the column, or search for its
 name in the command palette. Notifications about a task lead there as well.
 
 ## Create a task
 
-1. In {{ui:schedule.sidebar.heading}}, click {{ui:schedule.new}}. From the page of every
-   project's automations, or the `+` of its column, first choose the project it goes in.
+1. In {{ui:schedule.sidebar.heading}}, click {{ui:schedule.new}}. From the page of all your
+   automations, or the `+` of its column, first choose where it goes: a project, or
+   {{ui:schedule.new.personal}} for a task outside every project. The form names that place under
+   its title.
 2. Under {{ui:automation.form.trigger}}, choose {{ui:automation.form.trigger.schedule}}. The other
    choice, a webhook, is covered in [webhooks and issues](webhooks-and-issues.md).
 3. In the {{ui:schedule.form.section.request}} section, give it a {{ui:schedule.form.name}} and a
@@ -82,6 +85,27 @@ you the link to its session. A run can
 also change the cadence of its own task, and nothing else, if its prompt tells it to pace itself:
 check again sooner when something is moving, later when nothing is. The change shows in the run's
 session, and the task card shows the new cadence.
+
+## Personal automations
+
+Some tasks belong to no project: a morning digest of your notes, a watch on a website, a reminder.
+Create them from {{ui:schedule.title}} in the rail, with {{ui:schedule.new}} or the `+` of its
+column, then {{ui:schedule.new.personal}}. A personal task works like any other, with these
+differences:
+
+- It is yours alone. Nobody else sees it, administrators included, where a project's tasks are seen
+  by the project's members.
+- It runs in a folder of its own, created with the task and kept from one run to the next, so a run
+  finds what the previous one left there. The folder is listed in {{ui:discussions.files}}, and
+  stays there if you delete the task.
+- Its runs are personal sessions. They start from your account's default settings for the CLI, stay
+  out of {{ui:discussions.title}}, and sit in the task's run history; a run's header leads back to
+  its task.
+- A run can notify you, and its check script runs in the task's folder, but it cannot leave you a
+  question to answer: questions wait in a project's Activity.
+
+From a personal discussion, an agent creates and manages personal tasks with the same tools when you
+ask, without naming a project.
 
 ## Runs in time windows
 
@@ -152,7 +176,8 @@ Each task card has:
 - {{ui:schedule.action.pause}} and {{ui:schedule.action.resume}}.
 - {{ui:schedule.action.edit}}, which reopens the form.
 - {{ui:schedule.action.delete}}. The task stops, a run in progress is interrupted, and its past
-  sessions move to the project's archived conversations.
+  sessions move to the project's archived conversations, or for a personal task to your archived
+  discussions.
 - For the task's creator, {{ui:notifications.mute.silence}}, which keeps its runs going but stops
   what they send you (see [activity and notifications](activity-and-notifications.md)).
 

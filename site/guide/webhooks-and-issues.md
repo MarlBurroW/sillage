@@ -21,7 +21,10 @@ polls GitHub itself.
 
 ## Create a webhook automation
 
-1. Open the project's **Automations** and click **New automation**.
+1. Open the project's **Automations** and click **New automation**. From
+   **Automations** in the rail you can also choose **Personal**: the automation
+   then belongs to no project and only you see it (see
+   [personal automations](scheduled-tasks.md#personal-automations)).
 2. Under **Starts**, choose **From a webhook**.
 3. Pick a **Template**: **Generic webhook**, or a preset for
    GitHub (an issue labelled "sillage", a "/sillage" comment, a new pull request, a failed CI run)
@@ -115,7 +118,8 @@ once you answer. This is separate from a CLI's permission requests.
 
 1. Switch on **The agent can ask you to decide**: in the **Safeguards** section
    of a scheduled task or of a webhook automation, or in the board's
-   **Maintenance** tab.
+   **Maintenance** tab. Personal automations do not offer it: questions wait
+   in a project's Activity.
 2. Set the **Longest wait for an answer (hours)** (1 to 168). After that, the question's default choice
    applies, or the agent is told nobody answered.
 

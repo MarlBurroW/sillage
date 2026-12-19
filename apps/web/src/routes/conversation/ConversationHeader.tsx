@@ -1,7 +1,7 @@
 import { Skeleton } from '../../components/ui/Loading'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, FlaskConical, Maximize2, SquareKanban, X } from 'lucide-react'
-import { benchmarkPath, conversationPath, type ConversationDto, type ProjectDto, type WorktreeDto } from '@sillage/protocol'
+import { ArrowLeft, CalendarClock, FlaskConical, Maximize2, SquareKanban, X } from 'lucide-react'
+import { benchmarkPath, conversationPath, schedulePath, type ConversationDto, type ProjectDto, type WorktreeDto } from '@sillage/protocol'
 import { AGENT_LABELS, AgentIcon } from '../../components/AgentIcon'
 import { columnLabel } from '../../components/board/columns'
 import { SignalRow } from '../../components/chat/Signals'
@@ -131,6 +131,12 @@ export function ConversationHeader({
             <Link to={benchmarkPath(conversation.benchmarkId)} className="flex min-w-0 items-center gap-1 text-ink-soft hover:text-ink">
               <FlaskConical size={12} className="shrink-0" />
               <span>{t('benchmark.runOf')}</span>
+            </Link>
+          ) : conversation.scheduleId ? (
+            // A personal automation's run, likewise: back to its task, which keeps its history.
+            <Link to={schedulePath({ id: conversation.scheduleId, projectId: null })} className="flex min-w-0 items-center gap-1 text-ink-soft hover:text-ink" data-schedule-run>
+              <CalendarClock size={12} className="shrink-0" />
+              <span>{t('schedule.runOf')}</span>
             </Link>
           ) : <span>{t('discussions.personal')}</span>}
         </div>

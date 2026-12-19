@@ -1,5 +1,5 @@
 import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, Globe, Hourglass, KeyRound, MemoryStick, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
-import { NOTIFICATIONS_PATH, conversationPath, notificationPath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
+import { NOTIFICATIONS_PATH, conversationPath, notificationPath, schedulePath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/format'
 import { browserError, browserProfilePath } from '../../lib/browsers'
@@ -146,7 +146,7 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         headline: notification.taskName,
         detail: notification.pausedAfter !== undefined ? t('toast.scheduleFailed.paused', { max: notification.pausedAfter }) : notification.error,
         openLabel: t('toast.scheduleFailed.open'),
-        target: { to: `/p/${notification.projectId}/schedules/${notification.taskId}` },
+        target: { to: schedulePath({ id: notification.taskId, projectId: notification.projectId }) },
       }
     case 'cliRequest': {
       const title = REQUEST_TITLES[notification.request] as MessageKey | undefined
@@ -239,7 +239,7 @@ export function actionResultText(result: NotificationActionResult, actions: Noti
 /** Where a session's or a task's message came from: the session that wrote it, or the task whose check printed it. */
 export function noticeOrigin(notice: Extract<InAppNotification, { kind: 'notice' }>): { to: string; kind: 'session' | 'task' } {
   if (notice.conversationId) return { kind: 'session', to: conversationPath({ projectId: notice.projectId, id: notice.conversationId }) }
-  if (notice.taskId) return { kind: 'task', to: `/p/${notice.projectId}/schedules/${notice.taskId}` }
+  if (notice.taskId) return { kind: 'task', to: schedulePath({ id: notice.taskId, projectId: notice.projectId }) }
   return { kind: 'task', to: NOTIFICATIONS_PATH }
 }
 

@@ -1,5 +1,5 @@
 ---
-source: 859206b0600b
+source: 01bda6d85203
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
@@ -33,7 +33,7 @@ Par défaut, {{ui:toolbar.more}} contient ces entrées :
 | Entrée | Ce qu’elle ouvre |
 | --- | --- |
 | {{ui:benchmark.title}} | Les comparaisons de modèles : [benchmarks](benchmarks.md). |
-| {{ui:schedule.title}} | Les automatisations de tous les projets dans une seule liste : [scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation). Une pastille signale une exécution en cours, ou un script de vérification qui attend ton approbation. |
+| {{ui:schedule.title}} | Tes automatisations personnelles et celles de tous les projets dans une seule liste : [scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation). Une pastille signale une exécution en cours, ou un script de vérification qui attend ton approbation. |
 | {{ui:radio.title}} | Un interrupteur pour le lecteur radio, pas un espace. |
 | {{ui:supervision.title}} | Une seule page en pleine largeur, avec un onglet pour {{ui:consumption.title}}, un pour {{ui:resources.title}} et un pour {{ui:services.title}} : [consumption](consumption.md) et [services-and-resources](services-and-resources.md). |
 | {{ui:settings.appearance.title}} | Un panneau avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). Choisi dans {{ui:toolbar.more}}, il s’ouvre à côté du menu. |
@@ -50,7 +50,7 @@ La colonne liste ce que contient l’espace choisi. {{ui:supervision.title}} et 
 - **{{ui:notifications.page.title}}** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
 - **{{ui:discussions.title}}** : les conversations personnelles, plus {{ui:discussions.memory}} et {{ui:discussions.files}}.
 - **{{ui:benchmark.title}}** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).
-- **{{ui:schedule.title}}** : les automatisations de tous les projets, sous leur projet ([scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation)).
+- **{{ui:schedule.title}}** : tes automatisations personnelles, puis celles de tous les projets, sous leur projet ([scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation)).
 - **Un projet** : son nom et son dossier en haut, un menu d’actions du projet, puis la **barre des vues**, puis les sessions.
 
 ### La barre des vues d’un projet

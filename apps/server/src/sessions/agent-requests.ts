@@ -385,6 +385,36 @@ export class AgentRequests {
         this.settle(request.id, this.gitAccess.request(conversation, payload), false)
         return
       }
+      // A personal discussion naming no project acts on the account's personal automations, which
+      // live outside every project; a personal task's run tells its owner like a project run.
+      if (conversation && conversation.projectId === null && !request.projectId) {
+        const requester = { id: conversation.id, userId, agent: conversation.agent, scheduleId: conversation.scheduleId }
+        if (request.kind === 'schedule_task') {
+          this.settle(request.id, await this.schedules.scheduleTask(requester, null, payload), false)
+          return
+        }
+        if (request.kind === 'list_schedules') {
+          this.settle(request.id, this.schedules.listSchedules(requester, null), false)
+          return
+        }
+        if (request.kind === 'update_schedule') {
+          this.settle(request.id, await this.schedules.updateSchedule(requester, null, payload), false)
+          return
+        }
+        if (request.kind === 'run_schedule') {
+          this.settle(request.id, await this.schedules.runSchedule(requester, null, payload), false)
+          return
+        }
+        if (request.kind === 'create_automation') {
+          this.settle(request.id, await this.schedules.createAutomation(requester, null, payload), false)
+          return
+        }
+        if (request.kind === 'notify_user') {
+          if (!this.notices) throw new Refusal('This tool is only for autonomous sessions: outside a session there is nobody to tell.')
+          this.settle(request.id, await this.notices.notify(conversation, payload), false)
+          return
+        }
+      }
       if (!request.projectId) throw new Refusal('Select a target project for this action.')
       const project = this.ctx.db.select().from(projects).where(eq(projects.id, request.projectId)).get()
       if (!project || !canReadProject(project, userId)) throw new Refusal('The target project is unavailable to this account.')

@@ -20,6 +20,7 @@ import {
   projectActions,
   projects,
   runMigrations,
+  personalWorkspaces,
   scheduledTasks,
   users,
 } from '@sillage/db'
@@ -94,15 +95,18 @@ async function harness(t: TestContext) {
   const sessions = { sendMessage: async () => {} } as unknown as SessionManager
   const decisions = new DecisionService(ctx, sessions, notifications)
   const requests = new AgentRequests(ctx, sessions, {} as AgentRegistry, undefined, undefined, undefined, decisions, undefined, undefined, store, undefined, undefined, undefined, notifications)
-  const ask = async (conversationId: string, payload: object) => {
+  /** A personal session's request names no project. */
+  const ask = async (conversationId: string, payload: object, projectId: string | null = 'project') => {
     const id = randomUUID()
-    db.insert(agentRequests).values({ id, projectId: 'project', conversationId, kind: 'notify_user', payload: JSON.stringify(payload), createdAt: Date.now() }).run()
+    db.insert(agentRequests).values({ id, projectId, conversationId, kind: 'notify_user', payload: JSON.stringify(payload), createdAt: Date.now() }).run()
     await requests.sweep()
     return db.select().from(agentRequests).where(eq(agentRequests.id, id)).get()!
   }
-  const tools = (conversationId: string) => {
+  const tools = (conversationId: string, personal = false) => {
     const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
-      env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: conversationId },
+      env: personal
+        ? { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: '', SILLAGE_MCP_PERSONAL: '1', SILLAGE_MCP_CONVERSATION: conversationId, SILLAGE_MCP_USER: 'owner', SILLAGE_MCP_MEMORY_ROOT: dir }
+        : { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: conversationId },
       input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) + '\n',
       encoding: 'utf8',
       timeout: 10000,
@@ -218,4 +222,35 @@ test('a task’s success settles its failure warning, not the notice its run jus
   await ask(RUN, { title: 'Report ready', body: 'See the file.' })
   notifications.resolve({ type: 'schedule', id: 'task' }, 'scheduleFailed')
   assert.equal(records()[0]!.resolvedAt, null)
+})
+
+test('notify_user: a personal task’s run tells its creator, with files from the task’s directory', async (t) => {
+  const { db, dir, ask, tools, records, toasts } = await harness(t)
+  const folder = join(dir, 'personal-task')
+  await mkdir(folder, { recursive: true })
+  await writeFile(join(folder, 'digest.md'), '# Today\n')
+  const now = Date.now()
+  db.insert(personalWorkspaces).values({ id: 'ws', userId: 'owner', name: 'Digest', path: folder, createdAt: now }).run()
+  db.insert(scheduledTasks).values({
+    id: 'personal', projectId: null, workspaceId: 'ws', userId: 'owner', name: 'Digest', agent: 'claude', config: '{}', prompt: 'p',
+    cadence: JSON.stringify({ kind: 'interval', minutes: 60 }), executionMode: 'fresh', overlapPolicy: 'skip', maxDurationMinutes: 30,
+    enabled: true, createdAt: now, updatedAt: now,
+  }).run()
+  const run = '22222222-0000-4000-8000-000000000009'
+  db.insert(conversations).values({ id: run, projectId: null, workspaceId: 'ws', scheduleId: 'personal', userId: 'owner', title: 'Digest', agent: 'claude', config: '{}', status: 'idle', createdAt: now, updatedAt: now }).run()
+
+  // A personal session's MCP server offers the tool to the run, as in a project.
+  assert.ok(tools(run, true).includes('notify_user'))
+
+  // Buttons run project actions: a personal run has none, and is told to use links.
+  const refused = await ask(run, { title: 'Digest ready', body: 'Three notes.', actions: [{ action: 'deploy' }] }, null)
+  assert.equal(refused.isError, true)
+  assert.match(refused.result!, /a personal task belongs to no project/)
+
+  const sent = await ask(run, { title: 'Digest ready', body: 'Three notes.', files: ['digest.md'] }, null)
+  assert.equal(sent.isError, false, sent.result ?? '')
+  const [kept] = records()
+  assert.deepEqual([kept!.userId, kept!.sourceType, kept!.sourceId, kept!.projectId], ['owner', 'schedule', 'personal', null])
+  const toast = toasts.at(-1)
+  assert.deepEqual(toast?.kind === 'notice' ? [toast.projectId, toast.projectName, toast.taskId] : null, [null, '', 'personal'])
 })

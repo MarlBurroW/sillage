@@ -1,8 +1,10 @@
-import { rm } from 'node:fs/promises'
-import { and, asc, desc, eq, isNotNull } from 'drizzle-orm'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { and, asc, desc, eq, isNotNull, isNull, or } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { publicUrlOf } from '../../settings/app-settings.js'
-import { automationWebhooks, projects, scheduledRuns, scheduledTasks, type ScheduledTaskRow } from '@sillage/db'
+import { automationWebhooks, projects, scheduledRuns, scheduledTasks, type ProjectRow, type ScheduledTaskRow } from '@sillage/db'
 import {
   AUTOMATION_TEMPLATES,
   approveScheduleCheckBodySchema,
@@ -24,9 +26,11 @@ import {
   deleteScheduledTask,
   readCadence,
   runToDto,
+  taskDirectory,
   tasksToDto,
   updateScheduledTask,
   writableTask,
+  type TaskOwner,
 } from '../../scheduler/tasks.js'
 import { readableProjectsFilter, requireReadableProject } from '../../projects/access.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
@@ -34,7 +38,7 @@ import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
-/** Project scheduled tasks. Project viewers may read them, like conversations. Only their creator or project owner may edit: runs use the creator's identity and selected permissions, which another account must not expand on their behalf. */
+/** Scheduled tasks. Project viewers may read a project's tasks, like conversations. Only their creator or project owner may edit: runs use the creator's identity and selected permissions, which another account must not expand on their behalf. A personal task, outside every project, is its creator's alone. */
 export function registerScheduleRoutes(
   app: FastifyInstance,
   ctx: AppContext,
@@ -50,14 +54,18 @@ export function registerScheduleRoutes(
 
   const one = (row: ScheduledTaskRow): ScheduledTaskDto => tasksToDto(ctx.db, [row], publicUrl())[0]!
 
-  /** All visible tasks across projects; the sidebar groups them by project. */
+  /** All visible tasks across projects, and this account's personal ones; the Automations space groups them. */
   app.get('/api/schedules', async (request): Promise<ScheduledTaskDto[]> => {
     const user = requireUser(request)
     const rows = ctx.db
       .select({ task: scheduledTasks })
       .from(scheduledTasks)
-      .innerJoin(projects, eq(projects.id, scheduledTasks.projectId))
-      .where(readableProjectsFilter(user.id, { includeArchived: true }))
+      .leftJoin(projects, eq(projects.id, scheduledTasks.projectId))
+      .where(or(
+        and(isNotNull(scheduledTasks.projectId), readableProjectsFilter(user.id, { includeArchived: true })),
+        // Personal tasks are their creator's alone, admins included.
+        and(isNull(scheduledTasks.projectId), eq(scheduledTasks.userId, user.id)),
+      ))
       .orderBy(asc(scheduledTasks.createdAt))
       .all()
     return tasksToDto(
@@ -67,26 +75,37 @@ export function registerScheduleRoutes(
     )
   })
 
-  app.post('/api/projects/:id/schedules', async (request, reply) => {
-    const user = requireUser(request)
-    const { id } = request.params as { id: string }
-    const body = createScheduledTaskBodySchema.parse(request.body)
-    loadProject(id, user.id)
-
+  const create = async (owner: TaskOwner, raw: unknown): Promise<ScheduledTaskDto> => {
+    const body = createScheduledTaskBodySchema.parse(raw)
     // As with conversation creation, retain explicit settings rather than a 'CLI default'
     // whose meaning could change between runs.
     const config = await registry.adapter(body.agent).resolveDefaults(body.config)
+    // Decisions live in a project's Activity: a personal task has none to ask in.
+    const input = 'personal' in owner ? { ...body, config, decisionsEnabled: false } : { ...body, config }
     // Create the task and webhook together: automation without an address would never
     // receive anything and would remain silently broken.
     const row = ctx.db.transaction(() => {
-      const created = createScheduledTask(ctx.db, { projectId: id, userId: user.id }, { ...body, config })
+      const created = createScheduledTask(ctx.db, owner, input)
       if (body.cadence.kind === 'webhook') {
         const template = AUTOMATION_TEMPLATES.find((entry) => entry.id === body.webhook?.template)
         createWebhook(ctx.db, automations.key, created.id, { ...template?.settings, ...body.webhook?.settings }, template?.id ?? null)
       }
       return created
     })
-    return reply.status(201).send(one(row))
+    return one(row)
+  }
+
+  app.post('/api/projects/:id/schedules', async (request, reply) => {
+    const user = requireUser(request)
+    const { id } = request.params as { id: string }
+    loadProject(id, user.id)
+    return reply.status(201).send(await create({ projectId: id, userId: user.id }, request.body))
+  })
+
+  /** A personal task, outside every project: only its creator sees it, and it runs in its own directory. */
+  app.post('/api/schedules', async (request, reply) => {
+    const user = requireUser(request)
+    return reply.status(201).send(await create({ personal: { dataDir: ctx.config.paths.data }, userId: user.id }, request.body))
   })
 
   app.patch('/api/schedules/:id', async (request): Promise<ScheduledTaskDto> => {
@@ -107,7 +126,8 @@ export function registerScheduleRoutes(
     const config = body.config
       ? await registry.adapter(body.agent ?? task.agent).resolveDefaults(body.config)
       : undefined
-    return one(updateScheduledTask(ctx.db, task, { ...body, config }))
+    const patch = task.projectId ? { ...body, config } : { ...body, config, decisionsEnabled: undefined }
+    return one(updateScheduledTask(ctx.db, task, patch))
   })
 
   app.delete('/api/schedules/:id', async (request, reply) => {
@@ -132,14 +152,11 @@ export function registerScheduleRoutes(
     return reply.status(201).send(runToDto(await tasks.runNow(id, { skipCheck: body.skipCheck })))
   })
 
-  /** Runs the form's check script, saved or unsaved, without launching anything. This executes server code and requires permission to edit the task or create one in the project. State retained between runs remains untouched. */
-  app.post('/api/projects/:id/schedules/check-test', async (request): Promise<ScheduleCheckResultDto> => {
-    const user = requireUser(request)
-    const { id } = request.params as { id: string }
-    const body = testScheduleCheckBodySchema.parse(request.body)
-    const project = loadProject(id, user.id)
-    const task = body.taskId ? loadWritable(body.taskId, user.id) : null
-    if (task && task.projectId !== project.id) throw notFound('schedule_not_found', 'Scheduled task not found.')
+  /** Runs a form's check script, saved or unsaved, without launching anything. This executes server code and requires permission to edit the task or create one in its scope. State retained between runs remains untouched. */
+  const testCheck = async (raw: unknown, userId: string, project: ProjectRow | null): Promise<ScheduleCheckResultDto> => {
+    const body = testScheduleCheckBodySchema.parse(raw)
+    const task = body.taskId ? loadWritable(body.taskId, userId) : null
+    if (task && task.projectId !== (project?.id ?? null)) throw notFound('schedule_not_found', 'Scheduled task not found.')
     const previous = task
       ? ctx.db
           .select({ startedAt: scheduledRuns.startedAt, status: scheduledRuns.status })
@@ -148,18 +165,35 @@ export function registerScheduleRoutes(
           .orderBy(desc(scheduledRuns.startedAt))
           .get()
       : undefined
-    return runCheck(body.script, {
-      taskId: task?.id ?? '',
-      taskName: task?.name ?? '',
-      projectId: project.id,
-      cwd: project.workspacePath,
-      // Without a task, use an empty directory: the trial copies it without writing to it.
-      stateDir: checkStateDir(ctx.config.paths.data, task?.id ?? '_draft'),
-      firedAt: Date.now(),
-      trigger: 'test',
-      previous: previous ?? null,
-      timeoutMs: body.timeoutSeconds * 1000,
-    })
+    // A personal draft has no directory yet: an empty one stands in, removed after the trial.
+    const scratch = !project && !task ? await mkdtemp(join(tmpdir(), 'sillage-check-cwd-')) : null
+    try {
+      return await runCheck(body.script, {
+        taskId: task?.id ?? '',
+        taskName: task?.name ?? '',
+        projectId: project?.id ?? '',
+        cwd: project ? project.workspacePath : task ? taskDirectory(ctx.db, task) : scratch!,
+        // Without a task, use an empty directory: the trial copies it without writing to it.
+        stateDir: checkStateDir(ctx.config.paths.data, task?.id ?? '_draft'),
+        firedAt: Date.now(),
+        trigger: 'test',
+        previous: previous ?? null,
+        timeoutMs: body.timeoutSeconds * 1000,
+      })
+    } finally {
+      if (scratch) await rm(scratch, { recursive: true, force: true })
+    }
+  }
+
+  app.post('/api/projects/:id/schedules/check-test', async (request): Promise<ScheduleCheckResultDto> => {
+    const user = requireUser(request)
+    const { id } = request.params as { id: string }
+    return testCheck(request.body, user.id, loadProject(id, user.id))
+  })
+
+  app.post('/api/schedules/check-test', async (request): Promise<ScheduleCheckResultDto> => {
+    const user = requireUser(request)
+    return testCheck(request.body, user.id, null)
   })
 
   /** Approves the exact agent-proposed script that was reviewed. */

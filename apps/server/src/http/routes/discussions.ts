@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { and, desc, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import { conversations, personalWorkspaces, writeTransaction } from '@sillage/db'
+import { conversations, personalWorkspaces, scheduledTasks, writeTransaction } from '@sillage/db'
 import { memoryFileSchema, writeMemoryFileBodySchema, type PersonalWorkspaceDto } from '@sillage/protocol'
 import { personalWorkspace } from '../../conversations/personal-workspaces.js'
 import { personalMemoryDir, readPersonalMemory, writePersonalMemory } from '../../memory/personal.js'
@@ -43,6 +43,10 @@ export function registerDiscussionRoutes(app: FastifyInstance, ctx: AppContext):
     writeTransaction(ctx.db, tx => {
       if (tx.select({ id: conversations.id }).from(conversations).where(eq(conversations.workspaceId, id)).get()) {
         throw conflict('workspace_in_use', 'This directory is still used by a discussion.')
+      }
+      // A personal automation's runs keep working there.
+      if (tx.select({ id: scheduledTasks.id }).from(scheduledTasks).where(eq(scheduledTasks.workspaceId, id)).get()) {
+        throw conflict('workspace_in_use_by_task', 'This directory is still used by a personal automation.')
       }
       tx.delete(personalWorkspaces).where(and(eq(personalWorkspaces.id, id), eq(personalWorkspaces.userId, user.id))).run()
     })

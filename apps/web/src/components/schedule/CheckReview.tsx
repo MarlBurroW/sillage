@@ -62,7 +62,7 @@ export function CheckReview({
   script,
   timeoutSeconds,
 }: {
-  projectId: string
+  projectId: string | null
   taskId: string
   script: string
   timeoutSeconds: number

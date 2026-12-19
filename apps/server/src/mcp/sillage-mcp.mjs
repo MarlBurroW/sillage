@@ -1566,6 +1566,14 @@ const PROJECT_CREATE_PROPERTIES = {
   folderPaths: { type: 'array', items: { type: 'string' }, description: 'Additional existing absolute directories to make available in this project’s Files menu.' },
   visibility: { type: 'string', enum: ['private', 'shared'], default: 'private' },
 }
+/**
+ * Automation tools a personal discussion reaches without a project: without `project` they act on
+ * the account's personal automations (`scheduled_tasks.project_id` NULL), as the daemon's
+ * `ScheduleRequests` does with a null scope.
+ */
+const PERSONAL_SCHEDULE_TOOLS = ['schedule_task', 'list_schedules', 'update_schedule', 'run_schedule', 'create_automation']
+const PERSONAL_SCHEDULE_NOTE = "Omit project for this account's personal automations: they belong to no project, only this account sees them, and each runs in its own directory, shared by its runs, with this account's default settings. Pass project only when the user targets one of their projects."
+
 const PERSONAL_TOOLS = [
   { name: 'create_project', description: 'Create a Sillage project for this account, in a new folder or an existing directory. For continuing the current idea with selected context, use continue_in_project.', inputSchema: { type: 'object', properties: PROJECT_CREATE_PROPERTIES, required: ['name'] } },
   { name: 'continue_in_project', description: 'Create a project and a linked session using an explicit brief and selected relative file paths from this discussion. The original discussion and personal memory stay private. Only selected files are copied, including large media, without overwriting existing files or moving the originals. When the user asks to continue ongoing work, pass prompt with the next action to start this linked session immediately. Otherwise its brief is visible and it waits for the user or message_session. Reuse the returned session ID; do not create a duplicate continuation.', inputSchema: { type: 'object', properties: { project: { type: 'object', properties: PROJECT_CREATE_PROPERTIES, required: ['name'] }, brief: { type: 'string', maxLength: 40000 }, prompt: { type: 'string', description: 'First action requested by the user, sent to the linked session after the brief and files are ready. Omit to prepare it without starting a turn.', maxLength: 40000 }, files: { type: 'array', items: { type: 'string' }, maxItems: 100 } }, required: ['project', 'brief'] } },
@@ -1705,7 +1713,7 @@ function guideTool(name, args) {
   return text(`Guide pages for “${query}” (read one with read_guide):\n\n${blocks.join('\n\n')}`)
 }
 
-const PERSONAL_DEFAULT_TOOLS = new Set(['rename_session', 'work_log', 'search_history', 'read_conversation', 'list_sessions', 'read_memory', 'write_memory', 'delete_memory', 'create_project', 'continue_in_project', 'find_files', 'list_models'])
+const PERSONAL_DEFAULT_TOOLS = new Set(['rename_session', 'work_log', 'search_history', 'read_conversation', 'list_sessions', 'read_memory', 'write_memory', 'delete_memory', 'create_project', 'continue_in_project', 'find_files', 'list_models', ...PERSONAL_SCHEDULE_TOOLS])
 
 function personalTools() {
   return [
@@ -1715,10 +1723,12 @@ function personalTools() {
       const required = (tool.inputSchema.required ?? []).filter(key => key !== 'project')
       const memory = MEMORY_TOOLS.has(tool.name)
       return { ...tool,
-        description: tool.name === 'list_models' ? `${tool.description} Omit project to use this account's defaults; no project is needed to discover models.` : memory ? `${tool.description} Without project, this is the account's shared personal memory. Changes are visible and editable in Sillage.` : `${tool.description} Omit project to include your personal discussions and accessible projects.`,
+        description: tool.name === 'list_models' ? `${tool.description} Omit project to use this account's defaults; no project is needed to discover models.` : memory ? `${tool.description} Without project, this is the account's shared personal memory. Changes are visible and editable in Sillage.` : PERSONAL_SCHEDULE_TOOLS.includes(tool.name) ? `${tool.description} ${PERSONAL_SCHEDULE_NOTE}` : `${tool.description} Omit project to include your personal discussions and accessible projects.`,
         inputSchema: { ...tool.inputSchema, required },
       }
     }),
+    // A personal task's run tells its owner like a project run does.
+    ...(noticesAllowed() ? [TOOLS.find(tool => tool.name === 'notify_user')] : []),
     TOOLS.find(tool => tool.name === 'rename_session'),
     TOOLS.find(tool => tool.name === 'describe_preview'),
     // A personal discussion reaches the account's own browser profiles.
@@ -1767,7 +1777,7 @@ const SESSION_ONLY_TOOLS = new Set([
 const WELCOME_TOOLS = new Set(['show_welcome_card', 'apply_user_setting', 'show_interface'])
 
 /** Session tools a personal discussion keeps, though it runs without a project. */
-const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access', 'propose_feature', ...WELCOME_TOOLS])
+const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access', 'propose_feature', 'notify_user', ...WELCOME_TOOLS])
 
 /** Tools permitting some calls without projects. */
 const PROJECT_OPTIONAL_TOOLS = new Set(['count_active_sessions', 'read_instructions', 'edit_instructions', 'write_instructions'])
@@ -1815,7 +1825,7 @@ function globalTools() {
 /** Global call project set in `callScope().projectId` and `callScope().memoryDir`, or rejection returned unchanged. Resolve by ID, exact name, then unique approximate name; guessing between two would write to the wrong project. */
 function selectProject(name, args) {
   if (name === 'list_projects') return null
-  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access', 'propose_feature'].includes(name) || WELCOME_TOOLS.has(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
+  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access', 'propose_feature', 'notify_user'].includes(name) || WELCOME_TOOLS.has(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
     callScope().projectId = ''
     callScope().memoryDir = join(MEMORY_ROOT, 'users', USER.id)
     return null

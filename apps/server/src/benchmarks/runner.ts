@@ -56,7 +56,7 @@ import type { OutgoingAttachment } from '../agents/types.js'
 import { isInlineImage, type AttachmentStore } from '../attachments/store.js'
 import { createConversation } from '../conversations/create.js'
 import { deleteConversation } from '../conversations/delete.js'
-import { createPersonalWorkspace } from '../conversations/personal-workspaces.js'
+import { createPersonalWorkspace, personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
 import { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound, conflict } from '../errors.js'
@@ -819,7 +819,7 @@ export class BenchmarkRunner {
       const cli = await adapter.cli.status()
       const repetition = benchmark.repetitions > 1 ? ` · ${run.repetition}` : ''
       const title = `${benchmark.name} · ${variant.label}${repetition}`
-      const workspace = createPersonalWorkspace(this.ctx.db, join(this.ctx.config.paths.data, 'discussions'), benchmark.userId, title)
+      const workspace = createPersonalWorkspace(this.ctx.db, personalWorkspaceRoot(this.ctx.config.paths.data), benchmark.userId, title)
 
       // Fresh attachment rows per run, sent the way the composer sends them: the agent sees the
       // same message shape it would in a discussion, and deleting the run removes its copies.

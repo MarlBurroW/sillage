@@ -214,7 +214,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   notification, with no session at all: a watch that only has to say “it is out”
   costs nothing. Agents can schedule too, through `schedule_task`,
   the durable equivalent of Claude's session-bound cron; a check script an agent
-  writes waits for your approval before it runs.
+  writes waits for your approval before it runs. A task can also be **personal**,
+  outside every project: only you see it, and it runs in a folder of its own,
+  kept from one run to the next. The **Automations** space lists the personal
+  tasks and every project's in one place, filtered by project.
 - **Webhook automations.** Start a session when an issue gets a label, a pull
   request opens, CI fails, or another service sends an event. Inspect payloads,
   build conditions and prompts from their fields, and simulate a delivery without

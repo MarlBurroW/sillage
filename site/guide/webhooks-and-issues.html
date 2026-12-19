@@ -95,7 +95,10 @@ address a service could call. GitHub maintenance and decisions work in both edit
 polls GitHub itself.</p>
 <h2 id="create-a-webhook-automation" data-alternate="creer-une-automatisation-par-webhook">Create a webhook automation<a class="anchor" href="#create-a-webhook-automation" aria-label="Link to this section">#</a></h2>
 <ol>
-<li>Open the project's <span class="ui-path"><span class="ui">Automations</span></span> and click <span class="ui-path"><span class="ui">New automation</span></span>.</li>
+<li>Open the project's <span class="ui-path"><span class="ui">Automations</span></span> and click <span class="ui-path"><span class="ui">New automation</span></span>. From
+<span class="ui-path"><span class="ui">Automations</span></span> in the rail you can also choose <span class="ui-path"><span class="ui">Personal</span></span>: the automation
+then belongs to no project and only you see it (see
+<a href="scheduled-tasks.html#personal-automations">personal automations</a>).</li>
 <li>Under <span class="ui-path"><span class="ui">Starts</span></span>, choose <span class="ui-path"><span class="ui">From a webhook</span></span>.</li>
 <li>Pick a <span class="ui-path"><span class="ui">Template</span></span>: <span class="ui-path"><span class="ui">Generic webhook</span></span>, or a preset for
 GitHub (an issue labelled &quot;sillage&quot;, a &quot;/sillage&quot; comment, a new pull request, a failed CI run)
@@ -181,7 +184,8 @@ once you answer. This is separate from a CLI's permission requests.</p>
 <ol>
 <li>Switch on <span class="ui-path"><span class="ui ui-long">The agent can ask you to decide</span></span>: in the <span class="ui-path"><span class="ui">Safeguards</span></span> section
 of a scheduled task or of a webhook automation, or in the board's
-<span class="ui-path"><span class="ui">Maintenance</span></span> tab.</li>
+<span class="ui-path"><span class="ui">Maintenance</span></span> tab. Personal automations do not offer it: questions wait
+in a project's Activity.</li>
 <li>Set the <span class="ui-path"><span class="ui ui-long">Longest wait for an answer (hours)</span></span> (1 to 168). After that, the question's default choice
 applies, or the agent is told nobody answered.</li>
 </ol>

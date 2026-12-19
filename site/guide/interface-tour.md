@@ -31,7 +31,7 @@ By default, **More** holds these entries:
 | Entry | What it opens |
 | --- | --- |
 | **Benchmarks** | Model comparisons: [benchmarks](benchmarks.md). |
-| **Automations** | Every project's automations in one list: [scheduled-tasks](scheduled-tasks.md#find-an-automation). A dot shows a run in progress, or a check script awaiting your approval. |
+| **Automations** | Your personal automations and every project's in one list: [scheduled-tasks](scheduled-tasks.md#find-an-automation). A dot shows a run in progress, or a check script awaiting your approval. |
 | **Radio** | A switch for the radio player, not a space. |
 | **Monitoring** | One full-width page with a tab each for **Consumption**, **Resources** and **Services**: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
 | **Appearance** | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from **More**, it opens beside the menu. |
@@ -48,7 +48,7 @@ The column lists what the selected space holds. **Monitoring** and **Settings** 
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).
-- ****Automations****: the automations of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
+- ****Automations****: your personal automations, then those of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
 - **A project**: its name and folder at the top, a menu of project actions, then the **views bar**, then the sessions.
 
 ### A project's views bar

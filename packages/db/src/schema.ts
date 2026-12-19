@@ -1255,9 +1255,14 @@ export const scheduledTasks = sqliteTable(
   'scheduled_tasks',
   {
     id: text('id').primaryKey(),
+    /** NULL for a personal task: it belongs to its creator alone and runs in `workspaceId`. */
     projectId: text('project_id')
-      .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
+    /**
+     * A personal task's own directory, set at creation and shared by all its runs, so a run finds
+     * what the previous one left there. NULL for a project task, which runs at the project root.
+     */
+    workspaceId: text('workspace_id').references(() => personalWorkspaces.id),
     /** Account on whose behalf runs open: the task creator. */
     userId: text('user_id')
       .notNull()
@@ -1313,6 +1318,7 @@ export const scheduledTasks = sqliteTable(
   (t) => [
     index('idx_scheduled_tasks_project').on(t.projectId),
     index('idx_scheduled_tasks_due').on(t.enabled, t.nextRunAt),
+    index('idx_scheduled_tasks_user').on(t.userId),
   ],
 )
 

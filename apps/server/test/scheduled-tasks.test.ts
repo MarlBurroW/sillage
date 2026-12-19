@@ -10,6 +10,7 @@ import { asc, eq } from 'drizzle-orm'
 import {
   conversations,
   openDatabase,
+  personalWorkspaces,
   projects,
   runMigrations,
   scheduledRuns,
@@ -801,4 +802,114 @@ test('schedule_task can propose a check, which waits for the user', async (t) =>
   assert.equal(row.checkScript, 'npm view @openai/codex version')
   assert.equal(row.checkApprovedAt, null)
   assert.equal(row.checkProposedBy, 'parent')
+})
+
+test('a personal task runs as its creator’s personal session, in its own directory kept across runs', async (t) => {
+  const { db, config, scheduler, runs, finish, sent, notified, failNextSends } = await harness(t)
+  const personal = createScheduledTask(
+    db,
+    { personal: { dataDir: config.paths.data }, userId: 'owner' },
+    { name: 'Revue du matin', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'Résume mes notes.', cadence: { kind: 'interval', minutes: 60 }, overlapPolicy: 'skip', maxDurationMinutes: 30, enabled: true },
+  )
+  assert.equal(personal.projectId, null)
+  const workspace = db.select().from(personalWorkspaces).where(eq(personalWorkspaces.id, personal.workspaceId!)).get()!
+  assert.equal(workspace.userId, 'owner')
+  assert.equal(workspace.name, 'Revue du matin')
+  assert.ok(workspace.path.startsWith(join(config.paths.data, 'discussions', 'owner')))
+  assert.ok((await stat(workspace.path)).isDirectory())
+
+  await scheduler.tick(personal.nextRunAt!)
+  const first = db.select().from(conversations).where(eq(conversations.id, runs()[0]!.conversationId!)).get()!
+  assert.deepEqual([first.projectId, first.workspaceId, first.scheduleId, first.userId], [null, personal.workspaceId, personal.id, 'owner'])
+  assert.match(sent[0]!.text, /personal task of the user, outside any project/)
+  assert.doesNotMatch(sent[0]!.text, /create_card/)
+
+  finish(first.id, 'Trois notes.')
+  await scheduler.tick(Date.now())
+  const again = await scheduler.runNow(personal.id)
+  assert.match(sent[1]!.text, new RegExp(`https://sillage.example/discussions/${first.id}`), 'The previous run’s link has no project segment')
+  const second = db.select().from(conversations).where(eq(conversations.id, again.conversationId!)).get()!
+  assert.equal(second.workspaceId, personal.workspaceId, 'Both runs share the task’s directory')
+
+  // Its failure warning leads to the Automations space: there is no project page to open.
+  finish(second.id, 'ok')
+  await scheduler.tick(Date.now())
+  failNextSends()
+  await scheduler.runNow(personal.id)
+  assert.equal(notified[0]!.notification.push.url, `/automations/${personal.id}`)
+  const toast = notified[0]!.notification.toast
+  assert.equal(toast?.kind === 'scheduleFailed' ? toast.projectId : 'unset', null)
+})
+
+test('a personal task’s check runs in the task’s directory', async (t) => {
+  const { db, config, scheduler, settled } = await harness(t)
+  const personal = createScheduledTask(
+    db,
+    { personal: { dataDir: config.paths.data }, userId: 'owner' },
+    { name: 'Veille perso', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'x', cadence: { kind: 'interval', minutes: 60 }, overlapPolicy: 'skip', maxDurationMinutes: 30, enabled: true, checkScript: `pwd; echo "[$SILLAGE_PROJECT_ID]"; exit ${CHECK_SKIP_EXIT_CODE}` },
+  )
+  await scheduler.runNow(personal.id)
+  const [run] = await settled(personal.id)
+  const workspace = db.select().from(personalWorkspaces).where(eq(personalWorkspaces.id, personal.workspaceId!)).get()!
+  assert.equal(run!.status, 'skipped')
+  assert.equal(run!.checkOutput?.trim(), `${workspace.path}\n[]`)
+})
+
+test('from a personal discussion, the schedule tools act on the account’s personal tasks', async (t) => {
+  const { db, dbPath, sessions, registry, config, scheduler } = await harness(t)
+  db.insert(users).values({ id: 'other', username: 'other', displayName: 'other', passwordHash: '', createdAt: 1 }).run()
+  const now = Date.now()
+  for (const [id, userId] of [['mine', 'owner'], ['theirs', 'other']] as const) {
+    db.insert(personalWorkspaces).values({ id: `ws-${id}`, userId, name: id, path: join(config.paths.data, id), createdAt: now }).run()
+    db.insert(conversations).values({
+      id, projectId: null, workspaceId: `ws-${id}`, userId, title: 'Discussion', agent: 'claude', config: '{}', status: 'running', createdAt: 1, updatedAt: now,
+    }).run()
+  }
+  // A project task of the same account: a personal discussion naming no project does not reach it.
+  createScheduledTask(db, { projectId: 'project', userId: 'owner' }, { name: 'Projet', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'x', cadence: { kind: 'interval', minutes: 60 }, overlapPolicy: 'skip', maxDurationMinutes: 30, enabled: true })
+  const requests = new AgentRequests({ db, config }, sessions, registry)
+  requests.setTaskScheduler(scheduler)
+
+  const mcp = async (from: string, user: string, tool: string, args: object) => {
+    const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
+      env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: '', SILLAGE_MCP_PERSONAL: '1', SILLAGE_MCP_CONVERSATION: from, SILLAGE_MCP_USER: user, SILLAGE_MCP_MEMORY_ROOT: join(config.paths.data, 'memory') },
+    })
+    let stdout = ''
+    child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString() })
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) + '\n')
+    const deadline = Date.now() + 10000
+    while (!stdout.includes('\n') && Date.now() < deadline) {
+      await requests.sweep()
+      await new Promise((done) => setTimeout(done, 50))
+    }
+    child.kill()
+    return JSON.parse(stdout).result as { content: { text: string }[]; isError?: boolean }
+  }
+
+  const created = await mcp('mine', 'owner', 'schedule_task', { name: 'Courriels', prompt: 'Trie mes courriels.', cron: '0 8 * * *' })
+  assert.equal(created.isError, undefined, created.content[0]?.text)
+  assert.match(created.content[0]!.text, /personal task: only this account sees it/)
+  assert.match(created.content[0]!.text, /in the task's own directory, shared by its runs: \//)
+  const row = db.select().from(scheduledTasks).where(eq(scheduledTasks.name, 'Courriels')).get()!
+  assert.deepEqual([row.projectId, row.userId, row.createdByConversationId], [null, 'owner', 'mine'])
+  assert.ok(row.workspaceId)
+
+  const listed = await mcp('mine', 'owner', 'list_schedules', {})
+  assert.match(listed.content[0]!.text, /1 task\(s\) among your personal ones/)
+  assert.match(listed.content[0]!.text, /“Courriels”/)
+  assert.doesNotMatch(listed.content[0]!.text, /“Projet”/)
+
+  // Another account sees none of it, by list or by name.
+  assert.match((await mcp('theirs', 'other', 'list_schedules', {})).content[0]!.text, /No scheduled task or automation among your personal ones/)
+  const foreign = await mcp('theirs', 'other', 'update_schedule', { task: row.id, enabled: false })
+  assert.equal(foreign.isError, true)
+  assert.match(foreign.content[0]!.text, /No task .* among your personal tasks/)
+
+  const paused = await mcp('mine', 'owner', 'update_schedule', { task: 'Courriels', enabled: false })
+  assert.equal(paused.isError, undefined, paused.content[0]?.text)
+  assert.equal(db.select().from(scheduledTasks).where(eq(scheduledTasks.id, row.id)).get()!.enabled, false)
+
+  // Naming a project still reaches it.
+  const inProject = await mcp('mine', 'owner', 'list_schedules', { project: 'project' })
+  assert.match(inProject.content[0]!.text, /“Projet”/)
 })

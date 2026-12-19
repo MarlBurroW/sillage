@@ -1,6 +1,6 @@
 import { continueInProject } from '../../conversations/continue-in-project.js'
 import { deliverMessage } from '../../conversations/send.js'
-import { join } from 'node:path'
+import { personalWorkspaceRoot } from '../../conversations/personal-workspaces.js'
 import { readableConversation, readableConversationFilter } from '../../conversations/access.js'
 import { createHash } from 'node:crypto'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
@@ -372,7 +372,7 @@ export function registerConversationRoutes(
       const row = await createConversation(ctx.db, sessions, {
         id: draftId,
         projectId: id ?? null,
-        workspaceRoot: join(ctx.config.paths.data, 'discussions'),
+        workspaceRoot: personalWorkspaceRoot(ctx.config.paths.data),
         userId: user.id,
         agent: body.agent,
         config,

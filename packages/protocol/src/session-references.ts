@@ -3,6 +3,14 @@ export function conversationPath(session: { id: string; projectId: string | null
   return session.projectId ? `/p/${session.projectId}/c/${session.id}` : `/discussions/${session.id}`
 }
 
+/**
+ * A scheduled task's page, shared by UI, notifications and pushes. A project task opens inside its
+ * project; a personal one has no project to open in, so it opens in the Automations space.
+ */
+export function schedulePath(task: { id: string; projectId: string | null }): string {
+  return task.projectId ? `/p/${task.projectId}/schedules/${task.id}` : `/automations/${task.id}`
+}
+
 /** What a new session's draft starts from, read back by the draft page. */
 export interface NewConversationOptions {
   /** Topic the session will join. */

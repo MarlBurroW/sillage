@@ -43,6 +43,7 @@ export const LIST_ROUTES: Record<string, 'shared' | 'personal'> = {
   'PUT /api/projects/:id/pin': 'personal',
   'DELETE /api/projects/:id/pin': 'personal',
   'POST /api/projects/:id/schedules': 'shared',
+  'POST /api/schedules': 'personal',
   'PATCH /api/schedules/:id': 'shared',
   'DELETE /api/schedules/:id': 'shared',
   'POST /api/schedules/:id/run': 'shared',

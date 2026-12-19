@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
 import type { ConversationRow } from '@sillage/db'
 import {
   MAX_INSTRUCTIONS_CHARS,
@@ -70,7 +70,7 @@ export class WelcomeConversations {
     const config = welcomeConfig(await this.registry.adapter(body.agent).resolveDefaults(defaults))
     const row = await createConversation(this.ctx.db, this.sessions, {
       projectId: null,
-      workspaceRoot: join(this.ctx.config.paths.data, 'discussions'),
+      workspaceRoot: personalWorkspaceRoot(this.ctx.config.paths.data),
       userId,
       agent: body.agent,
       config,

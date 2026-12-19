@@ -88,7 +88,10 @@ sur <code>127.0.0.1</code> et n’a aucune adresse qu’un service puisse appele
 décisions fonctionnent dans les deux éditions, puisque Sillage interroge GitHub lui-même.</p>
 <h2 id="creer-une-automatisation-par-webhook" data-alternate="create-a-webhook-automation">Créer une automatisation par webhook<a class="anchor" href="#creer-une-automatisation-par-webhook" aria-label="Lien vers cette section">#</a></h2>
 <ol>
-<li>Ouvre les <span class="ui-path"><span class="ui">Automatisations</span></span> du projet et clique sur <span class="ui-path"><span class="ui">Nouvelle automatisation</span></span>.</li>
+<li>Ouvre les <span class="ui-path"><span class="ui">Automatisations</span></span> du projet et clique sur <span class="ui-path"><span class="ui">Nouvelle automatisation</span></span>. Depuis
+<span class="ui-path"><span class="ui">Automatisations</span></span> dans le rail, tu peux aussi choisir <span class="ui-path"><span class="ui">Personnelle</span></span> :
+l’automatisation n’appartient alors à aucun projet et toi seul la vois (voir
+<a href="scheduled-tasks.html#automatisations-personnelles">automatisations personnelles</a>).</li>
 <li>Sous <span class="ui-path"><span class="ui">Démarre</span></span>, choisis <span class="ui-path"><span class="ui">Par un webhook</span></span>.</li>
 <li>Choisis un <span class="ui-path"><span class="ui">Modèle</span></span> : <span class="ui-path"><span class="ui">Webhook générique</span></span>, ou un
 préréglage pour GitHub (une issue étiquetée « sillage », un commentaire « /sillage », une
@@ -179,7 +182,8 @@ permission d’un CLI.</p>
 <ol>
 <li>Active <span class="ui-path"><span class="ui ui-long">L'agent peut te demander de trancher</span></span> : dans la section <span class="ui-path"><span class="ui">Garde-fous</span></span>
 d’une tâche planifiée ou d’une automatisation par webhook, ou dans l’onglet
-<span class="ui-path"><span class="ui">Maintenance</span></span> du board.</li>
+<span class="ui-path"><span class="ui">Maintenance</span></span> du board. Les automatisations personnelles ne le proposent
+pas : les questions attendent dans l’Activité d’un projet.</li>
 <li>Règle <span class="ui-path"><span class="ui ui-long">Attente maximale d’une réponse (heures)</span></span> (de 1 à 168). Passé ce délai, le choix par défaut de la
 question s’applique, ou l’agent apprend que personne n’a répondu.</li>
 </ol>

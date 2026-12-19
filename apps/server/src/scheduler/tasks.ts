@@ -3,9 +3,12 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import {
   automationWebhooks,
   conversations,
+  personalWorkspaces,
+  projects,
   scheduledRuns,
   scheduledTasks,
   type Db,
+  type ProjectRow,
   type ScheduledRunRow,
   type ScheduledTaskRow,
 } from '@sillage/db'
@@ -26,19 +29,50 @@ import {
 import { webhookToDto } from '../automations/webhooks.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { removeMutes, resolveNotifications } from '../notifications/store.js'
+import { createPersonalWorkspace, personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
 import { requireReadableProject } from '../projects/access.js'
+
+/**
+ * A task this account may see, with its project. A project task follows its project's read rule;
+ * a personal one is its creator's alone, admins included, and answers as missing to anyone else,
+ * as a personal discussion does.
+ */
+export function readableTask(db: Db, taskId: string, userId: string): { task: ScheduledTaskRow; project: ProjectRow | null } {
+  const task = db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
+  if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
+  if (task.projectId === null) {
+    if (task.userId !== userId) throw notFound('schedule_not_found', 'Scheduled task not found.')
+    return { task, project: null }
+  }
+  // Archived projects included: the scheduler skips their timed runs, but their tasks can still
+  // be edited and run by hand.
+  return { task, project: requireReadableProject(db, task.projectId, userId, { archived: 'include' }) }
+}
 
 /** A task this account may change or run by hand: the task's creator or the project's owner. */
 export function writableTask(db: Db, taskId: string, userId: string): ScheduledTaskRow {
-  const task = db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
-  if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
-  // Archived projects included: the scheduler skips their timed runs, but their tasks can still
-  // be edited and run by hand.
-  const project = requireReadableProject(db, task.projectId, userId, { archived: 'include' })
-  if (task.userId !== userId && project.ownerId !== userId) {
+  const { task, project } = readableTask(db, taskId, userId)
+  if (task.userId !== userId && project?.ownerId !== userId) {
     throw forbidden('schedule_write_forbidden', 'Only the task creator or the project owner can change it.')
   }
   return task
+}
+
+/**
+ * Where a task's runs and check work: the project root, or the personal task's own directory.
+ * Throws when it is gone, which a run reports as a failed launch.
+ */
+export function taskDirectory(db: Db, task: Pick<ScheduledTaskRow, 'projectId' | 'workspaceId'>): string {
+  if (task.projectId) {
+    const project = db.select({ path: projects.workspacePath }).from(projects).where(eq(projects.id, task.projectId)).get()
+    if (!project) throw new Error('The project no longer exists.')
+    return project.path
+  }
+  const workspace = task.workspaceId
+    ? db.select({ path: personalWorkspaces.path }).from(personalWorkspaces).where(eq(personalWorkspaces.id, task.workspaceId)).get()
+    : undefined
+  if (!workspace) throw new Error('The task directory no longer exists.')
+  return workspace.path
 }
 
 /** Scheduled-task reads and writes shared by interface routes and MCP `schedule_task`; duplicate implementations would arm tasks differently. */
@@ -217,16 +251,30 @@ function armedAt(cadence: ScheduleCadence, enabled: boolean, lastRunAt: number |
   return next
 }
 
+/**
+ * Where a new task belongs: a project, or the creator's personal space. A personal task gets its
+ * own directory here, under the account's personal directories, kept for all its runs.
+ */
+export type TaskOwner =
+  | { projectId: string; userId: string; conversationId?: string }
+  | { personal: { dataDir: string }; userId: string; conversationId?: string }
+
 export function createScheduledTask(
   db: Db,
-  owner: { projectId: string; userId: string; conversationId?: string },
+  owner: TaskOwner,
   input: ScheduledTaskInput,
 ): ScheduledTaskRow {
   assertCoherent(input.agent, input.config)
   const now = Date.now()
+  // Checked before the directory exists: a rejected cadence must not leave an empty folder behind.
+  const nextRunAt = armedAt(input.cadence, input.enabled, null)
+  const workspaceId = 'personal' in owner
+    ? createPersonalWorkspace(db, personalWorkspaceRoot(owner.personal.dataDir), owner.userId, input.name).id
+    : null
   const row: ScheduledTaskRow = {
     id: randomUUID(),
-    projectId: owner.projectId,
+    projectId: 'personal' in owner ? null : owner.projectId,
+    workspaceId,
     userId: owner.userId,
     name: input.name,
     agent: input.agent,
@@ -247,7 +295,7 @@ export function createScheduledTask(
     decisionsEnabled: input.decisionsEnabled ?? false,
     decisionMaxHours: input.decisionMaxHours ?? DEFAULT_DECISION_HOURS,
     lastRunAt: null,
-    nextRunAt: armedAt(input.cadence, input.enabled, null),
+    nextRunAt,
     createdAt: now,
     updatedAt: now,
   }

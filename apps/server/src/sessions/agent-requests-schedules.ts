@@ -1,5 +1,5 @@
 import { Cron } from 'croner'
-import { and, asc, count, eq, isNotNull } from 'drizzle-orm'
+import { and, asc, count, eq, isNotNull, isNull } from 'drizzle-orm'
 import { automationWebhooks, scheduledTasks, type ProjectRow, type ScheduledTaskRow } from '@sillage/db'
 import {
   AUTOMATION_TEMPLATES,
@@ -36,7 +36,7 @@ import type { AppContext } from '../context.js'
 import { DomainError } from '../errors.js'
 import { assertTokenExecution } from '../http/v1/execution-policy.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
-import { createScheduledTask, readCadence, updateScheduledTask, type ScheduledTaskInput } from '../scheduler/tasks.js'
+import { createScheduledTask, readCadence, taskDirectory, updateScheduledTask, type ScheduledTaskInput, type TaskOwner } from '../scheduler/tasks.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { describeEffort, describeModel, describePermissions, type LaunchConfigs } from './agent-requests-models.js'
 import { describeZod, Refusal, type Requester } from './agent-requests-shared.js'
@@ -46,8 +46,32 @@ import { describeZod, Refusal, type Requester } from './agent-requests-shared.js
 /** Minimum agent-created schedule interval. Interfaces allow tighter intervals because humans choose them; misunderstood per-minute tasks could consume quotas before discovery. */
 export const MIN_AGENT_SCHEDULE_MINUTES = 15
 
-/** Per-project task cap beyond which agents cannot add more. */
+/** Per-project task cap beyond which agents cannot add more; an account's personal tasks share one such cap. */
 export const MAX_AGENT_SCHEDULES_PER_PROJECT = 20
+
+/** Who asks: a session, or an API token's principal. Only what the schedule tools read. */
+type ScheduleRequester = Pick<Requester, 'id' | 'userId' | 'agent' | 'scheduleId' | 'apiToken'>
+
+/**
+ * Where the tools act: a project, or null for the requester's personal tasks, which a personal
+ * discussion reaches without naming a project. Nobody else sees those, admins included.
+ */
+type TaskScope = ProjectRow | null
+
+/** Where a person finds the tasks in this scope, for the replies. */
+function placeOf(project: TaskScope): string {
+  return project ? 'project Automations' : 'Automations, under Personal'
+}
+
+/** A task's scope condition: the project's tasks, or the requester's personal ones. */
+function inScope(project: TaskScope, userId: string) {
+  return project ? eq(scheduledTasks.projectId, project.id) : and(isNull(scheduledTasks.projectId), eq(scheduledTasks.userId, userId))
+}
+
+/** Whether this account may change the task: its creator, or the owner of its project. */
+function canChange(task: ScheduledTaskRow, project: TaskScope, userId: string): boolean {
+  return task.userId === userId || project?.ownerId === userId
+}
 
 export class ScheduleRequests {
   /** Fires runs; built after the agent requests, so set later. Absent means `run_schedule` is rejected. */
@@ -65,7 +89,7 @@ export class ScheduleRequests {
   }
 
   /** Where « 9:00 » is 9:00 for the person asking: the zone they chose, else the server's. */
-  private homeTimeZone(requester: Requester): string {
+  private homeTimeZone(requester: ScheduleRequester): string {
     return readUserSettings(this.ctx.db, requester.userId).timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   }
 
@@ -75,13 +99,12 @@ export class ScheduleRequests {
    * tasks must not lock agents out. A sessionless caller (API token) cannot be told apart from the
    * UI in that column, so it keeps counting every task of the project.
    */
-  private agentScheduleCount(requester: Requester, projectId: string): number {
+  private agentScheduleCount(requester: ScheduleRequester, project: TaskScope): number {
+    const scope = inScope(project, requester.userId)
     const [row] = this.ctx.db
       .select({ total: count() })
       .from(scheduledTasks)
-      .where(requester.id
-        ? and(eq(scheduledTasks.projectId, projectId), isNotNull(scheduledTasks.createdByConversationId))
-        : eq(scheduledTasks.projectId, projectId))
+      .where(requester.id ? and(scope, isNotNull(scheduledTasks.createdByConversationId)) : scope)
       .all()
     return row?.total ?? 0
   }
@@ -90,8 +113,8 @@ export class ScheduleRequests {
 
   /** Creates scheduled tasks like interface forms. Model/effort choices remain available but permissions retain project defaults, especially important for unattended runs. Responses repeat them so agents can inform users. */
   async scheduleTask(
-    requester: Requester,
-    project: ProjectRow,
+    requester: ScheduleRequester,
+    project: TaskScope,
     payload: Record<string, unknown>,
   ): Promise<string> {
     if (requester.scheduleId) {
@@ -103,10 +126,10 @@ export class ScheduleRequests {
     const name = readName(payload.name)
     const prompt = readPrompt(payload.prompt)
 
-    const existing = this.agentScheduleCount(requester, project.id)
+    const existing = this.agentScheduleCount(requester, project)
     if (existing >= MAX_AGENT_SCHEDULES_PER_PROJECT) {
       throw new Refusal(
-        `Refused: agents already created ${MAX_AGENT_SCHEDULES_PER_PROJECT} scheduled tasks and automations in this project. The user can remove some in Scheduling.`,
+        `Refused: agents already created ${MAX_AGENT_SCHEDULES_PER_PROJECT} scheduled tasks and automations ${project ? 'in this project' : 'among the personal ones'}. The user can remove some in ${placeOf(project)}.`,
       )
     }
 
@@ -120,7 +143,7 @@ export class ScheduleRequests {
     const config = await this.configs.launchConfig(agent, project, requester.userId, payload, requester.apiToken)
     const task = createScheduledTask(
       this.ctx.db,
-      { projectId: project.id, userId: requester.userId, conversationId: requester.id || undefined },
+      this.ownerOf(requester, project),
       {
         name,
         agent,
@@ -138,37 +161,39 @@ export class ScheduleRequests {
     const lines = [
       `Scheduled task “${task.name}” created, id ${task.id}.`,
       ...describeTiming(cadence, task.nextRunAt),
-      `Each run opens a new session: CLI ${agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, maximum ${task.maxDurationMinutes} min, at the project root.`,
+      `Each run opens a new session: CLI ${agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, maximum ${task.maxDurationMinutes} min, ${project ? 'at the project root' : `in the task's own directory, shared by its runs: ${this.directoryOf(task)}`}.`,
+      project ? null : 'It is a personal task: only this account sees it, and it belongs to no project.',
       describePermissions(config)
-        ? 'Warning: with project default permissions, runs may stop for approval nobody will provide, until their maximum duration. Tell the user to adjust task permissions in Scheduling.'
+        ? `Warning: with ${project ? 'project' : 'account'} default permissions, runs may stop for approval nobody will provide, until their maximum duration. Tell the user to adjust task permissions in ${placeOf(project)}.`
         : null,
       task.checkScript
-        ? 'The check script awaits user approval: until approved, runs are skipped without running the script or opening a session. Tell the user they can review, test and approve it below this tool call or in project Automations.'
+        ? `The check script awaits user approval: until approved, runs are skipped without running the script or opening a session. Tell the user they can review, test and approve it below this tool call or in ${placeOf(project)}.`
         : null,
-      'The user can edit, pause, run or delete it in project Scheduling; update_schedule changes it. Runs appear under the task rather than in the session list.',
+      `The user can edit, pause, run or delete it in ${placeOf(project)}; update_schedule changes it. Runs appear under the task rather than in the session list.`,
     ]
     return lines.filter(Boolean).join('\n')
   }
 
   // --- list_schedules / update_schedule ------------------------------------------
 
-  /** The project's tasks and automations as the Automations page lists them, with which ones this account may change. */
-  listSchedules(requester: Requester, project: ProjectRow): string {
+  /** The project's tasks and automations, or the account's personal ones, as the Automations page lists them, with which ones this account may change. */
+  listSchedules(requester: ScheduleRequester, project: TaskScope): string {
     const rows = this.ctx.db
       .select()
       .from(scheduledTasks)
-      .where(eq(scheduledTasks.projectId, project.id))
+      .where(inScope(project, requester.userId))
       .orderBy(asc(scheduledTasks.createdAt))
       .all()
+    const scope = project ? `in project “${project.name}”` : 'among your personal ones (outside any project)'
     if (rows.length === 0) {
-      return `No scheduled task or automation in project “${project.name}”. schedule_task creates one when the user asks for recurring work.`
+      return `No scheduled task or automation ${scope}. schedule_task creates one when the user asks for recurring work.`
     }
     const date = (ts: number | null) => (ts ? new Date(ts).toISOString() : 'never')
     const entries = rows.map((row) => {
       const cadence = readCadence(row.cadence)
       const config = parseAgentConfig(row.config)
       const state = row.enabled ? 'active' : cadence.kind === 'once' && row.lastRunAt ? 'done' : 'paused'
-      const writable = row.userId === requester.userId || project.ownerId === requester.userId
+      const writable = canChange(row, project, requester.userId)
       const prompt = row.prompt.replace(/\s+/g, ' ')
       return [
         `- “${row.name}”, id ${row.id}: ${state}${writable ? '' : ', read-only for you (only its creator or the project owner changes it)'}.`,
@@ -177,7 +202,7 @@ export class ScheduleRequests {
         `  Prompt: ${prompt.length > 300 ? `${prompt.slice(0, 300)}…` : prompt}`,
       ].join('\n')
     })
-    return [`${rows.length} task(s) in project “${project.name}”:`, ...entries, 'update_schedule changes a task; the user also manages them in project Automations.'].join('\n')
+    return [`${rows.length} task(s) ${scope}:`, ...entries, `update_schedule changes a task; the user also manages them in ${placeOf(project)}.`].join('\n')
   }
 
   /**
@@ -189,10 +214,10 @@ export class ScheduleRequests {
    * itself: sooner when something is moving, later when nothing is. Its prompt, model, script and
    * other tasks stay out of reach, since nobody watches what a run decides.
    */
-  async updateSchedule(requester: Requester, project: ProjectRow, payload: Record<string, unknown>): Promise<string> {
+  async updateSchedule(requester: ScheduleRequester, project: TaskScope, payload: Record<string, unknown>): Promise<string> {
     const given = (key: string) => payload[key] !== undefined && payload[key] !== null
     const run = requester.scheduleId
-    const task = run && !(typeof payload.task === 'string' && payload.task.trim()) ? this.ownTask(project, run) : this.findTask(project, payload.task)
+    const task = run && !(typeof payload.task === 'string' && payload.task.trim()) ? this.ownTask(project, run) : this.findTask(requester, project, payload.task)
     if (run) {
       if (task.id !== run) {
         throw new Refusal(`Refused: a scheduled run can change only its own task's cadence, and “${task.name}” is another task. Tell the user what to change, or create a card with create_card.`)
@@ -205,7 +230,7 @@ export class ScheduleRequests {
         throw new Refusal('Refused: a single date would end the task after that run. To set the delay before the next run, pass `every_minutes`: it counts from the start of this run.')
       }
     }
-    if (task.userId !== requester.userId && project.ownerId !== requester.userId) {
+    if (!canChange(task, project, requester.userId)) {
       throw new Refusal(`Refused: only the creator of “${task.name}” or the project owner can change it. Tell the user what you would change.`)
     }
     const current = readCadence(task.cadence)
@@ -225,7 +250,7 @@ export class ScheduleRequests {
     const cadenceKeys = ['every_minutes', 'cron', 'at', 'windows'].filter((key) => given(key) && payload[key] !== '')
     if (cadenceKeys.length > 0 || given('timezone') || payload.redraw === true) {
       if (webhook) {
-        throw new Refusal(`“${task.name}” is a webhook automation: calls start it, so it has no cadence. The user edits its conditions in project Automations.`)
+        throw new Refusal(`“${task.name}” is a webhook automation: calls start it, so it has no cadence. The user edits its conditions in ${placeOf(project)}.`)
       }
       if (cadenceKeys.length > 0) {
         // New windows keep the zone they were read in, unless another is given.
@@ -272,7 +297,7 @@ export class ScheduleRequests {
       changed.push('overlap')
     }
     if (payload.check_script !== undefined || given('check_timeout_seconds')) {
-      if (webhook) throw new Refusal(`“${task.name}” is a webhook automation: its script lives on its page in project Automations.`)
+      if (webhook) throw new Refusal(`“${task.name}” is a webhook automation: its script lives on its page in ${placeOf(project)}.`)
       if (payload.check_script !== undefined) patch.checkScript = readCheckScript(payload.check_script)
       if (given('check_timeout_seconds')) patch.checkTimeoutSeconds = readCheckTimeout(payload.check_timeout_seconds)
       changed.push('check script')
@@ -298,10 +323,10 @@ export class ScheduleRequests {
       next.enabled ? null : 'It is paused: no scheduled run until it is resumed (`enabled: true`).',
       `Each run: CLI ${next.agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, maximum ${next.maxDurationMinutes} min.`,
       patch.agent && describePermissions(config)
-        ? 'Warning: the new CLI takes the project default permissions, so runs may stop for approval nobody will provide. Tell the user to adjust them in project Automations.'
+        ? `Warning: the new CLI takes the ${project ? 'project' : 'account'} default permissions, so runs may stop for approval nobody will provide. Tell the user to adjust them in ${placeOf(project)}.`
         : null,
       patch.checkScript && !next.checkApprovedAt
-        ? 'The new check script awaits user approval: until approved, runs are skipped. Tell the user they can review it below this tool call or in project Automations.'
+        ? `The new check script awaits user approval: until approved, runs are skipped. Tell the user they can review it below this tool call or in ${placeOf(project)}.`
         : null,
     ].filter(Boolean).join('\n')
   }
@@ -313,24 +338,24 @@ export class ScheduleRequests {
    * agent's check script awaiting review stays unrun: the agent may skip the check, never run it.
    * A scheduled run cannot start runs, or tasks would chain themselves with nobody watching.
    */
-  async runSchedule(requester: Requester, project: ProjectRow, payload: Record<string, unknown>): Promise<string> {
+  async runSchedule(requester: ScheduleRequester, project: TaskScope, payload: Record<string, unknown>): Promise<string> {
     if (!this.scheduler) throw new Refusal('Running scheduled tasks is not available from here.')
     if (requester.scheduleId) {
       throw new Refusal('Refused: this session is itself a scheduled run. A run starting runs would chain tasks unattended; tell the user instead.')
     }
-    const task = this.findTask(project, payload.task)
-    if (task.userId !== requester.userId && project.ownerId !== requester.userId) {
+    const task = this.findTask(requester, project, payload.task)
+    if (!canChange(task, project, requester.userId)) {
       throw new Refusal(`Refused: only the creator of “${task.name}” or the project owner can run it by hand. Tell the user they can click “Run now” on the task.`)
     }
     if (readCadence(task.cadence).kind === 'webhook') {
-      throw new Refusal(`“${task.name}” is a webhook automation: a received call starts it. The user can replay a call from its log in project Automations.`)
+      throw new Refusal(`“${task.name}” is a webhook automation: a received call starts it. The user can replay a call from its log in ${placeOf(project)}.`)
     }
     if (payload.skip_check !== undefined && typeof payload.skip_check !== 'boolean') {
       throw new Refusal('`skip_check` is true (run without the check script) or false.')
     }
     const skipCheck = payload.skip_check === true
     if (task.checkScript && !task.checkApprovedAt && !skipCheck) {
-      throw new Refusal(`The check script of “${task.name}” awaits user approval, so a run would start nothing. Ask the user to approve it (below the call that proposed it, or in project Automations), or pass \`skip_check: true\` to test the prompt without the script.`)
+      throw new Refusal(`The check script of “${task.name}” awaits user approval, so a run would start nothing. Ask the user to approve it (below the call that proposed it, or in ${placeOf(project)}), or pass \`skip_check: true\` to test the prompt without the script.`)
     }
     const config = parseAgentConfig(task.config)
     // A key launches only what its policy allows, whoever set up the task.
@@ -349,7 +374,7 @@ export class ScheduleRequests {
     if (run.status === 'checking') {
       return [
         `Run of “${task.name}” started, id ${run.id}: its check script runs first (at most ${task.checkTimeoutSeconds} s), and a session opens only if the script asks for one.`,
-        'The outcome appears in the task\'s run history in project Automations; list_schedules shows the last run.',
+        `The outcome appears in the task's run history in ${placeOf(project)}; list_schedules shows the last run.`,
       ].join('\n')
     }
     return [
@@ -363,18 +388,18 @@ export class ScheduleRequests {
   }
 
   /** The task a scheduled run belongs to, when it names none. */
-  private ownTask(project: ProjectRow, taskId: string): ScheduledTaskRow {
+  private ownTask(project: TaskScope, taskId: string): ScheduledTaskRow {
     const task = this.ctx.db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
     if (!task) throw new Refusal('The task this run belongs to no longer exists.')
-    if (task.projectId !== project.id) throw new Refusal('This run\'s task belongs to its own project: call update_schedule without `project`.')
+    if (task.projectId !== (project?.id ?? null)) throw new Refusal('This run\'s task belongs to its own project, or to none: call update_schedule without `project`.')
     return task
   }
 
-  /** A task of this project by id, or by name when unambiguous; a miss lists what exists. */
-  private findTask(project: ProjectRow, reference: unknown): ScheduledTaskRow {
+  /** A task of this scope by id, or by name when unambiguous; a miss lists what exists. */
+  private findTask(requester: ScheduleRequester, project: TaskScope, reference: unknown): ScheduledTaskRow {
     const wanted = typeof reference === 'string' ? reference.trim() : ''
     if (!wanted) throw new Refusal('The `task` parameter is required: a task id or name, from list_schedules. Only a scheduled run may omit it, for its own task.')
-    const rows = this.ctx.db.select().from(scheduledTasks).where(eq(scheduledTasks.projectId, project.id)).all()
+    const rows = this.ctx.db.select().from(scheduledTasks).where(inScope(project, requester.userId)).all()
     const byId = rows.find((row) => row.id === wanted)
     if (byId) return byId
     const byName = rows.filter((row) => row.name.toLocaleLowerCase() === wanted.toLocaleLowerCase())
@@ -383,15 +408,31 @@ export class ScheduleRequests {
       throw new Refusal(`Several tasks are named “${wanted}”: pass the id instead (${byName.map((row) => row.id).join(', ')}).`)
     }
     const known = rows.slice(0, 20).map((row) => `“${row.name}” (${row.id})`).join(', ')
-    throw new Refusal(`No task “${wanted}” in project “${project.name}”.${known ? ` Its tasks: ${known}.` : ' It has none.'}`)
+    throw new Refusal(`No task “${wanted}” ${project ? `in project “${project.name}”` : 'among your personal tasks'}.${known ? ` ${project ? 'Its' : 'Your personal'} tasks: ${known}.` : project ? ' It has none.' : ' You have none.'}`)
+  }
+
+  /** Where a new task goes: the project, or the requester's personal space with its own directory. */
+  private ownerOf(requester: ScheduleRequester, project: TaskScope): TaskOwner {
+    const conversationId = requester.id || undefined
+    return project
+      ? { projectId: project.id, userId: requester.userId, conversationId }
+      : { personal: { dataDir: this.ctx.config.paths.data }, userId: requester.userId, conversationId }
+  }
+
+  private directoryOf(task: ScheduledTaskRow): string {
+    try {
+      return taskDirectory(this.ctx.db, task)
+    } catch {
+      return 'unavailable'
+    }
   }
 
   // --- create_automation ---------------------------------------------------------
 
   /** Webhook automation with `schedule_task` limits: no creation by automation-born sessions and project caps. Return signing secrets because agents need them to configure caller webhooks (`gh api repos/…/hooks`). */
   async createAutomation(
-    requester: Requester,
-    project: ProjectRow,
+    requester: ScheduleRequester,
+    project: TaskScope,
     payload: Record<string, unknown>,
   ): Promise<string> {
     if (!this.encryptionKey) throw new Refusal('Automations are unavailable on this server.')
@@ -432,9 +473,9 @@ export class ScheduleRequests {
       settings.verification = chosen
     }
 
-    const existing = this.agentScheduleCount(requester, project.id)
+    const existing = this.agentScheduleCount(requester, project)
     if (existing >= MAX_AGENT_SCHEDULES_PER_PROJECT) {
-      throw new Refusal(`Refused: agents already created ${MAX_AGENT_SCHEDULES_PER_PROJECT} scheduled tasks and automations in this project. The user can remove some in Scheduling.`)
+      throw new Refusal(`Refused: agents already created ${MAX_AGENT_SCHEDULES_PER_PROJECT} scheduled tasks and automations ${project ? 'in this project' : 'among the personal ones'}. The user can remove some in ${placeOf(project)}.`)
     }
 
     const agent = this.configs.parseAgent(payload.agent, requester.agent)
@@ -443,7 +484,7 @@ export class ScheduleRequests {
     const { task, hook } = this.ctx.db.transaction(() => {
       const task = createScheduledTask(
         this.ctx.db,
-        { projectId: project.id, userId: requester.userId, conversationId: requester.id || undefined },
+        this.ownerOf(requester, project),
         {
           name,
           agent,
@@ -469,8 +510,9 @@ export class ScheduleRequests {
         : `Signing secret: ${secret} (${verification.kind === 'hmac' ? `HMAC ${verification.algorithm} in header ${verification.header}` : `token in header ${verification.header}`}). Copy it only into the webhook configuration.`,
       'For GitHub: `gh api repos/OWNER/REPO/hooks -f name=web -F active=true -f "events[]=issues" -f config[url]=<url> -f config[content_type]=json -f config[secret]=<secret>` (adapt events to conditions).',
       `Each accepted call opens a new session (CLI ${agent}, model ${describeModel(config)}), one at a time, maximum ${DEFAULT_SCHEDULE_DURATION_MINUTES} min; exceeding ${readSettings(hook).maxRunsPerHour} launches per hour pauses it.`,
-      'The user adjusts conditions, script and prompt in project Automations, which also shows received calls and their outcomes.',
-    ].join('\n')
+      `The user adjusts conditions, script and prompt in ${placeOf(project)}, which also shows received calls and their outcomes.`,
+      project ? null : `It is a personal automation: only this account sees it, and each session works in its own directory, shared by its runs: ${this.directoryOf(task)}.`,
+    ].filter(Boolean).join('\n')
   }
 }
 

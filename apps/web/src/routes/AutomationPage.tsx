@@ -347,7 +347,7 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
         <div className="min-w-0 flex-1">
           <NameField task={task} />
           <p className="truncate text-xs text-ink-faint">
-            {project?.name}
+            {project?.name ?? (task.projectId === null ? t('schedule.personal.one') : null)}
             {webhook.template ? ` · ${t(TEMPLATE_LABELS[webhook.template].title)}` : ''}
           </p>
         </div>
@@ -416,7 +416,7 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
           </>)}
           {panel('agent', <SessionCard project={project} session={session} onChange={patchSession} />)}
           {panel('guards', <>
-            <SessionLimits session={session} onChange={patchSession} />
+            <SessionLimits session={session} personal={task.projectId === null} onChange={patchSession} />
             <GuardsCard settings={settings} onChange={patch} />
           </>)}
         </div>
@@ -554,7 +554,7 @@ function SessionCard({
 }
 
 /** Runtime limits apply to every accepted call, alongside webhook safeguards. */
-function SessionLimits({ session, onChange }: { session: SessionDraft; onChange: (change: Partial<SessionDraft>) => void }) {
+function SessionLimits({ session, personal, onChange }: { session: SessionDraft; personal: boolean; onChange: (change: Partial<SessionDraft>) => void }) {
   const t = useTranslate()
   return <Card><CardBody className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -582,10 +582,11 @@ function SessionLimits({ session, onChange }: { session: SessionDraft; onChange:
             ]}
           />
         </div>
-        <DecisionSettingsField
+        {/* Decisions wait in a project's Activity: a personal automation has none to ask in. */}
+        {personal ? null : <DecisionSettingsField
           value={{ decisionsEnabled: session.decisionsEnabled, decisionMaxHours: session.decisionMaxHours }}
           onChange={(value) => onChange(value)}
-        />
+        />}
   </CardBody></Card>
 }
 

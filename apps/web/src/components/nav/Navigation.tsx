@@ -124,7 +124,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
       return visit && valid ? visit.path : projectViewPath(projectId, projectViewOf(projectId))
     }
     if (target === 'discussions') {
-      const recent = conversations?.find((entry) => entry.projectId === null && !entry.benchmarkId && entry.archivedAt === null)
+      const recent = conversations?.find((entry) => entry.projectId === null && !entry.benchmarkId && !entry.scheduleId && entry.archivedAt === null)
       return recent ? conversationPath(recent) : newConversationPath(null)
     }
     // Beside the page, Activity opens its wall. A drawer covers the page: it keeps what was open.

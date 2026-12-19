@@ -1,4 +1,4 @@
-import { conversationPath, newConversationPath } from '@sillage/protocol'
+import { conversationPath, newConversationPath, schedulePath } from '@sillage/protocol'
 import {
   Archive,
   ArchiveRestore,
@@ -214,7 +214,8 @@ function cardItems(t: Translate, catalog: PaletteCatalogDto | undefined, names: 
 
 function scheduleItems(t: Translate, schedules: readonly ScheduledTaskDto[], names: Map<string, string>): PaletteItem[] {
   return schedules.flatMap((task): PaletteItem[] => {
-    const project = names.get(task.projectId)
+    // A personal task is listed with the personal discussions, as it belongs to no project.
+    const project = task.projectId === null ? t('discussions.title') : names.get(task.projectId)
     if (project === undefined) return []
     const prompt = task.prompt.split('\n', 1)[0] ?? ''
     return [{
@@ -231,8 +232,9 @@ function scheduleItems(t: Translate, schedules: readonly ScheduledTaskDto[], nam
         projectField(project),
         kindField(t('search.kind.schedule')),
       ],
-      // The task itself, in its project: its page carries the controls and the runs.
-      target: { type: 'navigate', to: `/p/${task.projectId}/schedules/${task.id}` },
+      // The task itself, in its project or for a personal one in the Automations space: its page
+      // carries the controls and the runs.
+      target: { type: 'navigate', to: schedulePath(task) },
       boost: task.enabled ? 0 : -1,
     }]
   })

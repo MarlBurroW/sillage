@@ -22,7 +22,10 @@ décisions fonctionnent dans les deux éditions, puisque Sillage interroge GitHu
 
 ## Créer une automatisation par webhook
 
-1. Ouvre les **Automatisations** du projet et clique sur **Nouvelle automatisation**.
+1. Ouvre les **Automatisations** du projet et clique sur **Nouvelle automatisation**. Depuis
+   **Automatisations** dans le rail, tu peux aussi choisir **Personnelle** :
+   l’automatisation n’appartient alors à aucun projet et toi seul la vois (voir
+   [automatisations personnelles](scheduled-tasks.md#automatisations-personnelles)).
 2. Sous **Démarre**, choisis **Par un webhook**.
 3. Choisis un **Modèle** : **Webhook générique**, ou un
    préréglage pour GitHub (une issue étiquetée « sillage », un commentaire « /sillage », une
@@ -121,7 +124,8 @@ permission d’un CLI.
 
 1. Active **L'agent peut te demander de trancher** : dans la section **Garde-fous**
    d’une tâche planifiée ou d’une automatisation par webhook, ou dans l’onglet
-   **Maintenance** du board.
+   **Maintenance** du board. Les automatisations personnelles ne le proposent
+   pas : les questions attendent dans l’Activité d’un projet.
 2. Règle **Attente maximale d’une réponse (heures)** (de 1 à 168). Passé ce délai, le choix par défaut de la
    question s’applique, ou l’agent apprend que personne n’a répondu.
 

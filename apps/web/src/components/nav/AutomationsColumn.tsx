@@ -6,8 +6,8 @@ import { relativeDate } from '../../lib/dates'
 import { useNow } from '../../lib/now'
 import { useTranslate } from '../../lib/i18n'
 import { useProjects } from '../../lib/projects'
-import { SCHEDULE_STATE_LABELS, SCHEDULE_STATE_TONES, scheduleState, tasksByProject, useSchedules } from '../../lib/schedules'
-import { NewInProjectItems } from '../schedule/NewInProjectItems'
+import { PERSONAL_TASKS, SCHEDULE_STATE_LABELS, SCHEDULE_STATE_TONES, scheduleState, tasksByProject, useSchedules } from '../../lib/schedules'
+import { NewAutomationItems } from '../schedule/NewAutomationItems'
 import { Tooltip } from '../ui/Tooltip'
 import { IconButton, Menu, cx } from '../ui'
 import { ColumnHead, ColumnHeading, useNavChrome } from './chrome'
@@ -22,9 +22,9 @@ const TONE_DOTS: Record<(typeof SCHEDULE_STATE_TONES)[keyof typeof SCHEDULE_STAT
 }
 
 /**
- * Every automation the account sees, under its project, so one is found without first finding its
- * project. A row opens the task's page in this space; a project's heading, the list filtered on it.
- * Their runs are not listed: each task's page carries its history.
+ * Every automation the account sees, its personal ones first, then each project's, so one is found
+ * without first finding its project. A row opens the task's page in this space; a group's heading,
+ * the list filtered on it. Their runs are not listed: each task's page carries its history.
  */
 export function AutomationsColumn() {
   const t = useTranslate()
@@ -43,10 +43,10 @@ export function AutomationsColumn() {
   const listed = pathname === '/automations'
   const shown = listed ? params.get('project') : null
 
-  // A task is remembered by its name, by what it asks, or by its project.
+  // A task is remembered by its name, by what it asks, or by its group.
   const query = filter.trim().toLocaleLowerCase()
-  const groups = tasksByProject(all, projects ?? []).flatMap((group) => {
-    if (!query || group.project.name.toLocaleLowerCase().includes(query)) return [group]
+  const groups = tasksByProject(all, projects ?? []).map((group) => ({ ...group, name: group.project?.name ?? t('schedule.personal') })).flatMap((group) => {
+    if (!query || group.name.toLocaleLowerCase().includes(query)) return [group]
     const tasks = group.tasks.filter((task) => [task.name, task.prompt].some((text) => text.toLocaleLowerCase().includes(query)))
     return tasks.length ? [{ ...group, tasks }] : []
   })
@@ -61,16 +61,16 @@ export function AutomationsColumn() {
     <>
       <ColumnHead title={t('schedule.title')} actions={<>
         <IconButton label={t('schedule.column.filter')} size="sm" aria-expanded={filterOpen} onClick={toggleFilter}><Search size={14} /></IconButton>
-        <Menu scrollable trigger={<AddButton label={t('schedule.new')} disabled={creatable.length === 0} />}>
-          <NewInProjectItems projects={creatable} onSelect={(project) => { navigate(`/automations?new=${project.id}`); onNavigate() }} />
+        <Menu scrollable trigger={<AddButton label={t('schedule.new')} />}>
+          <NewAutomationItems projects={creatable} onSelect={(project) => { navigate(`/automations?new=${project?.id ?? PERSONAL_TASKS}`); onNavigate() }} />
         </Menu>
       </>} />
       {filterOpen && <div className="sidebar-session-filter"><Search size={14} /><input ref={filterInput} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setFilterOpen(false); setFilter('') } }} aria-label={t('schedule.column.search')} placeholder={t('schedule.column.search')} /><IconButton label={t('shell.sessions.clear')} size="sm" onClick={() => { setFilter(''); filterInput.current?.focus() }}><X size={13} /></IconButton></div>}
       <div className="nav-column-scroll nav-column-sections" data-sidebar-automations>
         {groups.map((group) => (
-          <section key={group.project.id} aria-label={group.project.name} data-automation-project={group.project.name}>
-            <ColumnHeading label={group.project.name} count={group.tasks.length}
-              link={{ to: `/automations?project=${group.project.id}`, current: shown === group.project.id, onClick: onNavigate }} />
+          <section key={group.key} aria-label={group.name} data-automation-project={group.name}>
+            <ColumnHeading label={group.name} count={group.tasks.length}
+              link={{ to: `/automations?project=${group.key}`, current: shown === group.key, onClick: onNavigate }} />
             <ul className="flex flex-col gap-px">
               {group.tasks.map((task) => <AutomationRow key={task.id} task={task} onNavigate={onNavigate} />)}
             </ul>

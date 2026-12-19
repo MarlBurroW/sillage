@@ -1,5 +1,5 @@
 ---
-source: c75bb3aefc97
+source: 476bd4c55bb1
 title: Démarrer du travail depuis des événements extérieurs
 nav: Webhooks et issues
 summary: Démarre une session quand un service appelle un webhook ou quand une issue GitHub arrive, et laisse les agents sans surveillance te poser une question à laquelle répondre plus tard.
@@ -25,7 +25,10 @@ décisions fonctionnent dans les deux éditions, puisque Sillage interroge GitHu
 
 ## Créer une automatisation par webhook
 
-1. Ouvre les {{ui:schedule.sidebar.heading}} du projet et clique sur {{ui:schedule.new}}.
+1. Ouvre les {{ui:schedule.sidebar.heading}} du projet et clique sur {{ui:schedule.new}}. Depuis
+   {{ui:schedule.title}} dans le rail, tu peux aussi choisir {{ui:schedule.new.personal}} :
+   l’automatisation n’appartient alors à aucun projet et toi seul la vois (voir
+   [automatisations personnelles](scheduled-tasks.md#automatisations-personnelles)).
 2. Sous {{ui:automation.form.trigger}}, choisis {{ui:automation.form.trigger.webhook}}.
 3. Choisis un {{ui:automation.form.template}} : {{ui:automation.template.generic}}, ou un
    préréglage pour GitHub (une issue étiquetée « sillage », un commentaire « /sillage », une
@@ -124,7 +127,8 @@ permission d’un CLI.
 
 1. Active {{ui:decision.settings.enable}} : dans la section {{ui:schedule.form.section.safeguards}}
    d’une tâche planifiée ou d’une automatisation par webhook, ou dans l’onglet
-   {{ui:board.github.tab.maintenance}} du board.
+   {{ui:board.github.tab.maintenance}} du board. Les automatisations personnelles ne le proposent
+   pas : les questions attendent dans l’Activité d’un projet.
 2. Règle {{ui:decision.settings.maxHours}} (de 1 à 168). Passé ce délai, le choix par défaut de la
    question s’applique, ou l’agent apprend que personne n’a répondu.
 

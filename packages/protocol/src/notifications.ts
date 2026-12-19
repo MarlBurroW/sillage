@@ -69,7 +69,9 @@ export type InAppNotification =
       conversationId: string | null
       /** The task behind it; null for board maintenance. */
       taskId: string | null
-      projectId: string
+      /** Null for a personal task. */
+      projectId: string | null
+      /** Empty for a personal task. */
       projectName: string
       /** What sent it, as decisions name their sources: the task's name, “Issue #42”. */
       sourceLabel: string
@@ -136,7 +138,8 @@ export type InAppNotification =
       /** A scheduled task or automation started failing: it failed to launch, its check failed, or its run failed or ran out of time. */
       kind: 'scheduleFailed'
       taskId: string
-      projectId: string
+      /** Null for a personal task. */
+      projectId: string | null
       taskName: string
       /** What the run history records, in English as stored. */
       error: string | null

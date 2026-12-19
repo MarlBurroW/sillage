@@ -12,7 +12,7 @@ import {
   type ScheduledRunRow,
   type ScheduledTaskRow,
 } from '@sillage/db'
-import { NOTIFICATIONS_PATH, nextScheduleRun, parseAgentConfig, type ScheduleRunTrigger } from '@sillage/protocol'
+import { NOTIFICATIONS_PATH, conversationPath, nextScheduleRun, parseAgentConfig, schedulePath, type ScheduleRunTrigger } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
 import type { EventLog } from '../events/event-log.js'
@@ -23,7 +23,7 @@ import { buildWebhookPrompt } from '../automations/prompt.js'
 import { eventOf, setDeliveryOutcome } from '../automations/webhooks.js'
 import { launchRefusal } from '../sessions/agent-requests.js'
 import { checkStateDir, firstLine, runCheck } from './check.js'
-import { readCadence } from './tasks.js'
+import { readCadence, taskDirectory } from './tasks.js'
 import { detach } from '../detach.js'
 import { NotificationContentError, type Notifications } from '../notifications/dispatcher.js'
 import { NoticeContentError, noticeLinks, noticeRunButtons, readNoticeFiles } from '../notifications/notice-content.js'
@@ -133,7 +133,8 @@ export class TaskScheduler {
     const due = this.ctx.db
       .select({ task: scheduledTasks })
       .from(scheduledTasks)
-      .innerJoin(projects, eq(projects.id, scheduledTasks.projectId))
+      // Left join: a personal task has no project, and nothing to archive.
+      .leftJoin(projects, eq(projects.id, scheduledTasks.projectId))
       .where(
         and(
           eq(scheduledTasks.enabled, true),
@@ -230,18 +231,13 @@ export class TaskScheduler {
     const update = (patch: Partial<ScheduledRunRow>) =>
       this.ctx.db.update(scheduledRuns).set(patch).where(eq(scheduledRuns.id, run.id)).run()
     try {
-      const project = this.ctx.db
-        .select({ workspacePath: projects.workspacePath })
-        .from(projects)
-        .where(eq(projects.id, task.projectId))
-        .get()
-      if (!project) throw new Error('Le projet a disparu.')
+      const directory = taskDirectory(this.ctx.db, task)
       const previous = this.previousRun(task.id)
       const result = await runCheck(task.checkScript ?? '', {
         taskId: task.id,
         taskName: task.name,
-        projectId: task.projectId,
-        cwd: project.workspacePath,
+        projectId: task.projectId ?? '',
+        cwd: directory,
         stateDir: checkStateDir(this.ctx.config.paths.data, task.id),
         firedAt: run.startedAt,
         trigger: run.trigger === 'manual' ? 'manual' : 'schedule',
@@ -272,7 +268,7 @@ export class TaskScheduler {
       if (result.verdict === 'notify') {
         let summary: string
         try {
-          summary = await this.notifyFromCheck(task, run, project.workspacePath, result.stdout)
+          summary = await this.notifyFromCheck(task, run, directory, result.stdout)
         } catch (err) {
           if (!(err instanceof NoticeContentError || err instanceof NotificationContentError)) throw err
           const error = `The check asked to notify, but ${err.message.charAt(0).toLowerCase()}${err.message.slice(1)}`
@@ -310,7 +306,7 @@ export class TaskScheduler {
       .select({ delivery: automationDeliveries, task: scheduledTasks, archivedAt: projects.archivedAt })
       .from(automationDeliveries)
       .innerJoin(scheduledTasks, eq(scheduledTasks.id, automationDeliveries.taskId))
-      .innerJoin(projects, eq(projects.id, scheduledTasks.projectId))
+      .leftJoin(projects, eq(projects.id, scheduledTasks.projectId))
       .where(eq(automationDeliveries.verdict, 'queued'))
       .orderBy(asc(automationDeliveries.receivedAt))
       .all()
@@ -434,6 +430,8 @@ export class TaskScheduler {
     const row = await createConversation(this.ctx.db, this.sessions, {
       id: conversationId,
       projectId: task.projectId,
+      // A personal task's runs share its directory, so each finds what the previous one left.
+      workspaceId: task.projectId ? null : task.workspaceId,
       userId: task.userId,
       agent: task.agent,
       config,
@@ -584,7 +582,7 @@ export class TaskScheduler {
     const notice = parseCheckNotice(stdout)
     const actions = [...noticeLinks(notice.links), ...noticeRunButtons(this.ctx.db, task.projectId, null, notice.actions)]
     const files = await readNoticeFiles(notice.files, workspacePath, checkStateDir(this.ctx.config.paths.data, task.id))
-    const project = this.ctx.db.select({ name: projects.name }).from(projects).where(eq(projects.id, task.projectId)).get()
+    const project = task.projectId ? this.ctx.db.select({ name: projects.name }).from(projects).where(eq(projects.id, task.projectId)).get() : undefined
     await this.notifications.dispatch(task.userId, {
       kind: 'notice',
       source: { type: 'schedule', id: task.id },
@@ -615,7 +613,7 @@ export class TaskScheduler {
         .limit(1)
         .get()
       if (previous && previous.status !== 'succeeded' && previous.status !== 'notified') return
-      const url = `/p/${task.projectId}/schedules/${task.id}`
+      const url = schedulePath(task)
       detach(this.notifications.dispatch(task.userId, {
         kind: 'scheduleFailed',
         source: { type: 'schedule', id: task.id },
@@ -667,14 +665,17 @@ export function buildRunPrompt(input: {
   const date = stamp(firedAt)
   const previousDate = previous ? stamp(previous.startedAt) : ''
   const previousUrl = previous?.conversationId
-    ? `${publicUrl.replace(/\/+$/, '')}/p/${task.projectId}/c/${previous.conversationId}`
+    ? `${publicUrl.replace(/\/+$/, '')}${conversationPath({ id: previous.conversationId, projectId: task.projectId })}`
     : ''
   const previousSummary = previous?.summary ?? ''
 
   const header = [
     `[Sillage scheduled task “${task.name}” — run at ${date}${trigger === 'manual' ? ', started manually' : ''}]`,
     '',
-    `You are running unattended in a fresh session opened by the Sillage scheduler: nobody is at the keyboard. Do not ask questions or request confirmation, as nobody would answer. Decide and state your assumptions in your final reply. For work requiring approval or outside your instructions, create a card (create_card) instead of doing it. The run is interrupted after ${task.maxDurationMinutes} min. Your final reply is passed to the next run: give a short account of your findings and actions.`,
+    `You are running unattended in a fresh session opened by the Sillage scheduler: nobody is at the keyboard. Do not ask questions or request confirmation, as nobody would answer. Decide and state your assumptions in your final reply. ${task.projectId
+      ? 'For work requiring approval or outside your instructions, create a card (create_card) instead of doing it.'
+      // A personal task has no board: what needs the user goes to them directly.
+      : 'This is a personal task of the user, outside any project, working in its own directory, which every run of the task shares. For work requiring approval or outside your instructions, do not do it: tell the user with notify_user, or in your final reply.'} The run is interrupted after ${task.maxDurationMinutes} min. Your final reply is passed to the next run: give a short account of your findings and actions.`,
     '',
   ]
 

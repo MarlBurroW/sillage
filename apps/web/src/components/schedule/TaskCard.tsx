@@ -233,7 +233,7 @@ export function TaskCard({ task, onEdit, historyOpen: initialHistoryOpen = false
 }
 
 
-function RunRow({ run, projectId }: { run: ScheduledRunDto; projectId: string }) {
+function RunRow({ run, projectId }: { run: ScheduledRunDto; projectId: string | null }) {
   const t = useTranslate()
   const body = (
     <>

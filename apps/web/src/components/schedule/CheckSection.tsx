@@ -23,7 +23,8 @@ export function CheckSection({
   onScriptChange,
   onTimeoutChange,
 }: {
-  projectId: string
+  /** Null for a personal task. */
+  projectId: string | null
   /** Edited task for trial-state copies; absent during creation. */
   taskId?: string
   /** Null means no check. */

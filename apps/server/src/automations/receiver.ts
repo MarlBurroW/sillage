@@ -9,7 +9,7 @@ import {
   type AutomationWebhookRow,
   type ScheduledTaskRow,
 } from '@sillage/db'
-import type { AutomationEvent, DeliveryReason, DeliveryVerdict, WebhookSettings } from '@sillage/protocol'
+import { schedulePath, type AutomationEvent, type DeliveryReason, type DeliveryVerdict, type WebhookSettings } from '@sillage/protocol'
 import type { AppContext } from '../context.js'
 import { detach } from '../detach.js'
 import type { Notifications } from '../notifications/dispatcher.js'
@@ -106,7 +106,10 @@ export class AutomationReceiver {
       if (seen) return respond(this.record(task, settings, event, deliveryId, 'duplicate', { code: 'duplicate' }))
     }
 
-    const project = this.ctx.db.select({ archivedAt: projects.archivedAt }).from(projects).where(eq(projects.id, task.projectId)).get()
+    // A personal task has no project to archive.
+    const project = task.projectId
+      ? this.ctx.db.select({ archivedAt: projects.archivedAt }).from(projects).where(eq(projects.id, task.projectId)).get()
+      : undefined
     if (!task.enabled || project?.archivedAt) {
       const reason: DeliveryReason = { code: hook.trippedAt ? 'tripped' : project?.archivedAt ? 'archived' : 'paused' }
       return respond(this.record(task, settings, event, deliveryId, 'disabled', reason))
@@ -207,7 +210,7 @@ export class AutomationReceiver {
       source: { type: 'schedule', id: task.id },
       projectId: task.projectId,
       // The service worker titles a push by its kind; this title only shows where it cannot.
-      push: { title: 'An automation was paused', body: task.name, url: `/p/${task.projectId}/schedules/${task.id}`, tag: `automation-${task.id}`, kind: 'scheduleFailed' },
+      push: { title: 'An automation was paused', body: task.name, url: schedulePath(task), tag: `automation-${task.id}`, kind: 'scheduleFailed' },
       toast: { kind: 'scheduleFailed', taskId: task.id, projectId: task.projectId, taskName: task.name, error: null, pausedAfter: max },
     }), 'automation circuit breaker notification')
   }

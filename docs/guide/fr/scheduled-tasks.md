@@ -1,12 +1,12 @@
 ---
-source: 544aca003ca5
+source: a1e40fbaa805
 title: Lancer des tâches d’agent à heure fixe
 nav: Tâches planifiées
 summary: Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.
-who: Toute personne qui travaille dans le projet (propriétaire ou membre) crée des tâches. Une tâche est modifiée, lancée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet ; les autres membres la voient, avec son historique. Les agents peuvent créer eux-mêmes des tâches quand la famille d’outils des planifications est active.
+who: Toute personne qui travaille dans le projet (propriétaire ou membre) crée des tâches. Une tâche est modifiée, lancée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet ; les autres membres la voient, avec son historique. Une tâche personnelle, hors de tout projet, n’appartient qu’à son créateur, administrateurs compris. Les agents peuvent créer eux-mêmes des tâches quand la famille d’outils des planifications est active.
 editions: [desktop, server]
 where: ["{{ui:shell.project.views > schedule.sidebar.heading}} | /p/:project/schedules", "{{ui:tour.step.rail.title > toolbar.more > schedule.title}} | /automations"]
-keywords: [programmer une tâche, chaque matin, automatiser, planifier une tâche, cron, récurrent, intervalle, plage horaire, au hasard, n’importe quand, fois par jour, variation, sans surveillance, veille, routine, minuteur, une fois, script de vérification, économie de jetons]
+keywords: [programmer une tâche, chaque matin, automatiser, planifier une tâche, cron, récurrent, intervalle, plage horaire, au hasard, n’importe quand, fois par jour, variation, sans surveillance, veille, routine, minuteur, une fois, script de vérification, économie de jetons, personnelle, sans projet, hors projet]
 features: [schedules, check-scripts]
 related: [webhooks-and-issues, agent-tools, activity-and-notifications, usage-limits, projects]
 ---
@@ -29,21 +29,25 @@ les tâches du projet, avec le moment de chaque exécution, la prochaine et la d
 limites. Les sessions ouvertes par les exécutions restent hors de la liste des sessions du
 projet : elles sont regroupées sous leur tâche, dans son historique.
 
-Pour voir d’un coup les automatisations de tous les projets, ouvre {{ui:schedule.title}} dans le
-rail : l’entrée attend dans {{ui:toolbar.more}} jusqu’à ce que tu l’épingles
+Pour voir d’un coup toutes tes automatisations, ouvre {{ui:schedule.title}} dans le rail :
+l’entrée attend dans {{ui:toolbar.more}} jusqu’à ce que tu l’épingles
 ([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)), et {{ui:schedule.all}}, sur la
-page d’un projet, y mène aussi. Sa colonne liste les tâches sous leur projet, avec une pastille
-pour leur état et le moment de leur prochaine exécution ; la page à côté montre leurs cartes,
-groupées de la même façon. Le nom d’un projet, dans la colonne ou sur la page, ne montre que ses
-tâches, et le filtre {{ui:schedule.filter.all}} ramène les autres.
+page d’un projet, y mène aussi. Sa colonne liste tes
+[automatisations personnelles](#automatisations-personnelles) sous {{ui:schedule.personal}}, puis
+les tâches de chaque projet sous leur projet, avec une pastille pour leur état et le moment de leur
+prochaine exécution ; la page à côté montre leurs cartes, groupées de la même façon. Le nom d’un
+groupe, dans la colonne ou sur la page, ne montre que ses tâches, et le filtre
+{{ui:schedule.filter.all}} ramène les autres.
 
 Chaque tâche a sa propre page, avec son historique ouvert : choisis-la dans la colonne, ou cherche
 son nom dans la palette de commandes. Les notifications d’une tâche y mènent aussi.
 
 ## Créer une tâche
 
-1. Dans {{ui:schedule.sidebar.heading}}, clique sur {{ui:schedule.new}}. Depuis la page des
-   automatisations de tous les projets, ou le `+` de sa colonne, choisis d’abord son projet.
+1. Dans {{ui:schedule.sidebar.heading}}, clique sur {{ui:schedule.new}}. Depuis la page de toutes
+   tes automatisations, ou le `+` de sa colonne, choisis d’abord où elle va : un projet, ou
+   {{ui:schedule.new.personal}} pour une tâche hors de tout projet. Le formulaire rappelle ce choix
+   sous son titre.
 2. Sous {{ui:automation.form.trigger}}, choisis {{ui:automation.form.trigger.schedule}}. L’autre
    choix, un webhook, est traité dans [webhooks et issues](webhooks-and-issues.md).
 3. Dans la section {{ui:schedule.form.section.request}}, donne-lui un {{ui:schedule.form.name}} et
@@ -86,6 +90,28 @@ demandes, et lancer un essai une fois que tu es d’accord : c’est la même ex
 prompt lui demande de régler son rythme : revenir plus tôt quand ça bouge, plus tard quand rien ne
 se passe. Le changement apparaît dans la session de l’exécution, et la carte de la tâche affiche la
 nouvelle cadence.
+
+## Automatisations personnelles
+
+Certaines tâches n’appartiennent à aucun projet : un résumé de tes notes chaque matin, la veille
+d’un site, un rappel. Crée-les depuis {{ui:schedule.title}} dans le rail, avec {{ui:schedule.new}}
+ou le `+` de sa colonne, puis {{ui:schedule.new.personal}}. Une tâche personnelle fonctionne comme
+les autres, à ces différences près :
+
+- Elle n’est qu’à toi. Personne d’autre ne la voit, administrateurs compris, alors que les tâches
+  d’un projet sont visibles de ses membres.
+- Elle s’exécute dans son propre dossier, créé avec la tâche et gardé d’une exécution à l’autre :
+  une exécution retrouve ce que la précédente y a laissé. Le dossier figure dans
+  {{ui:discussions.files}}, et y reste si tu supprimes la tâche.
+- Ses exécutions sont des sessions personnelles. Elles partent des réglages par défaut de ton compte
+  pour le CLI, restent hors de {{ui:discussions.title}} et se rangent dans l’historique de la
+  tâche ; l’en-tête d’une exécution ramène à sa tâche.
+- Une exécution peut te notifier, et son script de vérification tourne dans le dossier de la tâche,
+  mais elle ne peut pas te laisser de question : les questions attendent dans l’Activité d’un
+  projet.
+
+Depuis une discussion personnelle, un agent crée et gère tes tâches personnelles avec les mêmes
+outils quand tu le demandes, sans nommer de projet.
 
 ## Exécuter dans des plages horaires
 
@@ -160,7 +186,8 @@ Chaque carte de tâche propose :
 - {{ui:schedule.action.pause}} et {{ui:schedule.action.resume}}.
 - {{ui:schedule.action.edit}}, qui rouvre le formulaire.
 - {{ui:schedule.action.delete}}. La tâche s’arrête, une exécution en cours est interrompue, et ses
-  sessions passées rejoignent les conversations archivées du projet.
+  sessions passées rejoignent les conversations archivées du projet, ou pour une tâche personnelle
+  tes discussions archivées.
 - Pour le créateur de la tâche, {{ui:notifications.mute.silence}}, qui laisse ses exécutions
   continuer mais coupe ce qu’elles t’envoient (voir [activité et notifications](activity-and-notifications.md)).
 

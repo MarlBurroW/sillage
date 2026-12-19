@@ -43,9 +43,14 @@ export function noticeLinks(value: unknown): NotificationAction[] {
 }
 
 /** Buttons that run one of the project's actions: only approved ones, so a writer never decides what a click runs. */
-export function noticeRunButtons(db: Db, projectId: string, conversationId: string | null, value: unknown): NotificationAction[] {
+export function noticeRunButtons(db: Db, projectId: string | null, conversationId: string | null, value: unknown): NotificationAction[] {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) throw new NoticeContentError('`actions` must be a list of `{ action, label? }`.')
+  // Buttons run project actions: a personal task has none to offer.
+  if (projectId === null) {
+    if (value.length === 0) return []
+    throw new NoticeContentError('`actions` run project actions, and a personal task belongs to no project: use `links` instead.')
+  }
   if (value.length > NOTIFICATION_MAX_RUN_BUTTONS) throw new NoticeContentError(`At most ${NOTIFICATION_MAX_RUN_BUTTONS} action buttons.`)
   return value.map((entry: unknown, index) => {
     const item = (entry ?? {}) as { action?: unknown; label?: unknown }

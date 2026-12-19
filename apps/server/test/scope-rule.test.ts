@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { browserProfiles, conversationBrowserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users, type ApiTokenRow } from '@sillage/db'
-import { DEFAULT_CLAUDE_CONFIG, type McpServer, type McpServerListDto } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, type McpServer, type McpServerListDto, type ScheduledTaskDto } from '@sillage/protocol'
 import { proposeMcpInstall } from '../src/agents/mcp-install.js'
 import { proposeSkillInstall } from '../src/skill-library/agent-install.js'
 import { SkillSources } from '../src/skill-library/sources.js'
@@ -28,6 +28,10 @@ import { registerMcpRoutes } from '../src/http/routes/mcp.js'
 import { registerMemoryRoutes } from '../src/http/routes/memory.js'
 import { registerFileRoutes } from '../src/http/routes/files.js'
 import { registerProjectRoutes } from '../src/http/routes/projects.js'
+import { registerScheduleRoutes } from '../src/http/routes/schedules.js'
+import type { AgentRegistry } from '../src/agents/registry.js'
+import type { AutomationReceiver } from '../src/automations/receiver.js'
+import type { TaskScheduler } from '../src/scheduler/task-scheduler.js'
 import { registerCardRoutes } from '../src/http/routes/cards.js'
 import { registerWorktreeRoutes } from '../src/http/routes/worktrees.js'
 import { registerTerminalRoutes } from '../src/http/routes/terminals.js'
@@ -905,4 +909,56 @@ test('a profile\'s history and home page follow the profile; its cookies move on
     assert.equal((await call(user, 'GET', `/api/browser-profiles/${own.id}/cookies/export`)).code, 'browser_profile_not_found')
   }
   assert.equal((await call('member', 'GET', '/api/browser-favicons?host=not%20a%20host')).code, 'browser_favicon_host')
+})
+
+test('scheduled tasks: viewers read a project’s, its creator or owner changes them; a personal one is its creator’s alone, admins included', async (t) => {
+  const { db, dir } = await harness(t)
+  const ctx = { db, config: { paths: { data: dir }, server: { publicUrl: 'http://localhost' } } as unknown as Config } as AppContext
+  const app = Fastify()
+  app.addHook('preHandler', async (request) => {
+    request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user']))).get()
+  })
+  registerErrorHandler(app)
+  const registry = { adapter: () => ({ resolveDefaults: async (config: unknown) => config }) } as unknown as AgentRegistry
+  registerScheduleRoutes(app, ctx, {} as SessionManager, registry, {} as TaskScheduler, { key: randomBytes(32) } as unknown as AutomationReceiver)
+  t.after(() => app.close())
+  const call = async (user: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => {
+    const response = await app.inject({ method, url, headers: { 'x-user': user }, ...(payload ? { payload } : {}) })
+    return { status: response.statusCode, body: response.body ? JSON.parse(response.body) as unknown : null }
+  }
+  const draft = (name: string) => ({ name, agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'x', cadence: { kind: 'interval', minutes: 60 }, decisionsEnabled: true })
+
+  const inProject = (await call('owner', 'POST', '/api/projects/shared/schedules', draft('Projet'))).body as ScheduledTaskDto
+  const personal = await call('owner', 'POST', '/api/schedules', draft('Perso'))
+  assert.equal(personal.status, 201)
+  const mine = personal.body as ScheduledTaskDto
+  assert.equal(mine.projectId, null)
+  assert.equal(mine.decisionsEnabled, false, 'Decisions wait in a project’s Activity: a personal task has none')
+  await call('member', 'POST', '/api/schedules', draft('Perso du membre'))
+
+  const names = async (user: string) => ((await call(user, 'GET', '/api/schedules')).body as ScheduledTaskDto[]).map((task) => task.name).sort()
+  assert.deepEqual(await names('owner'), ['Perso', 'Projet'])
+  assert.deepEqual(await names('member'), ['Perso du membre', 'Projet'])
+  assert.deepEqual(await names('admin'), ['Projet'], 'An administrator does not see personal tasks either')
+
+  // A project task: its creator changes it, a member or an administrator who owns nothing does not.
+  assert.equal((await call('member', 'PATCH', `/api/schedules/${inProject.id}`, { enabled: false })).status, 403)
+  assert.equal((await call('admin', 'PATCH', `/api/schedules/${inProject.id}`, { enabled: false })).status, 403)
+
+  // A personal task answers as missing to anyone but its creator.
+  for (const user of ['admin', 'member']) {
+    assert.equal((await call(user, 'PATCH', `/api/schedules/${mine.id}`, { enabled: false })).status, 404, user)
+    assert.equal((await call(user, 'DELETE', `/api/schedules/${mine.id}`)).status, 404, user)
+    assert.equal((await call(user, 'POST', '/api/schedules/check-test', { script: 'true', timeoutSeconds: 5, taskId: mine.id })).status, 404, user)
+  }
+  const edited = await call('owner', 'PATCH', `/api/schedules/${mine.id}`, { enabled: false, decisionsEnabled: true })
+  assert.equal(edited.status, 200)
+  assert.deepEqual([(edited.body as ScheduledTaskDto).enabled, (edited.body as ScheduledTaskDto).decisionsEnabled], [false, false])
+
+  // A project's check trial does not reach a personal task, nor the reverse.
+  assert.equal((await call('owner', 'POST', '/api/projects/shared/schedules/check-test', { script: 'true', timeoutSeconds: 5, taskId: mine.id })).status, 404)
+  assert.equal((await call('owner', 'POST', '/api/schedules/check-test', { script: 'true', timeoutSeconds: 5, taskId: inProject.id })).status, 404)
+  const trial = await call('owner', 'POST', '/api/schedules/check-test', { script: 'pwd', timeoutSeconds: 5 })
+  assert.equal((trial.body as { verdict: string }).verdict, 'launch')
+  assert.equal((await call('owner', 'DELETE', `/api/schedules/${mine.id}`)).status, 204)
 })

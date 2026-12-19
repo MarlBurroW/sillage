@@ -23,7 +23,11 @@ export class NoticeRequests {
 
   async notify(requester: ConversationRow, payload: Record<string, unknown>): Promise<string> {
     const source = this.decisions.sourceOf(requester)
-    if (!source || !requester.projectId) {
+    // A personal task's run has no project, but its task: board maintenance always has one.
+    const sourceRef = source?.taskId
+      ? { type: 'schedule' as const, id: source.taskId }
+      : requester.projectId ? { type: 'board' as const, id: requester.projectId } : null
+    if (!source || !sourceRef) {
       throw new Refusal('This tool is only for autonomous sessions (scheduled tasks, automations, board maintenance). A person is reading this thread: say it in your reply.')
     }
     const title = noticeText(payload.title, 'title', NOTIFICATION_MAX_TITLE_CHARS)
@@ -41,11 +45,11 @@ export class NoticeRequests {
 
     const actions = [...noticeLinks(payload.links), ...noticeRunButtons(this.ctx.db, requester.projectId, requester.id, payload.actions)]
     const files = await readNoticeFiles(payload.files, resolveConversationCwd(this.ctx.db, requester))
-    const project = this.ctx.db.select({ name: projects.name }).from(projects).where(eq(projects.id, requester.projectId)).get()
+    const project = requester.projectId ? this.ctx.db.select({ name: projects.name }).from(projects).where(eq(projects.id, requester.projectId)).get() : undefined
     await this.notifications.dispatch(source.userId, {
       kind: 'notice',
       // A task's notices go with its other notifications (and its mute, later); board maintenance has its project.
-      source: source.taskId ? { type: 'schedule', id: source.taskId } : { type: 'board', id: requester.projectId },
+      source: sourceRef,
       projectId: requester.projectId,
       markdown: details ?? undefined,
       attachments: files,

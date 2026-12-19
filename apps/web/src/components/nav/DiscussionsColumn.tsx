@@ -13,7 +13,8 @@ export function DiscussionsColumn({ conversations, toggleFavorite }: { conversat
   const t = useTranslate()
   const { onNavigate } = useNavChrome()
   const [archiveOpen, setArchiveOpen] = useState(false)
-  const personal = conversations.filter((entry) => entry.projectId === null && !entry.benchmarkId)
+  // Benchmark and personal automation runs live under their benchmark or task, as a project's runs do.
+  const personal = conversations.filter((entry) => entry.projectId === null && !entry.benchmarkId && !entry.scheduleId)
   const active = personal.filter((entry) => entry.archivedAt === null)
   const archived = personal.filter((entry) => entry.archivedAt !== null)
   const link = ({ isActive }: { isActive: boolean }) => cx('sidebar-project-link', isActive && 'sidebar-current')

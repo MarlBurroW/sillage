@@ -232,7 +232,8 @@ export interface ScheduledTaskCheckDto {
 
 export interface ScheduledTaskDto {
   id: string
-  projectId: string
+  /** Null for a personal task: only its creator sees it, and it runs in its own personal directory. */
+  projectId: string | null
   userId: string
   name: string
   agent: AgentKind

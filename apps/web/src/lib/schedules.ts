@@ -61,11 +61,12 @@ function useInvalidate() {
   }
 }
 
-export function useCreateSchedule(projectId: string) {
+/** Creates a task in a project, or a personal one outside every project when `projectId` is null. */
+export function useCreateSchedule(projectId: string | null) {
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: (input: ScheduleInput) =>
-      api.post<ScheduledTaskDto>(`/api/projects/${projectId}/schedules`, input),
+      api.post<ScheduledTaskDto>(projectId ? `/api/projects/${projectId}/schedules` : '/api/schedules', input),
     onSuccess: invalidate,
   })
 }
@@ -97,10 +98,10 @@ export function useRunSchedule() {
 }
 
 /** Run a check script without starting a task; cache nothing. */
-export function useTestScheduleCheck(projectId: string) {
+export function useTestScheduleCheck(projectId: string | null) {
   return useMutation({
     mutationFn: (input: { script: string; timeoutSeconds: number; taskId?: string }) =>
-      api.post<ScheduleCheckResultDto>(`/api/projects/${projectId}/schedules/check-test`, input),
+      api.post<ScheduleCheckResultDto>(projectId ? `/api/projects/${projectId}/schedules/check-test` : '/api/schedules/check-test', input),
   })
 }
 
@@ -163,17 +164,41 @@ export function automationCounts(tasks: readonly ScheduledTaskDto[] | undefined)
 }
 
 /**
- * Tasks under their project, in the order of the project list (the rail's). A task whose project
- * the list does not hold is left out, as the palette does: there would be nowhere to open it.
+ * The personal tasks' key in the Automations space: their group, their filter (`?project=personal`)
+ * and the target of `?new=personal`. No project ID can take it: those are UUIDs.
+ */
+export const PERSONAL_TASKS = 'personal'
+
+/** A group of the Automations space: a project's tasks, or the personal ones (`project` null). */
+export interface AutomationGroup {
+  key: string
+  project: ProjectDto | null
+  tasks: ScheduledTaskDto[]
+}
+
+/**
+ * Personal tasks first, as the account's own, then each project's tasks in the order of the project
+ * list (the rail's). A task whose project the list does not hold is left out, as the palette does:
+ * there would be nowhere to open it.
  */
 export function tasksByProject(
   tasks: readonly ScheduledTaskDto[],
   projects: readonly ProjectDto[],
-): { project: ProjectDto; tasks: ScheduledTaskDto[] }[] {
-  return projects.flatMap((project) => {
-    const own = tasks.filter((task) => task.projectId === project.id)
-    return own.length ? [{ project, tasks: own }] : []
-  })
+): AutomationGroup[] {
+  const personal = tasks.filter((task) => task.projectId === null)
+  return [
+    ...(personal.length ? [{ key: PERSONAL_TASKS, project: null, tasks: personal }] : []),
+    ...projects.flatMap((project) => {
+      const own = tasks.filter((task) => task.projectId === project.id)
+      return own.length ? [{ key: project.id, project, tasks: own }] : []
+    }),
+  ]
+}
+
+/** Whether a task passes the Automations space's filter: a project's ID, the personal tasks, or none (every task). */
+export function inAutomationFilter(task: ScheduledTaskDto, filter: string | null): boolean {
+  if (!filter) return true
+  return filter === PERSONAL_TASKS ? task.projectId === null : task.projectId === filter
 }
 
 /**

@@ -5,6 +5,11 @@ import { and, eq } from 'drizzle-orm'
 import { personalWorkspaces, type Db } from '@sillage/db'
 import { notFound } from '../errors.js'
 
+/** Where personal directories live: discussions, benchmark runs and personal automations. */
+export function personalWorkspaceRoot(dataDir: string): string {
+  return join(dataDir, 'discussions')
+}
+
 /** Separate rows keep files discoverable even after the last conversation using them is deleted. */
 export function createPersonalWorkspace(db: Db, root: string, userId: string, name: string) {
   const id = randomUUID()

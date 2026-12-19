@@ -80,7 +80,8 @@ export function ScheduleDialog({
   onClose,
   onCreated,
 }: {
-  project: ProjectDto
+  /** Null for a personal task, outside every project. */
+  project: ProjectDto | null
   /** Task being edited, absent during creation. */
   task?: ScheduledTaskDto
   onClose: () => void
@@ -91,7 +92,7 @@ export function ScheduleDialog({
   const promptId = useId()
   const sectionId = useId()
   const [section, setSection] = useState<Section>('request')
-  const create = useCreateSchedule(project.id)
+  const create = useCreateSchedule(project?.id ?? null)
   const update = useUpdateSchedule()
   const mutation = task ? update : create
   const { data: userSettings } = useUserSettings()
@@ -143,7 +144,7 @@ export function ScheduleDialog({
 
   // What a new conversation would start with. Discard configurations from other CLIs rather than
   // converting.
-  const defaults = startingConfig(project, userSettings, agent)
+  const defaults = startingConfig(project ?? undefined, userSettings, agent)
   const config = edited?.agent === agent ? edited : defaults
   const { groups, catalogError } = useAgentSettings({ config, onConfigChange: setEdited })
 
@@ -259,9 +260,13 @@ export function ScheduleDialog({
           className={cx(!webhookCreation && 'h-[min(760px,95dvh)]', "surface fixed inset-x-0 bottom-0 z-50 flex max-h-[95dvh] flex-col rounded-t-2xl border border-line shadow-pop sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(640px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl")}
         >
           <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
-            <Dialog.Title className="text-lg font-semibold">
-              {t(task ? 'schedule.form.editTitle' : 'automation.form.createTitle')}
-            </Dialog.Title>
+            <div className="min-w-0">
+              <Dialog.Title className="text-lg font-semibold">
+                {t(task ? 'schedule.form.editTitle' : 'automation.form.createTitle')}
+              </Dialog.Title>
+              {/* Created from the Automations space, a task may go to any project or none: say which. */}
+              <p className="truncate text-xs text-ink-faint" data-schedule-place>{project?.name ?? t('schedule.personal.one')}</p>
+            </div>
             <IconButton label={t('common.close')} disabled={mutation.isPending} onClick={onClose}>
               <X size={18} />
             </IconButton>
@@ -520,10 +525,11 @@ export function ScheduleDialog({
                       ]}
                     />
                   </div>
-                  <DecisionSettingsField value={decisionSettings} onChange={setDecisionSettings} />
+                  {/* Decisions wait in a project's Activity: a personal task has none to ask in. */}
+                  {project ? <DecisionSettingsField value={decisionSettings} onChange={setDecisionSettings} /> : null}
                   {trigger === 'schedule' ? (
                     <CheckSection
-                      projectId={project.id}
+                      projectId={project?.id ?? null}
                       taskId={task?.id}
                       script={checkScript}
                       timeout={checkTimeout}

@@ -1,7 +1,5 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { eq } from 'drizzle-orm'
-import { scheduledTasks } from '@sillage/db'
 import {
   deleteNotificationsBodySchema,
   markNotificationsReadBodySchema,
@@ -14,7 +12,7 @@ import {
 } from '@sillage/protocol'
 import type { NotificationActions } from '../../notifications/actions.js'
 import type { Notifications } from '../../notifications/dispatcher.js'
-import { requireReadableProject } from '../../projects/access.js'
+import { readableTask } from '../../scheduler/tasks.js'
 import type { AppContext } from '../context.js'
 import { notFound } from '../errors.js'
 import { lenientQueryText, parseQuery } from '../query.js'
@@ -45,9 +43,7 @@ export function registerNotificationRoutes(app: FastifyInstance, ctx: AppContext
   app.put('/api/notifications/mutes', async (request, reply) => {
     const user = requireUser(request)
     const { source, muted } = muteNotificationsBodySchema.parse(request.body)
-    const task = ctx.db.select({ projectId: scheduledTasks.projectId }).from(scheduledTasks).where(eq(scheduledTasks.id, source.id)).get()
-    if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
-    requireReadableProject(ctx.db, task.projectId, user.id, { archived: 'include' })
+    readableTask(ctx.db, source.id, user.id)
     notifications.setMute(user.id, source, muted)
     return reply.code(204).send()
   })

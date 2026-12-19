@@ -2,7 +2,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { publicUrlOf } from '../../settings/app-settings.js'
-import { automationDeliveries, scheduledTasks, type ScheduledTaskRow } from '@sillage/db'
+import { automationDeliveries, type ScheduledTaskRow } from '@sillage/db'
 import {
   replayWebhookBodySchema,
   summarizeEvent,
@@ -32,11 +32,11 @@ import {
 } from '../../automations/webhooks.js'
 import { launchRefusal } from '../../sessions/agent-requests.js'
 import type { AppContext } from '../context.js'
-import { forbidden, notFound } from '../errors.js'
+import { notFound } from '../errors.js'
 import { createHmac } from 'node:crypto'
 import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
-import { requireReadableProject } from '../../projects/access.js'
+import { readableTask, writableTask } from '../../scheduler/tasks.js'
 
 /** Public address prefix, exempt from session authentication. */
 export const HOOKS_PREFIX = '/api/hooks/'
@@ -52,17 +52,9 @@ export function registerAutomationRoutes(app: FastifyInstance, ctx: AppContext, 
   // Read on every call: configuration may be missing at registration time.
   const publicUrl = () => publicUrlOf(ctx.db, ctx.config)
 
-  const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
-
-  const loadTask = (taskId: string, userId: string, write: boolean): ScheduledTaskRow => {
-    const task = ctx.db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
-    if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
-    const project = loadProject(task.projectId, userId)
-    if (write && task.userId !== userId && project.ownerId !== userId) {
-      throw forbidden('schedule_write_forbidden', 'Only the task creator or the project owner can change it.')
-    }
-    return task
-  }
+  // The scheduled tasks' own rule, personal tasks included.
+  const loadTask = (taskId: string, userId: string, write: boolean): ScheduledTaskRow =>
+    write ? writableTask(ctx.db, taskId, userId) : readableTask(ctx.db, taskId, userId).task
 
   const loadHook = (taskId: string) => {
     const hook = loadWebhook(ctx.db, taskId)

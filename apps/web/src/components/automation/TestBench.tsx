@@ -415,7 +415,7 @@ export function AutomationJournal({
   onTry,
 }: {
   taskId: string
-  projectId: string
+  projectId: string | null
   deliveries: AutomationDeliveryDto[]
   loading: boolean
   onTry: (id: string) => void

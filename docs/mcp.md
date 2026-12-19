@@ -143,6 +143,19 @@ Personal assistants can inspect, interrupt, steer and resume this account's
 project sessions with `read_session`, `interrupt_session`, `steer_session` and
 `message_session`. Sessions owned by other accounts remain inaccessible.
 
+Without a `project` argument, `schedule_task`, `list_schedules`, `update_schedule`,
+`run_schedule` and `create_automation` act on the account's **personal
+automations**: tasks outside every project (`scheduled_tasks.project_id` NULL),
+which only their creator sees and changes, administrators included. Each one gets
+its own directory among the account's discussion folders when it is created, and
+every run works there, so a run finds what the previous one left. Runs open as
+personal sessions, with the account's default settings, and stay out of the
+Discussions list: they sit under their task in **Automations**. A personal run
+reaches its owner with `notify_user` (links, no action buttons, since those run
+project actions); `request_decision` stays with project tasks, whose decisions
+wait in the project's Activity. The same tools with `project` act on that
+project's tasks, as before.
+
 Without a `project` argument, `search_history`, `read_conversation` and
 `list_sessions` cover the account's personal discussions and accessible projects.
 Memory tools default to the account's personal memory, shared across its personal

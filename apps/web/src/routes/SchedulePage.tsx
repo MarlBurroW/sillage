@@ -3,27 +3,28 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { ProjectDto, ScheduledTaskDto } from '@sillage/protocol'
 import { MobileNavigationButton } from '../components/MobileNavigation'
-import { ProjectMark } from '../components/ProjectMark'
-import { NewInProjectItems } from '../components/schedule/NewInProjectItems'
+import { AutomationGroupMark } from '../components/schedule/AutomationGroupMark'
+import { NewAutomationItems } from '../components/schedule/NewAutomationItems'
 import { ScheduleDialog } from '../components/schedule/ScheduleDialog'
 import { TaskCard } from '../components/schedule/TaskCard'
 import { Badge, Banner, Button, EmptyState, InfoHint, Menu, Select, buttonClass, cx } from '../components/ui'
 import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
-import { tasksByProject, useAutomationPaths, useSchedules } from '../lib/schedules'
+import { PERSONAL_TASKS, inAutomationFilter, tasksByProject, useAutomationPaths, useSchedules } from '../lib/schedules'
 
 /** The filter's value for every project: Radix refuses an empty one. */
 const ALL = 'all'
 
-/** The form, open to create a task in a project or to edit one. */
-type Editing = { project: ProjectDto; task?: ScheduledTaskDto }
+/** The form, open to create a task in a project (or a personal one, `project` null) or to edit one. */
+type Editing = { project: ProjectDto | null; task?: ScheduledTaskDto }
 
 /**
  * Automations, at two addresses. Inside a project (`/p/:projectId/schedules`) the page lists that
  * project's, beside its column: tasks work in a repository with its instructions and memory, so
- * that is where one makes them. The Automations space (`/automations`) lists every project's,
- * grouped by project and filtered by `?project=`, so finding a task no longer starts with finding
- * its project.
+ * that is where one makes them. The Automations space (`/automations`) lists the personal ones and
+ * every project's, grouped and filtered by `?project=` (a project's ID, or `personal`), so finding a
+ * task no longer starts with finding its project. Personal tasks belong to no project: only their
+ * creator sees them, and each runs in its own folder.
  */
 export function SchedulePage() {
   const { projectId: routeProject } = useParams()
@@ -35,21 +36,27 @@ export function SchedulePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   // In the Automations space the filter is part of the address: the column's project headings lead to it.
   const filter = routeProject ?? searchParams.get('project')
+  const personal = filter === PERSONAL_TASKS
   const project = projects?.find((entry) => entry.id === filter)
   const all = schedules ?? []
-  const tasks = filter ? all.filter((task) => task.projectId === filter) : all
+  const tasks = all.filter((task) => inAutomationFilter(task, filter))
   const groups = tasksByProject(all, projects ?? [])
+  // A task's form needs its project; until the list arrives, a project task has none to open.
+  const editTask = (task: ScheduledTaskDto) => {
+    const owner = task.projectId ? projects?.find((entry) => entry.id === task.projectId) : null
+    if (owner !== undefined) setEditing({ project: owner, task })
+  }
 
   const [editing, setEditing] = useState<Editing | null>(null)
 
-  // `?new` opens the form: bare inside a project (its column's add row), `?new=<project>` in the
-  // Automations space (its column's add menu). It is removed without adding history, or reloading
-  // or going back would reopen a form already closed.
+  // `?new` opens the form: bare inside a project (its column's add row), `?new=<project>` or
+  // `?new=personal` in the Automations space (its column's add menu). It is removed without adding
+  // history, or reloading or going back would reopen a form already closed.
   const requested = searchParams.get('new')
   useEffect(() => {
     if (requested === null || !projects) return
-    const target = projects.find((entry) => entry.id === (routeProject ?? requested))
-    if (target) setEditing({ project: target })
+    const target = !routeProject && requested === PERSONAL_TASKS ? null : projects.find((entry) => entry.id === (routeProject ?? requested))
+    if (target !== undefined) setEditing({ project: target })
     setSearchParams((params) => {
       params.delete('new')
       return params
@@ -62,19 +69,24 @@ export function SchedulePage() {
     return params
   }, { replace: true })
 
-  // A task is made in a project: archived ones run nothing until they come back.
+  // Archived projects run nothing until they come back: no new task goes there.
   const creatable = (projects ?? []).filter((entry) => entry.archivedAt === null)
   // On phones the action keeps its icon only, as on a webhook's page: the filter needs the width.
   const newLabel = <span className="hidden sm:inline">{t('schedule.new')}</span>
-  const newButton = project || routeProject ? (
-    <Button size="sm" icon={<Plus size={15} />} aria-label={t('schedule.new')} disabled={!project} onClick={() => project && setEditing({ project })}>
+  // Filtered on a project or on the personal tasks, the button makes one there; otherwise it asks where.
+  const newButton = project || routeProject || personal ? (
+    <Button size="sm" icon={<Plus size={15} />} aria-label={t('schedule.new')} disabled={!project && !personal} onClick={() => setEditing({ project: project ?? null })}>
       {newLabel}
     </Button>
   ) : (
-    <Menu scrollable trigger={<Button size="sm" icon={<Plus size={15} />} aria-label={t('schedule.new')} disabled={creatable.length === 0}>{newLabel}</Button>}>
-      <NewInProjectItems projects={creatable} onSelect={(chosen) => setEditing({ project: chosen })} />
+    <Menu scrollable trigger={<Button size="sm" icon={<Plus size={15} />} aria-label={t('schedule.new')}>{newLabel}</Button>}>
+      <NewAutomationItems projects={creatable} onSelect={(chosen) => setEditing({ project: chosen })} />
     </Menu>
   )
+  // The filtered group stays listed once its last task is gone, or the choice would read blank.
+  const filterGroups = filter && !groups.some((group) => group.key === filter) && (project || personal)
+    ? [{ key: filter, project: project ?? null }, ...groups]
+    : groups
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -103,10 +115,11 @@ export function SchedulePage() {
               onChange={setFilter}
               options={[
                 { value: ALL, label: t('schedule.filter.all') },
-                // The filtered project stays listed once its last task is gone, or the choice would read blank.
-                ...(project && !groups.some((group) => group.project.id === project.id) ? [project] : [])
-                  .concat(groups.map((group) => group.project))
-                  .map((entry) => ({ value: entry.id, label: entry.name, icon: <ProjectMark project={entry} size={16} /> })),
+                ...filterGroups.map((group) => ({
+                  value: group.key,
+                  label: group.project?.name ?? t('schedule.personal'),
+                  icon: <AutomationGroupMark project={group.project} size={16} />,
+                })),
               ]}
             />
           ) : null}
@@ -122,30 +135,33 @@ export function SchedulePage() {
           ) : tasks.length === 0 ? (
             <EmptyState
               icon={<CalendarClock size={22} />}
-              title={t(filter ? 'schedule.empty' : 'schedule.emptyAll')}
+              title={t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')}
               description={t('schedule.emptyHint')}
             />
           ) : filter ? (
             <ul className="flex flex-col gap-3">
               {tasks.map((task) => (
-                <TaskCard key={task.id} task={task} onEdit={() => project && setEditing({ project, task })} />
+                <TaskCard key={task.id} task={task} onEdit={() => editTask(task)} />
               ))}
             </ul>
           ) : (
-            groups.map((group) => (
-              <section key={group.project.id} aria-labelledby={`automations-${group.project.id}`} className="flex flex-col gap-3" data-automation-group={group.project.name}>
-                <h2 id={`automations-${group.project.id}`} className="flex min-w-0 items-center gap-2 pt-1 text-sm font-semibold text-ink-soft">
-                  <ProjectMark project={group.project} size={18} />
-                  <Link to={`?project=${group.project.id}`} className="min-w-0 truncate hover:text-ink hover:underline">{group.project.name}</Link>
-                  <span className="text-xs font-normal tabular-nums text-ink-faint">{group.tasks.length}</span>
-                </h2>
-                <ul className="flex flex-col gap-3">
-                  {group.tasks.map((task) => (
-                    <TaskCard key={task.id} task={task} onEdit={() => setEditing({ project: group.project, task })} />
-                  ))}
-                </ul>
-              </section>
-            ))
+            groups.map((group) => {
+              const name = group.project?.name ?? t('schedule.personal')
+              return (
+                <section key={group.key} aria-labelledby={`automations-${group.key}`} className="flex flex-col gap-3" data-automation-group={name}>
+                  <h2 id={`automations-${group.key}`} className="flex min-w-0 items-center gap-2 pt-1 text-sm font-semibold text-ink-soft">
+                    <AutomationGroupMark project={group.project} size={18} />
+                    <Link to={`?project=${group.key}`} className="min-w-0 truncate hover:text-ink hover:underline">{name}</Link>
+                    <span className="text-xs font-normal tabular-nums text-ink-faint">{group.tasks.length}</span>
+                  </h2>
+                  <ul className="flex flex-col gap-3">
+                    {group.tasks.map((task) => (
+                      <TaskCard key={task.id} task={task} onEdit={() => setEditing({ project: group.project, task })} />
+                    ))}
+                  </ul>
+                </section>
+              )
+            })
           )}
         </div>
       </div>
@@ -154,7 +170,7 @@ export function SchedulePage() {
         <ScheduleDialog
           // The key remounts the form between tasks: fields are initial state,
           // not a live reflection of the task.
-          key={editing.task?.id ?? `new:${editing.project.id}`}
+          key={editing.task?.id ?? `new:${editing.project?.id ?? PERSONAL_TASKS}`}
           project={editing.project}
           task={editing.task}
           onClose={() => setEditing(null)}
@@ -188,7 +204,7 @@ export function ScheduleTaskPage({ task }: { task: ScheduledTaskDto }) {
         <CalendarClock size={19} className="hidden shrink-0 text-ink-faint sm:block" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base font-semibold">{t('schedule.title')}</h1>
-          {project ? <p className="truncate text-xs text-ink-faint">{project.name}</p> : null}
+          {project || task.projectId === null ? <p className="truncate text-xs text-ink-faint">{project?.name ?? t('schedule.personal.one')}</p> : null}
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
@@ -196,8 +212,8 @@ export function ScheduleTaskPage({ task }: { task: ScheduledTaskDto }) {
           <TaskCard task={task} historyOpen onEdit={() => setEditing(true)} onDeleted={() => navigate(paths.list, { replace: true })} />
         </ul>
       </div>
-      {editing && project ? (
-        <ScheduleDialog key={task.id} project={project} task={task} onClose={() => setEditing(false)} />
+      {editing && (project || task.projectId === null) ? (
+        <ScheduleDialog key={task.id} project={project ?? null} task={task} onClose={() => setEditing(false)} />
       ) : null}
     </div>
   )
