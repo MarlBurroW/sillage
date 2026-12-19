@@ -1,11 +1,7 @@
-import { useAntigravityAccounts } from '../../lib/antigravity-accounts'
 import { useCliSignInLabel } from '../../lib/account-name'
 import type { CSSProperties } from 'react'
 import { configAccount, type AgentConfig, type AgentUsage, type UsageWindow } from '@sillage/protocol'
-import { useClaudeAccounts } from '../../lib/claude-accounts'
-import { useCodexAccounts } from '../../lib/codex-accounts'
-import { useGrokAccounts } from '../../lib/grok-accounts'
-import { useCopilotAccounts } from '../../lib/copilot-accounts'
+import { isExtraAccountAgent, useAgentAccounts, type AccountSummary } from '../../lib/agent-accounts'
 import { useTranslate } from '../../lib/i18n'
 import { busiestWindows, useAccountsUsage } from '../../lib/usage'
 import { cx } from '../ui'
@@ -22,9 +18,6 @@ import { UsageBar, readAge, toneText } from './UsageBar'
 
 /** CLI-login display value: null cannot be an option value. */
 const CLI_ACCOUNT = 'cli'
-
-/** gauged means readable subscription usage: a Claude subscription token, Antigravity with OAuth. */
-type Account = { id: string; label: string; kind: 'apiKey' | 'chatgpt' | 'grok' | 'gauged' }
 
 /** The selected account is worth an alternative once this loaded… */
 const CROWDED_AT = 0.75
@@ -147,46 +140,10 @@ export function AccountChoice({
   enabled: boolean
 }) {
   const t = useTranslate()
-  const isClaude = config.agent === 'claude'
-  const isCodex = config.agent === 'codex'
-  const isAntigravity = config.agent === 'antigravity'
-  const { data: antigravityList } = useAntigravityAccounts(isAntigravity)
-  const isGrok = config.agent === 'grok'
-  const { data: claudeList } = useClaudeAccounts(isClaude)
-  const { data: codexList } = useCodexAccounts(isCodex)
-  const { data: grokList } = useGrokAccounts(isGrok)
-  const isCopilot = config.agent === 'copilot'
-  const { data: copilotList } = useCopilotAccounts(isCopilot)
-
-  const accounts: Account[] = isClaude
-    ? (claudeList?.accounts ?? []).map((account) => ({
-        id: account.id,
-        label: account.label,
-        kind: account.kind === 'oauth' ? ('gauged' as const) : account.kind,
-      }))
-    : isCodex
-      ? (codexList?.accounts ?? [])
-          // Do not offer disconnected homes that would reject turns.
-          .filter((account) => account.status === 'ready')
-          // API keys have no subscription: preview with prose like Claude.
-          .map((account) => ({
-            id: account.id,
-            label: account.label,
-            kind: account.authMode === 'apiKey' ? ('apiKey' as const) : ('chatgpt' as const),
-          }))
-      : isGrok
-        ? (grokList?.accounts ?? [])
-            // Same rule as Codex: omit disconnected homes; API keys have no credit allowance to probe.
-            .filter((account) => account.status === 'ready')
-            .map((account) => ({
-              id: account.id,
-              label: account.label,
-              kind: account.authMode === 'apiKey' ? ('apiKey' as const) : ('grok' as const),
-            }))
-        : isCopilot
-          // Every Copilot account has a plan budget, read from its own last turn.
-          ? (copilotList?.accounts ?? []).filter((account) => account.status === 'ready').map((account) => ({ id: account.id, label: account.label, kind: 'gauged' as const }))
-        : isAntigravity ? (antigravityList?.accounts ?? []).filter((account) => account.status === 'ready').map((account) => ({ id: account.id, label: account.label, kind: account.authMode?.startsWith('oauth-') ? ('gauged' as const) : ('apiKey' as const) })) : []
+  const { summaries } = useAgentAccounts(isExtraAccountAgent(config.agent) ? config.agent : null)
+  // Do not offer disconnected homes that would reject turns. API keys have no subscription: they
+  // preview with prose.
+  const accounts: AccountSummary[] = (summaries ?? []).filter((account) => account.ready)
 
   const chosen = configAccount(config)
   const cliSignIn = useCliSignInLabel(config.agent)
@@ -200,7 +157,7 @@ export function AccountChoice({
 
   if (config.agent === 'opencode') return null
 
-  const noteFor = (account: Account | null): string | undefined => {
+  const noteFor = (account: AccountSummary | null): string | undefined => {
     if (account?.kind === 'apiKey') return t('draft.account.apiKey')
     const query = usageOf(account?.id ?? null)
     if (query?.error) return t('draft.account.unreadable')
@@ -213,7 +170,7 @@ export function AccountChoice({
     if (!usage.limitsAvailable || peakOf(usage) === null) return t('draft.account.noGauge')
     return undefined
   }
-  const rowFor = (value: string, label: string, account: Account | null): Row => {
+  const rowFor = (value: string, label: string, account: AccountSummary | null): Row => {
     const usage = account?.kind === 'apiKey' ? undefined : usageOf(account?.id ?? null)?.data
     return { value, label, usage, note: noteFor(account), peak: peakOf(usage) }
   }

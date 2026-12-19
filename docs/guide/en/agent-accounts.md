@@ -39,26 +39,26 @@ Secrets are stored encrypted and never shown again. A subscription token expires
 
 ## Add a Codex, Grok or Copilot account
 
-1. Open the agent's section in {{ui:settings.title}} and click {{ui:codexAccounts.create.open}} (the button is called the same way in each).
-2. Enter a name and click {{ui:codexAccounts.create.action}}. The sign-in opens straight away: an account that is not signed in is of no use yet.
+1. Open the agent's section in {{ui:settings.title}} and click {{ui:accounts.create.open}} (the button is called the same way in each).
+2. Enter a name and click {{ui:accounts.create.action}}. The sign-in opens straight away: an account that is not signed in is of no use yet.
 3. Choose how to sign in:
-   - {{ui:codexAccounts.device.action}}: open the page shown, signed in to the account you want, enter the code, and wait. The code stays valid for fifteen minutes.
-   - {{ui:codexAccounts.apiKey.open}} (Codex and Grok): paste the key. Sillage hands it to the CLI, which stores it in the account's own home. It is never shown again.
+   - {{ui:accounts.device.action}}: open the page shown, signed in to the account you want, enter the code, and wait. The code stays valid for fifteen minutes.
+   - {{ui:accounts.apiKey.open}} (Codex and Grok): paste the key. Sillage hands it to the CLI, which stores it in the account's own home. It is never shown again.
 
 Copilot only has the device code. Codex refuses device codes until the ChatGPT account allows them in its security settings. An extra account gets a home of its own where only the sign-in differs: settings, skills and conversation history stay shared with the CLI's own, so a conversation can resume whichever account opened it.
 
-Each account row shows {{ui:codexAccounts.status.ready}} or {{ui:codexAccounts.status.pending}}. Use {{ui:codexAccounts.login.open}} on a pending account, {{ui:codexAccounts.action.logout}} to sign it out, {{ui:codexAccounts.action.edit}} to rename it and {{ui:codexAccounts.action.delete}} to remove it.
+Each account row shows {{ui:accounts.status.ready}} or {{ui:accounts.status.pending}}. Use {{ui:accounts.login.open}} on a pending account, {{ui:accounts.action.logout}} to sign it out, {{ui:accounts.action.edit}} to rename it and {{ui:accounts.action.delete}} to remove it.
 
 ## Add an Antigravity account
 
-1. Open {{ui:settings.title > settings.section.antigravityAccounts}} and click {{ui:antigravityAccounts.create.open}}.
-2. Enter a name and create the account. The sign-in opens straight away; later, {{ui:antigravityAccounts.login.open}} on its row reopens it.
+1. Open {{ui:settings.title > settings.section.antigravityAccounts}} and click {{ui:accounts.create.open}}.
+2. Enter a name and create the account. The sign-in opens straight away; later, {{ui:accounts.login.open}} on its row reopens it.
 3. Pick the {{ui:antigravityAccounts.method}} and fill in what it asks:
    - {{ui:antigravityAccounts.method.personal}}: nothing more.
    - {{ui:antigravityAccounts.method.business}}: the {{ui:antigravityAccounts.project}} and the {{ui:antigravityAccounts.location}}.
    - {{ui:antigravityAccounts.method.key}}: the key.
    - {{ui:antigravityAccounts.method.platform}}: an optional key; without one, the Google Cloud project and location, with the Application Default Credentials set up on the machine.
-4. Click {{ui:antigravityAccounts.apiKey.action}}.
+4. Click {{ui:accounts.apiKey.action}}.
 5. For a Google account, click {{ui:antigravityAccounts.oauth.open}} and sign in within fifteen minutes. On a remote server, your browser may show an unreachable page after Google approves: copy its complete address into {{ui:antigravityAccounts.callback.label}} and click {{ui:antigravityAccounts.callback.action}}. On Desktop, the sign-in normally completes by itself.
 
 Deleting an Antigravity account stops its running sessions and removes its sign-in. Histories and artifacts stay: pick another connected account to continue those conversations.

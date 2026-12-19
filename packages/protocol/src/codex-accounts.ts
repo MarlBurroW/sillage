@@ -53,7 +53,3 @@ export interface CodexLoginStatusDto {
   userCode: string | null
   error: string | null
 }
-
-export interface CodexAccountListDto {
-  accounts: CodexAccount[]
-}

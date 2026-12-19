@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { AgentConfig, ConversationStatus, SillageEvent } from '@sillage/protocol'
 import { applyEvent, emptyChatState, isAwaitingUser, type ChatState } from './chat-fold'
 import { fetchJournal, type JournalPage } from './conversations'
+import { agentAccountsKey } from './agent-accounts'
 import { wsClient } from './ws-client'
 import { translate } from './i18n'
 import { ApiRequestError } from './api'
@@ -236,7 +237,7 @@ export function useChatStream(
           // and `mergeThreadPage` drops the rare duplicate when an omitted old message reappears.
           pending.push({ seq, ts, event })
           if (event.type === 'agent.notice' && event.code === 'antigravity_account_signed_out') {
-            void queryClient.invalidateQueries({ queryKey: ['antigravity-accounts'] })
+            void queryClient.invalidateQueries({ queryKey: agentAccountsKey('antigravity') })
             void queryClient.invalidateQueries({ queryKey: ['agents', 'antigravity'] })
             void queryClient.invalidateQueries({ queryKey: ['usage', 'antigravity'] })
           }

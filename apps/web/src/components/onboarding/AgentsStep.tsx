@@ -1,4 +1,3 @@
-import { LoginControls as AntigravityLoginControls } from '../../routes/AntigravityAccountsSettingsPage'
 import { Check, ChevronDown, Download, KeyRound, Loader, Plus, TerminalSquare, Wrench } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AgentAvailabilityDto, AgentKind } from '@sillage/protocol'
@@ -8,9 +7,7 @@ import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useAgentsUsage } from '../../lib/usage'
 import { useFirstRunAgent } from '../../lib/welcome'
 import { AddAccountCard as ClaudeAddAccountCard } from '../../routes/ClaudeAccountsSettingsPage'
-import { LoginControls as CodexLoginControls } from '../../routes/CodexAccountsSettingsPage'
-import { LoginControls as GrokLoginControls } from '../../routes/GrokAccountsSettingsPage'
-import { LoginControls as CopilotLoginControls } from '../../routes/CopilotAccountsSettingsPage'
+import { LoginControls } from '../AccountLogin'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { AgentInstallProgress } from '../AgentInstallProgress'
 import { InstanceAgentTools } from '../agent-tools/AgentTools'
@@ -257,9 +254,7 @@ function ExtraAccounts({ agent, cliConnected }: { agent: ExtraAccountAgent; cliC
       ? claudeAdding
         ? <ClaudeAddAccountCard onClose={() => setClaudeAdding(false)} />
         : null
-      : agent === 'codex'
-        ? extra.codexOpened && <CodexLoginControls account={extra.codexOpened} />
-        : extra.grokOpened ? <GrokLoginControls account={extra.grokOpened} /> : extra.copilotOpened ? <CopilotLoginControls account={extra.copilotOpened} /> : extra.antigravityOpened && <AntigravityLoginControls account={extra.antigravityOpened} />
+      : extra.opened && <LoginControls agent={extra.opened.agent} account={extra.opened.account} />
   const add = agent === 'claude' ? () => setClaudeAdding(true) : extra.begin
 
   return (

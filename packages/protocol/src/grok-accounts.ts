@@ -50,7 +50,3 @@ export interface GrokLoginStatusDto {
   userCode: string | null
   error: string | null
 }
-
-export interface GrokAccountListDto {
-  accounts: GrokAccount[]
-}

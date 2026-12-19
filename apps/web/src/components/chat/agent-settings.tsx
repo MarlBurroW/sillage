@@ -1,4 +1,3 @@
-import { useAntigravityAccounts } from '../../lib/antigravity-accounts'
 import { useCliSignInLabel } from '../../lib/account-name'
 import { BookOpen, Box, Brain, Compass, FilePen, Globe, IdCard, Lightbulb, MessageSquareText, Search, ShieldCheck, ShieldUser, Sparkles, SquareTerminal, UserRoundSearch, UsersRound, Wallet, Zap } from 'lucide-react'
 import { cloneElement, useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react'
@@ -25,11 +24,8 @@ import {
   type OpencodePermissions,
 } from '@sillage/protocol'
 import { catalogModel, effortLabel, effortsFor, supportsFastMode, useAgentModels, useRefreshAgentModels } from '../../lib/agents'
-import { useClaudeAccounts } from '../../lib/claude-accounts'
 import { useClaudeSandboxSupport, useRefreshClaudeSandboxSupport } from '../../lib/claude-sandbox'
-import { useCodexAccounts } from '../../lib/codex-accounts'
-import { useGrokAccounts } from '../../lib/grok-accounts'
-import { useCopilotAccounts } from '../../lib/copilot-accounts'
+import { isExtraAccountAgent, useAgentAccounts } from '../../lib/agent-accounts'
 import { serversForProject, useMcpServers } from '../../lib/mcp'
 import { useSkillLibrary } from '../../lib/skill-library'
 import { locale, useTranslate, type MessageKey, type MessageParams } from '../../lib/i18n'
@@ -761,30 +757,18 @@ export function useAgentSettings({
   const sillageAvailable = mcpRegistry?.sillageServer === true
 
   /**
-   * Additional Claude accounts for this Sillage account. Request only for Claude and show the
-   * category only when there is a choice; otherwise CLI login is implicit.
+   * Additional accounts of this CLI for this Sillage account. Show the category only when there is
+   * a choice; otherwise CLI login is implicit.
    */
-  const { data: claudeAccountList } = useClaudeAccounts(claude !== null)
+  const { summaries: accountList } = useAgentAccounts(isExtraAccountAgent(config.agent) ? config.agent : null)
   const sandboxSupport = useClaudeSandboxSupport(claude !== null)
   const refreshSandbox = useRefreshClaudeSandboxSupport()
-  // Codex: only connected accounts are selectable because empty homes would reject turns.
-  const { data: codexAccountList } = useCodexAccounts(codex !== null)
-  // Grok follows Codex: one home per account, connected or not.
-  const { data: grokAccountList } = useGrokAccounts(grok !== null)
-  const { data: antigravityAccountList } = useAntigravityAccounts(antigravity !== null)
-  const { data: copilotAccountList } = useCopilotAccounts(copilot !== null)
   const cliSignIn = useCliSignInLabel(claude ? 'claude' : null)
   const accountOptions = useMemo((): SettingChoice<string>[] => {
-    const chosen = claude?.account ?? codex?.account ?? grok?.account ?? antigravity?.account ?? copilot?.account ?? null
-    const accounts = claude
-      ? (claudeAccountList?.accounts ?? [])
-      : codex
-        ? (codexAccountList?.accounts ?? []).filter((account) => account.status === 'ready')
-        : grok
-          ? (grokAccountList?.accounts ?? []).filter((account) => account.status === 'ready')
-          : antigravity ? (antigravityAccountList?.accounts ?? []).filter((account) => account.status === 'ready')
-          : copilot ? (copilotAccountList?.accounts ?? []).filter((account) => account.status === 'ready') : null
-    if (accounts === null) return []
+    if (!isExtraAccountAgent(config.agent)) return []
+    const chosen = configAccount(config)
+    // Only connected accounts are selectable because empty homes would reject turns.
+    const accounts = (accountList ?? []).filter((account) => account.ready)
     if (accounts.length === 0 && !chosen) return []
     const known: SettingChoice<string>[] = [
       { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint') },
@@ -796,7 +780,7 @@ export function useAgentSettings({
       known.push({ value: chosen, label: t('composer.account.missing'), hint: t('composer.select.saved') })
     }
     return known
-  }, [claudeAccountList, codexAccountList, grokAccountList, antigravityAccountList, copilotAccountList, claude, codex, grok, antigravity, copilot, cliSignIn, t])
+  }, [accountList, config, cliSignIn, t])
   const accountChoice = (account: string | null) => account ?? CLI_DEFAULT_CHOICE
 
   const permissionOptionList = permissionOptions(t)

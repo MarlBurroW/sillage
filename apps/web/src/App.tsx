@@ -65,11 +65,8 @@ const NotificationsSection = lazyWithReload(() => import('./routes/Notifications
 const ApiTokensSettingsPage = lazyWithReload(() => import('./routes/ApiTokensSettingsPage').then((module) => ({ default: module.ApiTokensSettingsPage })))
 const GitCredentialsSettingsPage = lazyWithReload(() => import('./routes/GitCredentialsSettingsPage').then((module) => ({ default: module.GitCredentialsSettingsPage })))
 const ClaudeAccountsSettingsPage = lazyWithReload(() => import('./routes/ClaudeAccountsSettingsPage').then((module) => ({ default: module.ClaudeAccountsSettingsPage })))
-const CodexAccountsSettingsPage = lazyWithReload(() => import('./routes/CodexAccountsSettingsPage').then((module) => ({ default: module.CodexAccountsSettingsPage })))
-const GrokAccountsSettingsPage = lazyWithReload(() => import('./routes/GrokAccountsSettingsPage').then((module) => ({ default: module.GrokAccountsSettingsPage })))
+const AgentAccountsSettingsPage = lazyWithReload(() => import('./routes/AgentAccountsSettingsPage').then((module) => ({ default: module.AgentAccountsSettingsPage })))
 const OpencodeProvidersSettingsPage = lazyWithReload(() => import('./routes/OpencodeProvidersSettingsPage').then((module) => ({ default: module.OpencodeProvidersSettingsPage })))
-const CopilotAccountsSettingsPage = lazyWithReload(() => import('./routes/CopilotAccountsSettingsPage').then((module) => ({ default: module.CopilotAccountsSettingsPage })))
-const AntigravityAccountsSettingsPage = lazyWithReload(() => import('./routes/AntigravityAccountsSettingsPage').then((module) => ({ default: module.AntigravityAccountsSettingsPage })))
 const SecretsSettingsPage = lazyWithReload(() => import('./routes/SecretsSettingsPage').then((module) => ({ default: module.SecretsSettingsPage })))
 const FilesSettingsPage = lazyWithReload(() => import('./routes/FilesSettingsPage').then((module) => ({ default: module.FilesSettingsPage })))
 const SessionsSettingsPage = lazyWithReload(() => import('./routes/SessionsSettingsPage').then((module) => ({ default: module.SessionsSettingsPage })))
@@ -233,11 +230,11 @@ export function App() {
             <Route path="api" element={<Suspense fallback={null}><ApiTokensSettingsPage /></Suspense>} />
             <Route path="git" element={<Suspense fallback={null}><GitCredentialsSettingsPage /></Suspense>} />
             <Route path="comptes-claude" element={<Suspense fallback={null}><ClaudeAccountsSettingsPage /></Suspense>} />
-            <Route path="comptes-codex" element={<Suspense fallback={null}><CodexAccountsSettingsPage /></Suspense>} />
-            <Route path="comptes-grok" element={<Suspense fallback={null}><GrokAccountsSettingsPage /></Suspense>} />
-            <Route path="comptes-copilot" element={<Suspense fallback={null}><CopilotAccountsSettingsPage /></Suspense>} />
+            <Route path="comptes-codex" element={<Suspense fallback={null}><AgentAccountsSettingsPage agent="codex" /></Suspense>} />
+            <Route path="comptes-grok" element={<Suspense fallback={null}><AgentAccountsSettingsPage agent="grok" /></Suspense>} />
+            <Route path="comptes-copilot" element={<Suspense fallback={null}><AgentAccountsSettingsPage agent="copilot" /></Suspense>} />
             <Route path="fournisseurs-opencode" element={<Suspense fallback={null}><OpencodeProvidersSettingsPage /></Suspense>} />
-            <Route path="comptes-antigravity" element={<Suspense fallback={null}><AntigravityAccountsSettingsPage /></Suspense>} />
+            <Route path="comptes-antigravity" element={<Suspense fallback={null}><AgentAccountsSettingsPage agent="antigravity" /></Suspense>} />
             <Route path="secrets" element={<Suspense fallback={null}><SecretsSettingsPage /></Suspense>} />
             <Route path="voix" element={<Suspense fallback={null}><VoiceSettingsPage /></Suspense>} />
             {/* Where dictation lived before voice had a page of its own. */}

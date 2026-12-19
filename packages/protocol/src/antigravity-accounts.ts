@@ -25,4 +25,3 @@ export interface AntigravityLoginStatusDto {
   verificationUrl: string | null
   error: string | null
 }
-export interface AntigravityAccountListDto { accounts: AntigravityAccount[] }

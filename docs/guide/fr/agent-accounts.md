@@ -1,5 +1,5 @@
 ---
-source: 4e9a3eb61ec7
+source: 923064c21bd6
 title: Utiliser plusieurs comptes par agent
 nav: Comptes par agent
 summary: Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.
@@ -40,26 +40,26 @@ Les secrets sont stockés chiffrés et ne sont plus jamais affichés. Un jeton d
 
 ## Ajouter un compte Codex, Grok ou Copilot
 
-1. Ouvre la section de l’agent dans {{ui:settings.title}} et clique sur {{ui:codexAccounts.create.open}} (le bouton porte le même nom partout).
-2. Saisis un nom et clique sur {{ui:codexAccounts.create.action}}. La connexion s’ouvre aussitôt : un compte non connecté ne sert encore à rien.
+1. Ouvre la section de l’agent dans {{ui:settings.title}} et clique sur {{ui:accounts.create.open}} (le bouton porte le même nom partout).
+2. Saisis un nom et clique sur {{ui:accounts.create.action}}. La connexion s’ouvre aussitôt : un compte non connecté ne sert encore à rien.
 3. Choisis comment te connecter :
-   - {{ui:codexAccounts.device.action}} : ouvre la page affichée, connecté au compte voulu, saisis le code et attends. Le code reste valable quinze minutes.
-   - {{ui:codexAccounts.apiKey.open}} (Codex et Grok) : colle la clé. Sillage la transmet au CLI, qui la range dans le dossier propre au compte. Elle n’est plus jamais affichée.
+   - {{ui:accounts.device.action}} : ouvre la page affichée, connecté au compte voulu, saisis le code et attends. Le code reste valable quinze minutes.
+   - {{ui:accounts.apiKey.open}} (Codex et Grok) : colle la clé. Sillage la transmet au CLI, qui la range dans le dossier propre au compte. Elle n’est plus jamais affichée.
 
 Copilot n’a que le code d’appareil. Codex refuse les codes d’appareil tant que le compte ChatGPT ne les autorise pas dans ses réglages de sécurité. Un compte supplémentaire a un dossier à lui où seule la connexion diffère : réglages, skills et historique des conversations restent partagés avec ceux du CLI, donc une conversation peut reprendre quel que soit le compte qui l’a ouverte.
 
-Chaque ligne de compte indique {{ui:codexAccounts.status.ready}} ou {{ui:codexAccounts.status.pending}}. Utilise {{ui:codexAccounts.login.open}} sur un compte en attente, {{ui:codexAccounts.action.logout}} pour le déconnecter, {{ui:codexAccounts.action.edit}} pour le renommer et {{ui:codexAccounts.action.delete}} pour le retirer.
+Chaque ligne de compte indique {{ui:accounts.status.ready}} ou {{ui:accounts.status.pending}}. Utilise {{ui:accounts.login.open}} sur un compte en attente, {{ui:accounts.action.logout}} pour le déconnecter, {{ui:accounts.action.edit}} pour le renommer et {{ui:accounts.action.delete}} pour le retirer.
 
 ## Ajouter un compte Antigravity
 
-1. Ouvre {{ui:settings.title > settings.section.antigravityAccounts}} et clique sur {{ui:antigravityAccounts.create.open}}.
-2. Saisis un nom et crée le compte. La connexion s’ouvre aussitôt ; plus tard, {{ui:antigravityAccounts.login.open}} sur sa ligne la rouvre.
+1. Ouvre {{ui:settings.title > settings.section.antigravityAccounts}} et clique sur {{ui:accounts.create.open}}.
+2. Saisis un nom et crée le compte. La connexion s’ouvre aussitôt ; plus tard, {{ui:accounts.login.open}} sur sa ligne la rouvre.
 3. Choisis le {{ui:antigravityAccounts.method}} et remplis ce qu’il demande :
    - {{ui:antigravityAccounts.method.personal}} : rien de plus.
    - {{ui:antigravityAccounts.method.business}} : le {{ui:antigravityAccounts.project}} et la {{ui:antigravityAccounts.location}}.
    - {{ui:antigravityAccounts.method.key}} : la clé.
    - {{ui:antigravityAccounts.method.platform}} : une clé facultative ; sans clé, le projet et la région Google Cloud, avec les identifiants par défaut (Application Default Credentials) configurés sur la machine.
-4. Clique sur {{ui:antigravityAccounts.apiKey.action}}.
+4. Clique sur {{ui:accounts.apiKey.action}}.
 5. Pour un compte Google, clique sur {{ui:antigravityAccounts.oauth.open}} et connecte-toi dans les quinze minutes. Sur un serveur distant, ton navigateur peut afficher une page inaccessible après l’accord de Google : copie son adresse complète dans {{ui:antigravityAccounts.callback.label}} et clique sur {{ui:antigravityAccounts.callback.action}}. Sur Desktop, la connexion se termine normalement toute seule.
 
 Supprimer un compte Antigravity arrête ses sessions en cours et retire sa connexion. Les historiques et les artefacts restent : choisis un autre compte connecté pour continuer ces conversations.

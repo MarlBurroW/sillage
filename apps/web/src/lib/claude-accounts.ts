@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type ClaudeAccount, type ClaudeAccountListDto, type ClaudeHostLoginDto, type ClaudeLoginStatusDto } from '@sillage/protocol'
+import { type ClaudeAccount, type ClaudeHostLoginDto, type ClaudeLoginStatusDto } from '@sillage/protocol'
+import { accountListQuery, agentAccountsKey } from './agent-accounts'
 import { api } from './api'
 import { useCurrentUser } from './session'
 
@@ -9,7 +10,8 @@ import { useCurrentUser } from './session'
  * a choice.
  */
 
-const ACCOUNTS_KEY = ['claude-accounts']
+/** Shared with the other CLIs' account lists, so `useAgentAccounts('claude')` reads the same cache. */
+const ACCOUNTS_KEY = agentAccountsKey('claude')
 const HOST_LOGIN_KEY = ['claude-host-login']
 
 /** A host login is instance-wide, so only administrators see its state. */
@@ -34,13 +36,7 @@ export function useRefreshClaudeHostLogin() {
 }
 
 export function useClaudeAccounts(enabled = true) {
-  return useQuery({
-    queryKey: ACCOUNTS_KEY,
-    queryFn: () => api.get<ClaudeAccountListDto>('/api/claude-accounts'),
-    enabled,
-    // The list changes only from settings, which invalidates it itself.
-    staleTime: 60 * 60 * 1000,
-  })
+  return useQuery({ ...accountListQuery('claude'), enabled })
 }
 
 export function useCreateClaudeAccount() {

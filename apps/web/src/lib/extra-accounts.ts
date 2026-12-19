@@ -1,10 +1,5 @@
-import { useAntigravityAccounts, useCreateAntigravityAccount } from './antigravity-accounts'
 import { useEffect, useState } from 'react'
-import type { CodexAccount, CopilotAccount, GrokAccount, AntigravityAccount } from '@sillage/protocol'
-import { useClaudeAccounts } from './claude-accounts'
-import { useCodexAccounts, useCreateCodexAccount } from './codex-accounts'
-import { useCreateGrokAccount, useGrokAccounts } from './grok-accounts'
-import { useCopilotAccounts, useCreateCopilotAccount } from './copilot-accounts'
+import { useAgentAccounts, useCreateAgentAccount, type AccountSummary, type ExtraAccountAgent, type HomeAccount, type HomeAccountAgent } from './agent-accounts'
 import { useUpdateAgentDefault, useUserSettings } from './user-settings'
 
 /**
@@ -14,13 +9,9 @@ import { useUpdateAgentDefault, useUserSettings } from './user-settings'
  * cards. Addition differs: Claude creates accounts after its form (pasted token or guided login),
  * while the other CLIs create them first and log in within their private home.
  */
-export type ExtraAccountAgent = 'claude' | 'codex' | 'grok' | 'antigravity' | 'copilot'
+export type { ExtraAccountAgent } from './agent-accounts'
 
-export interface ExtraAccountSummary {
-  id: string
-  label: string
-  /** Connected and usable. Claude accounts are connected upon creation. */
-  ready: boolean
+export interface ExtraAccountSummary extends Omit<AccountSummary, 'kind'> {
   /** Account used by this CLI's new conversations. */
   isDefault: boolean
 }
@@ -38,26 +29,17 @@ export function useExtraAccounts(
     defaultLabel: string
   },
 ) {
-  // Call all hooks with only one active: hooks cannot be selected conditionally.
-  const claude = useClaudeAccounts(agent === 'claude')
-  const codex = useCodexAccounts(agent === 'codex')
-  const grok = useGrokAccounts(agent === 'grok')
-  const createCodex = useCreateCodexAccount()
-  const antigravity = useAntigravityAccounts(agent === 'antigravity')
-  const createAntigravity = useCreateAntigravityAccount()
-  const createGrok = useCreateGrokAccount()
-  const copilot = useCopilotAccounts(agent === 'copilot')
-  const createCopilot = useCreateCopilotAccount()
+  const { accounts: raw, summaries } = useAgentAccounts(agent)
+  const create = useCreateAgentAccount()
   const { data: settings } = useUserSettings()
   const updateDefault = useUpdateAgentDefault()
 
   const defaults = settings?.agentDefaults[agent]
-  const raw = agent === 'claude' ? claude.data?.accounts : agent === 'codex' ? codex.data?.accounts : agent === 'grok' ? grok.data?.accounts : agent === 'copilot' ? copilot.data?.accounts : antigravity.data?.accounts
-  const accounts: ExtraAccountSummary[] = (raw ?? []).map((account) => ({
-    id: account.id,
-    label: account.label,
-    ready: 'status' in account ? account.status === 'ready' : true,
-    isDefault: defaults?.account === account.id,
+  const accounts: ExtraAccountSummary[] = (summaries ?? []).map(({ id, label, ready }) => ({
+    id,
+    label,
+    ready,
+    isDefault: defaults?.account === id,
   }))
 
   // Accounts present on entry were not added here.
@@ -73,30 +55,22 @@ export function useExtraAccounts(
   }, [options.adoptAsDefault, defaults, firstAdded, updateDefault])
 
   const [openedId, setOpenedId] = useState<string | null>(null)
-  const codexOpened: CodexAccount | null = agent === 'codex' ? (codex.data?.accounts.find((account) => account.id === openedId) ?? null) : null
-  const grokOpened: GrokAccount | null = agent === 'grok' ? (grok.data?.accounts.find((account) => account.id === openedId) ?? null) : null
-
-  const copilotOpened: CopilotAccount | null = agent === 'copilot' ? (copilot.data?.accounts.find((account) => account.id === openedId) ?? null) : null
-  const antigravityOpened: AntigravityAccount | null = agent === 'antigravity' ? (antigravity.data?.accounts.find((account) => account.id === openedId) ?? null) : null
+  const home: HomeAccountAgent | null = agent === 'claude' ? null : agent
+  const opened = home ? (raw?.find((account): account is HomeAccount => account.id === openedId && 'status' in account) ?? null) : null
 
   const begin = () => {
-    if (agent === 'antigravity') createAntigravity.mutate({ label: options.defaultLabel }, { onSuccess: (account) => setOpenedId(account.id) })
-    if (agent === 'codex') createCodex.mutate({ label: options.defaultLabel }, { onSuccess: (account) => setOpenedId(account.id) })
-    if (agent === 'grok') createGrok.mutate({ label: options.defaultLabel }, { onSuccess: (account) => setOpenedId(account.id) })
-    if (agent === 'copilot') createCopilot.mutate({ label: options.defaultLabel }, { onSuccess: (account) => setOpenedId(account.id) })
+    if (home) create.mutate({ agent: home, label: options.defaultLabel }, { onSuccess: (account) => setOpenedId(account.id) })
   }
 
   return {
     accounts,
     /** Account added on this screen once connected, otherwise null. */
     firstAdded,
-    codexOpened,
-    grokOpened,
-    antigravityOpened,
-    copilotOpened,
+    /** The account being signed in, with its CLI, for `LoginControls`. Never a Claude account. */
+    opened: home && opened ? { agent: home, account: opened } : null,
     /** Create the account to connect. Claude uses its own form. */
     begin,
-    creating: createCodex.isPending || createGrok.isPending || createAntigravity.isPending || createCopilot.isPending,
+    creating: create.isPending,
     close: () => setOpenedId(null),
   }
 }

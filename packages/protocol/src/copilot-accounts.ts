@@ -39,7 +39,3 @@ export interface CopilotLoginStatusDto {
   userCode: string | null
   error: string | null
 }
-
-export interface CopilotAccountListDto {
-  accounts: CopilotAccount[]
-}
