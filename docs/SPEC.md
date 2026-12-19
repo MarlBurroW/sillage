@@ -96,9 +96,10 @@ Client stores latest received `seq`; on reconnect it sends this cursor and
 receives the delta. UI never needs to guess what it missed.
 
 Gaps, stated once: the stored journal has none. `seq` runs from 1, every write
-(append, import batch, fork copy, which renumbers from 1) takes `last_seq + 1`
-onward in the transaction that inserts the rows, so `last_seq` is also the
-number of events, and no code deletes a single event. The only removal is a
+(append, import batch) takes `last_seq + 1` onward in the transaction that
+inserts the rows, so `last_seq` is also the number of events, and no code
+deletes a single event. A fork copy renumbers from 1 in slices written before
+its conversation exists, which then appears with `last_seq` at their count. The only removal is a
 whole journal: the retention deletes an archived one from its start, in
 batches, then the conversation itself. What a client receives may skip
 numbers, though: replay pages leave out superseded events and merge text
@@ -2511,8 +2512,13 @@ Two constraints from trials:
   granularity therefore **turn**, matching navigation ruler.
 
 New conversation journal copies original through cut; otherwise forked thread
-would be empty while agent remembers (I2). Codex fork does not roll back disk
-changes; explain this limit to users instead of making them guess.
+would be empty while agent remembers (I2). The copy runs in slices, each its own
+short transaction, so a long journal does not hold the daemon still; the
+conversation row is written in the transaction that ends it, so lists, search
+and readers see the fork whole or not at all. A copy that fails or is stopped
+removes what it wrote, and the next start removes what a killed one left.
+Codex fork does not roll back disk changes; explain this limit to users instead
+of making them guess.
 
 **Batch 6: tools side panel.** Unspecified work. Git-colored explorer, tabbed editing,
 terminals, agent change history. Batch 5 terminal already ready (section 10).

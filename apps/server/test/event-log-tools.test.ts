@@ -71,7 +71,7 @@ test('imports reach the conversation\'s own subscribers but never the cross-conv
   }
 })
 
-test('stored seq runs from 1 without gaps through appends, imports, failed writes and forks', () => {
+test('stored seq runs from 1 without gaps through appends, imports, failed writes and forks', async () => {
   const { db, sqlite } = openDatabase(':memory:')
   try {
     runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
@@ -98,7 +98,7 @@ test('stored seq runs from 1 without gaps through appends, imports, failed write
     // A fork's copy is numbered by position, not copied: even from a source missing its first rows
     // (the retention deletes a journal from its start), it runs from 1 and its last number counts it.
     db.delete(events).where(and(eq(events.conversationId, 'c'), eq(events.seq, 1))).run()
-    assert.equal(log.copyThrough('c', 'fork', 3), 2)
+    assert.equal(await log.copyThrough('c', 'fork', 3), 2)
     assert.deepEqual(stored('fork'), [1, 2])
     assert.equal(lastSeq('fork'), 2)
   } finally {

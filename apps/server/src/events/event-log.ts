@@ -1,15 +1,21 @@
 import { ThreadProjection } from './thread-projection.js'
 import { EventEmitter } from 'node:events'
-import { and, asc, desc, eq, gt, inArray, lte, notInArray, sql } from 'drizzle-orm'
+import { setTimeout as delay } from 'node:timers/promises'
+import { and, asc, desc, eq, gt, inArray, like, lte, notInArray, sql } from 'drizzle-orm'
 import type { SQLiteUpdateSetSource } from 'drizzle-orm/sqlite-core'
-import { LIFECYCLE_EVENT_TYPES, conversationPaths, conversations, events, journalMedia, lifecycleEvents, writeTransaction, type Db, type Tx } from '@sillage/db'
+import {
+  LIFECYCLE_EVENT_TYPES, appSettings, conversationPaths, conversations, events, journalMedia, lifecycleEvents, withoutForeignKeys, writeTransaction,
+  type Db, type Tx,
+} from '@sillage/db'
 import {
   sillageEventSchema,
   type BackgroundTask,
   type JournalEntry,
   type SillageEvent,
 } from '@sillage/protocol'
-import { indexConversation, indexMessage } from '../search/search-index.js'
+import { dropConversation, indexMessage, indexRange } from '../search/search-index.js'
+import { DomainError, conflict } from '../errors.js'
+import { settlesWithin, STOP_WAIT_MS } from '../lifecycle/registry.js'
 import {
   advanceIndex,
   emptySupersessionIndex,
@@ -23,7 +29,7 @@ import { touchedPaths } from './touched-paths.js'
 import { restoreMedia, type JournalMedia } from './journal-media.js'
 import { messageExcerpt, plainExcerpt } from '../conversations/excerpt.js'
 
-/** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. Stored `seq` runs from 1 without gaps: every write below takes `lastSeq + 1` onward in the transaction that inserts the rows, and nothing deletes a single event. Replay pages may skip numbers (superseded events left out, deltas merged), so readers ask for `seq > cursor` and never assume increments. */
+/** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. Stored `seq` runs from 1 without gaps: every write below takes `lastSeq + 1` onward in the transaction that inserts the rows (a fork's copy numbers its slices from 1 before its row exists, which appears with their count), and nothing deletes a single event. Replay pages may skip numbers (superseded events left out, deltas merged), so readers ask for `seq > cursor` and never assume increments. */
 function isLifecycle(type: string): boolean {
   return (LIFECYCLE_EVENT_TYPES as readonly string[]).includes(type)
 }
@@ -129,6 +135,9 @@ export class EventLog {
   private readonly bus = new EventEmitter()
   private readonly indexWeights = new WeakMap<SupersessionIndex, { seq: number; bytes: number }>()
   private readonly supersession = new Map<string, SupersessionIndex>()
+  /** Fork copies in progress, which a stop waits for (`stopCopies`). */
+  private readonly copies = new Set<Promise<number>>()
+  private readonly stopping = new AbortController()
 
   /** Without `media`, images stay inline: tests and one-off tools read and write journals as stored. */
   constructor(private readonly db: Db, readonly media?: JournalMedia) {
@@ -632,51 +641,128 @@ export class EventLog {
   }
 
   /**
-   * Copies journal prefixes into forked conversations. Copy `raw` too because later forks need transcript identifiers (invariant I3). Renumber `seq` from 1 for the new conversation. Without this copy, displayed forks would be empty while agents remember history, violating invariant I2.
+   * Copies a journal prefix into a fork. Copy `raw` too because later forks need transcript identifiers (invariant I3). Renumber `seq` from 1 for the new conversation. Without this copy, displayed forks would be empty while agents remember history, violating invariant I2.
    *
-   * The copy stays inside SQLite: forks are made of long conversations, whose prefix can outweigh the daemon heap, and reading it into JavaScript aborted the process. Pass `tx` to make the copy part of the caller's fork transaction.
+   * The copy stays inside SQLite: forks are made of long conversations, whose prefix can outweigh the daemon heap, and reading it into JavaScript aborted the process. It runs in slices bounded in rows and bytes, each its own short transaction, with the event loop free in between: as one transaction, an 849 MB journal held the daemon still for 6.5 s and grew the WAL by as much (card 331).
+   *
+   * No reader may see the copy half done, so the fork's row does not exist until the copy is complete: `reveal` writes it in the transaction that ends the copy, which also sets the columns `append` keeps up to date. Every reader reaches a journal through its conversation (lists, search, the hub, the MCP server), so rows without one stay out of sight; the foreign key forbids them, and slices are written with it unchecked. A record in `app_settings`, written before the first slice and removed with the last row, lets a failure, a stop or the next start (`discardUnfinishedCopies`) remove them. Without `reveal`, the target's row exists already (tests).
+   *
+   * The cut is fixed when the copy starts: what the source journals meanwhile comes after it.
    */
-  copyThrough(fromConversationId: string, toConversationId: string, throughSeq: number, tx?: Tx): number {
-    const copy = (run: Tx) => {
-      run.run(sql`INSERT INTO ${events} (conversation_id, seq, ts, type, payload, raw, raw_format)
-        SELECT ${toConversationId}, row_number() OVER (ORDER BY seq), ts, type, payload, raw, raw_format
-        FROM ${events}
-        WHERE conversation_id = ${fromConversationId} AND seq <= ${throughSeq}
-        ORDER BY seq`)
+  async copyThrough(
+    fromConversationId: string,
+    toConversationId: string,
+    throughSeq: number,
+    options: { reveal?: (tx: Tx) => void; slice?: CopySlice } = {},
+  ): Promise<number> {
+    if (this.stopping.signal.aborted) throw copyInterrupted()
+    const copy = this.copy(fromConversationId, toConversationId, throughSeq, options.reveal, options.slice ?? COPY_SLICE)
+    this.copies.add(copy)
+    try {
+      return await copy
+    } finally {
+      this.copies.delete(copy)
+    }
+  }
+
+  /** Stops the copies in progress at their next slice and waits, `STOP_WAIT_MS` at most, for them to remove what they wrote. Later copies are refused. */
+  async stopCopies(): Promise<void> {
+    this.stopping.abort()
+    if (this.copies.size > 0) await settlesWithin(Promise.allSettled([...this.copies]), STOP_WAIT_MS)
+  }
+
+  private async copy(from: string, to: string, throughSeq: number, reveal: ((tx: Tx) => void) | undefined, slice: CopySlice): Promise<number> {
+    const record = COPY_RECORD + to
+    const start = writeTransaction(this.db, (tx) => {
+      const source = tx.select({ moved: conversations.journalMediaMoved }).from(conversations).where(eq(conversations.id, from)).get()
+      if (!source) throw sourceChanged()
+      // A failure deletes every row the target holds: they must all be the copy's.
+      if (tx.get(sql`SELECT 1 FROM ${events} WHERE conversation_id = ${to} LIMIT 1`)) throw new Error(`Journal ${to} is not empty: a copy cannot start there.`)
+      tx.insert(appSettings).values({ key: record, value: JSON.stringify({ from, throughSeq }), updatedAt: Date.now() }).run()
+      return {
+        // Read now rather than at the end: images the background migration moves out of the source
+        // meanwhile may already be copied inline, and a fork marked moved would keep them so.
+        moved: source.moved,
+        expected: tx.get<{ count: number }>(sql`SELECT count(*) AS count FROM ${events} WHERE conversation_id = ${from} AND seq <= ${throughSeq}`)?.count ?? 0,
+      }
+    })
+
+    const progress = { cursor: 0, copied: 0, bytes: 0, notable: 0 }
+    try {
+      for (;;) {
+        const step = this.copySlice(from, to, throughSeq, slice, progress.cursor, progress.copied)
+        if (!step) break
+        progress.cursor = step.last
+        progress.copied += step.rows
+        progress.bytes += step.bytes
+        progress.notable = step.notable ?? progress.notable
+        // Inside the daemon: let requests through between slices.
+        await delay(5)
+        if (this.stopping.signal.aborted) throw copyInterrupted()
+      }
+
+      writeTransaction(this.db, (tx) => {
+        // A source deleted meanwhile took its image references with it; one the retention deletes
+        // from its start may have lost rows before they were copied.
+        const source = tx.select({ id: conversations.id }).from(conversations).where(eq(conversations.id, from)).get()
+        if (!source || progress.copied !== start.expected) throw sourceChanged()
+        reveal?.(tx)
+
+        // The copy shares the source's image files: it references them too, so deleting the source
+        // keeps them, and it inherits whether inline images remain for the background migration.
+        tx.run(sql`INSERT OR IGNORE INTO ${journalMedia} (conversation_id, hash)
+          SELECT ${to}, hash FROM ${journalMedia} WHERE conversation_id = ${from}`)
+
+        // The columns `append` keeps up to date come from the copied prefix, not the source row the
+        // fork was spread from: the source's latest notable seq, past the cut, would keep the fork
+        // unread until its own journal grew that long, and its excerpt would quote a message the
+        // fork does not hold.
+        tx.update(conversations)
+          .set({
+            lastSeq: progress.copied, journalBytes: progress.bytes, turnCount: TURN_COUNT, journalMediaMoved: start.moved,
+            lastNotableSeq: progress.notable, ...copiedExcerpt(tx, to),
+          })
+          .where(eq(conversations.id, to))
+          .run()
+        tx.delete(appSettings).where(eq(appSettings.key, record)).run()
+      })
+      return progress.copied
+    } catch (err) {
+      // Cut short by the database closing, the cleanup leaves the record: the next start ends it.
+      await discardCopy(this.db, to).catch(() => undefined)
+      throw err
+    }
+  }
+
+  /**
+   * Copies the source rows after `cursor`, `slice.rows` at most and `slice.bytes` stored bytes at
+   * most (one row at least, whatever it weighs), as the target's rows after `copied`. Null once
+   * nothing is left before the cut.
+   */
+  private copySlice(from: string, to: string, throughSeq: number, slice: CopySlice, cursor: number, copied: number) {
+    return withoutForeignKeys(this.db, () => writeTransaction(this.db, (tx) => {
       // `octet_length` measures stored UTF-8 like `byteSize`, without reading bodies into the heap.
-      const copied = run.get<{ count: number; bytes: number }>(sql`SELECT count(*) AS count,
-          coalesce(sum(octet_length(payload) + coalesce(octet_length(raw), 0)), 0) AS bytes
-        FROM ${events} WHERE conversation_id = ${toConversationId}`)
-      const count = copied?.count ?? 0
+      const plan = tx.get<{ rows: number; last: number | null; bytes: number | null }>(sql`
+        SELECT count(*) AS rows, max(seq) AS last, sum(size) AS bytes FROM (
+          SELECT seq, size, sum(size) OVER (ORDER BY seq) AS running, row_number() OVER (ORDER BY seq) AS position FROM (
+            SELECT seq, octet_length(payload) + coalesce(octet_length(raw), 0) AS size FROM ${events}
+            WHERE conversation_id = ${from} AND seq > ${cursor} AND seq <= ${throughSeq}
+            ORDER BY seq LIMIT ${slice.rows}))
+        WHERE position = 1 OR running <= ${slice.bytes}`)
+      if (!plan?.last) return null
 
-      // The copy shares the source's image files: it references them too, so deleting the source
-      // keeps them, and it inherits whether inline images remain for the background migration.
-      run.run(sql`INSERT OR IGNORE INTO ${journalMedia} (conversation_id, hash)
-        SELECT ${toConversationId}, hash FROM ${journalMedia} WHERE conversation_id = ${fromConversationId}`)
-      const moved = run.select({ moved: conversations.journalMediaMoved }).from(conversations)
-        .where(eq(conversations.id, fromConversationId)).get()?.moved ?? true
-
+      const rows = tx.run(sql`INSERT INTO ${events} (conversation_id, seq, ts, type, payload, raw, raw_format)
+        SELECT ${to}, ${copied} + row_number() OVER (ORDER BY seq), ts, type, payload, raw, raw_format
+        FROM ${events}
+        WHERE conversation_id = ${from} AND seq > ${cursor} AND seq <= ${plan.last}
+        ORDER BY seq`).changes
       // Copying bypasses `append`: without this line, forks would remain
       // unfindable in search despite retaining complete thread contents.
-      indexConversation(run, toConversationId)
-
-      // The columns `append` keeps up to date come from the copied prefix, not the source row the
-      // fork was spread from: the source's latest notable seq, past the cut, would keep the fork
-      // unread until its own journal grew that long, and its excerpt would quote a message the
-      // fork does not hold.
-      const notable = run.get<{ seq: number | null }>(sql`SELECT max(seq) AS seq FROM ${events}
-        WHERE conversation_id = ${toConversationId} AND ${inArray(events.type, [...NOTABLE])}`)
-
-      run.update(conversations)
-        .set({
-          lastSeq: count, journalBytes: copied?.bytes ?? 0, turnCount: TURN_COUNT, journalMediaMoved: moved,
-          lastNotableSeq: notable?.seq ?? 0, ...copiedExcerpt(run, toConversationId),
-        })
-        .where(eq(conversations.id, toConversationId))
-        .run()
-      return count
-    }
-    return tx ? copy(tx) : writeTransaction(this.db, copy)
+      indexRange(tx, to, copied, copied + rows)
+      const notable = tx.get<{ seq: number | null }>(sql`SELECT max(seq) AS seq FROM ${events}
+        WHERE conversation_id = ${to} AND seq > ${copied} AND ${inArray(events.type, [...NOTABLE])}`)
+      return { last: plan.last, rows, bytes: plan.bytes ?? 0, notable: notable?.seq ?? null }
+    }))
   }
 
   /** Latest native payload of a given type through `throughSeq`. Claude forks use transcript cut-point identifiers available only in `raw`. `topLevelOnly` excludes subagent events carrying `parentToolCallId`: their sidechain raw entries target different files. Legacy events without the field remain included. */
@@ -855,6 +941,63 @@ export class EventLog {
 
 /** Bus channel for cross-conversation subscribers, unreachable by conversation IDs. */
 const ALL_EVENTS = Symbol('all-events')
+
+/** Bounds of one transaction of a fork's copy. */
+export interface CopySlice { rows: number; bytes: number }
+
+/**
+ * About 30 ms each on marldev (up to 55 while it was busy), measured on a 300 MB synthetic
+ * journal of 84,000 rows (card 331): the longest wait 60 to 170 ms where one transaction held
+ * requests for the whole copy (1.8 to 2.2 s), the WAL at 8 MB instead of 319. The copy takes 3.3
+ * to 5.8 s instead of about 2, mostly in commits: halving both bounds gave 13 ms slices but no
+ * shorter worst wait, for 5.3 to 5.9 s. The byte bound keeps a run of large tool outputs to the
+ * same time.
+ */
+const COPY_SLICE: CopySlice = { rows: 1000, bytes: 4 * 1024 * 1024 }
+
+/** `app_settings` key of a fork copy in progress, followed by the fork's id. */
+const COPY_RECORD = 'forkCopy:'
+
+/** Rows a cleanup deletes per transaction, as the retention does. */
+const DISCARD_ROWS = 1000
+
+const copyInterrupted = () => new DomainError('fork_interrupted', 'Sillage stopped while copying the fork: nothing was created. Fork again once it is back.', { status: 503 })
+const sourceChanged = () => conflict('fork_source_changed', 'The conversation was deleted while it was being forked: nothing was created.')
+
+/** Deletes one batch of what a copy wrote; the last takes the search rows and the record with it. Whether rows remain. */
+function discardBatch(db: Db, conversationId: string): boolean {
+  return writeTransaction(db, (tx) => {
+    const last = tx.get<{ seq: number } | undefined>(sql`SELECT seq FROM ${events} WHERE conversation_id = ${conversationId}
+      ORDER BY seq LIMIT 1 OFFSET ${DISCARD_ROWS}`)
+    if (last) {
+      tx.run(sql`DELETE FROM ${events} WHERE conversation_id = ${conversationId} AND seq <= ${last.seq}`)
+      return true
+    }
+    tx.run(sql`DELETE FROM ${events} WHERE conversation_id = ${conversationId}`)
+    dropConversation(tx, conversationId)
+    tx.delete(appSettings).where(eq(appSettings.key, COPY_RECORD + conversationId)).run()
+    return false
+  })
+}
+
+/** Removes what an unfinished copy wrote, in small transactions like the retention's deletes. */
+async function discardCopy(db: Db, conversationId: string): Promise<void> {
+  while (discardBatch(db, conversationId)) await delay(5)
+}
+
+/**
+ * Removes what the copies the previous process left unfinished wrote: killed mid-copy, or stopped
+ * before their cleanup ended. At startup, before anything reads journals across conversations
+ * (backfills, restart recovery), none of which expects rows without a conversation. Returns how
+ * many copies it removed.
+ */
+export function discardUnfinishedCopies(db: Db): number {
+  const records = db.select({ key: appSettings.key }).from(appSettings).where(like(appSettings.key, `${COPY_RECORD}%`)).all()
+  for (const { key } of records) {
+    while (discardBatch(db, key.slice(COPY_RECORD.length))) { /* until the last batch */ }
+  }
+  return records.length
+}
 
 /**
  * Conversation-row columns that follow from one journaled event: model, context window, cost and

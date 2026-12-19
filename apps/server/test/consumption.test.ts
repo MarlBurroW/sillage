@@ -208,7 +208,7 @@ test('history is read once from the journals, forks do not count twice and Claud
     { ts: 20, event: completed(1, 1, 0, 0, 1), raw: { type: 'result', total_cost_usd: 1, modelUsage: { main: counters(10, 20, 1) } } },
     { ts: 30, event: completed(1, 1, 0, 0, 3), raw: { type: 'result', total_cost_usd: 3, modelUsage: { main: counters(30, 60, 3) } } },
   ])
-  log.copyThrough('source', 'fork', 3)
+  await log.copyThrough('source', 'fork', 3)
   log.appendBatch('fork', [{ ts: 40, event: completed(1, 1, 0, 0, 0.5), raw: { type: 'result', total_cost_usd: 0.5, modelUsage: { main: counters(4, 5, 0.5) } } }])
   log.appendBatch('codex', [{ ts: 50, event: completed(8, 9) }, { ts: 60, event: completed(0, 0) },
     { ts: 70, event: { type: 'usage.consumed', model: 'gpt-6-luna', costUsd: 0, inputTokens: 6, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 } }])
@@ -365,7 +365,7 @@ test('Codex sub-agents are read back once from their rollouts, before live recor
   conversation(db, 'fork', 'codex', { createdAt: 2, model: 'gpt-6-astra' })
   const spawned = (thread: string): SillageEvent => ({ type: 'tool.started', toolCallId: `codex-agent-${thread}-${crypto.randomUUID()}`, name: 'Agent', input: {}, parentToolCallId: null })
   log.appendBatch('source', [{ ts: 10, event: completed(10, 1) }, { ts: 20, event: spawned(child) }, { ts: 30, event: spawned(child) }, { ts: 40, event: spawned('01a1f43d-0000-7000-8000-000000000000') }])
-  log.copyThrough('source', 'fork', 4)
+  await log.copyThrough('source', 'fork', 4)
 
   await new TurnUsageRecorder(db, home).importHistory()
   const rows = db.select().from(turnUsage).where(eq(turnUsage.model, 'gpt-6-luna')).all()
