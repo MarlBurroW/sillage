@@ -51,7 +51,8 @@ installs the ones you use from the UI, into the `data` volume, so they survive
 pod replacement. You then authenticate them from inside the pod
 (`kubectl exec -it ... -- bash`); the `home` volume keeps their credentials
 (`~/.claude`, `~/.codex`, `~/.local/share/opencode`, where OpenCode also keeps its
-sessions, and `~/.grok` for Grok Build) across restarts.
+sessions, `~/.grok` for Grok Build, `~/.copilot` for GitHub Copilot and `~/.gemini`
+for Antigravity) across restarts.
 
 **The agents' browsers need user namespaces.** They are off by default (**Settings ›
 Agent tools**), and install like the CLIs. Chromium opens pages in a sandbox made of

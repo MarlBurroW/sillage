@@ -2,12 +2,13 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { linksTo, linkTo } from '../platform/links.js'
+import { CLI_HOME_DIRS } from '../agents/cli-homes.js'
 
 /** Additional account `GROK_HOME`, following `CodexAccountHomes`. One directory per account with only account-specific entries real; symlink the user's other home entries. Grok shares configuration, skills, memory and especially `sessions/`, permitting resume regardless of the originating account. Refresh links every launch so newly created user-home entries reach existing accounts. Grok-created account-local entries such as logs remain local. */
 
 /** Server `$GROK_HOME`, falling back to `~/.grok`, holding CLI authentication. */
 export function userGrokHome(): string {
-  return process.env.GROK_HOME || join(homedir(), '.grok')
+  return process.env.GROK_HOME || join(homedir(), CLI_HOME_DIRS.grok)
 }
 
 /** Account-specific entries: authentication and authentication-dependent caches (model catalogs, remote settings) varying between subscriptions. */

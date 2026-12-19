@@ -3,6 +3,7 @@ import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { MEMORY_INDEX_FILE, memoryFileSchema, type MemoryFileDto } from '@sillage/protocol'
+import { CLI_HOME_DIRS } from '../agents/cli-homes.js'
 
 /** Agent memory, one directory per project under `<data>/memory/projects/<id>`. Uses Claude Code's native automatic-memory format, supplied via `autoMemoryDirectory` (probed on Claude Code 2.1.286: writes require no permission, like its default directory). Scope by project rather than working directory so worktrees share learning. MCP also writes Codex notes (`write_memory` in `mcp/sillage-mcp.mjs`); both implementations must agree on filenames and index maintenance. */
 
@@ -18,7 +19,7 @@ export function projectMemoryDir(root: string, projectId: string): string {
 
 /** Claude Code's native memory directory for a working directory: replace each nonalphanumeric path character with a hyphen. */
 export function claudeNativeMemoryDir(cwd: string): string {
-  const config = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
+  const config = process.env.CLAUDE_CONFIG_DIR || join(homedir(), CLI_HOME_DIRS.claude)
   return join(config, 'projects', cwd.replace(/[^A-Za-z0-9]/g, '-'), 'memory')
 }
 

@@ -78,8 +78,9 @@ storage:
 
   # Container $HOME, where agent CLIs write credentials (~/.claude, ~/.codex,
   # ~/.local/share/opencode, where OpenCode also keeps sessions, ~/.grok for Grok
-  # Build). A Secret is unsuitable: CLIs rewrite files on token refresh and
-  # need writable volumes. See README for bootstrapping.
+  # Build, ~/.copilot for GitHub Copilot, ~/.gemini for Antigravity). Copilot and
+  # Grok keep their sessions there too. A Secret is unsuitable: CLIs rewrite files
+  # on token refresh and need writable volumes. See README for bootstrapping.
   home:
     enabled: true
     storageClass: ""

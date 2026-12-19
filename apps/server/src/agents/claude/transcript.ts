@@ -6,6 +6,7 @@ import { editedPath } from './file-edits.js'
 import { advisorIterations } from './advisor.js'
 import { assistantPart, compactTrigger, toolResult } from './translate.js'
 import { TranscriptReader } from './transcript-reader.js'
+import { CLI_HOME_DIRS } from '../cli-homes.js'
 
 /**
  * Read/translate Claude Code session transcripts.
@@ -49,7 +50,7 @@ export interface TranscriptEntry {
  * listSessions/getSessionInfo but no transcript reader, hence this resolution.
  */
 export function transcriptPath(cwd: string, sessionId: string): string {
-  const configDir = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude')
+  const configDir = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), CLI_HOME_DIRS.claude)
   const slug = cwd.replace(/[^a-zA-Z0-9]/g, '-')
   return join(configDir, 'projects', slug, `${sessionId}.jsonl`)
 }
