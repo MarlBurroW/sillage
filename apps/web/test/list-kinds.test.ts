@@ -16,10 +16,11 @@ test('a change named by its kind rereads the views that show that data, and only
   assert.deepEqual(listFamilies(['topics']), [queryKeys.topics.root()])
   assert.deepEqual(listFamilies(['schedules']), [queryKeys.schedules.root()])
   assert.deepEqual(listFamilies(['actions']), [queryKeys.actions.root()])
-  // Cards list their sessions and projects count them: a session's change reaches both.
+  // Cards list their sessions and projects count them: a session's change reaches both, and the
+  // tags, which name the session that created them by its current title.
   assert.deepEqual(listFamilies(['conversations']), [
     queryKeys.conversations.root(), queryKeys.conversation.root(), queryKeys.worktreeStatus.root(),
-    queryKeys.cards.root(), queryKeys.projects.root(),
+    queryKeys.cards.root(), queryKeys.cardTags.root(), queryKeys.projects.root(),
   ])
   // Sessions name their card and projects count cards per column.
   assert.deepEqual(listFamilies(['cards']), [

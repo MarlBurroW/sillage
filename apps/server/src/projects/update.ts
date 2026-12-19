@@ -59,8 +59,9 @@ export async function updateProject(
     tx.update(projects).set(patch).where(eq(projects.id, project.id)).run()
   })
   // Sharing or unsharing changes everything a member can read in the project: its sessions,
-  // cards, topics, schedules and actions, not only the project row.
-  events.listsChanged(patch.visibility !== undefined && patch.visibility !== project.visibility
-    ? { reach: 'shared' }
-    : { reach: 'shared', kinds: ['projects'] })
+  // cards, topics, schedules and actions, not only the project row. A new main folder changes
+  // what its worktrees and file views show, which no kind names.
+  const visibility = patch.visibility !== undefined && patch.visibility !== project.visibility
+  const folder = patch.workspacePath !== undefined && !samePath(patch.workspacePath, project.workspacePath)
+  events.listsChanged(visibility || folder ? { reach: 'shared' } : { reach: 'shared', kinds: ['projects'] })
 }

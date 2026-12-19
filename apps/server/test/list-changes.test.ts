@@ -290,6 +290,9 @@ test('project changes announce once from the function that makes them, whichever
   await expectChanges(h, 'reorder', () => ok(inject('POST', '/api/projects/order', { ids: [project] })), [PROJECTS])
   await expectChanges(h, 'rename', () => ok(inject('PATCH', `/api/projects/${project}`, { name: 'Renamed' })), [PROJECTS])
   await expectChanges(h, 'share', () => ok(inject('PATCH', `/api/projects/${project}`, { visibility: 'shared' })), [EVERYTHING])
+  // Worktrees, their status and the file views all follow the main folder.
+  await expectChanges(h, 'change the main folder', async () => ok(inject('PATCH', `/api/projects/${project}`, { workspacePath: await directory('moved') })), [EVERYTHING])
+  await expectChanges(h, 'save the same main folder', () => ok(inject('PATCH', `/api/projects/${project}`, { workspacePath: join(h.dir, 'moved') })), [PROJECTS])
   await expectChanges(h, 'an edit refused', () => ok(inject('PATCH', '/api/projects/shared', { name: 'Mine' }, 'member'), 403), [])
   await expectChanges(h, 'pin', () => ok(inject('PUT', '/api/projects/shared/pin', undefined, 'member')), [
     { reach: 'personal', userId: 'member', kinds: ['projects'] },

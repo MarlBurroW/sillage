@@ -14,6 +14,8 @@ const FAMILIES: Record<ListKind, readonly QueryKey[]> = {
     queryKeys.conversation.root(),
     queryKeys.worktreeStatus.root(),
     queryKeys.cards.root(),
+    // A tag names the session that created it by its current title, or not at all once deleted.
+    queryKeys.cardTags.root(),
     queryKeys.projects.root(),
   ],
   projects: [queryKeys.projects.root()],
