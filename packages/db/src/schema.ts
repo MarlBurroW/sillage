@@ -1613,6 +1613,13 @@ export const claudeTranscriptCursors = sqliteTable('claude_transcript_cursors', 
   state: text('state').notNull(),
 })
 
+/**
+ * Unused since card 331: it doubled the journal's `permission.*` events, and what is pending is now
+ * read from the journal (`EventLog.openPrompts`), like questions, plans and elicitations. Kept
+ * declared, like the tables of the first browser extension above, because the releases before it
+ * still write it: dropping it would break permission requests on an automatic rollback. A later
+ * release drops it once rolling back past card 331 is moot.
+ */
 export const permissionRequests = sqliteTable(
   'permission_requests',
   {
@@ -1620,7 +1627,7 @@ export const permissionRequests = sqliteTable(
     conversationId: text('conversation_id')
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
-    /** Position of the associated `permission.requested` event in the journal. */
+    /** A guess (`lastSeq + 1` before the event was written) that nothing ever read. */
     seq: integer('seq').notNull(),
     toolName: text('tool_name').notNull(),
     input: text('input').notNull(),
@@ -2328,7 +2335,6 @@ export type CardIssueRow = typeof cardIssues.$inferSelect
 export type SessionMessageRow = typeof sessionMessages.$inferSelect
 export type AgentRequestRow = typeof agentRequests.$inferSelect
 export type SessionWatchRow = typeof sessionWatches.$inferSelect
-export type PermissionRequestRow = typeof permissionRequests.$inferSelect
 export type McpServerRow = typeof mcpServers.$inferSelect
 export type McpOAuthConnectionRow = typeof mcpOAuthConnections.$inferSelect
 export type SkillSourceRow = typeof skillSources.$inferSelect

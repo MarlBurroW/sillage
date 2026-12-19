@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
-import { attachments, conversations, messageDeliveries, openDatabase, permissionRequests, runMigrations, users } from '@sillage/db'
+import { attachments, conversations, messageDeliveries, openDatabase, runMigrations, users } from '@sillage/db'
 import { defaultConfigFor, type ConversationStatus, type SillageEvent } from '@sillage/protocol'
 import type { AgentRunner, RunnerContext } from '../src/agents/types.js'
 import type { RunnerPool } from '../src/sessions/runner-pool.js'
@@ -122,7 +122,6 @@ test('restart recovery interrupts open turns, closes what they left open, and sp
   h.log.append('run', { type: 'message.queued', queueId: 'q1', text: 'later', attachmentCount: 0 })
   h.log.append('run', { type: 'background.updated', tasks: [task] })
   h.log.append('wait', { type: 'permission.requested', requestId: 'p1', toolName: 'Bash', input: { command: 'ls' }, suggestions: [] })
-  h.db.insert(permissionRequests).values({ id: 'p1', conversationId: 'wait', seq: 1, toolName: 'Bash', input: '{}', status: 'pending', decisionScope: null, decidedBy: null, createdAt: 1, decidedAt: null }).run()
   h.log.append('bg', { type: 'background.updated', tasks: [task] })
   h.db.update(conversations).set({ backgroundCount: 1 }).where(eq(conversations.id, 'bg')).run()
 
@@ -136,7 +135,6 @@ test('restart recovery interrupts open turns, closes what they left open, and sp
   assert.ok(h.events('run').some((event) => event.type === 'message.dequeued' && event.queueId === 'q1' && event.reason === 'expired'))
   assert.ok(h.events('run').some((event) => event.type === 'task.completed' && event.taskId === 'dev-server'))
   assert.ok(h.events('wait').some((event) => event.type === 'permission.resolved' && event.decision === 'expired'))
-  assert.equal(h.db.select().from(permissionRequests).get()?.status, 'expired')
 
   // The dev server died with the daemon, but its conversation was not interrupted mid-turn.
   assert.equal(h.row('bg').status, 'idle')

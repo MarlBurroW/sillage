@@ -23,7 +23,7 @@ function runner(model: string) {
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
     resolveMcpServers: () => ({ servers: [], failures: [] }), skillRoots: () => [],
     emit: (event) => events.push(event), setStatus: () => {}, setAgentSessionId: () => {},
-    updateConfig: () => {}, openPermissionRequest: () => 'permission', closePermissionRequest: () => {},
+    updateConfig: () => {},
   }
   const instance = new ClaudeRunner(ctx)
   const translate = (message: Record<string, unknown>) =>

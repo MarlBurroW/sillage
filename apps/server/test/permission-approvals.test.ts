@@ -19,10 +19,7 @@ test('a permission card offers only the approvals the CLI listed', () => {
 
 test('a scope the request did not offer is recorded and applied as once', async () => {
   const events: SillageEvent[] = []
-  const closed: PermissionDecision[] = []
   const interactions = new PendingInteractions({
-    openPermissionRequest: () => `p${events.length}`,
-    closePermissionRequest: (_id: string, decision: PermissionDecision) => closed.push(decision),
     setStatus() {},
     emit: (event: SillageEvent) => events.push(event),
   } as unknown as RunnerContext)
@@ -37,7 +34,6 @@ test('a scope the request did not offer is recorded and applied as once', async 
   const narrow = ask([option('allow-once', 'once', 'allow'), option('deny', 'once', 'deny')])
   assert.ok(interactions.resolvePermission(narrow.id, session))
   assert.equal((await narrow.answered)?.scope, 'once', 'the runner hears what it will apply')
-  assert.equal(closed.at(-1)?.scope, 'once')
   const resolved = events.filter((event) => event.type === 'permission.resolved')
   assert.deepEqual(resolved.at(-1), { type: 'permission.resolved', requestId: narrow.id, decision: 'allowed', scope: 'once', decidedBy: 'me' })
 

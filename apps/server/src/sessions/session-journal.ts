@@ -1,6 +1,6 @@
 import { and, eq, gt, or } from 'drizzle-orm'
 import { statusPatch } from '../conversations/status-change.js'
-import { conversations, messageDeliveries, permissionRequests, type Db } from '@sillage/db'
+import { conversations, messageDeliveries, type Db } from '@sillage/db'
 import type { ConversationMetrics, TurnOutcome } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { conversationMetrics } from '../conversations/metrics.js'
@@ -172,12 +172,6 @@ export function recoverInterrupted(db: Db, log: EventLog): string[] {
   for (const conversationId of log.openAsyncQuestionConversationIds()) {
     expireOpenPrompts(log, conversationId)
   }
-
-  db
-    .update(permissionRequests)
-    .set({ status: 'expired', decidedAt: Date.now() })
-    .where(eq(permissionRequests.status, 'pending'))
-    .run()
 
   // Database counterpart to journal closure above: sidebars read rows,
   // pages read journals, and both must agree.

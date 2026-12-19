@@ -40,7 +40,7 @@ for (const mode of ['manual', 'bypassPermissions'] as const) {
         projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
         resolveMcpServers: () => ({ servers: [builtin], failures: [] }), skillRoots: () => [],
         emit: () => {}, setStatus: () => {}, setAgentSessionId: () => {},
-        updateConfig: () => {}, openPermissionRequest: () => 'permission', closePermissionRequest: () => {},
+        updateConfig: () => {},
       }
       const runner = new ClaudeRunner(ctx)
       t.after(async () => {

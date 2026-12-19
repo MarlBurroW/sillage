@@ -66,8 +66,6 @@ function buildProbe(config: AgentConfig, binary: string, resumeSessionId: string
       sessionId = id
     },
     updateConfig: () => {},
-    openPermissionRequest: () => randomUUID(),
-    closePermissionRequest: () => {},
   }
 
   const runner =

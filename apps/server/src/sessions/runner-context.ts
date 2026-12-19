@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { conversationBrowserProfiles, conversationHandoffs, conversations, permissionRequests, projects, scheduledTasks, users, type ConversationRow, type Db } from '@sillage/db'
+import { conversationBrowserProfiles, conversationHandoffs, conversations, projects, scheduledTasks, users, type ConversationRow, type Db } from '@sillage/db'
 import {
   disabledSillageTools,
   featureOn,
@@ -457,45 +456,6 @@ export class RunnerContextFactory {
 
       // The welcome conversation never asks: Sillage's tools run, the rest is refused.
       ...(conversation.welcome ? { autoPermission: welcomeToolDecision } : {}),
-
-      openPermissionRequest: (toolName, input) => {
-        const id = randomUUID()
-        const current = this.db
-          .select({ lastSeq: conversations.lastSeq })
-          .from(conversations)
-          .where(eq(conversations.id, conversationId))
-          .get()
-
-        this.db
-          .insert(permissionRequests)
-          .values({
-            id,
-            conversationId,
-            seq: (current?.lastSeq ?? 0) + 1,
-            toolName,
-            input: JSON.stringify(input),
-            status: 'pending',
-            decisionScope: null,
-            decidedBy: null,
-            createdAt: Date.now(),
-            decidedAt: null,
-          })
-          .run()
-        return id
-      },
-
-      closePermissionRequest: (requestId, decision) => {
-        this.db
-          .update(permissionRequests)
-          .set({
-            status: decision.decision === 'allowed' ? 'allowed' : 'denied',
-            decisionScope: decision.scope,
-            decidedBy: decision.decidedBy,
-            decidedAt: Date.now(),
-          })
-          .where(eq(permissionRequests.id, requestId))
-          .run()
-      },
     }
   }
 }

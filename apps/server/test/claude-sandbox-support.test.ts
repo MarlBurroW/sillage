@@ -55,7 +55,7 @@ test('a session refused for its sandbox reports a translatable code with the cau
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
     resolveMcpServers: () => ({ servers: [], failures: [] }), skillRoots: () => [],
     emit: (event) => events.push(event), setStatus: () => {}, setAgentSessionId: () => {},
-    updateConfig: () => {}, openPermissionRequest: () => 'permission', closePermissionRequest: () => {},
+    updateConfig: () => {},
   }
   const runner = new ClaudeRunner(ctx)
   t.after(() => runner.stop())

@@ -20,7 +20,6 @@ const runner = new OpencodeRunnerSwitch({
   projectOverview: () => 'The project codename is ZEPHYR-9.', maskedInstructionRoots: () => [], memoryDir: () => null,
   resolveMcpServers: () => ({ servers: [], failures: [] }), skillRoots: () => [],
   setAgentSessionId: (id) => { sessionId = id }, updateConfig: () => {},
-  openPermissionRequest: () => `probe-permission-${events.length}`, closePermissionRequest: () => {},
   setStatus: (status) => { console.log(`status: ${status}`) },
   emit: (event) => {
     events.push(sillageEventSchema.parse(event))

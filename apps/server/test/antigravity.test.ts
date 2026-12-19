@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -32,7 +31,7 @@ async function fixture(t: TestContext, changes: Partial<RunnerContext> = {}) {
   const ctx: RunnerContext = {
     conversationId: 'conversation', cwd: root, binary, config: DEFAULT_ANTIGRAVITY_CONFIG, attachmentsRoot: root, processEnv: { GEMINI_HOME: home }, resumeSessionId: null,
     projectOverview: () => 'Shared instructions and memory', maskedInstructionRoots: () => [], memoryDir: () => null, skillRoots: () => [], resolveMcpServers: () => ({ servers: [], failures: [] }),
-    emit: (event, native) => { sillageEventSchema.parse(event); events.push(event); raw.push(native) }, setStatus: () => {}, setAgentSessionId: () => {}, updateConfig: () => {}, openPermissionRequest: () => randomUUID(), closePermissionRequest: () => {}, ...changes,
+    emit: (event, native) => { sillageEventSchema.parse(event); events.push(event); raw.push(native) }, setStatus: () => {}, setAgentSessionId: () => {}, updateConfig: () => {}, ...changes,
   }
   const runner = new AntigravityRunner(ctx)
   t.after(async () => { await runner.stop(); await rm(root, { recursive: true, force: true }) })

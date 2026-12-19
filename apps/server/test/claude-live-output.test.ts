@@ -117,7 +117,7 @@ function runner(reads: Map<string, BackgroundTaskOutput[]>) {
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
     resolveMcpServers: () => ({ servers: [], failures: [] }), skillRoots: () => [],
     emit: (event) => events.push(event), setStatus: () => {}, setAgentSessionId: () => {},
-    updateConfig: () => {}, openPermissionRequest: () => 'permission', closePermissionRequest: () => {},
+    updateConfig: () => {},
   }
   const instance = new ClaudeRunner(ctx)
   // The control request the CLI answers; each call takes the next prepared read.

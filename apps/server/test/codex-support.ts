@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { mkdtemp, copyFile, chmod, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -32,7 +31,7 @@ export function context(overrides: Partial<RunnerContext> = {}) {
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null, resolveMcpServers: () => ({ servers: [], failures: [] }), skillRoots: () => [],
     emit: (event, native) => { events.push(event); raw.push(native) },
     setStatus: (status) => { statuses.push(status) }, setAgentSessionId: () => {},
-    updateConfig: () => {}, openPermissionRequest: () => randomUUID(), closePermissionRequest: () => {},
+    updateConfig: () => {},
     ...overrides,
   }
   return { ctx, events, raw, statuses }

@@ -74,7 +74,9 @@ export class PendingInteractions {
       queueMicrotask(() => respond(automatic))
       return randomUUID()
     }
-    const requestId = this.ctx.openPermissionRequest(details.toolName, details.input)
+    // The journal is the only record of the request: what is pending is read back from it
+    // (`EventLog.openPrompts`), and the runner's map below holds who listens for the answer.
+    const requestId = randomUUID()
     const suggestions = details.suggestions ?? PERMISSION_SUGGESTIONS
     this.permissions.set(requestId, { respond, widerScope: offeredApprovals(suggestions).session })
     this.ctx.setStatus('awaiting_input')
@@ -100,7 +102,6 @@ export class PendingInteractions {
     // the CLI will actually apply, so the journal does not promise an approval that lasts longer.
     const decision = answer.decision === 'allowed' && answer.scope !== 'once' && !widerScope ? { ...answer, scope: 'once' as const } : answer
 
-    this.ctx.closePermissionRequest(requestId, decision)
     this.ctx.emit({
       type: 'permission.resolved',
       requestId,
@@ -256,7 +257,6 @@ export class PendingInteractions {
     const permission = this.permissions.get(requestId)
     if (permission) {
       this.permissions.delete(requestId)
-      this.ctx.closePermissionRequest(requestId, { decision: 'denied', scope: 'once', decidedBy: null })
       this.ctx.emit({ type: 'permission.resolved', requestId, decision: 'expired', scope: 'once', decidedBy: null })
       permission.respond(null)
       return true

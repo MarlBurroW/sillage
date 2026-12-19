@@ -286,7 +286,9 @@ CREATE VIRTUAL TABLE search_messages USING fts5(
   tokenize = 'unicode61 remove_diacritics 2'
 );
 
--- Pending permission requests
+-- Pending permission requests. Unused since card 331: pending prompts of every kind are
+-- read from the journal (`permission.requested` without a `permission.resolved`), and
+-- the table stays declared only until rolling back past that release is moot.
 
 CREATE TABLE permission_requests (
   id              TEXT PRIMARY KEY,

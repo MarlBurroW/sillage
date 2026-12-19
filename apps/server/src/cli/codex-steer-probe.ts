@@ -100,7 +100,6 @@ async function probeRunner(): Promise<void> {
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
     resolveMcpServers: () => ({ servers: [], failures: [] }), skillRoots: () => [],
     setAgentSessionId: () => {}, updateConfig: () => {},
-    openPermissionRequest: () => 'probe-permission', closePermissionRequest: () => {},
     setStatus: (status) => { statuses.push(status); console.log(`status: ${status}`) },
     emit: (event) => {
       events.push(event)

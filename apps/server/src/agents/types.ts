@@ -106,9 +106,6 @@ export interface RunnerContext {
    * person. Only the welcome conversation has one (`welcome/policy.ts`).
    */
   autoPermission?(toolName: string): PermissionDecision | null
-  /** Registers pending permissions and returns request IDs. */
-  openPermissionRequest(toolName: string, input: unknown): string
-  closePermissionRequest(requestId: string, decision: PermissionDecision): void
 }
 
 /** Attachment as transmitted by runners. */

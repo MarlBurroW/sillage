@@ -327,7 +327,6 @@ test('Sillage\'s tools run without a card, anything else is refused without one'
   const emitted: string[] = []
   const interactions = new PendingInteractions({
     autoPermission: welcomeToolDecision,
-    openPermissionRequest: () => 'card',
     setStatus() {},
     emit: (event: { type: string }) => emitted.push(event.type),
   } as unknown as RunnerContext)
